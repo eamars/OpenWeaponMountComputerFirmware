@@ -23,6 +23,7 @@ a timer) and connects again after it. Connecting never resets the unit; the ROM'
 import argparse
 import base64
 import datetime
+import json
 import pathlib
 import re
 import socket
@@ -931,7 +932,105 @@ def scenario_layer_tour(session: Session):
         session.failures.append(f"free_int {end} ended more than {LAYER_TOUR_MAX_LOSS_BYTES} below its start {start}")
 
 
+# Profile (ADR-022): the same measurements before and after a dependency update
+PROFILE_LAYERS = ((0, 0), (1, 0), (2, 0), (0, 2), (0, 1))    # (background, foreground): Level, Block and Chevrons
+                                                             # with Match; Level with Dope; Level with Off
+PROFILE_SETTLE_S = 3.0       # after a layer change, before the windows that count
+PROFILE_LAYER_S = 12.0       # display_prof windows counted per pair
+PROFILE_STREAM_S = 8.0       # Bluetooth up for Stream before its reading
+PROFILE_WAKES = 6
+PROFILE_IDLE_S = 10
+
+
+def stats_numbers(reply: str) -> dict:
+    """free_int, largest_dma and min_int of a stats reply (missing ones left out)."""
+    return {key: int(value) for key, value in re.findall(r"\b(free_int|largest_dma|min_int)=(\d+)", reply)}
+
+
+def cpu_report(lines) -> dict:
+    """The last `top` report in lines as {task: percent}; tasks of one name (swdraw) are added up."""
+    report = {}
+    for line in lines:
+        if "cpu_rpt: begin" in line:
+            report = {}
+        match = re.search(r"cpu_rpt: (\S+(?: Svc)?) ([\d.]+)%", line)
+        if match:
+            report[match.group(1)] = report.get(match.group(1), 0.0) + float(match.group(2))
+    return report
+
+
+def sleep_numbers(reply: str) -> dict:
+    """The counters of a `sleep` reply that add up since boot: idle on battery and asleep, in seconds."""
+    return {key: float(value) for key, value in re.findall(r"\b(idle_battery_s|slept_s)=([\d.]+)", reply)}
+
+
+def scenario_profile(session: Session):
+    """Speed, memory, wake and sleep on the level tile, printed as one PROFILE line (ADR-022).
+
+    Needs DISPLAY_PROFILING_ENABLED, WAKE_PROFILING_ENABLED and run-time stats in the build. Run it over Wi-Fi
+    (--host): the timed idles stop the USB console on a unit that light-sleeps. Under 5 minutes.
+    """
+    result = {}
+    session.command("wake")
+    session.command(f"tile {HOME_TILE[0]} {HOME_TILE[1]}")
+    own = re.search(r"bg=(\d+) fg=(\d+)", session.command("layer"))
+    session.pump(PROFILE_SETTLE_S)
+    result["mem"] = stats_numbers(session.command("stats"))
+
+    for background, foreground in PROFILE_LAYERS:
+        session.command(f"layer bg {background}")
+        session.command(f"layer fg {foreground}")
+        session.pump(PROFILE_SETTLE_S)
+        start_index = len(session.lines)
+        session.pump(PROFILE_LAYER_S)
+        summary = level_motion_summary(session.lines[start_index:])
+        result[f"bg{background}_fg{foreground}"] = {key: summary[key] for key in (
+            "windows", "flush_per_s", "render_avg_us", "flush_cb_avg_us", "draw_us", "game_per_s")}
+
+    session.command("layer bg 0")
+    session.command("layer fg 0")
+    session.pump(PROFILE_SETTLE_S)
+    start_index = len(session.lines)
+    session.command("top 3000")
+    session.pump(2.0)
+    cpu = cpu_report(session.lines[start_index:])
+    result["cpu"] = {task: cpu.get(task) for task in ("taskLVGL", "swdraw", "IDLE0", "IDLE1", "sensor_poller", "wifi")}
+
+    # Stream holds Bluetooth up; the Kestrel mode is set in memory only, and the reboot below puts the saved one back
+    session.command("kestrel mode 1")
+    session.command("layer fg 3")
+    session.pump(PROFILE_STREAM_S)
+    result["mem_stream"] = stats_numbers(session.command("stats"))
+    session.command("layer fg 0")
+    session.pump(PROFILE_STREAM_S)
+    result["mem_after_stream"] = stats_numbers(session.command("stats"))
+
+    if own:
+        session.command(f"layer bg {own.group(1)}")
+        session.command(f"layer fg {own.group(2)}")
+    before = sleep_numbers(session.command("sleep"))
+    start_index = len(session.lines)
+    for _ in range(PROFILE_WAKES):
+        if session.is_net:
+            session.idle_over_net(PROFILE_IDLE_S)
+        else:
+            session.command("idle")
+            session.dwell(PROFILE_IDLE_S)
+            session.command("wake")
+        session.pump(WAKE_PROFILE_AFTER_WAKE_S)
+    count, medians = wake_profile_summary(session.lines[start_index:])
+    result["wake"] = dict(medians, wakes=count)
+    after = sleep_numbers(session.command("sleep"))
+    idle_s = after.get("idle_battery_s", 0.0) - before.get("idle_battery_s", 0.0)
+    slept_s = after.get("slept_s", 0.0) - before.get("slept_s", 0.0)
+    result["sleep"] = {"idle_s": round(idle_s, 1), "slept_s": round(slept_s, 1),
+                       "share": round(100.0 * slept_s / idle_s, 1) if idle_s > 0 else None}
+
+    print("PROFILE " + json.dumps(result, sort_keys=True))
+
+
 SCENARIOS = {
+    "profile": scenario_profile,
     "layer_tour": scenario_layer_tour,
     "state_change": scenario_state_change,
     "rotation_sweep": scenario_rotation_sweep,
