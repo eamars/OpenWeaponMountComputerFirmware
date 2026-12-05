@@ -35,4 +35,4 @@ So the owner's explanation holds: the unit asks this port for more than it gives
 
 **The log across an idle** (plain build, 256 KB ring): `idle 90` over Wi-Fi, then a new connection read the whole idle: entering idle at 25.7 s, the radio stopped, idle left at 115.7 s, the radio started; no line dropped.
 
-So since the three failures of 01:15 to 02:00: none in 54 tries (38 in ADR-022, 12 and 2 profiles here, plus the idle above), over the old and the new firmware, the plain and the profiling build, steady USB, battery and the flicker.
+So since the three failures of 01:15 to 02:00: none in 53 tries (38 in ADR-022; here 12 repro cycles, 2 profiles and the idle above), over the old and the new firmware, the plain and the profiling build, steady USB, battery and the flicker.
