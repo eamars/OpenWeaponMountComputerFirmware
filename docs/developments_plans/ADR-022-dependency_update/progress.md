@@ -90,3 +90,8 @@ The noise between two runs: memory within about 600 B; render and drawing times 
   - The test note from step 0 shows pixel for pixel as before, top and scrolled; only the firmware version line differs.
   - The GitHub check over HTTPS (with the local host off): the v1.4.1 release's manifest read whole (its note has `\u2022` bullets), not offered as older than the running build.
   - `state_change --min-largest-dma 70000` passes (77,824 B).
+
+## Step 6: the GitHub Actions to their latest majors
+
+- `actions/checkout` v4 to v7, `actions/upload-artifact` v4 to v7, `actions/download-artifact` v4 to v8. From their release notes: v5 and v6 move to Node.js 24 (a runner of 2.327.1 or later; GitHub's own runners are); v7 and v8 move to ESM modules. `upload-artifact` v7 adds direct uploads (we keep the zip). `download-artifact` v5 changed the path only for downloads by ID (we download by name), and v8 fails the job on a digest mismatch instead of warning.
+- The build job runs on every pull request, so this PR's CI proves checkout and upload. The release job (checkout and download) runs only on a version tag: it is first proven by the next release.
