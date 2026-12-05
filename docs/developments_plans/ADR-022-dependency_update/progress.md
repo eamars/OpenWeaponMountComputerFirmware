@@ -74,3 +74,9 @@ The noise between two runs: memory within about 600 B; render and drawing times 
 - What we use (the task, lock and unlock, stop and resume, task wake, touch, `lvgl_port_rotate_area`) changed only in names (`lv_indev_set_disp` to `lv_indev_set_display`) and a `const`. The rest is for RGB and MIPI-DSI panels, PPA and a USB input stack. Its build now compiles its PPA source on every chip, the S3 included, where it is empty. The SIMD drawing code changed only in whitespace, and we do not use it (`CONFIG_LV_DRAW_SW_ASM_NONE`).
 - Build: no warning from our code. The image stays 2,573,920 B (flash segments are padded to 64 KB pages, so small changes do not show in it).
 - On the unit, over the air: `state_change --min-largest-dma 70000` passes (77,824 B).
+
+## Step 4: `esp_lcd_sh8601` 2.0.1 to 3.0.0
+
+- The driver gains `set_brightness` (the panel's WRDISBV command, 10 bits) and nothing else changes in its code; our own brightness command (0x51 in `board/bsp.c`) stays. 3.0.0 asks for ESP-IDF 5.5.4 or later, not 6.0.0: v6.1.1 qualifies. `cmake_utilities` stays 0.5.3 (the driver still asks for `0.*`).
+- Build: no warning from our code; the image 48 B larger (2,573,968 B).
+- On the unit, over the air: `state_change --min-largest-dma 70000` passes (77,824 B); the level tile draws as before (snap). The panel's brightness on the glass: the owner's check.
