@@ -97,6 +97,47 @@ esp_err_t kestrel_service_init(void);
  */
 esp_err_t kestrel_request_pull(int count);
 
+// The stream (ADR-020): the Kestrel's live solution for its present target, read about once a second over the HUD
+// link while the level's Stream foreground is shown and the unit is awake. It never touches the dope card
+typedef enum {
+    KESTREL_STREAM_OFF,             // not running; the message says why
+    KESTREL_STREAM_WAITING,         // advertising, waiting for the Kestrel to connect
+    KESTREL_STREAM_LINKING,         // connected, authenticating
+    KESTREL_STREAM_LIVE,            // readings are arriving
+    KESTREL_STREAM_NO_SOLUTION,     // linked; the Kestrel has no solution to give (its gun is off, a value is edited)
+    KESTREL_STREAM_BUSY,            // linked; the Kestrel did not answer in time
+} kestrel_stream_state_t;
+
+typedef struct {
+    kestrel_stream_state_t state;
+    uint32_t sequence;              // counts changes, so a reader redraws only on a change
+    char message[48];
+    bool have_reading;
+    kl_live_t reading;              // the last one read: the Kestrel's units and signs (kestrel_link.h)
+    uint32_t reading_ms;            // when it was read, on kestrel_stream_now_ms()'s clock
+    uint32_t readings;              // since start-up
+    uint32_t drops;                 // links lost while reading
+} kestrel_stream_t;
+
+/**
+ * @brief Say whether the stream is wanted (the Stream foreground is shown). Wanted, it runs whenever it may: in HUD
+ * mode, the unit awake, no pull or search running, no Wi-Fi set-up and no update; while it may not, its message says
+ * why and it tries again by itself. While it runs a pull and a search are refused. Returns at once; any task
+ */
+void kestrel_stream_set(bool wanted);
+
+/**
+ * @brief The unit goes idle (true) or wakes (false): Bluetooth is off while idle, and a wanted stream starts again at
+ * the wake. Going idle, it returns once Bluetooth is off; not with the LVGL lock held
+ */
+void kestrel_stream_suspend(bool suspended);
+
+/** @brief A copy of the stream's state and last reading; callable from any task */
+kestrel_stream_t kestrel_stream_get(void);
+
+/** @brief The clock of kestrel_stream_t.reading_ms, in ms */
+uint32_t kestrel_stream_now_ms(void);
+
 /** @brief Phone mode: search for Kestrels for a few seconds; the status lists what was found. Returns at once */
 esp_err_t kestrel_request_search(void);
 

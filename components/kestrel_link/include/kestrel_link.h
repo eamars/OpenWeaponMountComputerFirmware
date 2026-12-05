@@ -29,6 +29,8 @@ extern "C" {
 #define KL_OP_GET_SETTINGS          0x0084
 #define KL_OP_SET_FULL_SOLN         0x008a  // the Kestrel's reply to CALC_FULL_SOLN
 #define KL_OP_CALC_FULL_SOLN        0x0093  // only with the Target Card arguments [t][t][ff][00] (SAFE)
+#define KL_OP_GET_REMOTE_SOLN       0x00a0  // the live solution; args [type 0][counter] (SAFE, ICD §6.1)
+#define KL_OP_SET_REMOTE_SOLN       0x00a1  // the Kestrel's reply to GET_REMOTE_SOLN
 #define KL_OP_FREE_TO_COMMUNICATE   0x00a8  // the Kestrel's first frame on a HUD link
 
 #define KL_SETTINGS_TGT_INFO        2
@@ -97,6 +99,25 @@ typedef struct {
 
 /** @brief Decode a SetFullSoln COMMAND payload (opcode included) */
 esp_err_t kl_decode_full_solution(const kl_packet_t * packet, kl_target_t * target);
+
+// The live solution for the Kestrel's present target, from a SetRemoteSoln record (ICD §7.8). Units are fixed
+// whatever the Kestrel displays: metres, mil, m/s, degrees. Signs as the Kestrel sends them: negative elevation
+// = up, negative windage = right. A value is NaN while it is being edited on the Kestrel
+#define KL_GUN_NAME_SIZE 13
+typedef struct {
+    char gun[KL_GUN_NAME_SIZE];     // the selected gun profile's name
+    float range_m;
+    float direction_of_fire_deg;
+    float elevation_mil;
+    float wind1_mil;                // at wind_speed1, the average wind
+    float wind2_mil;                // at wind_speed2, the maximum wind
+    float wind_speed1_ms;
+    float wind_speed2_ms;
+    float wind_direction_deg;       // relative to the direction of fire
+} kl_live_t;
+
+/** @brief Decode a SetRemoteSoln COMMAND payload (opcode included) */
+esp_err_t kl_decode_remote_solution(const kl_packet_t * packet, kl_live_t * live);
 
 /** @brief Check the framing, CRC and crypto against the ICD's test vectors; logs and returns the result */
 esp_err_t kl_self_test(void);

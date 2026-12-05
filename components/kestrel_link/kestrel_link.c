@@ -281,6 +281,28 @@ esp_err_t kl_decode_full_solution(const kl_packet_t * packet, kl_target_t * targ
 }
 
 
+esp_err_t kl_decode_remote_solution(const kl_packet_t * packet, kl_live_t * live) {
+    // [opcode][record]; the record's offsets are ICD §7.8's: the gun's name at 3 (12 ASCII bytes, NUL padded), then
+    // f32 values from 23: range, direction of fire, elevation, the two windage holds, the two wind speeds, the
+    // wind's direction
+    if (packet->type != KL_TYPE_COMMAND || packet->len < 2 + 55 || kl_u16(packet->payload) != KL_OP_SET_REMOTE_SOLN) {
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    const uint8_t * rec = packet->payload + 2;
+    memcpy(live->gun, &rec[3], KL_GUN_NAME_SIZE - 1);
+    live->gun[KL_GUN_NAME_SIZE - 1] = '\0';
+    live->range_m = kl_f32(&rec[23]);
+    live->direction_of_fire_deg = kl_f32(&rec[27]);
+    live->elevation_mil = kl_f32(&rec[31]);
+    live->wind1_mil = kl_f32(&rec[35]);
+    live->wind2_mil = kl_f32(&rec[39]);
+    live->wind_speed1_ms = kl_f32(&rec[43]);
+    live->wind_speed2_ms = kl_f32(&rec[47]);
+    live->wind_direction_deg = kl_f32(&rec[51]);
+    return ESP_OK;
+}
+
+
 esp_err_t kl_self_test(void) {
     int failed = 0;
 #define KL_CHECK(name, cond) do { if (!(cond)) { ESP_LOGE(TAG, "self test: %s failed", name); failed++; } } while (0)

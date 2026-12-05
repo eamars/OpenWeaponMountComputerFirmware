@@ -205,7 +205,9 @@ settings_page_t * create_kestrel_settings_page(void) {
     lv_obj_set_style_text_color(text, lv_color_white(), LV_PART_MAIN);
     lv_obj_set_style_text_font(text, &lv_font_montserrat_24, LV_PART_MAIN);
     lv_label_set_text(text, "Once, on the Kestrel:\nBluetooth > Conct = Device > HUD Connect > Name > New, "
-                      "then pick this unit's HUD name.");
+                      "then pick this unit's HUD name.\n\n"
+                      "The Kestrel finds this unit only while a pull is running or the level's Stream foreground "
+                      "is on.");
 
     nearby_page = settings_page_create("Kestrels nearby");
     lv_timer_create(nearby_timer_cb, KESTREL_PAGE_REFRESH_MS, NULL);

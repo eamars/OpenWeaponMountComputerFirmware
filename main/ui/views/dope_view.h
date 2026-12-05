@@ -104,6 +104,12 @@ void dope_step_target(int direction, bool wrap);
  */
 void dope_set_card_listener(void (*listener)(void));
 
+/**
+ * @brief A Kestrel solution's holds as a set target, in the card's signs (the Kestrel's are negative up and negative
+ * right) and to its 0.1 mil; a wind that rounds to 0.0 keeps its side. No range and no name
+ */
+void dope_target_from_kestrel(dope_target_t * target, float elevation_mil, float wind1_mil, float wind2_mil);
+
 /** @brief "8.5" (up), "-0.3" (down) */
 void dope_format_elevation(char * buf, size_t size, int32_t elevation_x10);
 /** @brief A wind value: "R0.4", "L0.4", "0.0" */

@@ -1,6 +1,7 @@
 #include "kestrel_service.h"
 
 #include <inttypes.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -87,6 +88,7 @@ static volatile int gattc_status = 0;
 // Service requests
 #define REQ_PULL   (1 << 0)
 #define REQ_SEARCH (1 << 1)
+#define REQ_STREAM (1 << 2)
 
 static char hud_serial[8];              // 7 digits
 static char hud_name[16];               // "HUD-" + serial
@@ -831,16 +833,18 @@ static bool wait_link(EventBits_t bits, uint32_t timeout_ms) {
         if (left <= 0) {
             return false;
         }
-        EventBits_t got = xEventGroupWaitBits(link_events, bits | EV_DISCONNECTED | EV_CANCEL, pdFALSE, pdFALSE,
+        // What else ends the wait: a cancel and a lost link. Neither ends the wait for the disconnect that closes
+        // the link cleanly, and a link lost earlier does not end the wait for the next one
+        EventBits_t ends = 0;
+        if (!(bits & EV_DISCONNECTED)) {
+            ends = EV_CANCEL | (bits == EV_CONNECTED ? 0 : EV_DISCONNECTED);
+        }
+        EventBits_t got = xEventGroupWaitBits(link_events, bits | ends, pdFALSE, pdFALSE,
                                               pdMS_TO_TICKS(left < 1000 ? left : 1000));
         if (got & bits) {
             return true;
         }
-        // Cancelled: stop waiting, except for the disconnect that ends the link cleanly
-        if ((got & EV_CANCEL) && !(bits & EV_DISCONNECTED)) {
-            return false;
-        }
-        if ((got & EV_DISCONNECTED) && !(bits & EV_DISCONNECTED) && (bits != EV_CONNECTED)) {
+        if (got & ends) {
             return false;
         }
         update_low_power_mode_last_activity_event();
@@ -1126,21 +1130,264 @@ static void run_search(void) {
 }
 
 
+/*
+----------------------------------------------------
+The stream (ADR-020): the Kestrel's live solution, read about once a second for as long as the level's Stream
+foreground is shown and the unit is awake. HUD mode: the unit advertises, the Kestrel connects, and after a dropped
+link it comes back by itself
+----------------------------------------------------
+*/
+
+#define KESTREL_STREAM_PERIOD_MS 1000
+#define KESTREL_STREAM_REPLY_TIMEOUT_MS 3000    // a solution took 0.9 to 1.2 s on the bench (ADR-020 step 1)
+#define KESTREL_STREAM_RETRY_MS 2000            // after a link that did not open, before advertising again
+#define KESTREL_STREAM_AGAIN_MS 5000            // a wanted stream that could not run is tried again this often
+#define KESTREL_STREAM_STOP_TIMEOUT_MS 5000     // an idle waits this long for Bluetooth to stop
+
+static volatile bool stream_wanted = false;     // the Stream foreground is shown
+static volatile bool stream_suspended = false;  // the unit is idle
+static volatile bool stream_running = false;    // run_stream() has the radio
+HEAPS_CAPS_ATTR static kestrel_stream_t stream; // under status_mutex
+
+
+// The state and its message; counted and logged only when they change, so a state that lasts is said once
+static void set_stream(kestrel_stream_state_t state, const char * fmt, ...) {
+    char message[sizeof(stream.message)];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(message, sizeof(message), fmt, args);
+    va_end(args);
+
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    const bool changed = stream.state != state || strcmp(stream.message, message) != 0;
+    if (changed) {
+        stream.state = state;
+        memcpy(stream.message, message, sizeof(stream.message));
+        stream.sequence++;
+    }
+    xSemaphoreGive(status_mutex);
+    if (changed) {
+        ESP_LOGI(TAG, "stream: %s", message);
+    }
+}
+
+
+kestrel_stream_t kestrel_stream_get(void) {
+    kestrel_stream_t copy;
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    copy = stream;
+    xSemaphoreGive(status_mutex);
+    return copy;
+}
+
+
+uint32_t kestrel_stream_now_ms(void) {
+    return now_ms();
+}
+
+
+// Why the stream may not run now, or NULL: the mode it works in, and the same radio rule as a pull's
+static const char * stream_blocked(void) {
+    if (kestrel_settings.mode != KESTREL_MODE_HUD) {
+        return "Stream needs Kestrel mode HUD";
+    }
+    if (wifi_get_status().state == WIRELESS_STATE_PROVISIONING) {
+        return "Not while Wi-Fi is being set up";
+    }
+    if (ota_mode_is_active()) {
+        return "Not while updating";
+    }
+    return NULL;
+}
+
+
+static bool stream_stopping(void) {
+    return !stream_wanted || stream_suspended || (xEventGroupGetBits(link_events) & EV_CANCEL) != 0;
+}
+
+
+// As wait_link(), but waiting is not use of the unit: a stream waits for the Kestrel for as long as it is shown, and
+// the unit must still go idle meanwhile
+static bool stream_wait(EventBits_t bits, uint32_t timeout_ms) {
+    const EventBits_t ends = EV_CANCEL | (bits == EV_CONNECTED ? 0 : EV_DISCONNECTED);
+    EventBits_t got = xEventGroupWaitBits(link_events, bits | ends, pdFALSE, pdFALSE, pdMS_TO_TICKS(timeout_ms));
+    return (got & bits) != 0 && (got & ends) == 0;
+}
+
+
+static void run_stream(void) {
+    const char * failure = stream_blocked();
+    kl_packet_t p;
+    uint16_t nack_reason = 0;
+    uint8_t counter = 0;
+
+    if (failure != NULL) {
+        set_stream(KESTREL_STREAM_OFF, "%s", failure);
+        return;
+    }
+    xEventGroupClearBits(link_events, EV_CANCEL);
+    central = false;
+    stream_running = true;
+    set_stream(KESTREL_STREAM_WAITING, "Starting Bluetooth");
+    mem_diag_log_checkpoint("kestrel: before BLE start");
+    if (stack_start() != ESP_OK) {
+        failure = "Bluetooth did not start";
+        goto stop;
+    }
+    mem_diag_log_checkpoint("kestrel: BLE started");
+
+    while (failure == NULL && !stream_stopping()) {
+        // Every connection starts afresh, authentication included (ICD H-12)
+        encrypted = false;
+        kl_deframer_reset(&deframer);
+        rx_len = rx_pos = 0;
+        xStreamBufferReset(rx_stream);
+        int rc = start_advertising();
+        if (rc != 0 && rc != BLE_HS_EALREADY) {
+            failure = "Advertising failed";
+            break;
+        }
+        set_stream(KESTREL_STREAM_WAITING, "Waiting for the Kestrel (%s)", hud_name);
+        while (!stream_wait(EV_CONNECTED, 1000)) {
+            if (stream_stopping() || (failure = stream_blocked()) != NULL) {
+                goto stop;
+            }
+        }
+
+        set_stream(KESTREL_STREAM_LINKING, "Kestrel connected");
+        const bool open = stream_wait(EV_SUBSCRIBED, KESTREL_SUBSCRIBE_TIMEOUT_MS) &&
+                          expect(KL_TYPE_COMMAND, KL_OP_FREE_TO_COMMUNICATE, KESTREL_OPEN_TIMEOUT_MS, &p) == ESP_OK &&
+                          send_ack(KL_OP_FREE_TO_COMMUNICATE) == ESP_OK && authenticate() == ESP_OK;
+        if (!open) {
+            // Close what there is of the link, and let the Kestrel come again
+            ESP_LOGW(TAG, "stream: the link did not open");
+            if (conn_handle != BLE_HS_CONN_HANDLE_NONE) {
+                ble_gap_terminate(conn_handle, BLE_ERR_REM_USER_CONN_TERM);
+                stream_wait(EV_DISCONNECTED, KESTREL_DISCONNECT_TIMEOUT_MS);
+            }
+            if (!stream_stopping()) {
+                vTaskDelay(pdMS_TO_TICKS(KESTREL_STREAM_RETRY_MS));
+            }
+            continue;
+        }
+
+        // The live solution (ICD §7.8), as the vendor app's live screen polls it: one request, one record
+        while (!stream_stopping() && (failure = stream_blocked()) == NULL) {
+            const uint32_t poll_start = now_ms();
+            const uint8_t args[] = {0x00, counter++};
+            kl_live_t live;
+            esp_err_t ret = exchange(KL_OP_GET_REMOTE_SOLN, args, sizeof(args), KL_OP_SET_REMOTE_SOLN,
+                                     KESTREL_STREAM_REPLY_TIMEOUT_MS, &p, NULL, 0, NULL, &nack_reason);
+            if (ret == ESP_OK) {
+                ret = kl_decode_remote_solution(&p, &live);
+                if (ret == ESP_OK) {
+                    ret = send_ack(KL_OP_SET_REMOTE_SOLN);
+                }
+            }
+            if (ret == ESP_OK && (!isfinite(live.elevation_mil) || !isfinite(live.wind1_mil))) {
+                // A record with no numbers in it, as while a value is edited on the Kestrel (ICD §7.8): not a reading
+                set_stream(KESTREL_STREAM_NO_SOLUTION, "Kestrel has no solution now");
+            }
+            else if (ret == ESP_OK) {
+                xSemaphoreTake(status_mutex, portMAX_DELAY);
+                stream.reading = live;
+                stream.reading_ms = now_ms();
+                stream.have_reading = true;
+                stream.readings++;
+                stream.sequence++;
+                xSemaphoreGive(status_mutex);
+                set_stream(KESTREL_STREAM_LIVE, "Live");
+                ESP_LOGD(TAG, "stream: %.1f m, elevation %.2f, wind %.2f / %.2f mil, %" PRIu32 " ms",
+                         (double) live.range_m, (double) live.elevation_mil, (double) live.wind1_mil,
+                         (double) live.wind2_mil, now_ms() - poll_start);
+            }
+            else if (ret == ESP_ERR_NOT_SUPPORTED) {
+                // The Kestrel refuses: the selected gun is off (ICD: NACK 0x0c)
+                ESP_LOGD(TAG, "stream: refused, reason 0x%x", nack_reason);
+                set_stream(KESTREL_STREAM_NO_SOLUTION, "Kestrel has no solution now");
+            }
+            else if (xEventGroupGetBits(link_events) & EV_DISCONNECTED) {
+                xSemaphoreTake(status_mutex, portMAX_DELAY);
+                stream.drops++;
+                xSemaphoreGive(status_mutex);
+                break;      // advertise again; the Kestrel comes back by itself
+            }
+            else if (!stream_stopping()) {
+                // The link is up, and no solution came that could be read
+                ESP_LOGW(TAG, "stream: no reading (%s)", esp_err_to_name(ret));
+                set_stream(KESTREL_STREAM_BUSY, "Kestrel is not answering");
+            }
+            const int32_t rest = (int32_t) KESTREL_STREAM_PERIOD_MS - (int32_t) (now_ms() - poll_start);
+            if (rest > 0 && !stream_stopping()) {
+                vTaskDelay(pdMS_TO_TICKS(rest));
+            }
+        }
+    }
+
+stop:
+    stack_stop();
+    mem_diag_log_checkpoint("kestrel: BLE stopped");
+    stream_running = false;
+    set_stream(KESTREL_STREAM_OFF, "%s", failure != NULL ? failure : stream_suspended ? "Asleep" : "Off");
+}
+
+
+void kestrel_stream_set(bool wanted) {
+    stream_wanted = wanted;
+    if (!wanted && stream_running) {
+        xEventGroupSetBits(link_events, EV_CANCEL);
+    }
+    else if (wanted && service_task != NULL) {
+        xTaskNotify(service_task, REQ_STREAM, eSetBits);
+    }
+}
+
+
+void kestrel_stream_suspend(bool suspended) {
+    stream_suspended = suspended;
+    if (!suspended) {
+        if (stream_wanted && service_task != NULL) {
+            xTaskNotify(service_task, REQ_STREAM, eSetBits);
+        }
+        return;
+    }
+    // Returns once the radio is off, as the Wi-Fi's suspend does: the unit sleeps after this
+    const uint32_t start_ms = now_ms();
+    while (stream_running && now_ms() - start_ms < KESTREL_STREAM_STOP_TIMEOUT_MS) {
+        xEventGroupSetBits(link_events, EV_CANCEL);
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+    if (stream_running) {
+        ESP_LOGE(TAG, "stream: Bluetooth still up %d ms after the idle", KESTREL_STREAM_STOP_TIMEOUT_MS);
+    }
+}
+
+
 static void service_task_fn(void * param) {
     while (true) {
         uint32_t requests = 0;
-        xTaskNotifyWait(0, UINT32_MAX, &requests, portMAX_DELAY);
+        // A wanted stream that is not running (the mode, Wi-Fi set-up, a failure) is tried again by itself
+        const bool again = stream_wanted && !stream_suspended;
+        xTaskNotifyWait(0, UINT32_MAX, &requests, again ? pdMS_TO_TICKS(KESTREL_STREAM_AGAIN_MS) : portMAX_DELAY);
         if (requests & REQ_SEARCH) {
             run_search();
         }
         else if (requests & REQ_PULL) {
             run_pull(pull_count);
         }
+        if (stream_wanted && !stream_suspended) {
+            run_stream();       // returns when the stream is let go, the unit idles, or it may not run
+        }
     }
 }
 
 
 static esp_err_t radio_allowed(void) {
+    // One job has the radio at a time, and a stream keeps it for as long as it is shown
+    if (stream_running) {
+        set_status(KESTREL_PULL_FAILED, "Not while Stream is on");
+        return ESP_ERR_INVALID_STATE;
+    }
     // BLE with a phone on the unit's access point is the unstable mix (Espressif); an update needs the radio
     if (wifi_get_status().state == WIRELESS_STATE_PROVISIONING) {
         set_status(KESTREL_PULL_FAILED, "Not while Wi-Fi is being set up");

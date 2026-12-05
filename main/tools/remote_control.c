@@ -639,6 +639,19 @@ static bool rc_cmd_ota(int argc, char **argv, char *reply, size_t reply_size) {
 // target; this command only starts it and reports
 static bool rc_cmd_kestrel(int argc, char **argv, char *reply, size_t reply_size) {
 #if USE_BNO085
+    if (argc >= 2 && strcmp(argv[1], "stream") == 0) {
+        // kestrel stream: the live stream's state and last reading in one line (ADR-020)
+        if (argc != 2) {
+            return rc_reply(reply, reply_size, false, "@err args");
+        }
+        kestrel_stream_t s = kestrel_stream_get();
+        return rc_reply(reply, reply_size, true,
+                        "@ok kestrel stream state=%d n=%lu drops=%lu age_ms=%ld range=%.1f elev=%.2f wind=%.2f/%.2f msg=%s",
+                        (int) s.state, (unsigned long) s.readings, (unsigned long) s.drops,
+                        s.have_reading ? (long) (kestrel_stream_now_ms() - s.reading_ms) : -1L,
+                        (double) s.reading.range_m, (double) s.reading.elevation_mil, (double) s.reading.wind1_mil,
+                        (double) s.reading.wind2_mil, s.message);
+    }
     if ((argc == 2 || argc == 3) && strcmp(argv[1], "pull") == 0) {
         // kestrel pull [count]: the count the dope tile last used when left out
         int count = argc == 3 ? atoi(argv[2]) : dope_settings.pull_count;
