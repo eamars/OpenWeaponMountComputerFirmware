@@ -61,3 +61,9 @@ The noise between two runs: memory within about 600 B; render and drawing times 
 - Plain build: no warning from our code. Image 2,567,712 B (+23,952 B, +0.9%); static internal RAM 161,878 B (+1,192 B; IRAM code +1,212 B).
 - CI's image is `espressif/idf:v6.1.1`.
 - On the unit (installed over the air from the local host, as above): it restarted on the new image, and `state_change --min-largest-dma 70000` over Wi-Fi passes (lowest largest DMA block 77,824 B).
+
+## Step 2: XPowersLib to `17132a5`
+
+- Five upstream commits: `getIrqStatus()`'s byte order (we never use its value), the AXP202 address and EXTEN bit, an end-of-life path for the new I2C driver, SY6970. No change in our code.
+- Build: no warning from our code (XPowersLib included), `dependencies.lock` unchanged.
+- On the unit, over the air: `state_change --min-largest-dma 70000` passes (77,824 B); `pmic` reads as before. The interrupt path (`isVbusInsert` / `isVbusRemove`) needs a cable plugged and pulled: on the owner's list for the end. The `USB power in/out` lines this unit logs all along are its own VBUS reading near the threshold, with no PMIC interrupt, before this step as after.
