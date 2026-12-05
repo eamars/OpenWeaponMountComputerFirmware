@@ -31,8 +31,9 @@
 #define RC_NET_SEND_TIMEOUT_MS 2000
 
 // The log kept for the client: the newest lines, kept while no client is connected (what the unit logged during
-// an idle is read after the wake). Lines are cut at RC_NET_LOG_LINE_MAX
-#define RC_NET_LOG_BYTES (16 * 1024)
+// an idle is read after the wake). Lines are cut at RC_NET_LOG_LINE_MAX. In PSRAM, sized for an hour of a flickering
+// USB supply (about 3 KB a minute), so a unit that could not be reached for a while still has its log (ADR-024)
+#define RC_NET_LOG_BYTES (256 * 1024)
 #define RC_NET_LOG_LINE_MAX 256
 #define RC_NET_LOG_LOCK_WAIT_MS 10
 #define RC_NET_LOG_CHUNK 1024

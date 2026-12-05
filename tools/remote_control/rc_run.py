@@ -72,6 +72,7 @@ REPLY_PREFIXES = {
     "state": "@ok tile=",
     "stats": "@ok free_int=",
     "sleep": "@ok sleep",
+    "lastreset": "@ok lastreset",
     "tear": "@ok tear",
     "grav": "@ok grav",
     "bt": "@ok bt",

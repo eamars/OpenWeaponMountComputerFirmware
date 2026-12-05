@@ -1,4 +1,5 @@
 #include <inttypes.h>
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
@@ -29,6 +30,10 @@ typedef struct {
 } wdt_users_record_t;
 
 static RTC_NOINIT_ATTR wdt_users_record_t wdt_users_record;
+
+// What this boot's reset was, as logged at boot, for the remote control: the boot's first lines go to the USB
+// console only, before the log over Wi-Fi starts (ADR-024)
+static char last_reset_text[192] = "reason=not_read";
 
 
 static void wdt_users_append(void *opaque, const char *msg) {
@@ -88,10 +93,19 @@ static bool reset_reason_is_crash(esp_reset_reason_t reason) {
            reason == ESP_RST_WDT;
 }
 
+static void last_reset_append(const char *fmt, ...) {
+    size_t len = strlen(last_reset_text);
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(last_reset_text + len, sizeof(last_reset_text) - len, fmt, args);
+    va_end(args);
+}
+
 static void log_core_dump_summary(void) {
     esp_err_t ret = esp_core_dump_image_check();
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "No valid core dump in flash: %s", esp_err_to_name(ret));
+        last_reset_append(" dump=none");
         return;
     }
 
@@ -127,6 +141,8 @@ static void log_core_dump_summary(void) {
              summary->exc_bt_info.depth,
              summary->exc_bt_info.corrupted ? " (backtrace corrupted)" : "");
     ESP_LOGW(TAG, "Backtrace:%s", bt_line);
+    last_reset_append(" dump_task=%.*s pc=0x%08" PRIx32,
+                      (int) strnlen(summary->exc_task, sizeof(summary->exc_task)), summary->exc_task, summary->exc_pc);
 
     heap_caps_free(summary);
 }
@@ -138,6 +154,7 @@ void crash_report_log_last_reset(void) {
     uint32_t saved_magic = wdt_users_record.magic;
     wdt_users_record.magic = 0;
 
+    snprintf(last_reset_text, sizeof(last_reset_text), "reason=%s", reset_reason_name(reason));
     if (!reset_reason_is_crash(reason)) {
         ESP_LOGI(TAG, "Reset reason: %s (%d)", reset_reason_name(reason), (int) reason);
         return;
@@ -148,6 +165,12 @@ void crash_report_log_last_reset(void) {
         wdt_users_record.len < sizeof(wdt_users_record.names)) {
         // The core dump below names the interrupted task, not these
         ESP_LOGW(TAG, "Task watchdog: not fed in time by %s", wdt_users_record.names);
+        last_reset_append(" wdt=\"%s\"", wdt_users_record.names);
     }
     log_core_dump_summary();
+}
+
+
+const char *crash_report_last_reset(void) {
+    return last_reset_text;
 }

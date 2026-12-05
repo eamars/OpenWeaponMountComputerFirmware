@@ -1,6 +1,6 @@
 # ADR-024: the unit never freezes on an unsteady supply
 
-Status: **Draft** 2026-12-06. Not approved. Comes from ADR-022, which found the freeze and closed without its cause ([ADR-022 progress](../ADR-022-dependency_update/progress.md), "The unit did not come back from an idle after Stream" and after).
+Status: **Open** 2026-12-06. Approved by the owner on 2026-12-06, before ADR-023 ("Yes, ADR-024 first"). Step 1 built ([progress](progress.md)). Comes from ADR-022, which found the freeze and closed without its cause ([ADR-022 progress](../ADR-022-dependency_update/progress.md), "The unit did not come back from an idle after Stream" and after).
 
 ## What we want
 
@@ -27,7 +27,7 @@ Whatever the USB supply does (sagging, dropping in and out many times a minute, 
 - **Each flicker moves the power state.** On USB power the firmware holds a power lock (no light sleep); without it the unit light-sleeps when idle. So a flickering supply toggles that lock and the "USB power in/out" handling every few seconds.
 - **The brownout detector** is on at its highest level (`CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7`).
 
-## What we propose (to be settled before approval)
+## What we do
 
 1. **Make every reset explain itself over Wi-Fi.** The boot's first lines (the reset reason, the stored dump's summary) reach the log over Wi-Fi, and `state` (or `pmic`) gives the last reset's reason. Then any freeze or restart in the field or on the bench leaves its evidence, whoever is watching.
 2. **Make the sag on purpose.** Reproduce it rather than wait for it: the PC port with the input limit above what the port gives, or a bench supply with a current limit. Log the PMIC's view over the run (USB present, input voltage, the input limit in force, the system voltage), with the reset reasons from step 1.
