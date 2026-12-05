@@ -95,3 +95,76 @@ The noise between two runs: memory within about 600 B; render and drawing times 
 
 - `actions/checkout` v4 to v7, `actions/upload-artifact` v4 to v7, `actions/download-artifact` v4 to v8. From their release notes: v5 and v6 move to Node.js 24 (a runner of 2.327.1 or later; GitHub's own runners are); v7 and v8 move to ESM modules. `upload-artifact` v7 adds direct uploads (we keep the zip). `download-artifact` v5 changed the path only for downloads by ID (we download by name), and v8 fails the job on a digest mismatch instead of warning.
 - The build job runs on every pull request, so this PR's CI proves checkout and upload. The release job (checkout and download) runs only on a version tag: it is first proven by the next release.
+
+## Step 7: the host venv
+
+`pip install --upgrade -r requirements.txt`: zeroconf 0.152.0 to 0.154.0, pip 26.2.2 to 26.3; pyserial 3.5 and pillow 13.0.0 were already the latest. Nothing in the repo changes. `rc_run.py find` (zeroconf) found the unit afterwards and `ota_host.py` (zeroconf) served every update after it.
+
+## The profile after, against before (2026-12-06, 00:50 to 01:25)
+
+Before 1 and 2 are step 0's runs on `main`. After 1 and 2 ran on the final firmware. Then an A/B in one sitting: the old firmware (`main`, ESP-IDF v6.1) put back over the air and profiled (Before 3), then the new one again (After 3). The raw `PROFILE` lines, the snaps and the scripts are in `logs/rc/adr022/` (not tracked).
+
+| | Before 1 | Before 2 | Before 3 | After 1 | After 2 | After 3 |
+|---|---:|---:|---:|---:|---:|---:|
+| Free internal RAM, B | 159,375 | 158,743 | 159,583 | 156,479 | 156,331 | 156,943 |
+| Largest DMA block, B | 81,920 | 81,920 | 81,920 | 77,824 | 77,824 | 77,824 |
+| Free internal with Stream (Bluetooth), B | 125,159 | 124,703 | 125,371 | 122,187 | 122,039 | 122,619 |
+| Largest DMA block with Stream, B | 53,248 | 51,200 | 53,248 | 49,152 | 49,152 | 49,152 |
+| Free internal after Stream, B | 159,211 | 158,743 | 159,427 | 156,323 | 156,331 | 156,791 |
+| Level + Match: frames/s | 20.3 | 16.7 | 4.0 | 3.0 | 3.0 | 3.5 |
+| Level + Match: render, us | 13,676 | 14,831 | 14,200 | 13,032 | 13,879 | 12,679 |
+| Level + Match: CPU drawing, us | 2,396 | 2,412 | 2,316 | 2,382 | 2,447 | 2,310 |
+| Block + Match: frames/s | 16.7 | 16.6 | 16.6 | 16.6 | 16.6 | 16.6 |
+| Block + Match: render, us | 50,397 | 50,679 | 50,574 | 50,630 | 51,222 | 50,651 |
+| Block + Match: CPU drawing, us | 21,290 | 21,400 | 21,318 | 21,665 | 21,696 | 21,502 |
+| Chevrons + Match: frames/s | 19.8 | 19.9 | 19.8 | 19.9 | 19.9 | 19.8 |
+| Chevrons + Match: render, us | 49,212 | 49,124 | 49,190 | 49,156 | 49,152 | 49,132 |
+| Chevrons + Match: CPU drawing, us | 19,779 | 19,863 | 19,856 | 19,962 | 20,086 | 19,891 |
+| Level + Dope: frames/s | 18.7 | 16.2 | 3.0 | 5.0 | 3.0 | 3.0 |
+| Level + Dope: render, us | 19,512 | 19,152 | 20,013 | 18,595 | 21,472 | 20,136 |
+| Level + Off: frames/s | 22.2 | 18.7 | 2.5 | 3.5 | 3.0 | 3.5 |
+| Game rotation reports/s | 50.1 | 50.1 | 50.1 | 50.1 | 50.1 | 50.1 |
+| CPU: LVGL task, % | 7.5 | 7.5 | 2.5 | 2.0 | 2.1 | 2.1 |
+| CPU: drawing tasks, % | 3.6 | 3.8 | 0.8 | 0.4 | 0.6 | 0.4 |
+| CPU: idle core 0, % | 94.0 | 94.1 | 97.1 | 97.0 | 97.6 | 97.7 |
+| CPU: idle core 1, % | 89.8 | 89.8 | 95.4 | 95.5 | 95.8 | 95.8 |
+| Idle on battery during the profile, s | 41.1 | 20.0 | 41.4 | 0.3 | 2.4 | 0.0 |
+| Wake: leave light sleep, ms | 1.5 | 1.6 | 1.5 | 1.5 | 1.5 | - |
+| Wake: panel on, ms | 64.2 | 64.4 | 64.4 | 64.1 | 64.2 | - |
+| Wake: first frame, ms | 127 | 126 | 135 | 126 | 126 | - |
+| Wakes measured | 6.0 | 5.0 | 6.0 | 5.0 | 6.0 | 0.0 |
+| Idle spent asleep, % | 82.2 | 82.5 | 76.8 | 66.7 | 70.8 | - |
+
+What it shows:
+
+- **Drawing, CPU per frame, sensor rate, wake path: no change.** Render and drawing times on every background, game rotation reports, and the wake's light-sleep exit, panel and first frame are within the noise of step 0.
+- **Frames a second on Level: not the firmware.** Level + Match fell from 17 to 20 in step 0 to 3 to 4 later, and the LVGL task's CPU with it. The old firmware, put back in the same sitting, drew 4 a second too (Before 3). The level redraws when its reading moves by a pixel, so the rate follows where the resting angle sits, and that had drifted.
+- **Internal RAM: 2.6 to 2.9 KB less free, and the largest DMA block 4 KB smaller (81,920 to 77,824 B; 53,248 to 49,152 B with Bluetooth up).** Real, in every run on the new firmware. Static internal RAM grew 1,192 B with ESP-IDF v6.1.1; the rest is at run time and not yet split by step. The largest block moves in 4 KB pages, so 2.6 to 2.9 KB less was enough to drop a page. Still well above the 70,000 B mark `state_change` checks.
+- **Sleep: not measured on the new firmware.** The unit counts only idle on battery, and on this cable its USB power reads in and out every few seconds. The after runs happened to get 0 to 2.4 s of battery idle out of 60 s (the before runs 20 to 41 s), so their shares rest on almost nothing. The owner chose to keep the cable in.
+
+## Open: the unit does not come back from an idle after Stream (found 2026-12-06, 01:15)
+
+**What happens.** On the new firmware, `idle 10` sent over Wi-Fi a few seconds after Stream was chosen and left (Bluetooth up, then down) did not come back:
+
+| Run | Firmware | Stream, then idle | Came back |
+|---|---|---|---|
+| Before 1, 2, 3 (profile) | old | once each | 3 of 3 |
+| After 1, 2 (profile) | new | once each | 2 of 2 |
+| After 3 (profile, 01:15) | new | once | no: unreachable for about 10 minutes, then answered again with no restart (its uptime ran from the 01:13 install) |
+| After 4 (profile, 01:33) | new | once | no: it had restarted when reached at 01:42 (uptime 6 s) |
+| `repro.sh` (01:57) | new | first cycle | no; not back by 02:20 (23 min), so it needs a touch |
+| Six `idle 10` with no Stream before (01:30) | new | none | 6 of 6, in 17 to 23 s |
+
+So 3 failures in the last 3 tries on the new firmware, none in 3 on the old: a likely regression of this update, not yet proven (3 tries on the old firmware is few).
+
+**What is not known.** Whether the unit hangs, crashes or only loses its radio. Its USB console drops in light sleep on this cable and comes back only on a replug, and its log over Wi-Fi had dropped those minutes. One case came back by itself after about 10 minutes without a restart (After 3); one restarted about 9 minutes after (After 4). If it was a crash, its core dump is in flash until the next crash.
+
+**Suspects.** ESP-IDF v6.1.1's NimBLE changes (pairing hardening, `BT_NIMBLE_DEFER_CONN_EVENTS_UNTIL_CONNECT`, see step 1) touch what Stream does: advertise as the HUD, then stop Bluetooth before the idle (`kestrel_stream_suspend` waits for it, with a time-out). The components (steps 2 to 5) touch the idle path less, but `esp_lvgl_port` stop and resume and the panel driver are in it.
+
+**Next, in this order** (the unit needs the owner first: it is asleep and unreachable):
+1. Wake the unit with a touch and replug its USB cable (the console only comes back that way). Before anything else, copy the core dump partition: `python -m esptool --chip esp32s3 -p COM11 read-flash 0x12000 0x20000 core.bin`, then `esp-coredump info_corefile` with `build/OpenWeaponMountComputerFirmware.elf` of the new firmware (rebuild `f6c7aa0` with profiling on if `build/` holds another).
+2. The control: the old firmware (`main`) installed over the air, then `logs/rc/adr022/repro.sh 10 old` (Stream on 8 s, off 8 s, `idle 10`, ten cycles; it stops at the first cycle that does not come back). Ten of ten back makes the regression certain.
+3. Split ESP-IDF from the components: the step 1 build (`9821ecc`: ESP-IDF v6.1.1, the old components), then `repro.sh 10 step1`. `build/` holds that build now, with profiling on.
+4. Fix at the root once found (a NimBLE option back to v6.1's behaviour in `sdkconfig.defaults.esp32s3`, or the stream's stop), then the profile again, and sleep on a cable that does not flicker or on battery alone.
+
+A failed cycle leaves the unit unreachable until a touch, or until it restarts by itself (after about 10 minutes once, with a restart after about 9 minutes once); run `repro.sh` only while someone can touch the unit.

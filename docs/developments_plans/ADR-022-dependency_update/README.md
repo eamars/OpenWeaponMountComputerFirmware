@@ -1,6 +1,6 @@
 # ADR-022: every dependency to its latest stable release, with the difference profiled
 
-Status: **Open** 2026-12-05. Approved by the owner after ADR-020 was merged ("Let's get started"). Progress in [progress](progress.md).
+Status: **Open** 2026-12-05. Approved by the owner after ADR-020 was merged ("Let's get started"). All seven steps are built and committed; the profile before and after is taken ([progress](progress.md)). Left: on the new firmware the unit did not come back from an idle that followed Stream, 3 times in the last 3 tries (the old firmware: 3 of 3 back). Its cause is to be found and fixed before this closes ([progress](progress.md), "Open").
 
 A dependency update with no functional change, as ADR-003 was: the firmware behaves the same before and after. Anything that would change behaviour is a separate ADR.
 
