@@ -64,7 +64,7 @@ The noise between two runs: memory within about 600 B; render and drawing times 
 
 ## Step 2: XPowersLib to `17132a5`
 
-- Five upstream commits: `getIrqStatus()`'s byte order (we never use its value), the AXP202 address and EXTEN bit, an end-of-life path for the new I2C driver, SY6970. No change in our code.
+- Five upstream commits: `getIrqStatus()`'s byte order (we never use its value: wrong, see "2026-12-06 morning" below), the AXP202 address and EXTEN bit, an end-of-life path for the new I2C driver, SY6970. No change in our code.
 - Build: no warning from our code (XPowersLib included), `dependencies.lock` unchanged.
 - On the unit, over the air: `state_change --min-largest-dma 70000` passes (77,824 B); `pmic` reads as before. The interrupt path (`isVbusInsert` / `isVbusRemove`) needs a cable plugged and pulled: on the owner's list for the end. The `USB power in/out` lines this unit logs all along are its own VBUS reading near the threshold, with no PMIC interrupt, before this step as after.
 
@@ -142,7 +142,7 @@ What it shows:
 - **Internal RAM: 2.6 to 2.9 KB less free, and the largest DMA block 4 KB smaller (81,920 to 77,824 B; 53,248 to 49,152 B with Bluetooth up).** Real, in every run on the new firmware. Static internal RAM grew 1,192 B with ESP-IDF v6.1.1; the rest is at run time and not yet split by step. The largest block moves in 4 KB pages, so 2.6 to 2.9 KB less was enough to drop a page. Still well above the 70,000 B mark `state_change` checks.
 - **Sleep: not measured on the new firmware.** The unit counts only idle on battery, and on this cable its USB power reads in and out every few seconds. The after runs happened to get 0 to 2.4 s of battery idle out of 60 s (the before runs 20 to 41 s), so their shares rest on almost nothing. The owner chose to keep the cable in.
 
-## Open: the unit does not come back from an idle after Stream (found 2026-12-06, 01:15)
+## The unit did not come back from an idle after Stream (found 2026-12-06, 01:15)
 
 **What happens.** On the new firmware, `idle 10` sent over Wi-Fi a few seconds after Stream was chosen and left (Bluetooth up, then down) did not come back:
 
@@ -178,3 +178,18 @@ A failed cycle leaves the unit unreachable until a touch, or until it restarts b
 **The repro, again** (`logs/rc/adr022/repro_*.txt`): the old firmware 9 of 9, step 1 8 of 8, step 3 8 of 8, the final firmware 8 of 8 on steady USB power. Then the sleep counters showed the cable had given steady power since the replug (4.5 V, no battery idle at all): none of those cycles light-slept, so none of them tested the failure. With the cable out (on battery, 82% of each idle asleep) the final firmware came back 6 of 6. With the cable in and flickering again, as last night (the owner: the unit's charge current is more than the PC's port gives, so its voltage sags), the final firmware came back 6 of 6, and with the interrupt fix 12 of 12.
 
 So: 3 failures in about 5 tries last night, none in 38 this morning, 18 of them under the same flicker. No Kestrel was connected in any of last night's runs (each Stream only waited, and Bluetooth stopped within a second of leaving it), so Bluetooth is not the trigger. What made last night different is not found. The owner's requirement stands: whatever the supply does, the unit must not freeze.
+
+## Closed (2026-12-06, midday)
+
+The owner closed this ADR with the freeze unexplained; it moves to [ADR-024](../ADR-024-unsteady_supply/README.md), which keeps the dependency update and the functional fix apart. Last checks, on the final firmware with the interrupt fix (`834415f`, plain build, profiling off), over Wi-Fi:
+
+- `scenario state_change` passes.
+- **Internal DMA memory at rest:** 81,920 B after a reboot, the same as before the update. The profile's 77,824 B was taken on the profiling build; this is the plain one. It stayed at 81,920 B through 6 Stream cycles and 3 Stream-and-idle cycles. One boot read 57,344 B at rest with the same free total, after an update over the air and 12 repro cycles under the sagging supply. Not seen again, and not explained.
+- **`scenario layer_tour --min-largest-dma 70000` fails, and did before this update.** Stream brings Bluetooth up, and the largest block then falls to 51,200 B. It comes back to 81,920 B as soon as Stream is left, and free internal RAM comes back. The old firmware read 51,200 to 53,248 B with Stream up (the profile). ADR-020's own mark, "the lowest above 60 KB while Bluetooth is up", was never met: ADR-020 did not run this tour with Stream in it.
+- **The crash path:** `hang` tripped the task watchdog and the unit restarted. The core dump partition, read over USB, holds a new dump naming `lvgl` as the task that did not feed the watchdog.
+- **The log over Wi-Fi starts late.** It begins when the remote control comes up, about 5.9 s into boot. So the boot's first lines never reach it, `CrashReport`'s reset reason and stored dump among them; they go to the USB console only. That is why last night's restart left no reason to read. This is the first thing ADR-024 needs.
+
+Not done, and not claimed:
+- `ui_snaps.py` capture and compare: there is no capture from before the update. The level tile and the update offer were compared by snap, the note pixel for pixel.
+- The USB console across a `state_change` over USB: the cable sags, so the unit light-sleeps and its console drops.
+- The owner's checks by hand: SoftAP set-up from the phone; a Kestrel pull and Stream with a real Kestrel (NimBLE's pairing changed in v6.1.1); the panel's brightness on the glass.

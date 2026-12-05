@@ -1,0 +1,50 @@
+# ADR-024: the unit never freezes on an unsteady supply
+
+Status: **Draft** 2026-12-06. Not approved. Comes from ADR-022, which found the freeze and closed without its cause ([ADR-022 progress](../ADR-022-dependency_update/progress.md), "The unit did not come back from an idle after Stream" and after).
+
+## What we want
+
+Whatever the USB supply does (sagging, dropping in and out many times a minute, or gone), the unit keeps running, or restarts by itself and comes back. It never sits frozen until someone touches it. After any reset it says why, in a way that can be read without a USB cable.
+
+## Owner's direction (2026-12-06)
+
+- The requirement: the firmware must handle an unsteady supply and must not let the unit freeze.
+- The owner's explanation of the flicker: the unit draws more current than the PC's port gives, so the port's voltage sags.
+
+## What we know (2026-12-06)
+
+- **The freeze, as seen** (the turret unit `owmc-8626470`, on a PC port, ADR-022's final firmware). `idle 10` over Wi-Fi a few seconds after Stream was left did not come back three times between 01:15 and 02:00:
+  - once the unit was unreachable for about 10 minutes, then answered with no restart;
+  - once it had restarted about 9 minutes later;
+  - once it was still unreachable after 23 minutes and needed a touch.
+
+  Later that morning, 38 tries did not fail: 18 of them on the same flickering supply, 6 on battery with light sleep. The old firmware got 3 tries on the flicker that night, and all came back. So nothing yet ties the freeze to one firmware.
+- **Nothing recorded why.** The restart left no core dump, so it was not a panic: a brownout, an RTC watchdog or a power cycle. Its reason was not readable over Wi-Fi:
+  - `crash_report_log_last_reset()` logs the reset reason (and a stored dump after a crash) about 2 ms into boot;
+  - the remote control's log over Wi-Fi (`rc_net`'s ring) starts at about 5.9 s, so those lines go to the USB console only;
+  - the USB console drops once the unit light-sleeps on this cable, and comes back only on a replug.
+- **The supply.** On this cable the PMIC reads USB power present, then gone, every few seconds (`pmic`: `usb=1` with `vbus=0`; `pmic regs`: `vbus_good=0`). By default the unit takes up to 1000 mA from USB (`vbus_current_limit`, `pmic_settings.c`) and charges at 500 mA. A PC's USB 2.0 port is specified for 500 mA. ADR-016 already lowered the system voltage floor to 4.1 V (VSYS DPM) so the cell charges from a PC port.
+- **Each flicker moves the power state.** On USB power the firmware holds a power lock (no light sleep); without it the unit light-sleeps when idle. So a flickering supply toggles that lock and the "USB power in/out" handling every few seconds.
+- **The brownout detector** is on at its highest level (`CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7`).
+
+## What we propose (to be settled before approval)
+
+1. **Make every reset explain itself over Wi-Fi.** The boot's first lines (the reset reason, the stored dump's summary) reach the log over Wi-Fi, and `state` (or `pmic`) gives the last reset's reason. Then any freeze or restart in the field or on the bench leaves its evidence, whoever is watching.
+2. **Make the sag on purpose.** Reproduce it rather than wait for it: the PC port with the input limit above what the port gives, or a bench supply with a current limit. Log the PMIC's view over the run (USB present, input voltage, the input limit in force, the system voltage), with the reset reasons from step 1.
+3. **Fix at the cause.** What the cause is decides the fix; nothing here is chosen yet. Candidates to test, not to stack:
+   - an input current limit above what the port gives;
+   - the power state flapping with the supply (the power lock, light sleep entered and left on every flicker);
+   - a wake line left low or a wake source lost, so the unit sleeps with nothing to wake it;
+   - a brownout.
+
+   If one cause is not enough, a last line of defence, so the unit restarts by itself rather than staying frozen, is a separate choice put to the owner.
+
+## How the unit shows it works
+
+- A reset of any kind (`reboot`, `hang`, a cable pull on battery) is read over Wi-Fi afterwards with its reason.
+- On the supply that sags (step 2), the ADR-022 repro (`logs/rc/adr022/repro.sh`: Stream, then `idle 10`) and plain idles run for under 10 minutes each: the unit comes back from every one, or restarts by itself and says why. The counters (`sleep`: `idle_battery_s`, `slept_s`) show the runs really light-slept.
+- `scenario state_change` passes.
+
+## Not in this ADR
+
+- `layer_tour --min-largest-dma 70000` with Stream in the round: Bluetooth brings the largest DMA block to about 51 KB, below ADR-020's own 60 KB mark, on the firmware before ADR-022 as after. A memory question for its own ADR.
