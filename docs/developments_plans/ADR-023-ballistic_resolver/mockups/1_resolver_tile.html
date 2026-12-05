@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Resolver tile</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.scr{background:#000;border-radius:30px;box-sizing:border-box;padding:8px;font-family:Montserrat,sans-serif;color:#fff;box-shadow:0 0 0 3px #303033;overflow:hidden;flex:none}
+.L{width:456px;height:280px}.P{width:280px;height:456px}
+.cell{background:#424242;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;padding:0}
+.cap{font-size:20px;line-height:24px;color:#bdbdbd}
+.big{font-weight:500;letter-spacing:-1px}
+.u{font-size:20px;color:#e0e0e0}
+.note{font-family:Inter,sans-serif;font-size:14px;line-height:20px;color:#b8b8bc;margin:12px 0 0}
+.note b{color:#f0f0f0;font-weight:600}
+.tile{border-radius:8px;font-family:Inter,sans-serif;font-size:12px;line-height:15px;display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding:4px}
+a{color:#ffb74d}a:hover{color:#ffe0b2}
+</style>
+</head>
+<body>
+<div style="width:1360px;height:1120px;box-sizing:border-box;padding:44px 48px;background:#161618;font-family:Inter,sans-serif;color:#f0f0f0">
+<h1 style="margin:0;font-size:28px;font-weight:600">The resolver tile, left of the level</h1>
+<p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1100px">Real size: one screen pixel is one pixel here. Black, Montserrat, grey cells and orange as on the unit today. The numbers are for illustration only (a 6.5 Creedmoor 147 gr at 520 m).</p>
+
+<div style="display:grid;grid-template-columns:456px 456px 280px;column-gap:36px;row-gap:40px;margin-top:32px">
+
+<div>
+<div style="font-size:13px;font-weight:600;color:#d0d0d4;letter-spacing:.5px;margin-bottom:10px">WHERE IT SITS: THE TILE GRID</div>
+<div style="display:grid;grid-template-columns:40px repeat(4,96px);grid-template-rows:24px repeat(3,58px);gap:8px">
+<div></div>
+<div class="tile" style="color:#77777c">col 0</div><div class="tile" style="color:#ffb74d">col 1</div><div class="tile" style="color:#77777c">col 2</div><div class="tile" style="color:#77777c">col 3</div>
+<div class="tile" style="color:#77777c">row 0</div>
+<div></div>
+<div class="tile" style="border:1px dashed #4a4a4e;color:#6d6d72">nothing</div>
+<div class="tile" style="background:#2c2c30;color:#d0d0d4">Timer</div>
+<div></div>
+<div class="tile" style="color:#77777c">row 1</div>
+<div class="tile" style="border:1px dashed #4a4a4e;color:#6d6d72">Update (auto)</div>
+<div class="tile" style="background:#3a2a12;border:2px solid #ff9800;color:#fff;font-weight:600">Resolver</div>
+<div class="tile" style="background:#2c2c30;color:#fff;font-weight:600">Level</div>
+<div class="tile" style="background:#2c2c30;color:#d0d0d4">Settings</div>
+<div class="tile" style="color:#77777c">row 2</div>
+<div class="tile" style="border:1px dashed #4a4a4e;color:#6d6d72">Calibration</div>
+<div class="tile" style="background:#3a2a12;border:2px solid #ff9800;color:#fff">Resolver set-up</div>
+<div class="tile" style="background:#2c2c30;color:#d0d0d4">Dope</div>
+<div></div>
+</div>
+<p class="note"><b>From the level, swipe right</b> (finger moves left to right) to reach the resolver. <b>Its set-up tile sits below it</b>, reached the same way as the dope tile below the level. Column 0 stays reserved for the unit's own screens. The resolver has nothing above it: one way down, one way back.</p>
+<p class="note">The level gains a fourth swipe. Its foregrounds already take away swipes they have no use for (ADR-017); the resolver swipe would be kept for all of them.</p>
+</div>
+
+<div>
+<div style="font-size:13px;font-weight:600;color:#d0d0d4;letter-spacing:.5px;margin-bottom:10px">LANDSCAPE (ROTATION 1)</div>
+<div class="scr L" style="display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;gap:20px;height:122px">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center">
+<div class="cap">Elevation · 3° up</div>
+<div class="big" style="font-size:80px;line-height:86px">3.5</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center">
+<div class="cap">Wind</div>
+<div class="big" style="font-size:80px;line-height:86px">R0.9</div>
+</div>
+</div>
+<div style="display:flex;gap:20px;height:122px">
+<button class="cell" style="flex:1"><span class="cap">Range</span><span><span class="big" style="font-size:40px">520</span><span class="u"> m</span></span></button>
+<button class="cell" style="flex:1"><span class="cap">Wind</span><span><span class="big" style="font-size:40px">4.0</span><span class="u"> m/s</span></span></button>
+<button class="cell" style="flex:1"><span class="cap">From</span><span style="display:flex;align-items:center;gap:6px"><svg width="30" height="30" viewBox="0 0 48 48" fill="none" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="24" r="21" stroke="#9e9e9e" stroke-width="3"></circle><line x1="24" y1="24" x2="24" y2="8" stroke="#fff" stroke-width="4"></line><g transform="rotate(90 24 24)"><line x1="24" y1="3" x2="24" y2="17" stroke="#ff9800" stroke-width="4"></line><polyline points="19,12 24,17 29,12" stroke="#ff9800" stroke-width="4"></polyline></g></svg><span class="big" style="font-size:36px">3:00</span></span></button>
+</div>
+</div>
+<p class="note"><b>Top: the answer, read only</b>, white on black, no cell (nothing to tap). Elevation and wind hold in mil, signed as the dope card (R/L). The angle of the shot comes from the level sensor, live.</p>
+<p class="note"><b>Bottom: the three inputs</b>, grey cells of 133 × 122 px (10.4 × 9.5 mm). Tap one to change it. <b>From</b> is the wind's clock direction relative to the bore; its dial shows the bore (white) and the wind (orange).</p>
+</div>
+
+<div style="grid-row:span 2">
+<div style="font-size:13px;font-weight:600;color:#d0d0d4;letter-spacing:.5px;margin-bottom:10px">PORTRAIT (ROTATION 0)</div>
+<div class="scr P" style="display:flex;flex-direction:column">
+<div style="height:74px;display:flex;align-items:center;justify-content:space-between;padding:0 6px">
+<div><div style="font-size:24px;line-height:28px">Elevation</div><div class="cap">3° up</div></div>
+<div class="big" style="font-size:66px">3.5</div>
+</div>
+<div style="height:74px;margin-top:8px;display:flex;align-items:center;justify-content:space-between;padding:0 6px">
+<div style="font-size:24px;line-height:28px">Wind</div>
+<div class="big" style="font-size:66px">R0.9</div>
+</div>
+<div style="display:flex;gap:20px;height:122px;margin-top:20px">
+<button class="cell" style="flex:1"><span class="cap">Range</span><span><span class="big" style="font-size:40px">520</span><span class="u"> m</span></span></button>
+<button class="cell" style="flex:1"><span class="cap">Wind</span><span><span class="big" style="font-size:40px">4.0</span><span class="u"> m/s</span></span></button>
+</div>
+<button class="cell" style="height:122px;margin-top:20px;flex-direction:row;gap:18px"><svg width="64" height="64" viewBox="0 0 48 48" fill="none" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="24" r="21" stroke="#9e9e9e" stroke-width="2.5"></circle><line x1="24" y1="24" x2="24" y2="8" stroke="#fff" stroke-width="3.5"></line><g transform="rotate(90 24 24)"><line x1="24" y1="3" x2="24" y2="17" stroke="#ff9800" stroke-width="3.5"></line><polyline points="19,12 24,17 29,12" stroke="#ff9800" stroke-width="3.5"></polyline></g></svg><span style="display:flex;flex-direction:column;align-items:flex-start"><span class="cap">Wind from</span><span class="big" style="font-size:44px;line-height:50px">3:00</span></span></button>
+</div>
+<p class="note">Same content. The answer as two rows (label left, value right, as the dope card's portrait rows); the inputs as two cells and one full-width row.</p>
+</div>
+
+<div>
+<div style="font-size:13px;font-weight:600;color:#d0d0d4;letter-spacing:.5px;margin-bottom:10px">STATE: THE WIND'S DIRECTION IS LOST</div>
+<div class="scr L" style="display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;gap:20px;height:122px">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center">
+<div class="cap">Elevation · 3° up</div>
+<div class="big" style="font-size:80px;line-height:86px">3.5</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center">
+<div class="cap">Wind</div>
+<div class="big" style="font-size:80px;line-height:86px;color:#616161">–</div>
+</div>
+</div>
+<div style="display:flex;gap:20px;height:122px">
+<button class="cell" style="flex:1"><span class="cap">Range</span><span><span class="big" style="font-size:40px">520</span><span class="u"> m</span></span></button>
+<button class="cell" style="flex:1"><span class="cap">Wind</span><span><span class="big" style="font-size:40px">4.0</span><span class="u"> m/s</span></span></button>
+<button class="cell" style="flex:1;background:#e65100"><span class="cap" style="color:#fff">From</span><span class="big" style="font-size:30px">Aim again</span></button>
+</div>
+</div>
+<p class="note">The wind is held fixed to the ground while the rifle turns. If the motion sensor restarts (and loses its heading), the unit says so: no wind hold until the wind is aimed again. Elevation does not need it and stays.</p>
+</div>
+
+<div>
+<div style="font-size:13px;font-weight:600;color:#d0d0d4;letter-spacing:.5px;margin-bottom:10px">STATE: NO RIFLE YET</div>
+<div class="scr L" style="display:flex;flex-direction:column;gap:20px">
+<div style="height:122px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
+<div style="font-size:32px;line-height:38px">No rifle yet</div>
+<div class="cap" style="margin-top:6px">Receive one from the Kestrel app in set-up, below</div>
+</div>
+<div style="display:flex;gap:20px;height:122px">
+<button class="cell" style="flex:1"><span class="cap">Range</span><span><span class="big" style="font-size:40px">520</span><span class="u"> m</span></span></button>
+<button class="cell" style="flex:1"><span class="cap">Wind</span><span><span class="big" style="font-size:40px">4.0</span><span class="u"> m/s</span></span></button>
+<button class="cell" style="flex:1"><span class="cap">From</span><span style="display:flex;align-items:center;gap:6px"><svg width="30" height="30" viewBox="0 0 48 48" fill="none" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="24" r="21" stroke="#9e9e9e" stroke-width="3"></circle><line x1="24" y1="24" x2="24" y2="8" stroke="#fff" stroke-width="4"></line><g transform="rotate(90 24 24)"><line x1="24" y1="3" x2="24" y2="17" stroke="#ff9800" stroke-width="4"></line><polyline points="19,12 24,17 29,12" stroke="#ff9800" stroke-width="4"></polyline></g></svg><span class="big" style="font-size:36px">3:00</span></span></button>
+</div>
+</div>
+<p class="note">Before the first rifle arrives the answer area says what is missing and where to go. The inputs still work, so range and wind can be set beforehand.</p>
+</div>
+
+</div>
+</div>
+</body>
+</html>
