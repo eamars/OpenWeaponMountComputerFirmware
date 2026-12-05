@@ -67,3 +67,10 @@ The noise between two runs: memory within about 600 B; render and drawing times 
 - Five upstream commits: `getIrqStatus()`'s byte order (we never use its value), the AXP202 address and EXTEN bit, an end-of-life path for the new I2C driver, SY6970. No change in our code.
 - Build: no warning from our code (XPowersLib included), `dependencies.lock` unchanged.
 - On the unit, over the air: `state_change --min-largest-dma 70000` passes (77,824 B); `pmic` reads as before. The interrupt path (`isVbusInsert` / `isVbusRemove`) needs a cable plugged and pulled: on the owner's list for the end. The `USB power in/out` lines this unit logs all along are its own VBUS reading near the threshold, with no PMIC interrupt, before this step as after.
+
+## Step 3: `esp_lvgl_port` 2.7.2 to 2.9.2
+
+- The manifest's `~2.7.1` became `^2.9.2`; `dependencies.lock` moves to 2.9.2.
+- What we use (the task, lock and unlock, stop and resume, task wake, touch, `lvgl_port_rotate_area`) changed only in names (`lv_indev_set_disp` to `lv_indev_set_display`) and a `const`. The rest is for RGB and MIPI-DSI panels, PPA and a USB input stack. Its build now compiles its PPA source on every chip, the S3 included, where it is empty. The SIMD drawing code changed only in whitespace, and we do not use it (`CONFIG_LV_DRAW_SW_ASM_NONE`).
+- Build: no warning from our code. The image stays 2,573,920 B (flash segments are padded to 64 KB pages, so small changes do not show in it).
+- On the unit, over the air: `state_change --min-largest-dma 70000` passes (77,824 B).
