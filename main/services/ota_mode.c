@@ -1,6 +1,5 @@
 #include "ota_mode.h"
 
-#include <ctype.h>
 #include <string.h>
 
 #include "low_power_mode.h"
@@ -326,39 +325,42 @@ static size_t put_code_point(char * out, uint32_t cp) {
 }
 
 
-// A JSON string's escapes decoded in place (the parser hands the text as written: "\n" showed as a backslash and an
-// n). The result is never longer than the text
-static void json_unescape(char * s) {
+// The decoded note (the parser decodes the escapes) fitted to the panel's fonts, in place: a tab becomes a space,
+// a carriage return, backspace or form feed is dropped, a character beyond U+FFFF (an emoji) has no glyph and becomes
+// one '?', and the rest goes through put_code_point. The result is never longer than the text
+static void note_fit_font(char * s) {
     char * out = s;
-    for (const char * in = s; *in != '\0'; in++) {
-        if (*in != '\\' || in[1] == '\0') {
-            *out++ = *in;
-            continue;
+    for (const unsigned char * in = (const unsigned char *) s; *in != '\0';) {
+        uint32_t cp = *in;
+        int extra = 0;
+        bool broken = cp >= 0x80 && cp < 0xC0;     // a continuation byte with no lead (the parser rejects these)
+        if (cp >= 0xF0) {
+            cp &= 0x07;
+            extra = 3;
+        }
+        else if (cp >= 0xE0) {
+            cp &= 0x0F;
+            extra = 2;
+        }
+        else if (cp >= 0xC0) {
+            cp &= 0x1F;
+            extra = 1;
         }
         in++;
-        switch (*in) {
-        case 'n': *out++ = '\n'; break;
-        case 't': *out++ = ' '; break;
-        case 'r': case 'b': case 'f': break;
-        case 'u': {
-            uint32_t cp = 0;
-            int digits = 0;
-            while (digits < 4 && isxdigit((unsigned char) in[1])) {
-                char c = *++in;
-                cp = cp * 16 + (uint32_t) (isdigit((unsigned char) c) ? c - '0' : (tolower((unsigned char) c) - 'a' + 10));
-                digits++;
-            }
-            // A character beyond 0xFFFF (an emoji) comes as a pair of surrogates and has no glyph here: one '?' for
-            // the pair (the low half that follows is skipped)
-            bool surrogate = digits == 4 && cp >= 0xD800 && cp <= 0xDFFF;
-            if (surrogate && cp <= 0xDBFF && in[1] == '\\' && in[2] == 'u' &&
-                (in[3] == 'd' || in[3] == 'D') && strchr("cdefCDEF", in[4]) != NULL && in[4] != '\0') {
-                in += 6;    // the low half: \uDCxx to \uDFxx
-            }
-            out += put_code_point(out, (digits == 4 && !surrogate) ? cp : '?');
-            break;
+        for (; extra > 0 && (*in & 0xC0) == 0x80; extra--) {
+            cp = (cp << 6) | (*in++ & 0x3F);
         }
-        default: *out++ = *in; break;   // \" \\ \/
+        if (broken || extra > 0) {
+            *out++ = '?';
+        }
+        else if (cp == '\t') {
+            *out++ = ' ';
+        }
+        else if (cp == '\r' || cp == '\b' || cp == '\f') {
+            continue;
+        }
+        else {
+            out += put_code_point(out, cp > 0xFFFF ? '?' : cp);
         }
     }
     *out = '\0';
@@ -380,7 +382,7 @@ static esp_err_t read_note(jparse_ctx_t * jctx, char * note, size_t size) {
         heap_caps_free(text);
         return ESP_FAIL;
     }
-    json_unescape(text);
+    note_fit_font(text);
     size_t used = strlen(text);
     if (used < size) {
         memcpy(note, text, used + 1);

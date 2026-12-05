@@ -80,3 +80,13 @@ The noise between two runs: memory within about 600 B; render and drawing times 
 - The driver gains `set_brightness` (the panel's WRDISBV command, 10 bits) and nothing else changes in its code; our own brightness command (0x51 in `board/bsp.c`) stays. 3.0.0 asks for ESP-IDF 5.5.4 or later, not 6.0.0: v6.1.1 qualifies. `cmake_utilities` stays 0.5.3 (the driver still asks for `0.*`).
 - Build: no warning from our code; the image 48 B larger (2,573,968 B).
 - On the unit, over the air: `state_change --min-largest-dma 70000` passes (77,824 B); the level tile draws as before (snap). The panel's brightness on the glass: the owner's check.
+
+## Step 5: `json_parser` 1.0.3 to 2.0.0 (`jsmn` 1.1.0 to 1.2.0)
+
+- The calls we use are the same in 2.0; it adds new ones. What changes is that strings come back decoded, so `json_unescape` in `ota_mode.c` would have decoded the release note twice.
+- `json_unescape` did more than decode: a tab became a space; `\r`, `\b` and `\f` were dropped; a character beyond U+FFFF became one `?`; typographic quotes, dashes and the ellipsis became ASCII stand-ins (`put_code_point`). It is replaced by `note_fit_font`, which applies the same rules to the decoded text. One difference, only for input our tools never write: a typographic character sent unescaped in the manifest now gets its stand-in too (before, only escaped ones did; `json.dumps` in `ota_host.py` escapes every non-ASCII character).
+- Build: no warning from our code. The image 1,824 B larger (2,575,792 B).
+- On the unit, over the air:
+  - The test note from step 0 shows pixel for pixel as before, top and scrolled; only the firmware version line differs.
+  - The GitHub check over HTTPS (with the local host off): the v1.4.1 release's manifest read whole (its note has `\u2022` bullets), not offered as older than the running build.
+  - `state_change --min-largest-dma 70000` passes (77,824 B).

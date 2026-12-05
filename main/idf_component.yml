@@ -17,7 +17,7 @@ dependencies:
   lvgl/lvgl: ^9.5.0
   espressif/esp_lvgl_port: ^2.9.2
   espressif/esp_lcd_touch: ^1.2.1
-  espressif/json_parser: ^1.0.3
+  espressif/json_parser: ^2.0.0
   espressif/mdns: ^1.8.2
   espressif/esp_lcd_sh8601: ^3.0.0
   espressif/network_provisioning: ^1.4.0
