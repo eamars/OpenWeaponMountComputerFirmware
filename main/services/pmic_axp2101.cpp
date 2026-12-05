@@ -390,7 +390,14 @@ void axp2101_monitor_task(void * args) {
         }
         if (bits & PMIC_INTERRUPT_EVENT_BIT) {
             // Handle PMIC interrupt
-            uint32_t irq_status = (uint32_t) PMU.getIrqStatus();
+            // Cleared below register by register as read here, not from getIrqStatus()'s packed value (ADR-022);
+            // getIrqStatus() reads them again for the is...Irq() checks
+            const uint8_t irq_sts[3] = {
+                (uint8_t) PMU.readRegister(XPOWERS_AXP2101_INTSTS1),
+                (uint8_t) PMU.readRegister(XPOWERS_AXP2101_INTSTS2),
+                (uint8_t) PMU.readRegister(XPOWERS_AXP2101_INTSTS3),
+            };
+            (void) PMU.getIrqStatus();
 
             if (PMU.isDropWarningLevel2Irq()) {
                 ESP_LOGI(TAG, "isDropWarningLevel2");
@@ -477,9 +484,9 @@ void axp2101_monitor_task(void * args) {
             }
             // Clear only what was read and handled (write 1 to clear, p.43): an event that came in meanwhile stays
             // set, keeps the line low and is handled on the next pass
-            PMU.writeRegister(XPOWERS_AXP2101_INTSTS1, (irq_status >> 16) & 0xFF);
-            PMU.writeRegister(XPOWERS_AXP2101_INTSTS2, (irq_status >> 8) & 0xFF);
-            PMU.writeRegister(XPOWERS_AXP2101_INTSTS3, irq_status & 0xFF);
+            PMU.writeRegister(XPOWERS_AXP2101_INTSTS1, irq_sts[0]);
+            PMU.writeRegister(XPOWERS_AXP2101_INTSTS2, irq_sts[1]);
+            PMU.writeRegister(XPOWERS_AXP2101_INTSTS3, irq_sts[2]);
         }
 
         // Read status
