@@ -19,6 +19,7 @@
 #include "dope_view.h"
 #include "level_band.h"
 #include "level_card.h"
+#include "level_stream.h"
 #include "display_shape.h"
 #include "common.h"
 #include "system_config.h"
@@ -270,6 +271,13 @@ static const level_foreground_t level_foregrounds[LEVEL_FOREGROUND_COUNT] = {
         .set_rotation = level_card_set_rotation,
         .tiles = LV_DIR_BOTTOM,
     },
+    // The Kestrel's one target, live (ADR-020): neither the timer nor the card
+    [LEVEL_FOREGROUND_STREAM] = {
+        .constructor = level_stream_create,
+        .destructor = level_stream_delete,
+        .set_rotation = level_stream_set_rotation,
+        .tiles = LV_DIR_NONE,
+    },
 };
 
 static const level_foreground_t * current_foreground = NULL;
@@ -450,9 +458,9 @@ bool digital_level_view_show_foreground(int foreground) {
 // In the order of their stored values
 static const char * const background_names[DIGITAL_LEVEL_VIEW_TYPE_COUNT] = {"Level", "Block", "Chevrons", "Off"};
 // As the page lists them, Off last; the stored values are in the order they were added
-static const char * const foreground_names[LEVEL_FOREGROUND_COUNT] = {"Match", "Dope", "Off"};
+static const char * const foreground_names[LEVEL_FOREGROUND_COUNT] = {"Match", "Dope", "Stream", "Off"};
 static const uint8_t foreground_values[LEVEL_FOREGROUND_COUNT] = {
-    LEVEL_FOREGROUND_MATCH, LEVEL_FOREGROUND_DOPE, LEVEL_FOREGROUND_OFF,
+    LEVEL_FOREGROUND_MATCH, LEVEL_FOREGROUND_DOPE, LEVEL_FOREGROUND_STREAM, LEVEL_FOREGROUND_OFF,
 };
 
 // The colours a tilt or the level can show: LVGL's palette, and black (LV_PALETTE_BLACK, after the palette)

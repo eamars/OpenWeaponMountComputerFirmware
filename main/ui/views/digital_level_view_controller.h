@@ -31,6 +31,7 @@ typedef enum {
     LEVEL_FOREGROUND_MATCH = 0,  // the band: the timer bar and the dope (level_band.c)
     LEVEL_FOREGROUND_OFF,
     LEVEL_FOREGROUND_DOPE,       // the card as rows, no timer (level_card.c, ADR-018)
+    LEVEL_FOREGROUND_STREAM,     // the Kestrel's one target, live (level_stream.c, ADR-020)
     LEVEL_FOREGROUND_COUNT,
 } level_foreground_type_t;
 

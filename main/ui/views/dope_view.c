@@ -550,6 +550,17 @@ static uint8_t zero_side_flag(int16_t x10, float mil, uint8_t left_flag, uint8_t
 }
 
 
+void dope_target_from_kestrel(dope_target_t * target, float elevation_mil, float wind1_mil, float wind2_mil) {
+    memset(target, 0, sizeof(*target));
+    target->elevation_x10 = hold_x10(-elevation_mil);
+    target->wind_x10 = hold_x10(-wind1_mil);
+    target->gust_x10 = hold_x10(-wind2_mil);
+    target->flags = DOPE_TARGET_SET | DOPE_TARGET_FROM_KESTREL |
+                    zero_side_flag(target->wind_x10, -wind1_mil, DOPE_TARGET_WIND_LEFT, DOPE_TARGET_WIND_RIGHT) |
+                    zero_side_flag(target->gust_x10, -wind2_mil, DOPE_TARGET_GUST_LEFT, DOPE_TARGET_GUST_RIGHT);
+}
+
+
 // A complete pull replaces the card's first 10 targets, the Kestrel's Target Card: the pulled ones from the Kestrel
 // (the Kestrel's signs are negative up and negative right, the card's positive), the rest of the 10 empty. Targets
 // past 10 are entered by hand and stay (owner, 2026-11-07). The names follow the Kestrel's, which can differ
@@ -560,16 +571,9 @@ static void apply_pull(const kestrel_status_t * s) {
         memset(target, 0, sizeof(*target));
         if (i < s->target_count) {
             const kl_target_t * k = &s->targets[i];
-            target->elevation_x10 = hold_x10(-k->elevation_mil);
-            target->wind_x10 = hold_x10(-k->wind1_mil);
-            target->gust_x10 = hold_x10(-k->wind2_mil);
+            dope_target_from_kestrel(target, k->elevation_mil, k->wind1_mil, k->wind2_mil);
             uint32_t range_m = (k->range_cm + 50) / 100;
             target->range_m = (uint16_t) (range_m > UINT16_MAX ? UINT16_MAX : range_m);
-            target->flags = DOPE_TARGET_SET | DOPE_TARGET_FROM_KESTREL |
-                            zero_side_flag(target->wind_x10, -k->wind1_mil, DOPE_TARGET_WIND_LEFT,
-                                           DOPE_TARGET_WIND_RIGHT) |
-                            zero_side_flag(target->gust_x10, -k->wind2_mil, DOPE_TARGET_GUST_LEFT,
-                                           DOPE_TARGET_GUST_RIGHT);
         }
         else {
             target->gust_x10 = DOPE_HOLD_NONE;

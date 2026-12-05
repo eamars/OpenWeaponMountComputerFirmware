@@ -20,6 +20,7 @@
 #include "bno085.h"
 #include "pmic_axp2101.h"
 #include "wifi.h"
+#include "kestrel_service.h"
 #include "lvgl_display.h"
 #include "app.h"
 #include "display_flush.h"
@@ -405,6 +406,7 @@ static void enter_idle_mode() {
     // Outside the LVGL lock: the Wi-Fi service posts to the UI bridge, which takes it. Returns once the radio is
     // off (ADR-005 step 3)
     wifi_request_suspend(WIFI_SUSPEND_IDLE);
+    kestrel_stream_suspend(true);       // the Kestrel's live stream (ADR-020), if the level shows it
 
     // Enable ESP32 power management module (automatically adjust CPU frequency based on RTOS scheduler). A failure
     // is logged and the unit idles at the active clock (ADR-005 C1)
@@ -463,6 +465,7 @@ static void exit_idle_mode() {
 
     // Outside the LVGL lock: the Wi-Fi service posts to the UI bridge, which takes it
     wifi_request_suspend(WIFI_SUSPEND_NONE);
+    kestrel_stream_suspend(false);
 }
 
 
