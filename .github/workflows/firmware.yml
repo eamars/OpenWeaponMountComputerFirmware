@@ -16,7 +16,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     # The ESP-IDF this project is built with
-    container: espressif/idf:v6.1
+    container: espressif/idf:v6.1.1
     outputs:
       version: ${{ steps.version.outputs.version }}
     defaults:
