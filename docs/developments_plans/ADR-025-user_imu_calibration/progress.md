@@ -60,3 +60,21 @@ The owner asked for the whole routine built now, to be tried and measured tonigh
   - `ui/settings/compass_page`: a Compass row in Settings after Level (LVGL's loop symbol until a compass icon is drawn), its page with Calibrate and the state (the record, the field now, the accuracy now).
 - **Not as drawn:** no date (the unit has no clock): "Calibrated, 52 uT". "uT" for µT: the unit's fonts have no µ. No "asks to be redone" by itself and no bearing cell (ADR-023 step 7b); the Calibrate row says "Field off the recorded" when the field now is 15 uT from the record.
 - **On the unit** (turret unit, off the turret, over Wi-Fi, `v1.4.1-80+resolver` with these changes): the Compass page read "Not calibrated, Field now 187 uT, Accuracy now: Low" (the 186 uT of ADR-023); Calibrate opened the routine in rotation 0; Start, the still step in 3.1 s, then "Upside down 1 of 3"; Cancel ended it with the gyroscope's calibration alone (`Dynamic calibration: 0x02`), back to Settings in rotation 2. `scenario state_change` PASS (largest DMA 77824). The moves, the pass and the failures need hands: tonight.
+
+## Step 1: tonight's tests (planned 2026-12-07)
+
+The owner's hands, Claude on the remote control over Wi-Fi (the unit keeps its log when out of reach; read on return). In this order; each ends in a verdict.
+
+1. **Level zero before** (indoors, the placement marker): `grav` cant, three placements. The reference for test 9.
+2. **The moves are recognised** (indoors, the bare unit): the routine through its moves. Pass: each right move advances with one beep, a wrong one (a door for a steering wheel) does not; no beep during a move. The verdict on the field indoors does not count.
+3. **The routine outdoors** (away from vehicles and steel, phone elsewhere): to its end. Record: the verdict, rounds, time, the field (expected near the Earth's here, about 55 to 60 uT). Pass: Pass within three rounds, the field within 20 to 80 uT and steady.
+4. **Again, straight after:** a second pass, in one round, the field within a few uT of the first.
+5. **Landmarks, bare unit** (outdoors, within Wi-Fi): the screen's normal at three landmarks with map bearings, `compass` read at each. Pass: each within 20 degrees after declination.
+6. **A restart** (`reboot`): the Compass page's field and accuracy straight after. Pass: the field as at the pass, not 186 uT.
+7. **Switched off and on** (the power menu, then the button): the same. Pass: the field as at the pass. This is whether Save DCD survives a power-off.
+8. **A failure keeps the old one:** the routine started next to steel (a car) and cancelled after a few moves; the Compass page's field; then a restart and the field again. Pass: the field after the restart as at test 3's pass. A failed calibration back after the restart means the pin reset saves the sensor's RAM, and the Fail screens' "old calibration is kept" is not true yet.
+9. **Level zero after:** as test 1. Pass: within 0.02 degrees of test 1.
+10. **The gyroscope after:** unit still, `aim 60`. Pass: drift under 0.05 mil a minute.
+11. **The beeper on the heading:** the unit on an edge, still, `compass 30` with `beep` in it. Record the heading's move while beeping.
+12. **On the rifle:** the unit mounted, the same landmarks as test 5. Pass: each within 20 degrees. Over 20 goes back to the owner (ADR: deviation card or typed direction).
+13. **Optional, the turret:** ADR-023's carried checks (step 0).
