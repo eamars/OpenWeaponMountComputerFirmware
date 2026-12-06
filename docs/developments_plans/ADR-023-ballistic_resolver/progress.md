@@ -75,3 +75,21 @@ The turret unit on the turret's cradle, over Wi-Fi, the gyroscope's self-calibra
 - The turret shakes the unit (its pitch motor; the rotation rate read 0.03 to 0.04 rad/s through every hold, against 0.005 off the cradle), so it is the worst case. A rifle panned between targets on a bipod is the case the datasheet warns of, so the runaway is not only the rig's.
 
 **What it means for the ADR:** the step's own test, a drift near the 15-degree clock step, is met within about a minute of the stage's widest turn. Aiming as planned (each target's direction kept from A over the whole stage) does not hold, and step 4's design is reopened; the owner decides how before step 4 starts.
+
+## Step 2, again: each target a quick swing from A (2026-12-06)
+
+The owner chose a quick swing from A for each target. The same unit and rig, straight after the run above. Each target: aim at A (read over 1 s), swing to the target 5 degrees a step, settle 2 s, read over 1 s; the swing is the heading turned between the two reads. Between targets the turret rolls the unit 5 degrees and back and returns to A. Eight targets in two `aim 120` traces. The last column is how far the heading at A had run away from the encoder since the first A. Log: `logs/rc/rc_adr023_swing_20261206_193114.log` (not tracked).
+
+| Target | Swing time | Encoder | Unit's swing | Unit less encoder | Heading at A, run away by |
+|---|---|---|---|---|---|
+| 5 | 3.6 s | 4.84 | 4.75 | −0.09 | 0.00 |
+| 15 | 9.4 s | 14.55 | 14.45 | −0.10 | −0.22 |
+| 30 | 14.0 s | 28.03 | 28.38 | 0.35 | 0.22 |
+| 15 | 9.4 s | 14.63 | 15.93 | 1.30 | 3.33 |
+| 30 | 14.0 s | 28.34 | 29.83 | 1.48 | 9.91 |
+| 5 | 3.6 s | 4.83 | 5.30 | 0.47 | 13.76 |
+| 15 | 9.4 s | 14.46 | 15.22 | 0.76 | 15.23 |
+| 30 | 16.7 s | 27.90 | 28.12 | 0.21 | 16.93 |
+
+- **Every swing within 1.5 degrees of the turret's,** a tenth of the 15-degree clock step, while the heading ran away by 17 degrees over the same four minutes. The turret swings slowly (up to 17 s for 30 degrees); a rifle swings in a second or two, so the runaway's share would be smaller still.
+- **So aiming as a swing from A holds,** and step 4 is built that way.

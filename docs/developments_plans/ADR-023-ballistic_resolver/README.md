@@ -1,6 +1,6 @@
 # ADR-023: a ballistic resolver, a whole stage worked out on the unit
 
-Status: **Open**. Approved by the owner 2026-12-06. Step 1 built: the build with and without the resolver, the Kestrel's rifle read with the holds matching the Kestrel's on the emulated Kestrel, the resolver tile for one target and its set-up tile with the weather by hand. Step 2 measured: the heading followed the turret out to 30 degrees, then ran away at about 20 degrees a minute after the turn back, so aiming (step 4) was reopened; the owner chose a quick swing from A for each target. Left: steps 3 to 6; the owner's check of the shot's angle (which way is up) on a unit. Progress in [progress.md](progress.md).
+Status: **Open**. Approved by the owner 2026-12-06. Step 1 built: the build with and without the resolver, the Kestrel's rifle read with the holds matching the Kestrel's on the emulated Kestrel, the resolver tile for one target and its set-up tile with the weather by hand. Step 2 measured: the heading followed the turret out to 30 degrees, then ran away at about 20 degrees a minute after the turn back, so aiming (step 4) was reopened; the owner chose a quick swing from A for each target, and on the turret every swing came within 1.5 degrees of the turret's while the heading ran away by 17. Left: steps 3 to 6; the owner's check of the shot's angle (which way is up) on a unit. Progress in [progress.md](progress.md).
 
 ## What we want
 
