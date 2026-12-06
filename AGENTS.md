@@ -95,6 +95,8 @@ Changes are proven on a real unit, not only built. `tools/remote_control/rc_run.
 
 `tools/remote_control/ui_snaps.py` checks that a change left the screens as they were. `capture` snaps every tile and settings page in two rotations; `compare` diffs two captures. Live values (angle, readings, version) differ by nature.
 
+**A unit that does not come back** (from an idle, after a restart, or at all; ADR-024): before anything else, `send lastreset` and read the log over Wi-Fi (the unit keeps the last 256 KB of it, across idles). Open an ADR from what they show. A freeze seen three times on 2026-12-06 was never reproduced afterwards; its next occurrence is the evidence.
+
 Session logs go to `logs/rc/`, which is not tracked.
 
 ## Decisions and ADRs

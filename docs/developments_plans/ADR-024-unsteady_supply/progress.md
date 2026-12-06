@@ -36,3 +36,13 @@ So the owner's explanation holds: the unit asks this port for more than it gives
 **The log across an idle** (plain build, 256 KB ring): `idle 90` over Wi-Fi, then a new connection read the whole idle: entering idle at 25.7 s, the radio stopped, idle left at 115.7 s, the radio started; no line dropped.
 
 So since the three failures of 01:15 to 02:00: none in 53 tries (38 in ADR-022; here 12 repro cycles, 2 profiles and the idle above), over the old and the new firmware, the plain and the profiling build, steady USB, battery and the flicker.
+
+## Closed (2026-12-06)
+
+The owner closed this ADR with steps 1 and 2 built and the freeze not reproduced. What it leaves:
+- `lastreset`, the 256 KB log over Wi-Fi and `pmic ilim`, all proven on the turret unit (above).
+- In AGENTS.md: a unit that does not come back is read with `lastreset` and the log before anything else, and an ADR is opened from what they show.
+- A suspect, from the code and not proven: after a wake, a reconnect that keeps failing is retried until the 10-minute Wi-Fi expiry (`wifi.c`, ADR-005 B8), which matches the one failure that came back by itself after about 10 minutes. The log of the next occurrence shows whether it is this (`Disconnected, reason`).
+- Not done: step 3 (a fix with no cause found), and the owner's requirement is not shown met: a freeze can now be explained, not yet ruled out.
+
+The turret unit runs this ADR's plain build, its saved settings unchanged (USB input limit 1000 mA after a restart).

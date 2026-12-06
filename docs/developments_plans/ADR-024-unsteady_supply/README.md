@@ -1,6 +1,6 @@
 # ADR-024: the unit never freezes on an unsteady supply
 
-Status: **Open** 2026-12-06. Approved by the owner on 2026-12-06, before ADR-023 ("Yes, ADR-024 first"). Step 1 built ([progress](progress.md)). Comes from ADR-022, which found the freeze and closed without its cause ([ADR-022 progress](../ADR-022-dependency_update/progress.md), "The unit did not come back from an idle after Stream" and after).
+Status: **Built** 2026-12-06. Approved by the owner on 2026-12-06, before ADR-023 ("Yes, ADR-024 first"); closed by the owner the same day with steps 1 and 2 built and the freeze not reproduced ([progress](progress.md)). Every reset now says why over Wi-Fi, the log over Wi-Fi keeps over an hour, and the flicker can be switched on and off. Step 3 had no cause to fix: none in 53 tries after the three failures, the failing sequence included. If a unit does not come back again, AGENTS.md says to read `lastreset` and the log first and open an ADR from them. Comes from ADR-022, which found the freeze and closed without its cause ([ADR-022 progress](../ADR-022-dependency_update/progress.md), "The unit did not come back from an idle after Stream" and after).
 
 ## What we want
 
