@@ -169,6 +169,7 @@ Each point names the board that draws it.
    - Its holds are compared with the Kestrel's for the same inputs.
 2. **The heading's drift over a stage,** a short check on the turret: yaw steps of 5, 15 and 30 degrees at the pace of entering a stage, with handling between aims, then back to A. It measures how far the heading drifts, so the angles are kept as aimed with nothing to correct them. Only a drift near the 15-degree clock step (a runaway) would reopen how aiming works.
 3. **The stage card and the weather:** the stage wind, the target pages, set-up, the Weather page with Kestrel and Hand, stored on the unit.
+   - **Stored formats:** the stage (namespace `STAGE`) replaces step 1's single target (`TARGET`, left unused). The weather (`WEATHER`) changes layout to hold its source, how pressure is given, and the altitude and sea-level pressure, so a unit carrying step 1's weather starts once from the defaults (Hand, 15 °C, 1013.2 hPa, 50 %). Only the owner's units ever had step 1.
 4. **Aiming:** targets and the wind's direction, each a swing from A.
 5. **Send to the dope card.**
 6. **A rifle from the Kestrel app,** the unit showing itself as a Kestrel. It needs the app's side of receiving to be found first.

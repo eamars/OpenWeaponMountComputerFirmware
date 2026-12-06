@@ -71,7 +71,7 @@
 #define RC_MAX_ARGS 6   // "settings open How to pair"
 
 #define RC_BT_DEPTH 24
-#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim rifle stage"
+#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim rifle stage weather"
 
 
 typedef struct {
@@ -671,6 +671,33 @@ static bool rc_cmd_rifle(int argc, char **argv, char *reply, size_t reply_size) 
                     (double) s.kestrel.wind1_mil, (double) s.kestrel.wind2_mil, (double) s.unit.elevation_mil,
                     (double) s.unit.wind1_mil, (double) s.unit.wind2_mil, esp_err_to_name(s.check_result),
                     (unsigned long) s.check_ms);
+}
+
+
+// weather (ADR-023): the weather the holds are worked out with: its source, the values, the station pressure used,
+// the density altitude, and the age of the Kestrel's last values (-1: none since the start); `weather kestrel` reads the
+// Kestrel once, `weather wind` reads it for the stage's wind too
+static bool rc_cmd_weather(int argc, char **argv, char *reply, size_t reply_size) {
+    if (!resolver_present()) {
+        return rc_reply(reply, reply_size, false, "@err weather no resolver in this build");
+    }
+    if (argc == 2 && (strcmp(argv[1], "kestrel") == 0 || strcmp(argv[1], "wind") == 0)) {
+        esp_err_t ret = ballistics_read_kestrel(strcmp(argv[1], "wind") == 0);
+        return rc_reply(reply, reply_size, ret == ESP_OK, ret == ESP_OK ? "@ok weather %s" : "@err weather %s",
+                        ret == ESP_OK ? "reading" : esp_err_to_name(ret));
+    }
+    if (argc != 1) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+    const ballistics_weather_t w = ballistics_get_weather();
+    return rc_reply(reply, reply_size, true,
+                    "@ok weather src=%s given=%s t=%.1f station=%.1f h=%d lat=%.1f alt=%d sl=%.1f used=%.1f da=%.0f "
+                    "age_s=%ld",
+                    w.source == BALLISTICS_WEATHER_KESTREL ? "kestrel" : "hand",
+                    w.pressure_given == BALLISTICS_PRESSURE_ALTITUDE ? "altitude" : "station",
+                    w.temperature_x10 / 10.0, w.station_x10 / 10.0, w.humidity_pct, w.latitude_x10 / 10.0,
+                    w.altitude_m, w.sea_level_x10 / 10.0, (double) ballistics_station_pressure_hpa(&w),
+                    (double) ballistics_density_altitude_m(&w), (long) ballistics_kestrel_weather_age_s());
 }
 
 
@@ -1492,6 +1519,7 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     bool is_observer = strcmp(cmd, "idle") == 0 || strcmp(cmd, "state") == 0 || strcmp(cmd, "top") == 0 ||
                        strcmp(cmd, "stats") == 0 || strcmp(cmd, "sleep") == 0 || strcmp(cmd, "help") == 0 ||
                        strcmp(cmd, "lastreset") == 0 || strcmp(cmd, "rifle") == 0 || strcmp(cmd, "stage") == 0 ||
+                       strcmp(cmd, "weather") == 0 ||
                        strcmp(cmd, "bt") == 0 || strcmp(cmd, "pmic") == 0 || strcmp(cmd, "snap") == 0;
     bool is_known = is_observer ||
                     strcmp(cmd, "tap") == 0 || strcmp(cmd, "swipe") == 0 || strcmp(cmd, "tile") == 0 ||
@@ -1631,6 +1659,9 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     }
     if (strcmp(cmd, "stage") == 0) {
         return rc_cmd_stage(argc, argv, reply, reply_size);
+    }
+    if (strcmp(cmd, "weather") == 0) {
+        return rc_cmd_weather(argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "top") == 0) {
         return rc_cmd_top(argc, argv, reply, reply_size);

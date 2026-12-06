@@ -13,14 +13,15 @@
 #include "display_shape.h"
 #include "dope_view.h"
 #include "font_dope_digits.h"
+#include "kestrel_service.h"
 #include "system_config.h"
 #include "value_editor.h"
 
 // The stage card (ADR-023 board 4), the tile left of the level: the stage's one wind on top, then one row per target
 // with its holds, then Add target. A row opens the target's page (board 1's layout for one target: Back, the holds,
-// Range, Aimed, Next); the wind row opens the stage wind's page (Wind, Gust, From at A, Done). Rows are locked to the
-// grid: two to a screen in landscape, three in portrait. The holds are worked out again whenever the stage, the
-// weather or the rifle changed (ballistics_change_count), or the dope card's size or names did.
+// Range, Aimed, Next); the wind row opens the stage wind's page (Wind, Gust, From at A, From the Kestrel, Done). Rows
+// are locked to the grid: two to a screen in landscape, three in portrait. The holds are worked out again whenever the
+// stage, the weather or the rifle changed (ballistics_change_count), or the dope card's size or names did.
 
 #define CARD_GAP_PX 20
 #define CARD_ROW_MIN_PX 122
@@ -98,7 +99,10 @@ static lv_obj_t * wind_page = NULL;
 HEAPS_CAPS_ATTR static cell_t wind_cell;
 HEAPS_CAPS_ATTR static cell_t gust_cell;
 HEAPS_CAPS_ATTR static cell_t from_cell;
+HEAPS_CAPS_ATTR static cell_t kestrel_cell;
 static lv_obj_t * wind_done = NULL;
+static bool kestrel_read_started = false;       // the Kestrel cell shows how its read goes, from its tap to the close
+static uint32_t shown_kestrel_sequence = UINT32_MAX;
 
 // What is shown, so the timer redraws only on a change
 HEAPS_CAPS_ATTR static ballistics_stage_t stage;
@@ -343,6 +347,14 @@ static void show_target_page(void) {
 }
 
 
+// The Kestrel cell: what it does, then how the read it started goes
+static void show_kestrel_cell(void) {
+    const kestrel_status_t k = kestrel_get_status();
+    shown_kestrel_sequence = k.sequence;
+    lv_label_set_text(kestrel_cell.value, kestrel_read_started ? k.message : "Wind, gust, from");
+}
+
+
 static void show_wind_page(void) {
     char text[24];
     format_speed(text, sizeof(text), stage.wind_x10);
@@ -358,6 +370,7 @@ static void show_wind_page(void) {
     }
     format_clock(text, sizeof(text), stage.wind_clock);
     lv_label_set_text(from_cell.value, text);
+    show_kestrel_cell();
 }
 
 
@@ -382,6 +395,9 @@ static void refresh(void) {
 
 
 static void refresh_timer_cb(lv_timer_t * timer) {
+    if (kestrel_read_started && kestrel_get_status().sequence != shown_kestrel_sequence) {
+        show_kestrel_cell();
+    }
     if (ballistics_change_count() != shown_change_count || dope_target_count() != shown_count ||
         dope_settings.target_names != shown_names || dope_current_target() != shown_current) {
         refresh();
@@ -544,6 +560,7 @@ static void open_target_page(int index) {
 
 static void close_pages(void) {
     page_index = -1;
+    kestrel_read_started = false;
     lv_obj_set_hidden(page, true);
     lv_obj_set_hidden(wind_page, true);
 }
@@ -564,6 +581,17 @@ static void add_row_clicked_cb(lv_event_t * e) {
 static void wind_row_clicked_cb(lv_event_t * e) {
     lv_obj_set_hidden(wind_page, false);
     show_wind_page();
+}
+
+
+// The Kestrel's current wind becomes the stage's: its two speeds and where it comes from (ADR-023)
+static void kestrel_clicked_cb(lv_event_t * e) {
+    kestrel_read_started = true;
+    if (ballistics_read_kestrel(true) != ESP_OK && kestrel_get_status().state == KESTREL_PULL_RUNNING) {
+        lv_label_set_text(kestrel_cell.value, "Kestrel is busy");
+        return;
+    }
+    show_kestrel_cell();
 }
 
 
@@ -761,6 +789,14 @@ static void create_wind_page(void) {
     lv_label_set_text(wind_cell.unit, "m/s");
     create_cell(&gust_cell, wind_page, "Gust", cell_clicked_cb, (void *) (intptr_t) EDIT_GUST);
     create_cell(&from_cell, wind_page, "From, at A", cell_clicked_cb, (void *) (intptr_t) EDIT_FROM);
+    create_cell(&kestrel_cell, wind_page, LV_SYMBOL_DOWNLOAD " From the Kestrel", kestrel_clicked_cb, NULL);
+    lv_obj_set_style_text_font(kestrel_cell.value, &lv_font_montserrat_20, LV_PART_MAIN);
+    lv_obj_set_style_text_color(kestrel_cell.value, lv_palette_lighten(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+    lv_obj_set_style_text_align(kestrel_cell.value, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_label_set_long_mode(kestrel_cell.value, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(kestrel_cell.value, lv_pct(100));
+    lv_obj_set_width(lv_obj_get_parent(kestrel_cell.value), lv_pct(100));
+    lv_obj_set_style_text_color(kestrel_cell.caption, lv_color_white(), LV_PART_MAIN);
 
     wind_done = value_editor_create_button(wind_page, LV_PALETTE_ORANGE);
     lv_obj_set_style_bg_color(wind_done, lv_palette_darken(LV_PALETTE_LIGHT_BLUE, 2), LV_PART_MAIN);
@@ -867,7 +903,8 @@ static void set_rotation_target_page(void) {
 
 
 static void set_rotation_wind_page(void) {
-    // Landscape: Wind, Gust and From over Done; portrait: Wind and Gust, From across, Done across the bottom
+    // Landscape: Wind, Gust and From over From the Kestrel and Done; portrait: Wind and Gust, From across, then From
+    // the Kestrel and Done
     static const int32_t landscape_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t landscape_rows[] = {LV_GRID_FR(1), CARD_CELL_PX, LV_GRID_TEMPLATE_LAST};
     static const int32_t portrait_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
@@ -878,14 +915,16 @@ static void set_rotation_wind_page(void) {
         lv_obj_set_grid_cell(wind_cell.button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
         lv_obj_set_grid_cell(gust_cell.button, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
         lv_obj_set_grid_cell(from_cell.button, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
-        lv_obj_set_grid_cell(wind_done, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 2, 1);
+        lv_obj_set_grid_cell(kestrel_cell.button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
+        lv_obj_set_grid_cell(wind_done, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
     }
     else {
         lv_obj_set_grid_dsc_array(wind_page, landscape_cols, landscape_rows);
         lv_obj_set_grid_cell(wind_cell.button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
         lv_obj_set_grid_cell(gust_cell.button, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
         lv_obj_set_grid_cell(from_cell.button, LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-        lv_obj_set_grid_cell(wind_done, LV_GRID_ALIGN_STRETCH, 0, 3, LV_GRID_ALIGN_STRETCH, 1, 1);
+        lv_obj_set_grid_cell(kestrel_cell.button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+        lv_obj_set_grid_cell(wind_done, LV_GRID_ALIGN_STRETCH, 1, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
     }
 }
 

@@ -58,6 +58,7 @@ typedef enum {
     KESTREL_PHASE_INFO,         // the Target Card settings (designator)
     KESTREL_PHASE_TARGETS,      // the targets
     KESTREL_PHASE_RIFLE,        // a rifle read: the selected gun and one live solution (ADR-023)
+    KESTREL_PHASE_LIVE,         // one live solution: after a pull's targets, or a read of it alone (ADR-023)
     KESTREL_PHASE_STOP,         // disconnect and the BLE stack down
     KESTREL_PHASE_COUNT,
 } kestrel_phase_t;
@@ -114,6 +115,26 @@ void kestrel_set_rifle_listener(kestrel_rifle_listener_t listener);
  * it went and the listener gets the result
  */
 esp_err_t kestrel_request_rifle(void);
+
+// Where a live solution came from
+typedef enum {
+    KESTREL_LIVE_READ,          // read with something else: after a pull's targets, with a rifle
+    KESTREL_LIVE_ASKED,         // a live read, kestrel_request_live()
+    KESTREL_LIVE_STREAM,        // one of Stream's readings
+} kestrel_live_source_t;
+
+/**
+ * @brief Who takes every live solution the unit reads (ADR-023: the weather and the stage's wind), on the service's
+ * task: a pull's (one after its targets), a rifle read's, a live read's and each of Stream's. One listener
+ */
+typedef void (*kestrel_live_listener_t)(const kl_live_t * live, kestrel_live_source_t source);
+void kestrel_set_live_listener(kestrel_live_listener_t listener);
+
+/**
+ * @brief Start a live read (ADR-023): connect, read the Kestrel's current solution once, disconnect, as a pull
+ * does. The solution goes to the live listener. Returns at once, as kestrel_request_pull()
+ */
+esp_err_t kestrel_request_live(void);
 
 // The stream (ADR-020): the Kestrel's live solution for its present target, read about once a second over the HUD
 // link while the level's Stream foreground is shown and the unit is awake. It never touches the dope card

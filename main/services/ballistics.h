@@ -12,13 +12,36 @@
 // weather, the stage, and the last comparison of the unit's holds with the Kestrel's. No task and no LVGL; started at
 // boot only in a build with the resolver.
 
-// The weather, one set for the unit, entered by hand. Its layout is the stored format
+// The weather, one set for the unit, as the Kestrel's Environment page (ADR-023 board 5). Its layout is the stored
+// format
+typedef enum {
+    BALLISTICS_WEATHER_HAND = 0,    // typed; a read of the Kestrel changes nothing (the Kestrel's Lock)
+    BALLISTICS_WEATHER_KESTREL = 1, // the Kestrel's, whenever the unit reads it (its Live)
+} ballistics_weather_source_t;
+
+typedef enum {
+    BALLISTICS_PRESSURE_STATION = 0,    // station pressure, as a Kestrel or a phone's barometer gives it
+    BALLISTICS_PRESSURE_ALTITUDE = 1,   // the altitude and the sea-level pressure of a weather report
+} ballistics_pressure_given_t;
+
 typedef struct {
-    int16_t temperature_c;
-    int16_t pressure_hpa;           // station pressure
+    uint8_t source;                 // ballistics_weather_source_t
+    uint8_t pressure_given;         // ballistics_pressure_given_t; Hand only (the Kestrel gives station pressure)
+    int16_t temperature_x10;        // degrees C, tenths
+    int16_t station_x10;            // station pressure, hPa, tenths
     int16_t humidity_pct;
     int16_t latitude_x10;           // tenths of a degree, > 0 north
+    int16_t altitude_m;             // with BALLISTICS_PRESSURE_ALTITUDE
+    int16_t sea_level_x10;          // hPa, tenths, with BALLISTICS_PRESSURE_ALTITUDE
+    int16_t reserved;
 } ballistics_weather_t;
+
+/** @brief The station pressure the holds are worked out with: as given, or from the altitude and sea level, hPa */
+float ballistics_station_pressure_hpa(const ballistics_weather_t * weather);
+/** @brief The density altitude of this weather, m: information, as the Kestrel shows it */
+float ballistics_density_altitude_m(const ballistics_weather_t * weather);
+/** @brief Seconds since the Kestrel's weather last arrived; -1 when none has since the unit started */
+int32_t ballistics_kestrel_weather_age_s(void);
 
 // The stage (ADR-023 step 3): one wind for the stage, given at target A, and up to 15 targets, as many as the dope card
 // uses. Its layout is the stored format
@@ -70,6 +93,16 @@ ballistics_status_t ballistics_get_status(void);
 ballistics_weather_t ballistics_get_weather(void);
 /** @brief Use and store the weather; stored only when it changed */
 esp_err_t ballistics_set_weather(const ballistics_weather_t * weather);
+
+/**
+ * @brief Read the Kestrel's current solution once (kestrel_request_live): its weather is taken when the weather's
+ * source is the Kestrel, and with `stage_wind` its two wind speeds and its wind's direction become the stage's wind
+ * (ADR-023: From the Kestrel). Returns as kestrel_request_live(); kestrel_get_status() says how the read goes
+ */
+esp_err_t ballistics_read_kestrel(bool stage_wind);
+
+/** @brief Clear the stage: every target, its aim, and the stage's wind. The dope card keeps what was sent */
+esp_err_t ballistics_clear_stage(void);
 
 /** @brief A copy of the stage */
 void ballistics_get_stage(ballistics_stage_t * stage);

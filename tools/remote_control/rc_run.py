@@ -99,6 +99,7 @@ REPLY_PREFIXES = {
     "aim": "@ok aim",
     "rifle": "@ok rifle",
     "stage": "@ok stage",
+    "weather": "@ok weather",
 }
 FAILURE_MARKERS = (
     RESET_MARKER,

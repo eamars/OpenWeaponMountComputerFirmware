@@ -57,7 +57,14 @@ static TaskHandle_t service_task = NULL;
 static SemaphoreHandle_t status_mutex = NULL;
 HEAPS_CAPS_ATTR static kestrel_status_t status;
 static uint8_t pull_count = KL_TARGET_COUNT;   // the targets the running pull reads
-static bool pull_rifle = false;                 // the running pull reads the selected gun, not the targets
+// What the running pull reads: the targets (and one live solution after them), the selected gun, or a live solution
+typedef enum {
+    PULL_TARGETS,
+    PULL_RIFLE,
+    PULL_LIVE,
+} pull_kind_t;
+static pull_kind_t pull_kind = PULL_TARGETS;
+static kestrel_live_listener_t live_listener = NULL;
 static kestrel_rifle_listener_t rifle_listener = NULL;
 // The rifle read's buffers, used by the service's task only
 HEAPS_CAPS_ATTR static uint8_t gun_parts[KL_GUN_PARTS_SIZE];
@@ -95,12 +102,13 @@ static volatile int gattc_status = 0;
 #define REQ_SEARCH (1 << 1)
 #define REQ_STREAM (1 << 2)
 #define REQ_RIFLE  (1 << 3)
+#define REQ_LIVE   (1 << 4)
 
 static char hud_serial[8];              // 7 digits
 static char hud_name[16];               // "HUD-" + serial
 
 static const char * const phase_names[KESTREL_PHASE_COUNT] = {
-    "start", "connect", "subscribe", "open", "auth", "info", "targets", "rifle", "stop",
+    "start", "connect", "subscribe", "open", "auth", "info", "targets", "rifle", "live", "stop",
 };
 
 
@@ -928,6 +936,30 @@ static esp_err_t read_active_gun(uint16_t * slot) {
 }
 
 
+// One live solution, as Stream reads it (ICD §7.8); `ok` false when the Kestrel had none to give (no numbers in it,
+// or it refused). The link stays usable either way
+static void read_live(kl_live_t * live, bool * ok) {
+    kl_packet_t p;
+    uint16_t nack_reason = 0;
+    const uint8_t live_args[] = {0x00, 0x00};
+    *ok = false;
+    esp_err_t ret = exchange(KL_OP_GET_REMOTE_SOLN, live_args, sizeof(live_args), KL_OP_SET_REMOTE_SOLN,
+                             KESTREL_REPLY_TIMEOUT_MS, &p, NULL, 0, NULL, &nack_reason);
+    if (ret == ESP_OK) {
+        ret = kl_decode_remote_solution(&p, live);
+        if (ret == ESP_OK) {
+            ret = send_ack(KL_OP_SET_REMOTE_SOLN);
+        }
+    }
+    if (ret == ESP_OK && isfinite(live->elevation_mil) && isfinite(live->wind1_mil)) {
+        *ok = true;
+    }
+    else {
+        ESP_LOGW(TAG, "no live solution: %s (nack 0x%x)", esp_err_to_name(ret), nack_reason);
+    }
+}
+
+
 // A rifle read (ADR-023): the selected gun's record, then one live solution to compare the unit's holds with. Only
 // the selected slot is read, so the Kestrel's selection stays (ICD B-1); it is read again after, to show it did
 static esp_err_t read_rifle(kl_live_t * live, bool * live_ok) {
@@ -960,30 +992,15 @@ static esp_err_t read_rifle(kl_live_t * live, bool * live_ok) {
         ESP_LOGI(TAG, "rifle: slot %u read; selected slot after the read: %u", slot, slot_after);
     }
 
-    // One live solution, as Stream reads it; a Kestrel with none to give still gives its rifle
-    const uint8_t live_args[] = {0x00, 0x00};
-    *live_ok = false;
-    ret = exchange(KL_OP_GET_REMOTE_SOLN, live_args, sizeof(live_args), KL_OP_SET_REMOTE_SOLN,
-                   KESTREL_REPLY_TIMEOUT_MS, &p, NULL, 0, NULL, &nack_reason);
-    if (ret == ESP_OK) {
-        ret = kl_decode_remote_solution(&p, live);
-        if (ret == ESP_OK) {
-            ret = send_ack(KL_OP_SET_REMOTE_SOLN);
-        }
-    }
-    if (ret == ESP_OK && isfinite(live->elevation_mil) && isfinite(live->wind1_mil)) {
-        *live_ok = true;
-    }
-    else {
-        ESP_LOGW(TAG, "rifle: no live solution: %s (nack 0x%x)", esp_err_to_name(ret), nack_reason);
-    }
+    // One live solution; a Kestrel with none to give still gives its rifle
+    read_live(live, live_ok);
     return ESP_OK;
 }
 
 
 static void run_pull(int count) {
-    kl_live_t rifle_live;
-    bool rifle_live_ok = false;
+    kl_live_t live;
+    bool live_ok = false;
     kl_target_t targets[KL_TARGET_COUNT];
     bool numbered = false;
     uint32_t target_max_ms = 0;
@@ -1087,10 +1104,22 @@ static void run_pull(int count) {
     }
     phase_done(KESTREL_PHASE_AUTH);
 
-    if (pull_rifle) {
+    if (pull_kind == PULL_LIVE) {
+        current_phase = KESTREL_PHASE_LIVE;
+        set_status(KESTREL_PULL_RUNNING, "Reading the Kestrel");
+        read_live(&live, &live_ok);
+        if (!live_ok) {
+            failure = "Kestrel has no solution now";
+            goto stop;
+        }
+        phase_done(KESTREL_PHASE_LIVE);
+        goto stop;
+    }
+
+    if (pull_kind == PULL_RIFLE) {
         current_phase = KESTREL_PHASE_RIFLE;
         set_status(KESTREL_PULL_RUNNING, "Reading the rifle");
-        if ((ret = read_rifle(&rifle_live, &rifle_live_ok)) != ESP_OK) {
+        if ((ret = read_rifle(&live, &live_ok)) != ESP_OK) {
             failure = ret == ESP_ERR_INVALID_RESPONSE ? "Rifle not read whole" : "Rifle not read";
             goto stop;
         }
@@ -1137,6 +1166,11 @@ static void run_pull(int count) {
     }
     phase_done(KESTREL_PHASE_TARGETS);
 
+    // One live solution after the targets, for its weather (ADR-023); a pull does not fail without it
+    current_phase = KESTREL_PHASE_LIVE;
+    read_live(&live, &live_ok);
+    phase_done(KESTREL_PHASE_LIVE);
+
 stop:
     // A pull cut short by a settings change says so, not what the cut made fail (a pull that finished keeps its result)
     if (failure != NULL && (xEventGroupGetBits(link_events) & EV_CANCEL)) {
@@ -1157,17 +1191,23 @@ stop:
     memcpy(status.phase_ms, phase_ms, sizeof(phase_ms));
     status.total_ms = total;
     status.target_max_ms = target_max_ms;
-    if (pull_rifle) {
-        // A rifle read never touches the targets' result
+    if (failure == NULL && live_ok && live_listener != NULL) {
+        live_listener(&live, pull_kind == PULL_LIVE ? KESTREL_LIVE_ASKED : KESTREL_LIVE_READ);
+    }
+    if (pull_kind != PULL_TARGETS) {
+        // A rifle or live read never touches the targets' result
         xSemaphoreGive(status_mutex);
-        if (failure == NULL) {
+        if (failure != NULL) {
+            set_status(KESTREL_PULL_FAILED, "%s", failure);
+        }
+        else if (pull_kind == PULL_RIFLE) {
             if (rifle_listener != NULL) {
-                rifle_listener(gun_record, sizeof(gun_record), rifle_live_ok ? &rifle_live : NULL);
+                rifle_listener(gun_record, sizeof(gun_record), live_ok ? &live : NULL);
             }
             set_status(KESTREL_PULL_DONE, "Read the rifle in %.1f s", total / 1000.0);
         }
         else {
-            set_status(KESTREL_PULL_FAILED, "%s", failure);
+            set_status(KESTREL_PULL_DONE, "Read the Kestrel in %.1f s", total / 1000.0);
         }
         return;
     }
@@ -1402,6 +1442,9 @@ static void run_stream(void) {
                 stream.sequence++;
                 xSemaphoreGive(status_mutex);
                 set_stream(KESTREL_STREAM_LIVE, "Live");
+                if (live_listener != NULL) {
+                    live_listener(&live, KESTREL_LIVE_STREAM);
+                }
                 ESP_LOGD(TAG, "stream: %.1f m, elevation %.2f, wind %.2f / %.2f mil, %" PRIu32 " ms",
                          (double) live.range_m, (double) live.elevation_mil, (double) live.wind1_mil,
                          (double) live.wind2_mil, now_ms() - poll_start);
@@ -1477,8 +1520,8 @@ static void service_task_fn(void * param) {
         if (requests & REQ_SEARCH) {
             run_search();
         }
-        else if (requests & (REQ_PULL | REQ_RIFLE)) {
-            pull_rifle = (requests & REQ_RIFLE) != 0;
+        else if (requests & (REQ_PULL | REQ_RIFLE | REQ_LIVE)) {
+            pull_kind = (requests & REQ_RIFLE) ? PULL_RIFLE : (requests & REQ_LIVE) ? PULL_LIVE : PULL_TARGETS;
             run_pull(pull_count);
         }
         if (stream_wanted && !stream_suspended) {
@@ -1604,6 +1647,22 @@ esp_err_t kestrel_request_rifle(void) {
     }
     start_job(false);
     xTaskNotify(service_task, REQ_RIFLE, eSetBits);
+    return ESP_OK;
+}
+
+
+void kestrel_set_live_listener(kestrel_live_listener_t listener) {
+    live_listener = listener;
+}
+
+
+esp_err_t kestrel_request_live(void) {
+    esp_err_t ret = pull_allowed();
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    start_job(false);
+    xTaskNotify(service_task, REQ_LIVE, eSetBits);
     return ESP_OK;
 }
 

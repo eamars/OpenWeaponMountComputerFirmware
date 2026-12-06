@@ -28,14 +28,20 @@ static const rifle_store_t rifle_store_default = {0};
 static SemaphoreHandle_t status_mutex = NULL;
 HEAPS_CAPS_ATTR static ballistics_status_t status;
 
-// Standard air at sea level, until the shooter enters theirs
+// Standard air at sea level, typed, until the shooter enters theirs or chooses the Kestrel
 static const ballistics_weather_t weather_default = {
-    .temperature_c = 15,
-    .pressure_hpa = 1013,
+    .source = BALLISTICS_WEATHER_HAND,
+    .pressure_given = BALLISTICS_PRESSURE_STATION,
+    .temperature_x10 = 150,
+    .station_x10 = 10132,
     .humidity_pct = 50,
     .latitude_x10 = 0,
+    .altitude_m = 0,
+    .sea_level_x10 = 10132,
 };
 HEAPS_CAPS_ATTR static ballistics_weather_t weather;
+static int64_t kestrel_weather_us = -1;     // when the Kestrel's weather last arrived
+static bool kestrel_wind_wanted = false;    // the live read asked for gives the stage's wind
 
 // An empty stage, no target aimed, the wind from 3:00
 static const ballistics_stage_t stage_default = {
@@ -44,6 +50,7 @@ static const ballistics_stage_t stage_default = {
 };
 HEAPS_CAPS_ATTR static ballistics_stage_t stage;
 static uint32_t change_count;           // the stage, the weather or the rifle changed
+static esp_err_t save_stage(bool changed);
 // A copy of the stage to store or to solve, off the callers' stacks; any task, one at a time
 static SemaphoreHandle_t scratch_mutex = NULL;
 HEAPS_CAPS_ATTR static ballistics_stage_t scratch;
@@ -136,6 +143,106 @@ ballistics_weather_t ballistics_get_weather(void) {
 }
 
 
+float ballistics_station_pressure_hpa(const ballistics_weather_t * w) {
+    if (w->source == BALLISTICS_WEATHER_HAND && w->pressure_given == BALLISTICS_PRESSURE_ALTITUDE) {
+        // The standard atmosphere's pressure at that height, from the sea-level pressure (a weather report's)
+        return w->sea_level_x10 / 10.0f * powf(1.0f - 2.25577e-5f * w->altitude_m, 5.25588f);
+    }
+    return w->station_x10 / 10.0f;
+}
+
+
+float ballistics_density_altitude_m(const ballistics_weather_t * w) {
+    // The air's density from its pressure, temperature and water vapour, then the standard atmosphere's height of it
+    const float t_c = w->temperature_x10 / 10.0f;
+    const float t_k = t_c + 273.15f;
+    const float vapour_hpa = w->humidity_pct / 100.0f * 6.1078f * powf(10.0f, 7.5f * t_c / (t_c + 237.3f));
+    const float dry_hpa = ballistics_station_pressure_hpa(w) - vapour_hpa;
+    const float density = dry_hpa * 100.0f / (287.058f * t_k) + vapour_hpa * 100.0f / (461.495f * t_k);
+    return 44330.8f * (1.0f - powf(density / 1.225f, 0.234969f));
+}
+
+
+int32_t ballistics_kestrel_weather_age_s(void) {
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    const int64_t at = kestrel_weather_us;
+    xSemaphoreGive(status_mutex);
+    return at < 0 ? -1 : (int32_t) ((esp_timer_get_time() - at) / 1000000);
+}
+
+
+static int16_t to_x10(float value) {
+    return (int16_t) lroundf(value * 10.0f);
+}
+
+
+// On the Kestrel service's task: every live solution the unit reads. Its weather is taken when the weather's source is
+// the Kestrel; it is stored only from a one-off read, so Stream's readings (one a second or so) write nothing
+static void on_live(const kl_live_t * live, kestrel_live_source_t source) {
+    bool save_weather = false;
+    bool save_wind = false;
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    if (weather.source == BALLISTICS_WEATHER_KESTREL) {
+        ballistics_weather_t w = weather;
+        if (isfinite(live->temperature_c)) {
+            w.temperature_x10 = to_x10(live->temperature_c);
+        }
+        if (isfinite(live->pressure_hpa)) {
+            w.station_x10 = to_x10(live->pressure_hpa);
+        }
+        if (isfinite(live->humidity_pct)) {
+            w.humidity_pct = (int16_t) lroundf(live->humidity_pct);
+        }
+        if (isfinite(live->latitude_deg)) {
+            w.latitude_x10 = to_x10(live->latitude_deg);
+        }
+        const bool changed = memcmp(&w, &weather, sizeof(w)) != 0;
+        weather = w;
+        kestrel_weather_us = esp_timer_get_time();
+        change_count += changed;
+        save_weather = changed && source != KESTREL_LIVE_STREAM;
+    }
+    if (source == KESTREL_LIVE_ASKED && kestrel_wind_wanted) {
+        // The Kestrel's current target: its two wind speeds and where its wind comes from, in steps of 0:30
+        kestrel_wind_wanted = false;
+        const long wind = isfinite(live->wind_speed1_ms) ? lroundf(live->wind_speed1_ms * 10.0f) : 0;
+        const long gust = isfinite(live->wind_speed2_ms) ? lroundf(live->wind_speed2_ms * 10.0f) : 0;
+        const long clock = isfinite(live->wind_direction_deg) ? lroundf(live->wind_direction_deg / 15.0f) : 6;
+        stage.wind_x10 = (uint16_t) (wind < 0 ? 0 : wind > 200 ? 200 : wind);
+        stage.gust_x10 = (uint16_t) (gust == wind || gust < 0 ? 0 : gust > 200 ? 200 : gust);
+        stage.wind_clock = (uint16_t) (((clock % 24) + 24) % 24);
+        change_count++;
+        save_wind = true;
+        ESP_LOGI(TAG, "stage wind from the Kestrel: %.1f / %.1f m/s from %.0f deg", live->wind_speed1_ms,
+                 live->wind_speed2_ms, live->wind_direction_deg);
+    }
+    const ballistics_weather_t copy = weather;
+    xSemaphoreGive(status_mutex);
+
+    if (save_weather) {
+        ESP_ERROR_CHECK_WITHOUT_ABORT(save_config(WEATHER_NAMESPACE, (void *) &copy, sizeof(copy)));
+    }
+    if (save_wind) {
+        ESP_ERROR_CHECK_WITHOUT_ABORT(save_stage(true));
+    }
+}
+
+
+esp_err_t ballistics_read_kestrel(bool stage_wind) {
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    kestrel_wind_wanted = stage_wind;
+    xSemaphoreGive(status_mutex);
+    const esp_err_t ret = kestrel_request_live();
+    if (ret != ESP_OK) {
+        // Not started: a later read asked for by someone else must not set the stage's wind
+        xSemaphoreTake(status_mutex, portMAX_DELAY);
+        kestrel_wind_wanted = false;
+        xSemaphoreGive(status_mutex);
+    }
+    return ret;
+}
+
+
 esp_err_t ballistics_set_weather(const ballistics_weather_t * value) {
     xSemaphoreTake(status_mutex, portMAX_DELAY);
     const bool changed = memcmp(&weather, value, sizeof(weather)) != 0;
@@ -175,6 +282,15 @@ esp_err_t ballistics_set_stage_wind(uint16_t wind_x10, uint16_t gust_x10, uint16
     change_count += changed;
     xSemaphoreGive(status_mutex);
     return save_stage(changed);
+}
+
+
+esp_err_t ballistics_clear_stage(void) {
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    stage = stage_default;
+    change_count++;
+    xSemaphoreGive(status_mutex);
+    return save_stage(true);
 }
 
 
@@ -218,8 +334,8 @@ void ballistics_solve_stage(int count, ballistics_answer_t * answers) {
     xSemaphoreGive(status_mutex);
 
     const resolver_weather_t air = {
-        .temperature_c = w.temperature_c,
-        .station_pressure_hpa = w.pressure_hpa,
+        .temperature_c = w.temperature_x10 / 10.0f,
+        .station_pressure_hpa = ballistics_station_pressure_hpa(&w),
         .humidity_pct = w.humidity_pct,
         .latitude_deg = w.latitude_x10 / 10.0f,
     };
@@ -284,5 +400,6 @@ esp_err_t ballistics_init(void) {
     ESP_ERROR_CHECK_WITHOUT_ABORT(load_config(STAGE_NAMESPACE, &stage, &stage_default, sizeof(stage)));
 
     kestrel_set_rifle_listener(on_rifle_read);
+    kestrel_set_live_listener(on_live);
     return ESP_OK;
 }
