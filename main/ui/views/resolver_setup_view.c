@@ -931,11 +931,11 @@ Rotation
 static void set_rotation_setup(lv_display_rotation_t rotation) {
     portrait = rotation == LV_DISPLAY_ROTATION_0 || rotation == LV_DISPLAY_ROTATION_180;
 
-    // The Weather page: landscape, Back and the title in a column left of the list; portrait, Back and the title
-    // across the top, as the settings pages
+    // The Weather page: landscape, Back and the title in a column left of the list; portrait, a square Back and the
+    // title right of it across the top, as the settings pages
     static const int32_t landscape_cols[] = {SETUP_SIDE_LANDSCAPE_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t landscape_rows[] = {96, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t portrait_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t portrait_cols[] = {SETUP_HEADER_PORTRAIT_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t portrait_rows[] = {SETUP_HEADER_PORTRAIT_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     // The rifle list is laid out the same
     lv_obj_t * const pages[][4] = {
@@ -946,13 +946,15 @@ static void set_rotation_setup(lv_display_rotation_t rotation) {
         if (portrait) {
             lv_obj_set_grid_dsc_array(pages[i][0], portrait_cols, portrait_rows);
             lv_obj_set_grid_cell(pages[i][1], LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-            lv_obj_set_grid_cell(pages[i][2], LV_GRID_ALIGN_CENTER, 1, 1, LV_GRID_ALIGN_CENTER, 0, 1);
+            lv_obj_set_grid_cell(pages[i][2], LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_CENTER, 0, 1);
+            lv_obj_set_style_text_align(pages[i][2], LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
             lv_obj_set_grid_cell(pages[i][3], LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
         }
         else {
             lv_obj_set_grid_dsc_array(pages[i][0], landscape_cols, landscape_rows);
             lv_obj_set_grid_cell(pages[i][1], LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
             lv_obj_set_grid_cell(pages[i][2], LV_GRID_ALIGN_CENTER, 0, 1, LV_GRID_ALIGN_START, 1, 1);
+            lv_obj_set_style_text_align(pages[i][2], LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
             lv_obj_set_grid_cell(pages[i][3], LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 2);
         }
     }
