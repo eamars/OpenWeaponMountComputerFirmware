@@ -128,3 +128,10 @@ The turret unit runs this ADR's plain build, its saved settings unchanged (USB i
 
 **The core dump writer's margin:** writing that dump it used 1,440 of its own 1,792-byte stack (436 left). The dump is the evidence, so `CONFIG_ESP_COREDUMP_STACK_SIZE` is 2,304 (948 left, measured the same way; 512 B of internal RAM). `state_change --min-largest-dma 70000` on the final build: PASS, largest DMA block 81,920 B.
 
+**T7, a touch wake after a long idle** (the freeze's path; B2d, ADR-023 with these fixes; the level tile, portrait; `idle` with no timer, so only the owner's touch ends it):
+
+| Run | Result |
+|---|---|
+| USB in the PC port | Woke lit and live, no restart. But the port's power came and went: the unit light-slept only 60 s of its 342 s idle, and the motion detector woke it while it was not asleep. Not the freeze's path |
+| USB unplugged (on battery) | **Pass:** 308 s idle, light sleep throughout (249 s asleep), woken by the owner's touch: lit and live (the owner; a snap after it shows the level), no restart |
+
