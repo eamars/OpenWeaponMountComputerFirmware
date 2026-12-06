@@ -46,3 +46,11 @@ The owner closed this ADR with steps 1 and 2 built and the freeze not reproduced
 - Not done: step 3 (a fix with no cause found), and the owner's requirement is not shown met: a freeze can now be explained, not yet ruled out.
 
 The turret unit runs this ADR's plain build, its saved settings unchanged (USB input limit 1000 mA after a restart).
+
+## The freeze again (2026-12-06 22:05)
+
+- **Where:** the turret unit (`owmc-8626470`) off the turret, on the same PC port by USB, running ADR-023's step 3a build (`v1.4.1-43-g43236f2-dirty+resolver`). Idle and Sleep set to Never; the idle came from the remote control.
+- **The run:** `scenario state_change` over USB (`logs/rc/rc_state_change_20261206_220523.log`, not tracked). USB power: out at 22:05:36, in at 22:05:42, out at 22:05:44. `idle` at 22:05:45: idle entered, the radio stopped, `pm: ... Light sleep: ENABLED` and the sleep module's first line. Then nothing: the scenario's next commands (`wake`, `idle`, `rot`, `wifi on`) went unanswered, and so did a `state` every 2 minutes from 22:10 to 22:41.
+- **The touch** (the owner, about 22:42): the screen came on, frozen. The unit restarted at 22:42:11 by itself. `lastreset reason=TASK_WDT dump_task=sensor_poller pc=0x403867ed uptime_s=34`; `pmic usb=1 vbus=4599`.
+- **The reset says the processor was stuck, not a task:** after a late feed the task watchdog's interrupt records the late tasks (`wdt=` in `lastreset`) and panics, and the panic writes a core dump. Neither happened. The stored dump is older: a stack overflow in the level's sensor task during a crash loop at 21:55 on the same build (found by ADR-023, not this freeze). So the interrupt was never taken and the watchdog's hardware stage reset the chip, about 10 s after the hang began.
+- **What it adds to step 2:** this idle entered light sleep with USB reading out; the 53 clean tries hardly slept. The log ring is in ordinary memory, cleared at boot, so this freeze's log is gone.
