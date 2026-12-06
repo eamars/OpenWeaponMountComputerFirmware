@@ -37,3 +37,9 @@ The unit restarted by its update, then left still: `aim 60` (the game rotation v
 | after | +0.00 mil a minute | 0.01 mil |
 
 - **Switching the magnetometer's calibration on and off left the gyroscope as it was:** still at rest, no drift, against the 8 to 43 mil a minute ADR-019 saw after the gyroscope's own calibration was switched. One run; to repeat once on the rifle's routine.
+
+## Step 1: the tools for the owner's session (2026-12-07)
+
+- **`compass save`** writes the sensor's calibration data to its flash now (every sensor's, the accelerometer's included); **`compass autosave <0|1>`** switches the sensor's periodic saving. On `v1.4.1-77-g28aa6d8+resolver`, on the turret unit. Not run: a save writes whatever the sensor holds, and nothing on the unit is calibrated yet.
+- `compass autosave 1` was sent once to check that the command answers (`@ok compass autosave=1`). Whether the sensor keeps that setting across a reset is not known, and its default is not known either; the unit was restarted after it.
+- **Found in the code, to check in step 1:** the firmware resets the sensor by its reset pin at every boot (`_bno085_ctx_init`). The datasheet (3.4) says the sensor writes its calibration data from RAM to flash at any reset that is not a power-up. If a pin reset counts, every restart of the unit already saves what the sensor learnt, junk included, and only a power-off by the PMIC loses it. The `compass` runs of ADR-023 (the magnetometer learning, never settled) were each followed by a restart. To read: the magnetometer's status and field just after a restart, against just after a power-off.
