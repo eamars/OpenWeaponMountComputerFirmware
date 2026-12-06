@@ -174,3 +174,48 @@ Not built: what the app needs from a Kestrel before it sends a rifle is known on
 - **The level task's overflow, found and fixed in ADR-024:** with the stack watchpoint on, `rot 1` on this ADR's build stopped the level's sensor task with a backtrace. Placing the tilt's minus sign (`lv_obj_update_layout`, `lv_obj_align_to`) laid out the whole screen in that task, so after a rotation the stage card's rotation handler worked out 12 targets and logged a line on its 3 KB stack. The 21:55 crash loop fits. ADR-024 fixed it at the cause with the rest of its class (the sign placed by LVGL in its own task; the remote control's screen commands, the shots and the BNO085's reset handling on the tasks that own them), and ran this ADR's build with the fixes: every rotation, a restart in rotation 3, and a touch wake from light sleep, with no fault.
 - **This branch:** `main` merged in (ADR-024 Built), one conflict in the ADR index.
 
+
+## On the unit, with the Kestrel (2026-12-07)
+
+The turret unit over Wi-Fi, on battery, updated over the air: `v1.4.1-60-g0de6cdf+resolver` (ADR-024's fixes), then this ADR's fixes below (`d71f33b`, `538506b`). The Kestrel is the emulated 5700 Elite, firmware 2.29, linked to the unit over real Bluetooth through its radio bridge, HUD Connect with `HUD-8626470`.
+
+**Scenarios** on `0de6cdf`: `state_change` PASS (largest internal DMA block 81,920). `layer_tour` FAIL only on its DMA mark (49,152 against 70,000), the Bluetooth stack's, as on main.
+
+**Steps 3a, 3b, 5 and 6a by touch and remote control:**
+
+- The stage card and set-up in both rotations; the Weather page and its Update choice.
+- **Send** (step 5): `sent=yes`, "Sent just now" under Send, and the level's Dope foreground shows the stage's first target (1.2 U, R0.5/0.7). A target's range changed by touch gives "Changed since sent" and `sent=changed`; put back and sent again, `sent=yes`.
+- **Rifles** (step 6a): step 1's rifle migrated to the first place (`rifle list`: `0*=6.5cm-140-24`); `rifle use 0` works, `rifle use 5` answers `ESP_ERR_INVALID_ARG`.
+- **The weather from the Kestrel** (step 3b): Update set to Kestrel by touch, `weather wind` read the Kestrel once in 6.4 s: 25 °C, 1013.3 hPa, 37 %, latitude 40 into the weather, and its wind (10 mph gusting 15, from 2:00) into the stage wind as 4.5 gusting 6.7 m/s from 2:00. The set-up row reads "Kestrel, now".
+
+**The Kestrel over Bluetooth:** after the emulator restarted, the meter had to be put back in HUD Connect (Bluetooth, Conct Device, HUD Connect; it kept `HUD-8626470`). Then 29 rifle reads, a weather read and a pull of 10 targets, each connecting by itself with no pick: every rifle read 14.0 to 15.9 s, the pull 24.2 s.
+
+**The holds against the Kestrel's** (the ADR's "how the unit shows it works"). Each range set on the meter by its keys, then `kestrel rifle` read the meter's live solution and the unit solved the same shot (`rifle`: `k=` the meter's, `u=` the unit's). The stage card is the unit's own: the same 12 ranges entered as targets, with the weather and wind read from the Kestrel above. Elevation / wind / gust, mil, as the Kestrel signs them.
+
+| Range | Meter: 5° up, fire 58° | Meter: level, fire 58° | Meter: level, fire 0° | Stage card (not aimed: level; no compass: fire 0°) |
+|---:|---|---|---|---|
+| 440 | −2.19 / −0.59 / −0.93 | −2.20 / −0.59 / −0.93 | −2.23 / −0.59 / −0.93 | −2.23 / −0.59 / −0.93 |
+| 520 | −2.96 / −0.72 / −1.13 | −2.97 / −0.71 / −1.12 | | −3.00 / −0.72 / −1.12 |
+| 600 | −3.80 / −0.85 / −1.34 | −3.81 / −0.85 / −1.34 | | −3.85 / −0.85 / −1.34 |
+| 680 | −4.71 / −0.99 / −1.56 | −4.73 / −0.99 / −1.56 | | −4.77 / −1.00 / −1.56 |
+| 760 | −5.71 / −1.14 / −1.81 | −5.73 / −1.14 / −1.80 | | −5.78 / −1.15 / −1.80 |
+| 840 | −6.80 / −1.30 / −2.06 | −6.83 / −1.30 / −2.06 | | −6.89 / −1.31 / −2.06 |
+| 920 | −8.00 / −1.48 / −2.34 | −8.03 / −1.48 / −2.34 | −8.11 / −1.48 / −2.34 | −8.11 / −1.49 / −2.34 |
+| 1000 | −9.33 / −1.67 / −2.65 | −9.36 / −1.67 / −2.65 | | −9.45 / −1.68 / −2.65 |
+| 1080 | −10.81 / −1.87 / −2.98 | −10.84 / −1.87 / −2.98 | | −10.94 / −1.89 / −2.98 |
+| 1160 | −12.45 / −2.10 / −3.33 | −12.49 / −2.10 / −3.34 | | −12.60 / −2.11 / −3.33 |
+| 1240 | −14.29 / −2.33 / −3.72 | −14.34 / −2.33 / −3.72 | | −14.47 / −2.35 / −3.72 |
+| 1320 | −16.35 / −2.56 / −4.09 | −16.41 / −2.56 / −4.09 | −16.55 / −2.56 / −4.09 | −16.55 / −2.59 / −4.09 |
+
+- **The unit's solve equals the meter's in all 27 reads**, to the hundredth: `u=` was `k=` every time, in all three columns.
+- **With the same inputs the stage card equals the meter:** level and fired north, the meter gives the card's elevation and gust exactly at 440, 920 and 1320 m. The wind differs by up to 0.03 mil, from the stage wind's step of 0.5 m/s (the meter's 10 mph is 4.47 m/s; the card keeps 4.5).
+- **What the missing compass costs** (the third column against the second): firing at 58° rather than north lowers the elevation hold by 0.03 mil at 440 m, 0.08 at 920, 0.10 at 1080 and 0.14 at 1320 m, at latitude 40. Past about 1000 m it is more than the ADR's 0.1 mil. It is largest firing east or west and nothing firing north or south.
+- **A target not aimed is level:** the meter's 5° uphill moves the elevation by 0.01 to 0.06 mil over these ranges; aiming (step 4) gives the card the inclination.
+- **Speed:** the card of 12 targets (440 to 1320 m) is worked out in 33 to 35 ms after a change; with the card size at 15 (to 1440 m), 47 ms.
+
+**Found and fixed on the unit:**
+
+- **Re-picking the rifle in use** (`rifle use 0`) turned a sent card to "Changed since sent", and so would every re-read of the same gun from the Kestrel. A change is now another rifle in use or a new record for it. On the unit after the fix: sent, `rifle use 0`, a rifle read of the same gun: `sent=yes` throughout.
+- **A swipe that started on Clear cleared the stage.** The confirm screen's red button kept its press when the finger slid off it, so a drag released anywhere counted as a tap (found when the remote control's swipe, which starts at the screen's centre, cleared the test stage). It no longer keeps the press: after the fix the same swipe left the 15 targets and the confirm screen as they were.
+- **Portrait: from 10 mil up the elevation overlapped the wind** on the stage card ("20.1" over "R2.9/4.6"; the row has 232 px and the three took 243). The gust now sits under the wind; the worst case (an elevation like 25.3 and a wind like L10.2) takes 230 px.
+- **Portrait: long captions ran past their row** ("Read the Kestrel's rif…" on set-up, "…rom the Kes…" on the stage wind's page). Captions now wrap to the row's width.
