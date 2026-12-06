@@ -167,6 +167,15 @@ esp_err_t bno085_enable_magnetic_field_report(bno085_ctx_t *ctx, uint32_t interv
 uint32_t bno085_get_magnetic_field(bno085_ctx_t *ctx, float field_ut[3], uint8_t *status);
 
 /**
+ * @brief Write the hub's dynamic calibration data (DCD: every sensor's, the accelerometer's included) from its RAM
+ * to its flash now (SH-2 6.4.5), so it survives a power-up (ADR-025)
+ */
+esp_err_t bno085_save_calibration(bno085_ctx_t *ctx);
+
+/** @brief Switch the hub's periodic saving of its calibration data on or off (SH-2 6.4.7; ADR-025) */
+esp_err_t bno085_set_calibration_autosave(bno085_ctx_t *ctx, bool enabled);
+
+/**
  * @brief If a tare is persisted (the master sensor orientation record, FRS 0x2D3E, holds data), clear it: the
  * run-time reorientation and the record (SH-2 6.4.3.3). *cleared says whether there was one; nothing is written when
  * there is none. The level does not use tares (ADR-011)

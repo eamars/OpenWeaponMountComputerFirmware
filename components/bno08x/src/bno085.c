@@ -503,6 +503,32 @@ esp_err_t bno085_enable_gyro_rotation_vector_report(bno085_ctx_t *ctx, uint32_t 
 }
 
 
+esp_err_t bno085_save_calibration(bno085_ctx_t *ctx) {
+    sh2_lock(ctx);
+    int status = sh2_saveDcdNow();
+    sh2_unlock(ctx);
+    if (status != SH2_OK) {
+        ESP_LOGE(TAG, "Failed to save the calibration data: %d", status);
+        return ESP_FAIL;
+    }
+    ESP_LOGI(TAG, "Calibration data saved");
+    return ESP_OK;
+}
+
+
+esp_err_t bno085_set_calibration_autosave(bno085_ctx_t *ctx, bool enabled) {
+    sh2_lock(ctx);
+    int status = sh2_setDcdAutoSave(enabled);
+    sh2_unlock(ctx);
+    if (status != SH2_OK) {
+        ESP_LOGE(TAG, "Failed to set the calibration data's periodic save: %d", status);
+        return ESP_FAIL;
+    }
+    ESP_LOGI(TAG, "Calibration data's periodic save: %s", enabled ? "on" : "off");
+    return ESP_OK;
+}
+
+
 esp_err_t bno085_set_dynamic_calibration(bno085_ctx_t *ctx, uint8_t sensors) {
     sh2_lock(ctx);
     ctx->cal_config = sensors;

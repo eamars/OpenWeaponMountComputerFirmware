@@ -1613,6 +1613,19 @@ static bool rc_cmd_compass(int argc, char **argv, char *reply, size_t reply_size
                         " run=%ld", heading, (double) s.accuracy_deg, s.status, s.count, (double) s.m[0],
                         (double) s.m[1], (double) s.m[2], (double) field, s.m_status, s.m_count, left_s);
     }
+    // `compass save` writes the hub's calibration data to its flash; `compass autosave <0|1>` switches its periodic
+    // saving (ADR-025 step 1). Both are kept by the hub, not by us
+    if (argc == 2 && strcmp(argv[1], "save") == 0) {
+        esp_err_t ret = bno085_save_calibration(bno085_dev);
+        return rc_reply(reply, reply_size, ret == ESP_OK, ret == ESP_OK ? "@ok compass save" : "@err compass save");
+    }
+    long autosave = 0;
+    if (argc == 3 && strcmp(argv[1], "autosave") == 0 && rc_parse_long(argv[2], &autosave) &&
+        (autosave == 0 || autosave == 1)) {
+        esp_err_t ret = bno085_set_calibration_autosave(bno085_dev, autosave == 1);
+        return rc_reply(reply, reply_size, ret == ESP_OK,
+                        ret == ESP_OK ? "@ok compass autosave=%ld" : "@err compass autosave=%ld", autosave);
+    }
 
     long value = 0;
     if (argc != 2 || !rc_parse_long(argv[1], &value) || value < 1 || value > RC_COMPASS_MAX_S) {
