@@ -44,6 +44,7 @@
 #include "main_tileview.h"
 #include "display_shape.h"
 #include "kestrel_service.h"
+#include "buzzer.h"
 #include "ballistics.h"
 #include "resolver.h"
 #include "dope_view.h"
@@ -72,7 +73,7 @@
 #define RC_MAX_ARGS 6   // "settings open How to pair"
 
 #define RC_BT_DEPTH 24
-#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass rifle stage weather"
+#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass beep rifle stage weather"
 
 
 typedef struct {
@@ -1573,6 +1574,27 @@ static void rc_compass_timer_cb(void *arg) {
 }
 
 
+// Debug (ADR-025): `beep <on_ms> <off_ms> <count>` sounds the beeper as the UI does, to see what it does to the
+// magnetometer
+static bool rc_cmd_beep(int argc, char **argv, char *reply, size_t reply_size) {
+#if USE_BUZZER
+    long on_ms = 0;
+    long off_ms = 0;
+    long count = 0;
+    if (argc != 4 || !rc_parse_long(argv[1], &on_ms) || !rc_parse_long(argv[2], &off_ms) ||
+        !rc_parse_long(argv[3], &count) || on_ms < 1 || on_ms > 10000 || off_ms < 0 || off_ms > 10000 ||
+        count < 1 || count > 100) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+    esp_err_t ret = buzzer_run((uint32_t) on_ms, (uint32_t) off_ms, (uint8_t) count, false);
+    return rc_reply(reply, reply_size, ret == ESP_OK, ret == ESP_OK ? "@ok beep %ld %ld %ld" : "@err beep %ld %ld %ld",
+                    on_ms, off_ms, count);
+#else
+    return rc_reply(reply, reply_size, false, "@err beep needs the beeper");
+#endif  // USE_BUZZER
+}
+
+
 static bool rc_cmd_compass(int argc, char **argv, char *reply, size_t reply_size) {
 #if USE_BNO085
     if (argc == 1) {
@@ -1727,7 +1749,7 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
                     strcmp(cmd, "settings") == 0 || strcmp(cmd, "ota") == 0 ||
                     strcmp(cmd, "top") == 0 || strcmp(cmd, "tear") == 0 || strcmp(cmd, "grav") == 0 ||
                     strcmp(cmd, "trace") == 0 || strcmp(cmd, "layer") == 0 || strcmp(cmd, "aim") == 0 ||
-                    strcmp(cmd, "compass") == 0;
+                    strcmp(cmd, "compass") == 0 || strcmp(cmd, "beep") == 0;
 
     if (!is_known) {
         return rc_reply(reply, reply_size, false, "@err unknown %s", cmd);
@@ -1882,6 +1904,9 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     }
     if (strcmp(cmd, "compass") == 0) {
         return rc_cmd_compass(argc, argv, reply, reply_size);
+    }
+    if (strcmp(cmd, "beep") == 0) {
+        return rc_cmd_beep(argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "ota") == 0) {
         return rc_run_in_lvgl(rc_cmd_ota, argc, argv, reply, reply_size);

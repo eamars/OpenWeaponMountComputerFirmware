@@ -1,6 +1,6 @@
 # ADR-025: the motion sensor calibrated by the user, as a headset or a rangefinder's compass is
 
-Status: **Draft**, for the owner's approval (2026-12-07).
+Status: **Open**, approved by the owner 2026-12-07, with the accelerometer left to the factory unless step 1 shows the level's zero does not move. Progress in [progress.md](progress.md).
 
 ## What we want
 
@@ -54,6 +54,8 @@ The BNO085 calibrated by the user, on the bare unit, the way a VR headset or a r
 
 **The open risk: the rifle.** A bare-unit calibration takes out only the unit's own field. On the rifle the unit sits within centimetres of a steel barrel, scope and rail; the TruPulse's own sheet keeps 18 inches from a handgun. How far that moves the bearing is not known, and it may vary with the direction the rifle points. It is measured in step 1, before anything is built on it.
 
+**The second risk: the unit's own beeper** (raised by the owner, 2026-12-07). Driven at 4 kHz, 50 % duty, by PWM (`buzzer.h`). Its magnet, if it has one, is fixed in the unit, so a calibration takes it out like any other fixed field. Its coil's current is not: while it sounds it may add a field that comes and goes, which no calibration removes. That matters twice: a beep during the routine (ADR-011's routine beeps on each capture) could spoil the fit, and a beep while a bearing is read (the timer, a shot) could move it. Characterised in step 1, before the routine is given beeps.
+
 ## What we propose
 
 ### Who calibrates what
@@ -73,7 +75,7 @@ On the bare unit, off the rifle. Offered where it matters, not at start-up: wher
 
 1. **Where:** "Outdoors, away from vehicles and steel. Phone and keys in another pocket."
 2. **Set it down, still:** 3 seconds on a table or the ground (the gyroscope).
-3. **Turn it:** in the hand, roll it over and back, tip it forward and back, turn around and back, about 2 seconds each (the magnetometer). The screen shows each move done, with a beep as ADR-011's routine has, and the field and the sensor's status as they settle.
+3. **Turn it:** in the hand, roll it over and back, tip it forward and back, turn around and back, about 2 seconds each (the magnetometer). The screen shows each move done, with a beep as ADR-011's routine has (unless step 1 finds the beeper moves the field), and the field and the sensor's status as they settle.
 4. **Pass** when the magnetometer's status is 2 or more and the field's strength holds steady while turned (its spread within a few µT; the figure set from step 1). The calibration data is saved in the sensor (Save DCD), and a record kept in our NVS: the date and the field's strength.
 5. **Fail** says why, in the TruPulse's terms: the field too strong (move away from metal), or it did not settle (again, more slowly). The old calibration stays.
 
@@ -100,6 +102,7 @@ Only if step 1 measures more than 20 degrees on the rifle after a bare-unit cali
 0. **The owner's checks carried from ADR-023:** step 4 on a unit (each swing from A against a known turn, and right is right); which way is up for the shot's angle. A check that fails is a bug, fixed as such. (Or ADR-023 is reopened for them, as the owner prefers.)
 1. **Measure, before building any screen** (remote control only: `compass`, plus commands to save the calibration data and read the periodic-save setting):
    - **The bare unit, by hand, outdoors:** turned as the routine would. Whether the status reaches 2 or 3, how long it takes, whether the field comes down to the Earth's at the site (the model value for the place) and holds steady all the way round, and the bearing to a few landmarks worked out from a map.
+   - **The beeper:** the field with the beeper silent and sounding, still; if it moves the field by more than about a degree's worth, the routine beeps only between moves, and a bearing is not read while it sounds.
    - **Switched off and on:** whether the calibration comes back, with and without Save DCD.
    - **The gyroscope left as it was:** switching the magnetometer's calibration on and off (as `compass` does) must not leave the still heading drifting, as switching the gyroscope's once did (ADR-019: 8 to 43 mil a minute against 0.02 before).
    - **The level's zero:** the same placement before and after the routine and a save, within 0.02 degrees; and the same with an accelerometer faces step, to decide whether the user may do that too.
