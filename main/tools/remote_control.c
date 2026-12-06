@@ -45,6 +45,7 @@
 #include "kestrel_service.h"
 #include "dope_view.h"
 #include "display_flush.h"
+#include "crash_report.h"
 
 #define TAG "RemoteControl"
 #define NVS_NAMESPACE "RC"
@@ -68,7 +69,7 @@
 #define RC_MAX_ARGS 6   // "settings open How to pair"
 
 #define RC_BT_DEPTH 24
-#define RC_HELP_COMMANDS "help state stats sleep bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim"
+#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim"
 
 
 typedef struct {
@@ -327,6 +328,13 @@ static bool rc_cmd_sleep(char *reply, size_t reply_size) {
                     st.idle_battery_us / 1e6, st.idle_periods, st.slept_us / 1e6, share, st.sleeps,
                     st.wake_gpio, st.wake_line[0], st.wake_line[1], st.wake_line[2], st.wake_line[3],
                     st.wake_gpio_no_line, st.wake_timer, st.wake_other);
+}
+
+
+// Why this boot began (ADR-024), as logged at boot to the USB console only, and how long ago
+static bool rc_cmd_lastreset(char *reply, size_t reply_size) {
+    return rc_reply(reply, reply_size, true, "@ok lastreset %s uptime_s=%lld",
+                    crash_report_last_reset(), (long long) (esp_timer_get_time() / 1000000));
 }
 
 
@@ -900,6 +908,30 @@ static const char *rc_pmic_current_direction(uint8_t status2) {
 static uint8_t rc_pmic_dump_regs[PMIC_DUMP_REG_COUNT];
 static char rc_pmic_dump_text[PMIC_DUMP_REG_COUNT * 2 + 1];
 
+// `pmic ilim <mA>` (ADR-024): the USB input current limit, in RAM only (as the Power page before Save), to test the
+// unit on a supply that gives less than it asks for. A restart puts the saved limit back
+static bool rc_cmd_pmic_ilim(const char *arg, char *reply, size_t reply_size) {
+    static const struct {
+        int ma;
+        pmic_vbus_current_limit_e limit;
+    } limits[] = {
+        {100, PMIC_VBUS_CURRENT_LIMIT_100MA},   {500, PMIC_VBUS_CURRENT_LIMIT_500MA},
+        {900, PMIC_VBUS_CURRENT_LIMIT_900MA},   {1000, PMIC_VBUS_CURRENT_LIMIT_1000MA},
+        {1500, PMIC_VBUS_CURRENT_LIMIT_1500MA}, {2000, PMIC_VBUS_CURRENT_LIMIT_2000MA},
+    };
+    int ma = atoi(arg);
+    for (size_t i = 0; i < sizeof(limits) / sizeof(limits[0]); i++) {
+        if (limits[i].ma == ma) {
+            power_management_config.vbus_current_limit = limits[i].limit;
+            if (axp2101_request_apply_charge_settings(axp2101_dev) != ESP_OK) {
+                return rc_reply(reply, reply_size, false, "@err pmic busy");
+            }
+            return rc_reply(reply, reply_size, true, "@ok pmic ilim=%d", ma);
+        }
+    }
+    return rc_reply(reply, reply_size, false, "@err pmic ilim 100|500|900|1000|1500|2000");
+}
+
 static bool rc_cmd_pmic_dump(char *reply, size_t reply_size) {
     uint8_t *regs = rc_pmic_dump_regs;
     esp_err_t ret = pmic_dump_registers(regs, RC_PMIC_REGS_TIMEOUT_MS);
@@ -1379,6 +1411,7 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     const char *cmd = argv[0];
     bool is_observer = strcmp(cmd, "idle") == 0 || strcmp(cmd, "state") == 0 || strcmp(cmd, "top") == 0 ||
                        strcmp(cmd, "stats") == 0 || strcmp(cmd, "sleep") == 0 || strcmp(cmd, "help") == 0 ||
+                       strcmp(cmd, "lastreset") == 0 ||
                        strcmp(cmd, "bt") == 0 || strcmp(cmd, "pmic") == 0 || strcmp(cmd, "snap") == 0;
     bool is_known = is_observer ||
                     strcmp(cmd, "tap") == 0 || strcmp(cmd, "swipe") == 0 || strcmp(cmd, "tile") == 0 ||
@@ -1426,6 +1459,12 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
         }
         return rc_cmd_sleep(reply, reply_size);
     }
+    if (strcmp(cmd, "lastreset") == 0) {
+        if (argc != 1) {
+            return rc_reply(reply, reply_size, false, "@err args");
+        }
+        return rc_cmd_lastreset(reply, reply_size);
+    }
     if (strcmp(cmd, "bt") == 0) {
         if (argc != 1) {
             return rc_reply(reply, reply_size, false, "@err args");
@@ -1453,6 +1492,9 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
         }
         if (argc == 3 && strcmp(argv[1], "tdie") == 0) {
             return rc_cmd_pmic_regs(reply, reply_size, argv[2]);
+        }
+        if (argc == 3 && strcmp(argv[1], "ilim") == 0) {
+            return rc_cmd_pmic_ilim(argv[2], reply, reply_size);
         }
         return rc_reply(reply, reply_size, false, "@err args");
     }

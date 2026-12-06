@@ -7,6 +7,10 @@ extern "C" {
 
 void crash_report_log_last_reset(void);
 
+// This boot's reset as crash_report_log_last_reset() found it, as reason=<name>, then for a crash wdt="<tasks>"
+// (task watchdog) and dump_task=<task> pc=0x<pc> or dump=none. Before that call: reason=not_read
+const char *crash_report_last_reset(void);
+
 #ifdef __cplusplus
 }
 #endif

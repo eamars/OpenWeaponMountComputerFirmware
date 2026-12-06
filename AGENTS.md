@@ -64,7 +64,8 @@ Changes are proven on a real unit, not only built. `tools/remote_control/rc_run.
 - `send <command>`: one command and its reply. Examples:
   - `state`;
   - `grav` (the sensor's live gravity and cant);
-  - `pmic` (battery, USB and the charge state); `pmic regs` (the charger's registers, raw and decoded; reads only; ADR-016); `pmic dump` (every register from 0x00 to 0xA4 in hex, reads only);
+  - `pmic` (battery, USB and the charge state); `pmic regs` (the charger's registers, raw and decoded; reads only; ADR-016); `pmic dump` (every register from 0x00 to 0xA4 in hex, reads only); `pmic ilim <mA>` (the USB input current limit, RAM only; ADR-024);
+  - `lastreset` (ADR-024): why this boot began (the reset reason; after a crash the watchdog's late tasks and the stored dump's task and address) and the uptime. The boot's first lines go to the USB console only, so this is how to read them over Wi-Fi;
   - `snap` (the screen as a PNG under `logs/rc/snaps/`);
   - `tile <col> <row>`;
   - `settings open <page title>`;
@@ -93,6 +94,8 @@ Changes are proven on a real unit, not only built. `tools/remote_control/rc_run.
 - The ROM's reset and panic lines go to the console only.
 
 `tools/remote_control/ui_snaps.py` checks that a change left the screens as they were. `capture` snaps every tile and settings page in two rotations; `compare` diffs two captures. Live values (angle, readings, version) differ by nature.
+
+**A unit that does not come back** (from an idle, after a restart, or at all; ADR-024): before anything else, `send lastreset` and read the log over Wi-Fi (the unit keeps the last 256 KB of it, across idles). Open an ADR from what they show. A freeze seen three times on 2026-12-06 was never reproduced afterwards; its next occurrence is the evidence.
 
 Session logs go to `logs/rc/`, which is not tracked.
 
