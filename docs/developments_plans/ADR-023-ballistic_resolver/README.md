@@ -69,6 +69,7 @@ The same boards are on the owner's canvas: <https://claude.ai/artifact/EzgzfrTKb
 - The level runs the game rotation vector. It has no compass: headings are relative, and they drift.
 - On a quiet desk the heading holds. Once the unit is handled it wanders 10 to 40 mil a minute (0.6 to 2.3 degrees). A slow turn on a steady mount once fooled the gyro's self-calibration and the heading ran away by more than 2000 mil.
 - So an angle between two targets aimed a few seconds apart is good to a degree or so, and one aimed minutes apart is not known until measured.
+- **How much that matters:** the wind's direction is given in clock steps of 0:30, 15 degrees. A heading off by 3 degrees moves a target's crosswind by at most about 5% of the full wind (sin 3°), well inside the error of judging the wind's speed. A few degrees of drift over a stage changes nothing a shooter would see; a runaway like the one above would.
 
 **The dope card today** (ADR-007, ADR-018): 10, 12 or 15 targets (Settings, Dope), named A, B, C or 1, 2, 3, each with elevation, wind, gust and range; filled by hand or by a Pull; the Dope foreground shows it on the level.
 
@@ -154,7 +155,7 @@ Each point names the board that draws it.
    - the weather by hand (Hand, station pressure);
    - one target's page.
    - Its holds are compared with the Kestrel's for the same inputs.
-2. **The heading measured for aiming,** on the turret (yaw steps of 5, 15 and 30 degrees), at the pace of entering a stage, with handling between aims. The result decides whether a target's angle is kept as aimed, or the unit asks for A again at the end and spreads the difference.
+2. **The heading's drift over a stage,** a short check on the turret: yaw steps of 5, 15 and 30 degrees at the pace of entering a stage, with handling between aims, then back to A. It measures how far the heading drifts, so the angles are kept as aimed with nothing to correct them. Only a drift near the 15-degree clock step (a runaway) would reopen how aiming works.
 3. **The stage card and the weather:** the stage wind, the target pages, set-up, the Weather page with Kestrel and Hand, stored on the unit.
 4. **Aiming:** targets and the wind's direction.
 5. **Send to the dope card.**
@@ -164,7 +165,7 @@ Each point names the board that draws it.
 
 - **The holds agree with the Kestrel:** the same rifle, weather, range, angle and wind give the same elevation and wind holds, to 0.1 mil, on every target of a 12-target stage. Checked against the owner's Kestrel and the emulator. The difference left by having no compass direction is shown, not assumed.
 - **Speed:** the time to work out a 15-target stage after a change, measured on the unit.
-- **Aiming:** on the turret, aimed angles agree with the turret's steps within a degree over a whole stage (or as step 2 decides).
+- **Aiming:** on the turret, over a whole stage, the aimed angles differ from the turret's steps by well under the 15-degree clock step, and A reads near 0 when aimed again at the end.
 - **Send:** the Dope foreground shows the stage after Send; Pull still works; "Changed since sent" appears after a change.
 - **Builds:** a build without the resolver passes CI and shows no stage card; `scenario layer_tour` and `scenario state_change` pass on both builds; free internal RAM as before when the stage card is not shown.
 - Snaps of every screen in both rotations, and the owner's check by hand.
