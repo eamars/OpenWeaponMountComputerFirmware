@@ -16,14 +16,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     # The ESP-IDF this project is built with
-    container: espressif/idf:v6.1
+    container: espressif/idf:v6.1.1
     outputs:
       version: ${{ steps.version.outputs.version }}
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
           fetch-depth: 0  # the version comes from git describe, which needs the history and tags
@@ -91,7 +91,7 @@ jobs:
           sha256sum "$name.bin" "$name-ota.zip" manifest.json bootloader.bin partition-table.bin ota_data_initial.bin             > SHA256SUMS
           cat SHA256SUMS
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: firmware-${{ steps.version.outputs.version }}
           path: dist/
@@ -103,9 +103,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: firmware-${{ needs.build.outputs.version }}
           path: dist

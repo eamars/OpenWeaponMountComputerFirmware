@@ -1,11 +1,12 @@
 # esp_driver_usb_serial_jtag (patched copy)
 
 Copy of the ESP-IDF v6.1 component of the same name (`components/esp_driver_usb_serial_jtag`, without
-`test_apps`). A project component with an IDF component's name replaces the IDF one in the build.
+`test_apps`). v6.1.1's component has the same source (only its `test_apps` changed; checked 2026-12-06), so the
+copy serves v6.1.1 unchanged. A project component with an IDF component's name replaces the IDF one in the build.
 
 One change, in `src/usb_serial_jtag_connection_monitor.c` (`usb_serial_jtag_sof_tick_hook`): the
 "no SOF" tolerance (3 ticks) is refilled on every tick that sees a SOF while connected. Upstream (v5.5.2,
-v6.1, and master as of 2026-11-06) refills it only on a disconnected-to-connected transition, so after three
+v6.1, v6.1.1, and master as of 2026-11-06) refills it only on a disconnected-to-connected transition, so after three
 delayed FreeRTOS ticks every later delayed tick marks the port disconnected for one tick.
 `usb_serial_jtag_write()` returns -1 for a write made in that tick and newlib drops the rest of the
 `printf`: console lines and remote-control replies vanish with the host attached.
