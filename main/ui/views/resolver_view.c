@@ -14,6 +14,7 @@
 #include "dope_view.h"
 #include "font_dope_digits.h"
 #include "kestrel_service.h"
+#include "resolver_aim.h"
 #include "system_config.h"
 #include "value_editor.h"
 
@@ -60,7 +61,6 @@ typedef enum {
     EDIT_RANGE,
     EDIT_WIND,
     EDIT_GUST,
-    EDIT_FROM,
 } edit_t;
 
 static lv_obj_t * tile = NULL;
@@ -326,12 +326,17 @@ static void show_target_page(void) {
         lv_label_set_text(page_range.unit, "m");
     }
 
-    // Aiming is step 4: until then the cell says where the target lies, and does nothing
+    // Where the target lies and its inclination, once aimed; a tap opens the aim screen
     format_angle(text, sizeof(text), page_index, t);
     lv_label_set_text(page_aimed.value, page_index > 0 && t->angle_x10 == BALLISTICS_NOT_AIMED ? "not\naimed" : text);
-    if (page_index > 0 && t->angle_x10 != BALLISTICS_NOT_AIMED) {
+    if (t->angle_x10 != BALLISTICS_NOT_AIMED) {
         const long up = lroundf(t->inclination_x10 / 10.0f);
-        lv_label_set_text_fmt(page_aimed.unit, "%ld° %s", labs(up), up >= 0 ? "up" : "down");
+        if (up == 0) {
+            lv_label_set_text(page_aimed.unit, "level");
+        }
+        else {
+            lv_label_set_text_fmt(page_aimed.unit, "%ld° %s", labs(up), up > 0 ? "up" : "down");
+        }
     }
     else {
         lv_label_set_text(page_aimed.unit, "");
@@ -448,11 +453,6 @@ static void format_speed_step(char * buf, size_t size, int direction, int32_t st
 }
 
 
-static void format_clock_step(char * buf, size_t size, int direction, int32_t step) {
-    snprintf(buf, size, "%c0:30", direction < 0 ? '-' : '+');
-}
-
-
 // Done (or leaving the tile): used and stored at once, only when it changed; the holds follow
 static void editor_closed(int32_t value, void * ctx) {
     switch ((edit_t) (intptr_t) ctx) {
@@ -466,10 +466,6 @@ static void editor_closed(int32_t value, void * ctx) {
         case EDIT_GUST:
             ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_stage_wind(stage.wind_x10, (uint16_t) value,
                                                                     stage.wind_clock));
-            break;
-        case EDIT_FROM:
-            ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_stage_wind(stage.wind_x10, stage.gust_x10,
-                                                                    (uint16_t) value));
             break;
         default:
             return;
@@ -523,17 +519,6 @@ static void open_editor(edit_t edit) {
             params.format_value = edit == EDIT_WIND ? format_speed_value : format_gust_value;
             params.format_step = format_speed_step;
             break;
-        case EDIT_FROM:
-            // Where the wind comes from at A, as a clock on A's line: 12:00 head, 3:00 right, in steps of 0:30
-            params.title = "Wind from, at A";
-            params.value = stage.wind_clock;
-            params.min = 0;
-            params.max = 23;
-            params.step = 1;
-            params.fast_steps = 2;
-            params.format_value = format_clock;
-            params.format_step = format_clock_step;
-            break;
         default:
             return;
     }
@@ -559,6 +544,7 @@ static void open_target_page(int index) {
 
 
 static void close_pages(void) {
+    resolver_aim_close();
     page_index = -1;
     kestrel_read_started = false;
     lv_obj_set_hidden(page, true);
@@ -604,6 +590,19 @@ static void next_clicked_cb(lv_event_t * e) {
     if (page_index >= 0 && page_index + 1 < dope_target_count()) {
         open_target_page(page_index + 1);
     }
+}
+
+
+// Aimed: the aim screen for the page's target; From: for the wind's direction at A (aimed, or set by hand)
+static void aimed_clicked_cb(lv_event_t * e) {
+    if (page_index >= 0) {
+        resolver_aim_open_target(page_index);
+    }
+}
+
+
+static void from_clicked_cb(lv_event_t * e) {
+    resolver_aim_open_wind();
 }
 
 
@@ -772,7 +771,7 @@ static void create_target_page(void) {
     page_gust = create_label(wind_box, &lv_font_montserrat_24, lv_palette_lighten(LV_PALETTE_GREY, 2));
 
     create_cell(&page_range, page, "Range", cell_clicked_cb, (void *) (intptr_t) EDIT_RANGE);
-    create_cell(&page_aimed, page, "Aimed", NULL, NULL);
+    create_cell(&page_aimed, page, "Aimed", aimed_clicked_cb, NULL);
     lv_obj_set_style_text_font(page_aimed.value, &lv_font_montserrat_32, LV_PART_MAIN);
     lv_obj_set_style_text_align(page_aimed.value, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_obj_set_flex_flow(lv_obj_get_parent(page_aimed.value), LV_FLEX_FLOW_COLUMN);
@@ -788,7 +787,7 @@ static void create_wind_page(void) {
     create_cell(&wind_cell, wind_page, "Wind", cell_clicked_cb, (void *) (intptr_t) EDIT_WIND);
     lv_label_set_text(wind_cell.unit, "m/s");
     create_cell(&gust_cell, wind_page, "Gust", cell_clicked_cb, (void *) (intptr_t) EDIT_GUST);
-    create_cell(&from_cell, wind_page, "From, at A", cell_clicked_cb, (void *) (intptr_t) EDIT_FROM);
+    create_cell(&from_cell, wind_page, "From, at A", from_clicked_cb, NULL);
     create_cell(&kestrel_cell, wind_page, LV_SYMBOL_DOWNLOAD " From the Kestrel", kestrel_clicked_cb, NULL);
     lv_obj_set_style_text_font(kestrel_cell.value, &lv_font_montserrat_20, LV_PART_MAIN);
     lv_obj_set_style_text_color(kestrel_cell.value, lv_palette_lighten(LV_PALETTE_GREY, 2), LV_PART_MAIN);
@@ -939,6 +938,7 @@ static void set_rotation_resolver_view(lv_display_rotation_t rotation) {
     set_rotation_target_page();
     set_rotation_wind_page();
     value_editor_set_rotation(editor, rotation);
+    resolver_aim_set_rotation(portrait);
     lock_rows_to_list();
 }
 
@@ -948,8 +948,9 @@ void create_resolver_view(lv_obj_t * parent) {
     create_card();
     create_target_page();
     create_wind_page();
-    editor = value_editor_create(parent);     // last: over the pages
+    editor = value_editor_create(parent);     // over the pages
     ESP_ERROR_CHECK(editor == NULL ? ESP_ERR_NO_MEM : ESP_OK);
+    resolver_aim_create(parent);
 
     set_rotation_resolver_view(system_config.rotation);
     lv_obj_update_layout(list);

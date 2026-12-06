@@ -68,6 +68,19 @@ void sensor_frame_up_from_quaternion(const float quat[4], float up[3]) {
 }
 
 
+bool sensor_frame_heading_deg(const float quat[4], float * heading_deg) {
+    // The sensor's Z axis in the world: the rotation's third column
+    const float w = quat[0], x = quat[1], y = quat[2], z = quat[3];
+    const float world_x = 2.0f * (x * z + w * y);
+    const float world_y = 2.0f * (y * z - w * x);
+    if (world_x * world_x + world_y * world_y < 0.117f) {     // sin(20 deg) squared: too steep to have a heading
+        return false;
+    }
+    *heading_deg = atan2f(world_y, world_x) * 180.0f / (float) M_PI;
+    return true;
+}
+
+
 void sensor_frame_cant_pitch(const float up[3], float * cant_rad, float * pitch_rad) {
     *cant_rad = atan2f(dot3(up, basis_x), dot3(up, basis_y));
     float s = dot3(up, basis_b);

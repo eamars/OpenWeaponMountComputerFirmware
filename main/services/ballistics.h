@@ -110,6 +110,11 @@ void ballistics_get_stage(ballistics_stage_t * stage);
 esp_err_t ballistics_set_stage_wind(uint16_t wind_x10, uint16_t gust_x10, uint16_t wind_clock);
 /** @brief A target's range (below BALLISTICS_RANGE_MIN_M: off the card); used and stored at once, only when changed */
 esp_err_t ballistics_set_target_range(int index, uint16_t range_m);
+/**
+ * @brief A target's aim (ADR-023 step 4): its angle from A (> 0 right) and its inclination (> 0 up), degrees in
+ * tenths; BALLISTICS_NOT_AIMED clears it (A's line, level). Used and stored at once, only when it changed
+ */
+esp_err_t ballistics_set_target_aim(int index, int16_t angle_x10, int16_t inclination_x10);
 
 /**
  * @brief Counts changes to anything the holds depend on: the stage, the weather, the rifle. A reader works the holds

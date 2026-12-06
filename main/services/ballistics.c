@@ -316,6 +316,24 @@ esp_err_t ballistics_set_target_range(int index, uint16_t range_m) {
 }
 
 
+esp_err_t ballistics_set_target_aim(int index, int16_t angle_x10, int16_t inclination_x10) {
+    if (index < 0 || index >= BALLISTICS_STAGE_MAX) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (angle_x10 == BALLISTICS_NOT_AIMED) {
+        inclination_x10 = 0;
+    }
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    ballistics_target_t * t = &stage.target[index];
+    const bool changed = t->angle_x10 != angle_x10 || t->inclination_x10 != inclination_x10;
+    t->angle_x10 = angle_x10;
+    t->inclination_x10 = inclination_x10;
+    change_count += changed;
+    xSemaphoreGive(status_mutex);
+    return save_stage(changed);
+}
+
+
 uint32_t ballistics_change_count(void) {
     xSemaphoreTake(status_mutex, portMAX_DELAY);
     const uint32_t count = change_count;

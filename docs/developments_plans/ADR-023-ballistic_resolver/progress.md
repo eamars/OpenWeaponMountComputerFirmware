@@ -126,3 +126,14 @@ Built; not yet run on a unit (the unit on the cable was asleep and could not be 
 - **Set-up:** Rifle, Read the Kestrel's rifle, Weather (its summary: "18 °C • 1009 hPa • Hand" or "• Kestrel, 2 min"), This rifle (only with a rifle), Clear the stage (red, only with targets, asking first on a full screen).
 - **The Weather page:** Back, Update (Kestrel or Hand, a full-screen choice), Read now (Kestrel only, with the last read's age), Temperature, Pressure given as (Hand only, a full-screen choice), Station pressure or Altitude and Sea-level pressure, Humidity, Latitude, Density altitude last (with the station pressure worked out beside it when given as altitude). The Kestrel's values are greyed with their age and a tap does nothing.
 - **Remote control:** `weather`, `weather kestrel`, `weather wind`.
+
+## Step 4: aiming, a swing from A (2026-12-06)
+
+Built; not yet run on a unit.
+
+- **The aim screen** (`ui/views/resolver_aim.c`), full screen over the stage card. A target's Aimed cell opens it: "Aim at A", tap At A, swing to the target (the angle from A follows, with the inclination), tap Set. Cancel keeps nothing; Clear (red, shown before the swing on an aimed target) makes it not aimed again. Target A is the reference: Set keeps its inclination alone.
+- **The wind's direction at A:** the From cell opens the same screen; its clock follows the swing from A into the wind (rounded to 0:30) until -0:30 or +0:30 is touched, after which it is set by hand, and Set stores it. The value editor for From is gone.
+- **The angle** is the heading of the screen's normal turned between the two taps (`sensor_frame_heading_deg`, the game rotation vector), > 0 right. Right is taken from the fusion's frame (Z up, right-handed), not yet seen on a unit. With the unit held within 20 degrees of flat there is no heading: the screen asks to hold the rifle level.
+- **The inclination** is the level's pitch at Set, as step 1c's; which way is up is still the owner's check.
+- **Stored:** `ballistics_set_target_aim` (angle and inclination, tenths of a degree, in the stage).
+- To prove on the turret (yaw steps, as step 2's swing): each swing from A within well under 15 degrees of the turret's, and right is right (the turret's yaw direction seen against the unit's screen).
