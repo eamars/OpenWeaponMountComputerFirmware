@@ -89,6 +89,10 @@ typedef struct {
     bool cal_config_set;
     uint8_t cal_config;
     volatile bool cal_config_pending;
+
+    // A reset turns every report off; the poller task enables the saved ones again (not the event callback, which
+    // runs inside the SH-2 receive path, possibly in another task's SH-2 operation)
+    volatile bool reports_pending;
 } bno085_ctx_t;
 
 

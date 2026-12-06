@@ -31,6 +31,8 @@ Firmware for the Open Weapon Mount Computer: an ESP32-S3 with an AMOLED touch sc
 
 Our own drivers live in `components/`: `bno08x`, `esp_lcd_touch_ft3168`, `kestrel_link`, and `esp_driver_usb_serial_jtag` (a patched copy of the ESP-IDF component; its README says why and how to re-apply it on an ESP-IDF upgrade).
 
+**Work runs on the task that owns it** (ADR-024): a task, ISR, timer or event handler that notices something (a reading, a command, a shot, an event) posts it to the owner and does not do the owner's work on its own stack. LVGL work runs in the LVGL task (`lv_async_call`, an LVGL timer reading an atomic, or the task's own callbacks). `lv_obj_update_layout`, `lv_obj_align_to`, the scroll functions and `lv_obj_clean` lay out the whole screen in the calling task, every tile's handlers included: call them only from the LVGL task.
+
 **The boundary between services and the UI** is guidance for new code, so services and UI stay clearly apart: a new service does not call LVGL or include anything from `ui/`, `tools/` or `board/`.
 - A service publishes changes as ESP-IDF events, which `ui_bridge` turns into LVGL subjects; or it calls a listener the UI registers (the countdown timer).
 - The UI reads services through their getters.
@@ -92,12 +94,12 @@ Changes are proven on a real unit, not only built. `tools/remote_control/rc_run.
 - **The turret rig** (ADR-014): the unit on the OpenAutoTurret's pitch cradle (`http://rpi-turret.local:8080`, `manual_step` pitch or yaw by 0.5, 1 or 5 degrees; never the actuator). Turret pitch is the unit's cant. The turret unit's Idle and Sleep timeouts are set to Never (Settings, Power), so it stays reachable between runs: don't park it with `idle <s>`, which puts it out of reach until the timer or a touch wakes it. The turret's profile can't shake the unit hard enough to wake it.
 - **Updating a unit with no cable** (the one on the turret): `scripts/ota_host.py --force --importance 1` serves the build, `send reboot --host ...` makes the unit check for it, then `tap` Install on the offer. Stop the host once the download is done, before you tap Restart: the restarted unit checks again, and with `--force` it would be offered the same build again. There is no app rollback, so a build that can't get back onto the network needs a USB cable.
 - Use it to test a unit on battery: on USB power the unit never light-sleeps, because the firmware holds a power lock. Connecting doesn't reset the unit, and snaps come back whole.
-- Idling stops the radio, which ends the session. Over Wi-Fi, scenarios idle with `idle <s>` and connect again after it. An idle unit can't be reached until something wakes it: a touch, the button, movement, or `wake` over USB.
+- Idling stops the radio, which ends the session. Over Wi-Fi, scenarios idle with `idle <s>` and connect again after it. An idle unit can't be reached until something wakes it: a touch, the button, movement, or `wake` over USB. Over USB, the commands that change the screen (`tile`, `rot`, `settings`, `layer`, `ota`, `outline`) run in the LVGL task, so while the unit is idle they answer `@err busy`; `wake` first.
 - The ROM's reset and panic lines go to the console only.
 
 `tools/remote_control/ui_snaps.py` checks that a change left the screens as they were. `capture` snaps every tile and settings page in two rotations; `compare` diffs two captures. Live values (angle, readings, version) differ by nature.
 
-**A unit that does not come back** (from an idle, after a restart, or at all; ADR-024): before anything else, `send lastreset` and read the log over Wi-Fi (the unit keeps the last 256 KB of it, across idles). Open an ADR from what they show. A freeze seen three times on 2026-12-06 was never reproduced afterwards; its next occurrence is the evidence.
+**A unit that does not come back** (from an idle, after a restart, or at all; ADR-024): before anything else, `send lastreset` and read the log over Wi-Fi (the unit keeps the last 256 KB of it, across idles). Open an ADR from what they show. An overflow of a task's stack now stops at the write with a core dump (the stack watchpoint), and the log over Wi-Fi keeps its lines across the restart, marked `---- restart (<lastreset>)`. The freezes of 2026-12-06 most likely came from such an overflow (ADR-024); not proven.
 
 Session logs go to `logs/rc/`, which is not tracked.
 

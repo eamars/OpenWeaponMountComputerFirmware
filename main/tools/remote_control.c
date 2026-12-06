@@ -390,6 +390,71 @@ static bool rc_cmd_stats(char *reply, size_t reply_size) {
 }
 
 
+// Commands that change the screen run in the LVGL task, as the screen's own events do: the layout pass, a tile's
+// enable and a view's rebuild they set off need that task's stack, not this one's (ADR-024). The job is on the
+// command's stack; rc_ui_job changes only with the LVGL lock held, so a job is either run or withdrawn
+typedef bool (*rc_ui_cmd_t)(int argc, char **argv, char *reply, size_t reply_size);
+typedef struct {
+    rc_ui_cmd_t cmd;
+    int argc;
+    char **argv;
+    char *reply;
+    size_t reply_size;
+    bool ok;
+} rc_ui_job_t;
+static rc_ui_job_t * rc_ui_job = NULL;
+static SemaphoreHandle_t rc_ui_done = NULL;
+
+static void rc_ui_job_async(void * p) {
+    (void) p;
+    rc_ui_job_t * job = rc_ui_job;
+    if (job == NULL) {
+        return;  // withdrawn: LVGL was stopped (the unit idle) and the command gave up
+    }
+    job->ok = job->cmd(job->argc, job->argv, job->reply, job->reply_size);
+    rc_ui_job = NULL;
+    xSemaphoreGive(rc_ui_done);
+}
+
+
+static bool rc_run_in_lvgl(rc_ui_cmd_t cmd, int argc, char **argv, char *reply, size_t reply_size) {
+    if (rc_ui_done == NULL) {
+        rc_ui_done = xSemaphoreCreateBinary();
+        if (rc_ui_done == NULL) {
+            return rc_reply(reply, reply_size, false, "@err nomem");
+        }
+    }
+    rc_ui_job_t job = {.cmd = cmd, .argc = argc, .argv = argv, .reply = reply, .reply_size = reply_size};
+    if (!lvgl_port_lock(RC_LVGL_LOCK_TIMEOUT_MS)) {
+        return rc_reply(reply, reply_size, false, "@err busy");
+    }
+    xSemaphoreTake(rc_ui_done, 0);
+    rc_ui_job = &job;
+    if (lv_async_call(rc_ui_job_async, NULL) != LV_RESULT_OK) {
+        rc_ui_job = NULL;
+        lvgl_port_unlock();
+        return rc_reply(reply, reply_size, false, "@err nomem");
+    }
+    lvgl_port_unlock();
+    lvgl_port_task_wake(LVGL_PORT_EVENT_USER, NULL);
+
+    if (xSemaphoreTake(rc_ui_done, pdMS_TO_TICKS(RC_LVGL_LOCK_TIMEOUT_MS)) == pdTRUE) {
+        return job.ok;
+    }
+    // Not run yet: withdraw it under the lock (a job that holds the lock is running and finishes first). Waits as
+    // long as it takes: the job is on this stack, and a hung LVGL task ends in the task watchdog's reset
+    lvgl_port_lock(0);
+    const bool withdrawn = rc_ui_job != NULL;
+    rc_ui_job = NULL;
+    lvgl_port_unlock();
+    if (withdrawn) {
+        return rc_reply(reply, reply_size, false, "@err busy");
+    }
+    xSemaphoreTake(rc_ui_done, 0);
+    return job.ok;
+}
+
+
 static bool rc_cmd_tap(int argc, char **argv, char *reply, size_t reply_size) {
     long x;
     long y;
@@ -1604,7 +1669,7 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
         return rc_cmd_bt(reply, reply_size);
     }
     if (strcmp(cmd, "outline") == 0) {
-        return rc_cmd_outline(argc, argv, reply, reply_size);
+        return rc_run_in_lvgl(rc_cmd_outline, argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "snap") == 0) {
         if (argc != 1) {
@@ -1664,13 +1729,13 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
         return rc_cmd_swipe(argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "tile") == 0) {
-        return rc_cmd_tile(argc, argv, reply, reply_size);
+        return rc_run_in_lvgl(rc_cmd_tile, argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "rot") == 0) {
-        return rc_cmd_rot(argc, argv, reply, reply_size);
+        return rc_run_in_lvgl(rc_cmd_rot, argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "settings") == 0) {
-        return rc_cmd_settings(argc, argv, reply, reply_size);
+        return rc_run_in_lvgl(rc_cmd_settings, argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "wifi") == 0) {
         return rc_cmd_wifi(argc, argv, reply, reply_size);
@@ -1700,13 +1765,13 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
         return rc_cmd_trace(argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "layer") == 0) {
-        return rc_cmd_layer(argc, argv, reply, reply_size);
+        return rc_run_in_lvgl(rc_cmd_layer, argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "aim") == 0) {
         return rc_cmd_aim(argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "ota") == 0) {
-        return rc_cmd_ota(argc, argv, reply, reply_size);
+        return rc_run_in_lvgl(rc_cmd_ota, argc, argv, reply, reply_size);
     }
     return rc_cmd_save(argc, argv, reply, reply_size);
 }
