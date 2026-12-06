@@ -9,6 +9,8 @@
 #include "freertos/task.h"
 
 #include "esp_app_desc.h"
+#include "esp_attr.h"
+#include "esp_cache.h"
 #include "esp_event.h"
 #include "esp_log.h"
 #include "esp_netif.h"
@@ -17,6 +19,7 @@
 #include "mdns.h"
 
 #include "app_cfg.h"
+#include "crash_report.h"
 #include "remote_control.h"
 #include "wifi.h"
 
@@ -32,7 +35,10 @@
 
 // The log kept for the client: the newest lines, kept while no client is connected (what the unit logged during
 // an idle is read after the wake). Lines are cut at RC_NET_LOG_LINE_MAX. In PSRAM, sized for an hour of a flickering
-// USB supply (about 3 KB a minute), so a unit that could not be reached for a while still has its log (ADR-024)
+// USB supply (about 3 KB a minute), so a unit that could not be reached for a while still has its log (ADR-024).
+// It outlives a restart: in PSRAM the boot does not clear, each line written through the cache (a reset by the
+// watchdog's hardware stage loses what the cache holds), kept at boot when its check word agrees. So the lines before a
+// freeze that ended in a reset are read after it
 #define RC_NET_LOG_BYTES (256 * 1024)
 #define RC_NET_LOG_LINE_MAX 256
 #define RC_NET_LOG_LOCK_WAIT_MS 10
@@ -44,9 +50,18 @@
 
 // ---- The log ring: written by any task that logs, read by the task --------------------------------------------
 
-HEAPS_CAPS_ATTR static char log_ring[RC_NET_LOG_BYTES];
-static size_t log_start = 0;        // the oldest byte
-static size_t log_used = 0;         // whole lines only, each ending in '\n'
+#define RC_NET_LOG_MAGIC 0x4c4f4752u    // "RGOL"
+typedef struct {
+    uint32_t magic;
+    uint32_t start;                 // the oldest byte
+    uint32_t used;                  // whole lines only, each ending in '\n'
+    uint32_t check;                 // magic ^ start ^ ~used: a write cut by a reset fails it
+} log_state_t;
+
+EXT_RAM_NOINIT_ATTR static char log_ring[RC_NET_LOG_BYTES];
+EXT_RAM_NOINIT_ATTR static log_state_t log_state;
+#define log_start (log_state.start)
+#define log_used (log_state.used)
 static uint32_t log_dropped = 0;    // lines lost (the oldest pushed out, or a line that could not be formatted)
 static portMUX_TYPE log_lock = portMUX_INITIALIZER_UNLOCKED;
 
@@ -69,8 +84,8 @@ static volatile uint32_t net_generation = 0;
 static volatile bool net_has_address = false;
 
 
-// Make room by dropping the oldest lines, then append. Lock held
-static void log_ring_put_locked(const char *line, size_t len) {
+// Make room by dropping the oldest lines, then append. Lock held. Returns where the line went
+static size_t log_ring_put_locked(const char *line, size_t len) {
     while (RC_NET_LOG_BYTES - log_used < len) {
         size_t i = 0;
         while (i < log_used && log_ring[(log_start + i) % RC_NET_LOG_BYTES] != '\n') {
@@ -86,6 +101,42 @@ static void log_ring_put_locked(const char *line, size_t len) {
     memcpy(&log_ring[at], line, first);
     memcpy(log_ring, line + first, len - first);
     log_used += len;
+    log_state.check = RC_NET_LOG_MAGIC ^ log_start ^ ~log_used;
+    return at;
+}
+
+
+// Through the cache to PSRAM: the `len` bytes put at `at` (none: 0), and the state. Not under the lock
+static void log_ring_write_back(size_t at, size_t len) {
+    const size_t first = len < RC_NET_LOG_BYTES - at ? len : RC_NET_LOG_BYTES - at;
+    if (first > 0) {
+        esp_cache_msync(&log_ring[at], first, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+    }
+    if (len > first) {
+        esp_cache_msync(log_ring, len - first, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+    }
+    esp_cache_msync(&log_state, sizeof(log_state), ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+}
+
+
+// At boot: keep the ring from before the restart when its state is whole, else start empty
+static void log_ring_restore(void) {
+    if (log_state.magic == RC_NET_LOG_MAGIC && log_start < RC_NET_LOG_BYTES && log_used <= RC_NET_LOG_BYTES &&
+        log_state.check == (RC_NET_LOG_MAGIC ^ log_start ^ ~log_used)) {
+        char line[160];
+        int n = snprintf(line, sizeof(line), "---- restart (%s); the lines above are from before it ----\n",
+                         crash_report_last_reset());
+        if (n > 0) {
+            const size_t len = (size_t) n < sizeof(line) ? (size_t) n : sizeof(line) - 1;
+            log_ring_write_back(log_ring_put_locked(line, len), len);
+            return;
+        }
+    }
+    else {
+        log_state = (log_state_t) {.magic = RC_NET_LOG_MAGIC, .start = 0, .used = 0};
+        log_state.check = RC_NET_LOG_MAGIC ^ log_start ^ ~log_used;
+    }
+    log_ring_write_back(0, 0);
 }
 
 
@@ -101,7 +152,9 @@ static size_t log_ring_take(char *out, size_t max) {
     }
     log_start = (log_start + n) % RC_NET_LOG_BYTES;
     log_used -= n;
+    log_state.check = RC_NET_LOG_MAGIC ^ log_start ^ ~log_used;
     portEXIT_CRITICAL(&log_lock);
+    log_ring_write_back(0, 0);
     return n;
 }
 
@@ -133,8 +186,9 @@ static int rc_net_log_vprintf(const char *fmt, va_list args) {
                     log_line[len - 1] = '\n';   // a cut line, or a piece of one, still ends its line
                 }
                 portENTER_CRITICAL(&log_lock);
-                log_ring_put_locked(log_line, len);
+                const size_t at = log_ring_put_locked(log_line, len);
                 portEXIT_CRITICAL(&log_lock);
+                log_ring_write_back(at, len);
             }
             xSemaphoreGive(log_format_lock);
         }
@@ -421,16 +475,19 @@ static void serve(void) {
 static void rc_net_task(void *p) {
     wake_open();
     while (1) {
-        // Off, or no address: wait for the switch or the network's next event
-        if (!rc_net_enabled || !net_has_address) {
+        // Off: wait for the switch
+        if (!rc_net_enabled) {
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
             continue;
         }
-        // An address: wait for the Wi-Fi service to have started mDNS on it
+        // On: wait for the Wi-Fi service to report the connection (an address, and mDNS started on it). Its state
+        // decides, not this module's events: an address got before rc_net_init() registered them was missed, and
+        // the remote control never listened (ADR-024). The events end serving when the connection goes
         if (wifi_wait_for_sta_connected(RC_NET_ADDRESS_WAIT_MS) != ESP_OK) {
             continue;
         }
-        if (rc_net_enabled && net_has_address) {
+        net_has_address = true;
+        if (rc_net_enabled) {
             serve();
         }
     }
@@ -445,6 +502,7 @@ esp_err_t rc_net_init(void) {
     if (log_format_lock == NULL) {
         return ESP_ERR_NO_MEM;
     }
+    log_ring_restore();
 
     BaseType_t created = xTaskCreateWithCaps(rc_net_task, "rc_net", RC_NET_TASK_STACK, NULL, RC_NET_TASK_PRIORITY,
                                              &rc_net_task_handle, HEAPS_CAPS_ALLOC_DEFAULT_FLAGS);
@@ -459,7 +517,6 @@ esp_err_t rc_net_init(void) {
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, net_event_handler, NULL));
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_LOST_IP, net_event_handler, NULL));
 
-    net_has_address = wifi_is_sta_connected();  // an address got before the handlers were registered
 
     console_vprintf = esp_log_set_vprintf(rc_net_log_vprintf);
     return ESP_OK;

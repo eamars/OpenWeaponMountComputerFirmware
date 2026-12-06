@@ -49,6 +49,9 @@ set(ALL_DEPS
     XPowersLib
     esp_pm
 
+    # The log kept across a restart, written through the cache (ADR-024)
+    esp_mm
+
     # Kestrel pull over BLE (ADR-007)
     bt
     kestrel_link

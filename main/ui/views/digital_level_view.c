@@ -147,13 +147,12 @@ static lv_obj_t * tilt_sign_label = NULL;
 
 void update_roll_deg_indicator(float roll_rad) {
     // Setting the text redraws the label, so set it only when the shown number changes. The digits stay centred
-    // and the minus sign hangs to their left, so the number does not jump when it turns negative (ADR-007)
+    // and the minus sign hangs to their left, so the number does not jump when it turns negative (ADR-007).
+    // Text only: the sign is placed by LVGL in the LVGL task (ADR-024)
     const int deg = (int) roundf(RAD_TO_DEG(roll_rad));
     if (deg != tilt_angle_label_deg) {
         lv_label_set_text_fmt(tilt_angle_label, "%d", deg < 0 ? -deg : deg);
         lv_label_set_text(tilt_sign_label, deg < 0 ? "-" : "");
-        lv_obj_update_layout(tilt_angle_label);
-        lv_obj_align_to(tilt_sign_label, tilt_angle_label, LV_ALIGN_OUT_LEFT_MID, -2, 0);
         tilt_angle_label_deg = deg;
     }
 }
@@ -173,6 +172,15 @@ void update_digital_level_view(float roll_rad, float pitch_rad)
     if (current_digital_level_view != NULL) {
         current_digital_level_view->update_callback(roll_rad, pitch_rad);
     }
+}
+
+
+// The digits' drawn area reaches one sign and its gap to their left, where their child the sign is: LVGL clips an
+// overflowing child to its parent's drawn area
+static int32_t tilt_sign_room = 0;
+
+static void tilt_sign_room_cb(lv_event_t * e) {
+    lv_event_set_ext_draw_size(e, tilt_sign_room);
 }
 
 
@@ -201,10 +209,20 @@ void create_roll_deg_indicator(lv_obj_t * parent) {
     lv_obj_set_style_text_font(tilt_angle_label, &lv_font_montserrat_32, LV_PART_MAIN);
     lv_obj_align(tilt_angle_label, LV_ALIGN_CENTER, 0, 0);
 
-    tilt_sign_label = lv_label_create(tilt_angle_button);
+    // The sign is the digits' child, one sign wide, just outside their left edge, so LVGL moves it with them and
+    // the sensor task never runs a layout pass (ADR-024)
+    const int32_t sign_width = lv_font_get_glyph_width(&lv_font_montserrat_32, '-', 0);
+    tilt_sign_room = sign_width + 2;
+    lv_obj_set_overflow_visible(tilt_angle_label, true);
+    lv_obj_add_event_cb(tilt_angle_label, tilt_sign_room_cb, LV_EVENT_REFR_EXT_DRAW_SIZE, NULL);
+    lv_obj_refresh_ext_draw_size(tilt_angle_label);
+    tilt_sign_label = lv_label_create(tilt_angle_label);
     lv_label_set_text(tilt_sign_label, "");
     lv_obj_set_style_text_color(tilt_sign_label, lv_color_white(), LV_PART_MAIN);
     lv_obj_set_style_text_font(tilt_sign_label, &lv_font_montserrat_32, LV_PART_MAIN);
+    lv_obj_set_style_text_align(tilt_sign_label, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
+    lv_obj_set_width(tilt_sign_label, sign_width);
+    lv_obj_align(tilt_sign_label, LV_ALIGN_LEFT_MID, -(sign_width + 2), 0);
 }
 
 

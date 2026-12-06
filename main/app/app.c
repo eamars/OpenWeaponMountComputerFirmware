@@ -231,6 +231,10 @@ void app_main(void)
 
     // Beep the buzzer to indicate the success of initialization
     buzzer_run(100, 50, 2, false);
+
+    // The start-up builds the whole UI on this task's stack, which is freed when this returns (ADR-024)
+    ESP_LOGI(TAG, "main stack: %u of %u bytes never used", (unsigned) uxTaskGetStackHighWaterMark(NULL),
+             (unsigned) CONFIG_ESP_MAIN_TASK_STACK_SIZE);
 }
 
 

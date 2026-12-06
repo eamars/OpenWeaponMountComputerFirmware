@@ -108,3 +108,9 @@ CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY=y
 # with the cable in whenever the host paused its frame pulses, and the USB link did not come back
 CONFIG_PM_LIGHT_SLEEP_CALLBACKS=y
 CONFIG_PM_PROFILING=y
+
+# A write to the last 32 bytes of a task's stack panics at that instruction, with a core dump, not at the next
+# task switch after the memory beside it is corrupted (ADR-024)
+CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK=y
+# The core dump writer's own stack: it used 1,440 of 1,792 bytes writing a task watchdog's dump (ADR-024)
+CONFIG_ESP_COREDUMP_STACK_SIZE=2304
