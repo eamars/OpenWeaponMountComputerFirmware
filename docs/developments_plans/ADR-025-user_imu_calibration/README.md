@@ -1,12 +1,12 @@
-# ADR-025: the motion sensor calibrated by the user, on the rifle
+# ADR-025: the motion sensor calibrated by the user, as a headset or a rangefinder's compass is
 
 Status: **Draft**, for the owner's approval (2026-12-07).
 
 ## What we want
 
-The BNO085 calibrated as its maker recommends, by the user, on the rifle the unit is mounted on, so that:
-- the compass gives a bearing good enough for the direction of fire (ADR-023 step 7b: within 20 degrees);
-- the gyroscope's heading does not run away after a slow turn on a steady rest (ADR-023 step 2);
+The BNO085 calibrated by the user, on the bare unit, the way a VR headset or a rangefinding binocular's compass is calibrated, so that:
+- the compass gives a bearing good enough for the direction of fire (ADR-023 step 7b: within 20 degrees), on the rifle as well as off it;
+- the gyroscope starts each day from a good zero rather than the stale one in the sensor's flash;
 - what was learnt survives the unit being switched off;
 - the level's zero, set at the factory, does not move.
 
@@ -14,6 +14,7 @@ The BNO085 calibrated as its maker recommends, by the user, on the rifle the uni
 
 - The frame calibration (ADR-011, "Sensor calibration") is done at the factory, by the owner.
 - The motion sensor's own calibration, as the BNO085's maker recommends, is done by the user.
+- On the bare unit, not on the rifle; like a VR headset or a laser rangefinding binocular. The owner's understanding: their procedures are much the same as the BNO085's.
 - The compass is judged against the real world (bearings worked out from a map), never against the Kestrel.
 
 ## What we know
@@ -26,75 +27,89 @@ The BNO085 calibrated as its maker recommends, by the user, on the rifle the uni
 **What the BNO085's maker says** (datasheet 1000-3927 v1.17, section 3; SH-2 Reference Manual 1000-3625 v1.9, section 6.4):
 - **Dynamic calibration** corrects the gyroscope's zero-rate offset, the accelerometer's zero-g offset, and the magnetometer's hard and soft iron. Which sensors calibrate does not persist across the sensor's resets.
 - **The recommended steps** (figure 3-2): accelerometer, 4 to 6 orientations held about a second each; gyroscope, set down still for 2 to 3 seconds; magnetometer, turned about 180 degrees and back about each axis (roll, pitch and yaw), about 2 seconds each. "Without calibration the heading reported by BNO08X will be highly suspect."
-- **The gyroscope's calibration can be fooled** by slow turns about the vertical; on a mount with too little tremor the maker advises turning it off. It is always corrected when the device is very still, as on a table. This is what ADR-023 step 2 saw on the turret: the heading ran away by 17 to 20 degrees after slow turns.
+- **The gyroscope's calibration can be fooled** by slow turns about the vertical; it is always corrected when the device is very still, as on a table. ADR-023 step 2 saw the heading run away by 17 to 20 degrees after slow turns on the turret.
 - **The magnetometer's calibration makes jumps** while it adjusts to a changing field (section 3.1.6).
 - **Each report carries an accuracy status,** 0 (unreliable) to 3 (high); the rotation vector also carries a heading accuracy estimate.
-- **Saving:** the sensor keeps its calibration data (DCD) in RAM, updated every 5 seconds, and writes it to its flash only at a reset that is not a power-up, or on the Save DCD command. Periodic saving can be switched on or off (Configure Periodic DCD Save); its default is not read yet. The unit is switched off by its PMIC, a power-up: what the sensor learnt since the last save is lost.
+- **Saving:** the sensor keeps its calibration data (DCD) in RAM, updated every 5 seconds, and writes it to its flash only at a reset that is not a power-up, or on the Save DCD command. Periodic saving can be switched on or off; its default is not read yet. The unit is switched off by its PMIC, a power-up: what the sensor learnt since the last save is lost.
 - **Clear DCD and Reset** wipes all of it, the accelerometer's included.
 
+**How others do it** (read 2026-12-07):
+- **A rangefinding binocular, the TruPulse 360i** (Laser Technology, "Compass User Calibration Procedure", rev 03, 2025):
+  - Twelve positions, starting facing magnetic north (within 10 degrees), each held steady about a second while a button is pressed.
+  - Done outdoors, never inside a building or near vehicles; the sheet lists distances to keep: 6 inches from keys, a phone or batteries, 18 inches from a handgun or a radio, 30 feet from vehicles and steel buildings.
+  - It ends in Pass (saved) or a failure with its reason: the field too strong (move away), no convergence, or the positions wrong. A failure restores the previous calibration.
+  - It "merely compensates for the magnetic changes of the unit itself."
+  - It asks to be redone (a flashing icon) after large temperature changes, exposure to magnets, a changed battery voltage, the battery door opened, or a firmware update. The tilt sensor has a calibration of its own.
+- **Other compasses** (Garmin's watches and handhelds, Leica's LS10, Haglöf's): calibrated at the factory, then by the user turning the device, whole turns or a figure of eight, away from metal, until the device says it is done; Garmin's also calibrate by themselves in use.
+- **VR headsets:** the Oculus Rift's developers name the first step of using the magnetometer as taking out the hard and soft iron; their developers' forum describes doing it by turning the headset in every direction. Today's headsets correct yaw with cameras instead.
+- **So:** the same three parts everywhere. The gyroscope zeroed while still, the magnetometer by turning the bare device in every direction away from metal, a clear pass or fail with the old calibration kept on failure. The fixed-position way (TruPulse) suits its own fitting; the BNO085 fits while moving, so the unit's routine follows the BNO085's moves.
+
 **Measured** (ADR-023, the turret unit, 2026-12-07):
-- Uncalibrated, at rest: the field reads 185.6 µT, about three times the Earth's, from something fixed near the sensor; both statuses 0, the accuracy estimate 180 degrees. The sensor says it cannot be trusted.
+- Uncalibrated, at rest: the field reads 185.6 µT, about three times the Earth's, from something fixed near the sensor; both statuses 0, the accuracy estimate 180 degrees. If it is in the unit (a magnet in the buzzer, say), a bare-unit calibration is exactly what takes it out.
 - The unit's screen, Bluetooth and Wi-Fi move the field by 0.4 µT at most, about a degree.
 - The turret turning beside the unit did not move it; a slow drift of 0.9 µT in 4 minutes did.
-- Not measured: whether the calibration takes the 185 µT out, how fast, on a rifle, and whether it survives a power-off.
+- Not measured: whether the calibration takes the 185 µT out, how fast, whether it survives a power-off, and how far the rifle's steel then moves the bearing.
 
 **How good it must be:** the direction of fire enters the holds only through Coriolis; 20 degrees of error is 0.06 mil at 1320 m (ADR-023). The level's zero must not move by more than the 0.02 degrees it holds today.
+
+**The open risk: the rifle.** A bare-unit calibration takes out only the unit's own field. On the rifle the unit sits within centimetres of a steel barrel, scope and rail; the TruPulse's own sheet keeps 18 inches from a handgun. How far that moves the bearing is not known, and it may vary with the direction the rifle points. It is measured in step 1, before anything is built on it.
 
 ## What we propose
 
 ### Who calibrates what
 
-| | At the factory (owner) | By the user, on the rifle |
+| | At the factory (owner) | By the user, on the bare unit |
 |---|---|---|
 | The frame (up, the level's zero) | ADR-011's routine, as today | No |
-| Accelerometer | Yes, if step 1 shows it needs it: the faces held still, before the frame routine | No |
-| Gyroscope | | Yes: the rifle held still |
-| Magnetometer | | Yes: the rifle turned about each axis |
+| Gyroscope | | Yes: set down still |
+| Magnetometer | | Yes: turned about each axis |
+| Accelerometer | If step 1 shows it needs it: the faces held still, before the frame routine | Only if step 1 shows the level's zero does not move |
 
-**The user does not calibrate the accelerometer** (my recommendation). The level's zero is the frame calibration taken with the accelerometer's offsets as they were at the factory; a new offset moves the zero by as much (ADR-011 measured 0.05 to 0.1 degrees). And a rifle cannot be held on 4 to 6 faces: upside down, muzzle straight up and down. The cost: an offset that drifts with age is not corrected in the field. The other way, the user calibrating it too, would ask for a new rifle zero after every calibration and makes the zero depend on how well the user did it.
-
-**The magnetometer is calibrated on the rifle,** because the barrel, scope and rail turn with the unit and calibration takes out only what turns with it. A unit moved to another rifle needs it again.
+**The accelerometer is the one hard question.** The BNO085's recommendation includes it, and on the bare unit it is easy: six faces held still. But the level's zero is the frame calibration taken with the accelerometer's offsets as they were at the factory; a new offset moves the zero by as much (ADR-011 measured 0.05 to 0.1 degrees for its dynamic calibration). My recommendation: leave it out of the user's routine unless step 1 measures that the faces step leaves the zero within 0.02 degrees. The cost: an offset that drifts with age is not corrected by the user; the factory can do it.
 
 ### The routine (the user's)
 
-Offered where it matters, not at start-up: where a bearing is used (the direction of fire, ADR-023 step 7b) the state shows, "Compass not calibrated" with the way to the routine; and in Settings.
+On the bare unit, off the rifle. Offered where it matters, not at start-up: where a bearing is used (the direction of fire, ADR-023 step 7b) the state shows, "Compass not calibrated" with the way to the routine; and in Settings.
 
-1. **"Unload the rifle."** Away from vehicles and steel.
-2. **Hold still:** the rifle on its bipod or a rest, 3 seconds (the gyroscope).
-3. **Turn:** cant left and right, muzzle up and down, turn around and back, about 2 seconds each (the magnetometer). The screen shows each move done, beeps as ADR-011's routine does, and the field and the sensor's status as they settle.
-4. **Pass** when the magnetometer's status is 2 or more and the field's strength holds steady while turned (its spread within a few µT; the figure set from step 1). Then the calibration data is saved in the sensor (Save DCD), and a record kept in our NVS: the date and the field's strength.
-5. **Fail** offers Again; the old calibration stays.
+1. **Where:** "Outdoors, away from vehicles and steel. Phone and keys in another pocket."
+2. **Set it down, still:** 3 seconds on a table or the ground (the gyroscope).
+3. **Turn it:** in the hand, roll it over and back, tip it forward and back, turn around and back, about 2 seconds each (the magnetometer). The screen shows each move done, with a beep as ADR-011's routine has, and the field and the sensor's status as they settle.
+4. **Pass** when the magnetometer's status is 2 or more and the field's strength holds steady while turned (its spread within a few µT; the figure set from step 1). The calibration data is saved in the sensor (Save DCD), and a record kept in our NVS: the date and the field's strength.
+5. **Fail** says why, in the TruPulse's terms: the field too strong (move away from metal), or it did not settle (again, more slowly). The old calibration stays.
 
 ### In use
 
-- **The magnetometer's calibration is off outside the routine,** and periodic saving is off. A steel barricade or a vehicle at a match would otherwise be learnt as part of the rifle, with jumps, and saved. What the routine saved is what is used.
-- **The gyroscope's calibration stays on,** as today; the routine's still step and the save give it a good start after every power-up. Whether to do more about the runaway is decided from step 1's measurement, not assumed: on the turret turning it off stopped the runaway, but on a still desk switching it at run time left the sensor drifting until a restart (ADR-019).
-- **A calibration that no longer fits shows itself:** when the field's strength moves well away from the one recorded (another rifle, or a field nearby), the bearing is marked as not trusted, with the way to the routine.
+- **The magnetometer's calibration is off outside the routine,** and periodic saving is off. A steel barricade, a vehicle or the rifle itself would otherwise be learnt as part of the unit, with jumps, and saved. What the routine saved is what is used.
+- **The gyroscope's calibration stays on,** as today; the routine's still step and the save give it a good start after every power-up. Whether to do more about the runaway is decided from step 1, not assumed: on the turret turning it off stopped the runaway, but on a still desk switching it at run time left the sensor drifting until a restart (ADR-019).
+- **Asking to be redone,** as the TruPulse does, by what the unit can see: the field's strength well away from the one recorded, or the sensor's status falling. Shown where the bearing is shown; never a pop-up.
 - **Stored:** the sensor's own flash keeps the calibration data; our NVS keeps the record in a namespace of its own. No existing stored layout changes.
 - **Never Clear DCD:** it would wipe the factory's accelerometer calibration too.
+
+### If the rifle moves the bearing too far
+
+Only if step 1 measures more than 20 degrees on the rifle after a bare-unit calibration. In order of cost: a second, mounted pass of the same routine (the rifle turned about each axis); or a correction by direction, as a ship's compass has a deviation card (the rifle pointed at a few known bearings). Neither is built unless needed.
 
 ### Not in this ADR
 
 - The direction of fire on the stage card (ADR-023 step 7b), its own ADR after this one.
 - The mount's own misalignment (the screen's normal against the bore): a few degrees of yaw is well inside the 20 degrees; a few degrees of pitch changes a hold at 5 degrees uphill by about 0.04 mil at 1000 m.
-- The sensor's turntable self-calibration (SH-2 6.4.10): made for a device turned on a turntable, not a rifle.
+- The sensor's turntable self-calibration (SH-2 6.4.10): made for a device turned on a turntable.
 
 ## The steps, each proven on a unit before the next
 
-0. **The owner's checks carried from ADR-023:** step 4 on a unit (each swing from A against a known turn, and right is right); which way is up for the shot's angle. A check that fails is a bug, fixed as such.
+0. **The owner's checks carried from ADR-023:** step 4 on a unit (each swing from A against a known turn, and right is right); which way is up for the shot's angle. A check that fails is a bug, fixed as such. (Or ADR-023 is reopened for them, as the owner prefers.)
 1. **Measure, before building any screen** (remote control only: `compass`, plus commands to save the calibration data and read the periodic-save setting):
-   - **By hand, off the rifle:** the unit on wood or plastic, a metre from metal, turned as the routine would. Whether the status reaches 2 or 3, how long it takes, whether the field comes down to the Earth's at the site (the model value for the place) and holds steady all the way round.
+   - **The bare unit, by hand, outdoors:** turned as the routine would. Whether the status reaches 2 or 3, how long it takes, whether the field comes down to the Earth's at the site (the model value for the place) and holds steady all the way round, and the bearing to a few landmarks worked out from a map.
    - **Switched off and on:** whether the calibration comes back, with and without Save DCD.
-   - **The gyroscope left as it was:** switching the gyroscope's calibration at run time once left the sensor drifting until a restart (ADR-019: 8 to 43 mil a minute against 0.02 before). Switching the magnetometer's on and off (as `compass` does) must not do the same: the still heading's drift before and after, on a still desk.
-   - **The level's zero:** the same placement before and after a calibration and a save, within 0.02 degrees.
-   - **The accelerometer at the factory:** its offsets on the faces, to decide whether the factory routine needs a faces step.
-   - **On the owner's rifle:** the same, then bearings to a few landmarks worked out from a map.
-2. **The routine** (its screens drawn as a board first, for the owner): the page, the moves, the beeps, the save and the record; the state where a bearing is shown.
-3. **If step 1 says so,** the accelerometer's faces step in the factory routine.
+   - **The gyroscope left as it was:** switching the magnetometer's calibration on and off (as `compass` does) must not leave the still heading drifting, as switching the gyroscope's once did (ADR-019: 8 to 43 mil a minute against 0.02 before).
+   - **The level's zero:** the same placement before and after the routine and a save, within 0.02 degrees; and the same with an accelerometer faces step, to decide whether the user may do that too.
+   - **On the owner's rifle:** the bare unit's calibration as it is, mounted, the same landmarks. This decides whether the rifle needs anything more.
+2. **The routine** (its screens drawn as a board first, for the owner): the page, the moves, the beeps, the save and the record; the state where a bearing is shown; asking to be redone.
+3. **If step 1 says so:** the accelerometer's faces step (the factory's routine, or the user's), and the rifle's extra pass.
 
 ## How the unit shows it works
 
-- After the routine on the owner's rifle, every landmark's bearing within 20 degrees of the map's. How much closer is recorded, not a gate.
+- After the routine on the bare unit, every landmark's bearing within 20 degrees of the map's, off the rifle and on it. How much closer is recorded, not a gate.
 - The field's strength after calibration near the Earth's at the site and steady all the way round.
 - The calibration still there after the unit is switched off and on.
 - The level's zero unchanged by the routine, within 0.02 degrees.
@@ -102,6 +117,6 @@ Offered where it matters, not at start-up: where a bearing is used (the directio
 
 ## Open for the owner
 
-- The split: the user calibrates the gyroscope and the magnetometer, not the accelerometer.
+- The accelerometer: out of the user's routine unless step 1 shows the level's zero holds (my recommendation), or in it as the BNO085 recommends.
 - The magnetometer's calibration off outside the routine (the saved one used as it is), rather than learning all the time.
 - Where the routine is offered: where a bearing is shown, and in Settings.
