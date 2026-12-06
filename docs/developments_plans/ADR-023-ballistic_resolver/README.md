@@ -143,14 +143,26 @@ Each point names the board that draws it.
 
 **Builds with and without the resolver:**
 - **A build without it** has no stage card, no left swipe on the level, and nothing in set-up or the dope card about it. Every other part of the unit is the same.
-- **GitHub releases** are built without it.
-- **The firmware version** says which build a unit runs (About, `rc_run.py find`).
+- **In this repository:**
+  - The resolver's interface, a component of its own. In: the rifle's record as the Kestrel sends it, the weather and one target. Out: the holds, and the rifle's numbers for the set-up tile. It holds no ballistics.
+  - A stand-in for that interface, which answers that there is no resolver and does nothing else.
+  - The stage card, its set-up tile and the Weather page. They use only the interface, so they are always compiled and CI checks them for warnings; they are not shown when the stand-in answers.
+  - Nothing of the computing part: no path to it, no file of it, nothing of how it works, in any tracked file, commit or PR.
+- **Outside it:** the computing part is a component on the owner's workstation that implements the interface. Decoding the rifle's record stays with it; this repository only passes the record through.
+- **How a build chooses:** the project's `CMakeLists.txt` reads one environment variable, `OWMC_RESOLVER_DIR`, set only on the owner's workstation.
+  - Set: that folder's component replaces the stand-in, and the version gains `+resolver`.
+  - Not set (CI, anyone else's clone): the stand-in.
+  - Set to a folder that is not there: the build fails, so a build never drops the resolver by mistake.
+  - The build prints which it made.
+- **The firmware version** says which build a unit runs: About, `rc_run.py find` and the unit's mDNS record. An update compares only the version's three numbers (`parse_git_describe_version`), so `+resolver` does not change which build is newer.
+- **GitHub releases** are built only by CI, so never with the resolver. A unit with the resolver gets its builds from `scripts/ota_host.py` on the owner's network.
 - **An update offer** that would remove the resolver says so before Install.
+- **A build with the resolver** carries the computing part as machine code: it goes only onto the owner's own units, never into a release or onto a host the owner does not control.
 
 ## The steps, each proven on a unit before the next
 
 1. **The whole path once, with the smallest of everything:**
-   - the build with and without the resolver;
+   - the build with and without the resolver: the interface, the stand-in and `OWMC_RESOLVER_DIR`;
    - one rifle read from the Kestrel's selected gun over the HUD link;
    - the weather by hand (Hand, station pressure);
    - one target's page.
