@@ -251,3 +251,13 @@ Open: whether the compass can be tested on the turret at all. Calibration takes 
 - **The field did not follow the turret:** over the run it moved steadily one way, 0.9 µT in 250 s, the same on the way out and on the way back (each 10 s mean: 0.2 µT at 10 s, 0.5 at 60, 0.7 at 120 with the turret at +175, 0.9 at 240 with it back at 0). The turret's turning parts change the field where the unit lies by well under that.
 - **So the 185 µT is not from the turret's turning parts.** It could still be from what does not turn (the base, the yaw motor's fixed part) or from the unit itself: turning the turret cannot tell those apart.
 - **The slow drift** (0.9 µT in 4 minutes, uncalibrated, unit still) is about 2.5 degrees against a horizontal field of some 20 µT; the calibration is meant to follow such a drift. Its cause (the sensor warming, most likely) is not known.
+
+## Closed (2026-12-07)
+
+Closed by the owner's direction, with the owner's checks still to run; they are carried to ADR-025's first step, so they run before its own work:
+- step 4 on a unit: each swing from A against a known turn, and right is right;
+- which way is up for the shot's angle.
+
+Moved out: step 6b (a rifle from the Kestrel app, which needs the owner's phone in the loop) to a later ADR; step 7b (the direction of fire on the stage card) to follow ADR-025, because the compass cannot be proven before the magnetometer is calibrated on the rifle, which is ADR-025's subject. The compass's own measurements (the field coming down to the Earth's, bearings against landmarks) go with it.
+
+The last build on the turret unit: `v1.4.1-68-gb591ec5+resolver`.
