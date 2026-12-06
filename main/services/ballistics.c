@@ -581,11 +581,13 @@ esp_err_t ballistics_init(void) {
         any_kept |= slots[i].have != 0;
     }
     if (!any_kept) {
-        // Step 1's one rifle, kept as the first
+        // Step 1's one rifle, kept as the first; emptied once read, so deleting every kept rifle does not bring it back
         rifle_store_t * old = heap_caps_calloc(1, sizeof(rifle_store_t), MALLOC_CAP_SPIRAM);
         static const rifle_store_t old_default = {0};
         if (old != NULL && load_config(RIFLE_NAMESPACE, old, &old_default, sizeof(*old)) == ESP_OK && old->have) {
             ESP_ERROR_CHECK_WITHOUT_ABORT(take_rifle(old->record, sizeof(old->record)));
+            old->have = 0;
+            ESP_ERROR_CHECK_WITHOUT_ABORT(save_config(RIFLE_NAMESPACE, old, sizeof(*old)));
         }
         heap_caps_free(old);
     }

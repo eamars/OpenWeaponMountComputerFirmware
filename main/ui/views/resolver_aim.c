@@ -286,7 +286,7 @@ Opening and closing
 
 static void layout(void);
 
-static void open(int index) {
+static void open_screen(int index) {
     target_index = index;
     state = AIM_AT_A;
     clock_by_hand = false;
@@ -308,13 +308,13 @@ static void open(int index) {
 
 void resolver_aim_open_target(int index) {
     if (index >= 0 && index < BALLISTICS_STAGE_MAX) {
-        open(index);
+        open_screen(index);
     }
 }
 
 
 void resolver_aim_open_wind(void) {
-    open(-1);
+    open_screen(-1);
 }
 
 
