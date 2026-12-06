@@ -83,6 +83,17 @@ typedef struct {
     float girv_rate[3];
     uint32_t girv_count;
 
+    // The newest rotation vector (real, i, j, k; with the magnetometer, from magnetic north), its heading accuracy
+    // estimate (radians) and status (0 unreliable .. 3 high), and the newest calibrated magnetic field (uT, the
+    // sensor's axes) with its status (ADR-023 step 7); written and read as the game rotation vector's
+    float rv_quat[4];
+    float rv_accuracy_rad;
+    uint8_t rv_status;
+    uint32_t rv_count;
+    float mag_ut[3];
+    uint8_t mag_status;
+    uint32_t mag_count;
+
     // Which sensors may calibrate themselves (SH2_CAL_* bits) once the host has set it, and whether it still has to
     // be sent: the setting does not persist across the hub's resets (datasheet 3.1.1), so each reset sets it pending
     // again and the poller task sends it (ADR-011)
@@ -138,6 +149,22 @@ esp_err_t bno085_enable_gyro_rotation_vector_report(bno085_ctx_t *ctx, uint32_t 
  * the sensor's axes; returns how many have arrived since start-up. `rate` may be NULL
  */
 uint32_t bno085_get_gyro_rotation_quaternion(bno085_ctx_t *ctx, float quat[4], float rate[3]);
+
+/**
+ * @brief The newest rotation vector (real, i, j, k), fused with the magnetometer so its heading is from magnetic
+ * north, with the hub's heading accuracy estimate (radians) and its status (0 unreliable .. 3 high); returns how many
+ * have arrived since start-up (ADR-023 step 7). Enabled with bno085_enable_rotation_vector_report()
+ */
+uint32_t bno085_get_rotation_vector(bno085_ctx_t *ctx, float quat[4], float *accuracy_rad, uint8_t *status);
+
+/** @brief The calibrated magnetic field report: a report every interval_ms; 0 stops it (ADR-023 step 7) */
+esp_err_t bno085_enable_magnetic_field_report(bno085_ctx_t *ctx, uint32_t interval_ms);
+
+/**
+ * @brief The newest calibrated magnetic field (uT, the sensor's axes) and its status (0 unreliable .. 3 high);
+ * returns how many have arrived since start-up
+ */
+uint32_t bno085_get_magnetic_field(bno085_ctx_t *ctx, float field_ut[3], uint8_t *status);
 
 /**
  * @brief If a tare is persisted (the master sensor orientation record, FRS 0x2D3E, holds data), clear it: the

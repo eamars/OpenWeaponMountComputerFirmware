@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <inttypes.h>
+#include <math.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -71,7 +72,7 @@
 #define RC_MAX_ARGS 6   // "settings open How to pair"
 
 #define RC_BT_DEPTH 24
-#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim rifle stage weather"
+#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass rifle stage weather"
 
 
 typedef struct {
@@ -1511,6 +1512,114 @@ static bool rc_cmd_aim(int argc, char **argv, char *reply, size_t reply_size) {
 }
 
 
+// Debug (ADR-023 step 7): the compass. `compass <s>` turns on, for s seconds, the rotation vector (fused with the
+// magnetometer, from magnetic north) and the calibrated magnetic field, each every 20 ms, with the magnetometer's
+// dynamic calibration; it logs, 25 times a second, the rotation vector (real, i, j, k), the hub's heading accuracy
+// estimate (degrees) and status (0..3), the screen normal's heading in the fusion's frame (h, as
+// sensor_frame_heading_deg; - within 20 degrees of vertical) and the field (uT, the sensor's axes) with its status.
+// The host works out the bearing. At the end the reports stop and the calibration is the gyroscope's alone again;
+// what the magnetometer learnt stays until the hub resets. `compass` alone answers the newest values in one line
+#define RC_COMPASS_PERIOD_US (40 * 1000)
+#define RC_COMPASS_REPORT_MS 20
+#define RC_COMPASS_MAX_S 600
+static esp_timer_handle_t rc_compass_timer = NULL;
+static int64_t rc_compass_start_us = 0;
+static int64_t rc_compass_length_us = 0;
+
+#if USE_BNO085
+typedef struct {
+    float q[4];
+    float accuracy_deg;
+    uint8_t status;
+    uint32_t count;
+    float m[3];
+    uint8_t m_status;
+    uint32_t m_count;
+    bool has_heading;
+    float heading_deg;
+} rc_compass_sample_t;
+
+static void rc_compass_read(rc_compass_sample_t *s) {
+    float accuracy_rad = 0;
+    s->count = bno085_get_rotation_vector(bno085_dev, s->q, &accuracy_rad, &s->status);
+    s->accuracy_deg = RAD_TO_DEG(accuracy_rad);
+    s->m_count = bno085_get_magnetic_field(bno085_dev, s->m, &s->m_status);
+    s->has_heading = s->count > 0 && sensor_frame_heading_deg(s->q, &s->heading_deg);
+}
+#endif  // USE_BNO085
+
+static void rc_compass_timer_cb(void *arg) {
+#if USE_BNO085
+    const int64_t since_us = esp_timer_get_time() - rc_compass_start_us;
+    rc_compass_sample_t s;
+    rc_compass_read(&s);
+    char heading[16] = "-";
+    if (s.has_heading) {
+        snprintf(heading, sizeof(heading), "%.2f", (double) s.heading_deg);
+    }
+    ESP_LOGI(TAG, "compass t=%" PRId64 " rv=%.6f,%.6f,%.6f,%.6f acc=%.1f st=%u n=%" PRIu32 " h=%s m=%.2f,%.2f,%.2f"
+             " mst=%u mn=%" PRIu32,
+             since_us / 1000, (double) s.q[0], (double) s.q[1], (double) s.q[2], (double) s.q[3],
+             (double) s.accuracy_deg, s.status, s.count, heading, (double) s.m[0], (double) s.m[1], (double) s.m[2],
+             s.m_status, s.m_count);
+    if (since_us >= rc_compass_length_us) {
+        esp_timer_stop(rc_compass_timer);
+        bno085_enable_rotation_vector_report(bno085_dev, 0);
+        bno085_enable_magnetic_field_report(bno085_dev, 0);
+        bno085_set_dynamic_calibration(bno085_dev, SH2_CAL_GYRO);
+        ESP_LOGI(TAG, "compass end");
+    }
+#endif  // USE_BNO085
+}
+
+
+static bool rc_cmd_compass(int argc, char **argv, char *reply, size_t reply_size) {
+#if USE_BNO085
+    if (argc == 1) {
+        rc_compass_sample_t s;
+        rc_compass_read(&s);
+        const bool running = esp_timer_is_active(rc_compass_timer);
+        const long left_s = running ? (long) ((rc_compass_length_us - (esp_timer_get_time() - rc_compass_start_us))
+                                              / 1000000) : 0;
+        char heading[16] = "-";
+        if (s.has_heading) {
+            snprintf(heading, sizeof(heading), "%.1f", (double) s.heading_deg);
+        }
+        const float field = sqrtf(s.m[0] * s.m[0] + s.m[1] * s.m[1] + s.m[2] * s.m[2]);
+        return rc_reply(reply, reply_size, true,
+                        "@ok compass h=%s acc=%.1f st=%u n=%" PRIu32 " m=%.1f,%.1f,%.1f |m|=%.1f mst=%u mn=%" PRIu32
+                        " run=%ld", heading, (double) s.accuracy_deg, s.status, s.count, (double) s.m[0],
+                        (double) s.m[1], (double) s.m[2], (double) field, s.m_status, s.m_count, left_s);
+    }
+
+    long value = 0;
+    if (argc != 2 || !rc_parse_long(argv[1], &value) || value < 1 || value > RC_COMPASS_MAX_S) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+    esp_timer_stop(rc_compass_timer);
+    esp_err_t ret = bno085_set_dynamic_calibration(bno085_dev, SH2_CAL_GYRO | SH2_CAL_MAG);
+    if (ret == ESP_OK) {
+        ret = bno085_enable_rotation_vector_report(bno085_dev, RC_COMPASS_REPORT_MS);
+    }
+    if (ret == ESP_OK) {
+        ret = bno085_enable_magnetic_field_report(bno085_dev, RC_COMPASS_REPORT_MS);
+    }
+    if (ret != ESP_OK) {
+        return rc_reply(reply, reply_size, false, "@err compass %s", esp_err_to_name(ret));
+    }
+    rc_compass_start_us = esp_timer_get_time();
+    rc_compass_length_us = (int64_t) value * 1000000;
+    ret = esp_timer_start_periodic(rc_compass_timer, RC_COMPASS_PERIOD_US);
+    if (ret != ESP_OK) {
+        return rc_reply(reply, reply_size, false, "@err compass %s", esp_err_to_name(ret));
+    }
+    return rc_reply(reply, reply_size, true, "@ok compass %ld s", value);
+#else
+    return rc_reply(reply, reply_size, false, "@err compass needs the sensor");
+#endif  // USE_BNO085
+}
+
+
 // `layer` gives the level tile's background and foreground by their stored numbers (ADR-017); `layer bg <n>` or
 // `layer fg <n>` shows another one. Not saved, as `rot`: a reboot brings the saved pair back (a change on the Level
 // page meanwhile saves the page's whole block, this pair with it)
@@ -1617,7 +1726,8 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
                     strcmp(cmd, "bnoreset") == 0 || strcmp(cmd, "outline") == 0 || strcmp(cmd, "kestrel") == 0 ||
                     strcmp(cmd, "settings") == 0 || strcmp(cmd, "ota") == 0 ||
                     strcmp(cmd, "top") == 0 || strcmp(cmd, "tear") == 0 || strcmp(cmd, "grav") == 0 ||
-                    strcmp(cmd, "trace") == 0 || strcmp(cmd, "layer") == 0 || strcmp(cmd, "aim") == 0;
+                    strcmp(cmd, "trace") == 0 || strcmp(cmd, "layer") == 0 || strcmp(cmd, "aim") == 0 ||
+                    strcmp(cmd, "compass") == 0;
 
     if (!is_known) {
         return rc_reply(reply, reply_size, false, "@err unknown %s", cmd);
@@ -1770,6 +1880,9 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     if (strcmp(cmd, "aim") == 0) {
         return rc_cmd_aim(argc, argv, reply, reply_size);
     }
+    if (strcmp(cmd, "compass") == 0) {
+        return rc_cmd_compass(argc, argv, reply, reply_size);
+    }
     if (strcmp(cmd, "ota") == 0) {
         return rc_run_in_lvgl(rc_cmd_ota, argc, argv, reply, reply_size);
     }
@@ -1840,6 +1953,13 @@ esp_err_t remote_control_init(void) {
     };
     ret = esp_timer_create(&aim_timer_args, &rc_aim_timer);
     ESP_RETURN_ON_ERROR(ret, TAG, "Failed to create aim timer: %s", esp_err_to_name(ret));
+
+    const esp_timer_create_args_t compass_timer_args = {
+        .callback = rc_compass_timer_cb,
+        .name = "rc_compass",
+    };
+    ret = esp_timer_create(&compass_timer_args, &rc_compass_timer);
+    ESP_RETURN_ON_ERROR(ret, TAG, "Failed to create compass timer: %s", esp_err_to_name(ret));
 
     if (!lvgl_port_lock(RC_LVGL_LOCK_TIMEOUT_MS)) {
         ESP_LOGE(TAG, "Failed to take the LVGL lock");
