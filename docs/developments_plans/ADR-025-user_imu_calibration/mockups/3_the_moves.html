@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The three moves</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.scr{background:#000;border-radius:30px;box-sizing:border-box;padding:8px;font-family:Montserrat,sans-serif;color:#fff;box-shadow:0 0 0 3px #303033;overflow:hidden;flex:none}
+.L{width:456px;height:280px}.P{width:280px;height:456px}
+.row{background:#424242;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;box-sizing:border-box;padding:0 20px;text-align:left;flex:none}
+.cell{background:#424242;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;padding:0 8px;text-align:center}
+.btn{width:264px;height:96px;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;font-size:32px;flex:none}
+.go{background:#f57c00}.no{background:#424242}
+.lab{font-size:24px;line-height:29px}
+.val{font-size:20px;line-height:25px;color:#ff9800}
+.cap{font-size:20px;line-height:25px;color:#bdbdbd}
+.t{font-size:28px;line-height:34px;font-weight:500;text-align:center}
+.body{font-size:20px;line-height:25px;color:#bdbdbd;text-align:center;padding:0 12px}
+.body b{color:#fff;font-weight:400}
+.note{font-family:Inter,sans-serif;font-size:14px;line-height:20px;color:#b8b8bc;margin:12px 0 0}
+.note b{color:#f0f0f0;font-weight:600}
+.h{font-size:13px;font-weight:600;color:#d0d0d4;letter-spacing:.5px;margin-bottom:10px}
+.open{border:1px dashed #ff9800;border-radius:10px;padding:10px 14px;margin-top:12px;font-family:Inter,sans-serif;font-size:14px;line-height:20px;color:#ffcc80}
+.open b{color:#ffe0b2;font-weight:600}
+table{border-collapse:collapse;font-size:14px;line-height:20px;color:#d8d8dc}
+td,th{padding:7px 12px;border-bottom:1px solid #2e2e32;text-align:left;vertical-align:top}
+th{color:#8e8e93;font-weight:500}
+a{color:#ffb74d}a:hover{color:#ffe0b2}
+</style>
+</head>
+<body>
+<div style="width:1360px;height:1259px;box-sizing:border-box;padding:44px 48px;background:#161618;font-family:Inter,sans-serif;color:#f0f0f0">
+<h1 style="margin:0;font-size:28px;font-weight:600">The three moves</h1>
+<p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">The BNO085's maker asks for the device turned about 180 degrees and back about each of its three axes, about 2 seconds each. Held upright in front of you, screen towards you, those three turns are a steering wheel, tipping it over, and a door. The unit sees each one with its gyroscope and moves on by itself: no taps between moves.</p>
+
+<div style="display:grid;grid-template-columns:280px 280px 280px 280px;column-gap:36px;margin-top:32px">
+<div>
+<div class="h">MOVE 1 · TURNING</div>
+<div class="scr P" style="display:flex;flex-direction:column;align-items:center;padding-top:16px"><div class="t" style="color:#fff">Upside down</div><div class="cap" style="text-align:center;color:#bdbdbd;height:25px">1 of 3</div><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px 0"><div style="display:flex;gap:8px"><span style="width:40px;height:8px;border-radius:4px;background:#fff"></span><span style="width:40px;height:8px;border-radius:4px;background:#424242"></span><span style="width:40px;height:8px;border-radius:4px;background:#424242"></span></div><svg width="150" height="150" viewBox="-80 -80 160 160" aria-hidden="true"><circle r="68" fill="none" stroke="#424242" stroke-width="11"></circle><circle r="68" fill="none" stroke="#bdbdbd" stroke-width="11" stroke-linecap="round" stroke-dasharray="192.3 427.3" transform="rotate(-90)"></circle><g transform="scale(0.78)"><defs><marker id="m1" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9800"></path></marker></defs><rect x="-18" y="-30" width="36" height="60" rx="8" fill="#1c1c1e" stroke="#fff" stroke-width="3"></rect><rect x="-10" y="-3" width="20" height="6" rx="3" fill="#ff9800"></rect><path d="M 44.3 -25.6 A 51 51 0 1 1 -44.3 -25.6" fill="none" stroke="#ff9800" stroke-width="5" stroke-linecap="round" marker-start="url(#m1)" marker-end="url(#m1)"></path></g></svg><div class="body">Like a steering wheel, and back. It beeps when done.</div></div><div style="display:flex;flex-direction:column;gap:20px"><button class="btn no">Cancel</button></div></div>
+<p class="note"><b>The ring is how far it has turned</b>, grey as the factory routine's turn gauge: full at 180 degrees. Back to the start, one beep, and the next move shows.</p>
+</div>
+<div>
+<div class="h">MOVE 2 · NEARLY OVER</div>
+<div class="scr P" style="display:flex;flex-direction:column;align-items:center;padding-top:16px"><div class="t" style="color:#fff">Tip it over</div><div class="cap" style="text-align:center;color:#bdbdbd;height:25px">2 of 3</div><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px 0"><div style="display:flex;gap:8px"><span style="width:40px;height:8px;border-radius:4px;background:#ff9800"></span><span style="width:40px;height:8px;border-radius:4px;background:#fff"></span><span style="width:40px;height:8px;border-radius:4px;background:#424242"></span></div><svg width="150" height="150" viewBox="-80 -80 160 160" aria-hidden="true"><circle r="68" fill="none" stroke="#424242" stroke-width="11"></circle><circle r="68" fill="none" stroke="#bdbdbd" stroke-width="11" stroke-linecap="round" stroke-dasharray="341.8 427.3" transform="rotate(-90)"></circle><g transform="scale(0.78)"><defs><marker id="m2" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9800"></path></marker></defs><line x1="-68" y1="0" x2="68" y2="0" stroke="#8e8e93" stroke-width="2" stroke-dasharray="4 5"></line><rect x="-18" y="-30" width="36" height="60" rx="8" fill="#1c1c1e" stroke="#fff" stroke-width="3"></rect><rect x="-10" y="-3" width="20" height="6" rx="3" fill="#ff9800"></rect><path d="M 9.6 -56.6 A 28 60 0 1 1 -9.6 -56.6" fill="none" stroke="#ff9800" stroke-width="5" stroke-linecap="round" marker-start="url(#m2)" marker-end="url(#m2)"></path></g></svg><div class="body">Top away from you, over, and back. It beeps when done.</div></div><div style="display:flex;flex-direction:column;gap:20px"><button class="btn no">Cancel</button></div></div>
+<p class="note">The bar at the top: orange for a move done, white for this one. The screen faces away for half of moves 2 and 3, so <b>the beep, not the screen, says a move is done.</b></p>
+</div>
+<div>
+<div class="h">MOVE 3 · STARTING</div>
+<div class="scr P" style="display:flex;flex-direction:column;align-items:center;padding-top:16px"><div class="t" style="color:#fff">Turn it away</div><div class="cap" style="text-align:center;color:#bdbdbd;height:25px">3 of 3</div><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px 0"><div style="display:flex;gap:8px"><span style="width:40px;height:8px;border-radius:4px;background:#ff9800"></span><span style="width:40px;height:8px;border-radius:4px;background:#ff9800"></span><span style="width:40px;height:8px;border-radius:4px;background:#fff"></span></div><svg width="150" height="150" viewBox="-80 -80 160 160" aria-hidden="true"><circle r="68" fill="none" stroke="#424242" stroke-width="11"></circle><circle r="68" fill="none" stroke="#bdbdbd" stroke-width="11" stroke-linecap="round" stroke-dasharray="85.5 427.3" transform="rotate(-90)"></circle><g transform="scale(0.78)"><defs><marker id="m3" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9800"></path></marker></defs><line x1="0" y1="-68" x2="0" y2="68" stroke="#8e8e93" stroke-width="2" stroke-dasharray="4 5"></line><rect x="-18" y="-30" width="36" height="60" rx="8" fill="#1c1c1e" stroke="#fff" stroke-width="3"></rect><rect x="-10" y="-3" width="20" height="6" rx="3" fill="#ff9800"></rect><path d="M -56.4 -7.5 A 60 22 0 1 1 -56.4 7.5" fill="none" stroke="#ff9800" stroke-width="5" stroke-linecap="round" marker-start="url(#m3)" marker-end="url(#m3)"></path></g></svg><div class="body">Like a door, to face away, and back. It beeps when done.</div></div><div style="display:flex;flex-direction:column;gap:20px"><button class="btn no">Cancel</button></div></div>
+<p class="note">After move 3: board 4's Pass, or, if the compass has not settled yet, the moves again.</p>
+</div>
+<div>
+<div class="h">IF IT HAS NOT SETTLED</div>
+<div class="scr P" style="display:flex;flex-direction:column;align-items:center;padding-top:16px"><div class="t" style="color:#fff">Upside down</div><div class="cap" style="text-align:center;color:#ffb74d;height:25px">Again, slower</div><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px 0"><div style="display:flex;gap:8px"><span style="width:40px;height:8px;border-radius:4px;background:#fff"></span><span style="width:40px;height:8px;border-radius:4px;background:#424242"></span><span style="width:40px;height:8px;border-radius:4px;background:#424242"></span></div><svg width="150" height="150" viewBox="-80 -80 160 160" aria-hidden="true"><circle r="68" fill="none" stroke="#424242" stroke-width="11"></circle><g transform="scale(0.78)"><defs><marker id="m4" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9800"></path></marker></defs><rect x="-18" y="-30" width="36" height="60" rx="8" fill="#1c1c1e" stroke="#fff" stroke-width="3"></rect><rect x="-10" y="-3" width="20" height="6" rx="3" fill="#ff9800"></rect><path d="M 44.3 -25.6 A 51 51 0 1 1 -44.3 -25.6" fill="none" stroke="#ff9800" stroke-width="5" stroke-linecap="round" marker-start="url(#m4)" marker-end="url(#m4)"></path></g></svg><div class="body">The compass is still settling. The same three moves.</div></div><div style="display:flex;flex-direction:column;gap:20px"><button class="btn no">Cancel</button></div></div>
+<p class="note">The three moves once more, the caption saying why. <b>Three rounds at most</b>, then board 4's <b>Did not settle</b>. How many rounds a good place needs is step 1's to measure.</p>
+</div>
+</div>
+
+<div style="margin-top:44px">
+<div class="h">THE MOVES (FOR THE MANUAL)</div>
+<div style="display:flex;gap:20px;width:1264px">
+<div style="flex:1;background:#202023;border-radius:14px;padding:22px 24px;display:flex;gap:22px;align-items:center"><svg width="150" height="150" viewBox="-80 -80 160 160" style="flex:none" aria-hidden="true"><defs><marker id="m5" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9800"></path></marker></defs><rect x="-18" y="-30" width="36" height="60" rx="8" fill="#1c1c1e" stroke="#fff" stroke-width="3"></rect><rect x="-10" y="-3" width="20" height="6" rx="3" fill="#ff9800"></rect><path d="M 44.3 -25.6 A 51 51 0 1 1 -44.3 -25.6" fill="none" stroke="#ff9800" stroke-width="5" stroke-linecap="round" marker-start="url(#m5)" marker-end="url(#m5)"></path></svg><div><div style="font-size:13px;font-weight:600;color:#8e8e93;letter-spacing:.5px">MOVE 1</div><div style="font-size:22px;font-weight:600;margin:4px 0 6px">Upside down</div><div style="font-size:15px;line-height:22px;color:#c8c8cc">Hold it upright, screen towards you. Turn it like a steering wheel until it is upside down, then back. About 2 seconds.</div></div></div>
+<div style="flex:1;background:#202023;border-radius:14px;padding:22px 24px;display:flex;gap:22px;align-items:center"><svg width="150" height="150" viewBox="-80 -80 160 160" style="flex:none" aria-hidden="true"><defs><marker id="m6" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9800"></path></marker></defs><line x1="-68" y1="0" x2="68" y2="0" stroke="#8e8e93" stroke-width="2" stroke-dasharray="4 5"></line><rect x="-18" y="-30" width="36" height="60" rx="8" fill="#1c1c1e" stroke="#fff" stroke-width="3"></rect><rect x="-10" y="-3" width="20" height="6" rx="3" fill="#ff9800"></rect><path d="M 9.6 -56.6 A 28 60 0 1 1 -9.6 -56.6" fill="none" stroke="#ff9800" stroke-width="5" stroke-linecap="round" marker-start="url(#m6)" marker-end="url(#m6)"></path></svg><div><div style="font-size:13px;font-weight:600;color:#8e8e93;letter-spacing:.5px">MOVE 2</div><div style="font-size:22px;font-weight:600;margin:4px 0 6px">Tip it over</div><div style="font-size:15px;line-height:22px;color:#c8c8cc">Tip the top away from you, over until it is upside down and facing away, then back. About 2 seconds.</div></div></div>
+<div style="flex:1;background:#202023;border-radius:14px;padding:22px 24px;display:flex;gap:22px;align-items:center"><svg width="150" height="150" viewBox="-80 -80 160 160" style="flex:none" aria-hidden="true"><defs><marker id="m7" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9800"></path></marker></defs><line x1="0" y1="-68" x2="0" y2="68" stroke="#8e8e93" stroke-width="2" stroke-dasharray="4 5"></line><rect x="-18" y="-30" width="36" height="60" rx="8" fill="#1c1c1e" stroke="#fff" stroke-width="3"></rect><rect x="-10" y="-3" width="20" height="6" rx="3" fill="#ff9800"></rect><path d="M -56.4 -7.5 A 60 22 0 1 1 -56.4 7.5" fill="none" stroke="#ff9800" stroke-width="5" stroke-linecap="round" marker-start="url(#m7)" marker-end="url(#m7)"></path></svg><div><div style="font-size:13px;font-weight:600;color:#8e8e93;letter-spacing:.5px">MOVE 3</div><div style="font-size:22px;font-weight:600;margin:4px 0 6px">Turn it away</div><div style="font-size:15px;line-height:22px;color:#c8c8cc">Turn it like a door until the screen faces away from you, then back. About 2 seconds.</div></div></div>
+</div>
+</div>
+
+<div style="margin-top:44px;display:flex;gap:36px">
+<div style="width:614px">
+<div class="h">THE BEEPS: ONLY BETWEEN MOVES</div>
+<p class="note" style="margin-top:0">The beeper adds about 0.85 µT along the screen's normal while it sounds (measured, ADR-025 progress), enough to move a bearing by 2 to 2.5 degrees and to disturb the fit. So the routine beeps only once a move is over and the unit is back where it started, and the sensor's fit is not read during a beep. One short beep per move, one at the still step, as the factory routine.</p>
+</div>
+<div style="width:614px">
+<div class="h">WHAT SHOWS, WHAT DOES NOT</div>
+<p class="note" style="margin-top:0">No field in µT and no sensor status on these screens: they change while it settles and mean nothing to read mid-turn. The unit keeps them, and the result (board 4) shows the field and the accuracy reached. A move done too fast still counts once it reaches the far side and comes back; whether a fast move fits as well is for step 1.</p>
+</div>
+</div>
+</div>
+</body>
+</html>
