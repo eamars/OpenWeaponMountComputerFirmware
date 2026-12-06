@@ -51,3 +51,27 @@ On the turret unit, over the air, both rotations ([the snaps](step1c_snaps.png):
 - **Internal RAM:** on the level tile, a minute after boot, 158,583 bytes free without the resolver. With it, first 157,435 (1.1 KB less): the resolver's stored rifle and the service's state were in internal RAM. Both moved to PSRAM: 158,587 to 158,603, the low-water mark (122,480) and the largest DMA block (81,920) the same as without.
 - `scenario state_change` over Wi-Fi: PASS.
 - The two tiles in a build with the resolver were not yet run through `scenario layer_tour` or `ui_snaps.py`; they come with the stage card (step 3), which replaces the resolver tile's single target.
+
+## Step 2: the heading's drift over a stage, on the turret (2026-12-06)
+
+The turret unit on the turret's cradle, over Wi-Fi, the gyroscope's self-calibration on (as the unit runs). A stage at the pace of entering one: aim at A, then at targets 5, 15 and 30 degrees from it (`manual_step yaw` 5 degrees at a time), then at A again; each aim held 8 s and read over its last 3 s; between aims the turret rolls the unit 5 degrees and back as the handling. Two rounds, each in one `aim 120` trace, the second straight after the first. The unit's reading is the game rotation vector's heading of the screen's normal, from round 1's A; the encoder is the turret's own. Log: `logs/rc/rc_adr023_step2_20261206_192047.log` (not tracked).
+
+| Round | Aim | Seconds from the start | Encoder (degrees from A) | Unit (degrees from A) | Unit less encoder |
+|---|---|---|---|---|---|
+| 1 | A | 8 | 0.00 | 0.00 | 0.00 |
+| 1 | 5 | 22 | 4.88 | 5.09 | 0.21 |
+| 1 | 15 | 37 | 14.55 | 15.29 | 0.74 |
+| 1 | 30 | 53 | 29.09 | 31.09 | 2.00 |
+| 1 | A | 74 | 0.70 | 8.25 | 7.54 |
+| 2 | A | 128 | 0.70 | 25.66 | 24.95 |
+| 2 | 5 | 142 | 5.58 | 37.36 | 31.78 |
+| 2 | 15 | 157 | 15.42 | 53.15 | 37.73 |
+| 2 | 30 | 173 | 29.84 | 72.66 | 42.82 |
+| 2 | A | 194 | 0.92 | 49.52 | 48.60 |
+
+- **Out to the targets the heading followed** the turret to within 2 degrees (round 1, the first 53 s).
+- **From the turn back to A it ran away:** 7.5 degrees off at A, then about 20 degrees a minute, steadily, for the rest of the run (25 degrees off at the start of round 2, 49 at its end). This is the runaway ADR-019 measured on the same rig with the calibration on (a turn and back on a steady mount), not a slow wander.
+- **Still, off the cradle** (the same unit standing on its side before it was put back, an earlier run): the heading slid about 2.5 degrees a minute with nothing moving it.
+- The turret shakes the unit (its pitch motor; the rotation rate read 0.03 to 0.04 rad/s through every hold, against 0.005 off the cradle), so it is the worst case. A rifle panned between targets on a bipod is the case the datasheet warns of, so the runaway is not only the rig's.
+
+**What it means for the ADR:** the step's own test, a drift near the 15-degree clock step, is met within about a minute of the stage's widest turn. Aiming as planned (each target's direction kept from A over the whole stage) does not hold, and step 4's design is reopened; the owner decides how before step 4 starts.
