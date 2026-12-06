@@ -168,3 +168,9 @@ Not built: what the app needs from a Kestrel before it sends a rifle is known on
 
 - **The freeze came back** on the step 3a build, after `scenario state_change` sent `idle` on the flickering PC port. The owner reopened ADR-024 for it; this ADR waits. Steps 3b to 6a are built and committed, none yet run on a unit.
 - **Found on the way, this ADR's to fix:** the step 3a build crash-looped five times at 21:55, each time about 8 s after boot: a stack overflow in the level's sensor task (`unified_sensor_poller_task`, 3072 bytes; the core dump shows 3056 used, 0 free). It then ran normally. Where the stack went is not known: the build was not committed as flashed, so the flash addresses of its backtrace cannot be trusted. That task draws the level under the screen lock, so LVGL work runs on its 3 KB stack. To find before this ADR closes: reproduce, measure the task's stack, and fix at the cause. (The BNO085 driver's own task has the same name, `sensor_poller`; the two can only be told apart by stack size.)
+
+## Resumed after ADR-024 (2026-12-07)
+
+- **The level task's overflow, found and fixed in ADR-024:** with the stack watchpoint on, `rot 1` on this ADR's build stopped the level's sensor task with a backtrace. Placing the tilt's minus sign (`lv_obj_update_layout`, `lv_obj_align_to`) laid out the whole screen in that task, so after a rotation the stage card's rotation handler worked out 12 targets and logged a line on its 3 KB stack. The 21:55 crash loop fits. ADR-024 fixed it at the cause with the rest of its class (the sign placed by LVGL in its own task; the remote control's screen commands, the shots and the BNO085's reset handling on the tasks that own them), and ran this ADR's build with the fixes: every rotation, a restart in rotation 3, and a touch wake from light sleep, with no fault.
+- **This branch:** `main` merged in (ADR-024 Built), one conflict in the ADR index.
+
