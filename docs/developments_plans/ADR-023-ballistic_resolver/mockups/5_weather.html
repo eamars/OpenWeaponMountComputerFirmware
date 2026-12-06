@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weather page</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.scr{background:#000;border-radius:30px;box-sizing:border-box;padding:8px;font-family:Montserrat,sans-serif;color:#fff;box-shadow:0 0 0 3px #303033;overflow:hidden;flex:none}
+.L{width:456px;height:280px}.P{width:280px;height:456px}
+.row{background:#424242;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;box-sizing:border-box;padding:0 20px;text-align:left;flex:none}
+.dim{background:#262626}
+.lab{font-size:24px;line-height:29px}
+.val{font-size:20px;line-height:25px;color:#ff9800}
+.cap{font-size:20px;line-height:25px;color:#bdbdbd}
+.note{font-family:Inter,sans-serif;font-size:14px;line-height:20px;color:#b8b8bc;margin:12px 0 0}
+.note b{color:#f0f0f0;font-weight:600}
+.h{font-size:13px;font-weight:600;color:#d0d0d4;letter-spacing:.5px;margin-bottom:10px}
+td,th{padding:7px 12px;border-bottom:1px solid #2e2e32;text-align:left;vertical-align:top}
+a{color:#ffb74d}a:hover{color:#ffe0b2}
+</style>
+</head>
+<body>
+<div style="width:1360px;height:1720px;box-sizing:border-box;padding:44px 48px;background:#161618;font-family:Inter,sans-serif;color:#f0f0f0">
+<h1 style="margin:0;font-size:28px;font-weight:600">The weather: one set for the whole unit, as the Kestrel's Environment page</h1>
+<p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">A settings page, opened from the Weather row of the resolver's set-up tile. Every rifle and stage uses it. <b style="color:#f0f0f0">Update</b> is the Kestrel's Live and Lock: <b style="color:#f0f0f0">Kestrel</b> takes the values from the Kestrel and greys them with their age; <b style="color:#f0f0f0">Hand</b> keeps them and lets each be changed. Density altitude is worked out, never entered. The numbers are for illustration.</p>
+
+<div style="display:flex;gap:36px;margin-top:32px;align-items:flex-start">
+
+<div style="width:456px">
+<div class="h">UPDATE: KESTREL · TOP</div>
+<div class="scr L" style="display:flex;gap:20px">
+<div style="width:122px;display:flex;flex-direction:column;align-items:center;gap:14px;flex:none">
+<button aria-label="Back" style="width:122px;height:96px;border:0;border-radius:22px;background:#424242;display:flex;align-items:center;justify-content:center"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ff9800" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15,5 8,12 15,19"></polyline></svg></button>
+<div style="font-size:24px;color:#ff9800">Weather</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:20px;width:290px">
+<button class="row" style="height:122px;width:290px"><span class="lab">Update</span><span class="val">Kestrel</span></button>
+<button class="row" style="height:122px;width:290px;flex-direction:row;align-items:center;gap:14px"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ff9800" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"></path><polyline points="20,4 20,9 15,9"></polyline></svg><span style="display:flex;flex-direction:column"><span class="lab">Read now</span><span class="cap">read 2 min ago</span></span></button>
+</div>
+</div>
+<p class="note"><b>Kestrel:</b> the values are read whenever the unit talks to the Kestrel (a Pull, Stream, or Read now). Read now is shown only in this mode. While it runs the line says what it waits for, as a Pull does.</p>
+</div>
+
+<div style="width:456px">
+<div class="h">UPDATE: KESTREL · THE VALUES</div>
+<div class="scr L" style="display:flex;gap:20px">
+<div style="width:122px;display:flex;flex-direction:column;align-items:center;gap:14px;flex:none">
+<button aria-label="Back" style="width:122px;height:96px;border:0;border-radius:22px;background:#424242;display:flex;align-items:center;justify-content:center"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ff9800" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15,5 8,12 15,19"></polyline></svg></button>
+<div style="font-size:24px;color:#ff9800">Weather</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:20px;width:290px">
+<div class="row dim" style="height:122px;width:290px"><span class="lab" style="color:#9e9e9e">Temperature</span><span class="cap" style="color:#8a8a8a">18 °C · Kestrel, 2 min</span></div>
+<div class="row dim" style="height:122px;width:290px"><span class="lab" style="color:#9e9e9e">Station pressure</span><span class="cap" style="color:#8a8a8a">1009 hPa · Kestrel, 2 min</span></div>
+</div>
+</div>
+<p class="note"><b>Greyed: read, not set.</b> A tap does nothing, as the Kestrel refuses edits in Live. Humidity and Latitude follow the same way, then Density altitude. To change a value, switch Update to Hand: the values shown are kept.</p>
+</div>
+
+<div style="width:280px">
+<div class="h">UPDATE: HAND · PORTRAIT</div>
+<div class="scr P" style="display:flex;flex-direction:column;gap:20px">
+<div style="height:72px;display:flex;align-items:center;gap:20px;flex:none">
+<button aria-label="Back" style="width:122px;height:72px;border:0;border-radius:22px;background:#424242;display:flex;align-items:center;justify-content:center"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#ff9800" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15,5 8,12 15,19"></polyline></svg></button>
+<div style="font-size:24px;color:#ff9800">Weather</div>
+</div>
+<button class="row" style="height:96px"><span class="lab">Update</span><span class="val">Hand</span></button>
+<button class="row" style="height:96px"><span class="lab">Temperature</span><span class="val">18 °C</span></button>
+<button class="row" style="height:96px"><span class="lab">Pressure given as</span><span class="val">Altitude, sea level</span></button>
+</div>
+<p class="note">A 92 px header and three 96 px rows, as every settings page in portrait.</p>
+</div>
+</div>
+
+<div style="display:flex;gap:36px;margin-top:44px;align-items:flex-start">
+
+<div style="width:456px">
+<div class="h">UPDATE: HAND · PRESSURE FROM A WEATHER REPORT</div>
+<div class="scr L" style="display:flex;gap:20px">
+<div style="width:122px;display:flex;flex-direction:column;align-items:center;gap:14px;flex:none">
+<button aria-label="Back" style="width:122px;height:96px;border:0;border-radius:22px;background:#424242;display:flex;align-items:center;justify-content:center"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ff9800" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15,5 8,12 15,19"></polyline></svg></button>
+<div style="font-size:24px;color:#ff9800">Weather</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:20px;width:290px">
+<button class="row" style="height:122px;width:290px"><span class="lab">Altitude</span><span class="val">120 m</span></button>
+<button class="row" style="height:122px;width:290px"><span class="lab">Sea-level pressure</span><span class="val">1023 hPa</span></button>
+</div>
+</div>
+<p class="note">With <b>Pressure given as: Altitude, sea level</b> these two rows take Station pressure's place: the altitude where you stand (a map) and the pressure a weather report gives. Each opens the number editor.</p>
+</div>
+
+<div style="width:456px">
+<div class="h">UPDATE: HAND · THE END OF THE PAGE</div>
+<div class="scr L" style="display:flex;gap:20px">
+<div style="width:122px;display:flex;flex-direction:column;align-items:center;gap:14px;flex:none">
+<button aria-label="Back" style="width:122px;height:96px;border:0;border-radius:22px;background:#424242;display:flex;align-items:center;justify-content:center"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ff9800" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15,5 8,12 15,19"></polyline></svg></button>
+<div style="font-size:24px;color:#ff9800">Weather</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:20px;width:290px">
+<button class="row" style="height:122px;width:290px"><span class="lab">Latitude</span><span class="val">36.8° S</span></button>
+<div style="height:122px;display:flex;flex-direction:column;justify-content:center;padding:0 8px;box-sizing:border-box"><span class="cap" style="color:#fff">Density altitude 190 m</span><span class="cap">Station pressure 1009 hPa, worked out</span></div>
+</div>
+</div>
+<p class="note"><b>Information last:</b> the density altitude the resolver works with, and the station pressure worked out from altitude and sea level, so a wrong entry shows. Latitude is for the Earth's turning; Humidity sits above it (50 % when unknown).</p>
+</div>
+
+<div style="width:280px">
+<div class="h">AFTER SWITCHING TO HAND</div>
+<div style="background:#1f1f22;border-radius:14px;padding:18px 18px;font-size:14px;line-height:20px;color:#d0d0d4">
+<p style="margin:0">The values the Kestrel gave stay, now white and editable. A Pull or Stream no longer changes them. Switching back to Kestrel takes the Kestrel's values at the next read; until then the old ones stay, greyed with their age.</p>
+<p style="margin:12px 0 0">The set-up tile's Weather row shows the summary and the mode: <b style="color:#fff">18 °C · 1009 hPa · Hand</b>, or <b style="color:#fff">· Kestrel, 2 min</b>.</p>
+</div>
+</div>
+</div>
+
+<div style="display:flex;gap:36px;margin-top:44px;align-items:flex-start">
+
+<div style="width:456px">
+<div class="h">PRESSURE GIVEN AS · THE CHOICE</div>
+<div class="scr L" style="display:flex;gap:20px">
+<div style="width:122px;display:flex;flex-direction:column;align-items:center;gap:14px;flex:none">
+<button aria-label="Back" style="width:122px;height:96px;border:0;border-radius:22px;background:#424242;display:flex;align-items:center;justify-content:center"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ff9800" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15,5 8,12 15,19"></polyline></svg></button>
+<div style="font-size:20px;line-height:24px;color:#ff9800;text-align:center">Pressure given as</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:20px;width:290px">
+<button class="row" style="height:122px;width:290px"><span class="lab">Station pressure</span><span class="cap">a Kestrel, a phone's barometer</span></button>
+<button class="row" style="height:122px;width:290px;box-shadow:inset 0 0 0 3px #ff9800"><span class="lab">Altitude, sea level</span><span class="cap">a weather report</span></button>
+</div>
+</div>
+<p class="note">The settings pages' full-screen choice, the current one marked. Each choice says where its numbers come from, so the classic mix-up (a weather report's sea-level pressure typed as station pressure) is hard to make.</p>
+</div>
+
+<div style="width:772px">
+<div class="h">THE PAGE, TOP TO BOTTOM</div>
+<table style="border-collapse:collapse;font-size:14px;line-height:20px;width:772px;color:#d8d8dc">
+<thead><tr style="color:#8e8e93"><th style="width:170px">Row</th><th style="width:150px">Kestrel</th><th>Hand</th></tr></thead>
+<tbody>
+<tr><td style="color:#fff">Update</td><td>Kestrel</td><td>Hand. A choice of the two.</td></tr>
+<tr><td style="color:#fff">Read now</td><td>shown, with the age</td><td>not shown</td></tr>
+<tr><td style="color:#fff">Temperature</td><td>greyed, read</td><td>the number editor (±1 °C)</td></tr>
+<tr><td style="color:#fff">Pressure given as</td><td>not shown (the Kestrel gives station pressure)</td><td>Station pressure, or Altitude, sea level</td></tr>
+<tr><td style="color:#fff">Station pressure</td><td>greyed, read</td><td>the number editor (±1 hPa); with Altitude, sea level: Altitude (±10 m) and Sea-level pressure (±1 hPa) instead</td></tr>
+<tr><td style="color:#fff">Humidity</td><td>greyed, read</td><td>the number editor (±5 %)</td></tr>
+<tr><td style="color:#fff">Latitude</td><td>greyed, read</td><td>the number editor (±0.1°, S and N)</td></tr>
+<tr><td style="color:#fff">Density altitude</td><td colspan="2">information, worked out; in Hand with altitude, also the station pressure worked out</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</body>
+</html>

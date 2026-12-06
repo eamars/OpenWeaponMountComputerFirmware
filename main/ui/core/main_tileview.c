@@ -17,6 +17,8 @@
 #include "opentrickler_remote_controller_view.h"
 #include "sensor_calibration_view.h"
 #include "low_power_mode.h"
+#include "resolver.h"
+#include "resolver_view.h"
 
 #include "widgets/tileview/lv_tileview_private.h"  // lv_tileview_tile_t.dir (not in lvgl.h)
 
@@ -119,8 +121,10 @@ void create_main_tileview(lv_obj_t *parent)
     create_countdown_timer_config_view(tile_countdown_timer_config_view);
     lv_obj_add_event_cb(tile_countdown_timer_config_view, countdown_timer_rotation_event_callback, LV_EVENT_SIZE_CHANGED, NULL);
 
-    // Digital level view (main tile). The view takes away the swipes its foreground has no use for (ADR-017)
-    lv_obj_t * tile_digital_level_view = lv_tileview_add_tile(main_tileview, 2, 1, LV_DIR_VER | LV_DIR_RIGHT);
+    // Digital level view (main tile). The view takes away the swipes its foreground has no use for (ADR-017), and
+    // keeps the one left to the resolver in a build with it (ADR-023)
+    lv_obj_t * tile_digital_level_view = lv_tileview_add_tile(main_tileview, 2, 1, LV_DIR_VER | LV_DIR_RIGHT |
+                                                              (resolver_present() ? LV_DIR_LEFT : LV_DIR_NONE));
     lv_obj_set_user_data(tile_digital_level_view, enable_digital_level_view_controller);
     create_digital_level_view(tile_digital_level_view);
 
@@ -129,6 +133,21 @@ void create_main_tileview(lv_obj_t *parent)
     lv_obj_set_user_data(tile_dope_config_view, enable_dope_config_view);
     create_dope_config_view(tile_dope_config_view);
     lv_obj_add_event_cb(tile_dope_config_view, dope_config_view_rotation_event_callback, LV_EVENT_SIZE_CHANGED, NULL);
+
+    // The resolver left of the level, its set-up below it (ADR-023); only in a build with the resolver. Column 0 stays
+    // the unit's own screens: the resolver's only ways are back to the level and down to its set-up
+    if (resolver_present()) {
+        lv_obj_t * tile_resolver_view = lv_tileview_add_tile(main_tileview, 1, 1, LV_DIR_RIGHT | LV_DIR_BOTTOM);
+        lv_obj_set_user_data(tile_resolver_view, enable_resolver_view);
+        create_resolver_view(tile_resolver_view);
+        lv_obj_add_event_cb(tile_resolver_view, resolver_view_rotation_event_callback, LV_EVENT_SIZE_CHANGED, NULL);
+
+        lv_obj_t * tile_resolver_setup_view = lv_tileview_add_tile(main_tileview, 1, 2, LV_DIR_TOP);
+        lv_obj_set_user_data(tile_resolver_setup_view, enable_resolver_setup_view);
+        create_resolver_setup_view(tile_resolver_setup_view);
+        lv_obj_add_event_cb(tile_resolver_setup_view, resolver_setup_view_rotation_event_callback,
+                            LV_EVENT_SIZE_CHANGED, NULL);
+    }
 
     // Acceleration analysis view (swiped right from configuration view)
     // lv_obj_t * tile_acceleration_analysis_view = lv_tileview_add_tile(main_tileview, 4, 1, LV_DIR_HOR);

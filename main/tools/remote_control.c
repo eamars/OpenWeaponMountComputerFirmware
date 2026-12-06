@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <inttypes.h>
+#include <math.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -43,6 +44,8 @@
 #include "main_tileview.h"
 #include "display_shape.h"
 #include "kestrel_service.h"
+#include "ballistics.h"
+#include "resolver.h"
 #include "dope_view.h"
 #include "display_flush.h"
 #include "crash_report.h"
@@ -51,7 +54,7 @@
 #define NVS_NAMESPACE "RC"
 
 // Every LVGL call from a command waits at most this long for the lock, then replies `@err busy`
-#define RC_LVGL_LOCK_TIMEOUT_MS 1000
+#define RC_LVGL_LOCK_TIMEOUT_MS 2000
 
 // Gestures: a gesture not consumed by LVGL within its duration plus this margin is dropped
 #define RC_GESTURE_MARGIN_MS 1000
@@ -69,7 +72,7 @@
 #define RC_MAX_ARGS 6   // "settings open How to pair"
 
 #define RC_BT_DEPTH 24
-#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim"
+#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass rifle stage weather"
 
 
 typedef struct {
@@ -708,6 +711,126 @@ static bool rc_cmd_ota(int argc, char **argv, char *reply, size_t reply_size) {
 }
 
 
+// rifle: the rifle in use, and the last comparison of the unit's holds with the Kestrel's for the Kestrel's own shot
+// (ADR-023): k= the Kestrel's, u= the unit's, each elevation/wind/gust in mil as the Kestrel signs them
+static bool rc_cmd_rifle(int argc, char **argv, char *reply, size_t reply_size) {
+    if (!resolver_present()) {
+        return rc_reply(reply, reply_size, false, "@err rifle no resolver in this build");
+    }
+    // `rifle list`: the kept rifles, `*` on the one in use; `rifle use <i>`, `rifle delete <i>` as set-up's
+    if (argc == 2 && strcmp(argv[1], "list") == 0) {
+        int used = snprintf(reply, reply_size, "@ok rifle list");
+        for (int i = 0; i < BALLISTICS_RIFLE_MAX && used > 0 && (size_t) used < reply_size; i++) {
+            char name[RESOLVER_NAME_SIZE];
+            if (ballistics_rifle_name(i, name, sizeof(name))) {
+                used += snprintf(reply + used, reply_size - (size_t) used, " %d%s=%s", i,
+                                 i == ballistics_rifle_in_use() ? "*" : "", name);
+            }
+        }
+        return true;
+    }
+    long index = -1;
+    if (argc == 3 && (strcmp(argv[1], "use") == 0 || strcmp(argv[1], "delete") == 0) &&
+        rc_parse_long(argv[2], &index)) {
+        const esp_err_t ret = strcmp(argv[1], "use") == 0 ? ballistics_use_rifle((int) index)
+                                                         : ballistics_delete_rifle((int) index);
+        if (ret != ESP_OK) {
+            return rc_reply(reply, reply_size, false, "@err rifle %s %ld %s", argv[1], index, esp_err_to_name(ret));
+        }
+        return rc_reply(reply, reply_size, true, "@ok rifle %s %ld", argv[1], index);
+    }
+    if (argc != 1) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+    ballistics_status_t s = ballistics_get_status();
+    if (!s.have_rifle) {
+        return rc_reply(reply, reply_size, true, "@ok rifle none");
+    }
+    if (!s.have_check) {
+        return rc_reply(reply, reply_size, true, "@ok rifle name=%s mv=%.1f dm=%s bc=%.3f zero=%.0f check=none",
+                        s.rifle.name, (double) s.rifle.muzzle_velocity_ms, s.rifle.drag_model, (double) s.rifle.bc,
+                        (double) s.rifle.zero_range_m);
+    }
+    return rc_reply(reply, reply_size, true,
+                    "@ok rifle name=%s mv=%.1f dm=%s bc=%.3f zero=%.0f range=%.0f k=%.2f/%.2f/%.2f u=%.2f/%.2f/%.2f "
+                    "result=%s ms=%lu",
+                    s.rifle.name, (double) s.rifle.muzzle_velocity_ms, s.rifle.drag_model, (double) s.rifle.bc,
+                    (double) s.rifle.zero_range_m, (double) s.kestrel.range_m, (double) s.kestrel.elevation_mil,
+                    (double) s.kestrel.wind1_mil, (double) s.kestrel.wind2_mil, (double) s.unit.elevation_mil,
+                    (double) s.unit.wind1_mil, (double) s.unit.wind2_mil, esp_err_to_name(s.check_result),
+                    (unsigned long) s.check_ms);
+}
+
+
+// weather (ADR-023): the weather the holds are worked out with: its source, the values, the station pressure used,
+// the density altitude, and the age of the Kestrel's last values (-1: none since the start); `weather kestrel` reads the
+// Kestrel once, `weather wind` reads it for the stage's wind too
+static bool rc_cmd_weather(int argc, char **argv, char *reply, size_t reply_size) {
+    if (!resolver_present()) {
+        return rc_reply(reply, reply_size, false, "@err weather no resolver in this build");
+    }
+    if (argc == 2 && (strcmp(argv[1], "kestrel") == 0 || strcmp(argv[1], "wind") == 0)) {
+        esp_err_t ret = ballistics_read_kestrel(strcmp(argv[1], "wind") == 0);
+        return rc_reply(reply, reply_size, ret == ESP_OK, ret == ESP_OK ? "@ok weather %s" : "@err weather %s",
+                        ret == ESP_OK ? "reading" : esp_err_to_name(ret));
+    }
+    if (argc != 1) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+    const ballistics_weather_t w = ballistics_get_weather();
+    return rc_reply(reply, reply_size, true,
+                    "@ok weather src=%s given=%s t=%.1f station=%.1f h=%d lat=%.1f alt=%d sl=%.1f used=%.1f da=%.0f "
+                    "age_s=%ld",
+                    w.source == BALLISTICS_WEATHER_KESTREL ? "kestrel" : "hand",
+                    w.pressure_given == BALLISTICS_PRESSURE_ALTITUDE ? "altitude" : "station",
+                    w.temperature_x10 / 10.0, w.station_x10 / 10.0, w.humidity_pct, w.latitude_x10 / 10.0,
+                    w.altitude_m, w.sea_level_x10 / 10.0, (double) ballistics_station_pressure_hpa(&w),
+                    (double) ballistics_density_altitude_m(&w), (long) ballistics_kestrel_weather_age_s());
+}
+
+
+// stage (ADR-023): the stage's wind and, for each target on the card, its index, range, angle from A (- not aimed),
+// where the wind comes from on its line (degrees from 12:00) and its holds in mil as the Kestrel signs them (! when
+// not worked out); ms is the time to work out the whole card
+static bool rc_cmd_stage(int argc, char **argv, char *reply, size_t reply_size) {
+    if (argc != 1) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+    if (!resolver_present()) {
+        return rc_reply(reply, reply_size, false, "@err stage no resolver in this build");
+    }
+    HEAPS_CAPS_ATTR static ballistics_stage_t stage;
+    HEAPS_CAPS_ATTR static ballistics_answer_t answers[BALLISTICS_STAGE_MAX];
+    ballistics_get_stage(&stage);
+    const int64_t start = esp_timer_get_time();
+    ballistics_solve_stage(BALLISTICS_STAGE_MAX, answers);
+    const long took_ms = (long) ((esp_timer_get_time() - start) / 1000);
+
+    static const char * const sent_names[] = {"no", "yes", "changed"};
+    int used = snprintf(reply, reply_size, "@ok stage wind=%u.%u/%u.%u from=%u sent=%s ms=%ld", stage.wind_x10 / 10,
+                        stage.wind_x10 % 10, stage.gust_x10 / 10, stage.gust_x10 % 10, stage.wind_clock * 15U,
+                        stage.sent < 3 ? sent_names[stage.sent] : "?", took_ms);
+    for (int i = 0; i < BALLISTICS_STAGE_MAX && used > 0 && (size_t) used < reply_size; i++) {
+        const ballistics_target_t * t = &stage.target[i];
+        if (t->range_m == 0) {
+            continue;
+        }
+        char angle[12];
+        if (t->angle_x10 == BALLISTICS_NOT_AIMED) {
+            snprintf(angle, sizeof(angle), "-");
+        }
+        else {
+            snprintf(angle, sizeof(angle), "%.1f", t->angle_x10 / 10.0);
+        }
+        const ballistics_answer_t * a = &answers[i];
+        used += snprintf(reply + used, reply_size - (size_t) used, " %d=%u,%s,%u,%.2f/%.2f/%.2f%s", i, t->range_m,
+                         angle, a->wind_clock_deg, (double) a->holds.elevation_mil, (double) a->holds.wind1_mil,
+                         (double) a->holds.wind2_mil, a->result == ESP_OK ? "" : "!");
+    }
+    return true;
+}
+
+
 // kestrel: the pull's status in one line; kestrel pull: start a pull (ADR-007). The pull logs every phase and
 // target; this command only starts it and reports
 static bool rc_cmd_kestrel(int argc, char **argv, char *reply, size_t reply_size) {
@@ -734,6 +857,15 @@ static bool rc_cmd_kestrel(int argc, char **argv, char *reply, size_t reply_size
             return rc_reply(reply, reply_size, false, "@err kestrel %s", s.message);
         }
         return rc_reply(reply, reply_size, true, "@ok kestrel pull");
+    }
+    if (argc == 2 && strcmp(argv[1], "rifle") == 0) {
+        // kestrel rifle: read the gun selected on the Kestrel and its live solution (ADR-023); `rifle` shows the result
+        esp_err_t ret = kestrel_request_rifle();
+        if (ret != ESP_OK) {
+            kestrel_status_t s = kestrel_get_status();
+            return rc_reply(reply, reply_size, false, "@err kestrel %s", s.message);
+        }
+        return rc_reply(reply, reply_size, true, "@ok kestrel rifle");
     }
     if (argc == 2 && strcmp(argv[1], "find") == 0) {
         // Phone mode: search for Kestrels; `kestrel` then lists them (found=)
@@ -1380,6 +1512,114 @@ static bool rc_cmd_aim(int argc, char **argv, char *reply, size_t reply_size) {
 }
 
 
+// Debug (ADR-023 step 7): the compass. `compass <s>` turns on, for s seconds, the rotation vector (fused with the
+// magnetometer, from magnetic north) and the calibrated magnetic field, each every 20 ms, with the magnetometer's
+// dynamic calibration; it logs, 25 times a second, the rotation vector (real, i, j, k), the hub's heading accuracy
+// estimate (degrees) and status (0..3), the screen normal's heading in the fusion's frame (h, as
+// sensor_frame_heading_deg; - within 20 degrees of vertical) and the field (uT, the sensor's axes) with its status.
+// The host works out the bearing. At the end the reports stop and the calibration is the gyroscope's alone again;
+// what the magnetometer learnt stays until the hub resets. `compass` alone answers the newest values in one line
+#define RC_COMPASS_PERIOD_US (40 * 1000)
+#define RC_COMPASS_REPORT_MS 20
+#define RC_COMPASS_MAX_S 600
+static esp_timer_handle_t rc_compass_timer = NULL;
+static int64_t rc_compass_start_us = 0;
+static int64_t rc_compass_length_us = 0;
+
+#if USE_BNO085
+typedef struct {
+    float q[4];
+    float accuracy_deg;
+    uint8_t status;
+    uint32_t count;
+    float m[3];
+    uint8_t m_status;
+    uint32_t m_count;
+    bool has_heading;
+    float heading_deg;
+} rc_compass_sample_t;
+
+static void rc_compass_read(rc_compass_sample_t *s) {
+    float accuracy_rad = 0;
+    s->count = bno085_get_rotation_vector(bno085_dev, s->q, &accuracy_rad, &s->status);
+    s->accuracy_deg = RAD_TO_DEG(accuracy_rad);
+    s->m_count = bno085_get_magnetic_field(bno085_dev, s->m, &s->m_status);
+    s->has_heading = s->count > 0 && sensor_frame_heading_deg(s->q, &s->heading_deg);
+}
+#endif  // USE_BNO085
+
+static void rc_compass_timer_cb(void *arg) {
+#if USE_BNO085
+    const int64_t since_us = esp_timer_get_time() - rc_compass_start_us;
+    rc_compass_sample_t s;
+    rc_compass_read(&s);
+    char heading[16] = "-";
+    if (s.has_heading) {
+        snprintf(heading, sizeof(heading), "%.2f", (double) s.heading_deg);
+    }
+    ESP_LOGI(TAG, "compass t=%" PRId64 " rv=%.6f,%.6f,%.6f,%.6f acc=%.1f st=%u n=%" PRIu32 " h=%s m=%.2f,%.2f,%.2f"
+             " mst=%u mn=%" PRIu32,
+             since_us / 1000, (double) s.q[0], (double) s.q[1], (double) s.q[2], (double) s.q[3],
+             (double) s.accuracy_deg, s.status, s.count, heading, (double) s.m[0], (double) s.m[1], (double) s.m[2],
+             s.m_status, s.m_count);
+    if (since_us >= rc_compass_length_us) {
+        esp_timer_stop(rc_compass_timer);
+        bno085_enable_rotation_vector_report(bno085_dev, 0);
+        bno085_enable_magnetic_field_report(bno085_dev, 0);
+        bno085_set_dynamic_calibration(bno085_dev, SH2_CAL_GYRO);
+        ESP_LOGI(TAG, "compass end");
+    }
+#endif  // USE_BNO085
+}
+
+
+static bool rc_cmd_compass(int argc, char **argv, char *reply, size_t reply_size) {
+#if USE_BNO085
+    if (argc == 1) {
+        rc_compass_sample_t s;
+        rc_compass_read(&s);
+        const bool running = esp_timer_is_active(rc_compass_timer);
+        const long left_s = running ? (long) ((rc_compass_length_us - (esp_timer_get_time() - rc_compass_start_us))
+                                              / 1000000) : 0;
+        char heading[16] = "-";
+        if (s.has_heading) {
+            snprintf(heading, sizeof(heading), "%.1f", (double) s.heading_deg);
+        }
+        const float field = sqrtf(s.m[0] * s.m[0] + s.m[1] * s.m[1] + s.m[2] * s.m[2]);
+        return rc_reply(reply, reply_size, true,
+                        "@ok compass h=%s acc=%.1f st=%u n=%" PRIu32 " m=%.1f,%.1f,%.1f |m|=%.1f mst=%u mn=%" PRIu32
+                        " run=%ld", heading, (double) s.accuracy_deg, s.status, s.count, (double) s.m[0],
+                        (double) s.m[1], (double) s.m[2], (double) field, s.m_status, s.m_count, left_s);
+    }
+
+    long value = 0;
+    if (argc != 2 || !rc_parse_long(argv[1], &value) || value < 1 || value > RC_COMPASS_MAX_S) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+    esp_timer_stop(rc_compass_timer);
+    esp_err_t ret = bno085_set_dynamic_calibration(bno085_dev, SH2_CAL_GYRO | SH2_CAL_MAG);
+    if (ret == ESP_OK) {
+        ret = bno085_enable_rotation_vector_report(bno085_dev, RC_COMPASS_REPORT_MS);
+    }
+    if (ret == ESP_OK) {
+        ret = bno085_enable_magnetic_field_report(bno085_dev, RC_COMPASS_REPORT_MS);
+    }
+    if (ret != ESP_OK) {
+        return rc_reply(reply, reply_size, false, "@err compass %s", esp_err_to_name(ret));
+    }
+    rc_compass_start_us = esp_timer_get_time();
+    rc_compass_length_us = (int64_t) value * 1000000;
+    ret = esp_timer_start_periodic(rc_compass_timer, RC_COMPASS_PERIOD_US);
+    if (ret != ESP_OK) {
+        return rc_reply(reply, reply_size, false, "@err compass %s", esp_err_to_name(ret));
+    }
+    return rc_reply(reply, reply_size, true, "@ok compass %ld s", value);
+#else
+    return rc_reply(reply, reply_size, false, "@err compass needs the sensor");
+#endif  // USE_BNO085
+}
+
+
 // `layer` gives the level tile's background and foreground by their stored numbers (ADR-017); `layer bg <n>` or
 // `layer fg <n>` shows another one. Not saved, as `rot`: a reboot brings the saved pair back (a change on the Level
 // page meanwhile saves the page's whole block, this pair with it)
@@ -1476,7 +1716,8 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     const char *cmd = argv[0];
     bool is_observer = strcmp(cmd, "idle") == 0 || strcmp(cmd, "state") == 0 || strcmp(cmd, "top") == 0 ||
                        strcmp(cmd, "stats") == 0 || strcmp(cmd, "sleep") == 0 || strcmp(cmd, "help") == 0 ||
-                       strcmp(cmd, "lastreset") == 0 ||
+                       strcmp(cmd, "lastreset") == 0 || strcmp(cmd, "rifle") == 0 || strcmp(cmd, "stage") == 0 ||
+                       strcmp(cmd, "weather") == 0 ||
                        strcmp(cmd, "bt") == 0 || strcmp(cmd, "pmic") == 0 || strcmp(cmd, "snap") == 0;
     bool is_known = is_observer ||
                     strcmp(cmd, "tap") == 0 || strcmp(cmd, "swipe") == 0 || strcmp(cmd, "tile") == 0 ||
@@ -1485,7 +1726,8 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
                     strcmp(cmd, "bnoreset") == 0 || strcmp(cmd, "outline") == 0 || strcmp(cmd, "kestrel") == 0 ||
                     strcmp(cmd, "settings") == 0 || strcmp(cmd, "ota") == 0 ||
                     strcmp(cmd, "top") == 0 || strcmp(cmd, "tear") == 0 || strcmp(cmd, "grav") == 0 ||
-                    strcmp(cmd, "trace") == 0 || strcmp(cmd, "layer") == 0 || strcmp(cmd, "aim") == 0;
+                    strcmp(cmd, "trace") == 0 || strcmp(cmd, "layer") == 0 || strcmp(cmd, "aim") == 0 ||
+                    strcmp(cmd, "compass") == 0;
 
     if (!is_known) {
         return rc_reply(reply, reply_size, false, "@err unknown %s", cmd);
@@ -1611,6 +1853,15 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     if (strcmp(cmd, "kestrel") == 0) {
         return rc_cmd_kestrel(argc, argv, reply, reply_size);
     }
+    if (strcmp(cmd, "rifle") == 0) {
+        return rc_cmd_rifle(argc, argv, reply, reply_size);
+    }
+    if (strcmp(cmd, "stage") == 0) {
+        return rc_cmd_stage(argc, argv, reply, reply_size);
+    }
+    if (strcmp(cmd, "weather") == 0) {
+        return rc_cmd_weather(argc, argv, reply, reply_size);
+    }
     if (strcmp(cmd, "top") == 0) {
         return rc_cmd_top(argc, argv, reply, reply_size);
     }
@@ -1628,6 +1879,9 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     }
     if (strcmp(cmd, "aim") == 0) {
         return rc_cmd_aim(argc, argv, reply, reply_size);
+    }
+    if (strcmp(cmd, "compass") == 0) {
+        return rc_cmd_compass(argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "ota") == 0) {
         return rc_run_in_lvgl(rc_cmd_ota, argc, argv, reply, reply_size);
@@ -1699,6 +1953,13 @@ esp_err_t remote_control_init(void) {
     };
     ret = esp_timer_create(&aim_timer_args, &rc_aim_timer);
     ESP_RETURN_ON_ERROR(ret, TAG, "Failed to create aim timer: %s", esp_err_to_name(ret));
+
+    const esp_timer_create_args_t compass_timer_args = {
+        .callback = rc_compass_timer_cb,
+        .name = "rc_compass",
+    };
+    ret = esp_timer_create(&compass_timer_args, &rc_compass_timer);
+    ESP_RETURN_ON_ERROR(ret, TAG, "Failed to create compass timer: %s", esp_err_to_name(ret));
 
     if (!lvgl_port_lock(RC_LVGL_LOCK_TIMEOUT_MS)) {
         ESP_LOGE(TAG, "Failed to take the LVGL lock");

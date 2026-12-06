@@ -29,6 +29,7 @@
 #include "digital_level_view_type_3.h"
 #include "main_tileview.h"
 #include "timer_view.h"
+#include "resolver.h"
 
 
 #define TAG "DigitalLevelView"
@@ -321,8 +322,10 @@ static void show_level_foreground(const level_foreground_t * wanted) {
     current_foreground = wanted;
     current_foreground->constructor(overlay_container);
 
-    // Right to the settings always; up and down only to a tile this foreground uses
-    main_tileview_set_tile_dir(parent_container, LV_DIR_RIGHT | current_foreground->tiles);
+    // Right to the settings and left to the resolver (in a build with it, ADR-023) always; up and down only to a tile
+    // this foreground uses
+    const lv_dir_t resolver = resolver_present() ? LV_DIR_LEFT : LV_DIR_NONE;
+    main_tileview_set_tile_dir(parent_container, LV_DIR_RIGHT | resolver | current_foreground->tiles);
 }
 
 

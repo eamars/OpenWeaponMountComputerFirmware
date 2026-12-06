@@ -117,6 +117,22 @@ static void sh2_sensor_callback(void *cookie, sh2_SensorEvent_t *event) {
         ctx->girv_rate[2] = sensor_value.un.gyroIntegratedRV.angVelZ;
         ctx->girv_count++;
     }
+    else if (sensor_value.sensorId == SH2_ROTATION_VECTOR) {
+        ctx->rv_quat[0] = sensor_value.un.rotationVector.real;
+        ctx->rv_quat[1] = sensor_value.un.rotationVector.i;
+        ctx->rv_quat[2] = sensor_value.un.rotationVector.j;
+        ctx->rv_quat[3] = sensor_value.un.rotationVector.k;
+        ctx->rv_accuracy_rad = sensor_value.un.rotationVector.accuracy;
+        ctx->rv_status = sensor_value.status & 0x03;
+        ctx->rv_count++;
+    }
+    else if (sensor_value.sensorId == SH2_MAGNETIC_FIELD_CALIBRATED) {
+        ctx->mag_ut[0] = sensor_value.un.magneticField.x;
+        ctx->mag_ut[1] = sensor_value.un.magneticField.y;
+        ctx->mag_ut[2] = sensor_value.un.magneticField.z;
+        ctx->mag_status = sensor_value.status & 0x03;
+        ctx->mag_count++;
+    }
 
     xQueueOverwrite(target_report_config->sensor_value_queue, &sensor_value);
 }
@@ -429,6 +445,44 @@ uint32_t bno085_get_gyro_rotation_quaternion(bno085_ctx_t *ctx, float quat[4], f
     const uint32_t count = ctx->girv_count;
     sh2_unlock(ctx);
     return count;
+}
+
+
+uint32_t bno085_get_rotation_vector(bno085_ctx_t *ctx, float quat[4], float *accuracy_rad, uint8_t *status) {
+    sh2_lock(ctx);
+    memcpy(quat, ctx->rv_quat, sizeof(ctx->rv_quat));
+    *accuracy_rad = ctx->rv_accuracy_rad;
+    *status = ctx->rv_status;
+    const uint32_t count = ctx->rv_count;
+    sh2_unlock(ctx);
+    return count;
+}
+
+
+uint32_t bno085_get_magnetic_field(bno085_ctx_t *ctx, float field_ut[3], uint8_t *status) {
+    sh2_lock(ctx);
+    memcpy(field_ut, ctx->mag_ut, sizeof(ctx->mag_ut));
+    *status = ctx->mag_status;
+    const uint32_t count = ctx->mag_count;
+    sh2_unlock(ctx);
+    return count;
+}
+
+
+esp_err_t bno085_enable_magnetic_field_report(bno085_ctx_t *ctx, uint32_t interval_ms) {
+    sh2_SensorConfig_t config = {
+        .changeSensitivityEnabled = false,
+        .wakeupEnabled = false,
+        .changeSensitivityRelative = false,
+        .alwaysOnEnabled = false,
+        .changeSensitivity = 0,
+        .batchInterval_us = 0,
+        .sensorSpecific = 0,
+    };
+
+    config.reportInterval_us = interval_ms * 1000;
+
+    return bno085_configure_report(ctx, SH2_MAGNETIC_FIELD_CALIBRATED, &config);
 }
 
 
