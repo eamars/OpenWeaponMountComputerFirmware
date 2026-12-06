@@ -648,11 +648,33 @@ static bool rc_cmd_ota(int argc, char **argv, char *reply, size_t reply_size) {
 // rifle: the rifle in use, and the last comparison of the unit's holds with the Kestrel's for the Kestrel's own shot
 // (ADR-023): k= the Kestrel's, u= the unit's, each elevation/wind/gust in mil as the Kestrel signs them
 static bool rc_cmd_rifle(int argc, char **argv, char *reply, size_t reply_size) {
-    if (argc != 1) {
-        return rc_reply(reply, reply_size, false, "@err args");
-    }
     if (!resolver_present()) {
         return rc_reply(reply, reply_size, false, "@err rifle no resolver in this build");
+    }
+    // `rifle list`: the kept rifles, `*` on the one in use; `rifle use <i>`, `rifle delete <i>` as set-up's
+    if (argc == 2 && strcmp(argv[1], "list") == 0) {
+        int used = snprintf(reply, reply_size, "@ok rifle list");
+        for (int i = 0; i < BALLISTICS_RIFLE_MAX && used > 0 && (size_t) used < reply_size; i++) {
+            char name[RESOLVER_NAME_SIZE];
+            if (ballistics_rifle_name(i, name, sizeof(name))) {
+                used += snprintf(reply + used, reply_size - (size_t) used, " %d%s=%s", i,
+                                 i == ballistics_rifle_in_use() ? "*" : "", name);
+            }
+        }
+        return true;
+    }
+    long index = -1;
+    if (argc == 3 && (strcmp(argv[1], "use") == 0 || strcmp(argv[1], "delete") == 0) &&
+        rc_parse_long(argv[2], &index)) {
+        const esp_err_t ret = strcmp(argv[1], "use") == 0 ? ballistics_use_rifle((int) index)
+                                                         : ballistics_delete_rifle((int) index);
+        if (ret != ESP_OK) {
+            return rc_reply(reply, reply_size, false, "@err rifle %s %ld %s", argv[1], index, esp_err_to_name(ret));
+        }
+        return rc_reply(reply, reply_size, true, "@ok rifle %s %ld", argv[1], index);
+    }
+    if (argc != 1) {
+        return rc_reply(reply, reply_size, false, "@err args");
     }
     ballistics_status_t s = ballistics_get_status();
     if (!s.have_rifle) {

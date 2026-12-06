@@ -91,6 +91,19 @@ typedef struct {
     uint32_t check_ms;              // the solve's time on the unit
 } ballistics_status_t;
 
+// The rifles kept on the unit (ADR-023 board 2): a received rifle becomes the one in use; one with the name of a kept
+// rifle replaces it; with all places taken it replaces the one received longest ago
+#define BALLISTICS_RIFLE_MAX 6
+
+/** @brief Kept rifle `index`'s name; false when that place is empty */
+bool ballistics_rifle_name(int index, char * buf, size_t size);
+/** @brief The kept rifle in use; -1 when none is */
+int ballistics_rifle_in_use(void);
+/** @brief Use kept rifle `index` from now on; stored */
+esp_err_t ballistics_use_rifle(int index);
+/** @brief Forget kept rifle `index`; when it was in use, no rifle is */
+esp_err_t ballistics_delete_rifle(int index);
+
 /** @brief Load the rifle in use and take the Kestrel's rifle reads from now on. Needs NVS and the Kestrel service */
 esp_err_t ballistics_init(void);
 

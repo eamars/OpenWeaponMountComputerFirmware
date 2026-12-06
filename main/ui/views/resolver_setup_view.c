@@ -15,7 +15,8 @@
 #include "value_editor.h"
 
 // The resolver's set-up tile, below the stage card (ADR-023 board 6's list): the rifle in use and how to get one, the
-// weather's summary, the rifle's numbers, and Clear the stage. Weather opens the Weather page (board 5): Update
+// weather's summary, the rifle's numbers, Delete this rifle and Clear the stage. Rifle opens the list of the rifles
+// kept on the unit (board 2), to pick the one in use. Weather opens the Weather page (board 5): Update
 // (Kestrel or Hand), Read now, the values, Pressure given as, and the density altitude worked out. Rows are locked to
 // the grid (96 px or more in portrait, 122 px in landscape); a row is shown only while it does something.
 
@@ -32,9 +33,19 @@ typedef enum {
     ROW_READ,
     ROW_WEATHER,
     ROW_THIS_RIFLE,
+    ROW_DELETE,
     ROW_CLEAR,
     ROW_COUNT,
 } setup_row_t;
+
+// What the question before a red button is about
+typedef enum {
+    CONFIRM_CLEAR_STAGE,
+    CONFIRM_DELETE_RIFLE,
+} confirm_t;
+
+#define RIFLE_ROW_NONE BALLISTICS_RIFLE_MAX     // the rifle list's last row: "No rifles yet"
+#define RIFLE_ROW_COUNT (BALLISTICS_RIFLE_MAX + 1)
 
 typedef enum {
     W_UPDATE,
@@ -82,6 +93,16 @@ HEAPS_CAPS_ATTR static lv_obj_t * weather_captions[W_COUNT];
 HEAPS_CAPS_ATTR static lv_obj_t * weather_values[W_COUNT];
 HEAPS_CAPS_ATTR static row_list_t weather_row_list;
 
+// The rifle list
+static lv_obj_t * rifle_page = NULL;
+static lv_obj_t * rifle_back = NULL;
+static lv_obj_t * rifle_title = NULL;
+static lv_obj_t * rifle_list = NULL;
+HEAPS_CAPS_ATTR static lv_obj_t * rifle_rows[RIFLE_ROW_COUNT];
+HEAPS_CAPS_ATTR static lv_obj_t * rifle_captions[RIFLE_ROW_COUNT];
+HEAPS_CAPS_ATTR static lv_obj_t * rifle_values[RIFLE_ROW_COUNT];
+HEAPS_CAPS_ATTR static row_list_t rifle_row_list;
+
 // The choice screen
 static lv_obj_t * choice_screen = NULL;
 static lv_obj_t * choice_back = NULL;
@@ -91,11 +112,13 @@ HEAPS_CAPS_ATTR static lv_obj_t * choice_labels[2];
 HEAPS_CAPS_ATTR static lv_obj_t * choice_subs[2];
 static choice_cb_t choice_cb = NULL;
 
-// The question before Clear the stage
+// The question before Clear the stage or Delete this rifle
 static lv_obj_t * confirm_screen = NULL;
 static lv_obj_t * confirm_label = NULL;
 static lv_obj_t * confirm_clear = NULL;
+static lv_obj_t * confirm_clear_label = NULL;
 static lv_obj_t * confirm_cancel = NULL;
+static confirm_t confirm_action = CONFIRM_CLEAR_STAGE;
 
 static uint32_t shown_rifle_id = UINT32_MAX;
 static uint32_t shown_kestrel_sequence = UINT32_MAX;
@@ -199,9 +222,11 @@ static int32_t screen_height(void) {
 
 
 static void lock_all_rows(void) {
+    const int32_t page_height = screen_height() - 2 * DISPLAY_MARGIN_PX -
+                                (portrait ? SETUP_HEADER_PORTRAIT_PX + SETUP_GAP_PX : 0);
     lock_rows(&setup_list, screen_height() - 2 * DISPLAY_MARGIN_PX);
-    lock_rows(&weather_row_list, screen_height() - 2 * DISPLAY_MARGIN_PX -
-              (portrait ? SETUP_HEADER_PORTRAIT_PX + SETUP_GAP_PX : 0));
+    lock_rows(&weather_row_list, page_height);
+    lock_rows(&rifle_row_list, page_height);
 }
 
 
@@ -215,7 +240,12 @@ static void show_setup(void) {
     const ballistics_status_t s = ballistics_get_status();
     shown_rifle_id = s.rifle_id;
     if (!s.have_rifle) {
-        lv_label_set_text(values[ROW_RIFLE], "No rifle yet");
+        bool any_kept = false;
+        char name[RESOLVER_NAME_SIZE];
+        for (int i = 0; i < BALLISTICS_RIFLE_MAX; i++) {
+            any_kept |= ballistics_rifle_name(i, name, sizeof(name));
+        }
+        lv_label_set_text(values[ROW_RIFLE], any_kept ? "None in use: pick one" : "No rifle yet");
     }
     else {
         lv_label_set_text(values[ROW_RIFLE], s.rifle.name);
@@ -314,7 +344,27 @@ static void show_weather(void) {
 }
 
 
-// Rows shown only while they do something (rule 13); both lists are locked again when that changes
+// The kept rifles, the one in use marked; "No rifles yet" alone when there are none. Returns which rows are shown
+static uint32_t show_rifles(void) {
+    const int in_use = ballistics_rifle_in_use();
+    uint32_t shown = 0;
+    for (int i = 0; i < BALLISTICS_RIFLE_MAX; i++) {
+        char name[RESOLVER_NAME_SIZE];
+        const bool kept = ballistics_rifle_name(i, name, sizeof(name));
+        lv_obj_set_hidden(rifle_rows[i], !kept);
+        if (kept) {
+            lv_label_set_text(rifle_captions[i], name);
+            lv_label_set_text(rifle_values[i], i == in_use ? LV_SYMBOL_OK " In use" : "");
+            lv_obj_set_style_border_width(rifle_rows[i], i == in_use ? 3 : 0, LV_PART_MAIN);
+            shown |= 1U << i;
+        }
+    }
+    lv_obj_set_hidden(rifle_rows[RIFLE_ROW_NONE], shown != 0);
+    return shown == 0 ? 1U << RIFLE_ROW_NONE : shown;
+}
+
+
+// Rows shown only while they do something (rule 13); the lists are locked again when that changes
 static void show_rows(void) {
     const ballistics_weather_t w = ballistics_get_weather();
     const bool kestrel = w.source == BALLISTICS_WEATHER_KESTREL;
@@ -342,8 +392,10 @@ static void show_rows(void) {
     }
     const bool this_rifle = ballistics_get_status().have_rifle;
     lv_obj_set_hidden(rows[ROW_THIS_RIFLE], !this_rifle);
+    lv_obj_set_hidden(rows[ROW_DELETE], ballistics_rifle_in_use() < 0);
     lv_obj_set_hidden(rows[ROW_CLEAR], !any_target);
-    visible |= (uint32_t) this_rifle << 16 | (uint32_t) any_target << 17;
+    visible |= (uint32_t) this_rifle << 16 | (uint32_t) any_target << 17 | (uint32_t) (ballistics_rifle_in_use() >= 0)
+               << 18 | show_rifles() << 20;
     if (visible != shown_visible) {
         shown_visible = visible;
         lock_all_rows();
@@ -525,30 +577,71 @@ Taps
 ----------------------------------------------------
 */
 
-static void open_confirm(void) {
-    ballistics_stage_t stage;
-    ballistics_get_stage(&stage);
-    int count = 0;
-    for (int i = 0; i < BALLISTICS_STAGE_MAX; i++) {
-        count += stage.target[i].range_m != 0;
+static void open_confirm(confirm_t action) {
+    confirm_action = action;
+    if (action == CONFIRM_DELETE_RIFLE) {
+        char name[RESOLVER_NAME_SIZE];
+        if (!ballistics_rifle_name(ballistics_rifle_in_use(), name, sizeof(name))) {
+            return;
+        }
+        lv_label_set_text_fmt(confirm_label, "Delete %s?\nThe stage keeps its targets; their holds need a rifle", name);
+        lv_label_set_text(confirm_clear_label, "Delete");
     }
-    lv_label_set_text_fmt(confirm_label, "Clear the stage?\n%d target%s, their aims and the stage wind", count,
-                          count == 1 ? "" : "s");
+    else {
+        ballistics_stage_t stage;
+        ballistics_get_stage(&stage);
+        int count = 0;
+        for (int i = 0; i < BALLISTICS_STAGE_MAX; i++) {
+            count += stage.target[i].range_m != 0;
+        }
+        lv_label_set_text_fmt(confirm_label, "Clear the stage?\n%d target%s, their aims and the stage wind", count,
+                              count == 1 ? "" : "s");
+        lv_label_set_text(confirm_clear_label, "Clear");
+    }
     lv_obj_set_hidden(confirm_screen, false);
 }
 
 
 static void confirm_clicked_cb(lv_event_t * e) {
     lv_obj_set_hidden(confirm_screen, true);
-    if (lv_event_get_target(e) == confirm_clear) {
+    if (lv_event_get_target(e) != confirm_clear) {
+        return;
+    }
+    if (confirm_action == CONFIRM_DELETE_RIFLE) {
+        ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_delete_rifle(ballistics_rifle_in_use()));
+    }
+    else {
         ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_clear_stage());    // the dope card keeps what was sent
+    }
+    refresh();
+}
+
+
+static void rifle_row_clicked_cb(lv_event_t * e) {
+    const int index = (int) (intptr_t) lv_event_get_user_data(e);
+    if (index < BALLISTICS_RIFLE_MAX) {
+        ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_use_rifle(index));
+        lv_obj_set_hidden(rifle_page, true);
         refresh();
     }
 }
 
 
+static void rifle_back_cb(lv_event_t * e) {
+    lv_obj_set_hidden(rifle_page, true);
+}
+
+
 static void row_clicked_cb(lv_event_t * e) {
     switch ((setup_row_t) (intptr_t) lv_event_get_user_data(e)) {
+        case ROW_RIFLE:
+            lv_obj_set_hidden(rifle_page, false);
+            lv_obj_scroll_to_y(rifle_list, 0, LV_ANIM_OFF);
+            refresh();
+            break;
+        case ROW_DELETE:
+            open_confirm(CONFIRM_DELETE_RIFLE);
+            break;
         case ROW_READ:
             kestrel_request_rifle();    // the row shows how it goes; a refusal says why
             show_setup();
@@ -559,7 +652,7 @@ static void row_clicked_cb(lv_event_t * e) {
             refresh();
             break;
         case ROW_CLEAR:
-            open_confirm();
+            open_confirm(CONFIRM_CLEAR_STAGE);
             break;
         default:
             break;
@@ -695,18 +788,21 @@ static void create_setup_list(void) {
         bool tappable;
         const lv_font_t * font;
     } spec[ROW_COUNT] = {
-        [ROW_RIFLE] = {"Rifle", false, &lv_font_montserrat_32},
+        [ROW_RIFLE] = {"Rifle", true, &lv_font_montserrat_32},
         [ROW_READ] = {"Read the Kestrel's rifle", true, &lv_font_montserrat_20},
         [ROW_WEATHER] = {"Weather", true, &lv_font_montserrat_20},
         [ROW_THIS_RIFLE] = {"This rifle", false, &lv_font_montserrat_20},
+        [ROW_DELETE] = {"Delete this rifle", true, &lv_font_montserrat_20},
         [ROW_CLEAR] = {"Clear the stage", true, &lv_font_montserrat_20},
     };
     for (int i = 0; i < ROW_COUNT; i++) {
         rows[i] = create_row(list, spec[i].caption, spec[i].tappable, row_clicked_cb, i, &captions[i], &values[i],
                              spec[i].font);
     }
-    lv_obj_set_style_bg_color(rows[ROW_CLEAR], lv_palette_darken(LV_PALETTE_RED, 2), LV_PART_MAIN);
-    lv_obj_set_hidden(values[ROW_CLEAR], true);
+    for (int i = ROW_DELETE; i <= ROW_CLEAR; i++) {
+        lv_obj_set_style_bg_color(rows[i], lv_palette_darken(LV_PALETTE_RED, 2), LV_PART_MAIN);
+        lv_obj_set_hidden(values[i], true);
+    }
     setup_list = (row_list_t) {.list = list, .rows = rows, .count = ROW_COUNT};
 }
 
@@ -745,6 +841,32 @@ static void create_weather_page(void) {
     }
     lv_obj_set_style_text_color(weather_values[W_DENSITY], lv_color_white(), LV_PART_MAIN);
     weather_row_list = (row_list_t) {.list = weather_list, .rows = weather_rows, .count = W_COUNT};
+}
+
+
+static void create_rifle_page(void) {
+    rifle_page = create_overlay();
+
+    rifle_back = value_editor_create_button(rifle_page, LV_PALETTE_ORANGE);
+    lv_obj_t * back_label = value_editor_create_label(rifle_back, &lv_font_montserrat_48);
+    lv_obj_set_style_text_color(back_label, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    lv_label_set_text(back_label, LV_SYMBOL_LEFT);
+    lv_obj_add_event_cb(rifle_back, rifle_back_cb, LV_EVENT_SHORT_CLICKED, NULL);
+    rifle_title = value_editor_create_label(rifle_page, &lv_font_montserrat_32);
+    lv_obj_set_style_text_color(rifle_title, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    lv_label_set_text(rifle_title, "Rifles");
+
+    rifle_list = create_list(rifle_page);
+    for (int i = 0; i < BALLISTICS_RIFLE_MAX; i++) {
+        rifle_rows[i] = create_row(rifle_list, "", true, rifle_row_clicked_cb, i, &rifle_captions[i],
+                                   &rifle_values[i], &lv_font_montserrat_20);
+        lv_obj_set_style_border_color(rifle_rows[i], lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    }
+    rifle_rows[RIFLE_ROW_NONE] = create_row(rifle_list, "No rifles yet", false, NULL, RIFLE_ROW_NONE,
+                                            &rifle_captions[RIFLE_ROW_NONE], &rifle_values[RIFLE_ROW_NONE],
+                                            &lv_font_montserrat_20);
+    lv_label_set_text(rifle_values[RIFLE_ROW_NONE], "Read one from the Kestrel");
+    rifle_row_list = (row_list_t) {.list = rifle_list, .rows = rifle_rows, .count = RIFLE_ROW_COUNT};
 }
 
 
@@ -790,7 +912,8 @@ static void create_confirm_screen(void) {
     lv_obj_add_event_cb(confirm_cancel, confirm_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
     confirm_clear = value_editor_create_button(confirm_screen, LV_PALETTE_RED);
     lv_obj_set_style_bg_color(confirm_clear, lv_palette_darken(LV_PALETTE_RED, 2), LV_PART_MAIN);
-    lv_label_set_text(value_editor_create_label(confirm_clear, &lv_font_montserrat_32), "Clear");
+    confirm_clear_label = value_editor_create_label(confirm_clear, &lv_font_montserrat_32);
+    lv_label_set_text(confirm_clear_label, "Clear");
     lv_obj_add_event_cb(confirm_clear, confirm_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
 }
 
@@ -810,17 +933,24 @@ static void set_rotation_setup(lv_display_rotation_t rotation) {
     static const int32_t landscape_rows[] = {96, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t portrait_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t portrait_rows[] = {SETUP_HEADER_PORTRAIT_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    if (portrait) {
-        lv_obj_set_grid_dsc_array(weather_page, portrait_cols, portrait_rows);
-        lv_obj_set_grid_cell(weather_back, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-        lv_obj_set_grid_cell(weather_title, LV_GRID_ALIGN_CENTER, 1, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-        lv_obj_set_grid_cell(weather_list, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
-    }
-    else {
-        lv_obj_set_grid_dsc_array(weather_page, landscape_cols, landscape_rows);
-        lv_obj_set_grid_cell(weather_back, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-        lv_obj_set_grid_cell(weather_title, LV_GRID_ALIGN_CENTER, 0, 1, LV_GRID_ALIGN_START, 1, 1);
-        lv_obj_set_grid_cell(weather_list, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 2);
+    // The rifle list is laid out the same
+    lv_obj_t * const pages[][4] = {
+        {weather_page, weather_back, weather_title, weather_list},
+        {rifle_page, rifle_back, rifle_title, rifle_list},
+    };
+    for (size_t i = 0; i < sizeof(pages) / sizeof(pages[0]); i++) {
+        if (portrait) {
+            lv_obj_set_grid_dsc_array(pages[i][0], portrait_cols, portrait_rows);
+            lv_obj_set_grid_cell(pages[i][1], LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+            lv_obj_set_grid_cell(pages[i][2], LV_GRID_ALIGN_CENTER, 1, 1, LV_GRID_ALIGN_CENTER, 0, 1);
+            lv_obj_set_grid_cell(pages[i][3], LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
+        }
+        else {
+            lv_obj_set_grid_dsc_array(pages[i][0], landscape_cols, landscape_rows);
+            lv_obj_set_grid_cell(pages[i][1], LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+            lv_obj_set_grid_cell(pages[i][2], LV_GRID_ALIGN_CENTER, 0, 1, LV_GRID_ALIGN_START, 1, 1);
+            lv_obj_set_grid_cell(pages[i][3], LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 2);
+        }
     }
 
     // The choice: Back and its title, then the two options; landscape, Back and the title left of them
@@ -871,6 +1001,7 @@ void create_resolver_setup_view(lv_obj_t * parent) {
     tile = parent;
     create_setup_list();
     create_weather_page();
+    create_rifle_page();
     create_choice_screen();
     create_confirm_screen();
     editor = value_editor_create(parent);     // last: over the pages
@@ -897,6 +1028,7 @@ void enable_resolver_setup_view(bool enable) {
         // Leaving keeps an edit in progress, as Done does, and comes back to the list
         value_editor_close(editor);
         lv_obj_set_hidden(weather_page, true);
+        lv_obj_set_hidden(rifle_page, true);
         lv_obj_set_hidden(choice_screen, true);
         lv_obj_set_hidden(confirm_screen, true);
         if (refresh_timer != NULL) {

@@ -1,10 +1,12 @@
 #include "ballistics.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 
@@ -13,18 +15,38 @@
 #include "kestrel_service.h"
 
 #define TAG "Ballistics"
-#define RIFLE_NAMESPACE "RIFLE"
+#define RIFLE_NAMESPACE "RIFLE"            // step 1's one rifle: read once, into the kept rifles
+#define RIFLES_NAMESPACE "RIFLES"
+#define RIFLE_SLOT_NAMESPACE "RIFLE%d"      // one kept rifle each, so a change writes one
 #define WEATHER_NAMESPACE "WEATHER"
 #define STAGE_NAMESPACE "STAGE"
 
-// The rifle in use, as the Kestrel sent it. The layout is the stored format (a new layout resets the stored rifle)
+// Step 1's rifle in use, as the Kestrel sent it: read at the start into the kept rifles, then left unused
 typedef struct {
     uint8_t have;
     uint8_t record[RESOLVER_RECORD_SIZE];
 } rifle_store_t;
 
-HEAPS_CAPS_ATTR static rifle_store_t rifle_store;
-static const rifle_store_t rifle_store_default = {0};
+// A kept rifle, as received, with its name so the list needs no decode. The layout is the stored format
+typedef struct {
+    uint8_t have;
+    uint8_t reserved[3];
+    uint32_t taken;                         // counts rifles received: the lowest was received longest ago
+    char name[RESOLVER_NAME_SIZE];
+    uint8_t record[RESOLVER_RECORD_SIZE];
+} rifle_slot_t;
+
+// Which kept rifle is in use. The layout is the stored format
+typedef struct {
+    int8_t in_use;                          // -1: none
+    uint8_t reserved[3];
+    uint32_t taken;                         // the last rifle received's count
+} rifles_t;
+
+HEAPS_CAPS_ATTR static rifle_slot_t slots[BALLISTICS_RIFLE_MAX];
+static const rifle_slot_t slot_default = {0};
+static rifles_t rifles;
+static const rifles_t rifles_default = {.in_use = -1};
 static SemaphoreHandle_t status_mutex = NULL;
 HEAPS_CAPS_ATTR static ballistics_status_t status;
 
@@ -98,9 +120,11 @@ static void check_against_kestrel(const kl_live_t * live) {
         .wind_from_deg = live->wind_direction_deg,
     };
     resolver_holds_t holds = {0};
+    xSemaphoreTake(scratch_mutex, portMAX_DELAY);    // the resolver, one caller at a time
     int64_t start = esp_timer_get_time();
     esp_err_t ret = resolver_solve(&weather, &shot, &holds);
     uint32_t took_ms = (uint32_t) ((esp_timer_get_time() - start) / 1000);
+    xSemaphoreGive(scratch_mutex);
 
     ESP_LOGI(TAG, "check: %.0f m, inclination %.1f deg, fire %.0f deg, wind %.1f/%.1f m/s from %.0f deg, %.1f C, "
              "%.1f hPa, %.0f %%, latitude %.2f", live->range_m, live->inclination_deg, live->direction_of_fire_deg,
@@ -120,28 +144,135 @@ static void check_against_kestrel(const kl_live_t * live) {
 }
 
 
+static esp_err_t save_slot(int index) {
+    char ns[16];
+    snprintf(ns, sizeof(ns), RIFLE_SLOT_NAMESPACE, index);
+    return save_config(ns, &slots[index], sizeof(slots[index]));
+}
+
+
+// Decode a rifle for the resolver: the one in use from now on. Under the resolver's lock
+static esp_err_t set_resolver_rifle(const uint8_t * record, size_t len, resolver_rifle_info_t * info) {
+    xSemaphoreTake(scratch_mutex, portMAX_DELAY);
+    const esp_err_t ret = resolver_set_rifle(record, len, info);
+    xSemaphoreGive(scratch_mutex);
+    return ret;
+}
+
+
+// The rifle in use is now kept rifle `index` (-1: none), with these numbers; stored
+static void set_in_use(int index, const resolver_rifle_info_t * info) {
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    rifles.in_use = (int8_t) index;
+    status.have_rifle = index >= 0;
+    status.rifle_id++;
+    if (info != NULL) {
+        status.rifle = *info;
+    }
+    const bool save_sent = note_change(true);
+    xSemaphoreGive(status_mutex);
+    ESP_ERROR_CHECK_WITHOUT_ABORT(save_config(RIFLES_NAMESPACE, &rifles, sizeof(rifles)));
+    ESP_ERROR_CHECK_WITHOUT_ABORT(save_stage(save_sent));
+}
+
+
+// A rifle received (read from the Kestrel, or sent by the app): kept, and in use. Its name's place, else an empty
+// one, else the one received longest ago
+static esp_err_t take_rifle(const uint8_t * record, size_t len) {
+    resolver_rifle_info_t info;
+    esp_err_t ret = set_resolver_rifle(record, len, &info);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    int index = -1;
+    for (int i = 0; i < BALLISTICS_RIFLE_MAX && index < 0; i++) {
+        if (slots[i].have && strncmp(slots[i].name, info.name, sizeof(slots[i].name)) == 0) {
+            index = i;
+        }
+    }
+    for (int i = 0; i < BALLISTICS_RIFLE_MAX && index < 0; i++) {
+        if (!slots[i].have) {
+            index = i;
+        }
+    }
+    if (index < 0) {
+        index = 0;
+        for (int i = 1; i < BALLISTICS_RIFLE_MAX; i++) {
+            if (slots[i].taken < slots[index].taken) {
+                index = i;
+            }
+        }
+        ESP_LOGI(TAG, "rifle %s replaces %s, received longest ago", info.name, slots[index].name);
+    }
+    rifle_slot_t * s = &slots[index];
+    s->have = 1;
+    s->taken = ++rifles.taken;
+    strlcpy(s->name, info.name, sizeof(s->name));
+    memcpy(s->record, record, sizeof(s->record));
+    ret = save_slot(index);
+    ESP_LOGI(TAG, "rifle %s in use, kept as %d (%s): MV %.1f m/s, %s BC %.3f, %.1f g, zero %.0f m, sight %.1f mm, "
+             "twist %.0f mm", info.name, index, ret == ESP_OK ? "saved" : esp_err_to_name(ret),
+             info.muzzle_velocity_ms, info.drag_model, info.bc, info.bullet_mass_g, info.zero_range_m,
+             info.sight_height_mm, info.twist_mm);
+    set_in_use(index, &info);
+    return ret;
+}
+
+
+bool ballistics_rifle_name(int index, char * buf, size_t size) {
+    if (index < 0 || index >= BALLISTICS_RIFLE_MAX || !slots[index].have) {
+        return false;
+    }
+    strlcpy(buf, slots[index].name, size);
+    return true;
+}
+
+
+int ballistics_rifle_in_use(void) {
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    const int index = rifles.in_use;
+    xSemaphoreGive(status_mutex);
+    return index;
+}
+
+
+esp_err_t ballistics_use_rifle(int index) {
+    if (index < 0 || index >= BALLISTICS_RIFLE_MAX || !slots[index].have) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    resolver_rifle_info_t info;
+    const esp_err_t ret = set_resolver_rifle(slots[index].record, sizeof(slots[index].record), &info);
+    if (ret != ESP_OK) {
+        ESP_LOGW(TAG, "kept rifle %d does not decode: %s", index, esp_err_to_name(ret));
+        return ret;
+    }
+    ESP_LOGI(TAG, "rifle %s in use, kept as %d", info.name, index);
+    set_in_use(index, &info);
+    return ESP_OK;
+}
+
+
+esp_err_t ballistics_delete_rifle(int index) {
+    if (index < 0 || index >= BALLISTICS_RIFLE_MAX || !slots[index].have) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    ESP_LOGI(TAG, "rifle %s, kept as %d, deleted", slots[index].name, index);
+    slots[index] = slot_default;
+    const esp_err_t ret = save_slot(index);
+    if (ballistics_rifle_in_use() == index) {
+        set_in_use(-1, NULL);
+    }
+    return ret;
+}
+
+
 // On the Kestrel service's task, after a rifle read
 static void on_rifle_read(const uint8_t * record, size_t len, const kl_live_t * live) {
-    resolver_rifle_info_t info;
-    esp_err_t ret = resolver_set_rifle(record, len, &info);
+    const esp_err_t ret = take_rifle(record, len);
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "the Kestrel's rifle was not taken: %s", esp_err_to_name(ret));
         return;
     }
-    rifle_store.have = 1;
-    memcpy(rifle_store.record, record, sizeof(rifle_store.record));
-    ret = save_config(RIFLE_NAMESPACE, &rifle_store, sizeof(rifle_store));
-    ESP_LOGI(TAG, "rifle %s in use (%s): MV %.1f m/s, %s BC %.3f, %.1f g, zero %.0f m, sight %.1f mm, twist %.0f mm",
-             info.name, ret == ESP_OK ? "saved" : esp_err_to_name(ret), info.muzzle_velocity_ms, info.drag_model,
-             info.bc, info.bullet_mass_g, info.zero_range_m, info.sight_height_mm, info.twist_mm);
-
-    xSemaphoreTake(status_mutex, portMAX_DELAY);
-    status.have_rifle = true;
-    status.rifle_id++;
-    status.rifle = info;
-    const bool save_sent = note_change(true);
-    xSemaphoreGive(status_mutex);
-    ESP_ERROR_CHECK_WITHOUT_ABORT(save_stage(save_sent));
 
     if (live != NULL) {
         check_against_kestrel(live);
@@ -437,23 +568,41 @@ esp_err_t ballistics_init(void) {
         return ESP_ERR_NO_MEM;
     }
 
-    esp_err_t ret = load_config(RIFLE_NAMESPACE, &rifle_store, &rifle_store_default, sizeof(rifle_store));
-    if (ret == ESP_OK && rifle_store.have) {
+    ESP_ERROR_CHECK_WITHOUT_ABORT(load_config(WEATHER_NAMESPACE, &weather, &weather_default, sizeof(weather)));
+    ESP_ERROR_CHECK_WITHOUT_ABORT(load_config(STAGE_NAMESPACE, &stage, &stage_default, sizeof(stage)));
+
+    // The kept rifles, and the one in use
+    ESP_ERROR_CHECK_WITHOUT_ABORT(load_config(RIFLES_NAMESPACE, &rifles, &rifles_default, sizeof(rifles)));
+    bool any_kept = false;
+    for (int i = 0; i < BALLISTICS_RIFLE_MAX; i++) {
+        char ns[16];
+        snprintf(ns, sizeof(ns), RIFLE_SLOT_NAMESPACE, i);
+        ESP_ERROR_CHECK_WITHOUT_ABORT(load_config(ns, &slots[i], &slot_default, sizeof(slots[i])));
+        any_kept |= slots[i].have != 0;
+    }
+    if (!any_kept) {
+        // Step 1's one rifle, kept as the first
+        rifle_store_t * old = heap_caps_calloc(1, sizeof(rifle_store_t), MALLOC_CAP_SPIRAM);
+        static const rifle_store_t old_default = {0};
+        if (old != NULL && load_config(RIFLE_NAMESPACE, old, &old_default, sizeof(*old)) == ESP_OK && old->have) {
+            ESP_ERROR_CHECK_WITHOUT_ABORT(take_rifle(old->record, sizeof(old->record)));
+        }
+        heap_caps_free(old);
+    }
+    else if (rifles.in_use >= 0 && rifles.in_use < BALLISTICS_RIFLE_MAX && slots[rifles.in_use].have) {
         resolver_rifle_info_t info;
-        ret = resolver_set_rifle(rifle_store.record, sizeof(rifle_store.record), &info);
+        const esp_err_t ret = set_resolver_rifle(slots[rifles.in_use].record, sizeof(slots[rifles.in_use].record),
+                                                 &info);
         if (ret == ESP_OK) {
             status.have_rifle = true;
             status.rifle_id++;
             status.rifle = info;
-            ESP_LOGI(TAG, "rifle %s in use", info.name);
+            ESP_LOGI(TAG, "rifle %s in use, kept as %d", info.name, rifles.in_use);
         }
         else {
-            ESP_LOGW(TAG, "the stored rifle does not decode: %s", esp_err_to_name(ret));
+            ESP_LOGW(TAG, "the rifle in use does not decode: %s", esp_err_to_name(ret));
         }
     }
-
-    ESP_ERROR_CHECK_WITHOUT_ABORT(load_config(WEATHER_NAMESPACE, &weather, &weather_default, sizeof(weather)));
-    ESP_ERROR_CHECK_WITHOUT_ABORT(load_config(STAGE_NAMESPACE, &stage, &stage_default, sizeof(stage)));
 
     kestrel_set_rifle_listener(on_rifle_read);
     kestrel_set_live_listener(on_live);

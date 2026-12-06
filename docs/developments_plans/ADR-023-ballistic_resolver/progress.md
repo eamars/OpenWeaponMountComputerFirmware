@@ -146,3 +146,20 @@ Built; not yet run on a unit.
 - **The line under Send:** "Not sent yet", "Sent just now" / "Sent 3 min ago", or "Changed since sent". The unit has no clock, so the time is an age, not "Sent 14:02"; after a restart a card still as sent reads "Sent", its age unknown.
 - **Changed since sent** follows any change to a target, its aim, the stage wind, the weather (a Kestrel's reading included) or the rifle, and Clear the stage. It is stored with the stage (its spare field, so the stage's stored layout is unchanged): a restart keeps it.
 - **Remote control:** `stage` gives `sent=no|yes|changed`.
+
+## Step 6a: the rifles kept on the unit (2026-12-06)
+
+Built; not yet run on a unit. The part of step 6 that needs no phone.
+
+- **Kept rifles** (`services/ballistics`): up to 6, each as received with its name, one NVS namespace each (`RIFLE0` to `RIFLE5`, about 470 bytes, so a change writes one), and which is in use (`RIFLES`). A received rifle becomes the one in use; one with a kept rifle's name replaces it; with all 6 taken it replaces the one received longest ago. Step 1's one rifle (`RIFLE`) is read once at the start into the first place, then left unused.
+- **Set-up:** Rifle opens the list of kept rifles (the one in use outlined, "In use"); a tap makes one the rifle in use. **Delete this rifle** (red, shown while a rifle is in use) asks first on the same full screen as Clear the stage; after it no rifle is in use and the Rifle row says "None in use: pick one".
+- **The resolver is called one caller at a time:** the comparison with the Kestrel's shot and a rifle's decode now take the same lock as the stage's solve (before, a rifle read on the Kestrel's task could decode while the card solved).
+- **Remote control:** `rifle list` (`*` marks the one in use), `rifle use <i>`, `rifle delete <i>`.
+
+## Step 6b: a rifle from the Kestrel app, what is known (2026-12-06)
+
+Not built: what the app needs from a Kestrel before it sends a rifle is known only in part, and only the owner's phone can show the rest.
+
+- **What the app sends** when it writes a gun to a Kestrel it already knows: the authentication, a settings read, then SetGun (`0x0088`, adding at slot 0) with the record in three parts and the end of data (ICD §6.4, seen 2026-12-03 through a stand-in).
+- **What it reads first from a Kestrel it has not seen:** its settings, its serial, every stored gun's name and record, and its status, and it goes on only with answers it accepts. A stand-in answered them with a real Kestrel's own bytes. A unit would have to answer with its own; which answers the app accepts is not known.
+- **So 6b is worked out with the phone in the loop:** the unit (or the bench stand-in first) shows itself as a Kestrel with made-up answers, the owner connects the app, and each refusal shows what the app wants. Then the unit's side is built from what was seen.

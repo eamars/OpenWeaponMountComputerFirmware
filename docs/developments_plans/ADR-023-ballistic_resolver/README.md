@@ -173,6 +173,8 @@ Each point names the board that draws it.
 4. **Aiming:** targets and the wind's direction, each a swing from A.
 5. **Send to the dope card.**
 6. **A rifle from the Kestrel app,** the unit showing itself as a Kestrel. It needs the app's side of receiving to be found first.
+   - 6a, the rifles kept on the unit (the list, Delete this rifle), needs no phone.
+   - 6b, receiving from the app, is worked out with the owner's phone in the loop: the app reads a Kestrel's settings, serial and stored guns before it sends one, and which answers it accepts only the app can show.
 
 ## How the unit shows it works
 
