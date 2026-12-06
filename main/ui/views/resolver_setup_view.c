@@ -912,6 +912,7 @@ static void create_confirm_screen(void) {
     lv_obj_add_event_cb(confirm_cancel, confirm_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
     confirm_clear = value_editor_create_button(confirm_screen, LV_PALETTE_RED);
     lv_obj_set_style_bg_color(confirm_clear, lv_palette_darken(LV_PALETTE_RED, 2), LV_PART_MAIN);
+    lv_obj_set_press_lock(confirm_clear, false);  // a finger slid off Clear or Delete does nothing
     confirm_clear_label = value_editor_create_label(confirm_clear, &lv_font_montserrat_32);
     lv_label_set_text(confirm_clear_label, "Clear");
     lv_obj_add_event_cb(confirm_clear, confirm_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);

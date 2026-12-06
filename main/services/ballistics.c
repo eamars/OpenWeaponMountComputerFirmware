@@ -160,8 +160,9 @@ static esp_err_t set_resolver_rifle(const uint8_t * record, size_t len, resolver
 }
 
 
-// The rifle in use is now kept rifle `index` (-1: none), with these numbers; stored
-static void set_in_use(int index, const resolver_rifle_info_t * info) {
+// The rifle in use is now kept rifle `index` (-1: none), with these numbers; stored. `changed`: the holds may differ
+// (another rifle, or the same one with a new record), so the card is no longer as sent
+static void set_in_use(int index, const resolver_rifle_info_t * info, bool changed) {
     xSemaphoreTake(status_mutex, portMAX_DELAY);
     rifles.in_use = (int8_t) index;
     status.have_rifle = index >= 0;
@@ -169,7 +170,7 @@ static void set_in_use(int index, const resolver_rifle_info_t * info) {
     if (info != NULL) {
         status.rifle = *info;
     }
-    const bool save_sent = note_change(true);
+    const bool save_sent = note_change(changed);
     xSemaphoreGive(status_mutex);
     ESP_ERROR_CHECK_WITHOUT_ABORT(save_config(RIFLES_NAMESPACE, &rifles, sizeof(rifles)));
     ESP_ERROR_CHECK_WITHOUT_ABORT(save_stage(save_sent));
@@ -205,6 +206,8 @@ static esp_err_t take_rifle(const uint8_t * record, size_t len) {
         ESP_LOGI(TAG, "rifle %s replaces %s, received longest ago", info.name, slots[index].name);
     }
     rifle_slot_t * s = &slots[index];
+    const bool changed = !s->have || index != ballistics_rifle_in_use() ||
+                         memcmp(s->record, record, sizeof(s->record)) != 0;
     s->have = 1;
     s->taken = ++rifles.taken;
     strlcpy(s->name, info.name, sizeof(s->name));
@@ -214,7 +217,7 @@ static esp_err_t take_rifle(const uint8_t * record, size_t len) {
              "twist %.0f mm", info.name, index, ret == ESP_OK ? "saved" : esp_err_to_name(ret),
              info.muzzle_velocity_ms, info.drag_model, info.bc, info.bullet_mass_g, info.zero_range_m,
              info.sight_height_mm, info.twist_mm);
-    set_in_use(index, &info);
+    set_in_use(index, &info, changed);
     return ret;
 }
 
@@ -247,7 +250,7 @@ esp_err_t ballistics_use_rifle(int index) {
         return ret;
     }
     ESP_LOGI(TAG, "rifle %s in use, kept as %d", info.name, index);
-    set_in_use(index, &info);
+    set_in_use(index, &info, index != ballistics_rifle_in_use());
     return ESP_OK;
 }
 
@@ -260,7 +263,7 @@ esp_err_t ballistics_delete_rifle(int index) {
     slots[index] = slot_default;
     const esp_err_t ret = save_slot(index);
     if (ballistics_rifle_in_use() == index) {
-        set_in_use(-1, NULL);
+        set_in_use(-1, NULL, true);
     }
     return ret;
 }
