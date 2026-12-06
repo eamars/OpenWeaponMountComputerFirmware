@@ -244,3 +244,10 @@ Logs: `logs/rc/rc_adr023_compass_rest1_20261207_105409.log`, `rc_adr023_compass_
 2. Yaw steps around the circle, held a few seconds each: each change in the compass bearing against the turret's encoder. An error that repeats once a turn is iron left uncalibrated (or the turret's own); twice a turn, the field's shape bent by iron.
 3. Whether the turret's motors holding or released move the bearing, if the turret allows it.
 4. A known bearing for the turret's zero, from the owner, would give an absolute check; otherwise the absolute check stays the landmarks on the rifle.
+
+Open: whether the compass can be tested on the turret at all. Calibration takes out only iron that turns with the sensor; on the cradle, the turret's base and its yaw motor's fixed parts stay still while the unit turns, so what they add would stay in the bearing and change with the turret's angle.
+
+**The turret turned beside the unit** (owner's check, 2026-12-07): the unit lying where it was, off the turret, logging the field (`compass 255`); the turret's yaw stepped 5 degrees at a time from 0 to +174.5 degrees, held 40 s, and back to 0 (`manual_step`, about 2 s a step), then held. Log: `logs/rc/rc_adr023_compass_flip1_20261207_111030.log`.
+- **The field did not follow the turret:** over the run it moved steadily one way, 0.9 µT in 250 s, the same on the way out and on the way back (each 10 s mean: 0.2 µT at 10 s, 0.5 at 60, 0.7 at 120 with the turret at +175, 0.9 at 240 with it back at 0). The turret's turning parts change the field where the unit lies by well under that.
+- **So the 185 µT is not from the turret's turning parts.** It could still be from what does not turn (the base, the yaw motor's fixed part) or from the unit itself: turning the turret cannot tell those apart.
+- **The slow drift** (0.9 µT in 4 minutes, uncalibrated, unit still) is about 2.5 degrees against a horizontal field of some 20 µT; the calibration is meant to follow such a drift. Its cause (the sensor warming, most likely) is not known.
