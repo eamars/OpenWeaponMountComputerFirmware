@@ -61,3 +61,59 @@ The turret unit runs this ADR's plain build, its saved settings unchanged (USB i
 - **What:** the ring and its indices live in PSRAM the boot does not clear (`EXT_RAM_NOINIT_ATTR`), with a check word; each line is written through the data cache to PSRAM at once (`esp_cache_msync`), since a hardware reset loses what the cache holds. At boot a whole ring is kept and the restart marked in it: `---- restart (<lastreset>); the lines above are from before it ----`. A ring whose check fails (a power-on, a write cut by the reset) starts empty. Lines a client has already read are gone from the ring, as before.
 - **Flashing on this port fails:** three tries over USB each died partway through the app (the port dropped the link; the PMIC read `vbus=0` throughout). The unit fell back to its other slot. Updated over the air instead (`ota_host.py --force --importance 1`).
 - **On the unit, over Wi-Fi:** after `reboot`, the next connection read the lines up to the radio's stop, then `---- restart (reason=SW) ...`. After `hang`: `---- restart (reason=TASK_WDT wdt="lvgl (CPU 0/1)" dump_task=IDLE0 ...)`, the watchdog's interrupt path working as built, unlike the freeze's reset.
+
+## Step 4: a test plan for the freeze, and the watchdogs checked (2026-12-06)
+
+- **Why:** one freeze in one condition is a thin baseline, and ADR-023's build (the one that froze) adds load and has a known stack overflow. So every condition the freeze could need is tried on both builds, each test under 10 minutes over Wi-Fi, each cycle judged by the unit's uptime (a restart sets it back), `lastreset` and the kept log.
+- **Builds:** B1, this branch (the kept log). B2, ADR-023 with this branch's kept log and the stack watchpoint below (a local test branch, not pushed).
+- **Tests:** T1 timer idles on battery. T2 idles while USB power comes and goes (the PC port does this by itself). T3 the Kestrel Stream foreground on and off, then an idle. T4 `state_change` and `layer_tour` (`--min-largest-dma 70000`). T5 (B2) the resolver: dope card steps, rifle changes, the aim screen. T6 `hang` with USB attached and its console not read, then read: each must record the late task and leave a dump. T7 a touch wake after a long idle (the owner's finger).
+- **The script:** `logs/rc/adr024/repro_sleep.sh` (not tracked). Its first version gave up 15 s too early: after a 240 s idle the unit woke on time and joined Wi-Fi 2 s later, but answered only 100 s after that (by name; the address fallback is now in the script). That run's `lastreset` was the earlier `hang` test's, not a new reset.
+
+**The watchdogs:**
+- Task watchdog: 5 s, panics, watches both idle tasks and the LVGL task. The LVGL task's longest normal work is tens of milliseconds (the resolver's card: 35 ms to work out, 22 ms to draw), so the margin is wide. Kept.
+- Interrupt watchdog: 300 ms, ESP-IDF's default; never fired falsely here. Kept.
+- **A gap:** on a timeout the task watchdog's interrupt prints the late tasks to the console (ROM output to the USB Serial/JTAG) before it calls the handler that records them, and before the panic. A print that waits on a USB host that does not read would leave no record and no dump, and the hardware stage would reset the chip: the freeze's signature (and its unit read `usb=1` after the reset). T6 tests it.
+- **A gap:** FreeRTOS checks a stack's end only at a task switch, after the overflow may have corrupted memory. `CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK` panics at the write itself (the last debug watchpoint; a debugger has one fewer). In B2 first.
+- Not taken: ESP-IDF's watchdog during sleep (experimental, timer wakes only); the processor's PC at a watchdog reset (recorded by the chip, but read only by the bootloader, which over-the-air updates do not replace).
+
+**Results:**
+
+| Test | Build | Result |
+|---|---|---|
+| T1 4 x `idle 60` on battery | B1 | Pass: each back in 68–70 s, no restart; 5 idles, 311 s slept |
+| T3 6 x (Stream on 8 s, off 8 s, `idle 20`) on battery | B1 | Pass: each back in 28–29 s, no restart (the Kestrel was off: the link waited with BLE up) |
+| T4 `state_change`, `layer_tour` (`--min-largest-dma 70000`) | B1 | Pass for the freeze: `state_change` PASS; `layer_tour` FAIL on its memory mark only (51,200 B with Stream's Bluetooth up, back to 81,920 B after), as recorded before ADR-022 |
+| T1 4 x `idle 60` on battery | B2 | Pass: each back in 67–71 s, no restart (the stack watchpoint and light sleep together) |
+| T3 6 x (Stream on 8 s, off 8 s, `idle 20`) on battery | B2 | Pass: each back in 28–30 s, no restart |
+| T5 the resolver in each rotation | B2b (B2 with each task's stack low point in `stats`; local) | **Fail: a panic** 1 s after `rot 1`, on the level tile. The stack watchpoint stopped the level's sensor task as an interrupt frame reached its stack's last 32 bytes. Its backtrace is below |
+| T4 `state_change`, `layer_tour` | B2b | `state_change` PASS; `layer_tour` the memory mark only (49,152 B with Bluetooth up) |
+| T5 the resolver in each rotation, then a restart in rotation 3 | B2c (B2b with the fix below) | **Pass:** all four rotations, no panic; the restart in rotation 3 (the 21:55 crash loop's condition) boots clean. It found the boot race below |
+
+## Step 5: the cause, caught (2026-12-07)
+
+**The overflow, with its backtrace** (the dump read over USB, decoded against B2b's ELF): the level's sensor task (`unified_sensor_poller_task`, 3,072 B) set the tilt label and placed the minus sign with `lv_obj_update_layout()` and `lv_obj_align_to()`. In LVGL either one lays out the whole screen, in the calling task. After a rotation the whole screen is waiting, so that task ran every tile's size-changed handler: ADR-023's dope card worked out 12 targets and logged a line, and the line's USB write overflowed the stack. The 21:55 crash loop (the same task's overflow, on the same build, during rotation tests) fits; so may the freeze, on that build: an overflow the canary check misses corrupts the memory beside the stack. Not proven for the freeze itself.
+
+**The invariant broken:** work belongs to the task that owns it. A task that notices something (a reading, a command, a shot, an event) must not do another module's heavy work on its own stack. An audit of the code for the same class (`logs/rc/adr024/audit_heavy_work.md`, not tracked; read only, estimates not measured) found it in more places. The owner chose to fix F1, F2 and F5 here, measure F3, and leave F4 to its own ADR:
+
+| | Where | Fix |
+|---|---|---|
+| The level | The sign placed from the sensor task | The sign is the digits' child, just outside their left edge (their drawn area widened by one sign, since LVGL clips an overflowing child to it): LVGL places it in its own task. The sensor task sets text only |
+| F1 | The remote control's `tile`, `rot`, `settings`, `ota`, `layer` and `outline` ran their screen work (layouts, the tiles' enable callbacks, views rebuilt) in its own task (4 KB over USB, 5 KB over Wi-Fi) | They run in the LVGL task (`lv_async_call`, as `snap` already did); the command's task waits and replies. While LVGL is stopped (idle) the job is withdrawn and the command answers `@err busy` |
+| F2 | On a shot the level's sensor task started the timer, stepped the target, updated labels and logged; a target step was dropped if the LVGL lock was busy for 1 ms | The sensor task counts shots (atomic); an LVGL timer acts on each one. No shot is lost to a busy lock |
+| F5 | At a sensor reset the BNO085 driver re-sent every report from inside its receive callback | The callback sets `reports_pending`; the driver's task re-sends, as it does the calibration. Pending work is also done when its wait times out, since a callback that ran in another task's SH-2 operation leaves it and a reset sensor sends nothing more |
+| F3 | `app_main` (3,584 B) builds the whole UI | Measured: a line at the end of `app_main` |
+| Found by T5 | After a restart the Wi-Fi remote control sometimes never listened (port refused, not found by `find`); the unit was otherwise well. `rc_net` learnt of the address only from events, and one that came before its handlers were registered was missed, while the Wi-Fi service had not yet set its own connected bit (it sets it after starting mDNS). Proven: switching Wi-Fi off and on over USB brought it back | `rc_net` serves while the Wi-Fi service reports the connection, waiting on that state; the events still end serving at once |
+| Kept | `CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK` in `sdkconfig.defaults.esp32s3` | Proven alongside light sleep (T1, T3 on B2) |
+
+**Stacks** (bytes never used, `stats` on B2c after T5): the two `sensor_poller` tasks (the level's 3,072 B and the BNO085 driver's 4,096 B share the name) 968 and 1,824; `STABILITY` 912 of 3,072; `rc_serial` 1,148 of 4,096 after a few USB commands, before F1; `IDLE0/1` 652–772 of 1,536. `app_main` on B1: 1,036 of 3,584 at the end of the start-up.
+
+**The fixes on the unit** (B1m: this branch with the fixes, and the trace facility switched on in the local `sdkconfig` only, for `stats`; `logs/rc/adr024/t8_fixes.sh`, not tracked):
+
+| Test | Result |
+|---|---|
+| In each rotation, over Wi-Fi and over USB: `rot`, `tile` to the dope tile and back, `layer fg 1`, `2`, `0`, `settings open Wi-Fi`, `settings home` | Pass: no restart. Stacks after it, bytes never used: `rc_serial` 1,432 of 4,096 (1,148 before F1 after a few commands only), `rc_net` 1,988 of 5,120, the LVGL task 8,668 of 16,384 (it now does that work) |
+| `bnoreset` (F5) | Pass: the reports came back (`grav`'s count rose by 415 in about 7 s) |
+| Three restarts | Pass: the Wi-Fi remote control answered after each |
+| `app_main` (F3) | 1,036 of 3,584 bytes never used at the end of the start-up, without the resolver |
+| The level's sign | Shown whole in every rotation (snaps); `-101` fills the 80 px box in landscape, as the placement before did |
+

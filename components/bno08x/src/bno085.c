@@ -136,16 +136,31 @@ void IRAM_ATTR bno085_interrupt_handler(void *arg) {
     }
 }
 
+static esp_err_t sh2_enable_report(bno085_ctx_t *ctx, sh2_SensorId_t sensor_id, sh2_SensorConfig_t *config);
+
 void sensor_poller_task(void *self) {
     bno085_ctx_t *ctx = (bno085_ctx_t *) self;
 
     ESP_ERROR_CHECK(create_sensor_event_group(ctx));
 
     while (1) {
-        // Wait until the interrupt happens
-        if (_bno085_wait_for_interrupt(ctx) == ESP_OK) {
+        // Wait until the interrupt happens. Work a reset left pending is done even without one: a callback that ran
+        // in another task's SH-2 operation leaves it, and a sensor with its reports off sends nothing more
+        const bool interrupt = _bno085_wait_for_interrupt(ctx) == ESP_OK;
+        if (interrupt || ctx->reports_pending || ctx->cal_config_pending) {
             sh2_lock(ctx);
-            sh2_service();
+            if (interrupt) {
+                sh2_service();
+            }
+            if (ctx->reports_pending) {
+                ctx->reports_pending = false;
+                for (uint8_t i = 0; i < BNO085_REPORT_TABLE_LEN; i += 1) {
+                    if (ctx->enabled_sensor_report_list[i].config.reportInterval_us != 0) {
+                        ESP_LOGI(TAG, "Re-enabling report for sensor ID %d with interval %" PRIu32 " us", i, ctx->enabled_sensor_report_list[i].config.reportInterval_us);
+                        sh2_enable_report(ctx, i, &ctx->enabled_sensor_report_list[i].config);
+                    }
+                }
+            }
             if (ctx->cal_config_pending) {
                 ctx->cal_config_pending = false;
                 int status = sh2_setCalConfig(ctx->cal_config);
@@ -184,16 +199,9 @@ static void sh2_event_callback(void *cookie, sh2_AsyncEvent_t *pEvent) {
         case SH2_RESET: {
             ESP_LOGW(TAG, "BNO085 Reset Unexpectedly");
             ctx->reset_count++;
-            ctx->cal_config_pending = ctx->cal_config_set;  // sent by the poller task, not from this callback
-        
-            // Go over saved configurations
-            for (uint8_t i = 0; i < BNO085_REPORT_TABLE_LEN; i += 1) {
-                // Re-enable reports
-                if (ctx->enabled_sensor_report_list[i].config.reportInterval_us != 0) {
-                    ESP_LOGI(TAG, "Re-enabling report for sensor ID %d with interval %" PRIu32 " us", i, ctx->enabled_sensor_report_list[i].config.reportInterval_us);
-                    sh2_enable_report(ctx, i, &ctx->enabled_sensor_report_list[i].config);
-                }
-            }
+            // Both sent by the poller task, not from this callback
+            ctx->reports_pending = true;
+            ctx->cal_config_pending = ctx->cal_config_set;
             break;
         }
         case SH2_SHTP_EVENT: {

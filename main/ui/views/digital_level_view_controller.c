@@ -7,6 +7,7 @@
 #include "esp_timer.h"
 
 #include <inttypes.h>
+#include <stdatomic.h>
 
 #include "digital_level_view_controller.h"
 #include "sensor_frame.h"
@@ -33,6 +34,11 @@
 
 
 static TaskHandle_t sensor_poller_task_handle;
+
+// Shots this task has seen and the LVGL task has not yet acted on. The shot's work (the timer's start, the next
+// target, their labels) runs in the LVGL task, and a busy LVGL lock delays a shot instead of dropping it (ADR-024)
+static atomic_uint shots_pending;
+#define SHOT_TIMER_PERIOD_MS    10
 static EventGroupHandle_t sensor_task_control;
 
 float sensor_pitch_thread_unsafe, sensor_roll_thread_unsafe;
@@ -183,20 +189,8 @@ void unified_sensor_poller_task(void *p) {
                     sensor_config.trigger_edge == TRIGGER_RISING_EDGE
                 ) {
 
-                    // Shot has fired, start the timer if not started already
-                    if (countdown_timer_start_on_first_shot() &&                              // the Timer page's setting
-                        get_countdown_timer_widget_enabled() &&                               // widget is enabled
-                        (get_countdown_timer_state(&countdown_timer) == COUNTDOWN_TIMER_PAUSE)  // timer is ready
-                    ) {
-                        countdown_timer_continue(&countdown_timer);
-                        ESP_LOGI(TAG, "Countdown timer started due to recoil");
-                    }
-
-                    // The Dope page's setting: the level shows the next target (ADR-007). It stops at the last one
-                    if (dope_settings.next_target_on_recoil && lvgl_port_lock(LVGL_UNLOCK_WAIT_TIME_MS)) {
-                        dope_step_target(1, false);
-                        lvgl_port_unlock();
-                    }
+                    atomic_fetch_add(&shots_pending, 1);   // acted on by shot_timer_cb
+                    lvgl_port_task_wake(LVGL_PORT_EVENT_USER, NULL);
                 }
             }
 
@@ -225,7 +219,34 @@ void enable_digital_level_view_controller(bool enable) {
 }
 
 
+// LVGL task: each shot the sensor task saw
+static void shot_timer_cb(lv_timer_t * timer) {
+    (void) timer;
+    for (unsigned int shots = atomic_exchange(&shots_pending, 0); shots > 0; shots--) {
+        // Shot has fired, start the timer if not started already
+        if (countdown_timer_start_on_first_shot() &&                              // the Timer page's setting
+            get_countdown_timer_widget_enabled() &&                               // widget is enabled
+            (get_countdown_timer_state(&countdown_timer) == COUNTDOWN_TIMER_PAUSE)  // timer is ready
+        ) {
+            countdown_timer_continue(&countdown_timer);
+            ESP_LOGI(TAG, "Countdown timer started due to recoil");
+        }
+
+        // The Dope page's setting: the level shows the next target (ADR-007). It stops at the last one
+        if (dope_settings.next_target_on_recoil) {
+            dope_step_target(1, false);
+        }
+    }
+}
+
+
+// LVGL lock held (the level view's create)
 esp_err_t digital_level_view_controller_init() {
+    if (lv_timer_create(shot_timer_cb, SHOT_TIMER_PERIOD_MS, NULL) == NULL) {
+        ESP_LOGE(TAG, "Failed to create the shot timer");
+        return ESP_ERR_NO_MEM;
+    }
+
     sensor_task_control = xEventGroupCreate();
     if (sensor_task_control == NULL) {
         ESP_LOGE(TAG, "Failed to create sensor_task_control");

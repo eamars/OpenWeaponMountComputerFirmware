@@ -475,16 +475,19 @@ static void serve(void) {
 static void rc_net_task(void *p) {
     wake_open();
     while (1) {
-        // Off, or no address: wait for the switch or the network's next event
-        if (!rc_net_enabled || !net_has_address) {
+        // Off: wait for the switch
+        if (!rc_net_enabled) {
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
             continue;
         }
-        // An address: wait for the Wi-Fi service to have started mDNS on it
+        // On: wait for the Wi-Fi service to report the connection (an address, and mDNS started on it). Its state
+        // decides, not this module's events: an address got before rc_net_init() registered them was missed, and
+        // the remote control never listened (ADR-024). The events end serving when the connection goes
         if (wifi_wait_for_sta_connected(RC_NET_ADDRESS_WAIT_MS) != ESP_OK) {
             continue;
         }
-        if (rc_net_enabled && net_has_address) {
+        net_has_address = true;
+        if (rc_net_enabled) {
             serve();
         }
     }
@@ -514,7 +517,6 @@ esp_err_t rc_net_init(void) {
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, net_event_handler, NULL));
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_LOST_IP, net_event_handler, NULL));
 
-    net_has_address = wifi_is_sta_connected();  // an address got before the handlers were registered
 
     console_vprintf = esp_log_set_vprintf(rc_net_log_vprintf);
     return ESP_OK;
