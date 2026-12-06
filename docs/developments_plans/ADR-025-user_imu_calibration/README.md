@@ -16,6 +16,8 @@ The BNO085 calibrated by the user, on the bare unit, the way a VR headset or a r
 - The motion sensor's own calibration, as the BNO085's maker recommends, is done by the user.
 - On the bare unit, not on the rifle; like a VR headset or a laser rangefinding binocular. The owner's understanding: their procedures are much the same as the BNO085's.
 - The compass is judged against the real world (bearings worked out from a map), never against the Kestrel.
+- **No calibration on the rifle** (later the same day): turning a rifle about each axis is too inconvenient a step, and would help little against turning the bare unit by hand.
+- **Interference the firmware causes is avoided, not compensated:** the firmware knows when it happens (the beeper), so no bearing is read and no calibration runs while it does. No correction of the field in the firmware.
 
 ## What we know
 
@@ -89,26 +91,28 @@ On the bare unit, off the rifle. Offered where it matters, not at start-up: wher
 
 ### If the rifle moves the bearing too far
 
-Only if step 1 measures more than 20 degrees on the rifle after a bare-unit calibration. In order of cost: a second, mounted pass of the same routine (the rifle turned about each axis); or a correction by direction, as a ship's compass has a deviation card (the rifle pointed at a few known bearings). Neither is built unless needed.
+Only if step 1 measures more than 20 degrees on the rifle after a bare-unit calibration. No mounted calibration (owner). What is left then is a decision for the owner with the measurement in hand: a correction by direction, as a ship's compass has a deviation card (the rifle pointed at a few known bearings), or the direction of fire typed by hand.
 
 ### Not in this ADR
 
 - The direction of fire on the stage card (ADR-023 step 7b), its own ADR after this one.
 - The mount's own misalignment (the screen's normal against the bore): a few degrees of yaw is well inside the 20 degrees; a few degrees of pitch changes a hold at 5 degrees uphill by about 0.04 mil at 1000 m.
 - The sensor's turntable self-calibration (SH-2 6.4.10): made for a device turned on a turntable.
+- Correcting the field in the firmware, for the beeper or anything else, or a heading of our own beside the sensor's (owner: the interference is avoided instead).
+- Calibration with the unit on the rifle (owner).
 
 ## The steps, each proven on a unit before the next
 
 0. **The owner's checks carried from ADR-023:** step 4 on a unit (each swing from A against a known turn, and right is right); which way is up for the shot's angle. A check that fails is a bug, fixed as such. (Or ADR-023 is reopened for them, as the owner prefers.)
 1. **Measure, before building any screen** (remote control only: `compass`, plus commands to save the calibration data and read the periodic-save setting):
    - **The bare unit, by hand, outdoors:** turned as the routine would. Whether the status reaches 2 or 3, how long it takes, whether the field comes down to the Earth's at the site (the model value for the place) and holds steady all the way round, and the bearing to a few landmarks worked out from a map.
-   - **The beeper:** the field with the beeper silent and sounding, still; if it moves the field by more than about a degree's worth, the routine beeps only between moves, and a bearing is not read while it sounds.
+   - **The beeper:** the field with the beeper silent and sounding, still (measured: about 0.85 µT, see progress), so the routine beeps only between moves and a bearing is not read while it sounds. Still to measure: how far the sensor's own heading moves during a beep, with the unit on an edge so it has one.
    - **Switched off and on:** whether the calibration comes back, with and without Save DCD.
    - **The gyroscope left as it was:** switching the magnetometer's calibration on and off (as `compass` does) must not leave the still heading drifting, as switching the gyroscope's once did (ADR-019: 8 to 43 mil a minute against 0.02 before).
    - **The level's zero:** the same placement before and after the routine and a save, within 0.02 degrees; and the same with an accelerometer faces step, to decide whether the user may do that too.
    - **On the owner's rifle:** the bare unit's calibration as it is, mounted, the same landmarks. This decides whether the rifle needs anything more.
 2. **The routine** (its screens drawn as a board first, for the owner): the page, the moves, the beeps, the save and the record; the state where a bearing is shown; asking to be redone.
-3. **If step 1 says so:** the accelerometer's faces step (the factory's routine, or the user's), and the rifle's extra pass.
+3. **If step 1 says so:** the accelerometer's faces step (the factory's routine, or the user's).
 
 ## How the unit shows it works
 
