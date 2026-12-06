@@ -117,3 +117,14 @@ The turret unit runs this ADR's plain build, its saved settings unchanged (USB i
 | `app_main` (F3) | 1,036 of 3,584 bytes never used at the end of the start-up, without the resolver |
 | The level's sign | Shown whole in every rotation (snaps); `-101` fills the 80 px box in landscape, as the placement before did |
 
+**With the resolver** (B2d: ADR-023 with these fixes and the trace facility; a local test branch):
+
+| Test | Result |
+|---|---|
+| T5 the resolver in each rotation, then a restart in rotation 3 | Pass: no panic; the Wi-Fi remote control answered after the restart. Stacks before the restart, bytes never used: the two `sensor_poller` 1,112 and 1,744, `STABILITY` 952, `LPMON` 1,724 of 4,096, `rc_net` 2,652, `rc_serial` 3,168, the LVGL task 9,192; ESP-IDF's `ipc0/1` 392–544 of 1,280 and `IDLE0/1` 764–772 of 1,536 |
+| F3 `app_main` | 924 of 3,584 bytes never used at the end of the start-up. The start-up takes the same path every boot and its stack is freed after it, so the measured margin stands; the UI stays built there |
+
+**T6, the watchdog's record with USB attached:** `hang` over Wi-Fi with COM11 attached and not read, then with it read: both times the task watchdog printed the late tasks, `lastreset` read `wdt="lvgl (CPU 0/1)"` and a dump was written. The stalled print does not happen on this host, so the freeze's reset without a record stays unexplained by it; the overflow, now stopped by the watchpoint with a dump, is the likelier cause.
+
+**The core dump writer's margin:** writing that dump it used 1,440 of its own 1,792-byte stack (436 left). The dump is the evidence, so `CONFIG_ESP_COREDUMP_STACK_SIZE` is 2,304 (948 left, measured the same way; 512 B of internal RAM). `state_change --min-largest-dma 70000` on the final build: PASS, largest DMA block 81,920 B.
+
