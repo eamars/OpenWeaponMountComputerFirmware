@@ -53,7 +53,7 @@
 #define NVS_NAMESPACE "RC"
 
 // Every LVGL call from a command waits at most this long for the lock, then replies `@err busy`
-#define RC_LVGL_LOCK_TIMEOUT_MS 1000
+#define RC_LVGL_LOCK_TIMEOUT_MS 2000
 
 // Gestures: a gesture not consumed by LVGL within its duration plus this margin is dropped
 #define RC_GESTURE_MARGIN_MS 1000
@@ -71,7 +71,7 @@
 #define RC_MAX_ARGS 6   // "settings open How to pair"
 
 #define RC_BT_DEPTH 24
-#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim rifle"
+#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim rifle stage"
 
 
 typedef struct {
@@ -671,6 +671,46 @@ static bool rc_cmd_rifle(int argc, char **argv, char *reply, size_t reply_size) 
                     (double) s.kestrel.wind1_mil, (double) s.kestrel.wind2_mil, (double) s.unit.elevation_mil,
                     (double) s.unit.wind1_mil, (double) s.unit.wind2_mil, esp_err_to_name(s.check_result),
                     (unsigned long) s.check_ms);
+}
+
+
+// stage (ADR-023): the stage's wind and, for each target on the card, its index, range, angle from A (- not aimed),
+// where the wind comes from on its line (degrees from 12:00) and its holds in mil as the Kestrel signs them (! when
+// not worked out); ms is the time to work out the whole card
+static bool rc_cmd_stage(int argc, char **argv, char *reply, size_t reply_size) {
+    if (argc != 1) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+    if (!resolver_present()) {
+        return rc_reply(reply, reply_size, false, "@err stage no resolver in this build");
+    }
+    HEAPS_CAPS_ATTR static ballistics_stage_t stage;
+    HEAPS_CAPS_ATTR static ballistics_answer_t answers[BALLISTICS_STAGE_MAX];
+    ballistics_get_stage(&stage);
+    const int64_t start = esp_timer_get_time();
+    ballistics_solve_stage(BALLISTICS_STAGE_MAX, answers);
+    const long took_ms = (long) ((esp_timer_get_time() - start) / 1000);
+
+    int used = snprintf(reply, reply_size, "@ok stage wind=%u.%u/%u.%u from=%u ms=%ld", stage.wind_x10 / 10,
+                        stage.wind_x10 % 10, stage.gust_x10 / 10, stage.gust_x10 % 10, stage.wind_clock * 15U, took_ms);
+    for (int i = 0; i < BALLISTICS_STAGE_MAX && used > 0 && (size_t) used < reply_size; i++) {
+        const ballistics_target_t * t = &stage.target[i];
+        if (t->range_m == 0) {
+            continue;
+        }
+        char angle[12];
+        if (t->angle_x10 == BALLISTICS_NOT_AIMED) {
+            snprintf(angle, sizeof(angle), "-");
+        }
+        else {
+            snprintf(angle, sizeof(angle), "%.1f", t->angle_x10 / 10.0);
+        }
+        const ballistics_answer_t * a = &answers[i];
+        used += snprintf(reply + used, reply_size - (size_t) used, " %d=%u,%s,%u,%.2f/%.2f/%.2f%s", i, t->range_m,
+                         angle, a->wind_clock_deg, (double) a->holds.elevation_mil, (double) a->holds.wind1_mil,
+                         (double) a->holds.wind2_mil, a->result == ESP_OK ? "" : "!");
+    }
+    return true;
 }
 
 
@@ -1451,7 +1491,7 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     const char *cmd = argv[0];
     bool is_observer = strcmp(cmd, "idle") == 0 || strcmp(cmd, "state") == 0 || strcmp(cmd, "top") == 0 ||
                        strcmp(cmd, "stats") == 0 || strcmp(cmd, "sleep") == 0 || strcmp(cmd, "help") == 0 ||
-                       strcmp(cmd, "lastreset") == 0 || strcmp(cmd, "rifle") == 0 ||
+                       strcmp(cmd, "lastreset") == 0 || strcmp(cmd, "rifle") == 0 || strcmp(cmd, "stage") == 0 ||
                        strcmp(cmd, "bt") == 0 || strcmp(cmd, "pmic") == 0 || strcmp(cmd, "snap") == 0;
     bool is_known = is_observer ||
                     strcmp(cmd, "tap") == 0 || strcmp(cmd, "swipe") == 0 || strcmp(cmd, "tile") == 0 ||
@@ -1588,6 +1628,9 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     }
     if (strcmp(cmd, "rifle") == 0) {
         return rc_cmd_rifle(argc, argv, reply, reply_size);
+    }
+    if (strcmp(cmd, "stage") == 0) {
+        return rc_cmd_stage(argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "top") == 0) {
         return rc_cmd_top(argc, argv, reply, reply_size);

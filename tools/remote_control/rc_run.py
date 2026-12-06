@@ -98,6 +98,7 @@ REPLY_PREFIXES = {
     "layer": "@ok layer",
     "aim": "@ok aim",
     "rifle": "@ok rifle",
+    "stage": "@ok stage",
 }
 FAILURE_MARKERS = (
     RESET_MARKER,

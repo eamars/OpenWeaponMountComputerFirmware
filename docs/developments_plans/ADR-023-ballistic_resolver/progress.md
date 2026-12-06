@@ -93,3 +93,24 @@ The owner chose a quick swing from A for each target. The same unit and rig, str
 
 - **Every swing within 1.5 degrees of the turret's,** a tenth of the 15-degree clock step, while the heading ran away by 17 degrees over the same four minutes. The turret swings slowly (up to 17 s for 30 degrees); a rifle swings in a second or two, so the runaway's share would be smaller still.
 - **So aiming as a swing from A holds,** and step 4 is built that way.
+
+## Step 3a: the stage card (2026-12-06)
+
+- **The stage, stored** (`services/ballistics`, namespace `STAGE`, 128 bytes): the stage's one wind (speed, gust, its clock at A) and 15 targets, each its range (0: not on the card), its angle from A (not aimed until step 4) and its inclination. It replaces step 1c's single target (namespace `TARGET`, left unused on the owner's unit). `ballistics_change_count()` counts changes to the stage, the weather and the rifle; the card works its holds out again when it moves. Each target's wind is the stage's clock at A less its angle from A; a target not aimed takes A's line, and its inclination is 0 until it is aimed.
+- **The stage card** (`ui/views/resolver_view.c`, tile (1,1)): the stage wind's row, one row per target with a range (letter, range, angle from A; elevation; wind and gust holds as the dope card writes them; the current target outlined in white), Add target. Two rows to a screen in landscape, three in portrait, locked to the grid. The stage uses the dope card's size and names.
+- **A target's page:** Back with the letter, the holds, Range (10 m a press, 50 m a repeat, Off below 25 m, which takes the target off the card), Aimed (what it is: "ref." for A, "not aimed"; a button in step 4), Next (the following target; none after the card's last). A target with no range opens with its range editor, starting from the target before it.
+- **The stage wind's page:** Wind, Gust (None at 0) and From at A (steps of 0:30), Done.
+- **Remote control:** `stage` gives the stage's wind and, for each target on the card, its range, angle, wind direction and holds, with the time to work the card out.
+
+On the turret unit, by touch, in both rotations:
+
+- Add target opened target 1 with its range editor at 300 m; 320 m and Done gave 1.3 U on the page. Next went to target 2 at 320 m; targets 3 to 12 were entered with Next alone. The card is full at 12 (the unit's card size): Add target is gone and the last page has no Next.
+- The stage wind set to 4.0 gusting 6.0 from 3:00 by touch: target 1 (320 m) R0.5/0.7, target 12 (920 m) R1.7/2.6.
+- Target 12 set to Off by holding minus: it left the card, and Add target 12 came back.
+- The stage survived a restart (`stage` after the update).
+- **The whole card of 12 targets (320 to 920 m) is worked out in 23 ms** and drawn in 10 to 15 ms.
+- Storage: browsing the card wrote nothing; the one write seen came from Add target, whose range editor was closed by leaving the tile (the editor keeps an edit then, as Done does).
+- **Internal RAM** a minute after boot on the level: 158,575 bytes free with the resolver, against 158,727 without it (the same build) and 158,587 for step 1c. The card's row tables and the stage copies are in PSRAM; before they were moved it read 157,271.
+- **The largest internal DMA block** reads 77,824 with the resolver against 81,920 without it (and 81,920 in step 1c), in every boot measured. The cause was not found: it is not the two locks the service takes from the heap (the same with them static). It passes the 70,000 the scenarios check.
+- **A rotation takes longer with the card:** the screen lock is held about 1.06 to 1.36 s after `rot`, against 0.65 to 0.8 s with no card (the same build with the card not created). Bisected: re-styling the card's rows costs about 0.1 s; hiding the card during the rotation changes nothing; a whole layout of the rows alone is 7 ms. The rest is LVGL laying out the card's objects (about 200, in PSRAM) when the screen turns. Rotation changes only from Settings, so this is a pause of about a second at that moment. The remote control waited 1 s for the lock and answered "busy" during it (`scenario state_change` failed on `save system` after `rot`); it now waits 2 s. Also changed: the rows' height is worked out from the screen in the rotation handler, as the embedded-ui-design skill asks, not inside the list's size-change event (it made no measurable difference).
+- Not yet run on this build: `scenario state_change` with the 2 s wait, `layer_tour`, `ui_snaps`. A run of `state_change` over USB put the unit (on its battery, though on a cable) into an idle it could not be woken from over USB.

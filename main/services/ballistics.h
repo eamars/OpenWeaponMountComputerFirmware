@@ -8,9 +8,9 @@
 #include "kestrel_link.h"
 #include "resolver.h"
 
-// The ballistic resolver's state on the unit (ADR-023): the rifle in use, kept in NVS and given to the resolver, and
-// the last comparison of the unit's holds with the Kestrel's. No task and no LVGL; started at boot only in a build
-// with the resolver.
+// The ballistic resolver's state on the unit (ADR-023): the rifle in use, kept in NVS and given to the resolver, the
+// weather, the stage, and the last comparison of the unit's holds with the Kestrel's. No task and no LVGL; started at
+// boot only in a build with the resolver.
 
 // The weather, one set for the unit, entered by hand. Its layout is the stored format
 typedef struct {
@@ -20,15 +20,34 @@ typedef struct {
     int16_t latitude_x10;           // tenths of a degree, > 0 north
 } ballistics_weather_t;
 
-// The one target of step 1c: its range and the wind. Its layout is the stored format
-#define BALLISTICS_RANGE_MIN_M 25   // below it the range reads Off: no target
+// The stage (ADR-023 step 3): one wind for the stage, given at target A, and up to 15 targets, as many as the dope card
+// uses. Its layout is the stored format
+#define BALLISTICS_RANGE_MIN_M 25   // below it the range reads Off: the target is not on the card
 #define BALLISTICS_RANGE_MAX_M 1500
+#define BALLISTICS_STAGE_MAX 15     // the dope card's largest size
+#define BALLISTICS_NOT_AIMED INT16_MIN
 typedef struct {
-    uint16_t range_m;
-    uint16_t wind_x10;              // m/s, tenths
-    uint16_t wind_clock;            // where the wind comes from, in half hours from 12:00: 0 head, 6 = 3:00 (right)
+    uint16_t range_m;               // 0: not on the card
+    int16_t angle_x10;              // degrees from A, > 0 right; BALLISTICS_NOT_AIMED: on A's line
+    int16_t inclination_x10;        // degrees, > 0 up, kept with the angle; 0 until aimed
     uint16_t reserved;
 } ballistics_target_t;
+
+typedef struct {
+    uint16_t wind_x10;              // m/s, tenths
+    uint16_t gust_x10;              // m/s, tenths; 0: no second hold
+    uint16_t wind_clock;            // where the wind comes from at A, in half hours from 12:00: 0 head, 6 = 3:00 (right)
+    uint16_t reserved;
+    ballistics_target_t target[BALLISTICS_STAGE_MAX];
+} ballistics_stage_t;
+
+// One target's answer
+typedef struct {
+    esp_err_t result;               // ESP_OK; ESP_ERR_INVALID_STATE with no rifle or no range; ESP_ERR_INVALID_ARG
+                                    // when out of reach
+    resolver_holds_t holds;         // signed as the Kestrel's: elevation < 0 up, wind < 0 right
+    uint16_t wind_clock_deg;        // where the wind comes from on this target's line, degrees from 12:00
+} ballistics_answer_t;
 
 typedef struct {
     bool have_rifle;
@@ -52,14 +71,23 @@ ballistics_weather_t ballistics_get_weather(void);
 /** @brief Use and store the weather; stored only when it changed */
 esp_err_t ballistics_set_weather(const ballistics_weather_t * weather);
 
-ballistics_target_t ballistics_get_target(void);
-/** @brief Use and store the target; stored only when it changed */
-esp_err_t ballistics_set_target(const ballistics_target_t * target);
+/** @brief A copy of the stage */
+void ballistics_get_stage(ballistics_stage_t * stage);
+/** @brief The stage's wind; used and stored at once, only when it changed */
+esp_err_t ballistics_set_stage_wind(uint16_t wind_x10, uint16_t gust_x10, uint16_t wind_clock);
+/** @brief A target's range (below BALLISTICS_RANGE_MIN_M: off the card); used and stored at once, only when changed */
+esp_err_t ballistics_set_target_range(int index, uint16_t range_m);
 
 /**
- * @brief The holds for the target with the rifle in use and the weather, at this inclination (> 0 uphill). No gust.
- * @return ESP_OK; ESP_ERR_INVALID_STATE with no rifle or no range; ESP_ERR_INVALID_ARG when out of reach
+ * @brief Counts changes to anything the holds depend on: the stage, the weather, the rifle. A reader works the holds
+ * out again when it moved
  */
-esp_err_t ballistics_solve_target(float inclination_deg, resolver_holds_t * holds);
+uint32_t ballistics_change_count(void);
+
+/**
+ * @brief The holds for the first `count` targets of the stage, with the rifle in use and the weather. Any task; runs
+ * the resolver once a target on the range (about 1 ms at 300 m, 9 ms at 1500 m)
+ */
+void ballistics_solve_stage(int count, ballistics_answer_t * answers);
 
 #endif  // BALLISTICS_H_
