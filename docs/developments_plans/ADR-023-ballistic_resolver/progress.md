@@ -177,7 +177,7 @@ Not built: what the app needs from a Kestrel before it sends a rifle is known on
 
 ## On the unit, with the Kestrel (2026-12-07)
 
-The turret unit over Wi-Fi, on battery, updated over the air: `v1.4.1-60-g0de6cdf+resolver` (ADR-024's fixes), then this ADR's fixes below (`d71f33b`, `538506b`). The Kestrel is the emulated 5700 Elite, firmware 2.29, linked to the unit over real Bluetooth through its radio bridge, HUD Connect with `HUD-8626470`.
+The turret unit over Wi-Fi, on battery, updated over the air: `v1.4.1-60-g0de6cdf+resolver` (ADR-024's fixes), then this ADR's fixes below, last `v1.4.1-65-g246c520+resolver`. The Kestrel is the emulated 5700 Elite, firmware 2.29, linked to the unit over real Bluetooth through its radio bridge, HUD Connect with `HUD-8626470`.
 
 **Scenarios** on `0de6cdf`: `state_change` PASS (largest internal DMA block 81,920). `layer_tour` FAIL only on its DMA mark (49,152 against 70,000), the Bluetooth stack's, as on main.
 
@@ -219,3 +219,9 @@ The turret unit over Wi-Fi, on battery, updated over the air: `v1.4.1-60-g0de6cd
 - **A swipe that started on Clear cleared the stage.** The confirm screen's red button kept its press when the finger slid off it, so a drag released anywhere counted as a tap (found when the remote control's swipe, which starts at the screen's centre, cleared the test stage). It no longer keeps the press: after the fix the same swipe left the 15 targets and the confirm screen as they were.
 - **Portrait: from 10 mil up the elevation overlapped the wind** on the stage card ("20.1" over "R2.9/4.6"; the row has 232 px and the three took 243). The gust now sits under the wind; the worst case (an elevation like 25.3 and a wind like L10.2) takes 230 px.
 - **Portrait: long captions ran past their row** ("Read the Kestrel's rif…" on set-up, "…rom the Kes…" on the stage wind's page). Captions now wrap to the row's width.
+- **"Kestrel, not read" after a restart** although the weather came from a Kestrel read: the unit has no clock, so the read's age is lost at a restart. With the age unknown, set-up now says "Kestrel" alone and the Weather page's Read now "not read since the unit started", true either way. (Keeping whether a read happened across a restart would change the stored weather's layout; not done.)
+- **Portrait: the Weather page's title ran off the screen:** Back took half the header and left the title about 120 px; "Weather" needs 142. Back is now square with the title beside it, as on the settings pages; the Rifles page shares the layout.
+
+**On the last build** (`246c520`): ADR-024's T5 (the stage card, taps and every kept rifle in use in each rotation, an `idle 15` in each, then a restart in rotation 3) with no other restart; `scenario state_change` PASS, largest internal DMA block 77,824. The snaps of the card, set-up and the Weather page in both rotations show the fixes.
+
+**Left for the owner:** step 4 on the turret (each swing from A against the turret's, and right is right); step 6b with the phone; which way is up for the inclination; switching off the Wi-Fi remote control when done. The stage left on the unit is this test's (15 targets, 440 to 1440 m; the card size is back at 12, so the card shows the first 12). The earlier test stage (320 to 920 m) was cleared by the swipe found above.
