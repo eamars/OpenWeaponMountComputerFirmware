@@ -170,20 +170,21 @@ static void format_latitude(char * buf, size_t size, int32_t x10) {
 }
 
 
-// How old the Kestrel's values are: "2 min"; "not read" before any since the start
+// How old the Kestrel's values are, to follow "Kestrel": ", 2 min"; nothing when not read since the unit started
+// (the unit has no clock, so a read before a restart has no age)
 static void format_age(char * buf, size_t size) {
     const int32_t age_s = ballistics_kestrel_weather_age_s();
     if (age_s < 0) {
-        snprintf(buf, size, "not read");
+        buf[0] = '\0';
     }
     else if (age_s < 60) {
-        snprintf(buf, size, "now");
+        snprintf(buf, size, ", now");
     }
     else if (age_s < 3600) {
-        snprintf(buf, size, "%ld min", (long) (age_s / 60));
+        snprintf(buf, size, ", %ld min", (long) (age_s / 60));
     }
     else {
-        snprintf(buf, size, "%ld h", (long) (age_s / 3600));
+        snprintf(buf, size, ", %ld h", (long) (age_s / 3600));
     }
 }
 
@@ -272,7 +273,7 @@ static void show_setup(void) {
     format_age(age, sizeof(age));
     const long pressure = lroundf(ballistics_station_pressure_hpa(&w));
     if (w.source == BALLISTICS_WEATHER_KESTREL) {
-        lv_label_set_text_fmt(values[ROW_WEATHER], "%ld °C • %ld hPa • Kestrel, %s", lroundf(w.temperature_x10 / 10.0f),
+        lv_label_set_text_fmt(values[ROW_WEATHER], "%ld °C • %ld hPa • Kestrel%s", lroundf(w.temperature_x10 / 10.0f),
                               pressure, age);
     }
     else {
@@ -285,7 +286,7 @@ static void show_setup(void) {
 // A row of the Weather page as the source allows: a value to change (white), or the Kestrel's, greyed with its age
 static void show_weather_value(weather_row_t row, const char * text, bool from_kestrel, const char * age) {
     if (from_kestrel) {
-        lv_label_set_text_fmt(weather_values[row], "%s • Kestrel, %s", text, age);
+        lv_label_set_text_fmt(weather_values[row], "%s • Kestrel%s", text, age);
     }
     else {
         lv_label_set_text(weather_values[row], text);
@@ -312,10 +313,10 @@ static void show_weather(void) {
         lv_label_set_text(weather_values[W_READ_NOW], k.message);
     }
     else if (ballistics_kestrel_weather_age_s() < 0) {
-        lv_label_set_text(weather_values[W_READ_NOW], "not read yet");
+        lv_label_set_text(weather_values[W_READ_NOW], "not read since the unit started");
     }
     else {
-        lv_label_set_text_fmt(weather_values[W_READ_NOW], "read %s%s", age, strcmp(age, "now") == 0 ? "" : " ago");
+        lv_label_set_text_fmt(weather_values[W_READ_NOW], "read %s%s", &age[2], strcmp(age, ", now") == 0 ? "" : " ago");
     }
 
     format_temperature(text, sizeof(text), w.temperature_x10);
