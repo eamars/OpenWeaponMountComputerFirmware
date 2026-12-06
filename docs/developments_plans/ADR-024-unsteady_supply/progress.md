@@ -135,3 +135,13 @@ The turret unit runs this ADR's plain build, its saved settings unchanged (USB i
 | USB in the PC port | Woke lit and live, no restart. But the port's power came and went: the unit light-slept only 60 s of its 342 s idle, and the motion detector woke it while it was not asleep. Not the freeze's path |
 | USB unplugged (on battery) | **Pass:** 308 s idle, light sleep throughout (249 s asleep), woken by the owner's touch: lit and live (the owner; a snap after it shows the level), no restart |
 
+## Closed again (2026-12-07)
+
+The owner closed this ADR after T7. What it leaves:
+- The log over Wi-Fi kept across a restart, with the restart marked in it.
+- `CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK` and `CONFIG_ESP_COREDUMP_STACK_SIZE` 2,304 in `sdkconfig.defaults.esp32s3`.
+- Work on the task that owns it: the level's sign, the remote control's screen commands (which now answer `@err busy` while the unit is idle and LVGL stopped), the shots, the BNO085's reconfiguration after a reset; `rc_net` following the Wi-Fi service's state; `app_main`'s stack line at boot.
+- AGENTS.md: the rule for new code, and the freeze's state.
+- Not proven: that the overflow was the freeze of 22:42. If a unit freezes again, the watchpoint stops an overflow with a dump, and the kept log shows the lines before it.
+- Next: audit F4 in its own ADR. ADR-023 resumes with these fixes.
+

@@ -1,6 +1,6 @@
 # ADR-024: the unit never freezes on an unsteady supply
 
-Status: **Open** again, 2026-12-06 22:50: the freeze came back on ADR-023's build (below), and the owner folded its diagnosis into this ADR rather than a new one; ADR-023 waits meanwhile. Left: step 3. Before: approved by the owner on 2026-12-06, before ADR-023 ("Yes, ADR-024 first"); closed by the owner the same day with steps 1 and 2 built and the freeze not reproduced ([progress](progress.md)). Every reset now says why over Wi-Fi, the log over Wi-Fi keeps over an hour, and the flicker can be switched on and off. Step 3 had no cause to fix: none in 53 tries after the three failures, the failing sequence included. If a unit does not come back again, AGENTS.md says to read `lastreset` and the log first and open an ADR from them. Comes from ADR-022, which found the freeze and closed without its cause ([ADR-022 progress](../ADR-022-dependency_update/progress.md), "The unit did not come back from an idle after Stream" and after).
+Status: **Built**, closed by the owner on 2026-12-07 ([progress](progress.md), steps 3 to 5). The freeze came back on ADR-023's build on 2026-12-06 and the owner folded its diagnosis into this ADR. Its cause, caught by the stack watchpoint with a backtrace: the level's sensor task ran out of stack after a rotation, when placing the minus sign laid out the whole screen in that task, with ADR-023's dope card working out its targets there. Fixed at the cause with the rest of its class (work runs on the task that owns it), with the log kept across a restart, the stack watchpoint, a wider core dump stack and a boot race in the Wi-Fi remote control; every test of step 4's plan passes on the unit, the touch wake from light sleep included. Not proven: that this overflow was the 22:42 freeze itself. Earlier: approved by the owner on 2026-12-06, before ADR-023 ("Yes, ADR-024 first"); closed by the owner the same day with steps 1 and 2 built and the freeze not reproduced ([progress](progress.md)). Every reset now says why over Wi-Fi, the log over Wi-Fi keeps over an hour, and the flicker can be switched on and off. Step 3 had no cause to fix: none in 53 tries after the three failures, the failing sequence included. If a unit does not come back again, AGENTS.md says to read `lastreset` and the log first and open an ADR from them. Comes from ADR-022, which found the freeze and closed without its cause ([ADR-022 progress](../ADR-022-dependency_update/progress.md), "The unit did not come back from an idle after Stream" and after).
 
 ## What we want
 
@@ -51,5 +51,9 @@ Whatever the USB supply does (sagging, dropping in and out many times a minute, 
 - `scenario state_change` passes.
 
 ## Not in this ADR
+
+- **Next ADR (the owner's choice, 2026-12-07):** the UI bridge takes the LVGL lock in the system event task and runs the screen's observers there (audit F4): Wi-Fi events then wait behind a frame. The fix moves that work to the LVGL task, a change to how the bridge works.
+- ADR-023 takes these fixes when it resumes (its branch is behind this one).
+- The audit's F6 to F10 (`logs/rc/adr024/audit_heavy_work.md`, not tracked): debug-only or fine as measured; not taken.
 
 - `layer_tour --min-largest-dma 70000` with Stream in the round: Bluetooth brings the largest DMA block to about 51 KB, below ADR-020's own 60 KB mark, on the firmware before ADR-022 as after. A memory question for its own ADR.
