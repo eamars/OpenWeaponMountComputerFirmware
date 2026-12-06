@@ -1,6 +1,6 @@
 # ADR-023: a ballistic resolver, a whole stage worked out on the unit
 
-Status: **Open**. Approved by the owner 2026-12-06. Step 1 built: the build with and without the resolver, the Kestrel's rifle read with the holds matching the Kestrel's on the emulated Kestrel, the resolver tile for one target and its set-up tile with the weather by hand. Step 2 measured: the heading followed the turret out to 30 degrees, then ran away at about 20 degrees a minute after the turn back, so aiming (step 4) is reopened for the owner's decision. Left: steps 3 to 6; the owner's check of the shot's angle (which way is up) on a unit. Progress in [progress.md](progress.md).
+Status: **Open**. Approved by the owner 2026-12-06. Step 1 built: the build with and without the resolver, the Kestrel's rifle read with the holds matching the Kestrel's on the emulated Kestrel, the resolver tile for one target and its set-up tile with the weather by hand. Step 2 measured: the heading followed the turret out to 30 degrees, then ran away at about 20 degrees a minute after the turn back, so aiming (step 4) was reopened; the owner chose a quick swing from A for each target. Left: steps 3 to 6; the owner's check of the shot's angle (which way is up) on a unit. Progress in [progress.md](progress.md).
 
 ## What we want
 
@@ -16,6 +16,7 @@ The holds for a whole stage worked out on the unit itself, from a rifle profile,
 - The resolver is a source that is sent to the dope card, as a Kestrel pull is.
 - The resolver's computing part is the owner's own and is not published. A build includes it only where it is present; GitHub Actions builds without it.
 - The weather is global: one set for the whole unit, used by every rifle and stage, and it can be overridden as the Kestrel's Environment page allows. It must be usable with no Kestrel, as phone apps are.
+- **Each target's direction is a quick swing from A** (2026-12-06, after step 2 measured the heading running away): the shooter aims at A, then swings to the target, and the angle is taken within a few seconds. One more aim at A for each target is the price of not trusting the heading over a stage.
 
 The mockups, at the screen's real size (one screen pixel is one image pixel), in [mockups/](mockups/); each image has its page beside it (`.html`):
 
@@ -102,11 +103,10 @@ Each point names the board that draws it.
 - **Clear the stage** (in set-up) asks on a full screen, the destructive button in red, as clearing the dope card does. It clears the targets, their aims and the stage wind. The dope card keeps what was last sent.
 
 **Directions, worked out from target A** (boards 3 and 4):
-- **Aiming a target** (the aim screen: Set, Clear, Cancel) keeps its angle from A and its inclination, as plain numbers. A is 0.
+- **Aiming a target is a swing from A** (the aim screen): aim at A and tap, swing to the target and tap Set. The angle kept is how far the unit turned between the two taps, so the heading only has to hold for the swing, a few seconds. With it the target keeps its inclination. Clear and Cancel as before. A is 0.
 - **Each target's wind clock** is the stage's clock at A minus its angle from A. A target never aimed takes A's line.
-- **The wind's direction at A** is either aimed (swing the rifle from A into the wind) or set by hand in steps of 0:30. Board 3's screen: the value follows the rifle until ±0:30 is touched.
+- **The wind's direction at A** is either aimed (the same swing: from A into the wind) or set by hand in steps of 0:30. Board 3's screen: the value follows the rifle until ±0:30 is touched.
 - **Angles are stored as plain numbers,** so a stored stage outlasts an idle or a restart.
-- **After a restart of the motion sensor,** aiming a new target asks for A first.
 - **Wind speed** uses the number editor: 0.5 m/s a press, 0 to 20 m/s. A gust of 0 means no second hold.
 
 **The set-up tile** (board 6's list, which replaces board 2's), top to bottom:
@@ -169,7 +169,7 @@ Each point names the board that draws it.
    - Its holds are compared with the Kestrel's for the same inputs.
 2. **The heading's drift over a stage,** a short check on the turret: yaw steps of 5, 15 and 30 degrees at the pace of entering a stage, with handling between aims, then back to A. It measures how far the heading drifts, so the angles are kept as aimed with nothing to correct them. Only a drift near the 15-degree clock step (a runaway) would reopen how aiming works.
 3. **The stage card and the weather:** the stage wind, the target pages, set-up, the Weather page with Kestrel and Hand, stored on the unit.
-4. **Aiming:** targets and the wind's direction.
+4. **Aiming:** targets and the wind's direction, each a swing from A.
 5. **Send to the dope card.**
 6. **A rifle from the Kestrel app,** the unit showing itself as a Kestrel. It needs the app's side of receiving to be found first.
 
@@ -177,7 +177,7 @@ Each point names the board that draws it.
 
 - **The holds agree with the Kestrel:** the same rifle, weather, range, angle and wind give the same elevation and wind holds, to 0.1 mil, on every target of a 12-target stage. Checked against the owner's Kestrel and the emulator. The difference left by having no compass direction is shown, not assumed.
 - **Speed:** the time to work out a 15-target stage after a change, measured on the unit.
-- **Aiming:** on the turret, over a whole stage, the aimed angles differ from the turret's steps by well under the 15-degree clock step, and A reads near 0 when aimed again at the end.
+- **Aiming:** on the turret, over a whole stage, each swing from A differs from the turret's step by well under the 15-degree clock step, a runaway of the heading included.
 - **Send:** the Dope foreground shows the stage after Send; Pull still works; "Changed since sent" appears after a change.
 - **Builds:** a build without the resolver passes CI and shows no stage card; `scenario layer_tour` and `scenario state_change` pass on both builds; free internal RAM as before when the stage card is not shown.
 - Snaps of every screen in both rotations, and the owner's check by hand.
