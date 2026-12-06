@@ -48,6 +48,15 @@ PACKAGE_MANIFEST = "manifest.json"
 BUILD = Path(__file__).resolve().parents[1] / "build"
 
 
+def image_version(image):
+    """The version an app image holds (esp_app_desc_t, after the image and segment headers), which is what the unit
+    compares: ESP-IDF keeps 31 characters, so a longer build version (a dirty resolver build, ADR-023) is cut"""
+    desc = image[32:32 + 256]
+    if int.from_bytes(desc[0:4], "little") != 0xABCD5432:
+        raise SystemExit("the build's image has no app description")
+    return desc[16:48].split(b"\0", 1)[0].decode("ascii")
+
+
 class OtaImportance(Enum):
     NORMAL = 0
     CRITICAL = 1
@@ -103,13 +112,13 @@ def main():
         project = json.loads((BUILD / "project_description.json").read_text(encoding="utf-8"))
         image = (BUILD / project["app_bin"]).read_bytes()
         image_path = "/build/" + project["app_bin"]
-        version = args.version or project["project_version"]
+        version = args.version or image_version(image)
         fields = {
             "manifest_version": 1,
             "version": version,
             "path": image_path,
             "note": (Path(args.note_file).read_text(encoding="utf-8").strip() if args.note_file else
-                     args.note or f"Local build {project['project_version']}."),
+                     args.note or f"Local build {image_version(image)}."),
             "port": args.port,
             "ignore_version": args.force,
             "type": OtaPackageType.FIRMWARE.value,

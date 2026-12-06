@@ -53,7 +53,12 @@ set(ALL_DEPS
     bt
     kestrel_link
 
+    # The ballistic resolver's interface (ADR-023), and its computing part where it is present
+    resolver
 )
+if(DEFINED ENV{OWMC_RESOLVER_DIR})
+    list(APPEND ALL_DEPS resolver_impl)
+endif()
 
 
 

@@ -39,6 +39,7 @@
 #include "remote_control.h"
 #include "rc_serial.h"
 #include "rc_net.h"
+#include "resolver.h"
 
 #define TAG "App"
 
@@ -193,6 +194,9 @@ void app_main(void)
     // The Kestrel pull's task; Bluetooth stays off until a pull (ADR-007)
     ESP_ERROR_CHECK(kestrel_service_init());
 #endif  // USE_BNO085
+
+    // Whether this build has the ballistic resolver (ADR-023)
+    ESP_LOGI(TAG, "Resolver: %s", resolver_present() ? "present" : "not in this build");
 
     // Initialize Display
     ESP_ERROR_CHECK(lvgl_display_init(i2c0_bus_handle));
