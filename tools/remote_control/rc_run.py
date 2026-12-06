@@ -97,6 +97,7 @@ REPLY_PREFIXES = {
     "trace": "@ok trace",
     "layer": "@ok layer",
     "aim": "@ok aim",
+    "rifle": "@ok rifle",
 }
 FAILURE_MARKERS = (
     RESET_MARKER,

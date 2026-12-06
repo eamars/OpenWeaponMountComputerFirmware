@@ -57,6 +57,7 @@ typedef enum {
     KESTREL_PHASE_AUTH,         // the mutual authentication
     KESTREL_PHASE_INFO,         // the Target Card settings (designator)
     KESTREL_PHASE_TARGETS,      // the targets
+    KESTREL_PHASE_RIFLE,        // a rifle read: the selected gun and one live solution (ADR-023)
     KESTREL_PHASE_STOP,         // disconnect and the BLE stack down
     KESTREL_PHASE_COUNT,
 } kestrel_phase_t;
@@ -96,6 +97,23 @@ esp_err_t kestrel_service_init(void);
  * unit's access point are an unstable mix) or the unit is updating
  */
 esp_err_t kestrel_request_pull(int count);
+
+/**
+ * @brief The rifle read's result, given to the listener on the service's task (ADR-023): the gun selected on the
+ * Kestrel as its record (KL_GUN_RECORD_SIZE bytes), and the Kestrel's live solution read on the same link, for
+ * comparing its holds with the unit's (`live` NULL when the Kestrel had none to give)
+ */
+typedef void (*kestrel_rifle_listener_t)(const uint8_t * record, size_t len, const kl_live_t * live);
+
+/** @brief Who takes a rifle read's result; one listener */
+void kestrel_set_rifle_listener(kestrel_rifle_listener_t listener);
+
+/**
+ * @brief Read the gun selected on the Kestrel, as a pull is run: the same connection and the same refusals. Only the
+ * selected gun is read, since reading a gun selects it on the Kestrel (ICD B-1). Returns at once; the status says how
+ * it went and the listener gets the result
+ */
+esp_err_t kestrel_request_rifle(void);
 
 // The stream (ADR-020): the Kestrel's live solution for its present target, read about once a second over the HUD
 // link while the level's Stream foreground is shown and the unit is awake. It never touches the dope card

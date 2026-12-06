@@ -57,6 +57,11 @@ static TaskHandle_t service_task = NULL;
 static SemaphoreHandle_t status_mutex = NULL;
 HEAPS_CAPS_ATTR static kestrel_status_t status;
 static uint8_t pull_count = KL_TARGET_COUNT;   // the targets the running pull reads
+static bool pull_rifle = false;                 // the running pull reads the selected gun, not the targets
+static kestrel_rifle_listener_t rifle_listener = NULL;
+// The rifle read's buffers, used by the service's task only
+HEAPS_CAPS_ATTR static uint8_t gun_parts[KL_GUN_PARTS_SIZE];
+HEAPS_CAPS_ATTR static uint8_t gun_record[KL_GUN_RECORD_SIZE];
 
 // Link events from the NimBLE host task to the service task
 #define EV_SYNCED       (1 << 0)
@@ -89,12 +94,13 @@ static volatile int gattc_status = 0;
 #define REQ_PULL   (1 << 0)
 #define REQ_SEARCH (1 << 1)
 #define REQ_STREAM (1 << 2)
+#define REQ_RIFLE  (1 << 3)
 
 static char hud_serial[8];              // 7 digits
 static char hud_name[16];               // "HUD-" + serial
 
 static const char * const phase_names[KESTREL_PHASE_COUNT] = {
-    "start", "connect", "subscribe", "open", "auth", "info", "targets", "stop",
+    "start", "connect", "subscribe", "open", "auth", "info", "targets", "rifle", "stop",
 };
 
 
@@ -903,7 +909,81 @@ static void stack_stop(void) {
 }
 
 
+// The selected gun's slot (ICD §7.7): answered with one RESPONSE
+static esp_err_t read_active_gun(uint16_t * slot) {
+    static const uint8_t args[] = {0x00, 0x00, 0x00};
+    kl_packet_t p;
+    esp_err_t ret = send_command(KL_OP_GET_ACTIVE_GUN, args, sizeof(args));
+    if (ret == ESP_OK) {
+        ret = expect(KL_TYPE_RESPONSE, -1, KESTREL_REPLY_TIMEOUT_MS, &p);
+    }
+    if (ret == ESP_OK && p.len < 4) {
+        ret = ESP_ERR_INVALID_RESPONSE;
+    }
+    if (ret == ESP_OK) {
+        *slot = kl_u16(&p.payload[2]);
+        ret = send_ack(KL_OP_GET_ACTIVE_GUN);
+    }
+    return ret;
+}
+
+
+// A rifle read (ADR-023): the selected gun's record, then one live solution to compare the unit's holds with. Only
+// the selected slot is read, so the Kestrel's selection stays (ICD B-1); it is read again after, to show it did
+static esp_err_t read_rifle(kl_live_t * live, bool * live_ok) {
+    kl_packet_t p;
+    uint16_t nack_reason = 0;
+    uint16_t slot = 0;
+    uint16_t slot_after = 0;
+    size_t parts_len = 0;
+
+    esp_err_t ret = read_active_gun(&slot);
+    if (ret != ESP_OK) {
+        ESP_LOGW(TAG, "rifle: selected slot not read: %s", esp_err_to_name(ret));
+        return ret;
+    }
+    const uint8_t gun_args[] = {(uint8_t) (slot & 0xff), (uint8_t) (slot >> 8)};
+    ret = exchange(KL_OP_GET_GUN, gun_args, sizeof(gun_args), KL_OP_EOD, KESTREL_TARGET_TIMEOUT_MS, &p, gun_parts,
+                   sizeof(gun_parts), &parts_len, &nack_reason);
+    if (ret == ESP_OK) {
+        ret = send_ack(KL_OP_EOD);
+    }
+    if (ret != ESP_OK) {
+        ESP_LOGW(TAG, "rifle: slot %u not read: %s (nack 0x%x)", slot, esp_err_to_name(ret), nack_reason);
+        return ret;
+    }
+    if ((ret = kl_join_gun_record(gun_parts, parts_len, gun_record)) != ESP_OK) {
+        ESP_LOGW(TAG, "rifle: slot %u: %u bytes in its parts, not a gun record", slot, (unsigned) parts_len);
+        return ret;
+    }
+    if (read_active_gun(&slot_after) == ESP_OK) {
+        ESP_LOGI(TAG, "rifle: slot %u read; selected slot after the read: %u", slot, slot_after);
+    }
+
+    // One live solution, as Stream reads it; a Kestrel with none to give still gives its rifle
+    const uint8_t live_args[] = {0x00, 0x00};
+    *live_ok = false;
+    ret = exchange(KL_OP_GET_REMOTE_SOLN, live_args, sizeof(live_args), KL_OP_SET_REMOTE_SOLN,
+                   KESTREL_REPLY_TIMEOUT_MS, &p, NULL, 0, NULL, &nack_reason);
+    if (ret == ESP_OK) {
+        ret = kl_decode_remote_solution(&p, live);
+        if (ret == ESP_OK) {
+            ret = send_ack(KL_OP_SET_REMOTE_SOLN);
+        }
+    }
+    if (ret == ESP_OK && isfinite(live->elevation_mil) && isfinite(live->wind1_mil)) {
+        *live_ok = true;
+    }
+    else {
+        ESP_LOGW(TAG, "rifle: no live solution: %s (nack 0x%x)", esp_err_to_name(ret), nack_reason);
+    }
+    return ESP_OK;
+}
+
+
 static void run_pull(int count) {
+    kl_live_t rifle_live;
+    bool rifle_live_ok = false;
     kl_target_t targets[KL_TARGET_COUNT];
     bool numbered = false;
     uint32_t target_max_ms = 0;
@@ -1007,6 +1087,17 @@ static void run_pull(int count) {
     }
     phase_done(KESTREL_PHASE_AUTH);
 
+    if (pull_rifle) {
+        current_phase = KESTREL_PHASE_RIFLE;
+        set_status(KESTREL_PULL_RUNNING, "Reading the rifle");
+        if ((ret = read_rifle(&rifle_live, &rifle_live_ok)) != ESP_OK) {
+            failure = ret == ESP_ERR_INVALID_RESPONSE ? "Rifle not read whole" : "Rifle not read";
+            goto stop;
+        }
+        phase_done(KESTREL_PHASE_RIFLE);
+        goto stop;
+    }
+
     // TgtInfo: its byte 6 is the designator, 0 = A to J, 1 = 1 to 10 (ICD §7.4)
     uint8_t info[64];
     size_t info_len = 0;
@@ -1066,6 +1157,20 @@ stop:
     memcpy(status.phase_ms, phase_ms, sizeof(phase_ms));
     status.total_ms = total;
     status.target_max_ms = target_max_ms;
+    if (pull_rifle) {
+        // A rifle read never touches the targets' result
+        xSemaphoreGive(status_mutex);
+        if (failure == NULL) {
+            if (rifle_listener != NULL) {
+                rifle_listener(gun_record, sizeof(gun_record), rifle_live_ok ? &rifle_live : NULL);
+            }
+            set_status(KESTREL_PULL_DONE, "Read the rifle in %.1f s", total / 1000.0);
+        }
+        else {
+            set_status(KESTREL_PULL_FAILED, "%s", failure);
+        }
+        return;
+    }
     if (failure == NULL) {
         status.have_result = true;
         status.numbered = numbered;
@@ -1372,7 +1477,8 @@ static void service_task_fn(void * param) {
         if (requests & REQ_SEARCH) {
             run_search();
         }
-        else if (requests & REQ_PULL) {
+        else if (requests & (REQ_PULL | REQ_RIFLE)) {
+            pull_rifle = (requests & REQ_RIFLE) != 0;
             run_pull(pull_count);
         }
         if (stream_wanted && !stream_suspended) {
@@ -1454,10 +1560,8 @@ esp_err_t kestrel_choose(int index) {
 }
 
 
-esp_err_t kestrel_request_pull(int count) {
-    if (count < 1 || count > KL_TARGET_COUNT) {
-        return ESP_ERR_INVALID_ARG;
-    }
+// What refuses a pull, and a rifle read, which runs as one
+static esp_err_t pull_allowed(void) {
     if (kestrel_settings.mode == KESTREL_MODE_OFF) {
         set_status(KESTREL_PULL_FAILED, "Kestrel is off in the settings");
         return ESP_ERR_INVALID_STATE;
@@ -1469,13 +1573,37 @@ esp_err_t kestrel_request_pull(int count) {
         set_status(KESTREL_PULL_FAILED, "Pick your Kestrel on the Kestrel page");
         return ESP_ERR_INVALID_STATE;
     }
-    esp_err_t ret = radio_allowed();
+    return radio_allowed();
+}
+
+
+esp_err_t kestrel_request_pull(int count) {
+    if (count < 1 || count > KL_TARGET_COUNT) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    esp_err_t ret = pull_allowed();
     if (ret != ESP_OK) {
         return ret;
     }
     pull_count = (uint8_t) count;
     start_job(false);
     xTaskNotify(service_task, REQ_PULL, eSetBits);
+    return ESP_OK;
+}
+
+
+void kestrel_set_rifle_listener(kestrel_rifle_listener_t listener) {
+    rifle_listener = listener;
+}
+
+
+esp_err_t kestrel_request_rifle(void) {
+    esp_err_t ret = pull_allowed();
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    start_job(false);
+    xTaskNotify(service_task, REQ_RIFLE, eSetBits);
     return ESP_OK;
 }
 

@@ -27,6 +27,9 @@ extern "C" {
 #define KL_OP_AUTH_DATA             0x007f
 #define KL_OP_GET_PRIVACY_STATUS    0x0081  // the phone link's first command; not on a HUD link
 #define KL_OP_GET_SETTINGS          0x0084
+#define KL_OP_GET_GUN               0x0087  // [u16 slot]; selects that gun on the Kestrel (ICD B-1): read only the
+                                            // selected one
+#define KL_OP_GET_ACTIVE_GUN        0x0094  // [00][u16 0]: the selected gun's slot (ICD §7.7, B-2)
 #define KL_OP_SET_FULL_SOLN         0x008a  // the Kestrel's reply to CALC_FULL_SOLN
 #define KL_OP_CALC_FULL_SOLN        0x0093  // only with the Target Card arguments [t][t][ff][00] (SAFE)
 #define KL_OP_GET_REMOTE_SOLN       0x00a0  // the live solution; args [type 0][counter] (SAFE, ICD §6.1)
@@ -114,10 +117,27 @@ typedef struct {
     float wind_speed1_ms;
     float wind_speed2_ms;
     float wind_direction_deg;       // relative to the direction of fire
+    // The rest of the solver's inputs (ICD §7.8 from offset 55); NaN when the record is too short to hold them
+    float latitude_deg;
+    float temperature_c;
+    float pressure_hpa;             // station pressure
+    float humidity_pct;
+    float inclination_deg;
 } kl_live_t;
 
 /** @brief Decode a SetRemoteSoln COMMAND payload (opcode included) */
 esp_err_t kl_decode_remote_solution(const kl_packet_t * packet, kl_live_t * live);
+
+// A gun record (ICD §7.5): GetGun's three RESPONSE parts (219, 219 and 6 bytes) joined, each without its 2-byte
+// header. The record's own checksum is in its last two bytes
+#define KL_GUN_PARTS_SIZE (219 + 219 + 6)
+#define KL_GUN_RECORD_SIZE 438
+
+/**
+ * @brief Join GetGun's RESPONSE parts, as received one after the other, into the record
+ * @return ESP_OK, or ESP_ERR_INVALID_RESPONSE when they are not parts 0, 1 and 2 of the expected sizes
+ */
+esp_err_t kl_join_gun_record(const uint8_t * parts, size_t len, uint8_t record[KL_GUN_RECORD_SIZE]);
 
 /** @brief Check the framing, CRC and crypto against the ICD's test vectors; logs and returns the result */
 esp_err_t kl_self_test(void);

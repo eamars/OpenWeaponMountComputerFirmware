@@ -1,5 +1,6 @@
 #include "kestrel_link.h"
 
+#include <math.h>
 #include <string.h>
 
 #include "esp_attr.h"
@@ -299,6 +300,24 @@ esp_err_t kl_decode_remote_solution(const kl_packet_t * packet, kl_live_t * live
     live->wind_speed1_ms = kl_f32(&rec[43]);
     live->wind_speed2_ms = kl_f32(&rec[47]);
     live->wind_direction_deg = kl_f32(&rec[51]);
+    const bool full = packet->len >= 2 + 107;
+    live->latitude_deg = full ? kl_f32(&rec[55]) : NAN;
+    live->temperature_c = full ? kl_f32(&rec[59]) : NAN;
+    live->pressure_hpa = full ? kl_f32(&rec[63]) : NAN;
+    live->humidity_pct = full ? kl_f32(&rec[67]) : NAN;
+    live->inclination_deg = full ? kl_f32(&rec[103]) : NAN;
+    return ESP_OK;
+}
+
+
+esp_err_t kl_join_gun_record(const uint8_t * parts, size_t len, uint8_t record[KL_GUN_RECORD_SIZE]) {
+    // Each part starts [part number][00]
+    if (len != KL_GUN_PARTS_SIZE || parts[0] != 0 || parts[219] != 1 || parts[438] != 2) {
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    memcpy(&record[0], &parts[2], 217);
+    memcpy(&record[217], &parts[221], 217);
+    memcpy(&record[434], &parts[440], 4);
     return ESP_OK;
 }
 

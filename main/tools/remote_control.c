@@ -43,6 +43,8 @@
 #include "main_tileview.h"
 #include "display_shape.h"
 #include "kestrel_service.h"
+#include "ballistics.h"
+#include "resolver.h"
 #include "dope_view.h"
 #include "display_flush.h"
 #include "crash_report.h"
@@ -69,7 +71,7 @@
 #define RC_MAX_ARGS 6   // "settings open How to pair"
 
 #define RC_BT_DEPTH 24
-#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim"
+#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim rifle"
 
 
 typedef struct {
@@ -643,6 +645,35 @@ static bool rc_cmd_ota(int argc, char **argv, char *reply, size_t reply_size) {
 }
 
 
+// rifle: the rifle in use, and the last comparison of the unit's holds with the Kestrel's for the Kestrel's own shot
+// (ADR-023): k= the Kestrel's, u= the unit's, each elevation/wind/gust in mil as the Kestrel signs them
+static bool rc_cmd_rifle(int argc, char **argv, char *reply, size_t reply_size) {
+    if (argc != 1) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+    if (!resolver_present()) {
+        return rc_reply(reply, reply_size, false, "@err rifle no resolver in this build");
+    }
+    ballistics_status_t s = ballistics_get_status();
+    if (!s.have_rifle) {
+        return rc_reply(reply, reply_size, true, "@ok rifle none");
+    }
+    if (!s.have_check) {
+        return rc_reply(reply, reply_size, true, "@ok rifle name=%s mv=%.1f dm=%s bc=%.3f zero=%.0f check=none",
+                        s.rifle.name, (double) s.rifle.muzzle_velocity_ms, s.rifle.drag_model, (double) s.rifle.bc,
+                        (double) s.rifle.zero_range_m);
+    }
+    return rc_reply(reply, reply_size, true,
+                    "@ok rifle name=%s mv=%.1f dm=%s bc=%.3f zero=%.0f range=%.0f k=%.2f/%.2f/%.2f u=%.2f/%.2f/%.2f "
+                    "result=%s ms=%lu",
+                    s.rifle.name, (double) s.rifle.muzzle_velocity_ms, s.rifle.drag_model, (double) s.rifle.bc,
+                    (double) s.rifle.zero_range_m, (double) s.kestrel.range_m, (double) s.kestrel.elevation_mil,
+                    (double) s.kestrel.wind1_mil, (double) s.kestrel.wind2_mil, (double) s.unit.elevation_mil,
+                    (double) s.unit.wind1_mil, (double) s.unit.wind2_mil, esp_err_to_name(s.check_result),
+                    (unsigned long) s.check_ms);
+}
+
+
 // kestrel: the pull's status in one line; kestrel pull: start a pull (ADR-007). The pull logs every phase and
 // target; this command only starts it and reports
 static bool rc_cmd_kestrel(int argc, char **argv, char *reply, size_t reply_size) {
@@ -669,6 +700,15 @@ static bool rc_cmd_kestrel(int argc, char **argv, char *reply, size_t reply_size
             return rc_reply(reply, reply_size, false, "@err kestrel %s", s.message);
         }
         return rc_reply(reply, reply_size, true, "@ok kestrel pull");
+    }
+    if (argc == 2 && strcmp(argv[1], "rifle") == 0) {
+        // kestrel rifle: read the gun selected on the Kestrel and its live solution (ADR-023); `rifle` shows the result
+        esp_err_t ret = kestrel_request_rifle();
+        if (ret != ESP_OK) {
+            kestrel_status_t s = kestrel_get_status();
+            return rc_reply(reply, reply_size, false, "@err kestrel %s", s.message);
+        }
+        return rc_reply(reply, reply_size, true, "@ok kestrel rifle");
     }
     if (argc == 2 && strcmp(argv[1], "find") == 0) {
         // Phone mode: search for Kestrels; `kestrel` then lists them (found=)
@@ -1411,7 +1451,7 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     const char *cmd = argv[0];
     bool is_observer = strcmp(cmd, "idle") == 0 || strcmp(cmd, "state") == 0 || strcmp(cmd, "top") == 0 ||
                        strcmp(cmd, "stats") == 0 || strcmp(cmd, "sleep") == 0 || strcmp(cmd, "help") == 0 ||
-                       strcmp(cmd, "lastreset") == 0 ||
+                       strcmp(cmd, "lastreset") == 0 || strcmp(cmd, "rifle") == 0 ||
                        strcmp(cmd, "bt") == 0 || strcmp(cmd, "pmic") == 0 || strcmp(cmd, "snap") == 0;
     bool is_known = is_observer ||
                     strcmp(cmd, "tap") == 0 || strcmp(cmd, "swipe") == 0 || strcmp(cmd, "tile") == 0 ||
@@ -1545,6 +1585,9 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     }
     if (strcmp(cmd, "kestrel") == 0) {
         return rc_cmd_kestrel(argc, argv, reply, reply_size);
+    }
+    if (strcmp(cmd, "rifle") == 0) {
+        return rc_cmd_rifle(argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "top") == 0) {
         return rc_cmd_top(argc, argv, reply, reply_size);
