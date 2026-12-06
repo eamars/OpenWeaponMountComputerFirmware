@@ -1,6 +1,6 @@
 # ADR-023: a ballistic resolver, a whole stage worked out on the unit
 
-Status: **Draft** 2026-12-06. Not approved. ADR-022 and ADR-024 are closed, so nothing is open ahead of it.
+Status: **Open**. Approved by the owner 2026-12-06. Left: steps 1 to 6.
 
 ## What we want
 
