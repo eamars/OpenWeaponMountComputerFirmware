@@ -97,6 +97,7 @@ REPLY_PREFIXES = {
     "trace": "@ok trace",
     "layer": "@ok layer",
     "aim": "@ok aim",
+    "compass": "@ok compass",
     "rifle": "@ok rifle",
     "stage": "@ok stage",
     "weather": "@ok weather",

@@ -225,3 +225,22 @@ The turret unit over Wi-Fi, on battery, updated over the air: `v1.4.1-60-g0de6cd
 **On the last build** (`246c520`): ADR-024's T5 (the stage card, taps and every kept rifle in use in each rotation, an `idle 15` in each, then a restart in rotation 3) with no other restart; `scenario state_change` PASS, largest internal DMA block 77,824. The snaps of the card, set-up and the Weather page in both rotations show the fixes.
 
 **Left for the owner:** step 4 on the turret (each swing from A against the turret's, and right is right); step 6b with the phone; which way is up for the inclination; switching off the Wi-Fi remote control when done. The stage left on the unit is this test's (15 targets, 440 to 1440 m; the card size is back at 12, so the card shows the first 12). The earlier test stage (320 to 920 m) was cleared by the swipe found above.
+
+## Step 7a: the compass command, and the unit at rest (2026-12-07)
+
+The turret unit off the turret, lying flat (screen normal vertical), over Wi-Fi, on `v1.4.1-68-gb591ec5+resolver`.
+
+- **`compass <s>`** (remote control): the rotation vector and the calibrated magnetic field every 20 ms, the magnetometer's calibration on, logged 25 times a second; `compass` alone answers the newest values. The driver keeps the newest rotation vector (with the hub's heading accuracy estimate and status) and field, as it does the game rotation vector. At the end the reports stop and the calibration is the gyroscope's alone again.
+- **Reports arrive:** 1500 rotation vectors and fields in 60 s, as asked.
+- **Not calibrated, and it says so:** with the unit unmoved since the restart, both statuses stay 0 (unreliable) and the accuracy estimate 180 degrees. A reading the sensor does not trust is marked as such.
+- **The field reads 185.6 µT** (sd 0.7 µT a sample), about three times the Earth's: a fixed field near the sensor (the unit's own parts or what it lies on; not known which) dominates until the calibration takes it out. The calibration needs the unit turned, so it is for the turret test. Two runs, 60 and 75 s, agree to 0.1 µT.
+- **The fusion's frame:** the field in the world comes out along +Y with nothing along X, so the rotation vector's world is X east, Y north, Z up. `sensor_frame_heading_deg` counts from X counterclockwise, so the bearing is 90 degrees less that angle, read clockwise. To check against a known bearing.
+- **The unit's own activity hardly moves it:** against the first 15 s, the screen black (background Off) moved the field by 0.36 µT, back to the level's background 0.30, Bluetooth on (a Kestrel read) 0.38, a screen snap over Wi-Fi 0.42. Against a horizontal field of some 20 µT, 0.4 µT is about one degree. Not checked: charging current (the USB supply was out during the run).
+
+Logs: `logs/rc/rc_adr023_compass_rest1_20261207_105409.log`, `rc_adr023_compass_interference1_20261207_105616.log` (not tracked).
+
+**For the turret test with the owner:**
+1. `compass 300`; the turret turns the unit full circles in yaw, slowly, with some pitch and roll, until both statuses reach 2 or 3 and the field comes down to the Earth's at the site.
+2. Yaw steps around the circle, held a few seconds each: each change in the compass bearing against the turret's encoder. An error that repeats once a turn is iron left uncalibrated (or the turret's own); twice a turn, the field's shape bent by iron.
+3. Whether the turret's motors holding or released move the bearing, if the turret allows it.
+4. A known bearing for the turret's zero, from the owner, would give an absolute check; otherwise the absolute check stays the landmarks on the rifle.
