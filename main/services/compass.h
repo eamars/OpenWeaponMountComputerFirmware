@@ -1,0 +1,44 @@
+#ifndef COMPASS_H
+#define COMPASS_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "esp_err.h"
+#include "bno085.h"
+
+// The compass's calibration by the user (ADR-025): the record of the last pass, the magnetometer's own calibration
+// switched on only during the routine, and the field read while someone looks at it. The routine's steps are the
+// UI's (compass_calibration_view); this service does what they ask of the sensor.
+
+typedef struct {
+    bool calibrated;        // a routine has passed and saved
+    float field_ut;         // the field's strength the pass settled on
+    uint32_t passes;        // how many times it passed, ever
+} compass_record_t;
+
+/** @brief Load the record and switch the sensor's periodic saving off. After sensor_frame_init */
+esp_err_t compass_init(bno085_ctx_t * dev);
+
+/** @brief The record of the last pass (a copy) */
+compass_record_t compass_record(void);
+
+/** @brief The routine starts: the magnetometer's calibration on, the calibrated field reported every 20 ms */
+esp_err_t compass_routine_begin(void);
+
+/**
+ * @brief The routine ends. On a pass (`save`), the sensor's calibration data is written to its flash and the record
+ * keeps `field_ut`; otherwise nothing is saved. Either way the magnetometer's calibration and the field report stop
+ */
+esp_err_t compass_routine_end(bool save, float field_ut);
+
+/** @brief Keep the field reported for the next few seconds (the Compass page calls it while it shows) */
+void compass_watch(void);
+
+/** @brief The newest calibrated field (uT, sensor axes), its strength and its status (0..3); false before any report */
+bool compass_field(float field_ut[3], float * strength_ut, uint8_t * status);
+
+/** @brief The sensor's status in the user's words: Low, Medium, High */
+const char * compass_accuracy_name(uint8_t status);
+
+#endif  // COMPASS_H

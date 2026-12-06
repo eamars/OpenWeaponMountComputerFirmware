@@ -1,0 +1,778 @@
+#include <inttypes.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "lvgl.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+
+#include "app_cfg.h"
+#include "app.h"
+#include "bno085.h"
+#include "buzzer.h"
+#include "compass.h"
+#include "compass_calibration_view.h"
+#include "display_shape.h"
+#include "low_power_mode.h"
+#include "main_tileview.h"
+#include "sensor_config.h"
+#include "system_config.h"
+#include "value_editor.h"
+
+
+#define TAG "CompassCalibration"
+
+// The compass's calibration by the user (ADR-025; the boards in its mockups folder). On the bare unit, held in the
+// hand: set down still for 3 s (the gyroscope's zero), then turned about 180 degrees and back about each of its three
+// axes, as the BNO085's maker asks for the magnetometer (datasheet 1000-3927, figure 3-2). Held upright in rotation 0,
+// screen towards you, the three turns are a steering wheel (about the screen's normal, the sensor's Z), tipping it
+// over (about the screen's left-right axis, X) and a door (about its long axis, Y). The game rotation vector counts
+// each turn; the routine moves on by itself with a beep between moves, never during one: the beeper adds about
+// 0.85 uT while it sounds (ADR-025 progress), so its field is not read either.
+//
+// After the three moves (a round) the field is judged: the sensor's status 2 or more, its strength near the Earth's,
+// and steady while it turned. Up to three rounds, then a failure that says why. A pass saves the sensor's calibration
+// data (Save DCD) and keeps a record; a failure or Cancel saves nothing. The thresholds are placeholders until
+// ADR-025 step 1 measures them; every judgement is logged.
+
+#define CC_TIMER_MS 50
+#define CC_STILL_S 3                    // the still step: how long, hands off
+#define CC_STILL_DEG 1.0f               // moved: turned this far from where the still step began
+#define CC_FAR_DEG 150.0f               // a move reaches the far side
+#define CC_BACK_DEG 30.0f               // and comes back: within this of where it began
+#define CC_ROUNDS 3
+#define CC_SETTLED_STATUS 2             // the sensor's own accuracy, medium or better
+#define CC_SETTLED_MIN_S 2              // the field judged over at least this long at that accuracy, per round
+#define CC_SPREAD_UT 10.0f              // steady: max - min of the strength over the round (placeholder, step 1)
+#define CC_EARTH_MIN_UT 20.0f           // the Earth's field is 25 to 65 uT; outside this it is not settled
+#define CC_EARTH_MAX_UT 80.0f           // above this, with the sensor sure of itself: something magnetic is near
+#define CC_BEEP_ON_MS 80
+#define CC_BEEP_QUIET_MS 300            // the field is not read for this long after a beep starts
+#define CC_LOG_EVERY 4                  // one log line every 4 ticks: 5 a second
+
+#define CC_SCREEN_W 280                 // the routine runs in rotation 0
+#define CC_SCREEN_H 456
+#define CC_TEXT_SIDE_PX 20
+#define CC_TITLE_Y 16
+#define CC_CAPTION_Y 52
+#define CC_PILLS_Y 88
+#define CC_RING_Y 104
+#define CC_RING_PX 150
+#define CC_BODY_Y 266
+#define CC_BODY_TOP_Y 72                // the body on a screen with no ring
+#define CC_BUTTON_H 96
+#define CC_GAP 20
+#define CC_PILL_W 40
+#define CC_PILL_H 8
+#define CC_ARC_POINTS 40
+
+typedef enum {
+    CC_INTRO = 0,
+    CC_STILL,
+    CC_MOVE_ROLL,
+    CC_MOVE_TIP,
+    CC_MOVE_TURN,
+    CC_PASS,
+    CC_FAIL_STRONG,
+    CC_FAIL_SETTLE,
+} cc_step_t;
+
+typedef enum {
+    PICTO_NONE = 0,
+    PICTO_STILL,
+    PICTO_ROLL,
+    PICTO_TIP,
+    PICTO_TURN,
+    PICTO_COUNT,
+} picto_t;
+
+static const char * const step_names[] = {"intro", "still", "roll", "tip", "turn", "pass", "strong", "settle"};
+
+lv_obj_t * last_tile_before_enter_compass_calibration = NULL;
+
+// The screen
+static lv_obj_t * title_label = NULL;
+static lv_obj_t * caption_label = NULL;
+static lv_obj_t * body_label = NULL;
+static lv_obj_t * pills[3];
+static lv_obj_t * ring = NULL;
+static lv_obj_t * pictos[PICTO_COUNT];
+static lv_obj_t * result_box = NULL;
+static lv_obj_t * accuracy_value = NULL;
+static lv_obj_t * field_value = NULL;
+static lv_obj_t * spread_label = NULL;
+static lv_obj_t * primary_button = NULL;
+static lv_obj_t * primary_label = NULL;
+static lv_obj_t * secondary_button = NULL;
+static lv_obj_t * secondary_label = NULL;
+static lv_timer_t * cc_timer = NULL;
+static lv_display_rotation_t rotation_before = LV_DISPLAY_ROTATION_0;
+
+// The routine
+static cc_step_t cc_step = CC_INTRO;
+static bool routine_running = false;
+static uint32_t last_report_count = 0;
+static uint32_t tick = 0;
+static int round_number = 1;
+static float q_start[4];                // where the still step or the move began
+static int64_t still_since_us = 0;
+static bool moved = false;
+static bool far_reached = false;
+static int64_t quiet_until_us = 0;
+static int64_t routine_start_us = 0;
+// The round's field, read at the sensor's status CC_SETTLED_STATUS or better and not during a beep
+static int field_count = 0;
+static float field_sum = 0;
+static float field_min = 0;
+static float field_max = 0;
+static uint8_t last_status = 0;
+static float result_mean = 0;
+static float result_spread = 0;
+
+
+/*
+----------------------------------------------------
+Quaternions (real, i, j, k)
+----------------------------------------------------
+*/
+
+// conj(a) * b: the turn from a to b, in a's (the unit's) frame
+static void relative_turn(const float a[4], const float b[4], float r[4]) {
+    const float aw = a[0], ax = -a[1], ay = -a[2], az = -a[3];
+    r[0] = aw * b[0] - ax * b[1] - ay * b[2] - az * b[3];
+    r[1] = aw * b[1] + ax * b[0] + ay * b[3] - az * b[2];
+    r[2] = aw * b[2] - ax * b[3] + ay * b[0] + az * b[1];
+    r[3] = aw * b[3] + ax * b[2] - ay * b[1] + az * b[0];
+}
+
+
+// The whole angle of a turn, degrees
+static float turn_angle_deg(const float r[4]) {
+    const float w = fminf(1.0f, fabsf(r[0]));
+    return 2.0f * acosf(w) * 180.0f / (float) M_PI;
+}
+
+
+// The part of a turn about one of the unit's axes (0 X, 1 Y, 2 Z), degrees, -180 to 180 (its twist)
+static float twist_deg(const float r[4], int axis) {
+    float w = r[0];
+    float v = r[1 + axis];
+    if (w < 0) {
+        w = -w;
+        v = -v;
+    }
+    return 2.0f * atan2f(v, w) * 180.0f / (float) M_PI;
+}
+
+
+/*
+----------------------------------------------------
+The screen
+----------------------------------------------------
+*/
+
+static void beep(void) {
+    buzzer_run(CC_BEEP_ON_MS, 0, 1, false);
+    quiet_until_us = esp_timer_get_time() + CC_BEEP_QUIET_MS * 1000;
+}
+
+
+static void show_picto(picto_t picto) {
+    for (int i = 1; i < PICTO_COUNT; i++) {
+        lv_obj_set_hidden(pictos[i], i != (int) picto);
+    }
+    lv_obj_set_hidden(ring, picto == PICTO_NONE);
+}
+
+
+static void show_pills(int now) {
+    for (int i = 0; i < 3; i++) {
+        lv_obj_set_hidden(pills[i], now < 0);
+        const lv_color_t colour = i < now ? lv_palette_main(LV_PALETTE_ORANGE) :
+                                  i == now ? lv_color_white() : lv_palette_darken(LV_PALETTE_GREY, 3);
+        lv_obj_set_style_bg_color(pills[i], colour, LV_PART_MAIN);
+    }
+}
+
+
+static void set_ring(int32_t value, lv_color_t colour) {
+    lv_obj_set_style_arc_color(ring, colour, LV_PART_INDICATOR);
+    lv_arc_set_value(ring, value);
+}
+
+
+// One button: the lower slot. Two: primary above, secondary below
+static void set_buttons(const char * primary, const char * secondary) {
+    const int32_t lower_y = CC_SCREEN_H - DISPLAY_MARGIN_PX - CC_BUTTON_H;
+    lv_obj_set_hidden(primary_button, primary == NULL);
+    lv_obj_set_hidden(secondary_button, secondary == NULL);
+    if (primary != NULL) {
+        lv_label_set_text(primary_label, primary);
+        lv_obj_set_y(primary_button, secondary != NULL ? lower_y - CC_GAP - CC_BUTTON_H : lower_y);
+    }
+    if (secondary != NULL) {
+        lv_label_set_text(secondary_label, secondary);
+    }
+}
+
+
+static void set_caption(const char * text, bool orange) {
+    lv_obj_set_hidden(caption_label, text == NULL);
+    if (text != NULL) {
+        lv_label_set_text(caption_label, text);
+        lv_obj_set_style_text_color(caption_label, orange ? lv_palette_main(LV_PALETTE_ORANGE) :
+                                    lv_palette_lighten(LV_PALETTE_GREY, 1), LV_PART_MAIN);
+    }
+}
+
+
+static void show_step(cc_step_t step) {
+    cc_step = step;
+    lv_obj_set_style_text_color(title_label, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_hidden(result_box, true);
+    lv_obj_set_y(body_label, CC_BODY_Y);
+
+    switch (step) {
+    case CC_INTRO: {
+        const compass_record_t rec = compass_record();
+        char caption[40];
+        if (rec.calibrated) {
+            snprintf(caption, sizeof(caption), "Calibrated, %d uT", (int) lroundf(rec.field_ut));
+        }
+        lv_label_set_text(title_label, "Compass");
+        set_caption(rec.calibrated ? caption : "Not calibrated", !rec.calibrated);
+        lv_label_set_text(body_label, "Off the rifle, outdoors, away from steel. Phone and keys in another pocket.");
+        lv_obj_set_y(body_label, CC_BODY_TOP_Y + 28);
+        show_pills(-1);
+        show_picto(PICTO_NONE);
+        set_buttons("Start", "Cancel");
+        break;
+    }
+    case CC_STILL:
+        lv_label_set_text(title_label, "Set it down");
+        set_caption("Still", false);
+        lv_label_set_text(body_label, moved ? "It moved. Hands off until it beeps." :
+                                      "On a table or the ground. Hands off until it beeps.");
+        show_pills(-1);
+        show_picto(PICTO_STILL);
+        set_ring(0, lv_palette_main(LV_PALETTE_ORANGE));
+        set_buttons(NULL, "Cancel");
+        break;
+    case CC_MOVE_ROLL:
+    case CC_MOVE_TIP:
+    case CC_MOVE_TURN: {
+        static const char * const titles[] = {"Upside down", "Tip it over", "Turn it away"};
+        static const char * const bodies[] = {
+            "Like a steering wheel, and back. It beeps when done.",
+            "Top away from you, over, and back. It beeps when done.",
+            "Like a door, to face away, and back. It beeps when done.",
+        };
+        static const char * const counts[] = {"1 of 3", "2 of 3", "3 of 3"};
+        const int move = step - CC_MOVE_ROLL;
+        lv_label_set_text(title_label, titles[move]);
+        set_caption(round_number > 1 ? "Again, slower" : counts[move], round_number > 1);
+        lv_label_set_text(body_label, bodies[move]);
+        show_pills(move);
+        show_picto((picto_t) (PICTO_ROLL + move));
+        set_ring(0, lv_palette_lighten(LV_PALETTE_GREY, 1));
+        set_buttons(NULL, "Cancel");
+        break;
+    }
+    case CC_PASS: {
+        char text[48];
+        lv_label_set_text(title_label, "Pass");
+        lv_obj_set_style_text_color(title_label, lv_palette_main(LV_PALETTE_LIGHT_GREEN), LV_PART_MAIN);
+        set_caption("Saved", false);
+        lv_label_set_text(accuracy_value, compass_accuracy_name(last_status));
+        snprintf(text, sizeof(text), "%d uT", (int) lroundf(result_mean));
+        lv_label_set_text(field_value, text);
+        snprintf(text, sizeof(text), "steady within %.1f uT", (double) result_spread);
+        lv_label_set_text(spread_label, text);
+        lv_obj_set_hidden(result_box, false);
+        lv_label_set_text(body_label, "");
+        show_pills(-1);
+        show_picto(PICTO_NONE);
+        set_buttons("Done", NULL);
+        break;
+    }
+    case CC_FAIL_STRONG:
+    case CC_FAIL_SETTLE:
+        lv_label_set_text(title_label, step == CC_FAIL_STRONG ? "Field too strong" : "Did not settle");
+        lv_obj_set_style_text_color(title_label, lv_palette_main(LV_PALETTE_DEEP_ORANGE), LV_PART_MAIN);
+        set_caption(NULL, false);
+        lv_label_set_text(body_label, step == CC_FAIL_STRONG ?
+                          "Something magnetic is close. Move away from steel and your phone.\n\n"
+                          "The old calibration is kept." :
+                          "Turn it more slowly, all the way over each time.\n\nThe old calibration is kept.");
+        lv_obj_set_y(body_label, CC_BODY_TOP_Y);
+        show_pills(-1);
+        show_picto(PICTO_NONE);
+        set_buttons("Try again", "Cancel");
+        break;
+    }
+}
+
+
+/*
+----------------------------------------------------
+The steps, one game rotation vector report at a time
+----------------------------------------------------
+*/
+
+static void round_reset(void) {
+    field_count = 0;
+    field_sum = 0;
+    field_min = 0;
+    field_max = 0;
+}
+
+
+static void start_still(void) {
+    moved = false;
+    last_report_count = 0;
+    round_number = 1;
+    round_reset();
+    show_step(CC_STILL);
+}
+
+
+static void begin_routine(void) {
+    if (!routine_running) {
+        compass_routine_begin();
+        routine_running = true;
+        routine_start_us = esp_timer_get_time();
+    }
+    start_still();
+}
+
+
+static void end_routine(bool save) {
+    if (routine_running) {
+        compass_routine_end(save, result_mean);
+        routine_running = false;
+    }
+}
+
+
+// The field, once per tick: kept for the round's judgement when the sensor is sure of it and no beep sounds
+static void sample_field(float * strength, uint8_t * status) {
+    float field[3];
+    *strength = 0;
+    *status = 0;
+    if (!compass_field(field, strength, status)) {
+        return;
+    }
+    last_status = *status;
+    if (*status < CC_SETTLED_STATUS || esp_timer_get_time() < quiet_until_us) {
+        return;
+    }
+    if (field_count == 0) {
+        field_min = *strength;
+        field_max = *strength;
+    }
+    field_min = fminf(field_min, *strength);
+    field_max = fmaxf(field_max, *strength);
+    field_sum += *strength;
+    field_count++;
+}
+
+
+// After the third move: pass, another round, or a failure that says why
+static void judge_round(void) {
+    const int min_count = CC_SETTLED_MIN_S * 1000 / CC_TIMER_MS;
+    result_mean = field_count > 0 ? field_sum / (float) field_count : 0;
+    result_spread = field_count > 0 ? field_max - field_min : 0;
+    const bool settled = last_status >= CC_SETTLED_STATUS && field_count >= min_count;
+    const bool strong = settled && result_mean > CC_EARTH_MAX_UT;
+    const bool pass = settled && !strong && result_mean >= CC_EARTH_MIN_UT && result_spread <= CC_SPREAD_UT;
+    const char * verdict = pass ? "pass" : strong ? "strong" : round_number < CC_ROUNDS ? "again" : "settle";
+    ESP_LOGI(TAG, "round=%d status=%u n=%d mean=%.1f min=%.1f max=%.1f spread=%.1f t=%" PRId64 " -> %s",
+             round_number, last_status, field_count, (double) result_mean, (double) field_min, (double) field_max,
+             (double) result_spread, (esp_timer_get_time() - routine_start_us) / 1000, verdict);
+
+    if (pass) {
+        end_routine(true);
+        show_step(CC_PASS);
+    }
+    else if (strong) {
+        end_routine(false);
+        show_step(CC_FAIL_STRONG);
+    }
+    else if (round_number < CC_ROUNDS) {
+        round_number++;
+        round_reset();
+        memset(q_start, 0, sizeof(q_start));
+        far_reached = false;
+        show_step(CC_MOVE_ROLL);
+    }
+    else {
+        end_routine(false);
+        show_step(CC_FAIL_SETTLE);
+    }
+}
+
+
+static void cc_timer_cb(lv_timer_t * timer) {
+    if (cc_step < CC_STILL || cc_step > CC_MOVE_TURN) {
+        return;
+    }
+    float q[4];
+    const uint32_t count = bno085_get_game_rotation_quaternion(bno085_dev, q);
+    if (count == last_report_count) {
+        return;  // no new report
+    }
+    const bool first = last_report_count == 0;
+    last_report_count = count;
+    float strength = 0;
+    uint8_t status = 0;
+    sample_field(&strength, &status);
+    const int64_t now_us = esp_timer_get_time();
+
+    if (cc_step == CC_STILL) {
+        float r[4];
+        relative_turn(q_start, q, r);
+        if (first || turn_angle_deg(r) > CC_STILL_DEG) {
+            if (!first && now_us - still_since_us > 300 * 1000 && !moved) {
+                moved = true;
+                show_step(CC_STILL);
+            }
+            memcpy(q_start, q, sizeof(q_start));
+            still_since_us = now_us;
+        }
+        const int64_t still_us = now_us - still_since_us;
+        set_ring((int32_t) (still_us * 100 / (CC_STILL_S * 1000000LL)), lv_palette_main(LV_PALETTE_ORANGE));
+        if (still_us >= CC_STILL_S * 1000000LL) {
+            ESP_LOGI(TAG, "still t=%" PRId64, (now_us - routine_start_us) / 1000);
+            beep();
+            memcpy(q_start, q, sizeof(q_start));
+            far_reached = false;
+            show_step(CC_MOVE_ROLL);
+        }
+        return;
+    }
+
+    // A move: about the screen's normal (Z), its left-right axis (X), its long axis (Y)
+    static const int axes[] = {2, 0, 1};
+    const int move = cc_step - CC_MOVE_ROLL;
+    if (q_start[0] == 0 && q_start[1] == 0 && q_start[2] == 0 && q_start[3] == 0) {
+        memcpy(q_start, q, sizeof(q_start));  // a new round starts where the unit is
+    }
+    float r[4];
+    relative_turn(q_start, q, r);
+    const float twist = fabsf(twist_deg(r, axes[move]));
+    const float angle = turn_angle_deg(r);
+    if ((tick++ % CC_LOG_EVERY) == 0) {
+        ESP_LOGI(TAG, "cc t=%" PRId64 " step=%s round=%d twist=%.0f angle=%.0f far=%d m=%.1f mst=%u",
+                 (now_us - routine_start_us) / 1000, step_names[cc_step], round_number, (double) twist,
+                 (double) angle, far_reached, (double) strength, status);
+    }
+    if (!far_reached) {
+        set_ring((int32_t) fminf(100.0f, twist * 100.0f / 180.0f), lv_palette_lighten(LV_PALETTE_GREY, 1));
+        if (twist >= CC_FAR_DEG) {
+            far_reached = true;
+            set_ring(100, lv_palette_main(LV_PALETTE_ORANGE));
+        }
+        return;
+    }
+    if (angle > CC_BACK_DEG) {
+        return;
+    }
+    ESP_LOGI(TAG, "move=%s done t=%" PRId64, step_names[cc_step], (now_us - routine_start_us) / 1000);
+    beep();
+    memcpy(q_start, q, sizeof(q_start));
+    far_reached = false;
+    if (cc_step == CC_MOVE_TURN) {
+        judge_round();
+    }
+    else {
+        show_step((cc_step_t) (cc_step + 1));
+    }
+}
+
+
+/*
+----------------------------------------------------
+Buttons, entry and exit
+----------------------------------------------------
+*/
+
+static void leave_compass_calibration(void) {
+    lv_obj_t * back = last_tile_before_enter_compass_calibration != NULL ?
+                      last_tile_before_enter_compass_calibration : default_tile;
+    main_tileview_jump_to(back);
+}
+
+
+// Start; Try again; Done
+static void primary_clicked_cb(lv_event_t * e) {
+    if (cc_step == CC_PASS) {
+        leave_compass_calibration();
+        return;
+    }
+    begin_routine();
+}
+
+
+// Cancel: nothing saved
+static void secondary_clicked_cb(lv_event_t * e) {
+    ESP_LOGI(TAG, "Cancelled at %s", step_names[cc_step]);
+    end_routine(false);
+    leave_compass_calibration();
+}
+
+
+void enter_compass_calibration_mode(bool enable) {
+    ESP_LOGI(TAG, "Compass calibration %s", enable ? "entered" : "left");
+
+    if (enable) {
+        prevent_idle_mode_enter(true);
+        rotation_before = system_config.rotation;
+        system_config_set_rotation(LV_DISPLAY_ROTATION_0);  // RAM only: the moves are told for the unit held upright
+        bno085_enable_game_rotation_vector_report(bno085_dev, SENSOR_GAME_ROTATION_VECTOR_REPORT_PERIOD_MS);
+        last_report_count = 0;
+        show_step(CC_INTRO);
+        if (cc_timer == NULL) {
+            cc_timer = lv_timer_create(cc_timer_cb, CC_TIMER_MS, NULL);
+        }
+    }
+    else {
+        if (cc_timer != NULL) {
+            lv_timer_delete(cc_timer);
+            cc_timer = NULL;
+        }
+        end_routine(false);  // left in the middle (Cancel, or anything else): nothing saved
+        if (!sensor_config.enable_game_rotation_vector_report) {
+            bno085_enable_game_rotation_vector_report(bno085_dev, 0);
+        }
+        system_config_set_rotation(rotation_before);
+        prevent_idle_mode_enter(false);
+    }
+}
+
+
+/*
+----------------------------------------------------
+Building the screen
+----------------------------------------------------
+*/
+
+static lv_obj_t * create_button(lv_obj_t * parent, lv_color_t colour, lv_obj_t ** label, lv_event_cb_t cb) {
+    lv_obj_t * button = value_editor_create_button(parent, LV_PALETTE_GREY);
+    lv_obj_set_size(button, CC_SCREEN_W - 2 * DISPLAY_MARGIN_PX, CC_BUTTON_H);
+    lv_obj_set_style_bg_color(button, colour, LV_PART_MAIN);
+    *label = value_editor_create_label(button, &lv_font_montserrat_32);
+    lv_obj_add_event_cb(button, cb, LV_EVENT_SHORT_CLICKED, NULL);
+    return button;
+}
+
+
+static lv_obj_t * create_text(lv_obj_t * parent, int32_t y, const lv_font_t * font, lv_color_t colour) {
+    lv_obj_t * label = lv_label_create(parent);
+    lv_obj_set_width(label, CC_SCREEN_W - 2 * CC_TEXT_SIDE_PX);
+    lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_font(label, font, LV_PART_MAIN);
+    lv_obj_set_style_text_color(label, colour, LV_PART_MAIN);
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_obj_set_pos(label, CC_TEXT_SIDE_PX, y);
+    return label;
+}
+
+
+// The pictograms' lines: the points stay for the line's life
+static lv_point_precise_t arc_points[3][CC_ARC_POINTS];
+static lv_point_precise_t head_points[3][2][3];
+static lv_point_precise_t axis_points[2][2];
+static lv_point_precise_t still_points[3][5];
+
+#define PICTO_C (CC_RING_PX / 2)
+
+static lv_obj_t * create_line(lv_obj_t * parent, const lv_point_precise_t * points, uint32_t count, int32_t width,
+                              lv_color_t colour) {
+    lv_obj_t * line = lv_line_create(parent);
+    lv_line_set_points(line, points, count);
+    lv_obj_set_style_line_width(line, width, LV_PART_MAIN);
+    lv_obj_set_style_line_color(line, colour, LV_PART_MAIN);
+    lv_obj_set_style_line_rounded(line, true, LV_PART_MAIN);
+    lv_obj_set_pos(line, 0, 0);
+    return line;
+}
+
+
+static void create_unit(lv_obj_t * parent) {
+    lv_obj_t * unit = lv_obj_create(parent);
+    lv_obj_remove_style_all(unit);
+    lv_obj_set_size(unit, 28, 46);
+    lv_obj_set_style_radius(unit, 7, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(unit, lv_color_hex(0x1c1c1e), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(unit, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_color(unit, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_border_width(unit, 2, LV_PART_MAIN);
+    lv_obj_center(unit);
+    lv_obj_t * mark = lv_obj_create(unit);
+    lv_obj_remove_style_all(mark);
+    lv_obj_set_size(mark, 14, 4);
+    lv_obj_set_style_radius(mark, 2, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(mark, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(mark, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_center(mark);
+}
+
+
+// An arrow along an ellipse about the pictogram's centre, from `from_deg` to `to_deg` (screen angles, y down), with a
+// head at each end: there and back
+static void create_arrow(lv_obj_t * parent, int index, float rx, float ry, float from_deg, float to_deg) {
+    const lv_color_t orange = lv_palette_main(LV_PALETTE_ORANGE);
+    for (int i = 0; i < CC_ARC_POINTS; i++) {
+        const float t = (from_deg + (to_deg - from_deg) * (float) i / (CC_ARC_POINTS - 1)) * (float) M_PI / 180.0f;
+        arc_points[index][i].x = PICTO_C + rx * cosf(t);
+        arc_points[index][i].y = PICTO_C + ry * sinf(t);
+    }
+    create_line(parent, arc_points[index], CC_ARC_POINTS, 4, orange);
+    for (int end = 0; end < 2; end++) {
+        // The head points back along the arc, from its tip
+        const lv_point_precise_t tip = arc_points[index][end == 0 ? 0 : CC_ARC_POINTS - 1];
+        const lv_point_precise_t prev = arc_points[index][end == 0 ? 2 : CC_ARC_POINTS - 3];
+        const float bx = (float) (prev.x - tip.x);
+        const float by = (float) (prev.y - tip.y);
+        const float n = sqrtf(bx * bx + by * by);
+        const float ux = bx / n;
+        const float uy = by / n;
+        const float c = cosf(0.6f);
+        const float s = sinf(0.6f);
+        const float len = 9.0f;
+        head_points[index][end][0].x = tip.x + len * (ux * c - uy * s);
+        head_points[index][end][0].y = tip.y + len * (ux * s + uy * c);
+        head_points[index][end][1] = tip;
+        head_points[index][end][2].x = tip.x + len * (ux * c + uy * s);
+        head_points[index][end][2].y = tip.y + len * (-ux * s + uy * c);
+        create_line(parent, head_points[index][end], 3, 4, orange);
+    }
+}
+
+
+static lv_obj_t * create_axis(lv_obj_t * parent, int index, bool vertical) {
+    axis_points[index][0].x = vertical ? PICTO_C : PICTO_C - 54;
+    axis_points[index][0].y = vertical ? PICTO_C - 54 : PICTO_C;
+    axis_points[index][1].x = vertical ? PICTO_C : PICTO_C + 54;
+    axis_points[index][1].y = vertical ? PICTO_C + 54 : PICTO_C;
+    lv_obj_t * line = create_line(parent, axis_points[index], 2, 2, lv_palette_main(LV_PALETTE_GREY));
+    lv_obj_set_style_line_dash_width(line, 4, LV_PART_MAIN);
+    lv_obj_set_style_line_dash_gap(line, 5, LV_PART_MAIN);
+    lv_obj_set_style_line_rounded(line, false, LV_PART_MAIN);
+    return line;
+}
+
+
+static lv_obj_t * create_picto_layer(lv_obj_t * parent) {
+    lv_obj_t * layer = lv_obj_create(parent);
+    lv_obj_remove_style_all(layer);
+    lv_obj_set_size(layer, CC_RING_PX, CC_RING_PX);
+    lv_obj_set_pos(layer, (CC_SCREEN_W - CC_RING_PX) / 2, CC_RING_Y);
+    lv_obj_set_clickable(layer, false);
+    lv_obj_set_scrollable(layer, false);
+    return layer;
+}
+
+
+static void create_pictos(lv_obj_t * screen) {
+    pictos[PICTO_NONE] = NULL;
+
+    // Set down: the unit lying on a table
+    pictos[PICTO_STILL] = create_picto_layer(screen);
+    static const float still[3][5][2] = {
+        {{-52, 22}, {52, 22}},
+        {{-42, 19}, {-22, -1}, {42, -1}, {22, 19}, {-42, 19}},
+        {{-4, 9}, {10, 9}},
+    };
+    static const uint32_t still_count[] = {2, 5, 2};
+    for (int l = 0; l < 3; l++) {
+        for (uint32_t i = 0; i < still_count[l]; i++) {
+            still_points[l][i].x = PICTO_C + still[l][i][0];
+            still_points[l][i].y = PICTO_C + still[l][i][1];
+        }
+    }
+    create_line(pictos[PICTO_STILL], still_points[0], 2, 3, lv_palette_main(LV_PALETTE_GREY));
+    create_line(pictos[PICTO_STILL], still_points[1], 5, 3, lv_color_white());
+    create_line(pictos[PICTO_STILL], still_points[2], 2, 4, lv_palette_main(LV_PALETTE_ORANGE));
+
+    // Upside down: a steering wheel, about the screen's normal
+    pictos[PICTO_ROLL] = create_picto_layer(screen);
+    create_unit(pictos[PICTO_ROLL]);
+    create_arrow(pictos[PICTO_ROLL], 0, 40, 40, -30, 210);
+
+    // Tip it over: about the left-right axis
+    pictos[PICTO_TIP] = create_picto_layer(screen);
+    create_axis(pictos[PICTO_TIP], 0, false);
+    create_unit(pictos[PICTO_TIP]);
+    create_arrow(pictos[PICTO_TIP], 1, 22, 46, -70, 250);
+
+    // Turn it away: a door, about the long axis
+    pictos[PICTO_TURN] = create_picto_layer(screen);
+    create_axis(pictos[PICTO_TURN], 1, true);
+    create_unit(pictos[PICTO_TURN]);
+    create_arrow(pictos[PICTO_TURN], 2, 46, 17, -160, 160);
+}
+
+
+void create_compass_calibration_view(lv_obj_t * parent) {
+    lv_obj_t * screen = lv_obj_create(parent);
+    lv_obj_remove_style_all(screen);
+    lv_obj_set_size(screen, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(screen, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_scrollable(screen, false);
+
+    const lv_color_t grey = lv_palette_lighten(LV_PALETTE_GREY, 1);
+    title_label = create_text(screen, CC_TITLE_Y, &lv_font_montserrat_28, lv_color_white());
+    caption_label = create_text(screen, CC_CAPTION_Y, &lv_font_montserrat_20, grey);
+    body_label = create_text(screen, CC_BODY_Y, &lv_font_montserrat_20, grey);
+
+    // The moves: one pill each, orange when done, white for the one now
+    const int32_t pills_x = (CC_SCREEN_W - 3 * CC_PILL_W - 2 * 8) / 2;
+    for (int i = 0; i < 3; i++) {
+        pills[i] = lv_obj_create(screen);
+        lv_obj_remove_style_all(pills[i]);
+        lv_obj_set_size(pills[i], CC_PILL_W, CC_PILL_H);
+        lv_obj_set_pos(pills[i], pills_x + i * (CC_PILL_W + 8), CC_PILLS_Y);
+        lv_obj_set_style_radius(pills[i], CC_PILL_H / 2, LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(pills[i], LV_OPA_COVER, LV_PART_MAIN);
+    }
+
+    // The ring, as the factory routine's: orange while still, grey as it turns (full at 180 degrees)
+    ring = lv_arc_create(screen);
+    lv_obj_set_size(ring, CC_RING_PX, CC_RING_PX);
+    lv_obj_set_pos(ring, (CC_SCREEN_W - CC_RING_PX) / 2, CC_RING_Y);
+    lv_arc_set_range(ring, 0, 100);
+    lv_arc_set_bg_angles(ring, 0, 360);
+    lv_arc_set_rotation(ring, 270);
+    lv_obj_set_clickable(ring, false);
+    lv_obj_set_style_arc_width(ring, 11, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(ring, 11, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(ring, lv_palette_darken(LV_PALETTE_GREY, 3), LV_PART_MAIN);
+    lv_obj_set_style_opa(ring, LV_OPA_TRANSP, LV_PART_KNOB);
+    create_pictos(screen);
+
+    // The pass: the accuracy reached and the field it settled on
+    result_box = lv_obj_create(screen);
+    lv_obj_remove_style_all(result_box);
+    lv_obj_set_size(result_box, CC_SCREEN_W, 250);
+    lv_obj_set_pos(result_box, 0, 96);
+    lv_obj_t * accuracy_caption = create_text(result_box, 0, &lv_font_montserrat_20, grey);
+    lv_label_set_text(accuracy_caption, "Accuracy");
+    accuracy_value = create_text(result_box, 26, &lv_font_montserrat_40, lv_color_white());
+    lv_obj_t * field_caption = create_text(result_box, 90, &lv_font_montserrat_20, grey);
+    lv_label_set_text(field_caption, "Field");
+    field_value = create_text(result_box, 116, &lv_font_montserrat_40, lv_color_white());
+    spread_label = create_text(result_box, 166, &lv_font_montserrat_20, grey);
+
+    const int32_t lower_y = CC_SCREEN_H - DISPLAY_MARGIN_PX - CC_BUTTON_H;
+    primary_button = create_button(screen, lv_palette_darken(LV_PALETTE_ORANGE, 2), &primary_label,
+                                   primary_clicked_cb);
+    lv_obj_set_pos(primary_button, DISPLAY_MARGIN_PX, lower_y - CC_GAP - CC_BUTTON_H);
+    secondary_button = create_button(screen, lv_palette_darken(LV_PALETTE_GREY, 3), &secondary_label,
+                                     secondary_clicked_cb);
+    lv_obj_set_pos(secondary_button, DISPLAY_MARGIN_PX, lower_y);
+
+    show_step(CC_INTRO);
+}

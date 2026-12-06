@@ -45,6 +45,7 @@
 #include "display_shape.h"
 #include "kestrel_service.h"
 #include "buzzer.h"
+#include "compass.h"
 #include "ballistics.h"
 #include "resolver.h"
 #include "dope_view.h"
@@ -1600,6 +1601,7 @@ static bool rc_cmd_compass(int argc, char **argv, char *reply, size_t reply_size
     if (argc == 1) {
         rc_compass_sample_t s;
         rc_compass_read(&s);
+        const compass_record_t rec = compass_record();
         const bool running = esp_timer_is_active(rc_compass_timer);
         const long left_s = running ? (long) ((rc_compass_length_us - (esp_timer_get_time() - rc_compass_start_us))
                                               / 1000000) : 0;
@@ -1610,8 +1612,9 @@ static bool rc_cmd_compass(int argc, char **argv, char *reply, size_t reply_size
         const float field = sqrtf(s.m[0] * s.m[0] + s.m[1] * s.m[1] + s.m[2] * s.m[2]);
         return rc_reply(reply, reply_size, true,
                         "@ok compass h=%s acc=%.1f st=%u n=%" PRIu32 " m=%.1f,%.1f,%.1f |m|=%.1f mst=%u mn=%" PRIu32
-                        " run=%ld", heading, (double) s.accuracy_deg, s.status, s.count, (double) s.m[0],
-                        (double) s.m[1], (double) s.m[2], (double) field, s.m_status, s.m_count, left_s);
+                        " run=%ld rec=%d,%.1f,%" PRIu32, heading, (double) s.accuracy_deg, s.status, s.count,
+                        (double) s.m[0], (double) s.m[1], (double) s.m[2], (double) field, s.m_status, s.m_count,
+                        left_s, rec.calibrated, (double) rec.field_ut, rec.passes);
     }
     // `compass save` writes the hub's calibration data to its flash; `compass autosave <0|1>` switches its periodic
     // saving (ADR-025 step 1). Both are kept by the hub, not by us
