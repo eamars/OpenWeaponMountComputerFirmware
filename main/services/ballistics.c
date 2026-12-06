@@ -50,7 +50,23 @@ static const ballistics_stage_t stage_default = {
 };
 HEAPS_CAPS_ATTR static ballistics_stage_t stage;
 static uint32_t change_count;           // the stage, the weather or the rifle changed
+static int64_t sent_us = -1;            // when Send went through, since the unit started
 static esp_err_t save_stage(bool changed);
+
+
+// Under status_mutex: the stage, the weather or the rifle changed, so the holds on the dope card are no longer the
+// stage's. True when that turned a sent stage to Changed since sent, which is stored with the stage
+static bool note_change(bool changed) {
+    if (!changed) {
+        return false;
+    }
+    change_count++;
+    if (stage.sent == BALLISTICS_SENT) {
+        stage.sent = BALLISTICS_CHANGED_SINCE_SENT;
+        return true;
+    }
+    return false;
+}
 // A copy of the stage to store or to solve, off the callers' stacks; any task, one at a time
 static SemaphoreHandle_t scratch_mutex = NULL;
 HEAPS_CAPS_ATTR static ballistics_stage_t scratch;
@@ -123,8 +139,9 @@ static void on_rifle_read(const uint8_t * record, size_t len, const kl_live_t * 
     status.have_rifle = true;
     status.rifle_id++;
     status.rifle = info;
-    change_count++;
+    const bool save_sent = note_change(true);
     xSemaphoreGive(status_mutex);
+    ESP_ERROR_CHECK_WITHOUT_ABORT(save_stage(save_sent));
 
     if (live != NULL) {
         check_against_kestrel(live);
@@ -180,7 +197,7 @@ static int16_t to_x10(float value) {
 // the Kestrel; it is stored only from a one-off read, so Stream's readings (one a second or so) write nothing
 static void on_live(const kl_live_t * live, kestrel_live_source_t source) {
     bool save_weather = false;
-    bool save_wind = false;
+    bool save_wind = false;     // the stage: its wind, or its sent state
     xSemaphoreTake(status_mutex, portMAX_DELAY);
     if (weather.source == BALLISTICS_WEATHER_KESTREL) {
         ballistics_weather_t w = weather;
@@ -199,7 +216,7 @@ static void on_live(const kl_live_t * live, kestrel_live_source_t source) {
         const bool changed = memcmp(&w, &weather, sizeof(w)) != 0;
         weather = w;
         kestrel_weather_us = esp_timer_get_time();
-        change_count += changed;
+        save_wind |= note_change(changed);
         save_weather = changed && source != KESTREL_LIVE_STREAM;
     }
     if (source == KESTREL_LIVE_ASKED && kestrel_wind_wanted) {
@@ -211,7 +228,7 @@ static void on_live(const kl_live_t * live, kestrel_live_source_t source) {
         stage.wind_x10 = (uint16_t) (wind < 0 ? 0 : wind > 200 ? 200 : wind);
         stage.gust_x10 = (uint16_t) (gust == wind || gust < 0 ? 0 : gust > 200 ? 200 : gust);
         stage.wind_clock = (uint16_t) (((clock % 24) + 24) % 24);
-        change_count++;
+        note_change(true);
         save_wind = true;
         ESP_LOGI(TAG, "stage wind from the Kestrel: %.1f / %.1f m/s from %.0f deg", live->wind_speed1_ms,
                  live->wind_speed2_ms, live->wind_direction_deg);
@@ -247,8 +264,9 @@ esp_err_t ballistics_set_weather(const ballistics_weather_t * value) {
     xSemaphoreTake(status_mutex, portMAX_DELAY);
     const bool changed = memcmp(&weather, value, sizeof(weather)) != 0;
     weather = *value;
-    change_count += changed;
+    const bool save_sent = note_change(changed);
     xSemaphoreGive(status_mutex);
+    ESP_ERROR_CHECK_WITHOUT_ABORT(save_stage(save_sent));
     return changed ? save_config(WEATHER_NAMESPACE, (void *) value, sizeof(*value)) : ESP_OK;
 }
 
@@ -279,7 +297,7 @@ esp_err_t ballistics_set_stage_wind(uint16_t wind_x10, uint16_t gust_x10, uint16
     stage.wind_x10 = wind_x10;
     stage.gust_x10 = gust_x10;
     stage.wind_clock = wind_clock;
-    change_count += changed;
+    note_change(changed);
     xSemaphoreGive(status_mutex);
     return save_stage(changed);
 }
@@ -287,8 +305,10 @@ esp_err_t ballistics_set_stage_wind(uint16_t wind_x10, uint16_t gust_x10, uint16
 
 esp_err_t ballistics_clear_stage(void) {
     xSemaphoreTake(status_mutex, portMAX_DELAY);
+    const uint16_t sent = stage.sent;       // the dope card keeps what was sent
     stage = stage_default;
-    change_count++;
+    stage.sent = sent;
+    note_change(true);
     xSemaphoreGive(status_mutex);
     return save_stage(true);
 }
@@ -310,7 +330,7 @@ esp_err_t ballistics_set_target_range(int index, uint16_t range_m) {
         t->angle_x10 = BALLISTICS_NOT_AIMED;
         t->inclination_x10 = 0;
     }
-    change_count += changed;
+    note_change(changed);
     xSemaphoreGive(status_mutex);
     return save_stage(changed);
 }
@@ -328,9 +348,27 @@ esp_err_t ballistics_set_target_aim(int index, int16_t angle_x10, int16_t inclin
     const bool changed = t->angle_x10 != angle_x10 || t->inclination_x10 != inclination_x10;
     t->angle_x10 = angle_x10;
     t->inclination_x10 = inclination_x10;
-    change_count += changed;
+    note_change(changed);
     xSemaphoreGive(status_mutex);
     return save_stage(changed);
+}
+
+
+esp_err_t ballistics_mark_sent(uint32_t solved_count) {
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    const bool current = solved_count == change_count;
+    stage.sent = current ? BALLISTICS_SENT : BALLISTICS_CHANGED_SINCE_SENT;
+    sent_us = current ? esp_timer_get_time() : -1;
+    xSemaphoreGive(status_mutex);
+    return save_stage(true);
+}
+
+
+int32_t ballistics_sent_age_s(void) {
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    const int64_t at = stage.sent == BALLISTICS_SENT ? sent_us : -1;
+    xSemaphoreGive(status_mutex);
+    return at < 0 ? -1 : (int32_t) ((esp_timer_get_time() - at) / 1000000);
 }
 
 

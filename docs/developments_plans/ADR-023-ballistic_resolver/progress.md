@@ -137,3 +137,12 @@ Built; not yet run on a unit.
 - **The inclination** is the level's pitch at Set, as step 1c's; which way is up is still the owner's check.
 - **Stored:** `ballistics_set_target_aim` (angle and inclination, tenths of a degree, in the stage).
 - To prove on the turret (yaw steps, as step 2's swing): each swing from A within well under 15 degrees of the turret's, and right is right (the turret's yaw direction seen against the unit's screen).
+
+## Step 5: Send to the dope card (2026-12-06)
+
+Built; not yet run on a unit.
+
+- **Send to the dope card** (the last row of the stage card, orange as the dope tile's Pull; shown while some target has holds): works the stage out again, writes every target's elevation, wind, gust (none when the stage has no gust) and range into the dope card, marked as from the resolver (`DOPE_TARGET_FROM_RESOLVER`, cleared by a hand edit as the Kestrel's mark is), and clears the card's other targets. The card is saved once and the level shows it at once (`dope_card_replace`).
+- **The line under Send:** "Not sent yet", "Sent just now" / "Sent 3 min ago", or "Changed since sent". The unit has no clock, so the time is an age, not "Sent 14:02"; after a restart a card still as sent reads "Sent", its age unknown.
+- **Changed since sent** follows any change to a target, its aim, the stage wind, the weather (a Kestrel's reading included) or the rifle, and Clear the stage. It is stored with the stage (its spare field, so the stage's stored layout is unchanged): a restart keeps it.
+- **Remote control:** `stage` gives `sent=no|yes|changed`.

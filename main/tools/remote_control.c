@@ -718,8 +718,10 @@ static bool rc_cmd_stage(int argc, char **argv, char *reply, size_t reply_size) 
     ballistics_solve_stage(BALLISTICS_STAGE_MAX, answers);
     const long took_ms = (long) ((esp_timer_get_time() - start) / 1000);
 
-    int used = snprintf(reply, reply_size, "@ok stage wind=%u.%u/%u.%u from=%u ms=%ld", stage.wind_x10 / 10,
-                        stage.wind_x10 % 10, stage.gust_x10 / 10, stage.gust_x10 % 10, stage.wind_clock * 15U, took_ms);
+    static const char * const sent_names[] = {"no", "yes", "changed"};
+    int used = snprintf(reply, reply_size, "@ok stage wind=%u.%u/%u.%u from=%u sent=%s ms=%ld", stage.wind_x10 / 10,
+                        stage.wind_x10 % 10, stage.gust_x10 / 10, stage.gust_x10 % 10, stage.wind_clock * 15U,
+                        stage.sent < 3 ? sent_names[stage.sent] : "?", took_ms);
     for (int i = 0; i < BALLISTICS_STAGE_MAX && used > 0 && (size_t) used < reply_size; i++) {
         const ballistics_target_t * t = &stage.target[i];
         if (t->range_m == 0) {

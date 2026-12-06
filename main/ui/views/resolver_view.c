@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "esp_err.h"
 #include "esp_log.h"
@@ -19,7 +20,7 @@
 #include "value_editor.h"
 
 // The stage card (ADR-023 board 4), the tile left of the level: the stage's one wind on top, then one row per target
-// with its holds, then Add target. A row opens the target's page (board 1's layout for one target: Back, the holds,
+// with its holds, then Add target and Send to the dope card. A row opens the target's page (board 1's layout for one target: Back, the holds,
 // Range, Aimed, Next); the wind row opens the stage wind's page (Wind, Gust, From at A, From the Kestrel, Done). Rows
 // are locked to the grid: two to a screen in landscape, three in portrait. The holds are worked out again whenever the
 // stage, the weather or the rifle changed (ballistics_change_count), or the dope card's size or names did.
@@ -77,6 +78,9 @@ HEAPS_CAPS_ATTR static target_row_t rows[BALLISTICS_STAGE_MAX];
 static lv_obj_t * add_row = NULL;
 static lv_obj_t * add_letter = NULL;
 static int add_index = -1;              // the target Add opens; -1 when the card is full
+static lv_obj_t * send_row = NULL;
+static lv_obj_t * send_status = NULL;   // where the dope card stands
+HEAPS_CAPS_ATTR static dope_target_t send_card[DOPE_TARGET_MAX];
 
 // One target's page
 static lv_obj_t * page = NULL;
@@ -155,20 +159,36 @@ static void format_angle(char * buf, size_t size, int index, const ballistics_ta
 }
 
 
+// A target's holds as a dope card target, marked as from the resolver, with its range; false when it has none
+static bool dope_target_of(int index, dope_target_t * dt) {
+    const ballistics_answer_t * a = &answers[index];
+    if (index >= shown_count || stage.target[index].range_m == 0 || a->result != ESP_OK) {
+        return false;
+    }
+    dope_target_from_kestrel(dt, a->holds.elevation_mil, a->holds.wind1_mil, a->holds.wind2_mil);
+    dt->flags = (dt->flags & ~DOPE_TARGET_FROM_KESTREL) | DOPE_TARGET_FROM_RESOLVER;
+    dt->range_m = stage.target[index].range_m;
+    if (stage.gust_x10 == 0) {
+        // No gust: no second hold
+        dt->gust_x10 = DOPE_HOLD_NONE;
+        dt->flags &= ~(DOPE_TARGET_GUST_LEFT | DOPE_TARGET_GUST_RIGHT);
+    }
+    return true;
+}
+
+
 // A target's holds as the dope card writes them; "-" when it has none
 static void format_holds(int index, char * elevation, char * wind, char * gust, size_t size) {
-    const ballistics_answer_t * a = &answers[index];
-    if (a->result != ESP_OK) {
+    dope_target_t dt;
+    if (!dope_target_of(index, &dt)) {
         snprintf(elevation, size, "-");
         snprintf(wind, size, "-");
         gust[0] = '\0';
         return;
     }
-    dope_target_t dt;
-    dope_target_from_kestrel(&dt, a->holds.elevation_mil, a->holds.wind1_mil, a->holds.wind2_mil);
     dope_format_elevation(elevation, size, dt.elevation_x10);
     dope_format_target_wind(wind, size, &dt);
-    if (stage.gust_x10 == 0) {
+    if (dt.gust_x10 == DOPE_HOLD_NONE) {
         gust[0] = '\0';
         return;
     }
@@ -254,8 +274,37 @@ static void lock_rows_to_list(void) {
         lv_obj_set_height(rows[i].row, row_height);
     }
     lv_obj_set_height(add_row, row_height);
+    lv_obj_set_height(send_row, row_height);
     display_locked_list_snap(list, (height + CARD_GAP_PX) / (row_height + CARD_GAP_PX));
     lv_async_call(realign_list_async, NULL);    // once laid out
+}
+
+
+// The line under Send: "Not sent yet", "Sent 3 min ago", "Changed since sent"; redrawn only when its text changes
+static void show_send_status(void) {
+    char text[32];
+    if (stage.sent == BALLISTICS_SENT) {
+        const int32_t age = ballistics_sent_age_s();
+        if (age < 0) {
+            snprintf(text, sizeof(text), "Sent");
+        }
+        else if (age < 60) {
+            snprintf(text, sizeof(text), "Sent just now");
+        }
+        else if (age < 3600) {
+            snprintf(text, sizeof(text), "Sent %ld min ago", (long) (age / 60));
+        }
+        else {
+            snprintf(text, sizeof(text), "Sent %ld h ago", (long) (age / 3600));
+        }
+    }
+    else {
+        snprintf(text, sizeof(text), "%s",
+                 stage.sent == BALLISTICS_CHANGED_SINCE_SENT ? "Changed since sent" : "Not sent yet");
+    }
+    if (strcmp(lv_label_get_text(send_status), text) != 0) {
+        lv_label_set_text(send_status, text);
+    }
 }
 
 
@@ -284,6 +333,18 @@ static void show_card(void) {
         lv_label_set_text(add_letter, name);
         mask |= 1U << 31;
     }
+
+    // Send, while some target has holds to send
+    bool any_holds = false;
+    for (int i = 0; i < count && i < BALLISTICS_STAGE_MAX; i++) {
+        any_holds |= answers[i].result == ESP_OK && stage.target[i].range_m != 0;
+    }
+    lv_obj_set_hidden(send_row, !any_holds);
+    if (any_holds) {
+        mask |= 1U << 30;
+    }
+    show_send_status();
+
     if (mask != shown_rows_mask) {
         shown_rows_mask = mask;
         lock_rows_to_list();
@@ -406,6 +467,9 @@ static void refresh_timer_cb(lv_timer_t * timer) {
     if (ballistics_change_count() != shown_change_count || dope_target_count() != shown_count ||
         dope_settings.target_names != shown_names || dope_current_target() != shown_current) {
         refresh();
+    }
+    else {
+        show_send_status();     // its age
     }
 }
 
@@ -581,6 +645,28 @@ static void kestrel_clicked_cb(lv_event_t * e) {
 }
 
 
+// Send: every target's holds onto the dope card, worked out again now; the card's other targets are cleared
+static void send_clicked_cb(lv_event_t * e) {
+    refresh();
+    const uint32_t solved = shown_change_count;
+    int sent = 0;
+    for (int i = 0; i < DOPE_TARGET_MAX; i++) {
+        dope_target_t * dt = &send_card[i];
+        if (dope_target_of(i, dt)) {
+            sent++;
+        }
+        else {
+            memset(dt, 0, sizeof(*dt));
+            dt->gust_x10 = DOPE_HOLD_NONE;
+        }
+    }
+    dope_card_replace(send_card);
+    ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_mark_sent(solved));
+    ESP_LOGI(TAG, "sent %d targets to the dope card", sent);
+    refresh();
+}
+
+
 static void back_clicked_cb(lv_event_t * e) {
     close_pages();
 }
@@ -730,6 +816,19 @@ static void create_card(void) {
     lv_obj_t * add_caption = create_label(add_text, &lv_font_montserrat_32, lv_color_white());
     lv_label_set_text(add_caption, "Add target");
     add_letter = create_label(add_text, &lv_font_montserrat_24, lv_palette_main(LV_PALETTE_ORANGE));
+
+    // Send: the card's one primary action, orange as the dope tile's Pull, with where the dope card stands under it
+    send_row = create_list_row(send_clicked_cb, NULL);
+    lv_obj_set_style_bg_color(send_row, lv_palette_darken(LV_PALETTE_ORANGE, 2), LV_PART_MAIN);
+    lv_obj_set_flex_flow(send_row, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(send_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(send_row, 6, LV_PART_MAIN);
+    lv_obj_t * send_caption = create_label(send_row, &lv_font_montserrat_32, lv_color_white());
+    lv_label_set_text(send_caption, "Send to the dope card");
+    lv_label_set_long_mode(send_caption, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(send_caption, lv_pct(100));
+    lv_obj_set_style_text_align(send_caption, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    send_status = create_label(send_row, &lv_font_montserrat_20, lv_color_white());
 }
 
 

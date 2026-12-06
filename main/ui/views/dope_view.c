@@ -353,7 +353,7 @@ static void elevation_editor_closed(int32_t value, void * ctx) {
         target->flags = DOPE_TARGET_SET;
     }
     target->elevation_x10 = (int16_t) value;
-    target->flags &= ~DOPE_TARGET_FROM_KESTREL;
+    target->flags &= ~(DOPE_TARGET_FROM_KESTREL | DOPE_TARGET_FROM_RESOLVER);
 
     save_card();
     refresh_card();
@@ -370,8 +370,8 @@ static void wind_editor_closed(int32_t value, void * ctx) {
     // The gust was the Kestrel's bracket; a hand edit replaces the hold, so the bracket no longer applies
     target->wind_x10 = (int16_t) value;
     target->gust_x10 = DOPE_HOLD_NONE;
-    target->flags &= ~(DOPE_TARGET_FROM_KESTREL | DOPE_TARGET_WIND_LEFT | DOPE_TARGET_WIND_RIGHT |
-                       DOPE_TARGET_GUST_LEFT | DOPE_TARGET_GUST_RIGHT);
+    target->flags &= ~(DOPE_TARGET_FROM_KESTREL | DOPE_TARGET_FROM_RESOLVER | DOPE_TARGET_WIND_LEFT |
+                       DOPE_TARGET_WIND_RIGHT | DOPE_TARGET_GUST_LEFT | DOPE_TARGET_GUST_RIGHT);
 
     save_card();
     refresh_card();
@@ -589,6 +589,14 @@ static void apply_pull(const kestrel_status_t * s) {
     }
     refresh_card();
     ESP_LOGI(TAG, "first %d targets replaced by %d from the Kestrel", KL_TARGET_COUNT, s->target_count);
+}
+
+
+void dope_card_replace(const dope_target_t * targets) {
+    memcpy(dope_card.target, targets, sizeof(dope_card.target));
+    save_card();
+    refresh_card();
+    ESP_LOGI(TAG, "card replaced by the stage card's holds");
 }
 
 

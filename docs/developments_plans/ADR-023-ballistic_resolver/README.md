@@ -99,7 +99,7 @@ Each point names the board that draws it.
 - **At the end of the list:**
   - **Add target:** opens the next letter's page.
   - **Send to the dope card,** orange, the card's one primary action, as the dope tile's Pull. It writes every target's elevation, wind, gust and range into the dope card, marked as from the resolver, as a Pull marks targets from the Kestrel. It clears the card's other targets.
-  - The line under Send says where the dope card stands: "not sent yet", "Sent 14:02", or "Changed since sent". It turns to "Changed since sent" after any change to a target, the stage wind, the weather or the rifle, so an old dope card is never taken for the current one.
+  - The line under Send says where the dope card stands: "not sent yet", "Sent 3 min ago", or "Changed since sent" (the unit has no clock, so the time is an age). It turns to "Changed since sent" after any change to a target, the stage wind, the weather or the rifle, so an old dope card is never taken for the current one.
 - **Clear the stage** (in set-up) asks on a full screen, the destructive button in red, as clearing the dope card does. It clears the targets, their aims and the stage wind. The dope card keeps what was last sent.
 
 **Directions, worked out from target A** (boards 3 and 4):

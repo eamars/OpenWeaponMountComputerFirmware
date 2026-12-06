@@ -49,6 +49,13 @@ int32_t ballistics_kestrel_weather_age_s(void);
 #define BALLISTICS_RANGE_MAX_M 1500
 #define BALLISTICS_STAGE_MAX 15     // the dope card's largest size
 #define BALLISTICS_NOT_AIMED INT16_MIN
+
+// Where the dope card stands against the stage (ADR-023 step 5), stored with the stage
+typedef enum {
+    BALLISTICS_NOT_SENT = 0,
+    BALLISTICS_SENT = 1,                // the card holds the stage's holds as they are now
+    BALLISTICS_CHANGED_SINCE_SENT = 2,  // a target, the stage wind, the weather or the rifle changed since
+} ballistics_sent_t;
 typedef struct {
     uint16_t range_m;               // 0: not on the card
     int16_t angle_x10;              // degrees from A, > 0 right; BALLISTICS_NOT_AIMED: on A's line
@@ -60,7 +67,7 @@ typedef struct {
     uint16_t wind_x10;              // m/s, tenths
     uint16_t gust_x10;              // m/s, tenths; 0: no second hold
     uint16_t wind_clock;            // where the wind comes from at A, in half hours from 12:00: 0 head, 6 = 3:00 (right)
-    uint16_t reserved;
+    uint16_t sent;                  // ballistics_sent_t: where the dope card stands
     ballistics_target_t target[BALLISTICS_STAGE_MAX];
 } ballistics_stage_t;
 
@@ -121,6 +128,14 @@ esp_err_t ballistics_set_target_aim(int index, int16_t angle_x10, int16_t inclin
  * out again when it moved
  */
 uint32_t ballistics_change_count(void);
+
+/**
+ * @brief Send went through: the dope card holds the holds worked out at `change_count` (ballistics_change_count()
+ * read before they were). A change since makes it Changed since sent at once. Stored with the stage
+ */
+esp_err_t ballistics_mark_sent(uint32_t change_count);
+/** @brief Seconds since Send while the card is as sent; -1 when not known (not sent, changed, or sent before a restart) */
+int32_t ballistics_sent_age_s(void);
 
 /**
  * @brief The holds for the first `count` targets of the stage, with the rifle in use and the weather. Any task; runs

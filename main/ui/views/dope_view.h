@@ -24,6 +24,7 @@
 #define DOPE_TARGET_WIND_RIGHT (1 << 3)
 #define DOPE_TARGET_GUST_LEFT (1 << 4)
 #define DOPE_TARGET_GUST_RIGHT (1 << 5)
+#define DOPE_TARGET_FROM_RESOLVER (1 << 6)  // sent from the stage card (ADR-023)
 
 typedef struct {
     int16_t elevation_x10;
@@ -109,6 +110,12 @@ void dope_set_card_listener(void (*listener)(void));
  * right) and to its 0.1 mil; a wind that rounds to 0.0 keeps its side. No range and no name
  */
 void dope_target_from_kestrel(dope_target_t * target, float elevation_mil, float wind1_mil, float wind2_mil);
+
+/**
+ * @brief Replace the whole card (all DOPE_TARGET_MAX targets) at once, as Send from the stage card does (ADR-023):
+ * saved once, and the level shows it. The names and the size stay
+ */
+void dope_card_replace(const dope_target_t * targets);
 
 /** @brief "8.5" (up), "-0.3" (down) */
 void dope_format_elevation(char * buf, size_t size, int32_t elevation_x10);
