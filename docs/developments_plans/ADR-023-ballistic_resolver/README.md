@@ -1,6 +1,6 @@
 # ADR-023: a ballistic resolver, a whole stage worked out on the unit
 
-Status: **Open**. Approved by the owner 2026-12-06. Step 1a (the build with and without the resolver) and 1b (the Kestrel's rifle read, the holds matching the Kestrel's on the emulated Kestrel) built; left: the rest of step 1 (the target's page, the weather by hand), then steps 2 to 6. Progress in [progress.md](progress.md).
+Status: **Open**. Approved by the owner 2026-12-06. Step 1 built: the build with and without the resolver, the Kestrel's rifle read with the holds matching the Kestrel's on the emulated Kestrel, the resolver tile for one target and its set-up tile with the weather by hand. Left: steps 2 to 6; the owner's check of the shot's angle (which way is up) on a unit. Progress in [progress.md](progress.md).
 
 ## What we want
 

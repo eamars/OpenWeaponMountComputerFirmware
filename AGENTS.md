@@ -22,9 +22,9 @@ Firmware for the Open Weapon Mount Computer: an ESP32-S3 with an AMOLED touch sc
 | `app/` | `app_main`: start-up order and wiring. `app_cfg.h`: memory placement, the parts fitted (`USE_*`), task sizes and periods, profiling switches |
 | `board/` | Bring-up of the board: panel and touch (`bsp`), the LVGL port and input devices (`lvgl_display`), the panel flush (`display_flush`). `board_cfg.h`: buses, pins, the panel |
 | `common/` | Helpers with no UI: settings storage in NVS (`common`), memory diagnostics (`mem_diag`), small data structures |
-| `services/` | Each owns its state and one task, and is started at boot without the UI: Wi-Fi, PMIC, Kestrel, buzzer, sensor frame, countdown timer, low power, OTA |
+| `services/` | Each owns its state and one task, and is started at boot without the UI: Wi-Fi, PMIC, Kestrel, buzzer, sensor frame, countdown timer, low power, OTA, ballistics (the resolver's rifle, weather and target; ADR-023) |
 | `ui/core/` | The tile view (`main_tileview_jump_to()` for jumps between tiles), the settings page framework (`settings_ui`), the value editor, corner geometry, the UI bridge |
-| `ui/views/` | The tiles: level (its styles, the band), timer, dope, sensor calibration; three disabled tiles kept for a later decision |
+| `ui/views/` | The tiles: level (its styles, the band), timer, dope, sensor calibration, the resolver and its set-up (only in a build with the resolver; ADR-023); three disabled tiles kept for a later decision |
 | `ui/settings/` | The settings pages, one file each (`*_page.c`), the hub, and two settings records with their rows (`system_config`, `sensor_config`) |
 | `tools/` | Device tests and diagnostics: the remote control, its serial and Wi-Fi transports (`rc_serial`, `rc_net`), the crash report |
 | `fonts/` | Generated fonts (lv_font_conv); regenerate, do not edit |
