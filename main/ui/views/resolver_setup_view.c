@@ -740,6 +740,8 @@ static lv_obj_t * create_row(lv_obj_t * parent, const char * caption, bool tappa
     lv_obj_set_style_pad_row(r, 2, LV_PART_MAIN);
 
     lv_obj_t * c = lv_label_create(r);
+    lv_obj_set_width(c, lv_pct(100));
+    lv_label_set_long_mode(c, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_font(c, &lv_font_montserrat_24, LV_PART_MAIN);
     lv_obj_set_style_text_color(c, lv_color_white(), LV_PART_MAIN);
     lv_label_set_text(c, caption);

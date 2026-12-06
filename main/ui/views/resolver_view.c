@@ -737,6 +737,9 @@ static void create_cell(cell_t * cell, lv_obj_t * parent, const char * caption, 
     lv_obj_set_style_pad_row(cell->button, 2, LV_PART_MAIN);
 
     cell->caption = create_label(cell->button, &lv_font_montserrat_20, lv_palette_lighten(LV_PALETTE_GREY, 1));
+    lv_obj_set_width(cell->caption, lv_pct(100));
+    lv_label_set_long_mode(cell->caption, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_align(cell->caption, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_text(cell->caption, caption);
     lv_obj_set_hidden(cell->caption, caption == NULL);
 
@@ -912,7 +915,8 @@ Rotation
 
 static void set_rotation_target_row(target_row_t * r) {
     // Landscape: the letter over the range and angle, then Elevation and Wind, each its caption over its value.
-    // Portrait: the letter and where it lies on one line, the elevation left and the wind right below it
+    // Portrait: the letter and where it lies on one line, the elevation left and the wind right below it, the gust
+    // under the wind: on one line they do not fit the width from 10 mil up
     static const int32_t landscape_cols[] = {96, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t landscape_rows[] = {LV_GRID_CONTENT, LV_GRID_CONTENT, LV_GRID_TEMPLATE_LAST};
     static const int32_t portrait_cols[] = {LV_GRID_FR(1), LV_GRID_CONTENT, LV_GRID_TEMPLATE_LAST};
@@ -929,6 +933,7 @@ static void set_rotation_target_row(target_row_t * r) {
         lv_obj_set_grid_cell(r->head, LV_GRID_ALIGN_START, 0, 2, LV_GRID_ALIGN_CENTER, 0, 1);
         lv_obj_set_grid_cell(r->elevation, LV_GRID_ALIGN_START, 0, 1, LV_GRID_ALIGN_END, 1, 1);
         lv_obj_set_grid_cell(r->wind_box, LV_GRID_ALIGN_END, 1, 1, LV_GRID_ALIGN_END, 1, 1);
+        lv_obj_set_flex_flow(r->wind_box, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_style_text_font(r->wind, &lv_font_montserrat_40, LV_PART_MAIN);
         lv_obj_set_hidden(r->elevation_caption, true);
         lv_obj_set_hidden(r->wind_caption, true);
@@ -945,6 +950,7 @@ static void set_rotation_target_row(target_row_t * r) {
         lv_obj_set_grid_cell(r->elevation, LV_GRID_ALIGN_CENTER, 1, 1, LV_GRID_ALIGN_START, 1, 1);
         lv_obj_set_grid_cell(r->wind_caption, LV_GRID_ALIGN_CENTER, 2, 1, LV_GRID_ALIGN_END, 0, 1);
         lv_obj_set_grid_cell(r->wind_box, LV_GRID_ALIGN_CENTER, 2, 1, LV_GRID_ALIGN_START, 1, 1);
+        lv_obj_set_flex_flow(r->wind_box, LV_FLEX_FLOW_ROW);
         lv_obj_set_style_text_font(r->wind, &lv_font_montserrat_48, LV_PART_MAIN);
         lv_obj_set_hidden(r->elevation_caption, false);
         lv_obj_set_hidden(r->wind_caption, false);
