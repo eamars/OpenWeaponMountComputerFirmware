@@ -78,16 +78,33 @@ On the bare unit, off the rifle. Offered where it matters, not at start-up: wher
 1. **Where:** "Outdoors, away from vehicles and steel. Phone and keys in another pocket."
 2. **Set it down, still:** 3 seconds on a table or the ground (the gyroscope).
 3. **Turn it:** in the hand, roll it over and back, tip it forward and back, turn around and back, about 2 seconds each (the magnetometer). The screen shows each move done, with a beep as ADR-011's routine has (unless step 1 finds the beeper moves the field), and the field and the sensor's status as they settle.
-4. **Pass** when the magnetometer's status is 2 or more and the field's strength holds steady while turned (its spread within a few µT; the figure set from step 1). The calibration data is saved in the sensor (Save DCD), and a record kept in our NVS: the date and the field's strength.
-5. **Fail** says why, in the TruPulse's terms: the field too strong (move away from metal), or it did not settle (again, more slowly). The old calibration stays.
+4. **Pass** when the magnetometer's status is 2 or more and the field's strength holds steady while turned (its spread within a few µT; the figure set from step 1). The calibration data is saved in the sensor (Save DCD), a record kept in our NVS (the field's strength and the count of passes; the unit has no clock), and the sensor is restarted (below).
+5. **Fail** says why, in the TruPulse's terms: the field too strong (move away from metal), or it did not settle (again, more slowly). The old calibration comes back (below).
 
-### In use
+### The life cycle (owner, 2026-12-07: the sensor learns only in the routine)
 
-- **The magnetometer's calibration is off outside the routine,** and periodic saving is off. A steel barricade, a vehicle or the rifle itself would otherwise be learnt as part of the unit, with jumps, and saved. What the routine saved is what is used.
-- **The gyroscope's calibration is off too, from boot** (owner, 2026-12-07: no self-calibration in normal use, only in the routine). Measured on the turret over a PRS-like stage with A taken once: with it on, 114 degrees off by the return to A; off from boot, within 1.3 degrees for 6 minutes (progress). Its zero is the one the routine saved. Switching it off at run time is not the same: on a still desk that left the sensor drifting until a restart (ADR-019), so the routine must end with the sensor started afresh, not with a switch.
-- **Asking to be redone,** as the TruPulse does, by what the unit can see: the field's strength well away from the one recorded, or the sensor's status falling. Shown where the bearing is shown; never a pop-up.
-- **Stored:** the sensor's own flash keeps the calibration data; our NVS keeps the record in a namespace of its own. No existing stored layout changes.
-- **Never Clear DCD:** it would wipe the factory's accelerometer calibration too.
+**What is kept, and where:**
+
+| | Where | Written | Lost |
+|---|---|---|---|
+| The calibration (gyroscope's zero, magnetometer's hard and soft iron, accelerometer's offset) | The sensor's own flash | Only by the routine's Save DCD; periodic saving is off | Never by the unit: no Clear DCD, ever (it would wipe the accelerometer's too) |
+| The record of the last pass (field strength, passes) | NVS, namespace `compass` (new: no stored layout changes) | At a pass | Kept by a settings Reset: it describes what is in the sensor |
+| Self-calibration: off for every sensor | Not kept by the sensor across its resets | At every start, and again after every reset of the sensor (the driver; measured 0x00 after `bnoreset`) | — |
+| A's heading for the stage | RAM, with the sensor's reset count | When A is set | At any restart of the unit or the sensor: the aim screen offers A again |
+
+**Through the unit's life:**
+1. **Made (factory, owner):** the user's routine once, so a unit leaves calibrated; then ADR-011's frame routine. The accelerometer's offset is whatever the sensor holds; it never learns afterwards, so the level's zero stays where the frame routine found it.
+2. **Every start** (power-up, restart, update): the sensor loads its saved calibration; the unit sets every self-calibration off and periodic saving off. Measured: with this, one A held over a PRS-like stage within 1.3 degrees (with the gyroscope learning: 114 degrees off).
+3. **In use:** nothing learns and nothing is saved. A steel barricade, a vehicle or the rifle cannot be learnt into the calibration, and a slow pan cannot fool the gyroscope's zero. The unit only watches, without learning:
+   - **the gyroscope's zero:** while the sensor's stability detector (already running for low power) says the unit is still, the heading should not move; if it moves faster than about 0.02 degrees a second (6 degrees over a 5-minute stage; measured 0.004 on a fresh zero), the zero has gone stale;
+   - **the field:** its strength well away from the one recorded at the pass (built: 15 µT; the figure from tonight).
+   Either shows "Calibrate the compass" on the Compass page and in the aim screen's hint. Never a pop-up, never at start-up.
+4. **The routine** (the dedicated phase): the gyroscope's and magnetometer's self-calibration on, the accelerometer's still off; the still step, the moves, the judgement. It always ends with **the sensor restarted** by its reset pin, so it comes up from a fresh start with self-calibration off: switching it off at run time left ADR-019's sensor drifting until a restart.
+   - **Pass:** Save DCD first, then the record, then the restart.
+   - **Fail or Cancel:** nothing saved; the restart brings back the calibration in the sensor's flash. This holds only if a restart by the reset pin does not save what the sensor learnt (the datasheet: it saves at any reset that is not a power-up). Tonight's test 8 says which. If it does save, the routine first reads the saved calibration out of the sensor's record store and keeps a copy, and writes it back after a failure, before the restart. The fail screens say "the old calibration is kept" only once one of the two is proven.
+5. **Switched off:** nothing is lost: what is in use is what was saved.
+6. **A firmware update** touches neither the sensor's flash nor the record.
+7. **The remote control's test commands** that switch self-calibration at run time (`aim cal`, `compass <s>`) are for tests: the unit is restarted after them. `compass <s>` ends with self-calibration off, not with the gyroscope's on.
 
 ### If the rifle moves the bearing too far
 
@@ -130,5 +147,5 @@ Only if step 1 measures more than 20 degrees on the rifle after a bare-unit cali
 ## Open for the owner
 
 - The accelerometer: out of the user's routine unless step 1 shows the level's zero holds (my recommendation), or in it as the BNO085 recommends.
-- The magnetometer's calibration off outside the routine (the saved one used as it is), rather than learning all the time.
+- The life cycle above, to approve before it is built. My recommendations in it: the factory runs the user's routine once before the frame routine; the watch on the gyroscope's zero at about 0.02 degrees a second, shown on the Compass page and the aim screen; the routine always ending with the sensor restarted.
 - Where the routine is offered: where a bearing is shown, and in Settings.
