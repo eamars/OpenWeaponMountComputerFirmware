@@ -129,11 +129,11 @@ Each run began by checking that the unit's heading follows a 5-degree step of th
 - **Fixed** (owner: here): the Wi-Fi service's task, which frees and starts mDNS, also adds and removes the one service announced on it; the remote control asks for it (`wifi_announce_service`) and no longer calls mDNS. The service is added again at every mDNS start. On the turret unit: `rc_run.py find` lists it with its version, before and after; 40 idle-and-wake cycles over Wi-Fi without a restart (one in 13 crashed before; 40 clean by chance, about 4 %); `scenario state_change` PASS with no restart after it, largest internal DMA block 77,824.
 - **Scenarios now fail on a restart** (owner): two of the crashing runs had passed, the unit coming back by itself. Every scenario but `watchdog` ends with `lastreset` and fails when the uptime is shorter than the run: a clean `state_change` passed (uptime 999 s), a `reboot` inside a session was caught ("restarted during the run, 20 s ago of 27").
 
-## Step 1: tonight's tests (planned 2026-12-07)
+## Step 1: the hand tests (planned 2026-12-07; moved by the owner to the next session)
 
-On the build above: the self-calibration is off outside the routine, and the routine ends by restarting the sensor. Tests 6 to 8 read what that restart and a power-off leave.
+On the build in the handoff below: the self-calibration is off outside the routine, and the routine ends by restarting the sensor. Tests 6 to 8 read what that restart and a power-off leave.
 
-The owner's hands, Claude on the remote control over Wi-Fi (the unit keeps its log when out of reach; read on return). In this order; each ends in a verdict.
+The owner's hands, Claude on the remote control over Wi-Fi (the unit keeps its log when out of reach; read on return). Indoors first (1, 2, 11, 10), outdoors in daylight next (3, 4, 5), then 6 to 9. Each ends in a verdict.
 
 1. **Level zero before** (indoors, the placement marker): `grav` cant, three placements. The reference for test 9.
 2. **The moves are recognised** (indoors, the bare unit): the routine through its moves. Pass: each right move advances with one beep, a wrong one (a door for a steering wheel) does not; no beep during a move. The verdict on the field indoors does not count.
@@ -146,6 +146,31 @@ The owner's hands, Claude on the remote control over Wi-Fi (the unit keeps its l
 9. **Level zero after:** as test 1. Pass: within 0.02 degrees of test 1.
 10. **The gyroscope after:** unit still, `aim 60`. Pass: drift under 0.05 mil a minute.
 11. **The beeper on the heading:** the unit on an edge, still, `compass 30` with `beep` in it. Record the heading's move while beeping.
-12. **Optional, the turret:** ADR-023's carried checks (step 0).
 
 The test on the rifle is dropped (owner, 2026-12-08): it goes to the ADR that shows bearings.
+
+## Handoff (2026-12-08, end of the night; the hand tests in the next session)
+
+**Where it stands.** ADR-025 is Open on `adr025_unit_calibration`, pushed to `afe2089`; no PR yet (CI runs only on PRs and `main`). The turret unit runs the firmware of `fce73f5` (`v1.4.1-108+resolver`, put on by OTA); `afe2089` changed only the host's `rc_run.py`. The unit sits on the turret in the resolver's mount, Idle and Sleep set to Never, the Wi-Fi remote control on.
+
+**Built and proven on the unit since the plan was approved:**
+- No self-calibration outside the routine, set again by the driver after any reset of the sensor; periodic saving off the same way.
+- The routine always ends with the sensor restarted; a pass is refused if the sensor restarted during it. The pass itself is not yet seen (test 3).
+- One tap a target, the stage kept in one frame (the sections above): after a restart or a sensor reset any aimed target lines the heading up; A off the card moves the reference to the next aimed target; the wind is a bearing.
+- Also on this branch: the remote control's `ota` status, `lastreset` with the crash's backtrace, the mDNS crash on a wake fixed, scenarios failing on a restart, the user manual's boards, `solve`.
+
+**The owner's decisions on 2026-12-07 and 08** (in the README): the sensor learns only in the routine; two-step capture is not acceptable; the stage in one frame, north in mind; no test on the rifle in this ADR; showing bearings against north is the next ADR (with ADR-023 step 7b); the mDNS fix and the backtrace kept on this branch. An idea, not a plan: two units, one resolving from the environment's sensors, one on the rifle.
+
+**Next, in order:**
+1. **The hand tests** above (11 of them). Take the unit off the turret first: the routine's still step cannot pass on it (the pitch motor rocks the unit about 1 degree), and the turret's steel reads 85 µT on the Compass page.
+2. **From their numbers:** the routine's thresholds (`CC_*` in `compass_calibration_view.c`, placeholders today); test 8 decides whether the routine must keep a copy of the old calibration and write it back after a failure.
+3. **Then build:** the watch on the gyroscope's zero (about 0.02 degrees a second while the stability detector says still) and on the field's strength, shown on the Compass page and in the aim screen's hint.
+4. **At the end of the ADR:** the boards and mockups brought up to date (the aim screen and the stage card changed; on the wind page "From, at B" wraps onto two lines and the From the Kestrel cell's text is cut), then the ADR closed (README, progress, the index) before its PR.
+
+**Still open for the owner** (README, "Open for the owner"): the accelerometer in or out of the user's routine; the life cycle's recommendations (the factory runs the user's routine once; the gyroscope watch at about 0.02 degrees a second); where the routine is offered.
+
+**On the rig:**
+- Before any turret run, check that the unit's heading follows one 5-degree step: a step the encoder counts and the stage does not make happened several times on 2026-12-07/08, always a whole 5 degrees.
+- Updates without a cable: `scripts/ota_host.py --force --importance 1`, then `reboot`, Install when `ota` says offered, stop the host when it says installed, then Restart (AGENTS.md). Keep a copy of each build's ELF to decode a `lastreset` backtrace.
+- The stage on the unit holds the test targets (A off, B and C aimed, the wind aimed): clear it before a real stage.
+
