@@ -104,7 +104,15 @@ On the bare unit, off the rifle. Offered where it matters, not at start-up: wher
    - **Fail or Cancel:** nothing saved; the restart brings back the calibration in the sensor's flash. This holds only if a restart by the reset pin does not save what the sensor learnt (the datasheet: it saves at any reset that is not a power-up). Tonight's test 8 says which. If it does save, the routine first reads the saved calibration out of the sensor's record store and keeps a copy, and writes it back after a failure, before the restart. The fail screens say "the old calibration is kept" only once one of the two is proven.
 5. **Switched off:** nothing is lost: what is in use is what was saved.
 6. **A firmware update** touches neither the sensor's flash nor the record.
-7. **The remote control's test commands** that switch self-calibration at run time (`aim cal`, `compass <s>`) are for tests: the unit is restarted after them. `compass <s>` ends with self-calibration off, not with the gyroscope's on.
+7. **A reset of the sensor** (the rare BNO085 reset on the ESP32, or the routine's own restart): the driver keeps what the sensor must be told and tells it again after every reset, not the application: the self-calibration setting (built; measured 0x00 after `bnoreset`) and periodic saving off (not yet: the driver sets it once at start, and whether the sensor keeps it across a reset is not known). A reset during the routine fails the routine (the driver's reset count shows it): what the sensor learnt half-way may have been saved by the reset, so the old calibration is put back as for any failure.
+8. **The remote control's test commands** that switch self-calibration at run time (`aim cal`, `compass <s>`) are for tests: the unit is restarted after them. `compass <s>` ends with self-calibration off, not with the gyroscope's on.
+
+### The stage's reference (one tap a target)
+
+Each target's angle counts from the stage's reference target, set with one tap; the others with one tap each, from it (built, progress).
+- **Which target** (owner, 2026-12-07): the first target on the card, A unless A is off the card. The aim screen names it ("Aim B first"); no other target is aimed before it, and the wind is given at it. Never a silent fall back to another target.
+- **After a restart of the unit or the sensor** (owner): the heading starts over, so the reference is aimed again with one tap, offered by the aim screen. The targets already set keep their angles: they count from the reference target itself, not from a heading.
+- **When the reference is aimed again in the same session** (proposed, for the owner): in a match this happens in the stage's preparation, never under the clock, and for one of two reasons: it was aimed at the wrong steel or tapped before the rifle settled, or the shooter checks it. Either way the other targets' real directions are known (the heading has not started over), so they are kept and their angles moved by A's change. Aimed at the same steel again, nothing moves; a wrong A put right puts every angle right with it. A wind given by hand stays as given, against the reference's line.
 
 ### If the rifle moves the bearing too far
 
