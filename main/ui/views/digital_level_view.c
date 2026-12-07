@@ -189,7 +189,8 @@ void create_roll_deg_indicator(lv_obj_t * parent) {
     // Create button
     static lv_style_t btn_style;  // NOTE: "static" is required to hold the style within the memory
     lv_style_init(&btn_style);
-    lv_style_set_bg_opa(&btn_style, LV_OPA_TRANSP);
+    lv_style_set_bg_color(&btn_style, lv_color_black());
+    lv_style_set_bg_opa(&btn_style, LV_OPA_COVER);
     lv_style_set_border_width(&btn_style, 2);
     lv_style_set_border_color(&btn_style, lv_color_white());
     lv_style_set_shadow_width(&btn_style, 0);

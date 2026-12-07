@@ -162,3 +162,10 @@ Every target's direction and the wind's are bearings from one 0 (owner, 2026-12-
 - The accelerometer: out of the user's routine unless step 1 shows the level's zero holds (my recommendation), or in it as the BNO085 recommends.
 - The life cycle above, to approve before it is built. My recommendations in it: the factory runs the user's routine once before the frame routine; the watch on the gyroscope's zero at about 0.02 degrees a second, shown on the Compass page and the aim screen; the routine always ending with the sensor restarted.
 - Where the routine is offered: where a bearing is shown, and in Settings.
+- The numbers step 1's measurements set (the boards draw the design with examples for them; 2026-12-08, owner: the boards describe the design, the questions are kept here):
+  - how far the field must be from the recorded one to count as off (the unit uses 15 µT), how long "for a moment" is, and how the unit tells a place from a change in itself (a candidate: the field still off after a power-off and on, somewhere else);
+  - whether the sensor's own accuracy falls when the field is disturbed, with its calibration switched off in use;
+  - how far to keep from vehicles and steel, the rifle and a radio, a phone and keys (the boards draw the TruPulse 360i's rule rounded: 10 m, half a metre, another pocket);
+  - how many rounds of moves a good place needs (the boards draw three at most), and whether a fast move fits as well as a slow one;
+  - the field's spread allowed for a pass, and whether a strength within 25 to 65 µT is a fair test or the place's own value (a model of the Earth's field for the site) is needed;
+  - how much the beeper moves the field (0.85 µT measured on one unit, a bearing moved 2 to 2.5 degrees), which is why the routine beeps only between moves.

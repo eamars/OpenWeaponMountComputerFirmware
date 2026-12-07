@@ -52,12 +52,12 @@ INNER = f"""
 <div>
 <div class="h">IF IT HAS NOT SETTLED</div>
 {AGAIN}
-<p class="note">The three moves once more, the caption saying why. <b>Three rounds at most</b>, then board 13's <b>Did not settle</b>. How many rounds a good place needs is step 1's to measure.</p>
+<p class="note">The three moves once more, the caption saying why. <b>Three rounds at most</b>, then board 13's <b>Did not settle</b>.</p>
 </div>
 </div>
 
 <div style="margin-top:44px">
-<div class="h">THE MOVES (FOR THE MANUAL)</div>
+<div class="h">THE MOVES</div>
 <div style="display:flex;gap:20px;width:1264px">
 {manual(1, "roll", "Upside down", "Hold it upright, screen towards you. Turn it like a steering wheel until it is upside down, then back. About 2 seconds.")}
 {manual(2, "tip", "Tip it over", "Tip the top away from you, over until it is upside down and facing away, then back. About 2 seconds.")}
@@ -68,11 +68,11 @@ INNER = f"""
 <div style="margin-top:44px;display:flex;gap:36px">
 <div style="width:614px">
 <div class="h">THE BEEPS: ONLY BETWEEN MOVES</div>
-<p class="note" style="margin-top:0">The beeper adds about 0.85 µT along the screen's normal while it sounds (measured, ADR-025 progress), enough to move a bearing by 2 to 2.5 degrees and to disturb the fit. So the routine beeps only once a move is over and the unit is back where it started, and the sensor's fit is not read during a beep. One short beep per move, one at the still step, as the factory routine.</p>
+<p class="note" style="margin-top:0">The beeper bends the field while it sounds, enough to move a bearing by a few degrees and to disturb the fit. So the routine beeps only once a move is over and the unit is back where it started, and the sensor's fit is not read during a beep. One short beep per move, one at the still step, as the factory routine.</p>
 </div>
 <div style="width:614px">
 <div class="h">WHAT SHOWS, WHAT DOES NOT</div>
-<p class="note" style="margin-top:0">No field in µT and no sensor status on these screens: they change while it settles and mean nothing to read mid-turn. The unit keeps them, and the result (board 13) shows the field and the accuracy reached. A move done too fast still counts once it reaches the far side and comes back; whether a fast move fits as well is for step 1.</p>
+<p class="note" style="margin-top:0">No field in µT and no sensor status on these screens: they change while it settles and mean nothing to read mid-turn. The unit keeps them, and the result (board 13) shows the field and the accuracy reached. A move done too fast still counts once it reaches the far side and comes back.</p>
 </div>
 </div>
 """

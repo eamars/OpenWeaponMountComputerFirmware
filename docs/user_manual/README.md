@@ -1,6 +1,6 @@
 # User manual boards
 
-Drafts for the user manual, and the guide to the unit's design: one board per part of the unit, at the screen's real size, with notes beside each screen. Every screen is drawn, not snapped, in the default settings, so a board can change as new ideas come; where the unit and a board differ, the board says what is wanted. The ballistic resolver's boards stay with their decision, in [ADR-023](../developments_plans/ADR-023-ballistic_resolver/README.md).
+Drafts for the user manual, and the guide to the unit's design: one board per part of the unit, at the screen's real size, with notes beside each screen. Every screen is drawn, not snapped, in the default settings, so a board can change as new ideas come; where the unit and a board differ, the board says what is wanted. A board's text describes the design as it is meant to be: never where a build stands, a test's results or questions still open (those belong in the ADR). The ballistic resolver's boards stay with their decision, in [ADR-023](../developments_plans/ADR-023-ballistic_resolver/README.md).
 
 Only the scripts that draw the boards are kept here, not the boards themselves, so a board always matches its scripts. Render them when you need them (below).
 
@@ -51,7 +51,7 @@ Boards 01 to 09 are drawn from firmware v1.4.1. A Kestrel's own name and the set
 
 ## Compass calibration
 
-Boards 10 to 14 were drawn for [ADR-025](../developments_plans/ADR-025-user_imu_calibration/README.md) before the routine was built, and brought into line with the built code since: the routine's screens (boards 11 to 13) and the Compass row and page (board 10) are as the unit draws them. The bearing cells on board 10 and "asks to be redone" are still design, for ADR-023 step 7b. Every number that ADR-025's measurements set is marked open on them.
+Boards 10 to 14 were drawn for [ADR-025](../developments_plans/ADR-025-user_imu_calibration/README.md). Like every board, boards 10 to 13 describe the design, not where the build stands: the numbers that ADR-025's measurements will set are drawn as examples, and the questions about them are kept in that ADR's "Open for the owner". The bearing cells on board 10 are for ADR-023 step 7b.
 
 | Board | What it covers |
 |---|---|

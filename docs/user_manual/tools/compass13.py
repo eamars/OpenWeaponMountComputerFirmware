@@ -56,7 +56,7 @@ INNER = f"""
 <div>
 <div class="h">PASS</div>
 {PASS}
-<p class="note"><b>Saved when it passes, no Save button</b>: a pass is what was asked for (rule 5). The accuracy reached and the field it settled on, the field also kept as the record (the field, in uT) that board 10 compares against.</p>
+<p class="note"><b>Saved when it passes, no Save button</b>: a pass is what was asked for. The accuracy reached and the field it settled on, the field also kept as the record (the field, in uT) that board 10 compares against.</p>
 </div>
 <div>
 <div class="h">FIELD TOO STRONG</div>
@@ -77,7 +77,6 @@ INNER = f"""
 <tr><td style="color:#fff">Strength</td><td>near the Earth's: 25 to 65 µT</td></tr>
 </tbody>
 </table>
-<div class="open"><b>Open, from step 1:</b> the spread allowed, and whether a strength well inside 25 to 65 µT is a fair test or the place's own value (a model of the Earth's field for the site) is needed.</div>
 <p class="note">Low and high are the sensor's words turned into the user's: status 1 low, 2 medium, 3 high. Status 0 (unreliable) reads as low too.</p>
 </div>
 </div>

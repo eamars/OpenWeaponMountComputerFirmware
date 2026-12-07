@@ -1,9 +1,6 @@
 """The user manual's boards: the screens drawn as a design guide, from firmware v1.4.1 in its default settings."""
 from layout import col, head, note, row, snap, table, title
 
-FLAT = ("The screens are drawn, in the default settings: a guide to the design, to be changed as ideas come. "
-        "Where the unit and a board differ, the board says what is wanted.")
-
 
 def tile(text, kind="other"):
     style = {"centre": "background:#2c2c30;border:2px solid #ff9800;color:#fff;font-weight:600",
@@ -22,7 +19,7 @@ MAP = ('<div style="display:grid;grid-template-columns:repeat(3,96px);grid-templ
 
 B1 = dict(file="01_at_a_glance", title="The unit at a glance", inner=title(
     "The unit at a glance",
-    "Four screens around the level, the power key, and how the unit saves its battery. " + FLAT) +
+    "Four screens around the level, the power key, and how the unit saves its battery.") +
     row(col(316, head("WHERE THE SCREENS ARE"), MAP,
             note("<b>The level is home.</b> Swipe from it to the others; swipe back the opposite way. The finger "
                  "moves the way the hint says: down for the timer above, up for the dope card below, left for "
@@ -70,7 +67,7 @@ LEVEL_ROWS = [
 B2 = dict(file="02_level", title="The level", inner=title(
     "The level",
     "The whole screen says whether the rifle is level: one colour when it is, the leaning side's colour when it "
-    "is not. Four ways to draw it, chosen in Settings › Level. " + FLAT) +
+    "is not. Four ways to draw it, chosen in Settings › Level.") +
     row(col(280, head("LEVEL"), snap("r2_layer_bg0")), col(280, head("BLOCK"), snap("r2_layer_bg1")),
         col(280, head("CHEVRONS"), snap("r2_layer_bg2")), col(280, head("OFF"), snap("r2_layer_bg3"))) +
     row(col(280, note("<b>Level:</b> the screen in the cant's colour, its edge sloping with the cant and moving "
@@ -108,7 +105,7 @@ B2 = dict(file="02_level", title="The level", inner=title(
 B3 = dict(file="03_level_foregrounds", title="What the level shows over its colour", inner=title(
     "What the level shows over its colour",
     "The foreground: what sits over the level's colour. Chosen in Settings › Level › Foreground; it decides what "
-    "a tap does and which screens can be reached. " + FLAT) +
+    "a tap does and which screens can be reached.") +
     row(col(280, head("MATCH (THE DEFAULT)"), snap("r2_layer_fg0")), col(280, head("DOPE"), snap("r2_layer_fg2")),
         col(280, head("STREAM (BOARD 4)"), snap("r2_stream_live")), col(280, head("OFF"), snap("r2_layer_fg1"))) +
     row(col(280, note("<b>Match:</b> the current target from the dope card (its letter, range and the next "
@@ -139,8 +136,7 @@ B3 = dict(file="03_level_foregrounds", title="What the level shows over its colo
 B4 = dict(file="04_kestrel_stream", title="The Kestrel's live solution: Stream", inner=title(
     "The Kestrel's live solution: Stream",
     "With the Stream foreground the unit shows the Kestrel's own solution as it changes, read over Bluetooth "
-    "about once a second. These states were seen on a unit against an emulated Kestrel 5700 Elite (2.29) on "
-    "2026-12-07: Live within 10 s, back by itself after the link was cut. " + FLAT) +
+    "about once a second.") +
     row(col(280, head("LIVE"), snap("r2_stream_live")),
         col(456, head("LIVE, LANDSCAPE"), snap("r3_stream_live"),
             note("In orange the Kestrel's gun name (“Live” if it has none); the range; the elevation, large, U or "
@@ -165,8 +161,7 @@ B4 = dict(file="04_kestrel_stream", title="The Kestrel's live solution: Stream",
         col(456, head("WHAT IT CANNOT DO"),
             note("<b>No touch</b> on the Stream screen does anything. <b>A pull is refused</b> while Stream is on "
                  "(“Not while Stream is on”). <b>One Bluetooth link:</b> the Kestrel cannot hold a rangefinder and "
-                 "the unit at once. Only in HUD mode, not Phone mode.", 0),
-            note("Not yet measured: what Stream costs in battery."))) +
+                 "the unit at once. Only in HUD mode, not Phone mode.", 0))) +
     row(col(1264, head("WHAT THE LINE SAYS"),
             table(["On screen", "Means"], [
                 ["Starting Bluetooth", "The unit is turning its Bluetooth on"],
@@ -185,7 +180,7 @@ B4 = dict(file="04_kestrel_stream", title="The Kestrel's live solution: Stream",
 B5 = dict(file="05_dope_card", title="The dope card", inner=title(
     "The dope card",
     "The holds for each target of a stage, below the level: pulled from the Kestrel or entered by hand. In mils, "
-    "with the range in metres for targets from the Kestrel. " + FLAT) +
+    "with the range in metres for targets from the Kestrel.") +
     row(snap("r2_tile_dope", "The top of the card"), snap("r3_tile_dope", "Landscape"),
         snap("r2_value_editor", "Changing a hold")) +
     row(snap("r2_dope_pulling", "A pull on its way"), snap("r2_pull_editor", "Pull: how many targets"),
@@ -230,7 +225,7 @@ B5 = dict(file="05_dope_card", title="The dope card", inner=title(
 B6 = dict(file="06_timer", title="The stage timer", inner=title(
     "The stage timer",
     "A countdown for the stage, shown as a bar on the level and announced by beeps. Three presets, above the "
-    "level. It needs the Match foreground. " + FLAT) +
+    "level. It needs the Match foreground.") +
     row(snap("r2_timer_tile_armed", "1:30 armed: tap it again to put it away"),
         snap("r2_timer_armed", "Back on the level, armed"), snap("r3_timer_armed", "The same, landscape")) +
     row(snap("r2_timer_running", "Running"), snap("r2_timer_paused", "Paused: grey"),
@@ -265,7 +260,7 @@ B6 = dict(file="06_timer", title="The stage timer", inner=title(
 B7 = dict(file="07_settings", title="Settings", inner=title(
     "Settings",
     "One list of pages, right of the level. Every change is kept the moment it is made: there is no Save. "
-    "Reset rows and anything that cannot be undone are red, at the bottom, and ask first." + " " + FLAT) +
+    "Reset rows and anything that cannot be undone are red, at the bottom, and ask first.") +
     row(snap("r2_page_Settings_00", "The top of the list"), snap("r2_page_Settings_03"),
         snap("r2_page_Settings_06"), snap("r2_page_Settings_09", "The end")) +
     row(snap("r3_page_Settings_00", "Landscape: two rows a screen"),
@@ -306,7 +301,7 @@ B7 = dict(file="07_settings", title="Settings", inner=title(
 B8 = dict(file="08_settings_pages", title="The other settings pages", inner=title(
     "The other settings pages",
     "Display, Wi-Fi, Kestrel, Power, Advanced and About, and the update. Timer, Dope and Level are on their own "
-    "boards; Compass on boards 10 to 14." + " " + FLAT) +
+    "boards; Compass on boards 10 to 14.") +
     row(snap("r2_page_Display_00", "Display"), snap("r2_page_WiFi_00", "Wi-Fi"),
         snap("r2_page_Kestrel_00", "Kestrel"), snap("r2_page_Power_00", "Power")) +
     row(col(1264, table(["Page", "Row", "Choices, or what it does", "Default"], [
@@ -351,8 +346,7 @@ B8 = dict(file="08_settings_pages", title="The other settings pages", inner=titl
 
 B9 = dict(file="09_set_up_once", title="Set up once: Wi-Fi, the Kestrel, the factory", inner=title(
     "Set up once: Wi-Fi, the Kestrel, the factory",
-    "What a new unit needs once: its Wi-Fi network, its Kestrel, and, at the factory, the sensor's calibration. " +
-    FLAT) +
+    "What a new unit needs once: its Wi-Fi network, its Kestrel, and, at the factory, the sensor's calibration.") +
     row(col(280, head("WI-FI, NOT SET UP"), snap("r2_wifi_setup")),
         col(280, head("SET-UP QR CODE"), snap("r2_wifi_qr", "Drawn: the unit shows the real code")),
         col(632, head("A NETWORK FOR THE UNIT"),

@@ -33,7 +33,7 @@ PHONE = ICON.format('<rect x="7" y="2.5" width="10" height="19" rx="2"></rect><l
 
 INNER = f"""
 <h1 style="margin:0;font-size:28px;font-weight:600">{TITLE}</h1>
-<p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">The routine runs in portrait (rotation 0) whatever the unit's rotation, as the factory routine does: the unit is in the hand, off the rifle, and the moves on board 12 are told from the unit held upright. Settings comes back in the unit's own rotation afterwards.</p>
+<p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">The routine runs in portrait whatever the unit's rotation, as the factory routine does: the unit is in the hand, off the rifle, and the moves on board 12 are told from the unit held upright. Settings comes back in the unit's own rotation afterwards.</p>
 
 <div style="display:grid;grid-template-columns:280px 280px 280px 280px;column-gap:36px;margin-top:32px">
 <div>
@@ -59,23 +59,23 @@ INNER = f"""
 </div>
 
 <div style="margin-top:44px">
-<div class="h">WHERE TO DO IT (FOR THE MANUAL)</div>
+<div class="h">WHERE TO DO IT</div>
 <div style="display:flex;gap:20px;width:1264px">
 {keep_away(CAR, "Vehicles, steel buildings, barricades", "10 m")}
 {keep_away(RIFLE, "The rifle, a radio, a handgun", "half a metre")}
 {keep_away(PHONE, "Phone, keys, spare batteries", "another pocket")}
 </div>
-<p class="note">The distances are the TruPulse 360i's (6 in, 18 in, 30 ft), rounded. Ours are set from step 1's measurements; until then they are a borrowed rule, not a measured one. Outdoors, because a building's steel bends the field.</p>
+<p class="note">Outdoors, because a building's steel bends the field.</p>
 </div>
 
 <div style="margin-top:44px;display:flex;gap:36px">
 <div style="width:614px">
 <div class="h">WHY THE STILL STEP</div>
-<p class="note" style="margin-top:0">The gyroscope learns its zero only when the unit is truly still (its maker: 2 to 3 seconds). On a rifle it never is: slow turns on the turret fooled it into a heading that ran away by 17 to 20 degrees (ADR-023 step 2). Three seconds on a table gives it a good zero for the day, saved with the rest at the end.</p>
+<p class="note" style="margin-top:0">The gyroscope learns its zero only when the unit is truly still (its maker: 2 to 3 seconds). On a rifle it never is, and slow turns can fool it into a heading that runs away. Three seconds on a table gives it a good zero for the day, saved with the rest at the end.</p>
 </div>
 <div style="width:614px">
 <div class="h">WHAT IT DOES NOT ASK</div>
-<p class="note" style="margin-top:0">No facing north, no fixed positions to hold, no button presses between moves: the BNO085 fits while it is turned, so the routine follows it (the TruPulse's twelve held positions suit its own fitting, not this sensor's). No accelerometer faces: the level's zero is the factory's and stays (ADR-025, unless step 1 shows a faces step leaves it within 0.02°).</p>
+<p class="note" style="margin-top:0">No facing north, no fixed positions to hold, no button presses between moves: the BNO085 fits while it is turned, so the routine follows it (the TruPulse's twelve held positions suit its own fitting, not this sensor's). No accelerometer faces: the level's zero is the factory's and stays.</p>
 </div>
 </div>
 """

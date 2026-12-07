@@ -67,6 +67,13 @@ Two pieces of work that are not ADR-025's landed on its branch while it was open
 - **The user manual's boards** (`docs/user_manual`): every screen drawn by scripts from the code, in the default settings, rendered on demand; the compass routine's boards (10 to 14) are among them.
 - **`solve`** on the remote control: the resolver's time for one shot on a unit, for comparing builds of the resolver.
 - **The remote control's mDNS crash fixed** and **`lastreset` carrying the backtrace** (2026-12-08, owner: fix it here; keep the backtrace): see the section on the crash below.
+- **The level's angle box on black** (2026-12-08, owner: here, not a new ADR): see the section below.
+
+## The level's angle box on black (2026-12-08; not this ADR's subject, done on this branch)
+
+- **What was wrong:** the angle box was transparent, so its white digits stood on the level's colour: about 1.6:1 on amber, 2.1:1 on light green, 2.6:1 on light blue, and broken up by the Chevrons' stripes. The user manual's boards drew it on black; the unit did not.
+- **Done:** the box is filled with pure black (`lv_color_black()`, fully opaque), behind its white border, so its pixels are off on the AMOLED (owner). The boards draw it the same, 80 px wide with 32 px digits, as the unit.
+- **On the unit** (turret unit over Wi-Fi, `v1.4.1-111+resolver`, rotation 3): snaps on the Level, Block, Chevrons and Off backgrounds show the digits on black in each; every pixel inside the box reads 0, 0, 0.
 
 ## Step 0: the aim screen on the turret (2026-12-07)
 

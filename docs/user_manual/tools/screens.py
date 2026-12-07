@@ -61,6 +61,10 @@ def icon(kind):
         "bluetooth": f'<path d="M7 7 L17 16 L12 21 L12 3 L17 8 L7 17" fill="none" stroke="{o}" stroke-width="2.4" '
                      f'stroke-linejoin="round"></path>',
         "level": f'<path d="M3 11 L21 3 L13 21 L11 13 Z" fill="{o}"></path>',
+        "compass": f'<circle cx="12" cy="12" r="9.6" fill="none" stroke="{o}" stroke-width="2.4"></circle>'
+                   f'<g transform="rotate(45 12 12)"><path d="M12 4.6 L14.8 12 L9.2 12 Z" fill="{o}"></path>'
+                   f'<path d="M9.2 12 L14.8 12 L12 19.4 Z" fill="none" stroke="{o}" stroke-width="1.6" '
+                   f'stroke-linejoin="round"></path></g>',
         "loop": f'<path d="M4 10 L4 7 L18 7 M15 4 L18 7 L15 10 M20 14 L20 17 L6 17 M9 20 L6 17 L9 14" fill="none" '
                 f'stroke="{o}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>',
         "image": f'<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="{o}" stroke-width="2.4"></rect>'
@@ -185,7 +189,7 @@ def background(kind, w, h, angle=0.0):
         return _svg(w, h, "".join(f'<rect x="{i * third}" y="0" width="{third + 0.5}" height="{h}" fill="{c}" shape-rendering="crispEdges"></rect>'
                                   for i, c in enumerate(cols) if c))
     if kind == "chevrons_left":         # top leaning right: the chevrons point left, the way to turn
-        p = 64
+        p = int(h * 0.6)                # one stripe and one gap: 0.6 of the view's height (digital_level_view_type_3.c)
         polys = ""
         c = -h
         while c < w + p:
@@ -198,9 +202,9 @@ def background(kind, w, h, angle=0.0):
 
 
 def angle_box(w, value):
-    return box(w / 2 - 38, 8, 76, 48, value, "border:2px solid #fff;border-radius:8px;background:#000;"
+    return box(w / 2 - 40, 8, 80, 48, value, "border:2px solid #fff;border-radius:8px;background:#000;"
                                              "box-sizing:border-box;display:flex;align-items:center;"
-                                             "justify-content:center;font-size:30px")
+                                             "justify-content:center;font-size:32px")
 
 
 def band_line(target="A", rng="440 m", nxt="next B", size=18):
@@ -252,30 +256,43 @@ CARD = [("A", "440", "2.2", "R0.6", "0.9"), ("B", "520", "3.0", "R0.7", "1.1"), 
         ("D", "680", "4.8", "R1.0", "1.6"), ("E", "760", "5.8", "R1.1", "1.8")]
 
 
+CARD_GREY = "#e0e0e0"                   # lv_palette_lighten(GREY, 3): the unit and the gust
+
+
+def _card_text(s, size, lh, colour="#fff"):
+    return f'<div style="font-size:{size}px;line-height:{lh}px;color:{colour};white-space:nowrap">{s}</div>'
+
+
+def _card_range(r):
+    return (f'<div style="display:flex;align-items:flex-end;gap:3px">{_card_text(r, 28, 30)}'
+            f'{_card_text("m", 20, 22, CARD_GREY)}</div>')
+
+
 def fg_dope(kind):
-    if kind == "P":
-        out = ""
-        for i, (t, r, e, wd, g) in enumerate(CARD):
-            y = 86 + i * 72
-            frame = "border:2px solid #fff;border-radius:14px;" if i == 0 else ""
-            out += box(8, y, 214, 66, f'<div style="position:absolute;left:10px;top:4px;color:{ORANGE};font-size:16px">'
-                                      f'{t}</div><div style="position:absolute;left:10px;top:24px;font-size:22px">{r}'
-                                      f'<span style="font-size:15px"> m</span></div>'
-                                      f'<div style="position:absolute;left:96px;top:12px;font-size:38px">{e}</div>'
-                                      f'<div style="position:absolute;right:8px;top:8px;font-size:20px;text-align:right">'
-                                      f'{wd}<div style="font-size:14px">/ {g}</div></div>',
-                       frame + "box-sizing:border-box")
-        return out
+    """The dope card (level_card.c): the targets' cells from y 86 to the margin, 6 px in from the sides; the current
+    target outlined. Fonts as the unit's: name 20, range 28, elevation 48, wind 28, gust 20."""
+    centre = "position:absolute;top:50%;transform:translateY(-50%);display:flex;flex-direction:column"
     out = ""
-    for i, (t, r, e, wd, g) in enumerate(CARD[:4]):
-        x = 8 + i * 108
-        frame = "border:2px solid #fff;border-radius:16px;" if i == 0 else ""
-        out += box(x, 84, 102, 176, f'<div style="color:{ORANGE};font-size:18px">{t}</div>'
-                                    f'<div style="font-size:24px">{r}<span style="font-size:16px"> m</span></div>'
-                                    f'<div style="font-size:42px;line-height:46px">{e}</div>'
-                                    f'<div style="font-size:22px">{wd}</div><div style="font-size:15px">/ {g}</div>',
-                   frame + "box-sizing:border-box;text-align:center;padding-top:8px;line-height:24px")
-    return out + box(28, 266, 130, 4, "", "background:#fff;border-radius:2px")
+    if kind == "P":     # five rows of 72 px; range at the left, the elevation's right edge 60 px in from the wind's
+        for i, (t, r, e, wd, g) in enumerate(CARD):
+            frame = "border-color:#fff" if i == 0 else "border-color:transparent"
+            out += box(6, 86 + i * 72, 268, 72,
+                       f'<div style="{centre};left:8px;align-items:flex-start">{_card_text(t, 20, 22, ORANGE)}'
+                       f'{_card_range(r)}</div>'
+                       f'<div style="{centre};right:68px">{_card_text(e, 48, 52)}</div>'
+                       f'<div style="{centre};right:8px;align-items:flex-end">{_card_text(wd, 28, 30)}'
+                       f'{_card_text("/ " + g, 20, 22, CARD_GREY)}</div>',
+                       f"border:2px solid;{frame};border-radius:24px;box-sizing:border-box")
+        return out      # five targets fit: no mark of where they are in the card
+    for i, (t, r, e, wd, g) in enumerate(CARD[:4]):     # four columns of 111 px, each one centred stack
+        frame = "border-color:#fff" if i == 0 else "border-color:transparent"
+        out += box(6 + i * 111, 86, 111, 180,
+                   f'<div style="{centre};left:0;right:0;align-items:center">{_card_text(t, 20, 22, ORANGE)}'
+                   f'{_card_range(r)}{_card_text(e, 48, 52)}{_card_text(wd, 28, 30)}'
+                   f'{_card_text("/ " + g, 20, 22, CARD_GREY)}</div>',
+                   f"border:2px solid;{frame};border-radius:24px;box-sizing:border-box")
+    # Where the four shown are among the five: a line along the bottom, clear of the panel's corners
+    return out + box(30, 269, round(396 * 4 / len(CARD)), 3, "", "background:#fff;border-radius:1px")
 
 
 def fg_stream(kind, state="live"):
@@ -533,7 +550,7 @@ HUB = [dict(label="Timer", value="5 s step, first shot on", icon="bell"),
        dict(label="Dope", value="12 targets, A, B, C", icon="list"),
        dict(label="Kestrel", value="HUD-8626470", icon="bluetooth"),
        dict(label="Level", value="Level, within 1.0°", icon="level"),
-       dict(label="Compass", value="Not calibrated", icon="loop"),
+       dict(label="Compass", value="Not calibrated", icon="compass"),
        dict(label="Display", value="Rotation 180°, 100%", icon="image"),
        dict(label="Wi-Fi", value="connected", icon="wifi"),
        dict(label="Power", value="Idle 5 min, sleep 5 h", icon="battery"),
