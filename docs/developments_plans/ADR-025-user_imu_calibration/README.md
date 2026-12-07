@@ -84,7 +84,7 @@ On the bare unit, off the rifle. Offered where it matters, not at start-up: wher
 ### In use
 
 - **The magnetometer's calibration is off outside the routine,** and periodic saving is off. A steel barricade, a vehicle or the rifle itself would otherwise be learnt as part of the unit, with jumps, and saved. What the routine saved is what is used.
-- **The gyroscope's calibration stays on,** as today; the routine's still step and the save give it a good start after every power-up. Whether to do more about the runaway is decided from step 1, not assumed: on the turret turning it off stopped the runaway, but on a still desk switching it at run time left the sensor drifting until a restart (ADR-019).
+- **The gyroscope's calibration is off too, from boot** (owner, 2026-12-07: no self-calibration in normal use, only in the routine). Measured on the turret over a PRS-like stage with A taken once: with it on, 114 degrees off by the return to A; off from boot, within 1.3 degrees for 6 minutes (progress). Its zero is the one the routine saved. Switching it off at run time is not the same: on a still desk that left the sensor drifting until a restart (ADR-019), so the routine must end with the sensor started afresh, not with a switch.
 - **Asking to be redone,** as the TruPulse does, by what the unit can see: the field's strength well away from the one recorded, or the sensor's status falling. Shown where the bearing is shown; never a pop-up.
 - **Stored:** the sensor's own flash keeps the calibration data; our NVS keeps the record in a namespace of its own. No existing stored layout changes.
 - **Never Clear DCD:** it would wipe the factory's accelerometer calibration too.
