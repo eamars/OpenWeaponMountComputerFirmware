@@ -24,7 +24,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import rc_run  # noqa: E402
 
 TILES = {"timer": "2 0", "level": "2 1", "dope": "2 2", "settings": "3 1"}
-PAGES = ["Timer", "Dope", "Kestrel", "Level", "Display", "Wi-Fi", "Power", "Advanced", "About"]
+PAGES = ["Timer", "Dope", "Kestrel", "Level", "Compass", "Display", "Wi-Fi", "Power", "Advanced", "About"]
 
 
 def capture(port: str, host, out: pathlib.Path) -> int:

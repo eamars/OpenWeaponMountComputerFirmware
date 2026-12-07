@@ -27,6 +27,12 @@ table{border-collapse:collapse;font-size:14px;line-height:20px;color:#d8d8dc}
 td,th{padding:7px 12px;border-bottom:1px solid #2e2e32;text-align:left;vertical-align:top}
 th{color:#8e8e93;font-weight:500}
 a{color:#ffb74d}a:hover{color:#ffe0b2}
+.snap{display:block;border-radius:30px;box-shadow:0 0 0 3px #303033;flex:none}
+.sP{width:280px;height:456px}.sL{width:456px;height:280px}
+.cap2{font-family:Inter,sans-serif;font-size:13px;color:#8e8e93;margin-top:8px}
+.steps{margin:8px 0 0;padding-left:20px;font-size:14px;line-height:22px;color:#c8c8cc}
+.steps b{color:#f0f0f0;font-weight:600}
+.kv td:first-child{color:#fff}
 </style>
 </head>
 <body>
@@ -39,7 +45,7 @@ a{color:#ffb74d}a:hover{color:#ffe0b2}
 <table style="width:1264px">
 <thead><tr><th style="width:170px">Screen</th><th style="width:330px">The sensor</th><th style="width:330px">What the unit reads</th><th>Kept</th></tr></thead>
 <tbody>
-<tr><td style="color:#fff">In use (no routine)</td><td>Gyroscope calibration on, magnetometer and accelerometer off (as today); periodic saving off</td><td>The rotation vector's bearing; the calibrated field's strength against the record (board 1's states)</td><td>Nothing</td></tr>
+<tr><td style="color:#fff">In use (no routine)</td><td>Gyroscope calibration on, magnetometer and accelerometer off (as today); periodic saving off</td><td>The rotation vector's bearing; the calibrated field's strength against the record (board 10's states)</td><td>Nothing</td></tr>
 <tr><td style="color:#fff">First screen</td><td>As in use</td><td>The record, for the line under the title</td><td>Nothing</td></tr>
 <tr><td style="color:#fff">Set it down</td><td>Gyroscope and magnetometer calibration on; the rotation vector and the calibrated field reported every 20 ms</td><td>Stillness, from the game rotation vector, as the factory routine's capture</td><td>Nothing yet</td></tr>
 <tr><td style="color:#fff">The three moves</td><td>As set down</td><td>The angle turned about each axis (gyroscope); the field's strength and the status, skipped while the beeper sounds</td><td>Nothing yet</td></tr>
@@ -62,8 +68,8 @@ a{color:#ffb74d}a:hover{color:#ffe0b2}
 <tr><td style="color:#fff;width:200px">Keeping the old one</td><td>whether a pin reset saves the sensor's RAM (above)</td></tr>
 <tr><td style="color:#fff">Survives a power-off</td><td>the calibration back after the PMIC switches the unit off and on, with Save DCD</td></tr>
 <tr><td style="color:#fff">Pass thresholds</td><td>the field's spread allowed, and how many rounds a good place needs</td></tr>
-<tr><td style="color:#fff">Asking to be redone</td><td>how far is far, how long a moment is (board 1)</td></tr>
-<tr><td style="color:#fff">Distances</td><td>ours in place of the TruPulse's (board 2)</td></tr>
+<tr><td style="color:#fff">Asking to be redone</td><td>how far is far, how long a moment is (board 10)</td></tr>
+<tr><td style="color:#fff">Distances</td><td>ours in place of the TruPulse's (board 11)</td></tr>
 <tr><td style="color:#fff">Periodic saving</td><td>its default, read before it is switched off</td></tr>
 <tr><td style="color:#fff">The rifle</td><td>the bearing on the rifle after a bare-unit pass, against map bearings; over 20 degrees goes back to the owner</td></tr>
 </tbody>

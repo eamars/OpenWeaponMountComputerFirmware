@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The dope card</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.scr{background:#000;border-radius:30px;box-sizing:border-box;padding:8px;font-family:Montserrat,sans-serif;color:#fff;box-shadow:0 0 0 3px #303033;overflow:hidden;flex:none}
+.L{width:456px;height:280px}.P{width:280px;height:456px}
+.row{background:#424242;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;box-sizing:border-box;padding:0 20px;text-align:left;flex:none}
+.cell{background:#424242;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;padding:0 8px;text-align:center}
+.btn{width:264px;height:96px;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;font-size:32px;flex:none}
+.go{background:#f57c00}.no{background:#424242}
+.lab{font-size:24px;line-height:29px}
+.val{font-size:20px;line-height:25px;color:#ff9800}
+.cap{font-size:20px;line-height:25px;color:#bdbdbd}
+.t{font-size:28px;line-height:34px;font-weight:500;text-align:center}
+.body{font-size:20px;line-height:25px;color:#bdbdbd;text-align:center;padding:0 12px}
+.body b{color:#fff;font-weight:400}
+.note{font-family:Inter,sans-serif;font-size:14px;line-height:20px;color:#b8b8bc;margin:12px 0 0}
+.note b{color:#f0f0f0;font-weight:600}
+.h{font-size:13px;font-weight:600;color:#d0d0d4;letter-spacing:.5px;margin-bottom:10px}
+.open{border:1px dashed #ff9800;border-radius:10px;padding:10px 14px;margin-top:12px;font-family:Inter,sans-serif;font-size:14px;line-height:20px;color:#ffcc80}
+.open b{color:#ffe0b2;font-weight:600}
+table{border-collapse:collapse;font-size:14px;line-height:20px;color:#d8d8dc}
+td,th{padding:7px 12px;border-bottom:1px solid #2e2e32;text-align:left;vertical-align:top}
+th{color:#8e8e93;font-weight:500}
+a{color:#ffb74d}a:hover{color:#ffe0b2}
+.snap{display:block;border-radius:30px;box-shadow:0 0 0 3px #303033;flex:none}
+.sP{width:280px;height:456px}.sL{width:456px;height:280px}
+.cap2{font-family:Inter,sans-serif;font-size:13px;color:#8e8e93;margin-top:8px}
+.steps{margin:8px 0 0;padding-left:20px;font-size:14px;line-height:22px;color:#c8c8cc}
+.steps b{color:#f0f0f0;font-weight:600}
+.kv td:first-child{color:#fff}
+</style>
+</head>
+<body>
+<div style="width:1360px;height:1774px;box-sizing:border-box;padding:44px 48px;background:#161618;font-family:Inter,sans-serif;color:#f0f0f0"><h1 style="margin:0;font-size:28px;font-weight:600">The dope card</h1><p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">The holds for each target of a stage, below the level: pulled from the Kestrel or entered by hand. In mils, with the range in metres for targets from the Kestrel. Real snaps from a unit lying flat on a desk, so the level reads about 167 and leans: on its edge it reads near 0. Numbers on the dope card are the unit's own test card.</p><div style="display:flex;gap:36px;margin-top:32px;align-items:flex-start;flex-wrap:wrap"><div><img class="snap sP" src="snaps/r2_tile_dope.png" alt="The top of the card"><div class="cap2">The top of the card</div></div><div><img class="snap sL" src="snaps/r3_tile_dope.png" alt="Landscape"><div class="cap2">Landscape</div></div><div><img class="snap sP" src="snaps/r2_value_editor.png" alt="Changing a hold"><div class="cap2">Changing a hold</div></div></div><div style="display:flex;gap:36px;margin-top:32px;align-items:flex-start;flex-wrap:wrap"><div style="width:600px"><div class="h">ON THE CARD</div><p class="note" style="margin-top:0px"><b>A row per target</b> (A, B, C… or 1, 2, 3…, Settings › Dope), as many as the card size (10, 12 or 15). Each row: the name and range, then <b>Elevation</b> and <b>Wind</b> (L or R; “Wind / 1.4” when the Kestrel gave a gust). An empty target shows “-”.</p><p class="note" style="margin-top:12px"><b>Tap a cell</b> to change it: minus and plus by 0.1 mil, hold to repeat (faster after ten), Done. A new target starts from the one before it. Changing the wind by hand clears the gust.</p><p class="note" style="margin-top:12px"><b>Hold a row</b> to clear that target (“Clear target A?”); the red <b>Clear all</b> row at the end clears the card (“Clear all targets?”). Each asks first, with a red Clear and a Cancel.</p></div><div style="width:628px"><div class="h">FROM THE KESTREL: PULL</div><p class="note" style="margin-top:0px">The Pull row shows while Settings › Kestrel is not Off. <b>Pull</b> asks how many targets (“A to E”), then reads them; leaving the screen pulls nothing.</p><p class="note" style="margin-top:12px"><b>HUD mode:</b> the Kestrel on and in HUD Connect. <b>Phone mode:</b> the Kestrel in its normal Bluetooth mode, the phone app closed. About 10 to 13 s for 10 targets.</p><p class="note" style="margin-top:12px">A pull replaces targets 1 to 10 (those not pulled are emptied); 11 to 15 stay. A failed pull leaves the card as it was.</p></div></div><div style="display:flex;gap:36px;margin-top:32px;align-items:flex-start;flex-wrap:wrap"><div style="width:1264px"><div class="h">WHAT THE PULL LINE SAYS</div><table style="width:1264px"><thead><tr><th style="width:560px">On screen</th><th>Means</th></tr></thead><tbody><tr><td style="color:#fff">No pull yet</td><td>Nothing pulled since the unit started</td></tr><tr><td style="color:#fff">Starting Bluetooth → Waiting for the Kestrel (HUD-…) → Connected → Authenticating → Reading target 3/5 → Disconnecting</td><td>A pull on its way</td></tr><tr><td style="color:#fff">Read 5 targets in 9.4 s</td><td>Done: the card has them</td></tr><tr><td style="color:#fff">Kestrel not found: on, in HUD Connect, this unit paired?</td><td>HUD mode: nothing connected within 60 s</td></tr><tr><td style="color:#fff">Kestrel not found: on, normal Bluetooth mode, phone app closed?</td><td>Phone mode: the Kestrel did not answer</td></tr><tr><td style="color:#fff">Pick your Kestrel on the Kestrel page</td><td>Phone mode with no Kestrel picked yet</td></tr><tr><td style="color:#fff">Not while Stream is on / Wi-Fi is being set up / updating</td><td>Bluetooth is busy with that</td></tr></tbody></table></div></div><div style="display:flex;gap:36px;margin-top:32px;align-items:flex-start;flex-wrap:wrap"><div style="width:280px"><div class="h">SETTINGS › DOPE</div><div><img class="snap sP" src="snaps/r2_page_Dope_00.png" alt="r2_page_Dope_00"></div></div><div style="width:944px"><div class="h">ITS ROWS</div><table style="width:944px"><thead><tr><th style="width:200px">Row</th><th>Choices</th><th style="width:100px">Default</th></tr></thead><tbody><tr><td style="color:#fff">Target names</td><td>A, B, C or 1, 2, 3</td><td>A, B, C</td></tr><tr><td style="color:#fff">Card size</td><td>10, 12 or 15 targets: a smaller card keeps the others, hidden</td><td>12</td></tr><tr><td style="color:#fff">Next target on recoil</td><td>A shot steps to the next target on the level</td><td>Off</td></tr><tr><td style="color:#fff">Reset Dope settings</td><td>Asks: “Reset the Dope settings? The targets stay.”</td><td></td></tr></tbody></table></div></div></div>
+</body>
+</html>

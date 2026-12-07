@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The other settings pages</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.scr{background:#000;border-radius:30px;box-sizing:border-box;padding:8px;font-family:Montserrat,sans-serif;color:#fff;box-shadow:0 0 0 3px #303033;overflow:hidden;flex:none}
+.L{width:456px;height:280px}.P{width:280px;height:456px}
+.row{background:#424242;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;box-sizing:border-box;padding:0 20px;text-align:left;flex:none}
+.cell{background:#424242;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;padding:0 8px;text-align:center}
+.btn{width:264px;height:96px;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;font-size:32px;flex:none}
+.go{background:#f57c00}.no{background:#424242}
+.lab{font-size:24px;line-height:29px}
+.val{font-size:20px;line-height:25px;color:#ff9800}
+.cap{font-size:20px;line-height:25px;color:#bdbdbd}
+.t{font-size:28px;line-height:34px;font-weight:500;text-align:center}
+.body{font-size:20px;line-height:25px;color:#bdbdbd;text-align:center;padding:0 12px}
+.body b{color:#fff;font-weight:400}
+.note{font-family:Inter,sans-serif;font-size:14px;line-height:20px;color:#b8b8bc;margin:12px 0 0}
+.note b{color:#f0f0f0;font-weight:600}
+.h{font-size:13px;font-weight:600;color:#d0d0d4;letter-spacing:.5px;margin-bottom:10px}
+.open{border:1px dashed #ff9800;border-radius:10px;padding:10px 14px;margin-top:12px;font-family:Inter,sans-serif;font-size:14px;line-height:20px;color:#ffcc80}
+.open b{color:#ffe0b2;font-weight:600}
+table{border-collapse:collapse;font-size:14px;line-height:20px;color:#d8d8dc}
+td,th{padding:7px 12px;border-bottom:1px solid #2e2e32;text-align:left;vertical-align:top}
+th{color:#8e8e93;font-weight:500}
+a{color:#ffb74d}a:hover{color:#ffe0b2}
+.snap{display:block;border-radius:30px;box-shadow:0 0 0 3px #303033;flex:none}
+.sP{width:280px;height:456px}.sL{width:456px;height:280px}
+.cap2{font-family:Inter,sans-serif;font-size:13px;color:#8e8e93;margin-top:8px}
+.steps{margin:8px 0 0;padding-left:20px;font-size:14px;line-height:22px;color:#c8c8cc}
+.steps b{color:#f0f0f0;font-weight:600}
+.kv td:first-child{color:#fff}
+</style>
+</head>
+<body>
+<div style="width:1360px;height:2340px;box-sizing:border-box;padding:44px 48px;background:#161618;font-family:Inter,sans-serif;color:#f0f0f0"><h1 style="margin:0;font-size:28px;font-weight:600">The other settings pages</h1><p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">Display, Wi-Fi, Kestrel, Power, Advanced and About, and the update. Timer, Dope and Level are on their own boards; Compass on boards 10 to 14.</p><div style="display:flex;gap:36px;margin-top:32px;align-items:flex-start;flex-wrap:wrap"><div><img class="snap sP" src="snaps/r2_page_Display_00.png" alt="Display"><div class="cap2">Display</div></div><div><img class="snap sP" src="snaps/r2_page_WiFi_00.png" alt="Wi-Fi"><div class="cap2">Wi-Fi</div></div><div><img class="snap sP" src="snaps/r2_page_Kestrel_00.png" alt="Kestrel"><div class="cap2">Kestrel</div></div><div><img class="snap sP" src="snaps/r2_page_Power_00.png" alt="Power"><div class="cap2">Power</div></div></div><div style="display:flex;gap:36px;margin-top:32px;align-items:flex-start;flex-wrap:wrap"><div style="width:1264px"><table style="width:1264px"><thead><tr><th style="width:100px">Page</th><th style="width:260px">Row</th><th>Choices, or what it does</th><th style="width:90px">Default</th></tr></thead><tbody><tr><td style="color:#fff">Display</td><td>Screen rotation</td><td>0°, 90°, 180°, 270°</td><td>180°</td></tr><tr><td style="color:#fff"></td><td>Screen brightness</td><td>50 to 100%</td><td>100%</td></tr><tr><td style="color:#fff">Wi-Fi</td><td>Wi-Fi</td><td>On or off</td><td>On</td></tr><tr><td style="color:#fff"></td><td>Set-up QR code</td><td>While the unit has no network: a code for the set-up app</td><td></td></tr><tr><td style="color:#fff"></td><td>Status, network name, address</td><td>Its name on the network: owmc-&lt;number&gt;.local</td><td></td></tr><tr><td style="color:#fff"></td><td>Forget network (red)</td><td>Asks; the unit waits to be set up again</td><td></td></tr><tr><td style="color:#fff">Kestrel</td><td>Kestrel</td><td>Off, HUD (Device mode), Phone mode</td><td>Off</td></tr><tr><td style="color:#fff"></td><td>How to pair (HUD)</td><td>The steps on the Kestrel (board 4)</td><td></td></tr><tr><td style="color:#fff"></td><td>Find Kestrels nearby (Phone)</td><td>Searches 8 s, lists up to 6; tap yours</td><td></td></tr><tr><td style="color:#fff"></td><td>Reset Kestrel</td><td>Turns it off and forgets the Kestrel picked</td><td></td></tr><tr><td style="color:#fff">Power</td><td>Battery, USB, system, board</td><td>Information</td><td></td></tr><tr><td style="color:#fff"></td><td>Idle timeout</td><td>Never, 1, 5, 10 min</td><td>5 min</td></tr><tr><td style="color:#fff"></td><td>Sleep timeout</td><td>Never, 1, 2, 5 h</td><td>5 h</td></tr><tr><td style="color:#fff">About</td><td>Version, build, slots</td><td>Information: the firmware running and the one beside it</td><td></td></tr></tbody></table></div></div><div style="display:flex;gap:36px;margin-top:32px;align-items:flex-start;flex-wrap:wrap"><div><img class="snap sP" src="snaps/r2_page_Advanced_00.png" alt="Advanced"><div class="cap2">Advanced</div></div><div><img class="snap sP" src="snaps/r2_page_Advanced_03.png" alt="r2_page_Advanced_03"></div><div><img class="snap sP" src="snaps/r2_page_Advanced_06.png" alt="r2_page_Advanced_06"></div><div><img class="snap sP" src="snaps/r2_page_Advanced_09.png" alt="r2_page_Advanced_09"></div></div><div style="display:flex;gap:36px;margin-top:32px;align-items:flex-start;flex-wrap:wrap"><div style="width:600px"><div class="h">ADVANCED: FOR SETTING UP, NOT FOR A MATCH</div><table style="width:600px"><thead><tr><th style="width:300px">Row</th><th>Default</th></tr></thead><tbody><tr><td style="color:#fff">Log level</td><td>Info</td></tr><tr><td style="color:#fff">USB remote control / Wi-Fi remote control</td><td>On / Off. Wi-Fi remote control lets anyone on the network control the unit: leave it off</td></tr><tr><td style="color:#fff">Recoil trigger level</td><td>10 m/s²: how hard a shot must be to count</td></tr><tr><td style="color:#fff">Game rotation, Linear accel, Rotation vector</td><td>On: the sensor's reports. Off stops what uses them (the level, the recoil)</td></tr><tr><td style="color:#fff">Sensor calibration</td><td>The factory's routine: done once, at the factory</td></tr><tr><td style="color:#fff">USB current limit, Charge current, Charge voltage</td><td>1000 mA, 500 mA, 4.2 V</td></tr></tbody></table></div><div><img class="snap sP" src="snaps/r2_ota_offer.png" alt="An update offered"><div class="cap2">An update offered</div></div><div><img class="snap sP" src="snaps/r2_ota_installed.png" alt="Installed: restart to run it"><div class="cap2">Installed: restart to run it</div></div></div><div style="display:flex;gap:36px;margin-top:32px;align-items:flex-start;flex-wrap:wrap"><div style="width:1264px"><div class="h">UPDATES</div><p class="note" style="margin-top:0px">After Wi-Fi connects at start, the unit looks for a newer firmware once. If there is one, <b>Update available</b> appears at the top of Settings; an important one is offered at once. Install downloads it (Connecting, Preparing, Downloading, Checking), then Restart runs it. A failed update leaves the unit on its firmware.</p></div></div></div>
+</body>
+</html>

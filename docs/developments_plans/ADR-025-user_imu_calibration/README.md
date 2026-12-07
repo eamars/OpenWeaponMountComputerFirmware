@@ -111,12 +111,12 @@ Only if step 1 measures more than 20 degrees on the rifle after a bare-unit cali
    - **The gyroscope left as it was:** switching the magnetometer's calibration on and off (as `compass` does) must not leave the still heading drifting, as switching the gyroscope's once did (ADR-019: 8 to 43 mil a minute against 0.02 before).
    - **The level's zero:** the same placement before and after the routine and a save, within 0.02 degrees; and the same with an accelerometer faces step, to decide whether the user may do that too.
    - **On the owner's rifle:** the bare unit's calibration as it is, mounted, the same landmarks. This decides whether the rifle needs anything more.
-2. **The routine** (its screens drawn as a board first, for the owner): the page, the moves, the beeps, the save and the record; the state where a bearing is shown; asking to be redone. The boards, at the screen's real size, in [mockups/](mockups/), each image with its page beside it (`.html`); drafts for the owner, to become the user manual's pages once built:
-   1. [Where it lives, and when it asks](mockups/1_where_and_when.png): the Settings row, the Compass page, the bearing's three states.
-   2. [Before you start, and holding it still](mockups/2_start_and_still.png).
-   3. [The three moves](mockups/3_the_moves.png).
-   4. [Pass, or why not](mockups/4_pass_or_fail.png), and the whole routine.
-   5. [Under the screens](mockups/5_under_the_screens.png): what the sensor is told and kept, and what step 1 must settle.
+2. **The routine** (its screens drawn as a board first, for the owner): the page, the moves, the beeps, the save and the record; the state where a bearing is shown; asking to be redone. The boards, at the screen's real size, are in the user manual's folder, [docs/user_manual](../../user_manual/README.md), boards 10 to 14, each image with its page beside it:
+   1. [Where it lives, and when it asks](../../user_manual/10_compass_where_and_when.png): the Settings row, the Compass page, the bearing's three states.
+   2. [Before you start, and holding it still](../../user_manual/11_compass_start_and_still.png).
+   3. [The three moves](../../user_manual/12_compass_the_moves.png).
+   4. [Pass, or why not](../../user_manual/13_compass_pass_or_fail.png), and the whole routine.
+   5. [Under the screens](../../user_manual/14_compass_under_the_screens.png): what the sensor is told and kept, and what step 1 must settle.
 3. **If step 1 says so:** the accelerometer's faces step (the factory's routine, or the user's).
 
 ## How the unit shows it works

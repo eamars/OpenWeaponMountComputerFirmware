@@ -27,6 +27,12 @@ table{border-collapse:collapse;font-size:14px;line-height:20px;color:#d8d8dc}
 td,th{padding:7px 12px;border-bottom:1px solid #2e2e32;text-align:left;vertical-align:top}
 th{color:#8e8e93;font-weight:500}
 a{color:#ffb74d}a:hover{color:#ffe0b2}
+.snap{display:block;border-radius:30px;box-shadow:0 0 0 3px #303033;flex:none}
+.sP{width:280px;height:456px}.sL{width:456px;height:280px}
+.cap2{font-family:Inter,sans-serif;font-size:13px;color:#8e8e93;margin-top:8px}
+.steps{margin:8px 0 0;padding-left:20px;font-size:14px;line-height:22px;color:#c8c8cc}
+.steps b{color:#f0f0f0;font-weight:600}
+.kv td:first-child{color:#fff}
 </style>
 </head>
 <body>
@@ -48,12 +54,12 @@ a{color:#ffb74d}a:hover{color:#ffe0b2}
 <div>
 <div class="h">MOVE 3 · STARTING</div>
 <div class="scr P" style="display:flex;flex-direction:column;align-items:center;padding-top:16px"><div class="t" style="color:#fff">Turn it away</div><div class="cap" style="text-align:center;color:#bdbdbd;height:25px">3 of 3</div><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px 0"><div style="display:flex;gap:8px"><span style="width:40px;height:8px;border-radius:4px;background:#ff9800"></span><span style="width:40px;height:8px;border-radius:4px;background:#ff9800"></span><span style="width:40px;height:8px;border-radius:4px;background:#fff"></span></div><svg width="150" height="150" viewBox="-80 -80 160 160" aria-hidden="true"><circle r="68" fill="none" stroke="#424242" stroke-width="11"></circle><circle r="68" fill="none" stroke="#bdbdbd" stroke-width="11" stroke-linecap="round" stroke-dasharray="85.5 427.3" transform="rotate(-90)"></circle><g transform="scale(0.78)"><defs><marker id="m3" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9800"></path></marker></defs><line x1="0" y1="-68" x2="0" y2="68" stroke="#8e8e93" stroke-width="2" stroke-dasharray="4 5"></line><rect x="-18" y="-30" width="36" height="60" rx="8" fill="#1c1c1e" stroke="#fff" stroke-width="3"></rect><rect x="-10" y="-3" width="20" height="6" rx="3" fill="#ff9800"></rect><path d="M -56.4 -7.5 A 60 22 0 1 1 -56.4 7.5" fill="none" stroke="#ff9800" stroke-width="5" stroke-linecap="round" marker-start="url(#m3)" marker-end="url(#m3)"></path></g></svg><div class="body">Like a door, to face away, and back. It beeps when done.</div></div><div style="display:flex;flex-direction:column;gap:20px"><button class="btn no">Cancel</button></div></div>
-<p class="note">After move 3: board 4's Pass, or, if the compass has not settled yet, the moves again.</p>
+<p class="note">After move 3: board 13's Pass, or, if the compass has not settled yet, the moves again.</p>
 </div>
 <div>
 <div class="h">IF IT HAS NOT SETTLED</div>
 <div class="scr P" style="display:flex;flex-direction:column;align-items:center;padding-top:16px"><div class="t" style="color:#fff">Upside down</div><div class="cap" style="text-align:center;color:#ffb74d;height:25px">Again, slower</div><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px 0"><div style="display:flex;gap:8px"><span style="width:40px;height:8px;border-radius:4px;background:#fff"></span><span style="width:40px;height:8px;border-radius:4px;background:#424242"></span><span style="width:40px;height:8px;border-radius:4px;background:#424242"></span></div><svg width="150" height="150" viewBox="-80 -80 160 160" aria-hidden="true"><circle r="68" fill="none" stroke="#424242" stroke-width="11"></circle><g transform="scale(0.78)"><defs><marker id="m4" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9800"></path></marker></defs><rect x="-18" y="-30" width="36" height="60" rx="8" fill="#1c1c1e" stroke="#fff" stroke-width="3"></rect><rect x="-10" y="-3" width="20" height="6" rx="3" fill="#ff9800"></rect><path d="M 44.3 -25.6 A 51 51 0 1 1 -44.3 -25.6" fill="none" stroke="#ff9800" stroke-width="5" stroke-linecap="round" marker-start="url(#m4)" marker-end="url(#m4)"></path></g></svg><div class="body">The compass is still settling. The same three moves.</div></div><div style="display:flex;flex-direction:column;gap:20px"><button class="btn no">Cancel</button></div></div>
-<p class="note">The three moves once more, the caption saying why. <b>Three rounds at most</b>, then board 4's <b>Did not settle</b>. How many rounds a good place needs is step 1's to measure.</p>
+<p class="note">The three moves once more, the caption saying why. <b>Three rounds at most</b>, then board 13's <b>Did not settle</b>. How many rounds a good place needs is step 1's to measure.</p>
 </div>
 </div>
 
@@ -73,7 +79,7 @@ a{color:#ffb74d}a:hover{color:#ffe0b2}
 </div>
 <div style="width:614px">
 <div class="h">WHAT SHOWS, WHAT DOES NOT</div>
-<p class="note" style="margin-top:0">No field in µT and no sensor status on these screens: they change while it settles and mean nothing to read mid-turn. The unit keeps them, and the result (board 4) shows the field and the accuracy reached. A move done too fast still counts once it reaches the far side and comes back; whether a fast move fits as well is for step 1.</p>
+<p class="note" style="margin-top:0">No field in µT and no sensor status on these screens: they change while it settles and mean nothing to read mid-turn. The unit keeps them, and the result (board 13) shows the field and the accuracy reached. A move done too fast still counts once it reaches the far side and comes back; whether a fast move fits as well is for step 1.</p>
 </div>
 </div>
 </div>

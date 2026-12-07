@@ -46,7 +46,7 @@ The unit restarted by its update, then left still: `aim 60` (the game rotation v
 
 ## Step 2: the boards, drawn ahead of step 1 (2026-12-07)
 
-- **Five boards** in [mockups/](mockups/), asked for by the owner in the format of ADR-023's, to serve later as the user manual. Also on a canvas (the same boards, for comments). Drawn before step 1's measurements, so every number that step 1 sets is marked open on the boards: the pass thresholds, the distances (the TruPulse's for now), when to ask to be redone, and how a failure keeps the old calibration.
+- **Five boards** (now in [docs/user_manual](../../user_manual/README.md), boards 10 to 14), asked for by the owner in the format of ADR-023's, to serve later as the user manual. Also on a canvas (the same boards, for comments). Drawn before step 1's measurements, so every number that step 1 sets is marked open on the boards: the pass thresholds, the distances (the TruPulse's for now), when to ask to be redone, and how a failure keeps the old calibration.
 - **Choices on the boards, for the owner:** a Compass row in Settings with its own page; the routine in portrait, as the factory routine; the moves named for the unit held upright (steering wheel, tip it over, a door), moving on by themselves with a beep between moves; saved when it passes, no Save button; "Field disturbed" shows no bearing rather than a wrong one.
 - **Found while drawing:** keeping the old calibration on a failure depends on whether a pin reset saves the sensor's RAM (board 5), now the first thing step 1 reads.
 

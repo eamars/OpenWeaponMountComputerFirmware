@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Kestrel's live solution: Stream</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.scr{background:#000;border-radius:30px;box-sizing:border-box;padding:8px;font-family:Montserrat,sans-serif;color:#fff;box-shadow:0 0 0 3px #303033;overflow:hidden;flex:none}
+.L{width:456px;height:280px}.P{width:280px;height:456px}
+.row{background:#424242;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;box-sizing:border-box;padding:0 20px;text-align:left;flex:none}
+.cell{background:#424242;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;padding:0 8px;text-align:center}
+.btn{width:264px;height:96px;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;font-size:32px;flex:none}
+.go{background:#f57c00}.no{background:#424242}
+.lab{font-size:24px;line-height:29px}
+.val{font-size:20px;line-height:25px;color:#ff9800}
+.cap{font-size:20px;line-height:25px;color:#bdbdbd}
+.t{font-size:28px;line-height:34px;font-weight:500;text-align:center}
+.body{font-size:20px;line-height:25px;color:#bdbdbd;text-align:center;padding:0 12px}
+.body b{color:#fff;font-weight:400}
+.note{font-family:Inter,sans-serif;font-size:14px;line-height:20px;color:#b8b8bc;margin:12px 0 0}
+.note b{color:#f0f0f0;font-weight:600}
+.h{font-size:13px;font-weight:600;color:#d0d0d4;letter-spacing:.5px;margin-bottom:10px}
+.open{border:1px dashed #ff9800;border-radius:10px;padding:10px 14px;margin-top:12px;font-family:Inter,sans-serif;font-size:14px;line-height:20px;color:#ffcc80}
+.open b{color:#ffe0b2;font-weight:600}
+table{border-collapse:collapse;font-size:14px;line-height:20px;color:#d8d8dc}
+td,th{padding:7px 12px;border-bottom:1px solid #2e2e32;text-align:left;vertical-align:top}
+th{color:#8e8e93;font-weight:500}
+a{color:#ffb74d}a:hover{color:#ffe0b2}
+.snap{display:block;border-radius:30px;box-shadow:0 0 0 3px #303033;flex:none}
+.sP{width:280px;height:456px}.sL{width:456px;height:280px}
+.cap2{font-family:Inter,sans-serif;font-size:13px;color:#8e8e93;margin-top:8px}
+.steps{margin:8px 0 0;padding-left:20px;font-size:14px;line-height:22px;color:#c8c8cc}
+.steps b{color:#f0f0f0;font-weight:600}
+.kv td:first-child{color:#fff}
+</style>
+</head>
+<body>
+<div style="width:1360px;height:1763px;box-sizing:border-box;padding:44px 48px;background:#161618;font-family:Inter,sans-serif;color:#f0f0f0"><h1 style="margin:0;font-size:28px;font-weight:600">The Kestrel's live solution: Stream</h1><p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">With the Stream foreground the unit shows the Kestrel's own solution as it changes, read over Bluetooth about once a second. Shown here from an emulated Kestrel 5700 Elite (2.29) on 2026-12-07, in real time: Live within 10 s, back by itself after the link was cut.</p><div style="display:flex;gap:36px;margin-top:32px;align-items:flex-start;flex-wrap:wrap"><div style="width:280px"><div class="h">LIVE</div><div><img class="snap sP" src="snaps/r2_stream_live.png" alt="r2_stream_live"></div></div><div style="width:456px"><div class="h">LIVE, LANDSCAPE</div><div><img class="snap sL" src="snaps/r3_stream_live.png" alt="r3_stream_live"></div><p class="note" style="margin-top:12px">In orange the Kestrel's gun name (“Live” if it has none); the range; the elevation, large, U or D; the wind, L or R, “/ gust” (the Kestrel's second wind hold). Mils and metres.</p></div><div style="width:280px"><div class="h">NOT ANSWERING</div><div><img class="snap sP" src="snaps/r2_stream_stale.png" alt="r2_stream_stale"></div><p class="note" style="margin-top:12px">After about 4.5 s with nothing new the numbers go grey with their age; after 30 s they are cleared.</p></div></div><div style="display:flex;gap:36px;margin-top:32px;align-items:flex-start;flex-wrap:wrap"><div style="width:280px"><div class="h">WAITING</div><div><img class="snap sP" src="snaps/r2_stream_lost.png" alt="r2_stream_lost"></div><p class="note" style="margin-top:12px">The unit shows itself to the Kestrel and waits; the Kestrel connects again by itself.</p></div><div style="width:456px"><div class="h">SET IT UP ONCE</div><ol class="steps"><li>On the unit: Settings › Kestrel › Kestrel: <b>HUD (Device mode)</b>. The page shows this unit's HUD name, <b>HUD-</b> and its 7-digit number.</li><li>On the unit: Settings › Level › Foreground: <b>Stream</b>. The unit can be found only now (or during a pull).</li><li>On the Kestrel: Bluetooth › Conct = <b>Device</b> › <b>HUD Connect</b> › Name › New, and pick the unit's HUD name.</li></ol><p class="note" style="margin-top:12px">After that, choosing Stream is all it takes: the Kestrel connects within seconds. After an idle the first reading is back about 3 s after waking.</p></div><div style="width:456px"><div class="h">WHAT IT CANNOT DO</div><p class="note" style="margin-top:0px"><b>No touch</b> on the Stream screen does anything. <b>A pull is refused</b> while Stream is on (“Not while Stream is on”). <b>One Bluetooth link:</b> the Kestrel cannot hold a rangefinder and the unit at once. Only in HUD mode, not Phone mode.</p><p class="note" style="margin-top:12px">Not yet measured: what Stream costs in battery.</p></div></div><div style="display:flex;gap:36px;margin-top:32px;align-items:flex-start;flex-wrap:wrap"><div style="width:1264px"><div class="h">WHAT THE LINE SAYS</div><table style="width:1264px"><thead><tr><th style="width:420px">On screen</th><th>Means</th></tr></thead><tbody><tr><td style="color:#fff">Starting Bluetooth</td><td>The unit is turning its Bluetooth on</td></tr><tr><td style="color:#fff">Waiting for the Kestrel (HUD-8626470)</td><td>Shown to the Kestrel, waiting for it to connect</td></tr><tr><td style="color:#fff">Kestrel connected</td><td>Linked; the first solution is on its way</td></tr><tr><td style="color:#fff">Live (or the gun's name)</td><td>Solutions are arriving</td></tr><tr><td style="color:#fff">Kestrel has no solution now</td><td>A value is being edited on the Kestrel, or its gun is off</td></tr><tr><td style="color:#fff">Kestrel is not answering</td><td>The link is there but nothing comes back (the numbers turn grey)</td></tr><tr><td style="color:#fff">Stream needs Kestrel mode HUD</td><td>Settings › Kestrel is not on HUD (Device mode)</td></tr><tr><td style="color:#fff">Not while Wi-Fi is being set up / Not while updating</td><td>Bluetooth waits for those to finish</td></tr><tr><td style="color:#fff">Bluetooth did not start / Advertising failed</td><td>Tried again every 5 s</td></tr><tr><td style="color:#fff">Asleep</td><td>The unit is idle: Bluetooth is off until it wakes</td></tr></tbody></table></div></div></div>
+</body>
+</html>
