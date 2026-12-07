@@ -83,8 +83,18 @@ static bool read_swing(float * swing) {
 }
 
 
+// From the newest game rotation vector, as the level works it out: the level's own reading stops with its tile
 static float read_inclination(void) {
-    return sensor_pitch_thread_unsafe * 180.0f / (float) M_PI;
+    float quat[4];
+    if (bno085_get_game_rotation_quaternion(bno085_dev, quat) == 0) {
+        return 0.0f;
+    }
+    float up[3];
+    float cant_rad;
+    float pitch_rad;
+    sensor_frame_up_from_quaternion(quat, up);
+    sensor_frame_cant_pitch(up, &cant_rad, &pitch_rad);
+    return pitch_rad * 180.0f / (float) M_PI;
 }
 
 

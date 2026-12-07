@@ -67,6 +67,12 @@ Two pieces of work that are not ADR-025's landed on its branch while it was open
 - **The user manual's boards** (`docs/user_manual`): every screen drawn by scripts from the code, in the default settings, rendered on demand; the compass routine's boards (10 to 14) are among them.
 - **`solve`** on the remote control: the resolver's time for one shot on a unit, for comparing builds of the resolver.
 
+## Step 0: the aim screen on the turret (2026-12-07)
+
+The owner found the aim screen's reading did not change as the unit turned. On the turret unit, on the turret, over Wi-Fi:
+- **The swing follows.** After At A, the turret's yaw stepped 5 degrees at a time, its own encoder read at each: 0, 4.8, 9.6 and 14.4 degrees one way read 0, 5 L, 10 L, 14 L; 9.6 degrees the other way read 9 R. Whether the turret's positive yaw is left as seen from behind the screen is the owner's check (right is right).
+- **The inclination did not follow: fixed.** The aim screen took the level's pitch, which the level works out only while its own tile shows; off it the value stays where it was. The screen read 52 degrees down with the unit level (the level tile, a moment later: 0.4). It now works the inclination out from the newest game rotation vector, as the level does. On `v1.4.1-93+resolver` with the fix: "level", and "1 degree down" as the turret swayed, on the resolver's tile. Inclinations kept before the fix are whatever the level last showed: aim those targets again.
+
 ## Step 1: tonight's tests (planned 2026-12-07)
 
 The owner's hands, Claude on the remote control over Wi-Fi (the unit keeps its log when out of reach; read on return). In this order; each ends in a verdict.
