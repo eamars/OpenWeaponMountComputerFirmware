@@ -681,6 +681,18 @@ static bool rc_cmd_settings(int argc, char **argv, char *reply, size_t reply_siz
 }
 
 
+// ota: where the update stands, without the screen: state (waiting, checking, none, offered, installing, installed,
+// failed), the step while installing, bytes read of the size, the version offered and the failure's code
+static bool rc_cmd_ota_status(char *reply, size_t reply_size) {
+    ota_status_t status;
+    char version[32];
+    ota_mode_get_status(&status, version, sizeof(version));
+    return rc_reply(reply, reply_size, true, "@ok ota state=%s step=%s read=%d size=%d version=%s err=%s",
+                    ota_status_state_name(status.state), status.step[0] ? status.step : "-", status.read,
+                    status.size, version[0] ? version : "-", status.err == ESP_OK ? "-" : esp_err_to_name(status.err));
+}
+
+
 // ota mock [critical] | offer show|hide|end | view connecting|downloading|done|failed: the update's screens with mock
 // data (ADR-008), memory only. `tile 0 1` shows the OTA tile; its view here does not start a download
 static bool rc_cmd_ota(int argc, char **argv, char *reply, size_t reply_size) {
@@ -1984,6 +1996,9 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
         return rc_cmd_beep(argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "ota") == 0) {
+        if (argc == 1) {
+            return rc_cmd_ota_status(reply, reply_size);
+        }
         return rc_run_in_lvgl(rc_cmd_ota, argc, argv, reply, reply_size);
     }
     return rc_cmd_save(argc, argv, reply, reply_size);

@@ -1,5 +1,6 @@
 #include "ota_mode.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "low_power_mode.h"
@@ -67,6 +68,51 @@ static lv_obj_t * menu_ota_upgrade_button;
 static bool update_found = false;               // a newer firmware was found; set and read with the LVGL lock held
 
 HEAPS_CAPS_ATTR ota_manifest_t ota_manifest;
+
+// Where the update stands, for the remote control: written by the OTA tasks (and the offer), read by any task
+static portMUX_TYPE status_lock = portMUX_INITIALIZER_UNLOCKED;
+static ota_status_t status = {.state = OTA_STATUS_WAITING, .step = ""};
+
+
+static void status_set(ota_status_state_e state, const char * step) {
+    taskENTER_CRITICAL(&status_lock);
+    status.state = state;
+    status.step = step;
+    taskEXIT_CRITICAL(&status_lock);
+}
+
+
+static void status_progress(int read, int size) {
+    taskENTER_CRITICAL(&status_lock);
+    status.read = read;
+    status.size = size;
+    taskEXIT_CRITICAL(&status_lock);
+}
+
+
+static void status_result(bool ok, esp_err_t err) {
+    taskENTER_CRITICAL(&status_lock);
+    status.state = ok ? OTA_STATUS_INSTALLED : OTA_STATUS_FAILED;
+    status.step = "";
+    status.err = err;
+    taskEXIT_CRITICAL(&status_lock);
+}
+
+
+void ota_mode_get_status(ota_status_t * out, char * version, size_t version_size) {
+    taskENTER_CRITICAL(&status_lock);
+    *out = status;
+    taskEXIT_CRITICAL(&status_lock);
+    // The manifest is written before the offer and not after it
+    const bool offered = out->state >= OTA_STATUS_OFFERED;
+    snprintf(version, version_size, "%s", offered ? ota_manifest.version : "");
+}
+
+
+const char * ota_status_state_name(ota_status_state_e state) {
+    static const char * const names[] = {"waiting", "checking", "none", "offered", "installing", "installed", "failed"};
+    return (unsigned) state < sizeof(names) / sizeof(names[0]) ? names[state] : "?";
+}
 
 
 // The manifest at `url`, or at `host`, `path` and `port`. Without a `url` of its own, a manifest's image is
@@ -237,6 +283,7 @@ static void offer_update(void) {
     lv_label_set_text(offer_title_label, critical ? "Important update" : "Update available");
     lv_label_set_text_fmt(ota_description_label, "Firmware %s\n\n%s", ota_manifest.version, ota_manifest.note);
     update_found = true;        // the hub's row shows from its next refresh, the hub laid out again with it
+    status_set(OTA_STATUS_OFFERED, "");
     if (critical) {
         set_ota_prompt_view_visibility(true);
     }
@@ -293,6 +340,7 @@ static void ota_ui_step(const char * step) {
 
 
 static void ota_ui_result(bool ok, const char * reason, esp_err_t err) {
+    status_result(ok, err);
     if (lvgl_port_lock(OTA_UI_LOCK_WAIT_MS)) {
         show_ota_result(ok, reason, err);
         lvgl_port_unlock();
@@ -573,6 +621,7 @@ esp_err_t fetch_manifest_from_source(const ota_source_t * source) {
     }
 
     // Waits for the lock: a busy screen must not lose the offer
+    status_set(OTA_STATUS_OFFERED, "");
     if (lvgl_port_lock(OTA_UI_LOCK_WAIT_MS)) {
         offer_update();
         lvgl_port_unlock();
@@ -615,6 +664,7 @@ void ota_poller_task(void *p) {
     }
 
     ESP_LOGI(TAG, "Network connected, will poll OTA source");
+    status_set(OTA_STATUS_CHECKING, "");
 
     for (size_t idx = 0; idx < sizeof(ota_sources) / sizeof(ota_sources[0]); idx += 1) {
         esp_err_t ret = fetch_manifest_from_source(&ota_sources[idx]);
@@ -622,6 +672,11 @@ void ota_poller_task(void *p) {
             break;
         }
     }
+    taskENTER_CRITICAL(&status_lock);
+    if (status.state == OTA_STATUS_CHECKING) {
+        status.state = OTA_STATUS_NONE;     // no source offered a newer firmware
+    }
+    taskEXIT_CRITICAL(&status_lock);
 
     ESP_LOGI(TAG, "Manifest downloaded, waiting for OTA update");
     ESP_LOGI(TAG, "ota_poller stack: %u of %u bytes never used", (unsigned) uxTaskGetStackHighWaterMark(NULL),
@@ -682,6 +737,7 @@ void ota_update_task(void *p) {
         .bulk_flash_erase = true,
     };
 
+    status_set(OTA_STATUS_INSTALLING, "connecting");
     ota_ui_step("Connecting");
     esp_https_ota_handle_t https_ota_handle = NULL;
     ret = esp_https_ota_begin(&ota_config, &https_ota_handle);
@@ -707,6 +763,8 @@ void ota_update_task(void *p) {
     ESP_LOGI(TAG, "Declared image version: %s, actual image version: %s", ota_manifest.version, app_desc.version);
 
     // The partition is erased at the first read (several seconds): "Preparing" until data arrives
+    status_set(OTA_STATUS_INSTALLING, "preparing");
+    status_progress(0, ota_size);
     if (lvgl_port_lock(OTA_UI_LOCK_WAIT_MS)) {
         show_ota_step("Preparing");
         show_ota_progress(0, ota_size);
@@ -725,6 +783,11 @@ void ota_update_task(void *p) {
         if (ret != ESP_ERR_HTTPS_OTA_IN_PROGRESS) {
             break;
         }
+        const int read_now = esp_https_ota_get_image_len_read(https_ota_handle);
+        if (read_now > 0) {
+            status_set(OTA_STATUS_INSTALLING, "downloading");
+        }
+        status_progress(read_now, ota_size);
 
         // Progress only when the screen is free: a missed step is shown by the next
         int64_t now_us = esp_timer_get_time();
@@ -748,6 +811,8 @@ void ota_update_task(void *p) {
     }
 
     // The whole amount read (the last progress may have been skipped, shown only a few times a second)
+    status_set(OTA_STATUS_INSTALLING, "checking");
+    status_progress(esp_https_ota_get_image_len_read(https_ota_handle), ota_size);
     if (lvgl_port_lock(OTA_UI_LOCK_WAIT_MS)) {
         show_ota_progress(esp_https_ota_get_image_len_read(https_ota_handle), ota_size);
         show_ota_step("Checking");
