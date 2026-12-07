@@ -12,10 +12,10 @@ Boards 01 to 08 are drawn from firmware v1.4.1.
 | [02 The level](02_level.png) ([page](02_level.html)) | The four backgrounds, the landscape view, the Level settings page |
 | [03 What the level shows over its colour](03_level_foregrounds.png) ([page](03_level_foregrounds.html)) | The foregrounds (Match, Dope, Stream, Off) and the gestures on the level |
 | [04 The Kestrel's live solution: Stream](04_kestrel_stream.png) ([page](04_kestrel_stream.html)) | Live, stale and waiting, setting up the Kestrel, what each status means |
-| [05 The dope card](05_dope_card.png) ([page](05_dope_card.html)) | The card, its lines, pulling from the Kestrel, the Dope page |
-| [06 The stage timer](06_timer.png) ([page](06_timer.html)) | The timer, its beeps, the Timer page |
-| [07 Settings](07_settings.png) ([page](07_settings.html)) | The settings hub, choice lists, how a page works |
-| [08 The other settings pages](08_settings_pages.png) ([page](08_settings_pages.html)) | The remaining pages, Advanced, an update over the air |
+| [05 The dope card](05_dope_card.png) ([page](05_dope_card.html)) | The card and its end, pulling from the Kestrel (how many, under way), clearing a target, the Dope page |
+| [06 The stage timer](06_timer.png) ([page](06_timer.html)) | The timer armed, running, paused, in its last 10 s and at the end, its beeps, changing a preset, the Timer page |
+| [07 Settings](07_settings.png) ([page](07_settings.html)) | The settings hub, choice lists, how a page works, a reset's question |
+| [08 The other settings pages](08_settings_pages.png) ([page](08_settings_pages.html)) | The remaining pages, Advanced, an update over the air: found, offered, installing, failed, installed |
 
 ## Compass calibration
 
