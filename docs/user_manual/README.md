@@ -4,22 +4,23 @@ Drafts for the user manual, and the guide to the unit's design: one board per pa
 
 ## Using the unit
 
-Boards 01 to 08 are drawn from firmware v1.4.1.
+Boards 01 to 09 are drawn from firmware v1.4.1. A Kestrel's own name and the set-up QR code are drawn as placeholders.
 
 | Board | What it covers |
 |---|---|
 | [01 The unit at a glance](01_at_a_glance.png) ([page](01_at_a_glance.html)) | The tiles and how to move between them, the power key and its menus, the battery |
-| [02 The level](02_level.png) ([page](02_level.html)) | The four backgrounds, the landscape view, the Level settings page |
+| [02 The level](02_level.png) ([page](02_level.html)) | The four backgrounds, the landscape view, before the first reading, level, setting the zero, the Level settings page |
 | [03 What the level shows over its colour](03_level_foregrounds.png) ([page](03_level_foregrounds.html)) | The foregrounds (Match, Dope, Stream, Off) and the gestures on the level |
 | [04 The Kestrel's live solution: Stream](04_kestrel_stream.png) ([page](04_kestrel_stream.html)) | Live, stale and waiting, setting up the Kestrel, what each status means |
 | [05 The dope card](05_dope_card.png) ([page](05_dope_card.html)) | The card and its end, pulling from the Kestrel (how many, under way), clearing a target, the Dope page |
 | [06 The stage timer](06_timer.png) ([page](06_timer.html)) | The timer armed, running, paused, in its last 10 s and at the end, its beeps, changing a preset, the Timer page |
 | [07 Settings](07_settings.png) ([page](07_settings.html)) | The settings hub, choice lists, how a page works, a reset's question |
 | [08 The other settings pages](08_settings_pages.png) ([page](08_settings_pages.html)) | The remaining pages, Advanced, an update over the air: found, offered, installing, failed, installed |
+| [09 Set up once](09_set_up_once.png) ([page](09_set_up_once.html)) | Wi-Fi set-up and its QR code, the Kestrel in HUD and Phone mode, About, the factory's sensor calibration |
 
 ## Compass calibration
 
-Boards 10 to 14 were drawn for [ADR-025](../developments_plans/ADR-025-user_imu_calibration/README.md) before the routine was built. Where the built routine differs from them is in that ADR's [progress](../developments_plans/ADR-025-user_imu_calibration/progress.md). Every number that ADR-025's measurements set is marked open on them.
+Boards 10 to 14 were drawn for [ADR-025](../developments_plans/ADR-025-user_imu_calibration/README.md) before the routine was built, and brought into line with the built code since: the routine's screens (boards 11 to 13) and the Compass row and page (board 10) are as the unit draws them. The bearing cells on board 10 and "asks to be redone" are still design, for ADR-023 step 7b. Every number that ADR-025's measurements set is marked open on them.
 
 | Board | What it covers |
 |---|---|
