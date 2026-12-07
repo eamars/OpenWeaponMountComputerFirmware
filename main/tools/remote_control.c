@@ -74,7 +74,7 @@
 #define RC_MAX_ARGS 6   // "settings open How to pair"
 
 #define RC_BT_DEPTH 24
-#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass beep rifle stage weather"
+#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass beep rifle stage weather solve"
 
 
 typedef struct {
@@ -830,6 +830,62 @@ static bool rc_cmd_stage(int argc, char **argv, char *reply, size_t reply_size) 
                          (double) a->holds.wind2_mil, a->result == ESP_OK ? "" : "!");
     }
     return true;
+}
+
+
+// solve <range_m> [inclination_deg [n]]: the resolver's speed on a unit. One shot with the rifle and the weather in
+// use and the stage's wind (on the bore's line, as an unaimed target takes it), worked out n times (1 when left out, at
+// most 50); us is the quickest and the mean time of one, then its holds in mil as the Kestrel signs them
+static bool rc_cmd_solve(int argc, char **argv, char *reply, size_t reply_size) {
+    if (argc < 2 || argc > 4) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+    if (!resolver_present()) {
+        return rc_reply(reply, reply_size, false, "@err solve no resolver in this build");
+    }
+    const float range_m = strtof(argv[1], NULL);
+    const float inclination_deg = argc >= 3 ? strtof(argv[2], NULL) : 0.0f;
+    const long n = argc == 4 ? strtol(argv[3], NULL, 10) : 1;
+    if (!(range_m > 0.0f) || !(fabsf(inclination_deg) < 90.0f) || n < 1 || n > 50) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+
+    HEAPS_CAPS_ATTR static ballistics_stage_t stage;
+    ballistics_get_stage(&stage);
+    const ballistics_weather_t w = ballistics_get_weather();
+    const resolver_weather_t air = {
+        .temperature_c = w.temperature_x10 / 10.0f,
+        .station_pressure_hpa = ballistics_station_pressure_hpa(&w),
+        .humidity_pct = w.humidity_pct,
+        .latitude_deg = w.latitude_x10 / 10.0f,
+    };
+    const resolver_shot_t shot = {
+        .range_m = range_m,
+        .inclination_deg = inclination_deg,
+        .direction_of_fire_deg = 0.0f,
+        .wind1_ms = stage.wind_x10 / 10.0f,
+        .wind2_ms = stage.gust_x10 / 10.0f,
+        .wind_from_deg = stage.wind_clock * 15.0f,
+    };
+
+    resolver_holds_t holds = {0};
+    int64_t quickest_us = INT64_MAX;
+    int64_t total_us = 0;
+    for (long i = 0; i < n; i++) {
+        const int64_t start = esp_timer_get_time();
+        const esp_err_t ret = resolver_solve(&air, &shot, &holds);
+        const int64_t took_us = esp_timer_get_time() - start;
+        if (ret != ESP_OK) {
+            return rc_reply(reply, reply_size, false, "@err solve %s", esp_err_to_name(ret));
+        }
+        total_us += took_us;
+        if (took_us < quickest_us) {
+            quickest_us = took_us;
+        }
+    }
+    return rc_reply(reply, reply_size, true, "@ok solve range=%.0f incl=%.1f n=%ld us=%ld/%ld holds=%.3f/%.3f/%.3f",
+                    (double) range_m, (double) inclination_deg, n, (long) quickest_us, (long) (total_us / n),
+                    (double) holds.elevation_mil, (double) holds.wind1_mil, (double) holds.wind2_mil);
 }
 
 
@@ -1755,7 +1811,7 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     bool is_observer = strcmp(cmd, "idle") == 0 || strcmp(cmd, "state") == 0 || strcmp(cmd, "top") == 0 ||
                        strcmp(cmd, "stats") == 0 || strcmp(cmd, "sleep") == 0 || strcmp(cmd, "help") == 0 ||
                        strcmp(cmd, "lastreset") == 0 || strcmp(cmd, "rifle") == 0 || strcmp(cmd, "stage") == 0 ||
-                       strcmp(cmd, "weather") == 0 ||
+                       strcmp(cmd, "weather") == 0 || strcmp(cmd, "solve") == 0 ||
                        strcmp(cmd, "bt") == 0 || strcmp(cmd, "pmic") == 0 || strcmp(cmd, "snap") == 0;
     bool is_known = is_observer ||
                     strcmp(cmd, "tap") == 0 || strcmp(cmd, "swipe") == 0 || strcmp(cmd, "tile") == 0 ||
@@ -1899,6 +1955,9 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     }
     if (strcmp(cmd, "weather") == 0) {
         return rc_cmd_weather(argc, argv, reply, reply_size);
+    }
+    if (strcmp(cmd, "solve") == 0) {
+        return rc_cmd_solve(argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "top") == 0) {
         return rc_cmd_top(argc, argv, reply, reply_size);
