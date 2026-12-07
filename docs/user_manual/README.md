@@ -29,3 +29,17 @@ Boards 10 to 14 were drawn for [ADR-025](../developments_plans/ADR-025-user_imu_
 | [12 The three moves](12_compass_the_moves.png) ([page](12_compass_the_moves.html)) | The moves, the beeps |
 | [13 The end: pass, or why not](13_compass_pass_or_fail.png) ([page](13_compass_pass_or_fail.html)) | Pass, the failures, the whole routine |
 | [14 Under the screens](14_compass_under_the_screens.png) ([page](14_compass_under_the_screens.html)) | For the developer, not the manual: what the sensor is told and keeps |
+
+## Drawing a board
+
+The boards are built by the scripts in [tools/](tools/), with Python from the venv at the repo root and headless Chrome (set `OWMC_CHROME` if it is not found):
+
+```
+venv/Scripts/python docs/user_manual/tools/build.py              # every board
+venv/Scripts/python docs/user_manual/tools/build.py 05_dope_card # one board
+```
+
+- `screens.py`: every screen, drawn in HTML at the panel's size from the firmware's code, in the default settings. A new screen is a function here and a name in `SCREENS`.
+- `boards.py`: boards 01 to 09, the screens by name with their notes and tables. `compass10.py` to `compass14.py`: boards 10 to 14.
+- `layout.py` and `parts.py`: the board's frame, its CSS, and the helpers for rows, columns, notes and tables.
+- `--canvas DIR` also writes each board as the design canvas's `.dc.html`, under the file names the canvas uses.
