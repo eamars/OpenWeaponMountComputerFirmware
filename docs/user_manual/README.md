@@ -4,6 +4,19 @@ Drafts for the user manual, and the guide to the unit's design: one board per pa
 
 Only the scripts that draw the boards are kept here, not the boards themselves, so a board always matches its scripts. Render them when you need them (below).
 
+## The canvas: where the boards are worked on
+
+The same boards are on a design canvas, [OWMC user manual boards](https://claude.ai/artifact/EKQmoaaSdXvgQHuxZcYnsd) (claude.ai artifact `6bd8d73a-f1af-40a8-8b28-79f1c32e4694`, in the owner's account), with two pages: Using the unit (01 to 09) and Compass calibration (10 to 14). It is where the owner and an agent work out a screen together: see every board at once, point, comment, try a change.
+
+**The scripts here are the source; the canvas shows them.** A decision made on the canvas lands in the scripts, and the canvas is published again from them. An agent working on the boards:
+
+1. **Reads the canvas first:** its comments, and its files (`project/*.dc.html`) against what `build.py --canvas DIR` writes from the current commit. A difference is a hand edit on the canvas, a draft: carry it into the scripts (or ask the owner about it) before anything else, or the next publish overwrites it.
+2. **Changes the scripts,** renders (`build.py`) and looks at the result.
+3. **Publishes:** `build.py --canvas DIR` writes every board's `.dc.html`, under the file names the canvas uses, and `sizes.json`, their heights. Publish the changed files to the canvas. Where a board's height changed, set its `h` in the canvas's `project/canvas.json` and keep frames from overlapping. A new board needs its name in `CANVAS_NAMES` (`build.py`), an entry in `canvas.json`'s `boards` and its `order`, and a `page`.
+4. **Commits the scripts,** so the repo and the canvas show the same boards.
+
+The canvas is private to the owner's account. Without it, render the boards here.
+
 ## Rendering the boards
 
 With Python from the venv at the repo root and headless Chrome (set `OWMC_CHROME` if it is not found):
