@@ -48,6 +48,8 @@ static int return_index = -1;           // A opened from this target (or the win
 static bool have_heading_a = false;     // A's heading taken since the unit started
 static float heading_a = 0.0f;          // the heading when A was set
 static uint32_t heading_a_resets = 0;   // the sensor's reset count then
+static bool wind_aimed = false;         // the stage's wind was aimed (not set by hand) since A's heading was taken
+static uint16_t wind_aimed_clock = 0;   // the clock it was aimed to: a wind changed since (by hand, the Kestrel) is not
 static int32_t clock_value = 0;         // the wind: half hours from 12:00
 static bool clock_by_hand = false;      // ±0:30 touched: the clock no longer follows the rifle
 static bool lost_heading = false;       // the last tap found no heading (the unit held too steep)
@@ -226,6 +228,36 @@ Taps
 
 static void open_screen(int index);
 
+// A aimed again in the same session, `turned` degrees (> 0 left) from where it was: the other targets keep their real
+// directions, so their angles from A grow by as much, and so does an aimed wind's clock (a wind given by hand or by the
+// Kestrel was judged against A itself, and stays). Never a reset of the others (owner, ADR-025)
+static void rebase_on_a(float turned) {
+    ballistics_stage_t stage;
+    ballistics_get_stage(&stage);
+    const int32_t turned_x10 = lroundf(turned * 10.0f);
+    if (turned_x10 == 0) {
+        return;
+    }
+    int moved = 0;
+    for (int i = 1; i < BALLISTICS_STAGE_MAX; i++) {
+        const ballistics_target_t * t = &stage.target[i];
+        if (t->angle_x10 == BALLISTICS_NOT_AIMED) {
+            continue;
+        }
+        int32_t angle_x10 = t->angle_x10 + turned_x10;
+        angle_x10 = ((angle_x10 + 1800) % 3600 + 3600) % 3600 - 1800;
+        ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_target_aim(i, (int16_t) angle_x10, t->inclination_x10));
+        moved++;
+    }
+    if (wind_aimed && stage.wind_clock == wind_aimed_clock) {
+        const int32_t half_hours = ((lroundf((stage.wind_clock * 15.0f + turned) / 15.0f) % 24) + 24) % 24;
+        ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_stage_wind(stage.wind_x10, stage.gust_x10, (uint16_t) half_hours));
+        wind_aimed_clock = (uint16_t) half_hours;
+    }
+    ESP_LOGI(TAG, "A aimed again, %.1f deg from before: %d targets' angles moved with it", turned, moved);
+}
+
+
 // A first, for want of its heading; back to where it was opened from once A is set
 static void open_a_for(int from) {
     open_screen(0);
@@ -244,6 +276,8 @@ static void set_clicked_cb(lv_event_t * e) {
         ESP_LOGI(TAG, "wind from %ld half hours at A (%s)", (long) clock_value, clock_by_hand ? "by hand" : "aimed");
         ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_stage_wind(stage.wind_x10, stage.gust_x10,
                                                                 (uint16_t) clock_value));
+        wind_aimed = !clock_by_hand;
+        wind_aimed_clock = (uint16_t) clock_value;
         resolver_aim_close();
         return;
     }
@@ -255,6 +289,12 @@ static void set_clicked_cb(lv_event_t * e) {
             lost_heading = true;
             show();
             return;
+        }
+        if (heading_a_valid()) {
+            rebase_on_a(fmodf(heading - heading_a + 540.0f, 360.0f) - 180.0f);
+        }
+        else {
+            wind_aimed = false;     // aimed in a session that has ended: its real direction is not known now
         }
         heading_a = heading;
         heading_a_resets = bno085_get_reset_count(bno085_dev);

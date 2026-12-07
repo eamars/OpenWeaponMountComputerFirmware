@@ -93,7 +93,20 @@ The owner: the second capture of A for each target goes, now that A's heading ho
 - **On the turret unit** (`v1.4.1-99+resolver`): B's aim after the restart offered Aim A; A set; back on B, the readout followed from 0. B at 9.7 degrees by the encoder read and kept 10 R, C at 19.4 read 20 R, each with one tap; their wind on the card 1:40 and 1:20 against 2:00 at A. After `bnoreset`, D's aim offered Aim A again; the log showed the self-calibration set again as off (0x00) after the reset.
 - **The build for tonight** (`v1.4.1-101+resolver`: self-calibration off from boot, one tap a target, the remote control's `ota`), on the turret unit: `scenario state_change` over Wi-Fi PASS, largest internal DMA block 77,824.
 
+## The life cycle, built (2026-12-07, the owner away; on the turret unit over Wi-Fi)
+
+Built on `v1.4.1-105+resolver`, put on the turret unit by OTA followed with `ota` alone.
+- **The driver keeps the sensor's settings across its resets:** periodic saving off is now kept and sent again after every reset, as the self-calibration setting already was. After `bnoreset` the log showed both: "Dynamic calibration set again after a reset: 0x00", "periodic save set again after a reset: off".
+- **The routine always ends with the sensor restarted:** self-calibration set off, the record saved on a pass, then the reset pin pulsed. A pass is refused when the sensor restarted during the routine (its reset count). Cancel at the still step on the turret: "Dynamic calibration: 0x00", "Routine ended, not saved", the reset pulsed, both settings sent again. The pass needs hands (tonight).
+- **The still step cannot pass on the turret:** in this mount the turret's pitch motor rocks the whole unit by up to 1 degree while it holds (logged during the step), and the step's placeholder is 1 degree. On a table it should; tonight's numbers set the figure.
+- **Switching the self-calibration on at run time did not disturb the sensor here** (still on the turret, 20 s each): 0.002 degrees a second off, 0.007 switched on with `aim cal 1`, 0.005 after a reset. So the routine's start is not ADR-019's case; its end restarts the sensor anyway.
+- **Aiming A again moves the others** (owner): A set, B 9.5 R (encoder 9.5), the wind aimed 29 degrees right (1:00), then A aimed again 9.75 degrees left of where it was (encoder). B went to 17.5 R and C (19.7 R, set earlier) to 27.7 R; the aimed wind to 1:30. By the encoder they should have moved 9.75; the unit measured A's move as 8.0, its heading having slid 1.75 degrees over about 2 minutes of slow turret turns.
+- **The field on the Compass page read 85 µT** on the turret in this mount (186 µT in ADR-023, the unit lying flat off the turret): the turret's own steel and motors. Tonight's calibration is done off the turret.
+- `scenario state_change` over Wi-Fi: PASS, largest internal DMA block 77,824.
+
 ## Step 1: tonight's tests (planned 2026-12-07)
+
+On the build above: the self-calibration is off outside the routine, and the routine ends by restarting the sensor. Tests 6 to 8 read what that restart and a power-off leave.
 
 The owner's hands, Claude on the remote control over Wi-Fi (the unit keeps its log when out of reach; read on return). In this order; each ends in a verdict.
 
@@ -104,7 +117,7 @@ The owner's hands, Claude on the remote control over Wi-Fi (the unit keeps its l
 5. **Landmarks, bare unit** (outdoors, within Wi-Fi): the screen's normal at three landmarks with map bearings, `compass` read at each. Pass: each within 20 degrees after declination.
 6. **A restart** (`reboot`): the Compass page's field and accuracy straight after. Pass: the field as at the pass, not 186 uT.
 7. **Switched off and on** (the power menu, then the button): the same. Pass: the field as at the pass. This is whether Save DCD survives a power-off.
-8. **A failure keeps the old one:** the routine started next to steel (a car) and cancelled after a few moves; the Compass page's field; then a restart and the field again. Pass: the field after the restart as at test 3's pass. A failed calibration back after the restart means the pin reset saves the sensor's RAM, and the Fail screens' "old calibration is kept" is not true yet.
+8. **A failure keeps the old one:** the routine started next to steel (a car) and cancelled after a few moves (Cancel restarts the sensor by its reset pin); the Compass page's field. Pass: the field as at test 3's pass. A field like the car's means the pin reset saved what the sensor learnt, and the routine must keep a copy of the old calibration and write it back after a failure (the life cycle, step 4) before the Fail screens' "old calibration is kept" is true.
 9. **Level zero after:** as test 1. Pass: within 0.02 degrees of test 1.
 10. **The gyroscope after:** unit still, `aim 60`. Pass: drift under 0.05 mil a minute.
 11. **The beeper on the heading:** the unit on an edge, still, `compass 30` with `beep` in it. Record the heading's move while beeping.

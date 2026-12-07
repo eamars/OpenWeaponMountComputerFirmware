@@ -27,6 +27,7 @@ static bno085_ctx_t * sensor = NULL;
 static esp_timer_handle_t watch_timer = NULL;
 static atomic_bool routine_running = false;
 static atomic_bool watching = false;
+static uint32_t routine_resets = 0;     // the sensor's reset count when the routine began
 
 
 // The watch ran out: the field report stops, unless the routine has it
@@ -66,6 +67,7 @@ compass_record_t compass_record(void) {
 
 
 esp_err_t compass_routine_begin(void) {
+    routine_resets = bno085_get_reset_count(sensor);
     atomic_store(&routine_running, true);
     esp_err_t ret = bno085_set_dynamic_calibration(sensor, SH2_CAL_GYRO | SH2_CAL_MAG);
     if (ret == ESP_OK) {
@@ -77,8 +79,15 @@ esp_err_t compass_routine_begin(void) {
 
 
 esp_err_t compass_routine_end(bool save, float field_ut) {
-    // The magnetometer stops learning first, so what is saved is what the routine judged
-    esp_err_t ret = bno085_set_dynamic_calibration(sensor, SH2_CAL_GYRO);
+    // Nothing learns from here on, so what is saved is what the routine judged; the driver keeps the setting for the
+    // restart below
+    esp_err_t ret = bno085_set_dynamic_calibration(sensor, 0);
+    if (save && bno085_get_reset_count(sensor) != routine_resets) {
+        // The sensor restarted during the routine: what it learnt before may be lost or half saved, so no pass
+        ESP_LOGW(TAG, "The sensor restarted during the routine: not saved");
+        save = false;
+        ret = ESP_ERR_INVALID_STATE;
+    }
     if (save && ret == ESP_OK) {
         ret = bno085_save_calibration(sensor);
         if (ret == ESP_OK) {
@@ -97,7 +106,11 @@ esp_err_t compass_routine_end(bool save, float field_ut) {
     atomic_store(&routine_running, false);
     ESP_LOGI(TAG, "Routine ended, %s: %s (field %.1f uT, passes %" PRIu32 ")", save ? "saved" : "not saved",
              esp_err_to_name(ret), (double) record.field_ut, record.passes);
-    return ret;
+
+    // Always restarted: it comes up with nothing learning from a fresh start (switching the gyroscope's calibration
+    // off at run time left ADR-019's sensor drifting until a restart), and after a failure with what its flash holds
+    esp_err_t reset_ret = bno085_hardware_reset(sensor);
+    return ret != ESP_OK ? ret : reset_ret;
 }
 
 

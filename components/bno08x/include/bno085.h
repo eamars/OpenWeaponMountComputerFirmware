@@ -101,6 +101,11 @@ typedef struct {
     uint8_t cal_config;
     volatile bool cal_config_pending;
 
+    // The calibration data's periodic saving, kept and sent again after each reset the same way (ADR-025)
+    bool autosave_set;
+    bool autosave;
+    volatile bool autosave_pending;
+
     // A reset turns every report off; the poller task enables the saved ones again (not the event callback, which
     // runs inside the SH-2 receive path, possibly in another task's SH-2 operation)
     volatile bool reports_pending;

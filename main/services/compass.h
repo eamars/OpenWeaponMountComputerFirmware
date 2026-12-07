@@ -28,7 +28,8 @@ esp_err_t compass_routine_begin(void);
 
 /**
  * @brief The routine ends. On a pass (`save`), the sensor's calibration data is written to its flash and the record
- * keeps `field_ut`; otherwise nothing is saved. Either way the magnetometer's calibration and the field report stop
+ * keeps `field_ut`; otherwise nothing is saved. Either way nothing learns any more, the field report stops and the
+ * sensor is restarted (ADR-025). A pass is refused (ESP_ERR_INVALID_STATE) when the sensor restarted during the routine
  */
 esp_err_t compass_routine_end(bool save, float field_ut);
 

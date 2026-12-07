@@ -347,11 +347,14 @@ static void begin_routine(void) {
 }
 
 
-static void end_routine(bool save) {
+// False when a pass could not be saved (the sensor restarted during the routine)
+static bool end_routine(bool save) {
+    esp_err_t ret = ESP_OK;
     if (routine_running) {
-        compass_routine_end(save, result_mean);
+        ret = compass_routine_end(save, result_mean);
         routine_running = false;
     }
+    return !(save && ret == ESP_ERR_INVALID_STATE);
 }
 
 
@@ -392,8 +395,7 @@ static void judge_round(void) {
              (double) result_spread, (esp_timer_get_time() - routine_start_us) / 1000, verdict);
 
     if (pass) {
-        end_routine(true);
-        show_step(CC_PASS);
+        show_step(end_routine(true) ? CC_PASS : CC_FAIL_SETTLE);
     }
     else if (strong) {
         end_routine(false);

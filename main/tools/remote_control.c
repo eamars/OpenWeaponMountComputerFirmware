@@ -1636,7 +1636,7 @@ static void rc_compass_timer_cb(void *arg) {
         esp_timer_stop(rc_compass_timer);
         bno085_enable_rotation_vector_report(bno085_dev, 0);
         bno085_enable_magnetic_field_report(bno085_dev, 0);
-        bno085_set_dynamic_calibration(bno085_dev, SH2_CAL_GYRO);
+        bno085_set_dynamic_calibration(bno085_dev, 0);    // as in use (ADR-025); a restart clears what was switched
         ESP_LOGI(TAG, "compass end");
     }
 #endif  // USE_BNO085
