@@ -86,6 +86,12 @@ The owner found the aim screen's reading did not change as the unit turned. On t
   Inside the holds the heading moved 0.03 degrees a second at most, the gyroscope reading no false rate. Logs: `logs/rc/rc_adr025_still_caloff_20261207.log`, `rc_adr025_drift_prs_caloff_20261207.log` (not tracked). **Verdict: with the self-calibration off from boot, one A holds over a stage, within 1.3 degrees.** The boot now sets it off. Left for the routine: it switches the gyroscope's and magnetometer's calibration on, so it must end with the sensor started afresh (a switch back at run time left ADR-019's sensor drifting); and whether the saved zero goes stale with temperature over days.
 - **Step 0 is done:** the swing from A follows a known turn to a degree, right is right, and up is up. The one bug found (the inclination) is fixed above.
 
+## One tap a target (2026-12-07)
+
+The owner: the second capture of A for each target goes, now that A's heading holds over a stage.
+- **Built** (`resolver_aim.c`): Set on A takes A's heading as well as its inclination. Every other target is aimed and set with one tap, its angle the heading from A's; the wind's clock follows the rifle from A the same way. A's heading counts while A is aimed and the sensor has not restarted since (its reset count): a restart starts the heading afresh, and so does a new unit start. Without it, a target's screen says "Aim A first" with an Aim A button, and Set on A goes back to the target it came from.
+- **On the turret unit** (`v1.4.1-99+resolver`): B's aim after the restart offered Aim A; A set; back on B, the readout followed from 0. B at 9.7 degrees by the encoder read and kept 10 R, C at 19.4 read 20 R, each with one tap; their wind on the card 1:40 and 1:20 against 2:00 at A. After `bnoreset`, D's aim offered Aim A again; the log showed the self-calibration set again as off (0x00) after the reset.
+
 ## Step 1: tonight's tests (planned 2026-12-07)
 
 The owner's hands, Claude on the remote control over Wi-Fi (the unit keeps its log when out of reach; read on return). In this order; each ends in a verdict.
