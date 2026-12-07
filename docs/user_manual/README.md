@@ -1,10 +1,10 @@
 # User manual boards
 
-Drafts for the user manual, and the guide to the unit's design: one board per part of the unit, at the screen's real size, with notes beside each screen. Every screen is drawn, not snapped, in the default settings, so a board can change as new ideas come; where the unit and a board differ, the board says what is wanted. Each board is a PNG with the HTML page it is drawn from (open the HTML in a browser to read or copy its text). The ballistic resolver's boards stay with their decision, in [ADR-023](../developments_plans/ADR-023-ballistic_resolver/README.md).
+Drafts for the user manual, and the guide to the unit's design: one board per part of the unit, at the screen's real size, with notes beside each screen. Every screen is drawn, not snapped, so a board can change as new ideas come; where the unit and a board differ, the board says what is wanted. Each board is a PNG with the HTML page it is drawn from (open the HTML in a browser to read or copy its text). The ballistic resolver's boards stay with their decision, in [ADR-023](../developments_plans/ADR-023-ballistic_resolver/README.md).
 
 ## Using the unit
 
-Boards 01 to 08 are drawn from firmware v1.4.1. The screens over the level's colours are drawn on the Off background so the foreground reads clearly; board 02 shows the colours.
+Boards 01 to 08 are drawn from firmware v1.4.1, in the default settings but for the tilt colours: blue grey and brown, the darker colours that keep the text readable over the level ([ADR-010](../developments_plans/ADR-010-level_chevrons/progress.md)), in place of the defaults light blue and amber.
 
 | Board | What it covers |
 |---|---|
