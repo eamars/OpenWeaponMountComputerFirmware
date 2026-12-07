@@ -5,15 +5,14 @@
 
 #include <lvgl.h>
 
-// The aim screen of the stage card (ADR-023 step 4), full screen over it: a target's direction is a quick swing from
-// A (aim at A and tap, swing to the target and tap Set), kept with the target's inclination; the wind's direction at
-// A is the same swing into the wind, or set by hand in steps of 0:30. It stores what it sets itself. All calls with
-// the LVGL lock held.
+// The aim screen of the stage card (ADR-023 step 4), full screen over it: one tap a target, its bearing in the stage's
+// frame (ADR-025) kept with its inclination; the wind's direction is the same into the wind, or set by hand in steps
+// of 0:30. It stores what it sets itself. All calls with the LVGL lock held.
 
 void resolver_aim_create(lv_obj_t * parent);
-/** @brief Aim target `index` (0 is A: its inclination only) */
+/** @brief Aim target `index` */
 void resolver_aim_open_target(int index);
-/** @brief Aim the stage wind's direction at A */
+/** @brief Aim the stage wind's direction */
 void resolver_aim_open_wind(void);
 /** @brief Close it, keeping nothing (as Cancel); nothing happens when it is not open */
 void resolver_aim_close(void);

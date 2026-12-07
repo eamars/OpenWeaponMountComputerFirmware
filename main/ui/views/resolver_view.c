@@ -20,10 +20,12 @@
 #include "value_editor.h"
 
 // The stage card (ADR-023 board 4), the tile left of the level: the stage's one wind on top, then one row per target
-// with its holds, then Add target and Send to the dope card. A row opens the target's page (board 1's layout for one target: Back, the holds,
-// Range, Aimed, Next); the wind row opens the stage wind's page (Wind, Gust, From at A, From the Kestrel, Done). Rows
-// are locked to the grid: two to a screen in landscape, three in portrait. The holds are worked out again whenever the
-// stage, the weather or the rifle changed (ballistics_change_count), or the dope card's size or names did.
+// with its holds, then Add target and Send to the dope card. A row opens the target's page (board 1's layout for one
+// target: Back, the holds, Range, Aimed, Next); the wind row opens the stage wind's page (Wind, Gust, From at the
+// reference, From the Kestrel, Done). Angles and the wind are shown from the reference, the first target aimed on the
+// card (ADR-025). Rows are locked to the grid: two to a screen in landscape, three in portrait. The holds are worked out
+// again whenever the stage, the weather or the rifle changed (ballistics_change_count), or the dope card's size or
+// names did.
 
 #define CARD_GAP_PX 20
 #define CARD_ROW_MIN_PX 122
@@ -133,9 +135,21 @@ static void format_clock_deg(char * buf, size_t size, int32_t deg) {
 }
 
 
-// The stage wind's clock, in half hours from 12:00
-static void format_clock(char * buf, size_t size, int32_t half_hours) {
-    format_clock_deg(buf, size, half_hours * 15);
+// The stage wind's clock on the reference's line
+static void format_clock(char * buf, size_t size) {
+    format_clock_deg(buf, size, lroundf(stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage)));
+}
+
+
+// The reference's name ("A"): the first target on the card that is aimed, else the first on the card
+static void reference_name(char * buf, size_t size) {
+    int index = ballistics_reference(&stage);
+    for (int i = 0; index < 0 && i < BALLISTICS_STAGE_MAX; i++) {
+        if (stage.target[i].range_m != 0) {
+            index = i;
+        }
+    }
+    dope_target_name(buf, size, index < 0 ? 0 : index);
 }
 
 
@@ -144,17 +158,19 @@ static void format_speed(char * buf, size_t size, int32_t x10) {
 }
 
 
-// How far a target lies from A: "ref." for A itself, "not aimed" before it is aimed (on A's line), "15° R"
+// How far a target lies from the reference: "ref." for the reference itself, "not aimed" before it is aimed (on the
+// reference's line), "15° R"
 static void format_angle(char * buf, size_t size, int index, const ballistics_target_t * t) {
-    if (index == 0) {
-        snprintf(buf, size, "ref.");
-    }
-    else if (t->angle_x10 == BALLISTICS_NOT_AIMED) {
+    if (t->angle_x10 == BALLISTICS_NOT_AIMED) {
         snprintf(buf, size, "not aimed");
     }
+    else if (index == ballistics_reference(&stage)) {
+        snprintf(buf, size, "ref.");
+    }
     else {
-        const long deg = labs(lroundf(t->angle_x10 / 10.0f));
-        snprintf(buf, size, "%ld°%s", deg, deg == 0 ? "" : t->angle_x10 > 0 ? " R" : " L");
+        const float from = t->angle_x10 / 10.0f - ballistics_reference_deg(&stage);
+        const long turn = lroundf(fmodf(fmodf(from + 180.0f, 360.0f) + 360.0f, 360.0f) - 180.0f);
+        snprintf(buf, size, "%ld°%s", labs(turn), turn == 0 ? "" : turn > 0 ? " R" : " L");
     }
 }
 
@@ -208,9 +224,11 @@ static void show_wind_row(void) {
     char wind[24];
     char gust[24];
     char from[24];
+    char reference[DOPE_TARGET_NAME_SIZE];
     format_speed(wind, sizeof(wind), stage.wind_x10);
     format_speed(gust, sizeof(gust), stage.gust_x10);
-    format_clock(from, sizeof(from), stage.wind_clock);
+    format_clock(from, sizeof(from));
+    reference_name(reference, sizeof(reference));
     if (stage.gust_x10 == 0) {
         lv_label_set_text_fmt(wind_row_value, "%s m/s", wind);
     }
@@ -221,7 +239,7 @@ static void show_wind_row(void) {
         lv_label_set_text(wind_row_from, "No rifle yet: set-up, below");
     }
     else {
-        lv_label_set_text_fmt(wind_row_from, "from %s at A", from);
+        lv_label_set_text_fmt(wind_row_from, "from %s at %s", from, reference);
     }
 }
 
@@ -389,7 +407,7 @@ static void show_target_page(void) {
 
     // Where the target lies and its inclination, once aimed; a tap opens the aim screen
     format_angle(text, sizeof(text), page_index, t);
-    lv_label_set_text(page_aimed.value, page_index > 0 && t->angle_x10 == BALLISTICS_NOT_AIMED ? "not\naimed" : text);
+    lv_label_set_text(page_aimed.value, t->angle_x10 == BALLISTICS_NOT_AIMED ? "not\naimed" : text);
     if (t->angle_x10 != BALLISTICS_NOT_AIMED) {
         const long up = lroundf(t->inclination_x10 / 10.0f);
         if (up == 0) {
@@ -434,8 +452,11 @@ static void show_wind_page(void) {
         lv_label_set_text(gust_cell.value, text);
         lv_label_set_text(gust_cell.unit, "m/s");
     }
-    format_clock(text, sizeof(text), stage.wind_clock);
+    format_clock(text, sizeof(text));
     lv_label_set_text(from_cell.value, text);
+    char reference[DOPE_TARGET_NAME_SIZE];
+    reference_name(reference, sizeof(reference));
+    lv_label_set_text_fmt(from_cell.caption, "From, at %s", reference);
     show_kestrel_cell();
 }
 
@@ -525,11 +546,11 @@ static void editor_closed(int32_t value, void * ctx) {
             break;
         case EDIT_WIND:
             ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_stage_wind((uint16_t) value, stage.gust_x10,
-                                                                    stage.wind_clock));
+                                                                    stage.wind_from_x10));
             break;
         case EDIT_GUST:
             ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_stage_wind(stage.wind_x10, (uint16_t) value,
-                                                                    stage.wind_clock));
+                                                                    stage.wind_from_x10));
             break;
         default:
             return;
@@ -679,7 +700,7 @@ static void next_clicked_cb(lv_event_t * e) {
 }
 
 
-// Aimed: the aim screen for the page's target; From: for the wind's direction at A (aimed, or set by hand)
+// Aimed: the aim screen for the page's target; From: for the wind's direction (aimed, or set by hand)
 static void aimed_clicked_cb(lv_event_t * e) {
     if (page_index >= 0) {
         resolver_aim_open_target(page_index);

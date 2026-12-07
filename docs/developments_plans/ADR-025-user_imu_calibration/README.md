@@ -5,7 +5,7 @@ Status: **Open**, approved by the owner 2026-12-07, with the accelerometer left 
 ## What we want
 
 The BNO085 calibrated by the user, on the bare unit, the way a VR headset or a rangefinding binocular's compass is calibrated, so that:
-- the compass gives a bearing good enough for the direction of fire (ADR-023 step 7b: within 20 degrees), on the rifle as well as off it;
+- the compass gives a bearing good enough for the direction of fire (ADR-023 step 7b: within 20 degrees) on the bare unit;
 - the gyroscope starts each day from a good zero rather than the stale one in the sensor's flash;
 - what was learnt survives the unit being switched off;
 - the level's zero, set at the factory, does not move.
@@ -18,6 +18,8 @@ The BNO085 calibrated by the user, on the bare unit, the way a VR headset or a r
 - The compass is judged against the real world (bearings worked out from a map), never against the Kestrel.
 - **No calibration on the rifle** (later the same day): turning a rifle about each axis is too inconvenient a step, and would help little against turning the bare unit by hand.
 - **Interference the firmware causes is avoided, not compensated:** the firmware knows when it happens (the beeper), so no bearing is read and no calibration runs while it does. No correction of the field in the firmware.
+- **The stage in one frame** (2026-12-07): every target and the wind are kept as bearings from one 0, north in mind though not measured, so any target can serve as the reference. The turns between targets come from the gyroscope, as long as it is better than the magnetometer for them.
+- **No test on the rifle** (2026-12-08): ADR-023 and this ADR get the ballistic resolver sorted on the bare unit. An idea for later, not a plan: two units, one resolving the ballistics from the environment's sensors (the Kestrel among them), one on the rifle for the match, perhaps with the gyroscope and the field telling the targets apart.
 
 ## What we know
 
@@ -54,7 +56,7 @@ The BNO085 calibrated by the user, on the bare unit, the way a VR headset or a r
 
 **How good it must be:** the direction of fire enters the holds only through Coriolis; 20 degrees of error is 0.06 mil at 1320 m (ADR-023). The level's zero must not move by more than the 0.02 degrees it holds today.
 
-**The open risk: the rifle.** A bare-unit calibration takes out only the unit's own field. On the rifle the unit sits within centimetres of a steel barrel, scope and rail; the TruPulse's own sheet keeps 18 inches from a handgun. How far that moves the bearing is not known, and it may vary with the direction the rifle points. It is measured in step 1, before anything is built on it.
+**The open risk: the rifle.** A bare-unit calibration takes out only the unit's own field. On the rifle the unit sits within centimetres of a steel barrel, scope and rail; the TruPulse's own sheet keeps 18 inches from a handgun. How far that moves the bearing is not known, and it may vary with the direction the rifle points. Not measured in this ADR (owner, 2026-12-08): it stays open for the ADR that puts a bearing on the stage card.
 
 **The second risk: the unit's own beeper** (raised by the owner, 2026-12-07). Driven at 4 kHz, 50 % duty, by PWM (`buzzer.h`). Its magnet, if it has one, is fixed in the unit, so a calibration takes it out like any other fixed field. Its coil's current is not: while it sounds it may add a field that comes and goes, which no calibration removes. That matters twice: a beep during the routine (ADR-011's routine beeps on each capture) could spoil the fit, and a beep while a bearing is read (the timer, a shot) could move it. Characterised in step 1, before the routine is given beeps.
 
@@ -90,11 +92,11 @@ On the bare unit, off the rifle. Offered where it matters, not at start-up: wher
 | The calibration (gyroscope's zero, magnetometer's hard and soft iron, accelerometer's offset) | The sensor's own flash | Only by the routine's Save DCD; periodic saving is off | Never by the unit: no Clear DCD, ever (it would wipe the accelerometer's too) |
 | The record of the last pass (field strength, passes) | NVS, namespace `compass` (new: no stored layout changes) | At a pass | Kept by a settings Reset: it describes what is in the sensor |
 | Self-calibration: off for every sensor | Not kept by the sensor across its resets | At every start, and again after every reset of the sensor (the driver; measured 0x00 after `bnoreset`) | — |
-| A's heading for the stage | RAM, with the sensor's reset count | When A is set | At any restart of the unit or the sensor: the aim screen offers A again |
+| The heading lined up with the stage's frame | RAM, with the sensor's reset count | By the first target set since the sensor started | At any restart of the unit or the sensor: the next target set lines it up again |
 
 **Through the unit's life:**
 1. **Made (factory, owner):** the user's routine once, so a unit leaves calibrated; then ADR-011's frame routine. The accelerometer's offset is whatever the sensor holds; it never learns afterwards, so the level's zero stays where the frame routine found it.
-2. **Every start** (power-up, restart, update): the sensor loads its saved calibration; the unit sets every self-calibration off and periodic saving off. Measured: with this, one A held over a PRS-like stage within 1.3 degrees (with the gyroscope learning: 114 degrees off).
+2. **Every start** (power-up, restart, update): the sensor loads its saved calibration; the unit sets every self-calibration off and periodic saving off. Measured: with this, the heading held over a PRS-like stage within 1.3 degrees (with the gyroscope learning: 114 degrees off).
 3. **In use:** nothing learns and nothing is saved. A steel barricade, a vehicle or the rifle cannot be learnt into the calibration, and a slow pan cannot fool the gyroscope's zero. The unit only watches, without learning:
    - **the gyroscope's zero:** while the sensor's stability detector (already running for low power) says the unit is still, the heading should not move; if it moves faster than about 0.02 degrees a second (6 degrees over a 5-minute stage; measured 0.004 on a fresh zero), the zero has gone stale;
    - **the field:** its strength well away from the one recorded at the pass (built: 15 µT; the figure from tonight).
@@ -107,17 +109,19 @@ On the bare unit, off the rifle. Offered where it matters, not at start-up: wher
 7. **A reset of the sensor** (the rare BNO085 reset on the ESP32, or the routine's own restart): the driver keeps what the sensor must be told and tells it again after every reset, not the application: the self-calibration setting (built; measured 0x00 after `bnoreset`) and periodic saving off (not yet: the driver sets it once at start, and whether the sensor keeps it across a reset is not known). A reset during the routine fails the routine (the driver's reset count shows it): what the sensor learnt half-way may have been saved by the reset, so the old calibration is put back as for any failure.
 8. **The remote control's test commands** that switch self-calibration at run time (`aim cal`, `compass <s>`) are for tests: the unit is restarted after them. `compass <s>` ends with self-calibration off, not with the gyroscope's on.
 
-### The stage's reference (one tap a target)
+### The stage in one frame (one tap a target)
 
-Each target's angle counts from the stage's reference target, set with one tap; the others with one tap each, from it (built, progress).
-- **Which target** (owner, 2026-12-07): the first target on the card, A unless A is off the card. The aim screen names it ("Aim B first"); no other target is aimed before it, and the wind is given at it. Never a silent fall back to another target.
-- **After a restart of the unit or the sensor** (owner): the heading starts over, so the reference is aimed again with one tap, offered by the aim screen. The targets already set keep their angles: they count from the reference target itself, not from a heading.
-- **When the reference is aimed again** (owner: the other targets are never reset, their angles are worked out again). In a match this happens in the stage's preparation, never under the clock: it was aimed at the wrong steel or tapped before the rifle settled, or the shooter checks it. In the same session the other targets' real directions are known (the heading has not started over), so they are kept and their angles moved by the reference's change: aimed at the same steel again, nothing moves; a wrong reference put right puts every angle right with it. After a restart the real directions are not known, and the angles stay as they were. The stage's wind stays as given against the reference's line, except a wind that was aimed, whose real direction is known and kept as the targets' are.
-- **How the Kestrel does it** (its manual; the 5700X Elite's firmware 2.29 on the emulator, 2026-12-07): there is no reference target. Each target's direction of fire is a compass bearing of its own, captured or typed for that target; A turned from 0 to 1 and then 30 degrees left B at 3. A wind captured for all targets is read against A, then put on each target against that target's own direction of fire and kept there: A's 2:00 stayed 2:00 when A turned 30 degrees, so a target's wind turns with its direction. The unit's rule gives the same as the Kestrel for the targets' directions, and keeps the wind's real direction where the Kestrel does not.
-
-### If the rifle moves the bearing too far
-
-Only if step 1 measures more than 20 degrees on the rifle after a bare-unit calibration. No mounted calibration (owner). What is left then is a decision for the owner with the measurement in hand: a correction by direction, as a ship's compass has a deviation card (the rifle pointed at a few known bearings), or the direction of fire typed by hand.
+Every target's direction and the wind's are bearings from one 0 (owner, 2026-12-07). Until a compass gives north, the 0 is the first target aimed; a bearing from the compass later turns the whole frame by one number, and nothing measured between targets changes. The turns between targets come from the gyroscope, never from the compass target by target: a steel barricade beside one firing position would bend that target's bearing alone. Stored or shown against north or against A, the holds are the same; the frame only decides what is special, and nothing is.
+- **One tap a target:** aim, tap Set. The bearing is the heading's turn from the frame's 0, once the heading is lined up with the frame.
+- **Lining up:** the first target set since the sensor started lines the heading up. A target already aimed keeps its bearing and lines the heading up from it; with none aimed, the target set starts the frame at 0. A target not yet aimed waits for one that is: the aim screen names one ("Aim A first") and comes back after it.
+- **After a restart of the unit or the sensor** (owner: no two-step capture): the heading starts over; any target already set, not only A, lines it up again with one tap ("Aim B as before"). The targets keep their bearings.
+- **Aimed again in the same session:** only that target's bearing changes. The others keep their real directions, and so does the wind (owner: the other targets are never reset).
+- **Taken off the card:** that target's aim goes with it, and nothing else. No target is the frame's anchor.
+- **The reference, for showing:** the first target aimed on the card. The card shows each target's turn from it ("15° R", "ref.") and the wind's clock on its line ("from 3:00 at A"); a target not aimed is taken on its line. Taking A off makes the next aimed target the reference, with no number stored changing.
+- **The wind** is one bearing, kept in tenths of a degree so a clock given on the reference's line comes back as given. Aimed into the wind, or set by hand in steps of 0:30 on the reference's line; from the Kestrel, its current target's wind is taken on the reference's line.
+- **Stored:** the targets' angles keep their layout and their numbers (the angle from A was already a bearing with A at 0). The wind's field changed from half hours at A to the bearing in tenths, so the stage moved from NVS namespace `STAGE` to `STAGE2`; the old one is erased at the first start, and units start with an empty stage. Only builds with the resolver have a stage.
+- **How the Kestrel does it** (its manual; the 5700X Elite's firmware 2.29 on the emulator, 2026-12-07): no reference target; each target's direction of fire is a compass bearing of its own, captured or typed for that target. A wind captured for all targets is read against A and then kept on each target against its own direction, so a target's wind turns with its direction. The unit's frame keeps the wind's real direction where the Kestrel does not.
+- **Showing bearings** against north (the frame's 0 turned by the compass at a Set): the ADR after this one, with ADR-023 step 7b.
 
 ### Not in this ADR
 
@@ -126,6 +130,7 @@ Only if step 1 measures more than 20 degrees on the rifle after a bare-unit cali
 - The sensor's turntable self-calibration (SH-2 6.4.10): made for a device turned on a turntable.
 - Correcting the field in the firmware, for the beeper or anything else, or a heading of our own beside the sensor's (owner: the interference is avoided instead).
 - Calibration with the unit on the rifle (owner).
+- Measuring the bearing on the rifle (owner, 2026-12-08): for the ADR that shows bearings. If the rifle's steel then moves it more than 20 degrees, the choice left is a correction by direction, as a ship's compass has a deviation card, or the direction of fire typed by hand.
 
 ## The steps, each proven on a unit before the next
 
@@ -136,7 +141,6 @@ Only if step 1 measures more than 20 degrees on the rifle after a bare-unit cali
    - **Switched off and on:** whether the calibration comes back, with and without Save DCD.
    - **The gyroscope left as it was:** switching the magnetometer's calibration on and off (as `compass` does) must not leave the still heading drifting, as switching the gyroscope's once did (ADR-019: 8 to 43 mil a minute against 0.02 before).
    - **The level's zero:** the same placement before and after the routine and a save, within 0.02 degrees; and the same with an accelerometer faces step, to decide whether the user may do that too.
-   - **On the owner's rifle:** the bare unit's calibration as it is, mounted, the same landmarks. This decides whether the rifle needs anything more.
 2. **The routine** (its screens drawn as a board first, for the owner): the page, the moves, the beeps, the save and the record; the state where a bearing is shown; asking to be redone. The boards, at the screen's real size, are boards 10 to 14 of the user manual's boards, drawn by the scripts in [docs/user_manual](../../user_manual/README.md) (rendered on demand, not kept):
    1. `10_compass_where_and_when`: the Settings row, the Compass page, the bearing's three states.
    2. `11_compass_start_and_still`: before you start, and holding it still.
@@ -147,7 +151,7 @@ Only if step 1 measures more than 20 degrees on the rifle after a bare-unit cali
 
 ## How the unit shows it works
 
-- After the routine on the bare unit, every landmark's bearing within 20 degrees of the map's, off the rifle and on it. How much closer is recorded, not a gate.
+- After the routine on the bare unit, every landmark's bearing within 20 degrees of the map's. How much closer is recorded, not a gate.
 - The field's strength after calibration near the Earth's at the site and steady all the way round.
 - The calibration still there after the unit is switched off and on.
 - The level's zero unchanged by the routine, within 0.02 degrees.
@@ -158,6 +162,3 @@ Only if step 1 measures more than 20 degrees on the rifle after a bare-unit cali
 - The accelerometer: out of the user's routine unless step 1 shows the level's zero holds (my recommendation), or in it as the BNO085 recommends.
 - The life cycle above, to approve before it is built. My recommendations in it: the factory runs the user's routine once before the frame routine; the watch on the gyroscope's zero at about 0.02 degrees a second, shown on the Compass page and the aim screen; the routine always ending with the sensor restarted.
 - Where the routine is offered: where a bearing is shown, and in Settings.
-- **A taken off the card after other targets were aimed** (found while building, 2026-12-07; nothing built for it). Taking a target off the card clears its aim today (`ballistics_set_target_range`), so the others' angles would count from a line nothing on the card holds, and after a restart there is no A to aim. Two ways:
-  1. **A's line stays when A goes off** (my recommendation): Off takes A's holds off the card, not its aim; the reference stays A, and after a restart the shooter aims A's steel, which is still there. A stage begun with A already off makes the first target on the card the reference, marked in the target's spare field (no stored layout change).
-  2. **The reference moves to the new first target:** every angle less that target's, exact when it is aimed; when it is not, it must be aimed in the same session as the old line, and after a restart the others' angles cannot be carried over.

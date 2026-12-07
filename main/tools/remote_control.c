@@ -803,9 +803,9 @@ static bool rc_cmd_weather(int argc, char **argv, char *reply, size_t reply_size
 }
 
 
-// stage (ADR-023): the stage's wind and, for each target on the card, its index, range, angle from A (- not aimed),
-// where the wind comes from on its line (degrees from 12:00) and its holds in mil as the Kestrel signs them (! when
-// not worked out); ms is the time to work out the whole card
+// stage (ADR-023): the stage's wind (from= a bearing) and, for each target on the card, its index, range, bearing (-
+// not aimed; ADR-025), where the wind comes from on its line (degrees from 12:00) and its holds in mil as the Kestrel
+// signs them (! when not worked out); ms is the time to work out the whole card
 static bool rc_cmd_stage(int argc, char **argv, char *reply, size_t reply_size) {
     if (argc != 1) {
         return rc_reply(reply, reply_size, false, "@err args");
@@ -822,7 +822,7 @@ static bool rc_cmd_stage(int argc, char **argv, char *reply, size_t reply_size) 
 
     static const char * const sent_names[] = {"no", "yes", "changed"};
     int used = snprintf(reply, reply_size, "@ok stage wind=%u.%u/%u.%u from=%u sent=%s ms=%ld", stage.wind_x10 / 10,
-                        stage.wind_x10 % 10, stage.gust_x10 / 10, stage.gust_x10 % 10, stage.wind_clock * 15U,
+                        stage.wind_x10 % 10, stage.gust_x10 / 10, stage.gust_x10 % 10, stage.wind_from_x10 / 10U,
                         stage.sent < 3 ? sent_names[stage.sent] : "?", took_ms);
     for (int i = 0; i < BALLISTICS_STAGE_MAX && used > 0 && (size_t) used < reply_size; i++) {
         const ballistics_target_t * t = &stage.target[i];
@@ -846,8 +846,8 @@ static bool rc_cmd_stage(int argc, char **argv, char *reply, size_t reply_size) 
 
 
 // solve <range_m> [inclination_deg [n]]: the resolver's speed on a unit. One shot with the rifle and the weather in
-// use and the stage's wind (on the bore's line, as an unaimed target takes it), worked out n times (1 when left out, at
-// most 50); us is the quickest and the mean time of one, then its holds in mil as the Kestrel signs them
+// use and the stage's wind (on the reference's line, as an unaimed target takes it), worked out n times (1 when left
+// out, at most 50); us is the quickest and the mean time of one, then its holds in mil as the Kestrel signs them
 static bool rc_cmd_solve(int argc, char **argv, char *reply, size_t reply_size) {
     if (argc < 2 || argc > 4) {
         return rc_reply(reply, reply_size, false, "@err args");
@@ -877,7 +877,7 @@ static bool rc_cmd_solve(int argc, char **argv, char *reply, size_t reply_size) 
         .direction_of_fire_deg = 0.0f,
         .wind1_ms = stage.wind_x10 / 10.0f,
         .wind2_ms = stage.gust_x10 / 10.0f,
-        .wind_from_deg = stage.wind_clock * 15.0f,
+        .wind_from_deg = fmodf(stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage) + 360.0f, 360.0f),
     };
 
     resolver_holds_t holds = {0};

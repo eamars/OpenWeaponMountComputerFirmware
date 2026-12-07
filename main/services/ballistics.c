@@ -9,6 +9,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "nvs.h"
 
 #include "app_cfg.h"
 #include "common.h"
@@ -19,7 +20,8 @@
 #define RIFLES_NAMESPACE "RIFLES"
 #define RIFLE_SLOT_NAMESPACE "RIFLE%d"      // one kept rifle each, so a change writes one
 #define WEATHER_NAMESPACE "WEATHER"
-#define STAGE_NAMESPACE "STAGE"
+#define STAGE_NAMESPACE "STAGE2"            // the wind a bearing in degrees (ADR-025)
+#define OLD_STAGE_NAMESPACE "STAGE"         // before: the wind in half hours at A; dropped at start
 
 // Step 1's rifle in use, as the Kestrel sent it: read at the start into the kept rifles, then left unused
 typedef struct {
@@ -67,7 +69,7 @@ static bool kestrel_wind_wanted = false;    // the live read asked for gives the
 
 // An empty stage, no target aimed, the wind from 3:00
 static const ballistics_stage_t stage_default = {
-    .wind_clock = 6,
+    .wind_from_x10 = 900,
     .target = {[0 ... BALLISTICS_STAGE_MAX - 1] = {.angle_x10 = BALLISTICS_NOT_AIMED}},
 };
 HEAPS_CAPS_ATTR static ballistics_stage_t stage;
@@ -354,14 +356,16 @@ static void on_live(const kl_live_t * live, kestrel_live_source_t source) {
         save_weather = changed && source != KESTREL_LIVE_STREAM;
     }
     if (source == KESTREL_LIVE_ASKED && kestrel_wind_wanted) {
-        // The Kestrel's current target: its two wind speeds and where its wind comes from, in steps of 0:30
+        // The Kestrel's current target: its two wind speeds and where its wind comes from on that target's line, taken
+        // as the reference's line
         kestrel_wind_wanted = false;
         const long wind = isfinite(live->wind_speed1_ms) ? lroundf(live->wind_speed1_ms * 10.0f) : 0;
         const long gust = isfinite(live->wind_speed2_ms) ? lroundf(live->wind_speed2_ms * 10.0f) : 0;
-        const long clock = isfinite(live->wind_direction_deg) ? lroundf(live->wind_direction_deg / 15.0f) : 6;
+        const float relative = isfinite(live->wind_direction_deg) ? live->wind_direction_deg : 90.0f;
+        const long from = lroundf((relative + ballistics_reference_deg(&stage)) * 10.0f);
         stage.wind_x10 = (uint16_t) (wind < 0 ? 0 : wind > 200 ? 200 : wind);
         stage.gust_x10 = (uint16_t) (gust == wind || gust < 0 ? 0 : gust > 200 ? 200 : gust);
-        stage.wind_clock = (uint16_t) (((clock % 24) + 24) % 24);
+        stage.wind_from_x10 = (uint16_t) (((from % 3600) + 3600) % 3600);
         note_change(true);
         save_wind = true;
         ESP_LOGI(TAG, "stage wind from the Kestrel: %.1f / %.1f m/s from %.0f deg", live->wind_speed1_ms,
@@ -425,12 +429,30 @@ static esp_err_t save_stage(bool changed) {
 }
 
 
-esp_err_t ballistics_set_stage_wind(uint16_t wind_x10, uint16_t gust_x10, uint16_t wind_clock) {
+int ballistics_reference(const ballistics_stage_t * stage) {
+    for (int i = 0; i < BALLISTICS_STAGE_MAX; i++) {
+        if (stage->target[i].range_m != 0 && stage->target[i].angle_x10 != BALLISTICS_NOT_AIMED) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+
+float ballistics_reference_deg(const ballistics_stage_t * stage) {
+    const int i = ballistics_reference(stage);
+    return i < 0 ? 0.0f : stage->target[i].angle_x10 / 10.0f;
+}
+
+
+esp_err_t ballistics_set_stage_wind(uint16_t wind_x10, uint16_t gust_x10, uint16_t wind_from_x10) {
+    wind_from_x10 %= 3600;
     xSemaphoreTake(status_mutex, portMAX_DELAY);
-    const bool changed = stage.wind_x10 != wind_x10 || stage.gust_x10 != gust_x10 || stage.wind_clock != wind_clock;
+    const bool changed = stage.wind_x10 != wind_x10 || stage.gust_x10 != gust_x10 ||
+                         stage.wind_from_x10 != wind_from_x10;
     stage.wind_x10 = wind_x10;
     stage.gust_x10 = gust_x10;
-    stage.wind_clock = wind_clock;
+    stage.wind_from_x10 = wind_from_x10;
     note_change(changed);
     xSemaphoreGive(status_mutex);
     return save_stage(changed);
@@ -522,6 +544,7 @@ void ballistics_solve_stage(int count, ballistics_answer_t * answers) {
     const ballistics_weather_t w = weather;
     *s = stage;
     xSemaphoreGive(status_mutex);
+    const float reference_deg = ballistics_reference_deg(s);
 
     const resolver_weather_t air = {
         .temperature_c = w.temperature_x10 / 10.0f,
@@ -537,12 +560,10 @@ void ballistics_solve_stage(int count, ballistics_answer_t * answers) {
         ballistics_answer_t * a = &answers[i];
         memset(a, 0, sizeof(*a));
 
-        // The wind is one direction on the ground: on a target aimed right of A it comes more from ahead
-        float from_deg = s->wind_clock * 15.0f;
-        if (t->angle_x10 != BALLISTICS_NOT_AIMED) {
-            from_deg -= t->angle_x10 / 10.0f;
-        }
-        from_deg = fmodf(from_deg + 360.0f, 360.0f);
+        // The wind is one direction on the ground: on a target to the right it comes more from ahead
+        float from_deg = s->wind_from_x10 / 10.0f;
+        from_deg -= t->angle_x10 != BALLISTICS_NOT_AIMED ? t->angle_x10 / 10.0f : reference_deg;
+        from_deg = fmodf(fmodf(from_deg, 360.0f) + 360.0f, 360.0f);
         a->wind_clock_deg = (uint16_t) lroundf(from_deg) % 360;
 
         if (!have_rifle || t->range_m < BALLISTICS_RANGE_MIN_M) {
@@ -573,6 +594,17 @@ esp_err_t ballistics_init(void) {
 
     ESP_ERROR_CHECK_WITHOUT_ABORT(load_config(WEATHER_NAMESPACE, &weather, &weather_default, sizeof(weather)));
     ESP_ERROR_CHECK_WITHOUT_ABORT(load_config(STAGE_NAMESPACE, &stage, &stage_default, sizeof(stage)));
+    nvs_iterator_t old_entry = NULL;
+    if (nvs_entry_find(NVS_DEFAULT_PART_NAME, OLD_STAGE_NAMESPACE, NVS_TYPE_ANY, &old_entry) == ESP_OK) {
+        nvs_release_iterator(old_entry);
+        nvs_handle_t old_stage;
+        if (nvs_open(OLD_STAGE_NAMESPACE, NVS_READWRITE, &old_stage) == ESP_OK) {
+            ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_erase_all(old_stage));
+            ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_commit(old_stage));
+            nvs_close(old_stage);
+            ESP_LOGI(TAG, "The stage as kept before (its wind in half hours) dropped");
+        }
+    }
 
     // The kept rifles, and the one in use
     ESP_ERROR_CHECK_WITHOUT_ABORT(load_config(RIFLES_NAMESPACE, &rifles, &rifles_default, sizeof(rifles)));

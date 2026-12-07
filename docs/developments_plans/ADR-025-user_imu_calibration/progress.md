@@ -104,6 +104,15 @@ Built on `v1.4.1-105+resolver`, put on the turret unit by OTA followed with `ota
 - **The field on the Compass page read 85 µT** on the turret in this mount (186 µT in ADR-023, the unit lying flat off the turret): the turret's own steel and motors. Tonight's calibration is done off the turret.
 - `scenario state_change` over Wi-Fi: PASS, largest internal DMA block 77,824.
 
+## The stage in one frame (2026-12-08; on the turret unit over Wi-Fi)
+
+The owner: every target and the wind kept as bearings from one 0, so any target can be the reference. It replaces "aiming A again moves the others" above and settles A taken off the card.
+- **Built:** `ballistics` keeps each target's bearing (the field and numbers as before: the angle from A was a bearing with A at 0) and the wind as one bearing in tenths of a degree (it was half hours at A), under NVS `STAGE2`; the old `STAGE` is erased at start. The reference for showing is the first target aimed on the card (`ballistics_reference`). `resolver_aim.c`: the heading lines up by the first target set since the sensor started (an aimed target keeps its bearing; with none aimed, it starts the frame at 0), and a target not aimed waits for one that is. The stage card shows turns and the wind from the reference, by its name.
+- **On the turret unit** (`v1.4.1-106+resolver`, by OTA): the old stage gone at start (an empty card, the wind from 3:00). A set; B 10 degrees right read 10.1 against the encoder's 9.49 from A's 0.4, aimed again with the heading lined up, so only B changed. After a restart: C, not aimed, said "Aim A first" with an Aim A button; B said "Aim B as before" and its Set lined the heading up at 10.1; C's live readout counted from A.
+- **A run that went wrong first, and why:** C, 9.32 degrees further by the encoder, read only 4.6 degrees past B, and two turns after it read none (0.01 and 0.03 degrees against 9.71 and 9.58), while the turret's pitch did move the unit and the still heading held (under 0.01 degrees a second, also straight after a restart). The yaw was not reaching the unit: turned by the owner's hand, the turret's encoder and the unit agreed (41.4 against 41.2 degrees), and the motor's steps did too afterwards (19.42 against 19.39 over four 5-degree steps, back within 0.3). Not a fault of the firmware; before any turret run, check that the unit's heading follows a step.
+- **Proven again with the yaw reaching the unit:** A kept its 0.4; B set 9.0 degrees from A (encoder 9.14). The unit restarted; B lined the heading up; C set 18.4 degrees from A (encoder 18.63). Then A taken off the card: B became the reference ("ref."), C read 9 R from it, and the wind kept its real direction, from 3:00 at A to 2:42 at B and 2:22 on C's line; the stored bearings unchanged (B 9.4, C 18.8).
+- `scenario state_change` over Wi-Fi: PASS, largest internal DMA block 77,824.
+
 ## Step 1: tonight's tests (planned 2026-12-07)
 
 On the build above: the self-calibration is off outside the routine, and the routine ends by restarting the sensor. Tests 6 to 8 read what that restart and a power-off leave.
@@ -121,5 +130,6 @@ The owner's hands, Claude on the remote control over Wi-Fi (the unit keeps its l
 9. **Level zero after:** as test 1. Pass: within 0.02 degrees of test 1.
 10. **The gyroscope after:** unit still, `aim 60`. Pass: drift under 0.05 mil a minute.
 11. **The beeper on the heading:** the unit on an edge, still, `compass 30` with `beep` in it. Record the heading's move while beeping.
-12. **On the rifle:** the unit mounted, the same landmarks as test 5. Pass: each within 20 degrees. Over 20 goes back to the owner (ADR: deviation card or typed direction).
-13. **Optional, the turret:** ADR-023's carried checks (step 0).
+12. **Optional, the turret:** ADR-023's carried checks (step 0).
+
+The test on the rifle is dropped (owner, 2026-12-08): it goes to the ADR that shows bearings.
