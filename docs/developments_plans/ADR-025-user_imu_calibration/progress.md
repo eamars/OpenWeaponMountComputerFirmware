@@ -91,6 +91,7 @@ The owner found the aim screen's reading did not change as the unit turned. On t
 The owner: the second capture of A for each target goes, now that A's heading holds over a stage.
 - **Built** (`resolver_aim.c`): Set on A takes A's heading as well as its inclination. Every other target is aimed and set with one tap, its angle the heading from A's; the wind's clock follows the rifle from A the same way. A's heading counts while A is aimed and the sensor has not restarted since (its reset count): a restart starts the heading afresh, and so does a new unit start. Without it, a target's screen says "Aim A first" with an Aim A button, and Set on A goes back to the target it came from.
 - **On the turret unit** (`v1.4.1-99+resolver`): B's aim after the restart offered Aim A; A set; back on B, the readout followed from 0. B at 9.7 degrees by the encoder read and kept 10 R, C at 19.4 read 20 R, each with one tap; their wind on the card 1:40 and 1:20 against 2:00 at A. After `bnoreset`, D's aim offered Aim A again; the log showed the self-calibration set again as off (0x00) after the reset.
+- **The build for tonight** (`v1.4.1-101+resolver`: self-calibration off from boot, one tap a target, the remote control's `ota`), on the turret unit: `scenario state_change` over Wi-Fi PASS, largest internal DMA block 77,824.
 
 ## Step 1: tonight's tests (planned 2026-12-07)
 
