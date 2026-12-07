@@ -33,7 +33,7 @@ static RTC_NOINIT_ATTR wdt_users_record_t wdt_users_record;
 
 // What this boot's reset was, as logged at boot, for the remote control: the boot's first lines go to the USB
 // console only, before the log over Wi-Fi starts (ADR-024)
-static char last_reset_text[192] = "reason=not_read";
+static char last_reset_text[384] = "reason=not_read";
 
 
 static void wdt_users_append(void *opaque, const char *msg) {
@@ -143,6 +143,11 @@ static void log_core_dump_summary(void) {
     ESP_LOGW(TAG, "Backtrace:%s", bt_line);
     last_reset_append(" dump_task=%.*s pc=0x%08" PRIx32,
                       (int) strnlen(summary->exc_task, sizeof(summary->exc_task)), summary->exc_task, summary->exc_pc);
+    // The backtrace too, so a unit out of reach of a cable can be read over Wi-Fi
+    last_reset_append(" bt=");
+    for (uint32_t i = 0; i < depth; i++) {
+        last_reset_append(i == 0 ? "%08" PRIx32 : ",%08" PRIx32, summary->exc_bt_info.bt[i]);
+    }
 
     heap_caps_free(summary);
 }

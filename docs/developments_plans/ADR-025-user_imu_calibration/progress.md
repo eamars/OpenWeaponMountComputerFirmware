@@ -113,6 +113,19 @@ The owner: every target and the wind kept as bearings from one 0, so any target 
 - **Proven again with the yaw reaching the unit:** A kept its 0.4; B set 9.0 degrees from A (encoder 9.14). The unit restarted; B lined the heading up; C set 18.4 degrees from A (encoder 18.63). Then A taken off the card: B became the reference ("ref."), C read 9 R from it, and the wind kept its real direction, from 3:00 at A to 2:42 at B and 2:22 on C's line; the stored bearings unchanged (B 9.4, C 18.8).
 - `scenario state_change` over Wi-Fi: PASS, largest internal DMA block 77,824.
 
+## The turret checks on the one-frame build (2026-12-08, the owner present)
+
+Each run began by checking that the unit's heading follows a 5-degree step of the turret (4.97 encoder, 5.15 unit).
+- **A sensor reset in the middle of a stage:** B set, C cleared, `bnoreset`. The driver set both settings again (self-calibration 0x00, periodic save off). C said "Aim B first" (A off the card); its button opened B, whose Set lined the heading up and went back to C, reading the live turn from B. C set 18.9 against 18.8 by the encoder. Pass.
+- **The wind aimed:** 28.4 degrees right of B by the encoder read 1:00 at B; kept as the bearing 39 (B's 9.4 plus 30), shown on B's line as 1:00 and on C's (18.9) as 0:42. Pass. Seen on the wind page: "From, at B" wraps onto two lines, and the From the Kestrel cell's text is cut at the bottom (for the boards at the ADR's end).
+- **A stage's walk:** four rounds of 60 degrees back and forth, about 480 degrees of turning in 7 minutes, the unit's heading against the encoder at every stop: within 0.6 degrees all the way. Pass. A first walk without the log ended 5.2 degrees off for both B and C; every error on the turret this night came in whole 5-degree steps (4.6, 9.7 for two steps, 5.2), as a motor step the encoder counts and the stage does not make (the owner: use coarser moves). The turret is not a reference for a single run; the unit's own heading is checked against a step first.
+
+## A crash found: the remote control and mDNS (2026-12-08; not this ADR's code)
+
+`lastreset` after `scenario state_change` said PANIC in `rc_net`, twice in seven runs; the scenario still passed, as the unit came back by itself. `lastreset` now carries the stored dump's backtrace (`bt=`), so a crash is read over Wi-Fi (owner: kept). Brought on by `idle 5` and a wake over Wi-Fi in a loop: the 13th crashed.
+- **The backtrace:** `serve` (`rc_net.c:470`) → `mdns_service_remove` → `mdns_priv_service_lock` → `xQueueSemaphoreTake` asserts. On a wake, the Wi-Fi service frees mDNS and starts it again (`start_mdns_service`) while the remote control's task removes its service: the lock it takes was destroyed by `mdns_free`.
+- **The broken invariant:** the Wi-Fi service owns mDNS's life, and the remote control changes mDNS from its own task (ADR-024: work runs on the task that owns it). Only with the Wi-Fi remote control on (off by default). `wifi drop` in a loop (20) did not bring it on: there the remote control stops listening seconds before mDNS restarts.
+
 ## Step 1: tonight's tests (planned 2026-12-07)
 
 On the build above: the self-calibration is off outside the routine, and the routine ends by restarting the sensor. Tests 6 to 8 read what that restart and a power-off leave.
