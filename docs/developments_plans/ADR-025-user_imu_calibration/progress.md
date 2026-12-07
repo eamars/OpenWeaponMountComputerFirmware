@@ -61,6 +61,12 @@ The owner asked for the whole routine built now, to be tried and measured tonigh
 - **Not as drawn:** no date (the unit has no clock): "Calibrated, 52 uT". "uT" for µT: the unit's fonts have no µ. No "asks to be redone" by itself and no bearing cell (ADR-023 step 7b); the Calibrate row says "Field off the recorded" when the field now is 15 uT from the record.
 - **On the unit** (turret unit, off the turret, over Wi-Fi, `v1.4.1-80+resolver` with these changes): the Compass page read "Not calibrated, Field now 187 uT, Accuracy now: Low" (the 186 uT of ADR-023); Calibrate opened the routine in rotation 0; Start, the still step in 3.1 s, then "Upside down 1 of 3"; Cancel ended it with the gyroscope's calibration alone (`Dynamic calibration: 0x02`), back to Settings in rotation 2. `scenario state_change` PASS (largest DMA 77824). The moves, the pass and the failures need hands: tonight.
 
+## Also on this branch (2026-12-07)
+
+Two pieces of work that are not ADR-025's landed on its branch while it was open. The owner chose to keep them in ADR-025's PR rather than split them out:
+- **The user manual's boards** (`docs/user_manual`): every screen drawn by scripts from the code, in the default settings, rendered on demand; the compass routine's boards (10 to 14) are among them.
+- **`solve`** on the remote control: the resolver's time for one shot on a unit, for comparing builds of the resolver.
+
 ## Step 1: tonight's tests (planned 2026-12-07)
 
 The owner's hands, Claude on the remote control over Wi-Fi (the unit keeps its log when out of reach; read on return). In this order; each ends in a verdict.
