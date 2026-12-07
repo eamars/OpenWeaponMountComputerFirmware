@@ -66,6 +66,7 @@ The owner asked for the whole routine built now, to be tried and measured tonigh
 Two pieces of work that are not ADR-025's landed on its branch while it was open. The owner chose to keep them in ADR-025's PR rather than split them out:
 - **The user manual's boards** (`docs/user_manual`): every screen drawn by scripts from the code, in the default settings, rendered on demand; the compass routine's boards (10 to 14) are among them.
 - **`solve`** on the remote control: the resolver's time for one shot on a unit, for comparing builds of the resolver.
+- **The remote control's mDNS crash fixed** and **`lastreset` carrying the backtrace** (2026-12-08, owner: fix it here; keep the backtrace): see the section on the crash below.
 
 ## Step 0: the aim screen on the turret (2026-12-07)
 
@@ -120,11 +121,12 @@ Each run began by checking that the unit's heading follows a 5-degree step of th
 - **The wind aimed:** 28.4 degrees right of B by the encoder read 1:00 at B; kept as the bearing 39 (B's 9.4 plus 30), shown on B's line as 1:00 and on C's (18.9) as 0:42. Pass. Seen on the wind page: "From, at B" wraps onto two lines, and the From the Kestrel cell's text is cut at the bottom (for the boards at the ADR's end).
 - **A stage's walk:** four rounds of 60 degrees back and forth, about 480 degrees of turning in 7 minutes, the unit's heading against the encoder at every stop: within 0.6 degrees all the way. Pass. A first walk without the log ended 5.2 degrees off for both B and C; every error on the turret this night came in whole 5-degree steps (4.6, 9.7 for two steps, 5.2), as a motor step the encoder counts and the stage does not make (the owner: use coarser moves). The turret is not a reference for a single run; the unit's own heading is checked against a step first.
 
-## A crash found: the remote control and mDNS (2026-12-08; not this ADR's code)
+## A crash found and fixed: the remote control and mDNS (2026-12-08; not this ADR's code, fixed on this branch)
 
 `lastreset` after `scenario state_change` said PANIC in `rc_net`, twice in seven runs; the scenario still passed, as the unit came back by itself. `lastreset` now carries the stored dump's backtrace (`bt=`), so a crash is read over Wi-Fi (owner: kept). Brought on by `idle 5` and a wake over Wi-Fi in a loop: the 13th crashed.
 - **The backtrace:** `serve` (`rc_net.c:470`) → `mdns_service_remove` → `mdns_priv_service_lock` → `xQueueSemaphoreTake` asserts. On a wake, the Wi-Fi service frees mDNS and starts it again (`start_mdns_service`) while the remote control's task removes its service: the lock it takes was destroyed by `mdns_free`.
 - **The broken invariant:** the Wi-Fi service owns mDNS's life, and the remote control changes mDNS from its own task (ADR-024: work runs on the task that owns it). Only with the Wi-Fi remote control on (off by default). `wifi drop` in a loop (20) did not bring it on: there the remote control stops listening seconds before mDNS restarts.
+- **Fixed** (owner: here): the Wi-Fi service's task, which frees and starts mDNS, also adds and removes the one service announced on it; the remote control asks for it (`wifi_announce_service`) and no longer calls mDNS. The service is added again at every mDNS start. On the turret unit: `rc_run.py find` lists it with its version, before and after; 40 idle-and-wake cycles over Wi-Fi without a restart (one in 13 crashed before; 40 clean by chance, about 4 %); `scenario state_change` PASS with no restart after it, largest internal DMA block 77,824.
 
 ## Step 1: tonight's tests (planned 2026-12-07)
 

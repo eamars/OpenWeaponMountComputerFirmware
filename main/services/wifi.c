@@ -39,6 +39,7 @@ typedef enum {
     WIFI_REQ_RESET_PROVISIONING,
     WIFI_REQ_EXPIRE,                // the expiry timer fired (or `wifi expire`)
     WIFI_REQ_DROP,                  // debug: `wifi drop`
+    WIFI_REQ_ANNOUNCE,              // the service announced on mDNS changed (wifi_announce_service)
     WIFI_REQ_SYS_EVENT,             // an ESP-IDF Wi-Fi, IP or provisioning event, forwarded
 } wifi_req_type_e;
 
@@ -49,6 +50,10 @@ typedef struct {
     int32_t id;
     uint8_t reason;                 // WIFI_EVENT_STA_DISCONNECTED
     wifi_suspend_e suspend_mode;    // WIFI_REQ_SUSPEND
+    const char *service;            // WIFI_REQ_ANNOUNCE: the service ("_owmc-rc"); port 0 withdraws it
+    const char *proto;
+    const char *version;
+    uint16_t port;
 } wifi_req_t;
 
 
@@ -70,6 +75,10 @@ static bool wifi_radio_on = false;      // esp_wifi_start() done and not stopped
 static bool wifi_drop_simulated = false;
 static bool wifi_prov_mgr_active = false;  // network_prov_mgr_init() done and not de-initialised since
 static bool wifi_provisioning_started = false;  // SoftAP provisioning running: started, not yet ended
+// mDNS is this task's: it is freed and started again here, so the one service announced on it (the remote control
+// over Wi-Fi) is added and removed here too, never from another task while mDNS is being freed (ADR-025)
+static bool wifi_mdns_running = false;
+static wifi_req_t wifi_announced = { .port = 0 };   // the service wanted; port 0: none
 
 
 HEAPS_CAPS_ATTR wifi_user_config_t wifi_user_config;
@@ -201,10 +210,25 @@ bool wifi_get_address(char * buf, size_t size) {
 }
 
 
+// The wanted service on mDNS, while mDNS runs. Service task only
+static void add_announced_service() {
+    if (!wifi_mdns_running || wifi_announced.port == 0) {
+        return;
+    }
+    mdns_txt_item_t txt[] = {{"version", wifi_announced.version}};
+    esp_err_t ret = mdns_service_add(NULL, wifi_announced.service, wifi_announced.proto, wifi_announced.port, txt,
+                                     wifi_announced.version != NULL ? 1 : 0);
+    if (ret != ESP_OK) {
+        ESP_LOGW(TAG, "mDNS service %s not announced: %s", wifi_announced.service, esp_err_to_name(ret));
+    }
+}
+
+
 static esp_err_t start_mdns_service() {
     mem_diag_log_checkpoint("mdns_restart begin");
 
     // Make sure the previous session is terminated
+    wifi_mdns_running = false;
     mdns_free();
     mem_diag_log_checkpoint("mdns_free end");
 
@@ -227,6 +251,8 @@ static esp_err_t start_mdns_service() {
     }
     ESP_ERROR_CHECK_WITHOUT_ABORT(mdns_instance_name_set(wifi_hostname));  // one instance per unit
     ESP_LOGI(TAG, "mDNS name %s.local", wifi_hostname);
+    wifi_mdns_running = true;
+    add_announced_service();
 
     return ret;
 }
@@ -250,6 +276,7 @@ static void wifi_apply_radio() {
         if (!want) {
             // No network without the radio. mDNS kept its 100 ms timer running, which woke the chip out of light
             // sleep ten times a second while idle (ADR-009); it starts again with the next address
+            wifi_mdns_running = false;
             mdns_free();
         }
     }
@@ -580,6 +607,14 @@ static void wifi_service_task(void *p) {
                 }
                 break;
 
+            case WIFI_REQ_ANNOUNCE:
+                if (wifi_mdns_running && wifi_announced.port != 0) {
+                    mdns_service_remove(wifi_announced.service, wifi_announced.proto);
+                }
+                wifi_announced = req;
+                add_announced_service();
+                break;
+
             case WIFI_REQ_SYS_EVENT:
                 // While expired the radio is off on purpose: its stopping events change nothing (ADR-005 B12)
                 if (!wifi_status.expired) {
@@ -801,6 +836,12 @@ esp_err_t wifi_request_suspend(wifi_suspend_e mode) {
 
 void wifi_request_reset_provisioning() {
     wifi_req_t req = { .type = WIFI_REQ_RESET_PROVISIONING };
+    wifi_send_request(&req, 0);
+}
+
+
+void wifi_announce_service(const char *service, const char *proto, uint16_t port, const char *version) {
+    wifi_req_t req = { .type = WIFI_REQ_ANNOUNCE, .service = service, .proto = proto, .version = version, .port = port };
     wifi_send_request(&req, 0);
 }
 

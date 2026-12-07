@@ -16,7 +16,6 @@
 #include "esp_netif.h"
 #include "esp_wifi.h"
 #include "lwip/sockets.h"
-#include "mdns.h"
 
 #include "app_cfg.h"
 #include "crash_report.h"
@@ -412,14 +411,9 @@ static void serve(void) {
         vTaskDelay(pdMS_TO_TICKS(1000));
         return;
     }
-    // The Wi-Fi service starts mDNS before it reports the connection, so the service can be added now
-    // The firmware version rides along, so `rc_run.py find` tells units apart by version as well as by name
-    mdns_txt_item_t txt[] = {{"version", esp_app_get_description()->version}};
-    esp_err_t ret = mdns_service_add(NULL, RC_NET_MDNS_SERVICE, RC_NET_MDNS_PROTO, RC_NET_PORT, txt,
-                                     sizeof(txt) / sizeof(txt[0]));
-    if (ret != ESP_OK) {
-        ESP_LOGW(TAG, "mDNS service not announced: %s", esp_err_to_name(ret));
-    }
+    // Announced by the Wi-Fi service, which owns mDNS. The firmware version rides along, so `rc_run.py find` tells
+    // units apart by version as well as by name
+    wifi_announce_service(RC_NET_MDNS_SERVICE, RC_NET_MDNS_PROTO, RC_NET_PORT, esp_app_get_description()->version);
     ESP_LOGI(TAG, "Listening on port %d", RC_NET_PORT);
 
     rc_net_client_t client = {.fd = -1, .broken = false};
@@ -467,7 +461,7 @@ static void serve(void) {
 
     client_close(&client);
     close(listen_fd);
-    mdns_service_remove(RC_NET_MDNS_SERVICE, RC_NET_MDNS_PROTO);   // may already be gone with mDNS itself
+    wifi_announce_service(RC_NET_MDNS_SERVICE, RC_NET_MDNS_PROTO, 0, NULL);
     ESP_LOGI(TAG, "Stopped listening");
 }
 
