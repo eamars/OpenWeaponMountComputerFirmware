@@ -1,11 +1,12 @@
-"""Build the user manual's boards into docs/user_manual: each board's HTML page and its PNG.
+"""Render the user manual's boards into docs/user_manual/build (not tracked): each board's HTML page and its PNG.
 
     python docs/user_manual/tools/build.py [board ...] [--canvas DIR]
 
     board      a board's file name, e.g. 05_dope_card (default: every board)
     --canvas   also write each board as a .dc.html for the design canvas into DIR, with sizes.json (their heights)
 
-Every screen is drawn in HTML (screens.py), so a board is one page with no images. The PNG is taken with headless
+Every screen is drawn in HTML (screens.py), so a board is one page with no images. The rendered boards are not kept
+in the repo: render them when you need them, so they always match these scripts. The PNG is taken with headless
 Chrome: set OWMC_CHROME to its path if it is not found. Python from the venv at the repo root (it needs pillow)."""
 import argparse
 import importlib
@@ -23,7 +24,7 @@ import layout
 import parts
 
 HERE = pathlib.Path(__file__).parent
-OUT = HERE.parent
+OUT = HERE.parent / "build"     # ignored by the repo's .gitignore
 COMPASS = ["compass10", "compass11", "compass12", "compass13", "compass14"]
 # The canvas's file for each board, by its number: the canvas keeps these names, so keep them
 CANVAS_NAMES = {"01": "Glance", "02": "Level", "03": "Foregrounds", "04": "Stream", "05": "Dope", "06": "Timer",
@@ -92,6 +93,7 @@ def main():
     unknown = set(args.boards) - {f for f, _, _ in known}
     if unknown:
         sys.exit(f"no such board: {', '.join(sorted(unknown))}")
+    OUT.mkdir(exist_ok=True)
     sizes = {}
     for file, title, inner in known:
         if args.boards and file not in args.boards:
