@@ -281,7 +281,7 @@ static void show_setup(void) {
 }
 
 
-// A row of the Weather page as the source allows: a value to change (white), or the Kestrel's, greyed with its age
+// A row of the Weather page: its value, and for the Kestrel's its age (the row looks as every other row)
 static void show_weather_value(weather_row_t row, const char * text, bool from_kestrel, const char * age) {
     if (from_kestrel) {
         lv_label_set_text_fmt(weather_values[row], "%s • Kestrel%s", text, age);
@@ -289,10 +289,6 @@ static void show_weather_value(weather_row_t row, const char * text, bool from_k
     else {
         lv_label_set_text(weather_values[row], text);
     }
-    const lv_color_t dim = UI_COLOUR_DIM;
-    lv_obj_set_style_text_color(weather_values[row], from_kestrel ? dim : UI_COLOUR_ACCENT,
-                                LV_PART_MAIN);
-    lv_obj_set_style_text_color(weather_captions[row], from_kestrel ? dim : UI_COLOUR_TEXT, LV_PART_MAIN);
 }
 
 
@@ -531,7 +527,8 @@ static void open_choice(const char * title, const char * const labels[2], const 
                         choice_cb_t cb) {
     lv_label_set_text(choice_title, title);
     for (int i = 0; i < 2; i++) {
-        lv_label_set_text(choice_labels[i], labels[i]);
+        // The one picked: the action's orange, with a tick
+        lv_label_set_text_fmt(choice_labels[i], "%s%s", i == current ? LV_SYMBOL_OK "  " : "", labels[i]);
         lv_label_set_text(choice_subs[i], subs[i]);
         lv_obj_set_state(choice_buttons[i], LV_STATE_CHECKED, i == current);
         lv_obj_set_style_text_color(choice_subs[i], i == current ? UI_COLOUR_TEXT : UI_COLOUR_CAPTION, LV_PART_MAIN);
@@ -689,9 +686,13 @@ static void weather_row_clicked_cb(lv_event_t * e) {
         case W_DENSITY:
             break;
         default:
-            // The Kestrel's values are read, not set: a tap does nothing, as the Kestrel refuses edits in Live
+            // The Kestrel's values are read, not set (the Kestrel refuses edits in Live): a tap offers the choice
+            // of where they come from, so typing one is a step away
             if (!kestrel || row == W_ALTITUDE || row == W_SEA_LEVEL) {
                 open_weather_editor(row);
+            }
+            else {
+                open_choice("Update", update_labels, update_subs, 0, update_chosen);
             }
             break;
     }

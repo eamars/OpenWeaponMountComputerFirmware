@@ -262,14 +262,10 @@ static void refresh_target(int index) {
             lv_label_set_text(w->cell_value[DOPE_FIELD_ELEVATION], text);
             dope_format_target_wind(text, sizeof(text), target);
             lv_label_set_text(w->cell_value[DOPE_FIELD_WIND], text);
-            lv_obj_set_style_bg_color(w->cell[DOPE_FIELD_WIND], UI_COLOUR_NEUTRAL, LV_PART_MAIN);
         }
         else {
             lv_label_set_text(w->cell_value[DOPE_FIELD_ELEVATION], "-");
             lv_label_set_text(w->cell_value[DOPE_FIELD_WIND], "-");
-            // The elevation makes a target: its wind waits until it has one, shown darker (not the theme's
-            // disabled state, which lightens it)
-            lv_obj_set_style_bg_color(w->cell[DOPE_FIELD_WIND], UI_COLOUR_SURFACE, LV_PART_MAIN);
         }
 
         if (set && target->gust_x10 != DOPE_HOLD_NONE) {
@@ -422,7 +418,7 @@ static void cell_clicked_cb(lv_event_t * e) {
     int index = (int) (intptr_t) lv_obj_get_user_data(cell);
     dope_field_t field = (dope_field_t) (intptr_t) lv_event_get_user_data(e);
     if (field == DOPE_FIELD_WIND && !dope_target_is_set(&dope_card.target[index])) {
-        return;     // an empty target's wind waits for its elevation
+        field = DOPE_FIELD_ELEVATION;   // the elevation makes a target: an empty one's wind starts there
     }
     open_editor(index, field);
 }
