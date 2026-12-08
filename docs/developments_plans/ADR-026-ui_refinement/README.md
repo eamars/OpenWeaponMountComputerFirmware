@@ -34,7 +34,20 @@ The level reads the same whichever foreground is chosen: Stream's numbers where 
    - no touch, as now.
 2. **One band layout in the code.** The band's place, rows and fonts built in one place that both foregrounds use (Match adds the timer and the touch, Stream fills it from the Kestrel), so the two cannot drift apart again. Stream's own column removed.
 3. **The boards brought up to date** (carried from ADR-025): the aim screen and the stage card changed; on the wind page "From, at B" wraps onto two lines and the From the Kestrel cell's text is cut.
-4. **The test session, on a unit, each test ending in a verdict:**
+4. **The firmware brought to the boards** (owner, 2026-12-08: "after all views are through, update the firmware accordingly"). Built once the owner has been through every board; each change the owner makes on a board while reviewing joins this list. So far, all from board 07 and board 00:
+   - **The settings tree** (board 07): five rows at the root, each named by what the user came to do, so one name leads to each setting (owner: the confusion comes from few rows a screen; similar settings together, so the wrong root is not entered).
+     - Screen: Foreground, Background, the two gains (with the Level background), Level threshold, Brightness, Rotation, a Colours page (the four colours), Reset Screen.
+     - Stage: Timer step, Start timer on a shot, Target names, Card size, Next target on a shot, Shot sensitivity (the recoil trigger level, always shown), Reset Stage.
+     - Kestrel: as today.
+     - Calibrate: the level zero shown (set by holding the angle box, as today), Calibrate compass, Factory calibration (from Advanced).
+     - Unit: Wi-Fi; Power, with the USB current limit and the charge current and voltage back in it (owner: Advanced is not the place to hide settings); Version and update (was About); Developer (was Advanced: the log level, the two remote controls, the sensor's three reports).
+     - Each root row's second line says what is set now. A shot switch turns on the sensor report it needs. Update available stays the first row when a newer firmware is found.
+   - **A careful row asks first** (board 07): a row marked ⚠ asks before any change but one back to its default, its question saying what could go wrong, on the confirmation screen the resets use (`ui_confirm`), its action named for what it does. The charge rows, Wi-Fi remote control and the sensor's reports are careful; any row can be made so by giving it a question.
+   - **Red asks first** (board 00): red is for what cannot be undone or can do harm; `ui_theme.h` says so.
+   - **Check for update** (board 07, owner: feedback at once): a row in Version and update. A tap shows Checking at once, counting seconds, and asks the update's own task; the outcomes are Up to date, the version found (the offer opens), No answer, Wi-Fi is off, Wi-Fi not set up, Waiting for Wi-Fi. A check that reaches no source gets its own outcome (today it ends as nothing to offer). A remote control command starts a check; `ota` reports it.
+
+   No stored setting changes: the rows move, each setting stays in its module's struct. Reset Screen, Reset Stage and Reset Power reset what their pages hold. Afterwards `tools/remote_control/ui_snaps.py` (its list of pages), AGENTS.md (Settings, Advanced) and boards 08 and 09 follow the new names.
+5. **The test session, on a unit, each test ending in a verdict:**
    - this ADR: Stream live, with an old hold and waiting, in both rotations, against Match; `scenario state_change`; `scenario layer_tour --min-largest-dma 70000` (a foreground changed);
    - ADR-025's eleven hand tests ([its progress](../ADR-025-user_imu_calibration/progress.md), "Step 1: the hand tests"), the routine's `CC_*` thresholds set from their numbers, and test 8's answer: whether a failure must write the old calibration back. If test 9 finds the level's zero moved, the accelerometer question goes back to the owner.
 
@@ -45,8 +58,10 @@ Other refinements found while the owner reviews the boards join this ADR as step
 - Snaps of Match and Stream in both rotations: the elevation's and the wind's numbers at the same place in both, and none across the level's colour edge when level.
 - `ui_snaps.py capture` against the capture before: only Stream's screens differ.
 - `scenario state_change` and `layer_tour` pass.
+- Step 4 on the unit: every setting found under its root, a careful row's question before a change and none back to the default, and Check for update's outcomes, No answer among them (the local host and the internet away).
 - ADR-025's tests, each with its verdict, and the thresholds set from them.
 
 ## Open for the owner
 
 - The stream's state in the header: two lines while no hold is shown, one short line with an old hold (step 1 draws both).
+- The From the Kestrel cell's failure message is cut ("Kestrel not found: on, in HUD …"): a short word in the cell recommended, settled when the resolver's boards are drawn.

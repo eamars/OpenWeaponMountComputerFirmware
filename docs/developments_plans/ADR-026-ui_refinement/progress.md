@@ -35,7 +35,7 @@ Boards 03 and 04 redrawn and published to the canvas for the owner, no code yet.
   - rotation 0: Stream's state on two lines in the bar's place, above Match's header line.
 
   The unit was put back to rotation 3 and Match.
-- **Not yet seen:** Stream live and with an old hold. That needs a Kestrel linked, and is part of step 4's session.
+- **Not yet seen:** Stream live and with an old hold. That needs a Kestrel linked, and is part of step 5's session.
 
 ## Step 2, seen live: the Kestrel's link fixed on the way (2026-12-08)
 
@@ -63,3 +63,7 @@ The owner reviewed ADR-023's mockups beside the unit's screens (snaps in `logs/r
 - **The target page:** "Elevation" and "Wind • 1:00" ran into each other in landscape, white at 24 px; they are the card's grey captions at 20 px.
 - **The aim screen's title:** "Aim at B" (was "B  Aim").
 - **On the turret unit** (`v1.4.1-133+resolver`, by OTA; snaps in `logs/rc/snaps/adr026/after`): the card, the wind page, the target page and the aim screen in both rotations, every text inside its box. A read from the wind page with the Kestrel away: "Waiting for the Kestrel (HUD-8…" and, after its 60 s, "Kestrel not found: on, in HUD …", both inside the cell but the failure's advice cut.
+
+## Step 4 added: the firmware follows the boards (2026-12-08)
+
+The owner added a step: once every board has been reviewed, the firmware is brought to them. The changes made on the boards so far (the settings tree, careful rows, red widened, Check for update) are listed in the README's step 4; the test session is now step 5. Board 07 drawn and published as the proposed tree; nothing of it is built yet.
