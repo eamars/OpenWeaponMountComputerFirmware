@@ -128,7 +128,7 @@ def setting_row(r, w, h):
 
 def page_p(title, rows, back=True, scroll=0.0):
     two = "<br>" in title     # a long title takes two lines under the status, in a smaller font
-    head = (button(8, 8, 84, 84, CHEVRON) if back else "") + status(150, 14) + \
+    head = (button(8, 8, 92, 92, CHEVRON) if back else "") + status(150, 14) + \
         (text(100, 44, 160, title, 22, ORANGE, "right", 26) if two else text(20, 52, 240, title, 27, ORANGE, "right", 32))
     body = "".join(setting_row(r, 256, 96) for r in rows)
     bar = box(270, 120 + int(scroll * 200), 4, 70, "", "background:#757575;border-radius:2px")
@@ -137,33 +137,33 @@ def page_p(title, rows, back=True, scroll=0.0):
 
 
 def page_l(title, rows, back=True):
-    head = (button(8, 8, 120, 76, CHEVRON) if back else "") + status(8, 92) + \
-        text(4, 122, 136, title, 24, ORANGE, "center", 28)
-    body = "".join(setting_row(r, 294, 120) for r in rows)
+    head = (button(8, 8, 122, 96, CHEVRON) if back else "") + status(8, 112) + \
+        text(4, 140, 136, title, 24, ORANGE, "center", 28)
+    body = "".join(setting_row(r, 294, 122) for r in rows)
     bar = box(450, 10, 4, 70, "", "background:#757575;border-radius:2px")
     return screen("L", head + box(150, 8, 294, 272, f'<div style="display:flex;flex-direction:column;gap:20px">'
                                                      f'{body}</div>', "overflow:hidden") + bar)
 
 
 def choice_p(title, options, picked):
-    head = button(8, 8, 84, 84, CHEVRON) + status(150, 14) + text(100, 44, 160, title, 22, ORANGE, "right", 26)
+    head = button(8, 8, 92, 92, CHEVRON) + status(150, 14) + text(100, 44, 160, title, 22, ORANGE, "right", 26)
     rows = ""
     for i, o in enumerate(options):
         bg = "#f57c00" if o == picked else GREY
         mark = f'<div style="margin-right:12px">{CHECK}</div>' if o == picked else ""
-        rows += box(8, 112 + i * 96, 256, 80, f'{mark}{o}', f"background:{bg};border-radius:22px;display:flex;"
+        rows += box(8, 120 + i * 116, 256, 96, f'{mark}{o}', f"background:{bg};border-radius:22px;display:flex;"
                                                             f"align-items:center;padding:0 20px;box-sizing:border-box;"
                                                             f"font-size:23px")
     return screen("P", head + rows + box(270, 200, 4, 70, "", "background:#757575;border-radius:2px"))
 
 
 def choice_l(title, options, picked):
-    head = button(8, 8, 120, 76, CHEVRON) + status(8, 92) + text(4, 122, 136, title, 22, ORANGE, "center", 26)
+    head = button(8, 8, 122, 96, CHEVRON) + status(8, 112) + text(4, 140, 136, title, 22, ORANGE, "center", 26)
     rows = ""
     for i, o in enumerate(options):
         bg = "#f57c00" if o == picked else GREY
         mark = f'<div style="margin-right:12px">{CHECK}</div>' if o == picked else ""
-        rows += box(150, 8 + i * 140, 294, 120, f'{mark}{o}', f"background:{bg};border-radius:22px;display:flex;"
+        rows += box(150, 8 + i * 142, 294, 122, f'{mark}{o}', f"background:{bg};border-radius:22px;display:flex;"
                                                              f"align-items:center;padding:0 20px;"
                                                              f"box-sizing:border-box;font-size:23px")
     return screen("L", head + rows + box(450, 150, 4, 70, "", "background:#757575;border-radius:2px"))
@@ -372,7 +372,8 @@ def value_editor():
 def timer_tile(armed=None):
     out = ""
     for i, t in enumerate(["1:30", "2:00", "1:00"]):
-        out += button(8, 8 + i * 152, 264, 136, t, "#ff9800" if t == armed else GREY, 42)
+        out += button(8, 8 + i * 152, 264, 136, (f'<span style="margin-right:12px">{CHECK}</span>{t}' if t == armed else t),
+                      "#f57c00" if t == armed else GREY, 42)
     return screen("P", out)
 
 
@@ -495,7 +496,7 @@ def qr_code(side):
 
 
 def page_body(title, body, back=True, title_size=27):
-    head = (button(8, 8, 84, 84, CHEVRON) if back else "") + status(150, 14) + \
+    head = (button(8, 8, 92, 92, CHEVRON) if back else "") + status(150, 14) + \
         text(100, 52 if title_size > 24 else 46, 160, title, title_size, ORANGE, "right", round(title_size * 1.15))
     return screen("P", head + box(8, 112, 264, 336, body, "overflow:hidden"))
 

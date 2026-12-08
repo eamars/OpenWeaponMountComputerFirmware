@@ -83,8 +83,8 @@ INNER = (title(TITLE, "The colour of a button says what a tap does, the same on 
                     "A switch: orange when on, grey when off. It changes at once.")) +
 
          look("Back", "Grey with an orange chevron, top left on every page.",
-              state("NORMAL", sample(CHEVRON, GREY, w=84, h=84)),
-              state("PRESSED", sample(CHEVRON, PRESSED, w=84, h=84)),
+              state("NORMAL", sample(CHEVRON, GREY, w=92, h=92)),
+              state("PRESSED", sample(CHEVRON, PRESSED, w=92, h=92)),
               empty("")) +
 
          row(col(614, head("SIZES"),

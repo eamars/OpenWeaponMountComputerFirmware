@@ -75,7 +75,7 @@ INNER = f"""
 </div>
 <div style="display:flex;flex-direction:column;gap:20px">
 <div style="display:flex;gap:20px">
-{fire_cell("Firing", "Calibrate", "the compass", "#ff9800")}
+{fire_cell("Firing", "Calibrate", "the compass")}
 {fire_cell("Firing", "245°", None, "#fff", True)}
 {fire_cell("Firing", "—", "field disturbed")}
 </div>
