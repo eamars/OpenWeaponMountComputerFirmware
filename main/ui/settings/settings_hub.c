@@ -77,8 +77,8 @@ static settings_page_t * create_stage_page(void) {
     countdown_timer_settings_add_rows(page);
     dope_settings_add_rows(page);
     sensor_settings_add_shot_row(page);
-    settings_row_reset(page, "Reset Stage", "Reset the Stage settings? The timer's presets go back to 1:30, 2:00 and "
-                       "1:00; the targets stay.", reset_stage, NULL);
+    settings_row_reset(page, "Reset Stage", "Reset the Stage settings? The presets go back to their defaults; the "
+                       "targets stay.", reset_stage, NULL);
     return page;
 }
 

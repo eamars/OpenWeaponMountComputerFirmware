@@ -271,8 +271,8 @@ settings_page_t * create_power_settings_page(void) {
     settings_row_choice(page, "Idle timeout", idle_timeout_names, 5, get_idle_timeout, set_idle_timeout, NULL);
     settings_row_choice(page, "Sleep timeout", sleep_timeout_names, 5, get_sleep_timeout, set_sleep_timeout, NULL);
     settings_row_choice(page, "USB current limit", vbus_current_limit_names, 6, get_vbus_limit, set_vbus_limit, NULL);
-    settings_row_careful(page, "USB current limit %s? Too low, the unit may not charge; too high can overload a weak "
-                         "USB port.", "Change", default_power_management_config.vbus_current_limit);
+    settings_row_careful(page, "USB limit %s? Too low, it may not charge; too high can overload a weak port.", "Change",
+                         default_power_management_config.vbus_current_limit);
     settings_row_choice(page, "Charge current", battery_charge_current_names, 10, get_charge_current,
                         set_charge_current, NULL);
     settings_row_careful(page, "Charge at %s? More than the cell is made for can damage it.", "Change",
