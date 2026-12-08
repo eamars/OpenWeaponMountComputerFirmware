@@ -184,31 +184,26 @@ B5 = dict(file="05_dope_card", title="The dope card", inner=title(
     "The dope card",
     "The holds for each target of a stage, below the level: pulled from the Kestrel or entered by hand. In mils, "
     "with the range in metres for targets from the Kestrel.") +
-    row(col(280, head("THE CARD"), snap("r2_tile_dope", "The top of the card")),
-        col(456, head("&nbsp;"), snap("r3_tile_dope", "Landscape: two rows to a screen")),
-        col(456, head("&nbsp;"),
+    row(col(456, head("THE CARD"), snap("r3_tile_dope", "The top of the card: two rows to a screen"),
             note("<b>A row per target</b> (A, B, C… or 1, 2, 3…, Settings › Dope), as many as the card size (10, 12 "
-                 "or 15). Each row: the name and range, then <b>Elevation</b> and <b>Wind</b> (L or R; “Wind / 0.9” "
-                 "when the Kestrel gave a gust). An empty target shows “-”.", 0),
-            note("The <b>Pull</b> row on top shows while Settings › Kestrel is not Off."))) +
-    row(col(456, head("CHANGING A HOLD"), snap("r3_value_editor"),
-            note("<b>Tap a cell</b> to change it: minus and plus by 0.1 mil, hold to repeat (faster after ten), "
-                 "Done."),
-            note("A new target starts from the one before it. Changing the wind by hand clears the gust.")),
-        col(280, head("FROM THE KESTREL: PULL"), snap("r2_pull_editor", "Pull: how many targets")),
+                 "or 15): the name and range, then <b>Elevation</b> and <b>Wind</b> (L or R; “Wind / 0.9” when the "
+                 "Kestrel gave a gust). An empty target shows “-”."),
+            note("The <b>Pull</b> row on top shows while Settings › Kestrel is not Off.")),
+        col(280, head("&nbsp;"), snap("r2_dope_end", "The end of the card: Clear all")),
+        col(456, head("CHANGING A HOLD"), snap("r3_value_editor", "Tap a cell"),
+            note("Minus and plus by 0.1 mil, hold to repeat (faster after ten), Done. A new target starts from the "
+                 "one before it. Changing the wind by hand clears the gust."))) +
+    row(col(280, head("FROM THE KESTREL: PULL"), snap("r2_pull_editor", "Pull: how many targets")),
         col(456, head("&nbsp;"), snap("r3_dope_pulling", "A pull on its way"),
             note("<b>Pull</b> asks how many targets (“A to E”), then reads them; leaving the screen pulls nothing. "
-                 "While it runs, Pull shows it is under way, in orange words on grey: a tap does nothing then."),
+                 "While it runs, Pull is grey with orange words: a tap does nothing then."),
             note("<b>HUD mode:</b> the Kestrel on and in HUD Connect. <b>Phone mode:</b> the Kestrel in its normal "
                  "Bluetooth mode, the phone app closed. About 10 to 13 s for 10 targets."),
             note("A pull replaces targets 1 to 10 (those not pulled are emptied); 11 to 15 stay. A failed pull "
-                 "leaves the card as it was."))) +
-    row(col(280, head("CLEARING"), snap("r2_dope_end", "The end of the card: Clear all")),
-        col(456, head("&nbsp;"), snap("r3_confirm_clear", "Hold a row: clear it")),
-        col(456, head("&nbsp;"),
-            note("<b>Hold a row</b> to clear that target (“Clear target A?”); the <b>Clear all</b> row at the "
-                 "end, in red, clears the card (“Clear all targets?”).", 0),
-            note("Each asks first, with a red Clear and a Cancel."))) +
+                 "leaves the card as it was.")),
+        col(456, head("CLEARING"), snap("r3_confirm_clear", "Hold a row: clear it"),
+            note("<b>Hold a row</b> to clear that target; the red <b>Clear all</b> row at the end clears the card. "
+                 "Each asks first, with a red Clear and a Cancel."))) +
     row(col(1264, head("WHAT THE PULL LINE SAYS"),
             table(["On screen", "Means"], [
                 ["No pull yet", "Nothing pulled since the unit started"],
