@@ -231,7 +231,7 @@ THEMES = {
                                "settings, and swipe back again ♡",
              "02_level": "Level? Then I pop up to wave! Tip left and the sea turns <b>DeepSeek blue</b>, tip right "
                          "and it goes <b>coral</b> ♡"},
-        level=dict(field="#c8ecff", left="#4d6bfe", right="#ff8f8f", band="#0f2a5c", art="deepseek_flat.png", crop=(40, 0, 400), land=(-289, 0, 220),
+        level=dict(field="#c8ecff", left="#4d6bfe", right="#ff8f8f", band="#0f2a5c", art="deepseek_flat.png", crop=(300, 0, 440), land=(-157, 0, 310),
                    names=dict(left="DeepSeek blue", right="Coral", field="Pale aqua", band="Navy")),
         buttons=[("#7d96ff", "#4361f0"), ("#6fe8b4", "#1aa872"), ("#ff8f8f", "#e2506a"), ("#33407a", "#1e2752")],
         neutral_edge="inset 0 0 0 2px rgba(255,255,255,.4)",
