@@ -6,7 +6,7 @@ Only the scripts that draw the boards are kept here, not the boards themselves, 
 
 ## The canvas: where the boards are worked on
 
-The same boards are on a design canvas, [OWMC user manual boards](https://claude.ai/artifact/EKQmoaaSdXvgQHuxZcYnsd) (claude.ai artifact `6bd8d73a-f1af-40a8-8b28-79f1c32e4694`, in the owner's account), with three pages: Design rules (00), Using the unit (01 to 09) and Compass calibration (10 to 14). It is where the owner and an agent work out a screen together: see every board at once, point, comment, try a change.
+The same boards are on a design canvas, [OWMC user manual boards](https://claude.ai/artifact/EKQmoaaSdXvgQHuxZcYnsd) (claude.ai artifact `6bd8d73a-f1af-40a8-8b28-79f1c32e4694`, in the owner's account), with four pages: Design rules (00), Using the unit (01 to 09), Compass calibration (10 to 14), and Editions (for fun): boards 00 and 01 re-skinned for two anime girls by `explore/girl_boards.py` (`--canvas DIR` writes its files), not a design. It is where the owner and an agent work out a screen together: see every board at once, point, comment, try a change.
 
 **The scripts here are the source; the canvas shows them.** A decision made on the canvas lands in the scripts, and the canvas is published again from them. An agent working on the boards:
 
