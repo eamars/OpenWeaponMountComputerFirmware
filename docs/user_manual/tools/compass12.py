@@ -37,7 +37,7 @@ INNER = f"""
 <div>
 <div class="h">MOVE 1 · TURNING</div>
 {ROLL}
-<p class="note"><b>The ring is how far it has turned</b>: full at 180 degrees, and the line under it says <b>Now back</b>. Back on the same turn, one beep, and the next move shows.</p>
+<p class="note"><b>The ring is how far it has turned</b>: full at 180 degrees, and the line under it says <b>Now back</b>. On the way back it empties, orange; nearly empty, one beep, and the next move shows.</p>
 </div>
 <div>
 <div class="h">MOVE 2 · NEARLY OVER</div>

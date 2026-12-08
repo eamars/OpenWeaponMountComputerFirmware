@@ -490,6 +490,8 @@ static void cc_timer_cb(lv_timer_t * timer) {
         }
         return;
     }
+    // On the way back the ring empties, orange: the return is seen to count
+    set_ring((int32_t) fminf(100.0f, twist * 100.0f / 180.0f), UI_COLOUR_ACCENT);
     if (twist > CC_BACK_DEG) {
         return;
     }
