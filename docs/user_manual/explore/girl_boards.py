@@ -1,4 +1,4 @@
-"""Just for fun, not a design: boards 00 to 04 re-skinned for an AI's anime girl, one theme per girl.
+"""Just for fun, not a design: boards 00 to 05 re-skinned for an AI's anime girl, one theme per girl.
 
 - claude: Claude娘, "ors scholar": very long orange hair, an orange flower and a black bow, a white scholar dress with
   a black corset, a white capelet and a gold chain. Her colours: orange, ivory, corset black, gold.
@@ -38,7 +38,8 @@ OUT = HERE.parent / "build"
 ART = HERE / "art"
 # The canvas's file for each board: <girl><name>.dc.html, on its own page beside the real boards
 CANVAS_NAMES = {"00_buttons": "Buttons", "01_at_a_glance": "Glance", "02_level": "Level",
-                "03_level_foregrounds": "Foregrounds", "04_kestrel_stream": "Stream"}
+                "03_level_foregrounds": "Foregrounds", "04_kestrel_stream": "Stream",
+                "05_dope_card": "Dope"}
 HEX = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])")
 
 # The boards' own colours, by what they are; each theme maps them
@@ -185,7 +186,7 @@ THEMES = {
         title="Claude-chan edition", canvas="Claude", icon="❀",
         art={"00_buttons": "claude_explain_2.png", "01_at_a_glance": "claude_wink_0.png",
              "02_level": "claude_explain_2.png", "03_level_foregrounds": "claude_wink_0.png",
-             "04_kestrel_stream": "claude_explain_2.png"},
+             "04_kestrel_stream": "claude_explain_2.png", "05_dope_card": "claude_wink_0.png"},
         say={"00_buttons": "One colour, one meaning! <b>Gold</b> does the thing, <b>orange</b> keeps your value, and "
                            "<b>rose</b> cannot be undone, so I always ask first.",
              "01_at_a_glance": "The level is home! Swipe to the timer, the dope card or settings, and swipe back the "
@@ -195,7 +196,9 @@ THEMES = {
              "03_level_foregrounds": "Pick what rides on my level: <b>Match</b> for the stage, <b>Dope</b> for the "
                                      "whole card, <b>Stream</b> from the Kestrel, or <b>Off</b>, just me ♪",
              "04_kestrel_stream": "I read the Kestrel about once a second ♪ When my numbers <b>fade</b>, it has "
-                                  "stopped answering, so don't shoot on them!"},
+                                  "stopped answering, so don't shoot on them!",
+             "05_dope_card": "Pull the whole stage from the Kestrel, or tap a cell and nudge it by 0.1 ♪ <b>Rose</b> "
+                             "means I'll ask before anything is cleared!"},
         # The level: honey with her picture when level, Claude Code's periwinkle leaning left, Claude's terracotta
         # leaning right, her darkest brown below the edge
         level=dict(field="#f0c27a", left="#b1b9f9", right="#d77757", band="#2b1d18", art="claude_flat.png", crop=(20, 0, 380), land=(-230, 10, 190),
@@ -231,7 +234,7 @@ THEMES = {
         title="DeepSeek whale girl edition", canvas="DeepSeek", icon="✦",
         art={"00_buttons": "deepseek_explain_2.png", "01_at_a_glance": "deepseek_wink_2.png",
              "02_level": "deepseek_wink_2.png", "03_level_foregrounds": "deepseek_explain_2.png",
-             "04_kestrel_stream": "deepseek_wink_2.png"},
+             "04_kestrel_stream": "deepseek_wink_2.png", "05_dope_card": "deepseek_explain_2.png"},
         say={"00_buttons": "One colour, one meaning! <b>Blue</b> does the thing, <b>mint</b> keeps your value, and "
                            "<b>coral</b> cannot be undone, so I'll ask before I tidy it away~",
              "01_at_a_glance": "Welcome home! The level is home too: swipe out to the timer, the dope card or "
@@ -241,7 +244,9 @@ THEMES = {
              "03_level_foregrounds": "On Match, tap the band for the next target and hold it to go back! On "
                                      "<b>Stream</b> I just listen to the Kestrel ♡",
              "04_kestrel_stream": "Pair me once in the Kestrel's <b>HUD Connect</b>, then just pick Stream and "
-                                  "I'll swim right back to you ♡"},
+                                  "I'll swim right back to you ♡",
+             "05_dope_card": "Hold a row to clear one target, or swim to the end for <b>Clear all</b>. Don't "
+                             "worry, I always ask first ♡"},
         level=dict(field="#c8ecff", left="#4d6bfe", right="#ff8f8f", band="#0f2a5c", art="deepseek_flat.png", crop=(156, 11, 400), land=(-108, 21, 200),
                    names=dict(left="DeepSeek blue", right="Coral", field="Pale aqua", band="Navy")),
         buttons=[("#7d96ff", "#4361f0"), ("#6fe8b4", "#1aa872"), ("#ff8f8f", "#e2506a"), ("#33407a", "#1e2752")],
@@ -537,7 +542,8 @@ def main():
                                ("01_at_a_glance", boards.B1["title"], boards.B1["inner"]),
                                ("02_level", level["title"], with_landscape_level(level["inner"])),
                                ("03_level_foregrounds", boards.B3["title"], boards.B3["inner"]),
-                               ("04_kestrel_stream", boards.B4["title"], boards.B4["inner"])]:
+                               ("04_kestrel_stream", boards.B4["title"], boards.B4["inner"]),
+                               ("05_dope_card", boards.B5["title"], boards.B5["inner"])]:
         inner = reskin(rename_colours(with_level_screens(file, inner), t), t)
         html = OUT / f"{args.girl}_{file}.html"
         png = OUT / f"{args.girl}_{file}.png"
