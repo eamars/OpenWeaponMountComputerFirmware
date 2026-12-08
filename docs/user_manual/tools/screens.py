@@ -368,11 +368,12 @@ def dope_top(status, pulling=False):
                   dope_target(238, "A", "440 m", "2.2", "R0.6", "0.9"))
 
 
-def dope_tile(kind):
+def dope_tile(kind, status="No pull yet", pulling=False):
     if kind == "P":
-        return dope_top("No pull yet")
-    return screen("L", text(20, 54, 260, "No pull yet", 18, "#e0e0e0") +
-                  button(298, 8, 150, 122, "Pull", "#f57c00", 34) +
+        return dope_top(status, pulling)
+    pull = button(298, 8, 150, 122, "Pulling…", GREY, 26, ORANGE) if pulling else \
+        button(298, 8, 150, 122, "Pull", "#f57c00", 34)
+    return screen("L", text(20, 54, 260, status, 18, "#e0e0e0") + pull +
                   box(8, 176, 90, 90, f'<div style="text-align:center"><div style="color:{ORANGE};font-size:32px">A'
                                       f'</div><div style="font-size:18px">440 m</div></div>') +
                   cell(104, 148, 166, 124, "Elevation", "2.2") + cell(282, 148, 166, 124, "Wind / 0.9", "R0.6"))
@@ -385,9 +386,16 @@ def cell(x, y, w, h, label, value):
                f"justify-content:center")
 
 
-def value_editor():
-    return screen("P", text(8, 18, 264, f'<span style="color:{ORANGE}">A</span>&nbsp; Elevation', 18, "#fff",
-                            "center") +
+def value_editor(kind="P"):
+    """value_editor.c: portrait, the value over minus and plus over Done; landscape, the value over Done in two thirds
+    of the width, plus over minus in the last third."""
+    title = f'<span style="color:{ORANGE}">A</span>&nbsp; Elevation'
+    if kind == "L":
+        return screen("L", text(8, 34, 280, title, 18, "#fff", "center") +
+                      text(8, 58, 280, "2.2 U", 40, "#fff", "center") +
+                      button(8, 150, 280, 122, "Done", "#0288d1", 30) +
+                      button(308, 8, 140, 122, "+0.1", GREY, 30) + button(308, 150, 140, 122, "-0.1", GREY, 30))
+    return screen("P", text(8, 18, 264, title, 18, "#fff", "center") +
                   text(8, 42, 264, "2.2 U", 40, "#fff", "center") +
                   button(8, 112, 122, 194, "-0.1", GREY, 30) + button(150, 112, 122, 194, "+0.1", GREY, 30) +
                   button(8, 326, 264, 122, "Done", "#0288d1", 30))
@@ -630,6 +638,9 @@ SCREENS = {
     "r2_tile_dope": lambda: dope_tile("P"),
     "r3_tile_dope": lambda: dope_tile("L"),
     "r2_value_editor": value_editor,
+    "r3_value_editor": lambda: value_editor("L"),
+    "r3_dope_pulling": lambda: dope_tile("L", "Reading target 3/5", pulling=True),
+    "r3_confirm_clear": lambda: confirm("L", "Clear target A?", "Clear"),
     # power and updates
     "r2_power_menu": lambda: power_menu("P"),
     "r3_power_menu": lambda: power_menu("L"),
