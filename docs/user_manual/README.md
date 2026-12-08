@@ -37,7 +37,7 @@ Each board comes out in `docs/user_manual/build/` (not tracked) as a PNG and the
 
 | Board | What it covers |
 |---|---|
-| `00_buttons` | The buttons: one look per meaning (main action, confirm a value, cannot be undone, neutral, setting row, back), every state each has, the sizes, and what is never drawn on a button. Every other board follows it. Drawn by `tools/guide00.py`. |
+| `00_buttons` | The buttons: one look per meaning (main action, confirm a value, asks first, neutral, setting row, back), every state each has, the sizes, and what is never drawn on a button. Every other board follows it. Drawn by `tools/guide00.py`. |
 
 ## Using the unit
 

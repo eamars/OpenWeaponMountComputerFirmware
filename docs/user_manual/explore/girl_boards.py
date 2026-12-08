@@ -191,7 +191,7 @@ THEMES = {
              "04_kestrel_stream": "claude_explain_2.png", "05_dope_card": "claude_wink_0.png",
              "06_timer": "claude_explain_2.png"},
         say={"00_buttons": "One colour, one meaning! <b>Gold</b> does the thing, <b>orange</b> keeps your value, and "
-                           "<b>rose</b> cannot be undone, so I always ask first.",
+                           "<b>rose</b> means I ask first: it can't be undone, or it could hurt.",
              "01_at_a_glance": "The level is home! Swipe to the timer, the dope card or settings, and swipe back the "
                                "other way ♪",
              "02_level": "Hold it level and I'm there! Lean left and you get <b>periwinkle</b>, lean right and it's "
@@ -209,7 +209,7 @@ THEMES = {
         level=dict(field="#f0c27a", left="#b1b9f9", right="#d77757", band="#2b1d18", art="claude_flat.png", crop=(20, 0, 380), land=(-230, 10, 190),
                    names=dict(left="Periwinkle", right="Terracotta", field="Honey", band="Dark brown")),
         # Her key visual and Claude Code's palette: gold (her chain) acts, Claude's terracotta confirms,
-        # Claude Code's error rose cannot be undone, her corset ink is neutral
+        # Claude Code's error rose asks first, her corset ink is neutral
         buttons=[("#f8d77e", "#dcaa3e"), ("#eb9f7f", "#c4603f"), ("#ff8b9c", "#e04d66"), ("#463b40", "#2c2529")],
         action_ink="#2a2024",
         neutral_edge="inset 0 0 0 2px #d8a947,inset 0 0 0 5px rgba(216,169,71,.18)",
@@ -242,7 +242,7 @@ THEMES = {
              "04_kestrel_stream": "deepseek_wink_2.png", "05_dope_card": "deepseek_explain_2.png",
              "06_timer": "deepseek_wink_2.png"},
         say={"00_buttons": "One colour, one meaning! <b>Blue</b> does the thing, <b>mint</b> keeps your value, and "
-                           "<b>coral</b> cannot be undone, so I'll ask before I tidy it away~",
+                           "<b>coral</b> means I'll ask first, before anything I can't undo or that could hurt~",
              "01_at_a_glance": "Welcome home! The level is home too: swipe out to the timer, the dope card or "
                                "settings, and swipe back again ♡",
              "02_level": "Level? Then I pop up to wave! Tip left and the sea turns <b>DeepSeek blue</b>, tip right "
