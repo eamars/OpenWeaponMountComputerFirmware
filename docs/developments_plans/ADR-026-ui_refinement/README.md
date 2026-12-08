@@ -1,6 +1,6 @@
 # ADR-026: the screens refined, then one test session for them and ADR-025
 
-Status: **Draft**, for the owner's approval.
+Status: **Open**, approved by the owner 2026-12-08. Progress in [progress.md](progress.md).
 
 ## What we want
 
