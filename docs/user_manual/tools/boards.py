@@ -150,9 +150,6 @@ B4 = dict(file="04_kestrel_stream", title="The Kestrel's live solution: Stream",
     row(col(280, head("WAITING"), snap("r2_stream_lost"),
             note("With no numbers, the state takes the band's first line, on two lines if it needs them. The unit "
                  "shows itself to the Kestrel and waits; the Kestrel connects again by itself.")),
-        col(280, head("A LONG GUN NAME"), snap("r2_stream_long"),
-            note("The Kestrel sends at most 12 characters of the name. It has its own line; a name too wide for "
-                 "it ends in “…”, the range under it always whole. Landscape has room for every name.")),
         col(456, head("SET IT UP ONCE"),
             '<ol class="steps">'
             '<li>On the unit: Settings › Kestrel › Kestrel: <b>HUD (Device mode)</b>. The page shows this unit\'s '
@@ -163,8 +160,8 @@ B4 = dict(file="04_kestrel_stream", title="The Kestrel's live solution: Stream",
             'the unit\'s HUD name.</li>'
             '</ol>',
             note("After that, choosing Stream is all it takes: the Kestrel connects within seconds. After an idle "
-                 "the first reading is back about 3 s after waking."))) +
-    row(col(1264, head("WHAT IT CANNOT DO"),
+                 "the first reading is back about 3 s after waking.")),
+        col(456, head("WHAT IT CANNOT DO"),
             note("<b>No touch</b> on the Stream screen does anything. <b>A pull is refused</b> while Stream is on "
                  "(“Not while Stream is on”). <b>One Bluetooth link:</b> the Kestrel cannot hold a rangefinder and "
                  "the unit at once. Only in HUD mode, not Phone mode.", 0))) +

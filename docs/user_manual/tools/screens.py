@@ -330,7 +330,7 @@ def stream_header(kind, first, second, first_colour=ORANGE):
 STREAM_TOP_P = 260      # portrait: the header starts in the timer bar's place, so the numbers sit where Match's do
 
 
-def fg_stream(kind, state="live", gun="6.5cm-140-24"):
+def fg_stream(kind, state="live"):
     """Stream in Match's band (ADR-026): the gun's name, then the range, then the holds in Match's rows. An old hold:
     the state in a word and its age in the header, the numbers grey. No hold: the state alone in the header's
     place, on up to two lines."""
@@ -341,7 +341,7 @@ def fg_stream(kind, state="live", gun="6.5cm-140-24"):
     if state == "stale":
         return band(kind, stream_header(kind, "Not answering", "12 s ago", STREAM_STATE), STREAM_HOLDS, STREAM_DIM,
                     STREAM_TOP_P)
-    return band(kind, stream_header(kind, gun, "603 m"), STREAM_HOLDS, top=STREAM_TOP_P)
+    return band(kind, stream_header(kind, "6.5cm-140-24", "603 m"), STREAM_HOLDS, top=STREAM_TOP_P)
 
 
 def level(kind, bg, fg=None, angle="0", **kw):
@@ -352,7 +352,7 @@ def level(kind, bg, fg=None, angle="0", **kw):
     elif fg == "dope":
         inner += fg_dope(kind)
     elif fg == "stream":
-        inner += fg_stream(kind, kw.get("state", "live"), kw.get("gun", "6.5cm-140-24"))
+        inner += fg_stream(kind, kw.get("state", "live"))
     return screen(kind, box(0, 0, w, h, inner) + angle_box(w, angle))
 
 
@@ -620,7 +620,6 @@ SCREENS = {
     "r2_stream_live": lambda: level("P", "level_right", "stream", "2"),
     "r3_stream_live": lambda: level("L", "level_right", "stream", "2"),
     "r2_stream_stale": lambda: level("P", "level_right", "stream", "2", state="stale"),
-    "r2_stream_long": lambda: level("P", "level_right", "stream", "2", gun="WWWWWWWWWWWW"),
     "r2_stream_lost": lambda: level("P", "level_right", "stream", "2", state="waiting"),
     # the timer
     "r2_tile_timer": lambda: timer_tile(),

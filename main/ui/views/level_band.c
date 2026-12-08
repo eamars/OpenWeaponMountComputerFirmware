@@ -24,7 +24,6 @@
 #define BAND_PAD_BOTTOM_PX 8
 #define BAND_PORTRAIT_TOP_PX 252        // ticks at 224..232 (half of 456)
 #define BAND_LANDSCAPE_TOP_PX 164       // ticks at 136..144 (half of 280)
-#define BAND_BAR_HEIGHT_PX 8
 #define BAND_TOUCH_EXTRA_PX 16          // the time and the bar take touches a little beyond their edges
 #define BAND_LAST_SECONDS_MS 10000      // the bar turns red, matching the beeps
 
@@ -34,13 +33,7 @@ static lv_obj_t * header_row = NULL;
 static lv_obj_t * name_label = NULL;
 static lv_obj_t * info_label = NULL;
 static lv_obj_t * time_label = NULL;
-static lv_obj_t * value_row = NULL;
-static lv_obj_t * elevation_group = NULL;
-static lv_obj_t * elevation_label = NULL;
-static lv_obj_t * unit_label = NULL;
-static lv_obj_t * wind_group = NULL;
-static lv_obj_t * wind_label = NULL;
-static lv_obj_t * gust_label = NULL;
+static level_band_holds_t holds;
 
 static countdown_timer_t * band_timer = NULL;
 static bool timer_shown = false;
@@ -82,7 +75,7 @@ static void show_target() {
     if (current_target < 0) {
         lv_label_set_text(name_label, "");
         lv_label_set_text(info_label, "");
-        lv_obj_set_hidden(value_row, true);
+        lv_obj_set_hidden(holds.row, true);
         update_visibility();
         return;
     }
@@ -108,25 +101,8 @@ static void show_target() {
     snprintf(text, sizeof(text), "%s%s%s", range, range[0] && next[0] ? "   " : "", next);
     lv_label_set_text(info_label, text);
 
-    // Elevation: the number large, the direction small after it
-    int32_t elevation = target->elevation_x10;
-    dope_format_elevation(text, sizeof(text), elevation < 0 ? -elevation : elevation);
-    lv_label_set_text(elevation_label, text);
-    lv_label_set_text(unit_label, elevation > 0 ? "U" : elevation < 0 ? "D" : "");
-
-    // Wind, and the gust after it when known (its side only when it differs from the wind's)
-    dope_format_target_wind(text, sizeof(text), target);
-    lv_label_set_text(wind_label, text);
-    if (target->gust_x10 != DOPE_HOLD_NONE) {
-        char gust[12];
-        dope_format_target_gust(gust, sizeof(gust), target);
-        lv_label_set_text_fmt(gust_label, "/ %s", gust);
-    }
-    else {
-        lv_label_set_text(gust_label, "");
-    }
-
-    lv_obj_set_hidden(value_row, false);
+    level_band_holds_show(&holds, target, UI_COLOUR_TEXT);
+    lv_obj_set_hidden(holds.row, false);
     update_visibility();
 }
 
@@ -207,6 +183,96 @@ static lv_obj_t * create_text(lv_obj_t * parent, lv_color_t colour) {
 }
 
 
+lv_obj_t * level_band_frame_create(lv_obj_t * overlay) {
+    lv_obj_t * frame = lv_obj_create(overlay);
+    lv_obj_remove_style_all(frame);  // transparent
+    lv_obj_set_style_pad_left(frame, BAND_PAD_SIDE_PX, LV_PART_MAIN);
+    lv_obj_set_style_pad_right(frame, BAND_PAD_SIDE_PX, LV_PART_MAIN);
+    lv_obj_set_style_pad_top(frame, BAND_PAD_TOP_PX, LV_PART_MAIN);
+    lv_obj_set_style_pad_bottom(frame, BAND_PAD_BOTTOM_PX, LV_PART_MAIN);
+    lv_obj_set_flex_flow(frame, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scrollable(frame, false);
+    lv_obj_set_clickable(frame, false);
+    return frame;
+}
+
+
+bool level_band_frame_place(lv_obj_t * frame, lv_display_rotation_t rotation) {
+    const bool portrait = rotation == LV_DISPLAY_ROTATION_0 || rotation == LV_DISPLAY_ROTATION_180;
+    const int32_t width = portrait ? 280 : 456;
+    const int32_t height = portrait ? 456 : 280;
+    const int32_t top = portrait ? BAND_PORTRAIT_TOP_PX : BAND_LANDSCAPE_TOP_PX;
+
+    lv_obj_set_pos(frame, 0, top);
+    lv_obj_set_size(frame, width, height - top);
+    return portrait;
+}
+
+
+void level_band_holds_create(lv_obj_t * frame, level_band_holds_t * h) {
+    const lv_color_t light_grey = UI_COLOUR_TEXT_SOFT;
+
+    h->row = create_row(frame);
+    lv_obj_set_width(h->row, lv_pct(100));
+    lv_obj_set_flex_flow(h->row, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_column(h->row, 28, LV_PART_MAIN);
+
+    lv_obj_t * elevation_group = create_row(h->row);
+    lv_obj_set_style_pad_column(elevation_group, 6, LV_PART_MAIN);
+    h->elevation = create_text(elevation_group, UI_COLOUR_TEXT);
+    h->unit = create_text(elevation_group, light_grey);
+    lv_obj_set_style_text_font(h->unit, &lv_font_montserrat_24, LV_PART_MAIN);
+
+    h->wind_group = create_row(h->row);
+    lv_obj_set_style_pad_column(h->wind_group, 8, LV_PART_MAIN);
+    h->wind = create_text(h->wind_group, UI_COLOUR_TEXT);
+    h->gust = create_text(h->wind_group, light_grey);
+    lv_obj_set_style_text_font(h->gust, &lv_font_montserrat_28, LV_PART_MAIN);
+}
+
+
+void level_band_holds_set_rotation(level_band_holds_t * h, bool portrait) {
+    if (portrait) {
+        // Elevation, then wind under it
+        lv_obj_set_style_text_font(h->elevation, &font_dope_digits_84, LV_PART_MAIN);
+        lv_obj_set_style_text_font(h->wind, &lv_font_montserrat_48, LV_PART_MAIN);
+        lv_obj_set_style_pad_row(h->row, 6, LV_PART_MAIN);
+        lv_obj_set_flex_in_new_track(h->wind_group, true);
+    }
+    else {
+        // Side by side
+        lv_obj_set_style_text_font(h->elevation, &font_dope_digits_64, LV_PART_MAIN);
+        lv_obj_set_style_text_font(h->wind, &lv_font_montserrat_40, LV_PART_MAIN);
+        lv_obj_set_flex_in_new_track(h->wind_group, false);
+    }
+}
+
+
+void level_band_holds_show(level_band_holds_t * h, const dope_target_t * target, lv_color_t colour) {
+    char text[16];
+
+    // Elevation: the number large, the direction small after it
+    const int32_t elevation = target->elevation_x10;
+    dope_format_elevation(text, sizeof(text), elevation < 0 ? -elevation : elevation);
+    lv_label_set_text(h->elevation, text);
+    lv_label_set_text(h->unit, elevation > 0 ? "U" : elevation < 0 ? "D" : "");
+
+    // Wind, and the gust after it when known (its side only when it differs from the wind's)
+    dope_format_target_wind(text, sizeof(text), target);
+    lv_label_set_text(h->wind, text);
+    if (target->gust_x10 != DOPE_HOLD_NONE) {
+        dope_format_target_gust(text, sizeof(text), target);
+        lv_label_set_text_fmt(h->gust, "/ %s", text);
+    }
+    else {
+        lv_label_set_text(h->gust, "");
+    }
+
+    lv_obj_set_style_text_color(h->elevation, colour, LV_PART_MAIN);
+    lv_obj_set_style_text_color(h->wind, colour, LV_PART_MAIN);
+}
+
+
 // The timer's listener (countdown_timer_setup): runs in the timer's task, or in the caller's for pause and continue
 void level_band_timer_update_cb(void * arg, int time_left_ms) {
     ESP_UNUSED(arg);
@@ -277,26 +343,18 @@ static void countdown_timer_button_press_event_cb(lv_event_t *e) {
 
 void level_band_create(lv_obj_t * overlay, countdown_timer_t * timer) {
     band_timer = timer;
-    const lv_color_t light_grey = UI_COLOUR_TEXT_SOFT;
 
-    band = lv_obj_create(overlay);
-    lv_obj_remove_style_all(band);  // transparent
-    lv_obj_set_style_pad_left(band, BAND_PAD_SIDE_PX, LV_PART_MAIN);
-    lv_obj_set_style_pad_right(band, BAND_PAD_SIDE_PX, LV_PART_MAIN);
-    lv_obj_set_style_pad_top(band, BAND_PAD_TOP_PX, LV_PART_MAIN);
-    lv_obj_set_style_pad_bottom(band, BAND_PAD_BOTTOM_PX, LV_PART_MAIN);
-    lv_obj_set_flex_flow(band, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_scrollable(band, false);
+    band = level_band_frame_create(overlay);
     lv_obj_set_clickable(band, true);
     lv_obj_add_event_cb(band, band_event_cb, LV_EVENT_SHORT_CLICKED, NULL);
     lv_obj_add_event_cb(band, band_event_cb, LV_EVENT_LONG_PRESSED, NULL);
 
     // The timer bar: its length is the time left
     timer_bar = lv_bar_create(band);
-    lv_obj_set_size(timer_bar, lv_pct(100), BAND_BAR_HEIGHT_PX);
+    lv_obj_set_size(timer_bar, lv_pct(100), LEVEL_BAND_BAR_HEIGHT_PX);
     lv_bar_set_range(timer_bar, 0, 1000);
-    lv_obj_set_style_radius(timer_bar, BAND_BAR_HEIGHT_PX / 2, LV_PART_MAIN);
-    lv_obj_set_style_radius(timer_bar, BAND_BAR_HEIGHT_PX / 2, LV_PART_INDICATOR);
+    lv_obj_set_style_radius(timer_bar, LEVEL_BAND_BAR_HEIGHT_PX / 2, LV_PART_MAIN);
+    lv_obj_set_style_radius(timer_bar, LEVEL_BAND_BAR_HEIGHT_PX / 2, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(timer_bar, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(timer_bar, LV_OPA_20, LV_PART_MAIN);
     lv_obj_set_style_bg_color(timer_bar, UI_COLOUR_ACCENT, LV_PART_INDICATOR);
@@ -311,7 +369,7 @@ void level_band_create(lv_obj_t * overlay, countdown_timer_t * timer) {
     lv_obj_set_flex_align(header_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     name_label = create_text(header_row, UI_COLOUR_ACCENT);
     lv_obj_set_style_text_font(name_label, &lv_font_montserrat_28, LV_PART_MAIN);
-    info_label = create_text(header_row, light_grey);
+    info_label = create_text(header_row, UI_COLOUR_TEXT_SOFT);
     lv_obj_set_style_text_font(info_label, &lv_font_montserrat_20, LV_PART_MAIN);
     lv_obj_set_flex_grow(info_label, 1);
     time_label = create_text(header_row, UI_COLOUR_TEXT);
@@ -320,23 +378,7 @@ void level_band_create(lv_obj_t * overlay, countdown_timer_t * timer) {
     lv_obj_add_event_cb(time_label, countdown_timer_button_press_event_cb, LV_EVENT_LONG_PRESSED, timer);
     lv_group_add_obj(button_input_group, time_label);  // the hardware button works the timer, as before
 
-    // The holds: elevation and wind (one row in landscape, two in portrait)
-    value_row = create_row(band);
-    lv_obj_set_width(value_row, lv_pct(100));
-    lv_obj_set_flex_flow(value_row, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_style_pad_column(value_row, 28, LV_PART_MAIN);
-
-    elevation_group = create_row(value_row);
-    lv_obj_set_style_pad_column(elevation_group, 6, LV_PART_MAIN);
-    elevation_label = create_text(elevation_group, UI_COLOUR_TEXT);
-    unit_label = create_text(elevation_group, light_grey);
-    lv_obj_set_style_text_font(unit_label, &lv_font_montserrat_24, LV_PART_MAIN);
-
-    wind_group = create_row(value_row);
-    lv_obj_set_style_pad_column(wind_group, 8, LV_PART_MAIN);
-    wind_label = create_text(wind_group, UI_COLOUR_TEXT);
-    gust_label = create_text(wind_group, light_grey);
-    lv_obj_set_style_text_font(gust_label, &lv_font_montserrat_28, LV_PART_MAIN);
+    level_band_holds_create(band, &holds);
 
     level_band_set_rotation(system_config.rotation);
     dope_set_card_listener(show_target);
@@ -357,13 +399,7 @@ void level_band_delete(void) {
     name_label = NULL;
     info_label = NULL;
     time_label = NULL;
-    value_row = NULL;
-    elevation_group = NULL;
-    elevation_label = NULL;
-    unit_label = NULL;
-    wind_group = NULL;
-    wind_label = NULL;
-    gust_label = NULL;
+    memset(&holds, 0, sizeof(holds));
     timer_shown = false;
 }
 
@@ -372,29 +408,17 @@ void level_band_set_rotation(lv_display_rotation_t rotation) {
     if (band == NULL) {
         return;
     }
-    const bool portrait = rotation == LV_DISPLAY_ROTATION_0 || rotation == LV_DISPLAY_ROTATION_180;
-    const int32_t width = portrait ? 280 : 456;
-    const int32_t height = portrait ? 456 : 280;
-    const int32_t top = portrait ? BAND_PORTRAIT_TOP_PX : BAND_LANDSCAPE_TOP_PX;
-
-    lv_obj_set_pos(band, 0, top);
-    lv_obj_set_size(band, width, height - top);
+    const bool portrait = level_band_frame_place(band, rotation);
 
     if (portrait) {
         // Bar, name and time, elevation, wind: four rows
         lv_obj_set_style_pad_row(band, 10, LV_PART_MAIN);
         lv_obj_set_style_text_font(time_label, &lv_font_montserrat_32, LV_PART_MAIN);
-        lv_obj_set_style_text_font(elevation_label, &font_dope_digits_84, LV_PART_MAIN);
-        lv_obj_set_style_text_font(wind_label, &lv_font_montserrat_48, LV_PART_MAIN);
-        lv_obj_set_style_pad_row(value_row, 6, LV_PART_MAIN);
-        lv_obj_set_flex_in_new_track(wind_group, true);
     }
     else {
         // Bar, name and time, then elevation and wind side by side: three rows
         lv_obj_set_style_pad_row(band, 6, LV_PART_MAIN);
         lv_obj_set_style_text_font(time_label, &lv_font_montserrat_28, LV_PART_MAIN);
-        lv_obj_set_style_text_font(elevation_label, &font_dope_digits_64, LV_PART_MAIN);
-        lv_obj_set_style_text_font(wind_label, &lv_font_montserrat_40, LV_PART_MAIN);
-        lv_obj_set_flex_in_new_track(wind_group, false);
     }
+    level_band_holds_set_rotation(&holds, portrait);
 }
