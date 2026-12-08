@@ -1,4 +1,5 @@
 """The user manual's boards: the screens drawn as a design guide, from firmware v1.4.1 in its default settings."""
+import screens
 from layout import col, head, note, row, snap, table, title
 
 
@@ -261,51 +262,110 @@ B6 = dict(file="06_timer", title="The stage timer", inner=title(
         ], width=628, widths=[160, None, 70])))
 )
 
+def page_strip(rows):
+    """A page unrolled: every row, a dashed line where a screen ends (three rows to a portrait screen)."""
+    out = ""
+    for i, r in enumerate(rows):
+        if i and i % 3 == 0:
+            out += '<div style="border-top:2px dashed #5a5a5e;margin:-8px 6px"></div>'
+        out += screens.setting_row(r, 256, 96)
+    return (f'<div style="zoom:.86;background:#000;border-radius:30px;padding:12px 8px;box-shadow:0 0 0 3px #303033">'
+            f'<div style="display:flex;flex-direction:column;gap:20px">{out}</div></div>')
+
+
+def sub_page(name, rows):
+    return (f'<div style="margin-top:10px;padding:10px 12px;border-radius:14px;background:#1c1c1f;font-size:13px;'
+            f'line-height:19px;color:#a8a8ad"><span style="color:#ff9800">{name}</span><br>{rows}</div>')
+
+
+def branch(root, *subs):
+    """One root row and its page under it."""
+    r = next(x for x in screens.ROOT if x["label"] == root)
+    top = (f'<div style="zoom:.86;margin-bottom:14px">{screens.setting_row(r, 272, 96)}</div>'
+           f'<div style="text-align:center;color:#5a5a5e;font-size:18px;line-height:12px;margin:-4px 0 10px">▼</div>')
+    return col(236, top, page_strip(screens.TREE[root]), *subs)
+
+
 B7 = dict(file="07_settings", title="Settings", inner=title(
     "Settings",
-    "One list of pages, right of the level. Every change is kept the moment it is made: there is no Save. "
-    "A row that cannot be undone (a reset, forgetting the network) is red, sits at the bottom, and asks first.") +
-    row(snap("r2_page_Settings_00", "The top of the list"), snap("r2_page_Settings_03"),
-        snap("r2_page_Settings_06"), snap("r2_page_Settings_09", "The end")) +
-    row(snap("r3_page_Settings_00", "Landscape: two rows a screen"),
-        snap("r2_choice_rotation", "A choice: the current one ticked"), snap("r3_choice_rotation")) +
-    row(col(280, head("A RESET ASKS FIRST"), snap("r2_confirm_reset")),
-        col(456, head("&nbsp;"), snap("r3_confirm_reset", "Landscape: Cancel on the left")),
-        col(456, head("&nbsp;"), note("Every reset asks on a screen of its own: the question, the action in red, "
-                                      "and Cancel. The dope card's clears ask the same way (board 5).", 0),
-                             note("<b>Sizes, the same on every screen:</b> an action (Pull, Done, Install, Start, "
-                                  "Cancel, and the red button that confirms) is 122 px high, full width in "
-                                  "portrait. A row that starts something that cannot be undone (Reset, Clear "
-                                  "all, Forget network) is smaller: a 96 px row like the others, in red, last "
-                                  "in its list. Three looks in all: orange for the main action, grey for the "
-                                  "rest, red for what cannot be undone."))) +
-    row(col(600, head("THE LIST"),
-            table(["Page", "Its line says"], [
-                ["Update available", "Only when a newer firmware was found (board 8)"],
-                ["Timer", "5 s step, first shot on"],
-                ["Dope", "12 targets, A, B, C"],
-                ["Kestrel", "Off, or this unit's HUD name, or the Kestrel picked"],
-                ["Level", "The background and the threshold"],
-                ["Compass", "Not calibrated, or Calibrated, 52 uT (boards 10 to 14)"],
-                ["Display", "Rotation 180°, brightness 100%"],
-                ["Wi-Fi", "Its state: connected, not provisioned…"],
-                ["Power", "Idle 5 min, sleep 5 h"],
-                ["Advanced", "Log, sensor, charging"],
-                ["About", "The firmware's version"],
-            ], width=600, widths=[160, None])),
-        col(628, head("HOW A ROW BEHAVES"),
+    "Proposed, not on the unit yet. Five rows, each named by what you came to do, so one name, and only one, "
+    "leads to each setting. Every change is kept the moment it is made: there is no Save.") +
+    row(snap("r2_root_00", "The top of Settings"), snap("r2_root_03", "The end: two screens in all"),
+        snap("r2_root_update", "A newer firmware found: its row on top"),
+        col(316, head("FIVE ROOTS"),
+            note("<b>Screen:</b> what the screen shows and how. <b>Stage:</b> what runs a stage, the timer, the "
+                 "card and the shots. <b>Kestrel:</b> the link. <b>Calibrate:</b> fitting the unit to the rifle. "
+                 "<b>Unit:</b> the device itself.", 0),
+            note("Each row's second line says what is set now, so the right row can be told before it is "
+                 "opened."),
+            note("Settings that change together sit together: the three things a shot does are one page, and "
+                 "everything about the screen is another."))) +
+    row(col(1264, head("THE TREE: EVERY PAGE, UNROLLED"),
+            note("A dashed line is where a screen ends: three rows to a screen in portrait.", 0)), top=40) +
+    row(branch("Screen",
+               sub_page("Colours", "Left tilt, right tilt, levelled, foreground"),
+               sub_page("With the background that uses them", "Roll and pitch display gain, under Background")),
+        branch("Stage",
+               sub_page("One sensitivity for both", "A shot toggle turns on the sensor it needs")),
+        branch("Kestrel",
+               sub_page("How to pair", "The steps on the Kestrel (board 4)"),
+               sub_page("Phone mode, in place of How to pair", "Find Kestrels nearby, then the Kestrel picked")),
+        branch("Calibrate",
+               sub_page("Calibrate compass", "The routine (boards 10 to 14)")),
+        branch("Unit",
+               sub_page("Wi-Fi", "Wi-Fi, Set-up QR code, status, Forget network"),
+               sub_page("Power", "Battery and supply, Idle timeout, Sleep timeout, Reset"),
+               sub_page("Version and update", "Check for update, version, build, slots"),
+               sub_page("Advanced", "Log level, USB and Wi-Fi remote control, the sensor's three reports, Sensor "
+                                    "calibration (factory), USB current limit, charge current and voltage, Reset")),
+        gap=21) +
+    row(col(1264, head("CHECK FOR UPDATE (UNIT › VERSION AND UPDATE)")), top=40) +
+    row(snap("r2_check_none", "After the start's check"), snap("r2_check_running", "Tapped: at once, counting"),
+        snap("r2_check_failed", "No source answered"), snap("r2_ota_offer_normal", "Found: the offer opens"),
+        top=12) +
+    row(col(628, table(["When", "The row says", "Then"], [
+            ["A tap", "Checking… 1 s, 2 s…", "The unit asks the local host, then GitHub"],
+            ["A newer firmware", "v1.5.0 found", "The offer opens; Update available tops Settings"],
+            ["Nothing newer", "Up to date", ""],
+            ["No source answers", "No answer: try again", "Nothing changes; tap to try again"],
+            ["Wi-Fi is off", "Wi-Fi is off", "Nothing is asked: turn it on in Unit › Wi-Fi"],
+            ["No network set up", "Wi-Fi not set up", "Unit › Wi-Fi › Set-up QR code"],
+            ["Wi-Fi joining", "Waiting for Wi-Fi…", "Checks once it has joined"],
+            ["A tap while checking", "Checking…", "The same check, not a second one"],
+        ], width=628, widths=[150, 190, None])),
+        col(600, head("FOR THE BUILD"),
+            note("<b>Feedback at once:</b> the row says Checking in the tap itself, before anything is asked of "
+                 "the network. The check runs on the update's own task, which the tap only asks; the screen never "
+                 "waits for the network.", 0),
+            note("<b>No answer is its own outcome.</b> Today a check that reaches no source ends as nothing to "
+                 "offer, which would read as Up to date."),
+            note("<b>The wait:</b> 20 s for each source today, the local host and then GitHub; the counting "
+                 "seconds show the check is alive. Measured on a unit before it is settled."),
+            note("<b>Tested without a finger:</b> the remote control gets a command that starts a check, and "
+                 "<code>ota</code> reports its outcome.")),
+        top=20) +
+    row(col(700, head("WHERE EACH SETTING WENT"), table(["Was", "Now"], [
+            ["Level: background, foreground, threshold, colours, gains", "Screen"],
+            ["Display: rotation, brightness", "Screen"],
+            ["Timer: editor step, start on first shot", "Stage: Timer step, Start timer on a shot"],
+            ["Dope: target names, card size, next target on recoil", "Stage; Next target on a shot"],
+            ["Advanced: recoil trigger level (shown only with Linear accel on)", "Stage: Shot sensitivity, always "
+                                                                                 "shown"],
+            ["Compass", "Calibrate: Calibrate compass"],
+            ["The level zero (only by holding the angle box)", "Calibrate: shown, with how to set it"],
+            ["Wi-Fi, Power, Advanced", "Unit"],
+            ["About", "Unit: Version and update, with Check for update"],
+        ], width=700, widths=[400, None])),
+        col(528, head("HOW A ROW BEHAVES"),
             table(["Row", "A tap"], [
                 ["A page", "Opens it; the back target (top left) returns"],
                 ["A switch", "Turns it on or off, at once"],
-                ["A choice", "Opens the full list, the current one ticked in orange; a tap picks and returns"],
+                ["A choice", "Opens the full list, the current one ticked; a tap picks and returns"],
                 ["A number", "Opens the editor: minus, plus (hold to repeat), Done"],
                 ["An action", "Does it, or asks first on a full screen"],
                 ["Reset (red)", "Asks first; Reset or Cancel"],
                 ["Grey text", "Nothing: information"],
-            ], width=628, widths=[130, None]),
-            note("Status at the top of every page: Wi-Fi and the battery. A row that does nothing in the unit's "
-                 "present state is not shown (Forget network before there is one, the gains with another "
-                 "background).")))
+            ], width=528, widths=[110, None])), top=40)
 )
 
 B8 = dict(file="08_settings_pages", title="The other settings pages", inner=title(
