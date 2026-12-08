@@ -32,6 +32,7 @@ import boards     # noqa: E402
 import build      # noqa: E402
 import guide00    # noqa: E402
 import layout     # noqa: E402
+import screens    # noqa: E402
 
 OUT = HERE.parent / "build"
 ART = HERE / "art"
@@ -45,7 +46,8 @@ ON_UNIT = ["#000000", "#000", "#ffffff", "#fff", "#ff9800", "#212121", "#bdbdbd"
 BUTTONS = ["#f57c00", "#0288d1", "#c62828", "#424242"]     # action, confirm, danger, neutral
 MEANINGS = ["action", "confirm", "danger", "neutral"]
 LEFT, RIGHT, LEVEL = "#03a9f4", "#ffc107", "#8bc34a"      # the level's default colours, as screens.py draws them
-LEVEL_RECT = '<rect width="280" height="456" fill="#8bc34a"></rect>'   # a levelled portrait screen's whole fill
+LEVEL_RECTS = {(w, h): f'<rect width="{w}" height="{h}" fill="#8bc34a"></rect>'   # a levelled screen's whole fill
+               for w, h in ((280, 456), (456, 280))}
 PRESSED = "#212121"
 
 # ---- the themes ------------------------------------------------------------------------------------------------------
@@ -190,7 +192,7 @@ THEMES = {
                          "<b>terracotta</b>. No me, no shot~"},
         # The level: honey with her picture when level, Claude Code's periwinkle leaning left, Claude's terracotta
         # leaning right, her darkest brown below the edge
-        level=dict(field="#f0c27a", left="#b1b9f9", right="#d77757", band="#2b1d18", art="claude_flat.png", crop=(20, 0, 380),
+        level=dict(field="#f0c27a", left="#b1b9f9", right="#d77757", band="#2b1d18", art="claude_flat.png", crop=(20, 0, 380), land=(-230, 10, 190),
                    names=dict(left="Periwinkle", right="Terracotta", field="Honey", band="Dark brown")),
         # Her key visual and Claude Code's palette: gold (her chain) acts, Claude's terracotta confirms,
         # Claude Code's error rose cannot be undone, her corset ink is neutral
@@ -229,7 +231,7 @@ THEMES = {
                                "settings, and swipe back again ♡",
              "02_level": "Level? Then I pop up to wave! Tip left and the sea turns <b>DeepSeek blue</b>, tip right "
                          "and it goes <b>coral</b> ♡"},
-        level=dict(field="#c8ecff", left="#4d6bfe", right="#ff8f8f", band="#0f2a5c", art="deepseek_flat.png", crop=(40, 0, 400),
+        level=dict(field="#c8ecff", left="#4d6bfe", right="#ff8f8f", band="#0f2a5c", art="deepseek_flat.png", crop=(40, 0, 400), land=(-289, 0, 220),
                    names=dict(left="DeepSeek blue", right="Coral", field="Pale aqua", band="Navy")),
         buttons=[("#7d96ff", "#4361f0"), ("#6fe8b4", "#1aa872"), ("#ff8f8f", "#e2506a"), ("#33407a", "#1e2752")],
         neutral_edge="inset 0 0 0 2px rgba(255,255,255,.4)",
@@ -307,23 +309,33 @@ def level_screens(html, t):
     html = re.sub(r'(<svg[^>]*>)(?=(?:(?!</svg>).)*crispEdges)',
                   lambda m: m.group(1) + f'<rect width="100%" height="100%" fill="{rgb(lv["band"])}"></rect>', html,
                   flags=re.S)
-    if LEVEL_RECT not in html:
-        return html
-    art = on_field(lv["art"], lv["field"], lv["crop"]).crop((0, 0, 280, 228))
-    buf = io.BytesIO()
-    art.save(buf, "PNG")
-    pic = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
-    return html.replace(LEVEL_RECT, f'<rect width="280" height="456" fill="{rgb(lv["field"])}"></rect>'
-                                    f'<image href="{pic}" x="0" y="0" width="280" height="228"></image>'
-                                    f'<rect y="228" width="280" height="228" fill="{rgb(lv["band"])}"></rect>')
+    for (w, h), rect in LEVEL_RECTS.items():
+        if rect not in html:
+            continue
+        mid = h // 2                        # the band starts where the Level background's edge sits when level
+        if w < h:                           # portrait: the square around her head and hand, its top part
+            x, y, side = lv["crop"]
+            region = (x, y, side, side * mid / w)
+        else:                               # landscape: her head, beside the angle box (its x below 0 pads paper)
+            x, y, rh = lv["land"]
+            region = (x, y, rh * w / mid, rh)
+        buf = io.BytesIO()
+        on_field(lv["art"], lv["field"], region, (w, mid)).save(buf, "PNG")
+        pic = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+        html = html.replace(rect, f'<rect width="{w}" height="{h}" fill="{rgb(lv["field"])}"></rect>'
+                                  f'<image href="{pic}" x="0" y="0" width="{w}" height="{mid}"></image>'
+                                  f'<rect y="{mid}" width="{w}" height="{h - mid}" fill="{rgb(lv["band"])}"></rect>')
+    return html
 
 
-def on_field(path, field, crop):
-    """Her flat picture (our key visual, redrawn flat by Qwen's edit route) at the screen's width, its white paper
-    replaced by the field (her skin is cream: it stays)."""
-    img = Image.open(ART / path).convert("RGB")
-    x, y, side = crop                                                      # the square around her head and hand
-    img = img.crop((x, y, x + side, y + side)).resize((280, 280), Image.LANCZOS)
+def on_field(path, field, region, size):
+    """Her flat picture (our key visual, redrawn flat by Qwen's edit route): `region` of it (x, y, w, h; past its
+    edges is paper) at `size`, its white paper replaced by the field (her skin is cream: it stays)."""
+    art = Image.open(ART / path).convert("RGB")
+    x, y, w, h = region
+    img = Image.new("RGB", (round(w), round(h)), (255, 255, 255))
+    img.paste(art, (-x, -y))
+    img = img.resize(size, Image.LANCZOS)
     paper = None
     for ch in img.split():
         cut = ch.point(lambda v: 255 if v > 236 else 0)
@@ -466,8 +478,23 @@ def canvas_html(t, title, root, height):
             "class Component extends DCLogic {\n  renderVals() {\n    return {};\n  }\n}\n</script>\n</body>\n</html>\n")
 
 
+def with_landscape_level(inner):
+    """Board 02 shows landscape only leaning; here she shows in landscape too: a row of the Level background, level
+    and leaning, before the row on the first reading."""
+    def shot(bg, angle, caption):
+        return f'<div>{screens.level("L", bg, "match", angle)}<div class="cap2">{caption}</div></div>'
+    land = layout.row(
+        layout.col(456, layout.head("LANDSCAPE, LEVEL"), shot("level_level", "0", "Level")),
+        layout.col(456, layout.head("&nbsp;"), shot("level_right", "3", "Level, leaning right")),
+        layout.col(280, layout.note("<b>Landscape:</b> level, her face sits beside the angle box; leaning, the "
+                                    "leaning side's colour fills the screen above an edge sloping with the cant.", 0)))
+    anchor = layout.row(layout.col(280, layout.head("BEFORE THE FIRST READING")))[:-len("</div></div>")]
+    assert anchor in inner, "board 02 no longer has its first-reading row"
+    return inner.replace(anchor, land + anchor)
+
+
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("girl", choices=sorted(THEMES))
     ap.add_argument("--canvas", type=pathlib.Path, help="also write the canvas's .dc.html files here")
     args = ap.parse_args()
@@ -477,7 +504,7 @@ def main():
     level = next(b for b in boards.BOARDS if b["file"] == "02_level")
     for file, title, inner in [("00_buttons", guide00.TITLE, guide00.INNER),
                                ("01_at_a_glance", boards.B1["title"], boards.B1["inner"]),
-                               ("02_level", level["title"], level["inner"])]:
+                               ("02_level", level["title"], with_landscape_level(level["inner"]))]:
         inner = reskin(rename_colours(inner, t), t)
         html = OUT / f"{args.girl}_{file}.html"
         png = OUT / f"{args.girl}_{file}.png"
