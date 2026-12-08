@@ -1,4 +1,4 @@
-"""Just for fun, not a design: boards 00 to 05 re-skinned for an AI's anime girl, one theme per girl.
+"""Just for fun, not a design: boards 00 to 06 re-skinned for an AI's anime girl, one theme per girl.
 
 - claude: Claude娘, "ors scholar": very long orange hair, an orange flower and a black bow, a white scholar dress with
   a black corset, a white capelet and a gold chain. Her colours: orange, ivory, corset black, gold.
@@ -39,7 +39,8 @@ ART = HERE / "art"
 # The canvas's file for each board: <girl><name>.dc.html, on its own page beside the real boards
 CANVAS_NAMES = {"00_buttons": "Buttons", "01_at_a_glance": "Glance", "02_level": "Level",
                 "03_level_foregrounds": "Foregrounds", "04_kestrel_stream": "Stream",
-                "05_dope_card": "Dope"}
+                "05_dope_card": "Dope",
+                "06_timer": "Timer"}
 HEX = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])")
 
 # The boards' own colours, by what they are; each theme maps them
@@ -48,6 +49,7 @@ ON_UNIT = ["#000000", "#000", "#ffffff", "#fff", "#ff9800", "#212121", "#bdbdbd"
 BUTTONS = ["#f57c00", "#0288d1", "#c62828", "#424242"]     # action, confirm, danger, neutral
 MEANINGS = ["action", "confirm", "danger", "neutral"]
 LEFT, RIGHT, LEVEL = "#03a9f4", "#ffc107", "#8bc34a"      # the level's default colours, as screens.py draws them
+TIMER_RED = screens.TIMER_COLOURS["last"]                   # the timer's last 10 s: her red
 LEVEL_RECTS = {(w, h): f'<rect width="{w}" height="{h}" fill="#8bc34a"></rect>'   # a levelled screen's whole fill
                for w, h in ((280, 456), (456, 280))}
 PRESSED = "#212121"
@@ -186,7 +188,8 @@ THEMES = {
         title="Claude-chan edition", canvas="Claude", icon="❀",
         art={"00_buttons": "claude_explain_2.png", "01_at_a_glance": "claude_wink_0.png",
              "02_level": "claude_explain_2.png", "03_level_foregrounds": "claude_wink_0.png",
-             "04_kestrel_stream": "claude_explain_2.png", "05_dope_card": "claude_wink_0.png"},
+             "04_kestrel_stream": "claude_explain_2.png", "05_dope_card": "claude_wink_0.png",
+             "06_timer": "claude_explain_2.png"},
         say={"00_buttons": "One colour, one meaning! <b>Gold</b> does the thing, <b>orange</b> keeps your value, and "
                            "<b>rose</b> cannot be undone, so I always ask first.",
              "01_at_a_glance": "The level is home! Swipe to the timer, the dope card or settings, and swipe back the "
@@ -198,7 +201,9 @@ THEMES = {
              "04_kestrel_stream": "I read the Kestrel about once a second ♪ When my numbers <b>fade</b>, it has "
                                   "stopped answering, so don't shoot on them!",
              "05_dope_card": "Pull the whole stage from the Kestrel, or tap a cell and nudge it by 0.1 ♪ <b>Rose</b> "
-                             "means I'll ask before anything is cleared!"},
+                             "means I'll ask before anything is cleared!",
+             "06_timer": "Tap a preset and I'm armed; tap the bar and the clock runs! I count you down with "
+                         "beeps, and turn <b>rose</b> for the last 10 s ♪"},
         # The level: honey with her picture when level, Claude Code's periwinkle leaning left, Claude's terracotta
         # leaning right, her darkest brown below the edge
         level=dict(field="#f0c27a", left="#b1b9f9", right="#d77757", band="#2b1d18", art="claude_flat.png", crop=(20, 0, 380), land=(-230, 10, 190),
@@ -234,7 +239,8 @@ THEMES = {
         title="DeepSeek whale girl edition", canvas="DeepSeek", icon="✦",
         art={"00_buttons": "deepseek_explain_2.png", "01_at_a_glance": "deepseek_wink_2.png",
              "02_level": "deepseek_wink_2.png", "03_level_foregrounds": "deepseek_explain_2.png",
-             "04_kestrel_stream": "deepseek_wink_2.png", "05_dope_card": "deepseek_explain_2.png"},
+             "04_kestrel_stream": "deepseek_wink_2.png", "05_dope_card": "deepseek_explain_2.png",
+             "06_timer": "deepseek_wink_2.png"},
         say={"00_buttons": "One colour, one meaning! <b>Blue</b> does the thing, <b>mint</b> keeps your value, and "
                            "<b>coral</b> cannot be undone, so I'll ask before I tidy it away~",
              "01_at_a_glance": "Welcome home! The level is home too: swipe out to the timer, the dope card or "
@@ -246,7 +252,9 @@ THEMES = {
              "04_kestrel_stream": "Pair me once in the Kestrel's <b>HUD Connect</b>, then just pick Stream and "
                                   "I'll swim right back to you ♡",
              "05_dope_card": "Hold a row to clear one target, or swim to the end for <b>Clear all</b>. Don't "
-                             "worry, I always ask first ♡"},
+                             "worry, I always ask first ♡",
+             "06_timer": "Hold the bar and I'm armed again with my full time. When my bar goes <b>coral</b>, "
+                         "swim fast! ♡"},
         level=dict(field="#c8ecff", left="#4d6bfe", right="#ff8f8f", band="#0f2a5c", art="deepseek_flat.png", crop=(156, 11, 400), land=(-108, 21, 200),
                    names=dict(left="DeepSeek blue", right="Coral", field="Pale aqua", band="Navy")),
         buttons=[("#7d96ff", "#4361f0"), ("#6fe8b4", "#1aa872"), ("#ff8f8f", "#e2506a"), ("#33407a", "#1e2752")],
@@ -306,7 +314,7 @@ def reskin(html, t):
     html = level_screens(html, t)
     lv = t["level"]
     colours = dict(zip(ON_UNIT, t["unit"]), **t["page"])
-    colours.update({LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"]})
+    colours.update({LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"], TIMER_RED: colours["#ff5252"]})
     html = HEX.sub(lambda m: colours.get(m.group(0).lower(), m.group(0)), html)
     html = html.replace("Montserrat,sans-serif", "'M PLUS Rounded 1c',sans-serif")
     return html.replace("Inter,sans-serif", "'Zen Maru Gothic',sans-serif")
@@ -364,14 +372,17 @@ def rename_colours(inner, t):
     """The words that name a colour, outside the tags. The level's colour names go through placeholders first, so the
     theme's own colour words (Blue to Mint...) don't catch them."""
     n = t["level"]["names"]
+    # The timer's paused bar stays grey on every theme: its word stays too
+    inner = inner.replace('>Paused</td><td>Grey</td>', '>Paused</td><td>QQPAUSED</td>')
     # Old numbers dim, not to her neutral's colour: said as fading before "grey" becomes that colour's name
-    names = [("numbers go grey", "numbers fade"), ("numbers turn grey", "numbers fade"), ("Light blue", "QQLEFT"), ("light blue", "QQleft"), ("Light green", "QQFIELD"),
+    names = [("Paused: grey", "Paused: QQpaused"), ("numbers go grey", "numbers fade"), ("numbers turn grey", "numbers fade"), ("Light blue", "QQLEFT"), ("light blue", "QQleft"), ("Light green", "QQFIELD"),
              ("light green", "QQfield"), ("Amber", "QQRIGHT"), ("amber", "QQright"), ("is green", "is QQfield"),
              ("screen green", "screen QQfield"), ("Black", "QQBAND"),
              ("fill the screen with the levelled colour", "show her picture on the levelled colour")]
     def mid_sentence(name):         # "Honey" to "honey", but a name stays a name
         return name if name.startswith("DeepSeek") else name[0].lower() + name[1:]
-    back = [(f"QQ{k.upper()}", v) for k, v in n.items()] + [(f"QQ{k}", mid_sentence(v)) for k, v in n.items()]
+    back = ([(f"QQ{k.upper()}", v) for k, v in n.items()] + [(f"QQ{k}", mid_sentence(v)) for k, v in n.items()]
+            + [("QQPAUSED", "Grey"), ("QQpaused", "grey")])
     parts = re.split(r"(<[^>]+>)", inner)
     for i, p in enumerate(parts):
         if not p.startswith("<"):
@@ -511,13 +522,15 @@ def with_landscape_level(inner):
 
 
 # Boards 03 and 04 draw their screens leaning 2 degrees right; here these are level, so she shows under them. Board
-# 03's Dope stays leaning, in her lean colour: its rows over her picture could not be read
+# 03's Dope stays leaning, in her lean colour: its rows over her picture could not be read. Board 06 shows her on
+# the armed timer only; its running states stay leaning
 LEVELLED = {
     "03_level_foregrounds": {"r2_layer_fg0": ("P", "match", {}), "r2_layer_fg1": ("P", None, {}),
                              "r2_stream_live": ("P", "stream", {}), "r3_layer_fg0": ("L", "match", {})},
     "04_kestrel_stream": {"r2_stream_live": ("P", "stream", {}), "r3_stream_live": ("L", "stream", {}),
                           "r2_stream_stale": ("P", "stream", {"state": "stale"}),
                           "r2_stream_lost": ("P", "stream", {"state": "waiting"})},
+    "06_timer": {"r2_timer_armed": ("P", "match", {"timer": True}), "r3_timer_armed": ("L", "match", {"timer": True})},
 }
 
 
@@ -543,7 +556,8 @@ def main():
                                ("02_level", level["title"], with_landscape_level(level["inner"])),
                                ("03_level_foregrounds", boards.B3["title"], boards.B3["inner"]),
                                ("04_kestrel_stream", boards.B4["title"], boards.B4["inner"]),
-                               ("05_dope_card", boards.B5["title"], boards.B5["inner"])]:
+                               ("05_dope_card", boards.B5["title"], boards.B5["inner"]),
+                               ("06_timer", boards.B6["title"], boards.B6["inner"])]:
         inner = reskin(rename_colours(with_level_screens(file, inner), t), t)
         html = OUT / f"{args.girl}_{file}.html"
         png = OUT / f"{args.girl}_{file}.png"
