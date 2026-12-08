@@ -1,4 +1,4 @@
-"""Just for fun, not a design: boards 00 and 01 re-skinned for an AI's anime girl, one theme per girl.
+"""Just for fun, not a design: boards 00 to 02 re-skinned for an AI's anime girl, one theme per girl.
 
 - claude: Claude娘, "ors scholar": very long orange hair, an orange flower and a black bow, a white scholar dress with
   a black corset, a white capelet and a gold chain. Her colours: orange, ivory, corset black, gold.
@@ -8,6 +8,8 @@
 The real boards are drawn by ../tools; this script takes their HTML and re-skins it: every colour mapped to the girl's,
 the buttons glossed, rounded fonts, a themed page, and the girl herself (stickers cut from art/, made by make_girls.py
 on the local image service). Nothing in ../tools changes. The four button meanings keep four distinct colours.
+On the level (board 02) the levelled screen shows her flat redraw (art/<girl>_flat.png, her key visual redrawn flat
+by the image service's edit model) on her field colour, and each lean turns the screen one of her colours.
 
     venv/Scripts/python docs/user_manual/explore/girl_boards.py claude|deepseek [--canvas DIR]
 
@@ -22,7 +24,7 @@ import re
 import sys
 import urllib.parse
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = pathlib.Path(__file__).parent
 sys.path.insert(0, str(HERE.parent / "tools"))
@@ -34,7 +36,7 @@ import layout     # noqa: E402
 OUT = HERE.parent / "build"
 ART = HERE / "art"
 # The canvas's file for each board: <girl><name>.dc.html, on its own page beside the real boards
-CANVAS_NAMES = {"00_buttons": "Buttons", "01_at_a_glance": "Glance"}
+CANVAS_NAMES = {"00_buttons": "Buttons", "01_at_a_glance": "Glance", "02_level": "Level"}
 HEX = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])")
 
 # The boards' own colours, by what they are; each theme maps them
@@ -42,6 +44,8 @@ ON_UNIT = ["#000000", "#000", "#ffffff", "#fff", "#ff9800", "#212121", "#bdbdbd"
            "#ffc107", "#ffcc80", "#ffb74d", "#ffe0b2", "#2c2c30", "#4a4a4e", "#6d6d72"]
 BUTTONS = ["#f57c00", "#0288d1", "#c62828", "#424242"]     # action, confirm, danger, neutral
 MEANINGS = ["action", "confirm", "danger", "neutral"]
+LEFT, RIGHT, LEVEL = "#03a9f4", "#ffc107", "#8bc34a"      # the level's default colours, as screens.py draws them
+LEVEL_RECT = '<rect width="280" height="456" fill="#8bc34a"></rect>'   # a levelled portrait screen's whole fill
 PRESSED = "#212121"
 
 # ---- the themes ------------------------------------------------------------------------------------------------------
@@ -176,11 +180,18 @@ def layer(image, where=CORNER):
 THEMES = {
     "claude": dict(
         title="Claude-chan edition", canvas="Claude", icon="❀",
-        art={"00_buttons": "claude_explain_2.png", "01_at_a_glance": "claude_wink_0.png"},
+        art={"00_buttons": "claude_explain_2.png", "01_at_a_glance": "claude_wink_0.png",
+             "02_level": "claude_explain_2.png"},
         say={"00_buttons": "One colour, one meaning! <b>Gold</b> does the thing, <b>orange</b> keeps your value, and "
                            "<b>rose</b> cannot be undone, so I always ask first.",
              "01_at_a_glance": "The level is home! Swipe to the timer, the dope card or settings, and swipe back the "
-                               "other way ♪"},
+                               "other way ♪",
+             "02_level": "Hold it level and I'm there! Lean left and you get <b>periwinkle</b>, lean right and it's "
+                         "<b>terracotta</b>. No me, no shot~"},
+        # The level: honey with her picture when level, Claude Code's periwinkle leaning left, Claude's terracotta
+        # leaning right, her darkest brown below the edge
+        level=dict(field="#f0c27a", left="#b1b9f9", right="#d77757", band="#2b1d18", art="claude_flat.png", crop=(20, 0, 380),
+                   names=dict(left="Periwinkle", right="Terracotta", field="Honey", band="Dark brown")),
         # Her key visual and Claude Code's palette: gold (her chain) acts, Claude's terracotta confirms,
         # Claude Code's error rose cannot be undone, her corset ink is neutral
         buttons=[("#f8d77e", "#dcaa3e"), ("#eb9f7f", "#c4603f"), ("#ff8b9c", "#e04d66"), ("#463b40", "#2c2529")],
@@ -210,11 +221,16 @@ THEMES = {
     ),
     "deepseek": dict(
         title="DeepSeek whale girl edition", canvas="DeepSeek", icon="✦",
-        art={"00_buttons": "deepseek_explain_2.png", "01_at_a_glance": "deepseek_wink_2.png"},
+        art={"00_buttons": "deepseek_explain_2.png", "01_at_a_glance": "deepseek_wink_2.png",
+             "02_level": "deepseek_wink_2.png"},
         say={"00_buttons": "One colour, one meaning! <b>Blue</b> does the thing, <b>mint</b> keeps your value, and "
                            "<b>coral</b> cannot be undone, so I'll ask before I tidy it away~",
              "01_at_a_glance": "Welcome home! The level is home too: swipe out to the timer, the dope card or "
-                               "settings, and swipe back again ♡"},
+                               "settings, and swipe back again ♡",
+             "02_level": "Level? Then I pop up to wave! Tip left and the sea turns <b>DeepSeek blue</b>, tip right "
+                         "and it goes <b>coral</b> ♡"},
+        level=dict(field="#c8ecff", left="#4d6bfe", right="#ff8f8f", band="#0f2a5c", art="deepseek_flat.png", crop=(40, 0, 400),
+                   names=dict(left="DeepSeek blue", right="Coral", field="Pale aqua", band="Navy")),
         buttons=[("#7d96ff", "#4361f0"), ("#6fe8b4", "#1aa872"), ("#ff8f8f", "#e2506a"), ("#33407a", "#1e2752")],
         neutral_edge="inset 0 0 0 2px rgba(255,255,255,.4)",
         unit=["#060a18", "#060a18", "#f5f9ff", "#f5f9ff", "#8fd3ff", "#0c1230", "#b8c6e8", "#7a86a8", "#ff7f92",
@@ -269,18 +285,68 @@ def reskin(html, t):
         return (f"background:{trim + ',' if trim else ''}linear-gradient(180deg,{top} 0%,{bottom} 100%);"
                 f"box-shadow:inset 0 3px 0 rgba(255,255,255,.25),inset 0 -5px 0 rgba(0,0,20,.22){edge}{ink}")
     html = re.sub(r"background:\s*(#[0-9a-fA-F]{6})(?![0-9a-fA-F])", gloss, html)
+    html = level_screens(html, t)
+    lv = t["level"]
     colours = dict(zip(ON_UNIT, t["unit"]), **t["page"])
+    colours.update({LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"]})
     html = HEX.sub(lambda m: colours.get(m.group(0).lower(), m.group(0)), html)
     html = html.replace("Montserrat,sans-serif", "'M PLUS Rounded 1c',sans-serif")
     return html.replace("Inter,sans-serif", "'Zen Maru Gothic',sans-serif")
 
 
+def rgb(h):
+    """A colour written so the colour map can't catch it again."""
+    return "rgb({},{},{})".format(*(int(h[i:i + 2], 16) for i in (1, 3, 5)))
+
+
+def level_screens(html, t):
+    """The level in her colours: her picture on the field when level, her darkest tone below a leaning edge."""
+    lv = t["level"]
+    html = html.replace('fill="#000"></polygon>', f'fill="{rgb(lv["band"])}"></polygon>')
+    # Block's dark blocks are the foreground colour too: lay her band under each Block background
+    html = re.sub(r'(<svg[^>]*>)(?=(?:(?!</svg>).)*crispEdges)',
+                  lambda m: m.group(1) + f'<rect width="100%" height="100%" fill="{rgb(lv["band"])}"></rect>', html,
+                  flags=re.S)
+    if LEVEL_RECT not in html:
+        return html
+    art = on_field(lv["art"], lv["field"], lv["crop"]).crop((0, 0, 280, 228))
+    buf = io.BytesIO()
+    art.save(buf, "PNG")
+    pic = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+    return html.replace(LEVEL_RECT, f'<rect width="280" height="456" fill="{rgb(lv["field"])}"></rect>'
+                                    f'<image href="{pic}" x="0" y="0" width="280" height="228"></image>'
+                                    f'<rect y="228" width="280" height="228" fill="{rgb(lv["band"])}"></rect>')
+
+
+def on_field(path, field, crop):
+    """Her flat picture (our key visual, redrawn flat by Qwen's edit route) at the screen's width, its white paper
+    replaced by the field (her skin is cream: it stays)."""
+    img = Image.open(ART / path).convert("RGB")
+    x, y, side = crop                                                      # the square around her head and hand
+    img = img.crop((x, y, x + side, y + side)).resize((280, 280), Image.LANCZOS)
+    paper = None
+    for ch in img.split():
+        cut = ch.point(lambda v: 255 if v > 236 else 0)
+        paper = cut if paper is None else ImageChops.multiply(paper, cut)
+    paper = paper.filter(ImageFilter.GaussianBlur(0.6))
+    return Image.composite(Image.new("RGB", img.size, field), img, paper)
+
+
 def rename_colours(inner, t):
-    """The words that name a colour, outside the tags."""
+    """The words that name a colour, outside the tags. The level's colour names go through placeholders first, so the
+    theme's own colour words (Blue to Mint...) don't catch them."""
+    n = t["level"]["names"]
+    names = [("Light blue", "QQLEFT"), ("light blue", "QQleft"), ("Light green", "QQFIELD"),
+             ("light green", "QQfield"), ("Amber", "QQRIGHT"), ("amber", "QQright"), ("is green", "is QQfield"),
+             ("screen green", "screen QQfield"), ("Black", "QQBAND"),
+             ("fill the screen with the levelled colour", "show her picture on the levelled colour")]
+    def mid_sentence(name):         # "Honey" to "honey", but a name stays a name
+        return name if name.startswith("DeepSeek") else name[0].lower() + name[1:]
+    back = [(f"QQ{k.upper()}", v) for k, v in n.items()] + [(f"QQ{k}", mid_sentence(v)) for k, v in n.items()]
     parts = re.split(r"(<[^>]+>)", inner)
     for i, p in enumerate(parts):
         if not p.startswith("<"):
-            for a, b in t["words"]:
+            for a, b in names + t["words"] + back:
                 p = re.sub(r"\b" + re.escape(a) + r"\b", b, p)
             parts[i] = p
     return "".join(parts)
@@ -408,8 +474,10 @@ def main():
     t = THEMES[args.girl]
     chrome = build.find_chrome()
     OUT.mkdir(exist_ok=True)
+    level = next(b for b in boards.BOARDS if b["file"] == "02_level")
     for file, title, inner in [("00_buttons", guide00.TITLE, guide00.INNER),
-                               ("01_at_a_glance", boards.B1["title"], boards.B1["inner"])]:
+                               ("01_at_a_glance", boards.B1["title"], boards.B1["inner"]),
+                               ("02_level", level["title"], level["inner"])]:
         inner = reskin(rename_colours(inner, t), t)
         html = OUT / f"{args.girl}_{file}.html"
         png = OUT / f"{args.girl}_{file}.png"
