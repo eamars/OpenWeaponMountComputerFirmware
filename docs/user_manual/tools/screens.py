@@ -239,8 +239,8 @@ def fg_match(kind, timer=None):
     if kind == "P":
         bar = ""
         if timer:
-            track, time = timer_bar(12, 222, 210, timer)
-            bar = track + text(206, 238, 64, time, 22, "#fff", "right")
+            track, time = timer_bar(12, 260, 210, timer)
+            bar = track + text(206, 276, 64, time, 22, "#fff", "right")
         return bar + band(kind, band_line())
     bar = ""
     if timer:
@@ -249,12 +249,14 @@ def fg_match(kind, timer=None):
     return bar + band(kind, band_line())
 
 
-def band(kind, header, values=("2.2", "U", "R0.6", "0.9"), colour="#fff"):
-    """The band under the level (level_band.c), shared by Match and Stream: a header line, then the elevation and
-    the wind, in two rows in portrait and one in landscape. The timer's bar sits above it, its place kept."""
+def band(kind, header, values=("2.2", "U", "R0.6", "0.9"), colour="#fff", top=278):
+    """The band under the level (level_band.c: from 252 px in portrait, its bar at 260 and its header at 278), shared
+    by Match and Stream: a header line, then the elevation and
+    the wind, in two rows in portrait and one in landscape. The timer's bar sits above it, its place kept; Stream,
+    with no timer, starts its two-line header in the bar's place (top=260), its numbers where Match's are."""
     elev, ud, wind, gust = values
     if kind == "P":
-        return box(12, 238, 260, 210, header + f'<div style="margin-top:8px">'
+        return box(12, top, 260, 210, header + f'<div style="margin-top:8px">'
                                                f'{holds(elev, ud, wind, gust, colour=colour)}</div>')
     line2 = (f'<div style="display:flex;align-items:baseline;gap:28px;margin-top:6px;line-height:1;color:{colour}">'
              f'<div><span style="font-size:60px">{elev}</span>'
@@ -312,29 +314,34 @@ STREAM_DIM = "#9e9e9e"                  # UI_COLOUR_DIM: an old hold's numbers
 STREAM_STATE = "#e0e0e0"                # UI_COLOUR_TEXT_SOFT: the state while not live
 
 
-def stream_header(kind, rng, gun):
-    """Live: the range where Match's target is, always whole; the gun's name after it in the second slot, cut with
-    an ellipsis where the line ends (the Kestrel sends at most 12 characters)."""
-    width = 248 if kind == "P" else 424
-    return (f'<div style="display:flex;align-items:baseline;white-space:nowrap;width:{width}px">'
-            f'<span style="color:{ORANGE};font-size:26px;flex:none">{rng}</span>'
-            f'<span style="color:{STREAM_STATE};font-size:18px;margin-left:10px;overflow:hidden;'
-            f'text-overflow:ellipsis;min-width:0">{gun}</span></div>')
+def stream_header(kind, first, second, first_colour=ORANGE):
+    """Live: the gun's name in orange (cut with an ellipsis where the line ends; the Kestrel sends at most 12
+    characters), then the range. Portrait: two lines, the range under the name. Landscape: one line."""
+    cut = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis"
+    if kind == "P":
+        return (f'<div style="width:248px;line-height:30px;font-size:26px;color:{first_colour};{cut}">{first}</div>'
+                f'<div style="line-height:20px;font-size:18px;color:{STREAM_STATE}">{second}</div>')
+    return (f'<div style="display:flex;align-items:baseline;white-space:nowrap;width:424px">'
+            f'<span style="color:{first_colour};font-size:26px;overflow:hidden;text-overflow:ellipsis;min-width:0">'
+            f'{first}</span><span style="color:{STREAM_STATE};font-size:18px;margin-left:10px;flex:none">{second}'
+            f'</span></div>')
+
+
+STREAM_TOP_P = 260      # portrait: the header starts in the timer bar's place, so the numbers sit where Match's do
 
 
 def fg_stream(kind, state="live", gun="6.5cm-140-24"):
-    """Stream in Match's band (ADR-026): the range where the target's is, the gun's name after it, the holds in
-    Match's rows. An old hold: its age and the state's short word in the header, the numbers grey. No hold: the
-    state alone in the header's place, on up to two lines."""
+    """Stream in Match's band (ADR-026): the gun's name, then the range, then the holds in Match's rows. An old hold:
+    the state in a word and its age in the header, the numbers grey. No hold: the state alone in the header's
+    place, on up to two lines."""
     if state == "waiting":
         words = "Waiting for the Kestrel<br>(HUD-8626470)" if kind == "P" else "Waiting for the Kestrel (HUD-8626470)"
-        x, y, w = (12, 238, 256) if kind == "P" else (16, 168, 424)
+        x, y, w = (12, STREAM_TOP_P, 256) if kind == "P" else (16, 168, 424)
         return text(x, y, w, words, 20, STREAM_STATE)
     if state == "stale":
-        header = (f'<span style="color:{STREAM_STATE};font-size:26px">12 s ago</span>'
-                  f'<span style="color:{STREAM_STATE};font-size:18px;margin-left:10px">not answering</span>')
-        return band(kind, header, STREAM_HOLDS, STREAM_DIM)
-    return band(kind, stream_header(kind, "603 m", gun), STREAM_HOLDS)
+        return band(kind, stream_header(kind, "Not answering", "12 s ago", STREAM_STATE), STREAM_HOLDS, STREAM_DIM,
+                    STREAM_TOP_P)
+    return band(kind, stream_header(kind, gun, "603 m"), STREAM_HOLDS, top=STREAM_TOP_P)
 
 
 def level(kind, bg, fg=None, angle="0", **kw):

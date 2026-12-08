@@ -28,8 +28,8 @@ The level reads the same whichever foreground is chosen: Stream's numbers where 
 ## What we do
 
 1. **Stream in Match's band, drawn first.** Board 04 (and Stream on board 03) redrawn in Match's layout for the owner before any code:
-   - live: the gun's name in orange where the target's name is, the range in grey where "440 m next B" is, then the elevation and the wind rows as Match's;
-   - the timer's bar left out but its place kept, so every number sits exactly where Match's does;
+   - live, portrait: the gun's name in orange on its own line, starting in the timer bar's place (Stream has no timer), the range in grey under it, then the elevation and the wind rows exactly where Match's are; a name too wide for its line ends in an ellipsis (owner, 2026-12-08: the name can be too long to share a line with the range);
+   - live, landscape: the name and the range on Match's header line (two lines do not fit landscape's band);
    - the stream's state in the header's place, in grey; with no hold shown it may take two lines (the rows below are empty), with an old hold shown it is the age and the shortest state that fits one line;
    - no touch, as now.
 2. **One band layout in the code.** The band's place, rows and fonts built in one place that both foregrounds use (Match adds the timer and the touch, Stream fills it from the Kestrel), so the two cannot drift apart again. Stream's own column removed.
