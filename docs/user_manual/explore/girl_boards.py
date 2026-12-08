@@ -369,11 +369,63 @@ def reskin(html, t):
     html = re.sub(r"background:\s*(#[0-9a-fA-F]{6})(?![0-9a-fA-F])", gloss, html)
     html = level_screens(html, t)
     lv = t["level"]
-    colours = dict(zip(ON_UNIT, t["unit"]), **t["page"])
-    colours.update({LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"], TIMER_RED: colours["#ff5252"]})
-    html = HEX.sub(lambda m: colours.get(m.group(0).lower(), m.group(0)), html)
+    unit = dict(zip(ON_UNIT, t["unit"]))
+    level = {LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"], TIMER_RED: unit["#ff5252"]}
+    html = map_colours(html, {**unit, **t["page"], **level}, {**unit, **level})
     html = html.replace("Montserrat,sans-serif", "'M PLUS Rounded 1c',sans-serif")
     return html.replace("Inter,sans-serif", "'Zen Maru Gothic',sans-serif")
+
+
+PAGE_TEXT = "#f0f0f0"          # the real boards' text colour, made for their dark page
+VOID = {"area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
+
+
+def luminance(colour):
+    """Relative luminance of #rgb, #rrggbb or rgb(r,g,b); None for anything else."""
+    if colour.startswith("rgb"):
+        r, g, b = (int(v) for v in re.findall(r"\d+", colour)[:3])
+    elif len(colour) == 4:
+        r, g, b = (int(c * 2, 16) for c in colour[1:])
+    else:
+        r, g, b = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
+    f = lambda v: v / 255 / 12.92 if v / 255 <= 0.03928 else ((v / 255 + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+
+def map_colours(html, on_page, on_dark):
+    """Each colour to hers by the surface it sits on. The real boards are drawn for a dark page; her page is light, so
+    a colour on the page takes her page colour (on_page), but one on a surface that stays dark (the unit's screens, a
+    dark box) keeps a colour made for dark (on_dark, or the board's own), so light text stays light there."""
+    out, stack = [], []          # stack: (tag, on a dark surface)
+    for part in re.split(r"(<[^>]+>)", html):
+        if not part.startswith("<") or part.startswith("<!"):
+            out.append(HEX.sub(lambda m: on_page.get(m.group(0).lower(), m.group(0)), part))
+            continue
+        name = re.match(r"</?\s*([a-zA-Z0-9-]+)", part)
+        name = name.group(1).lower() if name else ""
+        if part.startswith("</"):
+            if any(n == name for n, _ in stack):
+                while stack and stack.pop()[0] != name:
+                    pass
+            out.append(part)
+            continue
+        dark = stack[-1][1] if stack else False
+        table = on_dark if dark else on_page
+        mapped = HEX.sub(lambda m: table.get(m.group(0).lower(), m.group(0)), part)
+        surface = re.search(r"background(?:-color)?:\s*(?:url\([^)]*\)\s*[^,;]*,\s*)*"
+                            r"(?:linear-gradient\([^,]*,\s*)?(#[0-9a-fA-F]{3,6}|rgb\([^)]*\))", mapped)
+        if surface:
+            was_dark, dark = dark, luminance(surface.group(1)) < 0.2
+            if dark != (table is on_dark):     # its own surface decides its own colours
+                table = on_dark if dark else on_page
+                mapped = HEX.sub(lambda m: table.get(m.group(0).lower(), m.group(0)), part)
+            if dark and not was_dark and not re.search(r"[;\"]\s*color:", mapped):
+                # text that sets no colour inherits her page's dark ink: give it her light text instead
+                mapped = mapped.replace('style="', f'style="color:{on_dark.get("#ffffff", PAGE_TEXT)};', 1)
+        out.append(mapped)
+        if name not in VOID and not part.endswith("/>"):
+            stack.append((name, dark))
+    return "".join(out)
 
 
 def rgb(h):
