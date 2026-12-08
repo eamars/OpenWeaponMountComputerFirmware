@@ -81,6 +81,9 @@ def icon(kind):
         "refresh": f'<path d="M19 8 A8 8 0 1 0 20 13" fill="none" stroke="{o}" stroke-width="2.6" '
                    f'stroke-linecap="round"></path><path d="M20 3 L20 9 L14 9" fill="none" stroke="{o}" '
                    f'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path>',
+        "warn": f'<path d="M12 3 L22 20 L2 20 Z" fill="none" stroke="#ffb300" stroke-width="2.4" '
+                f'stroke-linejoin="round"></path><path d="M12 9 L12 14" stroke="#ffb300" stroke-width="2.4" '
+                f'stroke-linecap="round"></path><circle cx="12" cy="17" r="1.4" fill="#ffb300"></circle>',
         "download": '<path d="M12 3 L12 15 M7 10 L12 15 L17 10 M4 20 L20 20" fill="none" stroke="#fff" '
                     'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path>',
     }
@@ -472,13 +475,13 @@ def dope_card_end():
                   button(8, 238, 264, 96, "Clear all", DANGER, 30))
 
 
-def hub_update(rows=None):
+def hub_update():
     row = box(8, 120, 256, 96, f'<div style="flex:none;margin-right:12px">{icon("download")}</div>'
                                f'<div style="font-size:23px;line-height:26px">Update<br>available</div>',
               "background:#f57c00;border-radius:22px;display:flex;align-items:center;padding:0 16px;"
               "box-sizing:border-box")
     rest = box(8, 236, 256, 212, '<div style="display:flex;flex-direction:column;gap:20px">' +
-               "".join(setting_row(r, 256, 96) for r in (rows or HUB)[0:2]) + '</div>', "overflow:hidden")
+               "".join(setting_row(r, 256, 96) for r in HUB[0:2]) + '</div>', "overflow:hidden")
     return screen("P", status(150, 14) + text(20, 52, 240, "Settings", 27, ORANGE, "right", 32) + row + rest +
                   box(270, 120, 4, 70, "", "background:#757575;border-radius:2px"))
 
@@ -604,29 +607,6 @@ ADVANCED = [("Log level", "Info"), dict(label="USB remote control", toggle=True)
             dict(label="Rotation vector", toggle=True), ("Sensor calibration",), ("USB current limit", "1000 mA"),
             ("Charge current", "500 mA"), ("Charge voltage", "4.2 V"), dict(label="Reset Advanced", reset=True)]
 
-# The tree proposed for Settings: five rows, each named by what the user came to do
-ROOT = [dict(label="Screen", value="Match, 100%", icon="image"),
-        dict(label="Stage", value="Timer 5 s, 12 targets", icon="bell"),
-        dict(label="Kestrel", value="HUD-8626470", icon="bluetooth"),
-        dict(label="Calibrate", value="Compass not done", icon="compass"),
-        dict(label="Unit", value="Connected, v1.4.1", icon="gear")]
-
-# Each root row's page, all its rows, in the defaults
-TREE = {
-    "Screen": [("Foreground", "Match"), ("Background", "Level"), ("Brightness", "100%"), ("Rotation", "180°"),
-               ("Level threshold", "1.0°"), ("Colours", "Blue, amber, green"), dict(label="Reset Screen", reset=True)],
-    "Stage": [("Timer step", "5 s"), dict(label="Start timer on a shot", toggle=True), ("Target names", "A, B, C"),
-              ("Card size", "12 targets"), dict(label="Next target on a shot", toggle=False),
-              ("Shot sensitivity", "10 m/s²"), dict(label="Reset Stage", reset=True)],
-    "Kestrel": [("Kestrel", "HUD (Device mode)"), ("How to pair",), dict(info="This unit's HUD name<br>HUD-8626470"),
-                dict(label="Reset Kestrel", reset=True)],
-    "Calibrate": [dict(info="Level zero +0.4°<br>Hold the angle box on the level to set it"),
-                  ("Calibrate compass", "Not calibrated")],
-    "Unit": [("Wi-Fi", "Connected"), ("Power", "Idle 5 min, sleep 5 h"), ("Version and update", "v1.4.1"),
-             ("Advanced", "Log, remote, sensor, charging")],
-}
-
-
 def update_page(check):
     """Unit › Version and update, its Check for update row saying where the check stands."""
     return page_p("Version and<br>update", [dict(label="Check for update", value=check, icon="refresh"),
@@ -741,11 +721,16 @@ SCREENS = {
     "r2_cal_place": lambda: factory_cal("place"),
     "r2_cal_turn": lambda: factory_cal("turn"),
     "r2_cal_pass": lambda: factory_cal("pass"),
-    # the tree proposed for Settings, and its Check for update
-    "r2_root_00": lambda: page_p("Settings", ROOT[0:3], back=False),
-    "r2_root_03": lambda: page_p("Settings", ROOT[3:5], back=False, scroll=1.0),
-    "r2_root_update": lambda: hub_update(ROOT),
+    # proposed: Check for update, and a careful row's question
     "r2_check_none": lambda: update_page("Up to date"),
     "r2_check_running": lambda: update_page("Checking… 12 s"),
     "r2_check_failed": lambda: update_page("No answer: try again"),
+    "r2_power_careful": lambda: page_p("Power", [("Sleep timeout", "5 h"),
+                                                 dict(label="USB current limit", value="1000 mA", icon="warn"),
+                                                 dict(label="Charge current", value="500 mA", icon="warn")],
+                                       scroll=0.55),
+    "r2_careful_voltage": lambda: confirm("P", "Charge to 4.35 V? Only for a cell made for it: more can damage it.",
+                                          "Change"),
+    "r2_careful_remote": lambda: confirm("P", "Wi-Fi remote control on? Anyone on the network can then control "
+                                              "the unit.", "Turn on"),
 }

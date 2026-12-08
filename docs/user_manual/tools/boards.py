@@ -262,63 +262,143 @@ B6 = dict(file="06_timer", title="The stage timer", inner=title(
         ], width=628, widths=[160, None, 70])))
 )
 
-def page_strip(rows):
-    """A page unrolled: every row, a dashed line where a screen ends (three rows to a portrait screen)."""
-    out = ""
-    for i, r in enumerate(rows):
-        if i and i % 3 == 0:
-            out += '<div style="border-top:2px dashed #5a5a5e;margin:-8px 6px"></div>'
-        out += screens.setting_row(r, 256, 96)
-    return (f'<div style="zoom:.86;background:#000;border-radius:30px;padding:12px 8px;box-shadow:0 0 0 3px #303033">'
-            f'<div style="display:flex;flex-direction:column;gap:20px">{out}</div></div>')
+TREE_CSS = """<style>
+.tr{font-family:Inter,sans-serif}
+.tr .top{display:inline-block;padding:6px 16px;border-radius:999px;background:#2c2c30;color:#fff;font-size:17px;
+  font-weight:600}
+.tr ul{list-style:none;margin:0;padding:0 0 0 22px}
+.tr>ul{padding-left:18px}
+.tr li{position:relative;padding:4px 0 4px 22px;font-size:15px;line-height:20px;color:#f0f0f0}
+.tr li::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:2px solid #48484c}
+.tr li:last-child::before{bottom:auto;height:14px}
+.tr li::after{content:"";position:absolute;left:0;top:14px;width:16px;border-top:2px solid #48484c}
+.tr li.if::after{border-top:2px dashed #6a6a6e}
+.tr .c{color:#8e8e93;font-size:13px;margin-left:8px}
+.tr .c b{color:#ff9800;font-weight:500}
+.tr .root{font-size:18px;font-weight:600;color:#ff9800}
+.tr .page{color:#ff9800;font-weight:600}
+.tr .info{color:#8e8e93;font-style:italic}
+.tr .reset{color:#ff6e6e}
+.tr .warn::before{content:"⚠";color:#ffb300;margin-right:6px}
+.tr .found{color:#ff9800;border:1px dashed #ff9800;border-radius:6px;padding:0 6px}
+.legend{display:flex;gap:26px;flex-wrap:wrap;font-family:Inter,sans-serif;font-size:13px;color:#a8a8ad;margin-top:10px}
+.legend span b{color:#f0f0f0;font-weight:500}
+</style>"""
 
 
-def sub_page(name, rows):
-    return (f'<div style="margin-top:10px;padding:10px 12px;border-radius:14px;background:#1c1c1f;font-size:13px;'
-            f'line-height:19px;color:#a8a8ad"><span style="color:#ff9800">{name}</span><br>{rows}</div>')
+def ch(*options, d=None, note=None):
+    """A row's choices, its default in orange (d), or a note."""
+    out = " · ".join(f"<b>{o}</b>" if o == d else o for o in options)
+    return f'<span class="c">{out}{"; " + note if note and out else note or ""}</span>'
 
 
-def branch(root, *subs):
-    """One root row and its page under it."""
-    r = next(x for x in screens.ROOT if x["label"] == root)
-    top = (f'<div style="zoom:.86;margin-bottom:14px">{screens.setting_row(r, 272, 96)}</div>'
-           f'<div style="text-align:center;color:#5a5a5e;font-size:18px;line-height:12px;margin:-4px 0 10px">▼</div>')
-    return col(236, top, page_strip(screens.TREE[root]), *subs)
+def n(label, choices="", *kids, k="", cond=False):
+    """One node: a row (k: root, page, info, reset, warn, found), its choices, the page it opens (kids)."""
+    lab = f'<span class="{k}">{label}</span>' if k else label
+    sub = f'<ul>{"".join(kids)}</ul>' if kids else ""
+    return f'<li{" class=\"if\"" if cond else ""}>{lab}{choices}{sub}</li>'
 
 
-B7 = dict(file="07_settings", title="Settings", inner=title(
+def tree(top, *nodes):
+    return f'<div class="tr"><span class="top">{top}</span><ul>{"".join(nodes)}</ul></div>'
+
+
+ON_OFF = ("On", "Off")
+LEFT_TREE = tree(
+    "Settings",
+    n("Update available", ch(note="only when a newer firmware is found: opens the offer"), k="found", cond=True),
+    n("Screen", ch(note="Match, 100%"),
+      n("Foreground", ch("Match", "Dope", "Stream", "Off", d="Match")),
+      n("Background", ch("Level", "Block", "Chevrons", "Off", d="Level")),
+      n("Roll display gain", ch(note="<b>1.0 x</b>, 1.0 to 2.0; with the Level background"), cond=True),
+      n("Pitch display gain", ch(note="<b>0.1 x</b>, 0.1 to 1.0; with the Level background"), cond=True),
+      n("Level threshold", ch(note="<b>1.0°</b>, 0.5 to 2.0°; with any background"), cond=True),
+      n("Brightness", ch("50%", "60%", "70%", "80%", "90%", "100%", d="100%")),
+      n("Rotation", ch("0°", "90°", "180°", "270°", d="180°")),
+      n("Colours", "",
+        n("Left tilt", ch(note="<b>Light blue</b>, of 20 colours")),
+        n("Right tilt", ch(note="<b>Amber</b>")),
+        n("Levelled", ch(note="<b>Light green</b>")),
+        n("Foreground", ch(note="<b>Black</b>")), k="page"),
+      n("Reset Screen", ch(note="asks first"), k="reset"), k="root"),
+    n("Stage", ch(note="Timer 5 s, 12 targets"),
+      n("Timer step", ch("5 s", "10 s", "15 s", d="5 s")),
+      n("Start timer on a shot", ch(*ON_OFF, d="On")),
+      n("Target names", ch("A, B, C", "1, 2, 3", d="A, B, C")),
+      n("Card size", ch("10", "12", "15 targets", d="12")),
+      n("Next target on a shot", ch(*ON_OFF, d="Off")),
+      n("Shot sensitivity", ch(note="<b>10 m/s²</b>, 1 to 100; how hard a shot must be")),
+      n("Reset Stage", ch(note="asks first; the presets back to 1:30, 2:00, 1:00, the targets stay"), k="reset"),
+      k="root"),
+    n("Kestrel", ch(note="HUD-8626470"),
+      n("Kestrel", ch("Off", "HUD (Device mode)", "Phone mode", d="Off")),
+      n("How to pair", ch(note="HUD: the steps on the Kestrel"), n("The steps", k="info"), k="page", cond=True),
+      n("This unit's HUD name", ch(note="HUD"), k="info", cond=True),
+      n("Find Kestrels nearby", ch(note="Phone mode"), n("The Kestrels heard; tap yours", k="info"), k="page",
+        cond=True),
+      n("Your Kestrel", ch(note="Phone mode"), k="info", cond=True),
+      n("Reset Kestrel", ch(note="asks first; it turns off and forgets the Kestrel picked"), k="reset"),
+      k="root"))
+
+RIGHT_TREE = tree(
+    "Settings, continued",
+    n("Calibrate", ch(note="Compass not done"),
+      n("Level zero", ch(note="+0.4°: set by holding the angle box on the level"), k="info"),
+      n("Calibrate compass", ch(note="Not calibrated; the routine, boards 10 to 14")),
+      n("Factory calibration", ch(note="once, at the factory; its first screen has Start and Cancel")), k="root"),
+    n("Unit", ch(note="Connected, v1.4.1"),
+      n("Wi-Fi", ch(note="Connected"),
+        n("Wi-Fi", ch(*ON_OFF, d="On")),
+        n("Set-up QR code", ch(note="while it has no network"), cond=True),
+        n("Status, network name, address", k="info"),
+        n("Forget network", ch(note="once it has one; asks first"), k="reset", cond=True), k="page"),
+      n("Power", ch(note="Idle 5 min, sleep 5 h"),
+        n("Battery, USB, system, board", k="info"),
+        n("Idle timeout", ch("Never", "1 min", "5 min", "10 min", "10 s", d="5 min")),
+        n("Sleep timeout", ch("Never", "1 h", "2 h", "5 h", "1 min", d="5 h")),
+        n("USB current limit", ch("100", "500", "900", "1000", "1500", "2000 mA", d="1000"), k="warn"),
+        n("Charge current", ch(note="<b>500 mA</b>, 100 to 1000 mA"), k="warn"),
+        n("Charge voltage", ch("4.0", "4.1", "4.2", "4.35", "4.4 V", d="4.2"), k="warn"),
+        n("Reset Power", ch(note="asks first"), k="reset"), k="page"),
+      n("Version and update", ch(note="v1.4.1"),
+        n("Update available", ch(note="when found"), k="found", cond=True),
+        n("Check for update", ch(note="where the check stands, below")),
+        n("Version, build, slots", k="info"), k="page"),
+      n("Developer", ch(note="Log, remote control, sensor"),
+        n("Log level", ch("None", "Error", "Warn", "Info", "Debug", "Verbose", d="Info")),
+        n("USB remote control", ch(*ON_OFF, d="On")),
+        n("Wi-Fi remote control", ch(*ON_OFF, d="Off"), k="warn"),
+        n("Game rotation", ch(*ON_OFF, d="On"), k="warn"),
+        n("Linear accel", ch(*ON_OFF, d="On"), k="warn"),
+        n("Rotation vector", ch(*ON_OFF, d="On"), k="warn"),
+        n("Reset Developer", ch(note="asks first"), k="reset"), k="page"), k="root"))
+
+LEGEND = ('<div class="legend">'
+          '<span><b>A line</b>: a tap opens it</span>'
+          '<span><b>Orange name</b>: a page</span>'
+          '<span><b>a · b · c</b>: its choices, <span style="color:#ff9800">the default</span> in orange</span>'
+          '<span><b>Dashed</b>: shown only when it applies</span>'
+          '<span><b style="color:#ffb300">⚠</b>: asks first, it can do harm</span>'
+          '<span><b style="color:#ff6e6e">Red</b>: asks first, it cannot be undone</span>'
+          '<span><i>Grey</i>: information</span></div>')
+
+
+B7 = dict(file="07_settings", title="Settings", inner=TREE_CSS + title(
     "Settings",
     "Proposed, not on the unit yet. Five rows, each named by what you came to do, so one name, and only one, "
     "leads to each setting. Every change is kept the moment it is made: there is no Save.") +
-    row(snap("r2_root_00", "The top of Settings"), snap("r2_root_03", "The end: two screens in all"),
-        snap("r2_root_update", "A newer firmware found: its row on top"),
-        col(316, head("FIVE ROOTS"),
-            note("<b>Screen:</b> what the screen shows and how. <b>Stage:</b> what runs a stage, the timer, the "
-                 "card and the shots. <b>Kestrel:</b> the link. <b>Calibrate:</b> fitting the unit to the rifle. "
-                 "<b>Unit:</b> the device itself.", 0),
-            note("Each row's second line says what is set now, so the right row can be told before it is "
-                 "opened."),
-            note("Settings that change together sit together: the three things a shot does are one page, and "
-                 "everything about the screen is another."))) +
-    row(col(1264, head("THE TREE: EVERY PAGE, UNROLLED"),
-            note("A dashed line is where a screen ends: three rows to a screen in portrait.", 0)), top=40) +
-    row(branch("Screen",
-               sub_page("Colours", "Left tilt, right tilt, levelled, foreground"),
-               sub_page("With the background that uses them", "Roll and pitch display gain, under Background")),
-        branch("Stage",
-               sub_page("One sensitivity for both", "A shot toggle turns on the sensor it needs")),
-        branch("Kestrel",
-               sub_page("How to pair", "The steps on the Kestrel (board 4)"),
-               sub_page("Phone mode, in place of How to pair", "Find Kestrels nearby, then the Kestrel picked")),
-        branch("Calibrate",
-               sub_page("Calibrate compass", "The routine (boards 10 to 14)")),
-        branch("Unit",
-               sub_page("Wi-Fi", "Wi-Fi, Set-up QR code, status, Forget network"),
-               sub_page("Power", "Battery and supply, Idle timeout, Sleep timeout, Reset"),
-               sub_page("Version and update", "Check for update, version, build, slots"),
-               sub_page("Advanced", "Log level, USB and Wi-Fi remote control, the sensor's three reports, Sensor "
-                                    "calibration (factory), USB current limit, charge current and voltage, Reset")),
-        gap=21) +
+    row(col(1264, LEGEND), top=20) +
+    row(col(640, LEFT_TREE), col(588, RIGHT_TREE), top=24) +
+    row(col(1264, head("A CAREFUL ROW ASKS FIRST")), top=40) +
+    row(snap("r2_power_careful", "Power: the charge rows, marked"),
+        snap("r2_careful_voltage", "A change away from the default"), snap("r2_careful_remote", "The same, a switch"),
+        col(316, note("<b>One rule:</b> a row marked ⚠ asks before every change except back to its default, and "
+                      "the question says what could go wrong. Cancel keeps the value it had.", 0),
+            note("<b>One screen:</b> the question every reset already uses, its action named for what it does "
+                 "(Change, Turn on) in red, Cancel under it. A row is made careful by giving it its question, "
+                 "so any setting can be."),
+            note("<b>Nothing hidden:</b> the charge rows are back in Power, where a user looks for them, and "
+                 "the mark shows before anything is tapped.")), top=12) +
     row(col(1264, head("CHECK FOR UPDATE (UNIT › VERSION AND UPDATE)")), top=40) +
     row(snap("r2_check_none", "After the start's check"), snap("r2_check_running", "Tapped: at once, counting"),
         snap("r2_check_failed", "No source answered"), snap("r2_ota_offer_normal", "Found: the offer opens"),
@@ -344,28 +424,20 @@ B7 = dict(file="07_settings", title="Settings", inner=title(
             note("<b>Tested without a finger:</b> the remote control gets a command that starts a check, and "
                  "<code>ota</code> reports its outcome.")),
         top=20) +
-    row(col(700, head("WHERE EACH SETTING WENT"), table(["Was", "Now"], [
-            ["Level: background, foreground, threshold, colours, gains", "Screen"],
-            ["Display: rotation, brightness", "Screen"],
-            ["Timer: editor step, start on first shot", "Stage: Timer step, Start timer on a shot"],
-            ["Dope: target names, card size, next target on recoil", "Stage; Next target on a shot"],
+    row(col(1264, head("WHERE EACH SETTING WENT"), table(["Was", "Now"], [
+            ["Level: background, foreground, threshold, colours, gains; Display: rotation, brightness", "Screen"],
+            ["Timer: editor step, start on first shot; Dope: target names, card size, next target on recoil",
+             "Stage: Timer step, Start timer on a shot, Target names, Card size, Next target on a shot"],
             ["Advanced: recoil trigger level (shown only with Linear accel on)", "Stage: Shot sensitivity, always "
-                                                                                 "shown"],
-            ["Compass", "Calibrate: Calibrate compass"],
-            ["The level zero (only by holding the angle box)", "Calibrate: shown, with how to set it"],
-            ["Wi-Fi, Power, Advanced", "Unit"],
-            ["About", "Unit: Version and update, with Check for update"],
-        ], width=700, widths=[400, None])),
-        col(528, head("HOW A ROW BEHAVES"),
-            table(["Row", "A tap"], [
-                ["A page", "Opens it; the back target (top left) returns"],
-                ["A switch", "Turns it on or off, at once"],
-                ["A choice", "Opens the full list, the current one ticked; a tap picks and returns"],
-                ["A number", "Opens the editor: minus, plus (hold to repeat), Done"],
-                ["An action", "Does it, or asks first on a full screen"],
-                ["Reset (red)", "Asks first; Reset or Cancel"],
-                ["Grey text", "Nothing: information"],
-            ], width=528, widths=[110, None])), top=40)
+                                                                                 "shown; a shot switch turns on the "
+                                                                                 "sensor it needs"],
+            ["Compass; Advanced: sensor calibration; the level zero (only by holding the angle box)",
+             "Calibrate: Calibrate compass, Factory calibration, and the zero shown with how to set it"],
+            ["Advanced: USB current limit, charge current, charge voltage", "Power, marked ⚠"],
+            ["Advanced: log level, remote control, the sensor's reports", "Developer"],
+            ["About", "Version and update, with Check for update"],
+            ["Wi-Fi, Power", "Unit"],
+        ], width=1264, widths=[560, None])), top=40)
 )
 
 B8 = dict(file="08_settings_pages", title="The other settings pages", inner=title(
