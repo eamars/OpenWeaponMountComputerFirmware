@@ -34,6 +34,7 @@ static uint16_t * screen_pixels;
 static size_t screen_size;
 static const lv_image_dsc_t * screen_source;
 static uint32_t screen_field;
+static uint32_t screen_band;
 
 
 static uint8_t channel_on(uint8_t value, uint8_t field, uint8_t alpha) {
@@ -41,8 +42,9 @@ static uint8_t channel_on(uint8_t value, uint8_t field, uint8_t alpha) {
 }
 
 
-// The RGB565A8 picture `source` laid on `field` over the top rows of `out`, the field below it
-static void lay_on_field(const lv_image_dsc_t * source, lv_color_t field, uint16_t * out, uint32_t screen_count) {
+// The RGB565A8 picture `source` laid on `field` over the top rows of `out`, `band` below it
+static void lay_on_field(const lv_image_dsc_t * source, lv_color_t field, lv_color_t band, uint16_t * out,
+                         uint32_t screen_count) {
     const uint32_t count = (uint32_t) source->header.w * source->header.h;
     const uint16_t * colours = (const uint16_t *) source->data;
     const uint8_t * alphas = source->data + count * 2;
@@ -55,14 +57,14 @@ static void lay_on_field(const lv_image_dsc_t * source, lv_color_t field, uint16
         out[i] = (uint16_t) ((channel_on(r, field.red, a) >> 3) << 11 | (channel_on(g, field.green, a) >> 2) << 5 |
                              channel_on(b, field.blue, a) >> 3);
     }
-    const uint16_t plain = lv_color_to_u16(field);
+    const uint16_t plain = lv_color_to_u16(band);
     for (uint32_t i = count; i < screen_count; i++) {
         out[i] = plain;
     }
 }
 
 
-const lv_image_dsc_t * skin_levelled_screen(int skin, bool portrait, lv_color_t field) {
+const lv_image_dsc_t * skin_levelled_screen(int skin, bool portrait, lv_color_t field, lv_color_t band) {
     if (skin < 0 || skin >= UI_SKIN_COUNT) {
         return NULL;
     }
@@ -71,7 +73,8 @@ const lv_image_dsc_t * skin_levelled_screen(int skin, bool portrait, lv_color_t 
         return NULL;
     }
     const uint32_t colour = lv_color_to_u32(field);
-    if (screen_source == source && screen_field == colour) {
+    const uint32_t band_colour = lv_color_to_u32(band);
+    if (screen_source == source && screen_field == colour && screen_band == band_colour) {
         return &screen;
     }
 
@@ -90,7 +93,7 @@ const lv_image_dsc_t * skin_levelled_screen(int skin, bool portrait, lv_color_t 
         }
         screen_size = size;
     }
-    lay_on_field(source, field, screen_pixels, w * h);
+    lay_on_field(source, field, band, screen_pixels, w * h);
     screen = (lv_image_dsc_t) {
         .header = {.magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_RGB565, .w = w, .h = h,
                    .stride = w * sizeof(uint16_t)},
@@ -99,5 +102,6 @@ const lv_image_dsc_t * skin_levelled_screen(int skin, bool portrait, lv_color_t 
     };
     screen_source = source;
     screen_field = colour;
+    screen_band = band_colour;
     return &screen;
 }

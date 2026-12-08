@@ -186,8 +186,8 @@ static bool chevron_build_tiles(int32_t view_h) {
 
 
 // Show a state: the levelled colour over the whole view, or black with the strip pointing the way to turn. Level, a
-// skin's levelled screen (her picture on the levelled colour, ADR-026) is the strip's image instead: an opaque image
-// over the whole view, so the view's own colour is not drawn under her
+// skin's levelled screen (her picture on the levelled colour, the foreground below her; ADR-026) is the strip's image
+// instead: an opaque image over the whole view, so the view's own colour is not drawn under her
 static void chevron_show_state(chevron_state_t state) {
     chevron_state = state;
     if (state == CHEVRON_STATE_LEVEL) {
@@ -195,7 +195,8 @@ static void chevron_show_state(chevron_state_t state) {
         lv_obj_set_style_bg_color(chevron_view, field, LV_PART_MAIN);
         const int32_t w = lv_obj_get_width(chevron_view);
         const int32_t h = lv_obj_get_height(chevron_view);
-        const lv_image_dsc_t * screen = skin_levelled_screen(ui_theme_skin(), h > w, field);
+        const lv_image_dsc_t * screen = skin_levelled_screen(
+            ui_theme_skin(), h > w, field, digital_level_colour(digital_level_view_config.colour_foreground));
         if (screen != NULL && screen->header.w == w && screen->header.h == h) {
             lv_image_set_src(chevron_strip, screen);
             lv_image_set_offset_x(chevron_strip, 0);

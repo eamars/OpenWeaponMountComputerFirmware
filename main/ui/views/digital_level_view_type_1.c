@@ -71,10 +71,12 @@ static void digital_level_view_draw_event_cb(lv_event_t * e) {
     coords.y2 = disp_height;
 
     if (fabsf(roll_rad_local) < threshold_rad) {
-        // Level: the skin's levelled screen (her picture on the levelled colour, ADR-026) in place of the fill. A skin
-        // may have none
+        // Level: the skin's levelled screen (her picture on the levelled colour, the foreground below her; ADR-026) in
+        // place of the fill. A skin may have none
         bg_dsc.bg_color = digital_level_colour(digital_level_view_config.colour_horizontal_level_indicator);
-        const lv_image_dsc_t * screen = skin_levelled_screen(ui_theme_skin(), disp_height > disp_width, bg_dsc.bg_color);
+        const lv_image_dsc_t * screen = skin_levelled_screen(
+            ui_theme_skin(), disp_height > disp_width, bg_dsc.bg_color,
+            digital_level_colour(digital_level_view_config.colour_foreground));
         if (screen != NULL && screen->header.w == disp_width && screen->header.h == disp_height) {
             lv_draw_image_dsc_t image_dsc;
             lv_draw_image_dsc_init(&image_dsc);
