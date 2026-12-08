@@ -49,5 +49,6 @@ Trying Stream live, the HUD link would not hold, with the owner's Kestrel and wi
   - after the unit's restart for the next build, the emulator came back to it by itself, live with no new pick;
   - the bridge stopped: the hold greyed ("Not answering", its age), the link counted one drop, and the unit advertised again; the bridge started again: its first connection (status `0x0`) did not subscribe in 10 s, as ADR-023 saw on the emulator; the unit closed it, and the next subscribed 1.2 s in and was live 6 s later, with no new pick.
 
-  The emulator's radio answers the feature request (status `0x0`), so it shows the fix breaks nothing but cannot show the `0x1a` path. That needs the owner's Kestrel.
+  The emulator's radio answers the feature request (status `0x0`), so it shows the fix breaks nothing but cannot show the `0x1a` path.
+- **With the owner's Kestrel** (linked by the owner, the same build): connected with status `0x1a`, subscribed 0.76 s later, live 3 s after the connection. Then 74 readings in about 80 s, about one a second, with no drop, following the Kestrel's range and holds as they changed (500 to 511 m). The `0x1a` connection now opens.
 - **Stream on the unit** (snaps in `logs/rc/snaps/adr026`): live and with an old hold, in rotations 0 and 3, the holds where Match's are. Portrait first showed the range centred under the name: the header's column centred its lines. Fixed: both lines start at the left edge in portrait, as board 04 draws them.
