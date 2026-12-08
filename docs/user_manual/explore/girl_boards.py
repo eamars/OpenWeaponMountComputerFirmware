@@ -1,4 +1,4 @@
-"""Just for fun, not a design: boards 00 to 07 re-skinned for an AI's anime girl, one theme per girl.
+"""Just for fun, not a design: boards 00 to 08 re-skinned for an AI's anime girl, one theme per girl.
 
 - claude: Claude娘, "ors scholar": very long orange hair, an orange flower and a black bow, a white scholar dress with
   a black corset, a white capelet and a gold chain. Her colours: orange, ivory, corset black, gold.
@@ -41,7 +41,8 @@ CANVAS_NAMES = {"00_buttons": "Buttons", "01_at_a_glance": "Glance", "02_level":
                 "03_level_foregrounds": "Foregrounds", "04_kestrel_stream": "Stream",
                 "05_dope_card": "Dope",
                 "06_timer": "Timer",
-                "07_settings": "Settings"}
+                "07_settings": "Settings",
+                "08_updating": "Updating"}
 HEX = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])")
 
 # The boards' own colours, by what they are; each theme maps them
@@ -191,7 +192,8 @@ THEMES = {
              "02_level": "claude_explain_2.png", "03_level_foregrounds": "claude_wink_0.png",
              "04_kestrel_stream": "claude_explain_2.png", "05_dope_card": "claude_wink_0.png",
              "06_timer": "claude_explain_2.png",
-             "07_settings": "claude_wink_0.png"},
+             "07_settings": "claude_wink_0.png",
+             "08_updating": "claude_explain_2.png"},
         say={"00_buttons": "One colour, one meaning! <b>Gold</b> does the thing, <b>orange</b> keeps your value, and "
                            "<b>rose</b> means I ask first: it can't be undone, or it could hurt.",
              "01_at_a_glance": "The level is home! Swipe to the timer, the dope card or settings, and swipe back the "
@@ -207,7 +209,9 @@ THEMES = {
              "06_timer": "Tap a preset and I'm armed; tap the bar and the clock runs! I count you down with "
                          "beeps, and turn <b>rose</b> for the last 10 s ♪",
              "07_settings": "Five rows, and every setting lives in just one of them! A <b>⚠</b> means I'll ask "
-                            "before a change that could hurt ♪"},
+                            "before a change that could hurt ♪",
+             "08_updating": "Tap <b>Check for update</b> and I answer right away ♪ <b>Install</b> when you're "
+                            "ready, and if it fails, nothing changes!"},
         # The level: honey with her picture when level, Claude Code's periwinkle leaning left, Claude's terracotta
         # leaning right, her darkest brown below the edge
         level=dict(field="#f0c27a", left="#b1b9f9", right="#d77757", band="#2b1d18", art="claude_flat.png", crop=(20, 0, 380), land=(-230, 10, 190),
@@ -246,7 +250,8 @@ THEMES = {
              "02_level": "deepseek_wink_2.png", "03_level_foregrounds": "deepseek_explain_2.png",
              "04_kestrel_stream": "deepseek_wink_2.png", "05_dope_card": "deepseek_explain_2.png",
              "06_timer": "deepseek_wink_2.png",
-             "07_settings": "deepseek_explain_2.png"},
+             "07_settings": "deepseek_explain_2.png",
+             "08_updating": "deepseek_wink_2.png"},
         say={"00_buttons": "One colour, one meaning! <b>Blue</b> does the thing, <b>mint</b> keeps your value, and "
                            "<b>coral</b> means I'll ask first, before anything I can't undo or that could hurt~",
              "01_at_a_glance": "Welcome home! The level is home too: swipe out to the timer, the dope card or "
@@ -262,7 +267,9 @@ THEMES = {
              "06_timer": "Hold the bar and I'm armed again with my full time. When my bar goes <b>coral</b>, "
                          "swim fast! ♡",
              "07_settings": "Every setting has one home in my tree~ Follow the line down from its row and "
-                            "you'll find it ♡"},
+                            "you'll find it ♡",
+             "08_updating": "An <b>important</b> update swims straight to you~ Keep me near Wi-Fi while I "
+                            "install, then <b>Restart</b> ♡"},
         level=dict(field="#c8ecff", left="#4d6bfe", right="#ff8f8f", band="#0f2a5c", art="deepseek_flat.png", crop=(156, 11, 400), land=(-108, 21, 200),
                    names=dict(left="DeepSeek blue", right="Coral", field="Pale aqua", band="Navy")),
         buttons=[("#7d96ff", "#4361f0"), ("#6fe8b4", "#1aa872"), ("#ff8f8f", "#e2506a"), ("#33407a", "#1e2752")],
@@ -576,7 +583,8 @@ def main():
                                ("04_kestrel_stream", boards.B4["title"], boards.B4["inner"]),
                                ("05_dope_card", boards.B5["title"], boards.B5["inner"]),
                                ("06_timer", boards.B6["title"], boards.B6["inner"]),
-                               ("07_settings", boards.B7["title"], boards.B7["inner"])]:
+                               ("07_settings", boards.B7["title"], boards.B7["inner"]),
+                               ("08_updating", boards.B8["title"], boards.B8["inner"])]:
         inner = reskin(rename_colours(with_level_screens(file, inner), t), t)
         html = OUT / f"{args.girl}_{file}.html"
         png = OUT / f"{args.girl}_{file}.png"
