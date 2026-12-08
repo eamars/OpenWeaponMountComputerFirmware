@@ -1,4 +1,4 @@
-"""The board's frame and its CSS, and the compass routine's pictograms and ring (boards 10 to 14)."""
+"""The board's frame and its CSS, and the compass routine's pictograms and ring (boards 2.1 to 2.4)."""
 
 FONTS = ('<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500'
          '&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">')

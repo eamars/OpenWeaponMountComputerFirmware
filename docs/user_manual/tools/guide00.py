@@ -65,7 +65,7 @@ INNER = (title(TITLE, "The colour of a button says what a tap does, the same on 
          look("Asks first", "Red: for what cannot be undone, or can do harm, and it always asks first. The row or "
                             "button that starts it is smaller (a 96 px row, last in its list); the button on the "
                             "question that does it is an action (122 px). A setting that can do harm stays a grey "
-                            "row, marked ⚠: it asks before a change away from its default (board 7).",
+                            "row, marked ⚠: it asks before a change away from its default (board 3.6).",
               state("STARTS IT", sample("Clear all", DANGER, h=96, size=30),
                     "<b>Clear all, Reset…, Forget network, Power off</b> (the power menu is its own question)."),
               state("DOES IT", sample("Clear", DANGER), "On the question, beside Cancel, named for what it does: "

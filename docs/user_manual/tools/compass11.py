@@ -1,7 +1,7 @@
 from parts import *
 
 TITLE = "Before you start, and holding it still"
-FILE = "11_compass_start_and_still"
+FILE = "2.2_compass_start"
 
 INTRO_NEW = portrait("Compass", "Not calibrated", "",
                      "<b>Off the rifle, outdoors,</b> away from steel. Phone and keys in another pocket.",
@@ -33,13 +33,13 @@ PHONE = ICON.format('<rect x="7" y="2.5" width="10" height="19" rx="2"></rect><l
 
 INNER = f"""
 <h1 style="margin:0;font-size:28px;font-weight:600">{TITLE}</h1>
-<p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">The routine runs in portrait whatever the unit's rotation, as the factory routine does: the unit is in the hand, off the rifle, and the moves on board 12 are told from the unit held upright. Settings comes back in the unit's own rotation afterwards.</p>
+<p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">The routine runs in portrait whatever the unit's rotation: the unit is in your hand, off the rifle, and the moves on board 2.3 are told from the unit held upright. Settings comes back in the unit's own rotation afterwards.</p>
 
 <div style="display:grid;grid-template-columns:280px 280px 280px 280px;column-gap:36px;margin-top:32px">
 <div>
 <div class="h">1 · THE FIRST SCREEN</div>
 {INTRO_NEW}
-<p class="note"><b>Where, in one sentence</b>, before anything starts: the place is what decides a pass. The line under the title says the state.</p>
+<p class="note"><b>Where to do it</b>, before anything starts: the place decides whether it passes. The line under the title says whether it is calibrated.</p>
 </div>
 <div>
 <div class="h">1 · CALIBRATED BEFORE</div>
@@ -49,7 +49,7 @@ INNER = f"""
 <div>
 <div class="h">2 · SET IT DOWN, STILL</div>
 {STILL}
-<p class="note"><b>3 seconds, hands off.</b> The ring fills orange while the unit is still, as the factory routine's capture does. One beep, then board 12.</p>
+<p class="note"><b>3 seconds, hands off.</b> The ring fills orange while the unit is still. One beep, then board 2.3.</p>
 </div>
 <div>
 <div class="h">2 · IT MOVED</div>
@@ -70,12 +70,12 @@ INNER = f"""
 
 <div style="margin-top:44px;display:flex;gap:36px">
 <div style="width:614px">
-<div class="h">WHY THE STILL STEP</div>
-<p class="note" style="margin-top:0">The gyroscope learns its zero only when the unit is truly still (its maker: 2 to 3 seconds). On a rifle it never is, and slow turns can fool it into a heading that runs away. Three seconds on a table gives it a good zero for the day, saved with the rest at the end.</p>
+<div class="h">WHY IT STARTS STILL</div>
+<p class="note" style="margin-top:0">Three seconds still on a table let the compass find its zero, so the bearing does not drift. On a rifle the unit is never still enough.</p>
 </div>
 <div style="width:614px">
 <div class="h">WHAT IT DOES NOT ASK</div>
-<p class="note" style="margin-top:0">No facing north, no fixed positions to hold, no button presses between moves: the BNO085 fits while it is turned, so the routine follows it (the TruPulse's twelve held positions suit its own fitting, not this sensor's). No accelerometer faces: the level's zero is the factory's and stays.</p>
+<p class="note" style="margin-top:0">No facing north, no positions to hold, no buttons between moves. The level and its zero are not touched.</p>
 </div>
 </div>
 """

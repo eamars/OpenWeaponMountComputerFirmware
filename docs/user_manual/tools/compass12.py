@@ -1,7 +1,7 @@
 from parts import *
 
 TITLE = "The three moves"
-FILE = "12_compass_the_moves"
+FILE = "2.3_compass_moves"
 
 
 def pills(states):
@@ -31,13 +31,13 @@ def manual(n, kind, title, text):
 
 INNER = f"""
 <h1 style="margin:0;font-size:28px;font-weight:600">{TITLE}</h1>
-<p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">The BNO085's maker asks for the device turned about 180 degrees and back about each of its three axes, about 2 seconds each. Held upright in front of you, screen towards you, those three turns are a steering wheel, tipping it over, and a door. The unit sees each one with its gyroscope and moves on by itself: no taps between moves.</p>
+<p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">Three turns, each about 180 degrees and back in about 2 seconds. Held upright in front of you, screen towards you: a steering wheel, tipping it over, and a door. The unit sees each turn and moves on by itself: no taps between moves.</p>
 
 <div style="display:grid;grid-template-columns:280px 280px 280px 280px;column-gap:36px;margin-top:32px">
 <div>
 <div class="h">MOVE 1 · TURNING</div>
 {ROLL}
-<p class="note"><b>The ring is how far it has turned</b>, grey as the factory routine's turn gauge: full at 180 degrees. Back to the start, one beep, and the next move shows.</p>
+<p class="note"><b>The ring is how far it has turned</b>: full at 180 degrees. Back to the start, one beep, and the next move shows.</p>
 </div>
 <div>
 <div class="h">MOVE 2 · NEARLY OVER</div>
@@ -47,12 +47,12 @@ INNER = f"""
 <div>
 <div class="h">MOVE 3 · STARTING</div>
 {TURN}
-<p class="note">After move 3: board 13's Pass, or, if the compass has not settled yet, the moves again.</p>
+<p class="note">After move 3: board 2.4's Pass, or, if the compass has not settled yet, the moves again.</p>
 </div>
 <div>
 <div class="h">IF IT HAS NOT SETTLED</div>
 {AGAIN}
-<p class="note">The three moves once more, the caption saying why. <b>Three rounds at most</b>, then board 13's <b>Did not settle</b>.</p>
+<p class="note">The three moves once more, the caption saying why. <b>Three rounds at most</b>, then board 2.4's <b>Did not settle</b>.</p>
 </div>
 </div>
 
@@ -68,11 +68,11 @@ INNER = f"""
 <div style="margin-top:44px;display:flex;gap:36px">
 <div style="width:614px">
 <div class="h">THE BEEPS: ONLY BETWEEN MOVES</div>
-<p class="note" style="margin-top:0">The beeper bends the field while it sounds, enough to move a bearing by a few degrees and to disturb the fit. So the routine beeps only once a move is over and the unit is back where it started, and the sensor's fit is not read during a beep. One short beep per move, one at the still step, as the factory routine.</p>
+<p class="note" style="margin-top:0">A beep sounds only between moves, once the unit is back where it started: the beeper disturbs the compass while it sounds. One short beep per move, and one after the still step.</p>
 </div>
 <div style="width:614px">
 <div class="h">WHAT SHOWS, WHAT DOES NOT</div>
-<p class="note" style="margin-top:0">No field in µT and no sensor status on these screens: they change while it settles and mean nothing to read mid-turn. The unit keeps them, and the result (board 13) shows the field and the accuracy reached. A move done too fast still counts once it reaches the far side and comes back.</p>
+<p class="note" style="margin-top:0">The moves show no numbers; the end (board 2.4) shows the field and the accuracy reached. A move done too fast still counts once it reaches the far side and comes back.</p>
 </div>
 </div>
 """

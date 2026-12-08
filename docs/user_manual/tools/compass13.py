@@ -1,7 +1,7 @@
 from parts import *
 
 TITLE = "The end: pass, or why not"
-FILE = "13_compass_pass_or_fail"
+FILE = "2.4_compass_end"
 
 PASS = portrait("Pass", "Saved",
                 '<div style="display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:6px">'
@@ -31,7 +31,7 @@ ARROW = ('<svg width="24" height="14" viewBox="0 0 24 14" aria-hidden="true"><li
 
 FLOW = f"""
 <div style="display:flex;align-items:center;gap:6px">
-{box("Settings › Calibrate › Compass", "or the bearing's cell")}{ARROW}
+{box("Settings › Calibrate › Compass", "or when the unit asks")}{ARROW}
 {box("Where", "Start")}{ARROW}
 {box("Set it down", "3 s still · beep")}{ARROW}
 {box("Upside down", "beep")}{ARROW}
@@ -48,13 +48,13 @@ FLOW = f"""
 
 INNER = f"""
 <h1 style="margin:0;font-size:28px;font-weight:600">{TITLE}</h1>
-<p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">It ends in one of three screens, in the TruPulse's terms: a pass, saved at once; or a failure that says why and keeps the calibration the unit had. Cancel, at any step, also keeps it.</p>
+<p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">It ends in one of three screens: a pass, saved at once; or a failure that says why and keeps the calibration the unit had. Cancel at any step also keeps it.</p>
 
 <div style="display:grid;grid-template-columns:280px 280px 280px 316px;column-gap:36px;margin-top:32px">
 <div>
 <div class="h">PASS</div>
 {PASS}
-<p class="note"><b>Saved when it passes, no Save button</b>: a pass is what was asked for. The accuracy reached and the field it settled on, the field also kept as the record (the field, in uT) that board 10 compares against.</p>
+<p class="note"><b>Saved when it passes</b>: there is no Save button. It shows the accuracy reached and the field, which the unit keeps to compare against (board 2.1).</p>
 </div>
 <div>
 <div class="h">FIELD TOO STRONG</div>
@@ -70,12 +70,12 @@ INNER = f"""
 <div class="h">PASS, IN NUMBERS</div>
 <table style="width:316px">
 <tbody>
-<tr><td style="color:#fff;width:120px">Accuracy</td><td>medium or high: the sensor's own status, 2 or 3</td></tr>
-<tr><td style="color:#fff">Field</td><td>steady as it turns: its spread within a few µT</td></tr>
+<tr><td style="color:#fff;width:120px">Accuracy</td><td>medium or high</td></tr>
+<tr><td style="color:#fff">Field</td><td>steady as it turns: within a few µT</td></tr>
 <tr><td style="color:#fff">Strength</td><td>near the Earth's: 25 to 65 µT</td></tr>
 </tbody>
 </table>
-<p class="note">Low and high are the sensor's words turned into the user's: status 1 low, 2 medium, 3 high. Status 0 (unreliable) reads as low too.</p>
+
 </div>
 </div>
 

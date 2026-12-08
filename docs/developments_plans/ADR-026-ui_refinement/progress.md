@@ -67,3 +67,7 @@ The owner reviewed ADR-023's mockups beside the unit's screens (snaps in `logs/r
 ## Step 4 added: the firmware follows the boards (2026-12-08)
 
 The owner added a step: once every board has been reviewed, the firmware is brought to them. The changes made on the boards so far (the settings tree, careful rows, red widened, Check for update) are listed in the README's step 4; the test session is now step 5. Board 07 drawn and published as the proposed tree; nothing of it is built yet.
+
+## The boards as a manual, by chapter (2026-12-08)
+
+The owner set the manual's order, as a consumer device's manual runs from unboxing: 0 the unit at a glance, 1 setting up, 2 calibration (the compass off the rifle, then rotation and zero on it), 3 the functions, 4 when something goes wrong, 5 updating the firmware, 6 developers (factory calibration and the Developer page last). The boards are numbered by chapter (0.1 to 6.1; 00 stays the design rules). Board 09 split into 1.1 (setting up) and 6.1 (developers); 2.5 (on the rifle) and 4.1 (what the unit says when something goes wrong, gathered from the Stream, pull, compass, Wi-Fi and update boards) are new. Board 14 (what the sensor is told) left the boards: it was for the developer, and ADR-025 holds it. In step 4, Factory calibration moves from Calibrate to the end of Developer.

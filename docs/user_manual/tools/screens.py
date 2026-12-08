@@ -581,9 +581,9 @@ def factory_cal(step):
     return screen("P", out)
 
 
-def level_hint():
-    base = level("P", "level_right", "match", "2")
-    hint = box(40, 208, 200, 44, "Hold to set zero", "background:rgba(0,0,0,.8);border-radius:8px;display:flex;"
+def level_hint(say="Hold to set zero", bg="level_right", angle="2"):
+    base = level("P", bg, "match", angle)
+    hint = box(40, 208, 200, 44, say, "background:rgba(0,0,0,.8);border-radius:8px;display:flex;"
                                                      "align-items:center;justify-content:center;font-size:22px")
     return base[:-len("</div>")] + hint + "</div>"
 
@@ -655,10 +655,19 @@ SCREENS = {
     "r2_ota_offer_normal": ota_offer_normal,
     "r2_ota_progress": ota_progress,
     "r2_ota_failed": ota_failed,
-    # added: the rest
+    # the rest
     "r2_level_first": lambda: level("P", "level_level", "match", "--"),
     "r2_level_levelled": lambda: level("P", "level_level", "match", "0"),
     "r2_level_hint": level_hint,
+    "r2_level_zero_set": lambda: level_hint("Zero set", "level_level", "0"),
+    "r2_rotation": lambda: choice_p("Rotation", ["0°", "90°", "180°", "270°"], "180°"),
+    "r2_calibrate_zero": lambda: page_p("Calibrate", [dict(info="Level zero +0.4°<br>Hold the angle box on the "
+                                                                "level to set it"), ("Compass", "Calibrated, 52 uT")]),
+    "r2_developer": lambda: page_p("Developer", [("Log level", "Info"), dict(label="USB remote control", toggle=True),
+                                                dict(label="Wi-Fi remote control", toggle=False, icon="warn")]),
+    "r2_developer_more": lambda: page_p("Developer", [dict(label="Rotation vector", toggle=True, icon="warn"),
+                                                     ("Factory calibration", "Calibrated"),
+                                                     dict(label="Reset Developer", reset=True)], scroll=1.0),
     "r2_wifi_setup": lambda: page_p("Wi-Fi", [dict(label="Wi-Fi", toggle=True), ("Set-up QR code",),
                                               dict(info="Status: provisioning")]),
     "r2_wifi_qr": wifi_qr,
@@ -674,7 +683,7 @@ SCREENS = {
     "r2_cal_place": lambda: factory_cal("place"),
     "r2_cal_turn": lambda: factory_cal("turn"),
     "r2_cal_pass": lambda: factory_cal("pass"),
-    # proposed: Check for update, and a careful row's question
+    # Check for update, and a careful row's question
     "r2_check_none": lambda: update_page("Up to date"),
     "r2_check_running": lambda: update_page("Checking… 12 s"),
     "r2_check_failed": lambda: update_page("No answer: try again"),

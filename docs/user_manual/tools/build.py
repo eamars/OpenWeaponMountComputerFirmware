@@ -2,7 +2,7 @@
 
     python docs/user_manual/tools/build.py [board ...] [--canvas DIR]
 
-    board      a board's file name, e.g. 05_dope_card (default: every board)
+    board      a board's file name, e.g. 3.4_dope_card (default: every board)
     --canvas   also write each board as a .dc.html for the design canvas into DIR, with sizes.json (their heights)
 
 Every screen is drawn in HTML (screens.py), so a board is one page with no images. The rendered boards are not kept
@@ -25,11 +25,15 @@ import parts
 
 HERE = pathlib.Path(__file__).parent
 OUT = HERE.parent / "build"     # ignored by the repo's .gitignore
-COMPASS = ["compass10", "compass11", "compass12", "compass13", "compass14"]
-# The canvas's file for each board, by its number: the canvas keeps these names, so keep them
-CANVAS_NAMES = {"00": "Buttons", "01": "Glance", "02": "Level", "03": "Foregrounds", "04": "Stream", "05": "Dope", "06": "Timer",
-                "07": "Settings", "08": "Updating", "09": "Setup", "10": "Main", "11": "Start", "12": "Moves",
-                "13": "End", "14": "Under"}
+COMPASS = ["compass10", "compass11", "compass12", "compass13"]
+# The canvas's file for each board, in the manual's order (00 is the design rules, outside the manual). The canvas
+# keeps these names, so keep them
+CANVAS_NAMES = {"00_buttons": "Buttons", "0.1_at_a_glance": "Glance", "1.1_setting_up": "Setup",
+                "2.1_compass": "Main", "2.2_compass_start": "Start", "2.3_compass_moves": "Moves",
+                "2.4_compass_end": "End", "2.5_on_the_rifle": "Rifle", "3.1_level": "Level",
+                "3.2_foregrounds": "Foregrounds", "3.3_kestrel_stream": "Stream", "3.4_dope_card": "Dope",
+                "3.5_timer": "Timer", "3.6_settings": "Settings", "4.1_when_something_goes_wrong": "Trouble",
+                "5.1_updating": "Updating", "6.1_developers": "Developers"}
 BACKGROUND = (22, 22, 24)       # the board's background, #161618: where it ends is the board's height
 
 
@@ -40,7 +44,8 @@ def all_boards():
     for name in COMPASS:
         mod = importlib.import_module(name)
         out.append((mod.FILE, mod.TITLE, mod.INNER))
-    return out
+    order = list(CANVAS_NAMES)
+    return sorted(out, key=lambda b: order.index(b[0]))
 
 
 def find_chrome():
@@ -111,7 +116,7 @@ def main():
         shoot(chrome, html, png, height)
         if args.canvas:
             args.canvas.mkdir(parents=True, exist_ok=True)
-            (args.canvas / f"{CANVAS_NAMES[file[:2]]}.dc.html").write_text(canvas_html(title, root, height),
+            (args.canvas / f"{CANVAS_NAMES[file]}.dc.html").write_text(canvas_html(title, root, height),
                                                                          encoding="utf-8")
         sizes[file] = height
         print(file, height)

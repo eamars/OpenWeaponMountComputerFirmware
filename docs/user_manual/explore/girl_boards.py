@@ -1,4 +1,4 @@
-"""Just for fun, not a design: boards 00 to 08 re-skinned for an AI's anime girl, one theme per girl.
+"""Just for fun, not a design: the design rules (00) and boards 0.1, 3.1 to 3.6 and 5.1 re-skinned for an AI's anime girl, one theme per girl.
 
 - claude: Claude娘, "ors scholar": very long orange hair, an orange flower and a black bow, a white scholar dress with
   a black corset, a white capelet and a gold chain. Her colours: orange, ivory, corset black, gold.
@@ -37,12 +37,12 @@ import screens    # noqa: E402
 OUT = HERE.parent / "build"
 ART = HERE / "art"
 # The canvas's file for each board: <girl><name>.dc.html, on its own page beside the real boards
-CANVAS_NAMES = {"00_buttons": "Buttons", "01_at_a_glance": "Glance", "02_level": "Level",
-                "03_level_foregrounds": "Foregrounds", "04_kestrel_stream": "Stream",
-                "05_dope_card": "Dope",
-                "06_timer": "Timer",
-                "07_settings": "Settings",
-                "08_updating": "Updating"}
+CANVAS_NAMES = {"00_buttons": "Buttons", "0.1_at_a_glance": "Glance", "3.1_level": "Level",
+                "3.2_foregrounds": "Foregrounds", "3.3_kestrel_stream": "Stream",
+                "3.4_dope_card": "Dope",
+                "3.5_timer": "Timer",
+                "3.6_settings": "Settings",
+                "5.1_updating": "Updating"}
 HEX = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])")
 
 # The boards' own colours, by what they are; each theme maps them
@@ -188,29 +188,29 @@ def layer(image, where=CORNER):
 THEMES = {
     "claude": dict(
         title="Claude-chan edition", canvas="Claude", icon="❀",
-        art={"00_buttons": "claude_explain_2.png", "01_at_a_glance": "claude_wink_0.png",
-             "02_level": "claude_explain_2.png", "03_level_foregrounds": "claude_wink_0.png",
-             "04_kestrel_stream": "claude_explain_2.png", "05_dope_card": "claude_wink_0.png",
-             "06_timer": "claude_explain_2.png",
-             "07_settings": "claude_wink_0.png",
-             "08_updating": "claude_explain_2.png"},
+        art={"00_buttons": "claude_explain_2.png", "0.1_at_a_glance": "claude_wink_0.png",
+             "3.1_level": "claude_explain_2.png", "3.2_foregrounds": "claude_wink_0.png",
+             "3.3_kestrel_stream": "claude_explain_2.png", "3.4_dope_card": "claude_wink_0.png",
+             "3.5_timer": "claude_explain_2.png",
+             "3.6_settings": "claude_wink_0.png",
+             "5.1_updating": "claude_explain_2.png"},
         say={"00_buttons": "One colour, one meaning! <b>Gold</b> does the thing, <b>orange</b> keeps your value, and "
                            "<b>rose</b> means I ask first: it can't be undone, or it could hurt.",
-             "01_at_a_glance": "The level is home! Swipe to the timer, the dope card or settings, and swipe back the "
+             "0.1_at_a_glance": "The level is home! Swipe to the timer, the dope card or settings, and swipe back the "
                                "other way ♪",
-             "02_level": "Hold it level and I'm there! Lean left and you get <b>periwinkle</b>, lean right and it's "
+             "3.1_level": "Hold it level and I'm there! Lean left and you get <b>periwinkle</b>, lean right and it's "
                          "<b>terracotta</b>. No me, no shot~",
-             "03_level_foregrounds": "Pick what rides on my level: <b>Match</b> for the stage, <b>Dope</b> for the "
+             "3.2_foregrounds": "Pick what rides on my level: <b>Match</b> for the stage, <b>Dope</b> for the "
                                      "whole card, <b>Stream</b> from the Kestrel, or <b>Off</b>, just me ♪",
-             "04_kestrel_stream": "I read the Kestrel about once a second ♪ When my numbers <b>fade</b>, it has "
+             "3.3_kestrel_stream": "I read the Kestrel about once a second ♪ When my numbers <b>fade</b>, it has "
                                   "stopped answering, so don't shoot on them!",
-             "05_dope_card": "Pull the whole stage from the Kestrel, or tap a cell and nudge it by 0.1 ♪ <b>Rose</b> "
+             "3.4_dope_card": "Pull the whole stage from the Kestrel, or tap a cell and nudge it by 0.1 ♪ <b>Rose</b> "
                              "means I'll ask before anything is cleared!",
-             "06_timer": "Tap a preset and I'm armed; tap the bar and the clock runs! I count you down with "
+             "3.5_timer": "Tap a preset and I'm armed; tap the bar and the clock runs! I count you down with "
                          "beeps, and turn <b>rose</b> for the last 10 s ♪",
-             "07_settings": "Five rows, and every setting lives in just one of them! A <b>⚠</b> means I'll ask "
+             "3.6_settings": "Five rows, and every setting lives in just one of them! A <b>⚠</b> means I'll ask "
                             "before a change that could hurt ♪",
-             "08_updating": "Tap <b>Check for update</b> and I answer right away ♪ <b>Install</b> when you're "
+             "5.1_updating": "Tap <b>Check for update</b> and I answer right away ♪ <b>Install</b> when you're "
                             "ready, and if it fails, nothing changes!"},
         # The level: honey with her picture when level, Claude Code's periwinkle leaning left, Claude's terracotta
         # leaning right, her darkest brown below the edge
@@ -246,29 +246,29 @@ THEMES = {
     ),
     "deepseek": dict(
         title="DeepSeek whale girl edition", canvas="DeepSeek", icon="✦",
-        art={"00_buttons": "deepseek_explain_2.png", "01_at_a_glance": "deepseek_wink_2.png",
-             "02_level": "deepseek_wink_2.png", "03_level_foregrounds": "deepseek_explain_2.png",
-             "04_kestrel_stream": "deepseek_wink_2.png", "05_dope_card": "deepseek_explain_2.png",
-             "06_timer": "deepseek_wink_2.png",
-             "07_settings": "deepseek_explain_2.png",
-             "08_updating": "deepseek_wink_2.png"},
+        art={"00_buttons": "deepseek_explain_2.png", "0.1_at_a_glance": "deepseek_wink_2.png",
+             "3.1_level": "deepseek_wink_2.png", "3.2_foregrounds": "deepseek_explain_2.png",
+             "3.3_kestrel_stream": "deepseek_wink_2.png", "3.4_dope_card": "deepseek_explain_2.png",
+             "3.5_timer": "deepseek_wink_2.png",
+             "3.6_settings": "deepseek_explain_2.png",
+             "5.1_updating": "deepseek_wink_2.png"},
         say={"00_buttons": "One colour, one meaning! <b>Blue</b> does the thing, <b>mint</b> keeps your value, and "
                            "<b>coral</b> means I'll ask first, before anything I can't undo or that could hurt~",
-             "01_at_a_glance": "Welcome home! The level is home too: swipe out to the timer, the dope card or "
+             "0.1_at_a_glance": "Welcome home! The level is home too: swipe out to the timer, the dope card or "
                                "settings, and swipe back again ♡",
-             "02_level": "Level? Then I pop up to wave! Tip left and the sea turns <b>DeepSeek blue</b>, tip right "
+             "3.1_level": "Level? Then I pop up to wave! Tip left and the sea turns <b>DeepSeek blue</b>, tip right "
                          "and it goes <b>coral</b> ♡",
-             "03_level_foregrounds": "On Match, tap the band for the next target and hold it to go back! On "
+             "3.2_foregrounds": "On Match, tap the band for the next target and hold it to go back! On "
                                      "<b>Stream</b> I just listen to the Kestrel ♡",
-             "04_kestrel_stream": "Pair me once in the Kestrel's <b>HUD Connect</b>, then just pick Stream and "
+             "3.3_kestrel_stream": "Pair me once in the Kestrel's <b>HUD Connect</b>, then just pick Stream and "
                                   "I'll swim right back to you ♡",
-             "05_dope_card": "Hold a row to clear one target, or swim to the end for <b>Clear all</b>. Don't "
+             "3.4_dope_card": "Hold a row to clear one target, or swim to the end for <b>Clear all</b>. Don't "
                              "worry, I always ask first ♡",
-             "06_timer": "Hold the bar and I'm armed again with my full time. When my bar goes <b>coral</b>, "
+             "3.5_timer": "Hold the bar and I'm armed again with my full time. When my bar goes <b>coral</b>, "
                          "swim fast! ♡",
-             "07_settings": "Every setting has one home in my tree~ Follow the line down from its row and "
+             "3.6_settings": "Every setting has one home in my tree~ Follow the line down from its row and "
                             "you'll find it ♡",
-             "08_updating": "An <b>important</b> update swims straight to you~ Keep me near Wi-Fi while I "
+             "5.1_updating": "An <b>important</b> update swims straight to you~ Keep me near Wi-Fi while I "
                             "install, then <b>Restart</b> ♡"},
         level=dict(field="#c8ecff", left="#4d6bfe", right="#ff8f8f", band="#0f2a5c", art="deepseek_flat.png", crop=(156, 11, 400), land=(-108, 21, 200),
                    names=dict(left="DeepSeek blue", right="Coral", field="Pale aqua", band="Navy")),
@@ -532,7 +532,7 @@ def canvas_html(t, title, root, height):
 
 
 def with_landscape_level(inner):
-    """Board 02 shows landscape only leaning; here she shows in landscape too: a row of the Level background, level
+    """Board 3.1 shows landscape only leaning; here she shows in landscape too: a row of the Level background, level
     and leaning, before the row on the first reading."""
     def shot(bg, angle, caption):
         return f'<div>{screens.level("L", bg, "match", angle)}<div class="cap2">{caption}</div></div>'
@@ -542,20 +542,19 @@ def with_landscape_level(inner):
         layout.col(280, layout.note("<b>Landscape:</b> level, her face sits beside the angle box; leaning, the "
                                     "leaning side's colour fills the screen above an edge sloping with the cant.", 0)))
     anchor = layout.row(layout.col(280, layout.head("BEFORE THE FIRST READING")))[:-len("</div></div>")]
-    assert anchor in inner, "board 02 no longer has its first-reading row"
+    assert anchor in inner, "board 3.1 no longer has its first-reading row"
     return inner.replace(anchor, land + anchor)
 
 
-# Boards 03 and 04 draw their screens leaning 2 degrees right; here these are level, so she shows under them. Board
-# 03's Dope stays leaning, in her lean colour: its rows over her picture could not be read. Board 06 shows her on
+# Boards 3.2 and 3.3 draw their screens leaning 2 degrees right; here these are level, so she shows under them. Board
+# 3.2's Dope stays leaning, in her lean colour: its rows over her picture could not be read. Board 3.5 shows her on
 # the armed timer only; its running states stay leaning
 LEVELLED = {
-    "03_level_foregrounds": {"r2_layer_fg0": ("P", "match", {}), "r2_layer_fg1": ("P", None, {}),
+    "3.2_foregrounds": {"r2_layer_fg0": ("P", "match", {}), "r2_layer_fg1": ("P", None, {}),
                              "r2_stream_live": ("P", "stream", {}), "r3_layer_fg0": ("L", "match", {})},
-    "04_kestrel_stream": {"r2_stream_live": ("P", "stream", {}), "r3_stream_live": ("L", "stream", {}),
-                          "r2_stream_stale": ("P", "stream", {"state": "stale"}),
+    "3.3_kestrel_stream": {"r2_stream_live": ("P", "stream", {}), "r3_stream_live": ("L", "stream", {}),
                           "r2_stream_lost": ("P", "stream", {"state": "waiting"})},
-    "06_timer": {"r2_timer_armed": ("P", "match", {"timer": True}), "r3_timer_armed": ("L", "match", {"timer": True})},
+    "3.5_timer": {"r2_timer_armed": ("P", "match", {"timer": True}), "r3_timer_armed": ("L", "match", {"timer": True})},
 }
 
 
@@ -575,16 +574,16 @@ def main():
     t = THEMES[args.girl]
     chrome = build.find_chrome()
     OUT.mkdir(exist_ok=True)
-    level = next(b for b in boards.BOARDS if b["file"] == "02_level")
+    level = next(b for b in boards.BOARDS if b["file"] == "3.1_level")
     for file, title, inner in [("00_buttons", guide00.TITLE, guide00.INNER),
-                               ("01_at_a_glance", boards.B1["title"], boards.B1["inner"]),
-                               ("02_level", level["title"], with_landscape_level(level["inner"])),
-                               ("03_level_foregrounds", boards.B3["title"], boards.B3["inner"]),
-                               ("04_kestrel_stream", boards.B4["title"], boards.B4["inner"]),
-                               ("05_dope_card", boards.B5["title"], boards.B5["inner"]),
-                               ("06_timer", boards.B6["title"], boards.B6["inner"]),
-                               ("07_settings", boards.B7["title"], boards.B7["inner"]),
-                               ("08_updating", boards.B8["title"], boards.B8["inner"])]:
+                               ("0.1_at_a_glance", boards.B1["title"], boards.B1["inner"]),
+                               ("3.1_level", level["title"], with_landscape_level(level["inner"])),
+                               ("3.2_foregrounds", boards.B3["title"], boards.B3["inner"]),
+                               ("3.3_kestrel_stream", boards.B4["title"], boards.B4["inner"]),
+                               ("3.4_dope_card", boards.B5["title"], boards.B5["inner"]),
+                               ("3.5_timer", boards.B6["title"], boards.B6["inner"]),
+                               ("3.6_settings", boards.B7["title"], boards.B7["inner"]),
+                               ("5.1_updating", boards.B8["title"], boards.B8["inner"])]:
         inner = reskin(rename_colours(with_level_screens(file, inner), t), t)
         html = OUT / f"{args.girl}_{file}.html"
         png = OUT / f"{args.girl}_{file}.png"
