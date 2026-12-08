@@ -190,22 +190,15 @@ B5 = dict(file="05_dope_card", title="The dope card", inner=title(
             note("<b>A row per target</b> (A, B, C… or 1, 2, 3…, Settings › Dope), as many as the card size (10, 12 "
                  "or 15). Each row: the name and range, then <b>Elevation</b> and <b>Wind</b> (L or R; “Wind / 0.9” "
                  "when the Kestrel gave a gust). An empty target shows “-”.", 0),
-            note("Portrait: the name and range over the two cells. Landscape: the name and range on the left, the "
-                 "cells beside them."),
             note("The <b>Pull</b> row on top shows while Settings › Kestrel is not Off."))) +
-    row(col(280, head("CHANGING A HOLD"), snap("r2_value_editor", "Tap a cell")),
-        col(456, head("&nbsp;"), snap("r3_value_editor", "Landscape")),
-        col(456, head("&nbsp;"),
+    row(col(456, head("CHANGING A HOLD"), snap("r3_value_editor"),
             note("<b>Tap a cell</b> to change it: minus and plus by 0.1 mil, hold to repeat (faster after ten), "
-                 "Done.", 0),
-            note("A new target starts from the one before it. Changing the wind by hand clears the gust."),
-            note("Portrait: the value over minus and plus, Done below. Landscape: the value over Done, plus over "
-                 "minus beside them."))) +
-    row(col(280, head("FROM THE KESTREL: PULL"), snap("r2_pull_editor", "Pull: how many targets")),
-        col(456, head("&nbsp;"), snap("r3_dope_pulling", "A pull on its way")),
-        col(456, head("&nbsp;"),
+                 "Done."),
+            note("A new target starts from the one before it. Changing the wind by hand clears the gust.")),
+        col(280, head("FROM THE KESTREL: PULL"), snap("r2_pull_editor", "Pull: how many targets")),
+        col(456, head("&nbsp;"), snap("r3_dope_pulling", "A pull on its way"),
             note("<b>Pull</b> asks how many targets (“A to E”), then reads them; leaving the screen pulls nothing. "
-                 "While it runs, Pull shows it is under way, in orange words on grey: a tap does nothing then.", 0),
+                 "While it runs, Pull shows it is under way, in orange words on grey: a tap does nothing then."),
             note("<b>HUD mode:</b> the Kestrel on and in HUD Connect. <b>Phone mode:</b> the Kestrel in its normal "
                  "Bluetooth mode, the phone app closed. About 10 to 13 s for 10 targets."),
             note("A pull replaces targets 1 to 10 (those not pulled are emptied); 11 to 15 stay. A failed pull "
@@ -215,8 +208,7 @@ B5 = dict(file="05_dope_card", title="The dope card", inner=title(
         col(456, head("&nbsp;"),
             note("<b>Hold a row</b> to clear that target (“Clear target A?”); the <b>Clear all</b> row at the "
                  "end, in red, clears the card (“Clear all targets?”).", 0),
-            note("Each asks first, with a red Clear and a Cancel: Cancel at the bottom in portrait, on the left in "
-                 "landscape."))) +
+            note("Each asks first, with a red Clear and a Cancel."))) +
     row(col(1264, head("WHAT THE PULL LINE SAYS"),
             table(["On screen", "Means"], [
                 ["No pull yet", "Nothing pulled since the unit started"],
