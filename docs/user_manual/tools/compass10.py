@@ -1,5 +1,5 @@
 from parts import *
-from screens import page_p, HUB
+from screens import page_p
 
 TITLE = "Compass calibration: where it lives, and when it asks"
 FILE = "10_compass_where_and_when"
@@ -37,9 +37,9 @@ INNER = f"""
 
 <div style="display:flex;gap:36px;margin-top:32px;align-items:flex-start">
 <div style="width:280px">
-<div class="h">SETTINGS · A ROW OF ITS OWN</div>
-{page_p("Settings", [HUB[3], dict(label="Compass", value="Calibrated, 52 uT", icon="compass"), HUB[5]], back=False, scroll=0.3)}
-<p class="note"><b>A Compass row in Settings, after Level.</b> Its line says the state: <b>Not calibrated</b>, or <b>Calibrated, 52 uT</b> (the field at the last pass).</p>
+<div class="h">SETTINGS › CALIBRATE</div>
+{page_p("Calibrate", [dict(info="Level zero +0.4°<br>Hold the angle box on the level to set it"), ("Compass", "Calibrated, 52 uT"), ("Factory calibration", "Once, at the factory")])}
+<p class="note"><b>Compass, in Settings › Calibrate.</b> Its line says the state: <b>Not calibrated</b>, or <b>Calibrated, 52 uT</b> (the field at the last pass).</p>
 </div>
 <div style="width:280px">
 <div class="h">THE COMPASS PAGE</div>

@@ -425,7 +425,7 @@ def power_menu(kind):
 def ota_offer():
     return screen("P", text(20, 16, 240, "Important<br>update", 26, ORANGE, "left", 28) +
                   text(20, 84, 244, "Firmware v1.4.2", 17, "#fff") +
-                  text(20, 124, 244, "Local build v1.4.1", 17, "#fff") +
+                  text(20, 124, 244, "The release's note.", 17, "#bdbdbd") +
                   button(8, 184, 264, 122, "Install", "#f57c00", 30) + button(8, 326, 264, 122, "Cancel", GREY, 30))
 
 
@@ -590,22 +590,11 @@ def level_hint():
 
 # ---- the pages, in the settings' defaults --------------------------------------------------------------------------
 
-HUB = [dict(label="Timer", value="5 s step, first shot on", icon="bell"),
-       dict(label="Dope", value="12 targets, A, B, C", icon="list"),
+HUB = [dict(label="Screen", value="Match, 100%", icon="image"),
+       dict(label="Stage", value="Timer 5 s, 12 targets", icon="bell"),
        dict(label="Kestrel", value="HUD-8626470", icon="bluetooth"),
-       dict(label="Level", value="Level, within 1.0°", icon="level"),
-       dict(label="Compass", value="Not calibrated", icon="compass"),
-       dict(label="Display", value="Rotation 180°, 100%", icon="image"),
-       dict(label="Wi-Fi", value="connected", icon="wifi"),
-       dict(label="Power", value="Idle 5 min, sleep 5 h", icon="battery"),
-       dict(label="Advanced", value="Log, sensor, charging", icon="gear"),
-       dict(label="About", value="v1.4.1", icon="file")]
-
-ADVANCED = [("Log level", "Info"), dict(label="USB remote control", toggle=True),
-            dict(label="Wi-Fi remote control", toggle=False), ("Recoil trigger level", "10 m/s²"),
-            dict(label="Game rotation", toggle=True), dict(label="Linear accel", toggle=True),
-            dict(label="Rotation vector", toggle=True), ("Sensor calibration",), ("USB current limit", "1000 mA"),
-            ("Charge current", "500 mA"), ("Charge voltage", "4.2 V"), dict(label="Reset Advanced", reset=True)]
+       dict(label="Calibrate", value="Compass not done", icon="compass"),
+       dict(label="Unit", value="Connected, v1.4.1", icon="gear")]
 
 def update_page(check):
     """Unit › Version and update, its Check for update row saying where the check stands."""
@@ -658,32 +647,12 @@ SCREENS = {
     "r2_ota_installed": ota_installed,
     # settings
     "r2_tile_settings": lambda: page_p("Settings", HUB[0:3], back=False),
-    "r2_page_Settings_00": lambda: page_p("Settings", HUB[0:3], back=False),
-    "r2_page_Settings_03": lambda: page_p("Settings", HUB[3:6], back=False, scroll=0.3),
-    "r2_page_Settings_06": lambda: page_p("Settings", HUB[6:9], back=False, scroll=0.6),
-    "r2_page_Settings_09": lambda: page_p("Settings", HUB[7:10], back=False, scroll=1.0),
-    "r3_page_Settings_00": lambda: page_l("Settings", HUB[0:2], back=False),
-    "r2_choice_rotation": lambda: choice_p("Screen<br>rotation", ["90°", "180°", "270°"], "180°"),
-    "r3_choice_rotation": lambda: choice_l("Screen rotation", ["180°", "270°"], "270°"),
     "r2_page_Level_00": lambda: page_p("Level", LEVEL_PAGE[0:3]),
     "r2_page_Level_03": lambda: page_p("Level", LEVEL_PAGE[3:6], scroll=0.45),
     "r2_page_Dope_00": lambda: page_p("Dope", [("Target names", "A, B, C"), ("Card size", "12 targets"),
                                                dict(label="Next target on recoil", toggle=False)]),
     "r2_page_Timer_00": lambda: page_p("Timer", [("Editor step", "5 s"), dict(label="Start on first shot", toggle=True),
                                                  dict(label="Reset Timer", reset=True)]),
-    "r2_page_Display_00": lambda: page_p("Display", [("Screen rotation", "180°"), ("Screen brightness", "100%"),
-                                                     dict(label="Reset Display", reset=True)]),
-    "r2_page_WiFi_00": lambda: page_p("Wi-Fi", [dict(label="Wi-Fi", toggle=True), dict(info="Status: connected"),
-                                                dict(info="Network name<br>owmc-8626470.local")]),
-    "r2_page_Kestrel_00": lambda: page_p("Kestrel", [("Kestrel", "HUD (Device mode)"), ("How to pair",),
-                                                     dict(info="This unit's HUD name<br>HUD-8626470")]),
-    "r2_page_Power_00": lambda: page_p("Power", [dict(info="Battery 96%, 4104 mV<br>USB 0 mV<br>System 4566 mV<br>"
-                                                           "Board 38.2°C"),
-                                                 ("Idle timeout", "5 min"), ("Sleep timeout", "5 h")]),
-    "r2_page_Advanced_00": lambda: page_p("Advanced", ADVANCED[0:3]),
-    "r2_page_Advanced_03": lambda: page_p("Advanced", ADVANCED[3:6], scroll=0.3),
-    "r2_page_Advanced_06": lambda: page_p("Advanced", ADVANCED[6:9], scroll=0.6),
-    "r2_page_Advanced_09": lambda: page_p("Advanced", ADVANCED[9:12], scroll=1.0),
     # added: the everyday states
     "r2_timer_running": lambda: level("P", "level_right", "match", "2", timer=("running", 0.69, "1:02")),
     "r2_timer_paused": lambda: level("P", "level_right", "match", "2", timer=("paused", 0.52, "0:47")),
@@ -694,8 +663,6 @@ SCREENS = {
     "r2_dope_pulling": dope_pulling,
     "r2_dope_end": dope_card_end,
     "r2_confirm_clear": lambda: confirm("P", "Clear target A?", "Clear"),
-    "r2_confirm_reset": lambda: confirm("P", "Reset the rotation and brightness?", "Reset"),
-    "r3_confirm_reset": lambda: confirm("L", "Reset the rotation and brightness?", "Reset"),
     "r2_hub_update": hub_update,
     "r2_ota_offer_normal": ota_offer_normal,
     "r2_ota_progress": ota_progress,
@@ -715,8 +682,6 @@ SCREENS = {
                                                                ("[Kestrel name]", "Picked, -61 dBm"),
                                                                ("[Kestrel name]", "-78 dBm")]),
     "r2_how_to_pair": how_to_pair,
-    "r2_about": lambda: page_p("About", [dict(info="Version v1.4.1"), dict(info="Built Dec  7 2026<br>ESP-IDF v6.1.1"),
-                                         dict(info="Running ota_0<br>ota_1: v1.4.0")]),
     "r2_cal_intro": lambda: factory_cal("intro"),
     "r2_cal_place": lambda: factory_cal("place"),
     "r2_cal_turn": lambda: factory_cal("turn"),

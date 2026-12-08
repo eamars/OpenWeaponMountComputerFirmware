@@ -261,8 +261,8 @@ THEMES = {
                              "worry, I always ask first ♡",
              "06_timer": "Hold the bar and I'm armed again with my full time. When my bar goes <b>coral</b>, "
                          "swim fast! ♡",
-             "07_settings": "Tap <b>Check for update</b> and I say Checking right away, then what I found, or "
-                            "that nobody answered ♡"},
+             "07_settings": "Every setting has one home in my tree~ Follow the line down from its row and "
+                            "you'll find it ♡"},
         level=dict(field="#c8ecff", left="#4d6bfe", right="#ff8f8f", band="#0f2a5c", art="deepseek_flat.png", crop=(156, 11, 400), land=(-108, 21, 200),
                    names=dict(left="DeepSeek blue", right="Coral", field="Pale aqua", band="Navy")),
         buttons=[("#7d96ff", "#4361f0"), ("#6fe8b4", "#1aa872"), ("#ff8f8f", "#e2506a"), ("#33407a", "#1e2752")],

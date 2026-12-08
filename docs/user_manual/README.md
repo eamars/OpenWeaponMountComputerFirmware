@@ -51,9 +51,9 @@ Boards 01 to 09 are drawn from firmware v1.4.1. A Kestrel's own name and the set
 | `04_kestrel_stream` | Live, stale and waiting, setting up the Kestrel, what each status means |
 | `05_dope_card` | The card and its end, pulling from the Kestrel (how many, under way), clearing a target, the Dope page |
 | `06_timer` | The timer armed, running, paused, in its last 10 s and at the end, its beeps, changing a preset, the Timer page |
-| `07_settings` | The settings hub, choice lists, how a page works, a reset's question |
-| `08_settings_pages` | The remaining pages, Advanced, an update over the air: found, offered, installing, failed, installed |
-| `09_set_up_once` | Wi-Fi set-up and its QR code, the Kestrel in HUD and Phone mode, About, the factory's sensor calibration |
+| `07_settings` | Every setting as a tree from Settings' five rows, each with its choices and default; a ⚠ row and its question |
+| `08_updating` | Looking for an update (Check for update and what it says), the offer, installing, failed, installed |
+| `09_set_up_once` | Wi-Fi set-up and its QR code, the Kestrel in HUD and Phone mode, the factory's sensor calibration |
 
 ## Compass calibration
 

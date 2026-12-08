@@ -31,7 +31,7 @@ ARROW = ('<svg width="24" height="14" viewBox="0 0 24 14" aria-hidden="true"><li
 
 FLOW = f"""
 <div style="display:flex;align-items:center;gap:6px">
-{box("Settings › Compass", "or the bearing's cell")}{ARROW}
+{box("Settings › Calibrate › Compass", "or the bearing's cell")}{ARROW}
 {box("Where", "Start")}{ARROW}
 {box("Set it down", "3 s still · beep")}{ARROW}
 {box("Upside down", "beep")}{ARROW}

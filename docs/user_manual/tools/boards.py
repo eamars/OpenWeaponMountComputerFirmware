@@ -37,7 +37,7 @@ B1 = dict(file="01_at_a_glance", title="The unit at a glance", inner=title(
             ], width=400, widths=[130, None]),
             note("The menu asks nothing more: Power off turns it off at once.")),
         snap("r2_power_menu", "The Power menu"), snap("r3_power_menu", "The same, landscape")) +
-    row(col(1264, head("SAVING THE BATTERY (SETTINGS › POWER)"),
+    row(col(1264, head("SAVING THE BATTERY (SETTINGS › UNIT › POWER)"),
             table(["", "When", "What happens", "Back"], [
                 ["Idle", "After the idle timeout (default 5 min) with no touch, button or movement",
                  "The screen and Wi-Fi turn off; the sensor keeps running, so the level is right at once on waking",
@@ -68,7 +68,7 @@ LEVEL_ROWS = [
 B2 = dict(file="02_level", title="The level", inner=title(
     "The level",
     "The whole screen says whether the rifle is level: one colour when it is, the leaning side's colour when it "
-    "is not. Four ways to draw it, chosen in Settings › Level.") +
+    "is not. Four ways to draw it, chosen in Settings › Screen.") +
     row(col(280, head("LEVEL"), snap("r2_layer_bg0")), col(280, head("BLOCK"), snap("r2_layer_bg1")),
         col(280, head("CHEVRONS"), snap("r2_layer_bg2")), col(280, head("OFF"), snap("r2_layer_bg3"))) +
     row(col(280, note("<b>Level:</b> the screen in the cant's colour, its edge sloping with the cant and moving "
@@ -105,7 +105,7 @@ B2 = dict(file="02_level", title="The level", inner=title(
 
 B3 = dict(file="03_level_foregrounds", title="What the level shows over its colour", inner=title(
     "What the level shows over its colour",
-    "The foreground: what sits over the level's colour. Chosen in Settings › Level › Foreground; it decides what "
+    "The foreground: what sits over the level's colour. Chosen in Settings › Screen › Foreground; it decides what "
     "a tap does and which screens can be reached.") +
     row(col(280, head("MATCH (THE DEFAULT)"), snap("r2_layer_fg0")), col(280, head("DOPE"), snap("r2_layer_fg2")),
         col(280, head("STREAM (BOARD 4)"), snap("r2_stream_live")), col(280, head("OFF"), snap("r2_layer_fg1"))) +
@@ -130,7 +130,7 @@ B3 = dict(file="03_level_foregrounds", title="What the level shows over its colo
                 ["Off", "Nothing", "Nothing", "Settings"],
             ], widths=[110, 470, 330, None]),
             note("The hardware button works the timer as a tap and a hold on its bar do. With “Next target on "
-                 "recoil” on (Settings › Dope), a shot steps to the next target, stopping at the last. Choosing "
+                 "a shot” on (Settings › Stage), a shot steps to the next target, stopping at the last. Choosing "
                  "another foreground disarms a timer.")))
 )
 
@@ -155,7 +155,7 @@ B4 = dict(file="04_kestrel_stream", title="The Kestrel's live solution: Stream",
             '<ol class="steps">'
             '<li>On the unit: Settings › Kestrel › Kestrel: <b>HUD (Device mode)</b>. The page shows this unit\'s '
             'HUD name, <b>HUD-</b> and its 7-digit number.</li>'
-            '<li>On the unit: Settings › Level › Foreground: <b>Stream</b>. The unit can be found only now (or '
+            '<li>On the unit: Settings › Screen › Foreground: <b>Stream</b>. The unit can be found only now (or '
             'during a pull).</li>'
             '<li>On the Kestrel: Bluetooth › Conct = <b>Device</b> › <b>HUD Connect</b> › Name › New, and pick '
             'the unit\'s HUD name.</li>'
@@ -186,7 +186,7 @@ B5 = dict(file="05_dope_card", title="The dope card", inner=title(
     "The holds for each target of a stage, below the level: pulled from the Kestrel or entered by hand. In mils, "
     "with the range in metres for targets from the Kestrel.") +
     row(col(456, head("THE CARD"), snap("r3_tile_dope", "The top of the card: two rows to a screen"),
-            note("<b>A row per target</b> (A, B, C… or 1, 2, 3…, Settings › Dope), as many as the card size (10, 12 "
+            note("<b>A row per target</b> (A, B, C… or 1, 2, 3…, Settings › Stage), as many as the card size (10, 12 "
                  "or 15): the name and range, then <b>Elevation</b> and <b>Wind</b> (L or R; “Wind / 0.9” when the "
                  "Kestrel gave a gust). An empty target shows “-”."),
             note("The <b>Pull</b> row on top shows while Settings › Kestrel is not Off.")),
@@ -344,7 +344,9 @@ RIGHT_TREE = tree(
     "Settings, continued",
     n("Calibrate", ch(note="Compass not done"),
       n("Level zero", ch(note="+0.4°: set by holding the angle box on the level"), k="info"),
-      n("Calibrate compass", ch(note="Not calibrated; the routine, boards 10 to 14")),
+      n("Compass", ch(note="Not calibrated"),
+        n("Calibrate", ch(note="the routine, boards 10 to 14")),
+        n("Calibrated or not, the field now, the accuracy now", k="info"), k="page"),
       n("Factory calibration", ch(note="once, at the factory; its first screen has Start and Cancel")), k="root"),
     n("Unit", ch(note="Connected, v1.4.1"),
       n("Wi-Fi", ch(note="Connected"),
@@ -394,11 +396,16 @@ B7 = dict(file="07_settings", title="Settings", inner=TREE_CSS + title(
         snap("r2_careful_voltage", "Changed away from its default"), snap("r2_careful_remote", "The same for a switch"),
         col(316, note("A row marked ⚠ can do harm when it is set wrong. Changing it asks first and says what could "
                       "go wrong; <b>Cancel</b> keeps the value it had.", 0),
-            note("Going back to its default never asks.")), top=12) +
-    row(col(1264, head("CHECK FOR UPDATE (UNIT › VERSION AND UPDATE)")), top=40) +
+            note("Going back to its default never asks.")), top=12)
+)
+
+B8 = dict(file="08_updating", title="Updating the firmware", inner=title(
+    "Updating the firmware",
+    "The unit looks for a newer firmware when Wi-Fi connects at start, and whenever you ask. You choose when to "
+    "install it; an update that fails leaves the unit as it was.") +
+    row(col(1264, head("LOOKING FOR ONE (SETTINGS › UNIT › VERSION AND UPDATE)")), top=32) +
     row(snap("r2_check_none", "Nothing newer"), snap("r2_check_running", "Checking, the seconds counting"),
-        snap("r2_check_failed", "Nothing answered"), snap("r2_ota_offer_normal", "Found: the offer opens"),
-        top=12) +
+        snap("r2_check_failed", "Nothing answered"), snap("r2_hub_update", "Found: on top of Settings"), top=12) +
     row(col(628, table(["When", "The row says", "Then"], [
             ["A tap", "Checking… 1 s, 2 s…", "The unit looks for a newer firmware"],
             ["A newer firmware", "v1.5.0 found", "The offer opens; Update available tops Settings"],
@@ -408,55 +415,26 @@ B7 = dict(file="07_settings", title="Settings", inner=TREE_CSS + title(
             ["No network set up", "Wi-Fi not set up", "Unit › Wi-Fi › Set-up QR code"],
             ["Wi-Fi joining", "Waiting for Wi-Fi…", "It checks once Wi-Fi has joined"],
         ], width=628, widths=[150, 190, None])),
-        col(600, note("The unit looks for a newer firmware by itself once, when Wi-Fi connects at start. "
-                      "<b>Check for update</b> looks again whenever you tap it: the row answers at once, and the "
-                      "seconds count while it waits.", 0)), top=20)
-)
-
-B8 = dict(file="08_settings_pages", title="The other settings pages", inner=title(
-    "The other settings pages",
-    "Display, Wi-Fi, Kestrel, Power, Advanced and About, and the update. Timer, Dope and Level are on their own "
-    "boards; Compass on boards 10 to 14.") +
-    row(snap("r2_page_Display_00", "Display"), snap("r2_page_WiFi_00", "Wi-Fi"),
-        snap("r2_page_Kestrel_00", "Kestrel"), snap("r2_page_Power_00", "Power")) +
-    row(col(1264, table(["Page", "Row", "Choices, or what it does", "Default"], [
-        ["Display", "Screen rotation", "0°, 90°, 180°, 270°", "180°"],
-        ["", "Screen brightness", "50 to 100%", "100%"],
-        ["Wi-Fi", "Wi-Fi", "On or off", "On"],
-        ["", "Set-up QR code", "While the unit has no network: a code for the set-up app", ""],
-        ["", "Status, network name, address", "Its name on the network: owmc-&lt;number&gt;.local", ""],
-        ["", "Forget network (red)", "Asks; the unit waits to be set up again", ""],
-        ["Kestrel", "Kestrel", "Off, HUD (Device mode), Phone mode", "Off"],
-        ["", "How to pair (HUD)", "The steps on the Kestrel (board 4)", ""],
-        ["", "Find Kestrels nearby (Phone)", "Searches 8 s, lists up to 6; tap yours", ""],
-        ["", "Reset Kestrel", "Turns it off and forgets the Kestrel picked", ""],
-        ["Power", "Battery, USB, system, board", "Information", ""],
-        ["", "Idle timeout", "Never, 1, 5, 10 min", "5 min"],
-        ["", "Sleep timeout", "Never, 1, 2, 5 h", "5 h"],
-        ["About", "Version, build, slots", "Information: the firmware running and the one beside it", ""],
-    ], widths=[100, 260, None, 90]))) +
-    row(snap("r2_page_Advanced_00", "Advanced"), snap("r2_page_Advanced_03"), snap("r2_page_Advanced_06"),
-        snap("r2_page_Advanced_09")) +
-    row(col(600, head("ADVANCED: FOR SETTING UP, NOT FOR A MATCH"),
-            table(["Row", "Default"], [
-                ["Log level", "Info"],
-                ["USB remote control / Wi-Fi remote control", "On / Off. Wi-Fi remote control lets anyone on "
-                                                             "the network control the unit: leave it off"],
-                ["Recoil trigger level", "10 m/s²: how hard a shot must be to count"],
-                ["Game rotation, Linear accel, Rotation vector", "On: the sensor's reports. Off stops what "
-                                                                "uses them (the level, the recoil)"],
-                ["Sensor calibration", "The factory's routine: done once, at the factory"],
-                ["USB current limit, Charge current, Charge voltage", "1000 mA, 500 mA, 4.2 V"],
-            ], width=600, widths=[300, None])),
-        snap("r2_ota_offer", "An update offered"), snap("r2_ota_installed", "Installed: restart to run it")) +
-    row(snap("r2_hub_update", "Found: a row at the top of Settings"),
-        snap("r2_ota_offer_normal", "An ordinary update, offered from the row"),
-        snap("r2_ota_progress", "Installing"), snap("r2_ota_failed", "Failed: the unit keeps its firmware")) +
-    row(col(1264, head("UPDATES"),
-            note("After Wi-Fi connects at start, the unit looks for a newer firmware once. If there is one, "
-                 "<b>Update available</b> appears at the top of Settings; an important one is offered at once. "
-                 "Install downloads it (Connecting, Preparing, Downloading, Checking), then Restart runs it. A "
-                 "failed update leaves the unit on its firmware.", 0)))
+        col(600, note("The unit looks once by itself, when Wi-Fi connects at start. <b>Check for update</b> looks "
+                      "again whenever you tap it: the row answers at once, and the seconds count while it waits.", 0),
+            note("The same page shows the firmware running, when it was built, and the slot beside it: the "
+                 "firmware an update replaces.")), top=20) +
+    row(col(280, head("THE OFFER"), snap("r2_ota_offer_normal", "From the row, or found by Check for update")),
+        col(280, head("&nbsp;"), snap("r2_ota_offer", "Important: offered as soon as it is found")),
+        col(632, head("&nbsp;"),
+            note("The offer names the firmware and shows its release note. <b>Install</b> downloads and installs it. "
+                 "<b>Cancel</b> closes the offer; <b>Update available</b> stays at the top of Settings until it is "
+                 "installed.", 0),
+            note("An <b>important</b> update does not wait for a tap: its offer opens over whatever is on the "
+                 "screen."))) +
+    row(col(280, head("INSTALLING"), snap("r2_ota_progress", "The amount read under the bar")),
+        col(280, head("&nbsp;"), snap("r2_ota_installed", "Installed: Restart runs it")),
+        col(280, head("&nbsp;"), snap("r2_ota_failed", "Failed: the unit keeps its firmware")),
+        col(316, head("&nbsp;"),
+            note("Installing shows each step: <b>Connecting</b>, <b>Preparing</b>, <b>Downloading</b>, "
+                 "<b>Checking</b>. Keep the unit near its Wi-Fi until it ends.", 0),
+            note("<b>Restart</b> runs the new firmware. If an update fails, the unit keeps the firmware it has; "
+                 "after <b>Restart</b> it finds the update again.")))
 )
 
 B9 = dict(file="09_set_up_once", title="Set up once: Wi-Fi, the Kestrel, the factory", inner=title(
@@ -465,7 +443,7 @@ B9 = dict(file="09_set_up_once", title="Set up once: Wi-Fi, the Kestrel, the fac
     row(col(280, head("WI-FI, NOT SET UP"), snap("r2_wifi_setup")),
         col(280, head("SET-UP QR CODE"), snap("r2_wifi_qr", "Drawn: the unit shows the real code")),
         col(632, head("A NETWORK FOR THE UNIT"),
-            note("A new unit has no network. <b>Settings › Wi-Fi › Set-up QR code</b> shows a code for the set-up "
+            note("A new unit has no network. <b>Settings › Unit › Wi-Fi › Set-up QR code</b> shows a code for the set-up "
                  "app on a phone, which gives the unit the network's name and password.", 0),
             note("After the set-up time the page says “Set-up time is over. Switch Wi-Fi on to set it up again.” "
                  "Once it has a network: “The unit has its Wi-Fi network. Forget network to set it up again.”"),
@@ -477,20 +455,16 @@ B9 = dict(file="09_set_up_once", title="Set up once: Wi-Fi, the Kestrel, the fac
             ], width=632, widths=[250, None]))) +
     row(col(280, head("HUD MODE: HOW TO PAIR"), snap("r2_how_to_pair")),
         col(280, head("PHONE MODE"), snap("r2_kestrel_phone")),
-        col(280, head("KESTRELS NEARBY"), snap("r2_kestrel_nearby", "Drawn: the Kestrels' own names")),
-        col(280, head("ABOUT"), snap("r2_about"))) +
+        col(280, head("KESTRELS NEARBY"), snap("r2_kestrel_nearby", "Drawn: the Kestrels' own names"))) +
     row(col(600, head("THE KESTREL, TWO WAYS"),
             note("<b>HUD (Device mode):</b> the Kestrel connects to the unit. Pair once, on the Kestrel, with this "
                  "unit's HUD name (board 4). Needed for Stream.", 0),
             note("<b>Phone mode:</b> the unit connects to the Kestrel, as its phone app does. <b>Find Kestrels "
                  "nearby</b> searches about 8 s and lists what it hears with its signal; tap yours, and it is "
-                 "<b>Picked</b>. The Kestrel in its normal Bluetooth mode, the phone app closed.")),
-        col(628, head("ABOUT"),
-            note("The firmware running, when it was built, and the slot beside it (the firmware an update would "
-                 "replace). Information only.", 0))) +
+                 "<b>Picked</b>. The Kestrel in its normal Bluetooth mode, the phone app closed."))) +
     row(col(280, head("AT THE FACTORY"), snap("r2_cal_intro")), col(280, head("&nbsp;"), snap("r2_cal_place")),
         col(280, head("&nbsp;"), snap("r2_cal_turn")), col(280, head("&nbsp;"), snap("r2_cal_pass"))) +
-    row(col(1264, head("SENSOR CALIBRATION (SETTINGS › ADVANCED)"),
+    row(col(1264, head("FACTORY CALIBRATION (SETTINGS › CALIBRATE)"),
             note("Once per unit, at the factory, on a flat, firm surface: it finds how the sensor sits in the case. "
                  "Stand the unit on its bottom edge (the orange bar), hands off until it beeps; turn it around on "
                  "the same edge until the ring shows 0°; turn it back. The ring is grey while it turns and orange "
