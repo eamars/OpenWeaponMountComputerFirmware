@@ -183,7 +183,7 @@ When writing a new config feature, follow this shape before inventing a separate
 
 LVGL UI code is intentionally direct: create the object, set its style/layout, attach callbacks, and return it. Use small helper functions only when they remove repeated UI setup already present in the module.
 
-What a view looks like and how it behaves follows the `embedded-ui-design` skill. Reuse the shared pieces built for it: `value_editor_create_button` / `value_editor_create_label` (buttons and cells), `value_editor` (editing a number), `display_concentric_radius` / `display_corner_clearance` (corners). Settings pages are built with `settings_ui` (`main/ui/core/settings_ui.h`); the old `lv_menu` settings helpers were removed in ADR-008.
+What a view looks like and how it behaves follows the `embedded-ui-design` skill. Reuse the shared pieces built for it: `ui_button_create` / `ui_label_create` and the named colours of `ui_theme` (buttons, cells, every colour), `ui_confirm` (a question before something that cannot be undone), `value_editor` (editing a number), `display_concentric_radius` / `display_corner_clearance` (corners). Settings pages are built with `settings_ui` (`main/ui/core/settings_ui.h`); the old `lv_menu` settings helpers were removed in ADR-008.
 
 Use LVGL locks when updating UI from tasks:
 

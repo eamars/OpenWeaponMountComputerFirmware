@@ -18,6 +18,9 @@ Over Wi-Fi (ADR-013; Settings, Advanced: Wi-Fi remote control on), the same comm
     venv\\Scripts\\python.exe tools\\remote_control\\rc_run.py scenario state_change --host 192.168.2.150
 The radio stops whenever the unit idles, so over Wi-Fi a scenario idles with `idle <s>` (the unit wakes itself by
 a timer) and connects again after it. Connecting never resets the unit; the ROM's reset lines are console only.
+
+Every scenario but `watchdog` ends by asking `lastreset`: an uptime shorter than the run means the unit restarted during
+it (a crash it came back from by itself), and the run fails, over USB and over Wi-Fi alike.
 """
 
 import argparse
@@ -98,9 +101,11 @@ REPLY_PREFIXES = {
     "layer": "@ok layer",
     "aim": "@ok aim",
     "compass": "@ok compass",
+    "beep": "@ok beep",
     "rifle": "@ok rifle",
     "stage": "@ok stage",
     "weather": "@ok weather",
+    "solve": "@ok solve",
 }
 FAILURE_MARKERS = (
     RESET_MARKER,
@@ -129,6 +134,7 @@ KEEP_AWAKE_S = 20.0       # re-select the home tile this often during long dwell
 WATCH_PERIOD_S = 10.0     # watch scenario: one `state` check this often
 READY_DRAIN_S = 1.0       # after the first answer, replies to earlier probes may still arrive
 FINAL_PUMP_S = 5.0        # keep reading this long after a scenario's last command
+RESTARTING_SCENARIOS = ("watchdog",)    # restart the unit on purpose: not failed by it
 # The level tile's layers (ADR-017), by their stored numbers (digital_level_view_controller.h)
 LAYER_BACKGROUNDS = 4     # Level, Block, Chevrons, Off
 LAYER_FOREGROUNDS = 4     # Match, Off, Dope, Stream
@@ -1082,6 +1088,24 @@ def parse_args(argv):
     return parser.parse_args(argv)
 
 
+def check_no_restart(session: Session, run_s: float):
+    """Fail the run when the unit started again during it: its uptime is shorter than the run.
+
+    Args:
+        session: The scenario's session, still open.
+        run_s: Seconds since the scenario began.
+    """
+    reply = session.command("lastreset")
+    match = re.search(r"uptime_s=(\d+)", reply)
+    if match is None:
+        print(f"note: no uptime from lastreset ({reply.strip()}); a restart during the run is not checked")
+        return
+    uptime_s = int(match.group(1))
+    if uptime_s + 1 < run_s:
+        detail = reply.strip().replace("@ok lastreset ", "")
+        session.failures.append(f"the unit restarted during the run, {uptime_s} s ago of {run_s:.0f} ({detail})")
+
+
 def main(argv) -> int:
     """Run one send or scenario session and return the process exit code (0 PASS, 1 FAIL)."""
     args = parse_args(argv)
@@ -1106,8 +1130,11 @@ def main(argv) -> int:
                 else:
                     session.command(args.line)
             else:
+                started = time.monotonic()
                 SCENARIOS[args.name](session)
                 session.pump(FINAL_PUMP_S)  # a crash right after the last command still counts
+                if args.name not in RESTARTING_SCENARIOS:
+                    check_no_restart(session, time.monotonic() - started)
         passed = session.verdict(args.min_lvgl_stack, args.min_largest_dma)
     finally:
         session.close()

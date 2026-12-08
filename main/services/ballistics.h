@@ -43,8 +43,9 @@ float ballistics_density_altitude_m(const ballistics_weather_t * weather);
 /** @brief Seconds since the Kestrel's weather last arrived; -1 when none has since the unit started */
 int32_t ballistics_kestrel_weather_age_s(void);
 
-// The stage (ADR-023 step 3): one wind for the stage, given at target A, and up to 15 targets, as many as the dope card
-// uses. Its layout is the stored format
+// The stage (ADR-023 step 3): one wind for the stage and up to 15 targets, as many as the dope card uses. The targets'
+// directions and the wind's are bearings in one frame (ADR-025): its 0 is the first target aimed, until a compass gives
+// north. Its layout is the stored format
 #define BALLISTICS_RANGE_MIN_M 25   // below it the range reads Off: the target is not on the card
 #define BALLISTICS_RANGE_MAX_M 1500
 #define BALLISTICS_STAGE_MAX 15     // the dope card's largest size
@@ -58,7 +59,8 @@ typedef enum {
 } ballistics_sent_t;
 typedef struct {
     uint16_t range_m;               // 0: not on the card
-    int16_t angle_x10;              // degrees from A, > 0 right; BALLISTICS_NOT_AIMED: on A's line
+    int16_t angle_x10;              // bearing, degrees in tenths, -180 to 180, > 0 right; BALLISTICS_NOT_AIMED: not
+                                    // aimed, taken on the reference's line
     int16_t inclination_x10;        // degrees, > 0 up, kept with the angle; 0 until aimed
     uint16_t reserved;
 } ballistics_target_t;
@@ -66,7 +68,7 @@ typedef struct {
 typedef struct {
     uint16_t wind_x10;              // m/s, tenths
     uint16_t gust_x10;              // m/s, tenths; 0: no second hold
-    uint16_t wind_clock;            // where the wind comes from at A, in half hours from 12:00: 0 head, 6 = 3:00 (right)
+    uint16_t wind_from_x10;         // the bearing the wind comes from, degrees in tenths, 0 to 3599
     uint16_t sent;                  // ballistics_sent_t: where the dope card stands
     ballistics_target_t target[BALLISTICS_STAGE_MAX];
 } ballistics_stage_t;
@@ -126,13 +128,20 @@ esp_err_t ballistics_clear_stage(void);
 
 /** @brief A copy of the stage */
 void ballistics_get_stage(ballistics_stage_t * stage);
-/** @brief The stage's wind; used and stored at once, only when it changed */
-esp_err_t ballistics_set_stage_wind(uint16_t wind_x10, uint16_t gust_x10, uint16_t wind_clock);
+/**
+ * @brief The reference: the first target on the card that is aimed, -1 when none is. The angles and the stage's wind
+ * are shown from it, and a target not aimed is taken on its line
+ */
+int ballistics_reference(const ballistics_stage_t * stage);
+/** @brief The reference's bearing, degrees; 0 when there is none */
+float ballistics_reference_deg(const ballistics_stage_t * stage);
+/** @brief The stage's wind, `wind_from_x10` a bearing in tenths of a degree; used and stored at once, only when it changed */
+esp_err_t ballistics_set_stage_wind(uint16_t wind_x10, uint16_t gust_x10, uint16_t wind_from_x10);
 /** @brief A target's range (below BALLISTICS_RANGE_MIN_M: off the card); used and stored at once, only when changed */
 esp_err_t ballistics_set_target_range(int index, uint16_t range_m);
 /**
- * @brief A target's aim (ADR-023 step 4): its angle from A (> 0 right) and its inclination (> 0 up), degrees in
- * tenths; BALLISTICS_NOT_AIMED clears it (A's line, level). Used and stored at once, only when it changed
+ * @brief A target's aim (ADR-023 step 4): its bearing (> 0 right) and its inclination (> 0 up), degrees in tenths;
+ * BALLISTICS_NOT_AIMED clears it (the reference's line, level). Used and stored at once, only when it changed
  */
 esp_err_t ballistics_set_target_aim(int index, int16_t angle_x10, int16_t inclination_x10);
 

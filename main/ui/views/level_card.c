@@ -7,6 +7,7 @@
 #include "dope_view.h"
 #include "display_shape.h"
 #include "system_config.h"
+#include "ui_theme.h"
 
 // Layout (ADR-018): the targets start 20 px under the tilt box (8 px margin, 58 px tall) and end 8 px from the
 // bottom edge. A target's outline keeps 6 px from the sides and a row's text another 8 px. No background: white
@@ -175,8 +176,8 @@ static void build_targets(void) {
     lv_obj_clean(card);
     memset(card_targets, 0, sizeof(card_targets));
 
-    const lv_color_t light_grey = lv_palette_lighten(LV_PALETTE_GREY, 3);
-    const lv_color_t orange = lv_palette_main(LV_PALETTE_ORANGE);
+    const lv_color_t light_grey = UI_COLOUR_TEXT_SOFT;
+    const lv_color_t orange = UI_COLOUR_ACCENT;
     const int32_t cells_width = card_width - 2 * CARD_CELL_MARGIN_PX;
     const int32_t cell_width = side_by_side ? cells_width / shown : cells_width;
     const int32_t cell_height = side_by_side ? card_height - CARD_MARK_PX - CARD_MARK_GAP_PX : card_height / shown;
@@ -191,7 +192,7 @@ static void build_targets(void) {
         lv_obj_set_size(w->cell, cell_width, cell_height);
         lv_obj_set_style_pad_hor(w->cell, side_by_side ? 0 : CARD_ROW_PAD_PX, LV_PART_MAIN);
         lv_obj_set_style_border_width(w->cell, CARD_OUTLINE_PX, LV_PART_MAIN);
-        lv_obj_set_style_border_color(w->cell, lv_color_white(), LV_PART_MAIN);
+        lv_obj_set_style_border_color(w->cell, UI_COLOUR_TEXT, LV_PART_MAIN);
         lv_obj_set_style_border_opa(w->cell, LV_OPA_TRANSP, LV_PART_MAIN);
         lv_obj_set_style_radius(w->cell, display_concentric_radius(CARD_CELL_MARGIN_PX), LV_PART_MAIN);
         lv_obj_set_scrollable(w->cell, false);
@@ -215,11 +216,11 @@ static void build_targets(void) {
         w->name = create_text(lead, CARD_NAME_FONT, orange);
         w->range_line = create_group(lead, LV_FLEX_FLOW_ROW);
         lv_obj_set_style_pad_column(w->range_line, 3, LV_PART_MAIN);
-        w->range = create_text(w->range_line, CARD_RANGE_FONT, lv_color_white());
+        w->range = create_text(w->range_line, CARD_RANGE_FONT, UI_COLOUR_TEXT);
         lv_obj_t * unit = create_text(w->range_line, CARD_NAME_FONT, light_grey);
         lv_label_set_text(unit, "m");
 
-        w->elevation = create_text(holds, CARD_ELEVATION_FONT, lv_color_white());
+        w->elevation = create_text(holds, CARD_ELEVATION_FONT, UI_COLOUR_TEXT);
         lv_obj_t * wind_group = holds;
         if (!side_by_side) {
             // The elevation's right edge is fixed, so the decimal points line up down the card
@@ -227,13 +228,13 @@ static void build_targets(void) {
             wind_group = create_group(w->cell, LV_FLEX_FLOW_COLUMN);
             lv_obj_align(wind_group, LV_ALIGN_RIGHT_MID, 0, 0);
         }
-        w->wind = create_text(wind_group, CARD_WIND_FONT, lv_color_white());
+        w->wind = create_text(wind_group, CARD_WIND_FONT, UI_COLOUR_TEXT);
         w->gust = create_text(wind_group, CARD_GUST_FONT, light_grey);
     }
 
     window_mark = lv_obj_create(card);
     lv_obj_remove_style_all(window_mark);
-    lv_obj_set_style_bg_color(window_mark, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(window_mark, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(window_mark, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_radius(window_mark, CARD_MARK_PX / 2, LV_PART_MAIN);
     lv_obj_set_clickable(window_mark, false);

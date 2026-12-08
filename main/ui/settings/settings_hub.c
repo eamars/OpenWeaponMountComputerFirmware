@@ -13,6 +13,7 @@
 #include "timer_view.h"
 #include "dope_view.h"
 #include "kestrel_page.h"
+#include "compass_page.h"
 #include "settings_ui.h"
 
 
@@ -66,6 +67,8 @@ void create_config_view(lv_obj_t * tile) {
                       create_kestrel_settings_page());
     settings_row_link(hub, LV_SYMBOL_GPS, "Level", digital_level_settings_summary, NULL,
                       create_digital_level_settings_page());
+    // The compass's calibration by the user (ADR-025); LVGL has no compass symbol yet
+    settings_row_link(hub, LV_SYMBOL_LOOP, "Compass", compass_settings_summary, NULL, create_compass_settings_page());
 #endif  // USE_BNO085
     settings_row_link(hub, LV_SYMBOL_IMAGE, "Display", system_display_settings_summary, NULL,
                       create_display_settings_page());

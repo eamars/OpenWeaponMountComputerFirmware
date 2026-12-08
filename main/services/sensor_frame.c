@@ -123,8 +123,9 @@ esp_err_t sensor_frame_init(bno085_ctx_t * dev) {
 
     // The accelerometer's zero-g offset is the level's zero, so its dynamic calibration is off: with it on, each
     // handling moved the zero by 0.05 to 0.1 degrees, with it off 0.02, both on a placement marker (ADR-011 progress).
-    // The gyroscope's stays on (it matters while moving, not for the tilt at rest); the magnetometer is not used
-    esp_err_t cal_ret = bno085_set_dynamic_calibration(dev, SH2_CAL_GYRO);
+    // The gyroscope's is off too: panning between targets fooled it into a false zero (ADR-025). Each sensor's
+    // calibration is the one saved in the sensor; the user's routine is the only time it learns
+    esp_err_t cal_ret = bno085_set_dynamic_calibration(dev, 0);
 
     // The old Tare page persisted a tare that reorients the game rotation vector; the frame above is the sensor's own
     bool cleared = false;

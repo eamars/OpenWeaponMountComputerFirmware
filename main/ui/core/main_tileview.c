@@ -16,6 +16,7 @@
 #include "point_of_aim_view.h"
 #include "opentrickler_remote_controller_view.h"
 #include "sensor_calibration_view.h"
+#include "compass_calibration_view.h"
 #include "low_power_mode.h"
 #include "resolver.h"
 #include "resolver_view.h"
@@ -28,6 +29,7 @@
 lv_obj_t * main_tileview = NULL;
 lv_obj_t * tile_ota_mode_view = NULL;
 lv_obj_t * tile_sensor_calibration_view = NULL;
+lv_obj_t * tile_compass_calibration_view = NULL;
 
 lv_obj_t * default_tile = NULL;
 
@@ -178,6 +180,11 @@ void create_main_tileview(lv_obj_t *parent)
     tile_sensor_calibration_view = lv_tileview_add_tile(main_tileview, 0, 2, LV_DIR_BOTTOM);
     lv_obj_set_user_data(tile_sensor_calibration_view, enter_sensor_calibration_mode);  // No need for callback
     create_sensor_calibration_view(tile_sensor_calibration_view);
+
+    // The compass's calibration by the user (ADR-025): entered from Settings, Compass; left by its own buttons
+    tile_compass_calibration_view = lv_tileview_add_tile(main_tileview, 0, 0, LV_DIR_NONE);
+    lv_obj_set_user_data(tile_compass_calibration_view, enter_compass_calibration_mode);
+    create_compass_calibration_view(tile_compass_calibration_view);
 
     // Configuration view (Swiped right from digital level view). Every setting it shows is read at start-up, so it
     // does not depend on the other views being created first. The last column: the only swipe is back to the level

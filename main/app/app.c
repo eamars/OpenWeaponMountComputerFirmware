@@ -16,6 +16,7 @@
 
 #include "app.h"
 #include "sensor_frame.h"
+#include "compass.h"
 #include "digital_level_view.h"
 #include "timer_view.h"
 #include "dope_view.h"
@@ -185,6 +186,9 @@ void app_main(void)
 
     // The factory calibration, and no old tare left in the sensor (ADR-011)
     ESP_ERROR_CHECK_WITHOUT_ABORT(sensor_frame_init(bno085_dev));
+
+    // The compass's calibration by the user: its record, and the sensor's periodic saving off (ADR-025)
+    ESP_ERROR_CHECK_WITHOUT_ABORT(compass_init(bno085_dev));
 #endif  // USE_BNO085
 
     // Initialize WiFi before the display: the Wi-Fi service needs no UI; the UI reads its state through the

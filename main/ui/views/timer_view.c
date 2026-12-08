@@ -11,6 +11,7 @@
 #include "main_tileview.h"
 #include "value_editor.h"
 #include "settings_ui.h"
+#include "ui_theme.h"
 
 #include <string.h>
 
@@ -19,7 +20,7 @@
 #define NVS_NAMESPACE "CT"
 
 // Layout of the tile (ADR-006): an 8 px margin, 20 px between targets, corners concentric with the panel's
-#define TIMER_TILE_GAP_PX 20
+#define TIMER_TILE_GAP_PX UI_GAP_PX
 
 #define TIMER_PRESET_MAX_S (10 * 60)
 
@@ -98,7 +99,8 @@ static void refresh_preset_widgets() {
         }
         char text[8];
         format_time(text, sizeof(text), countdown_timer_config.preset_s[i]);
-        lv_label_set_text(preset_widgets[i].label, text);
+        // The armed one: selected, with a tick
+        lv_label_set_text_fmt(preset_widgets[i].label, "%s%s", i == selected_preset ? LV_SYMBOL_OK "  " : "", text);
 
         if (i == selected_preset) {
             lv_obj_add_state(preset_widgets[i].button, LV_STATE_CHECKED);
@@ -237,7 +239,7 @@ void create_countdown_timer_config_view(lv_obj_t * parent) {
     parent_container = lv_obj_create(parent);
     lv_obj_remove_style_all(parent_container);
     lv_obj_set_size(parent_container, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(parent_container, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(parent_container, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(parent_container, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_pad_all(parent_container, DISPLAY_MARGIN_PX, LV_PART_MAIN);
     lv_obj_set_style_pad_row(parent_container, TIMER_TILE_GAP_PX, LV_PART_MAIN);
@@ -246,7 +248,7 @@ void create_countdown_timer_config_view(lv_obj_t * parent) {
     lv_obj_set_flex_flow(parent_container, LV_FLEX_FLOW_COLUMN);
 
     for (int i = 0; i < TIMER_PRESET_COUNT; i++) {
-        lv_obj_t * button = value_editor_create_button(parent_container, LV_PALETTE_ORANGE);
+        lv_obj_t * button = ui_button_create(parent_container, UI_LOOK_NEUTRAL);
         // Each preset takes an equal share of what the margins and gaps leave, in either direction
         lv_obj_set_flex_grow(button, 1);
         lv_obj_set_size(button, lv_pct(100), lv_pct(100));
@@ -254,7 +256,7 @@ void create_countdown_timer_config_view(lv_obj_t * parent) {
         lv_obj_add_event_cb(button, preset_long_pressed_cb, LV_EVENT_LONG_PRESSED, (void *) (intptr_t) i);
 
         preset_widgets[i].button = button;
-        preset_widgets[i].label = value_editor_create_label(button, &lv_font_montserrat_40);
+        preset_widgets[i].label = ui_label_create(button, &lv_font_montserrat_40);
     }
 
     editor = value_editor_create(parent);

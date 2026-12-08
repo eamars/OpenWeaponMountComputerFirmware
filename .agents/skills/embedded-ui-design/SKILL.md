@@ -36,12 +36,12 @@ Unit conversion for watch guidance: one watchOS point (2/326 inch) and one Wear 
 
 ## This project's design language (measured, ADR-006 and ADR-007)
 
-- Background `lv_color_black()`; inactive cells `lv_palette_darken(LV_PALETTE_GREY, 3)`; pressed `lv_palette_main(LV_PALETTE_GREY)`; primary or selected `LV_PALETTE_ORANGE` (main or darken 2); destructive `LV_PALETTE_RED` darken 2 to 3; captions `lv_palette_lighten(LV_PALETTE_GREY, 1)`; text white.
-- Buttons and cells: `value_editor_create_button()` (radius `display_concentric_radius(DISPLAY_MARGIN_PX)`, no shadow) and `value_editor_create_label()`.
-- Constants: `DISPLAY_MARGIN_PX` 8, `DISP_CORNER_RADIUS_PX` 30 (DO0164FMST05: R2.30 mm), gap 20 px, cell 122 px (`DOPE_CELL_PX`), editor value row 96 px.
+- Colours and buttons: `main/ui/core/ui_theme.h`, as the user manual's board 00 draws them (`docs/user_manual/tools/guide00.py`). A view names a colour by its meaning (`UI_COLOUR_ACCENT`, `UI_COLOUR_CAPTION`...) and never picks a palette colour itself; a new meaning is a new name there. Four button looks: main action orange, confirm a value blue, cannot be undone red, neutral grey; pressed dark grey, selected (`LV_STATE_CHECKED`) the action's orange with a tick, working grey with orange words. Never red words on grey, never a greyed-out button (hide it, or show the work under way).
+- Buttons and labels: `ui_button_create(parent, look)` (shared styles, the concentric radius, no shadow), `ui_button_set_look()`, `ui_button_set_working()`, `ui_label_create()`.
+- Constants: `DISPLAY_MARGIN_PX` 8, `DISP_CORNER_RADIUS_PX` 30 (DO0164FMST05: R2.30 mm), gap 20 px (`UI_GAP_PX`), an action 122 px high (`UI_ACTION_PX`), a row and what starts something that cannot be undone 96 px in portrait (`UI_ROW_PX`).
 - Fonts: montserrat 20 (captions), 32 (button labels, names), 40 to 48 (values), `font_dope_digits_64/84` (numbers read at a glance).
 - Layout: grids per rotation (`set_rotation_*`), portrait stacks, landscape side by side; every UI is designed and shown in both orientations.
-- Shared pieces to reuse, not copy: `value_editor` (numbers), the confirmation screen in `main/ui/views/dope_view.c` (clear), the timer tile's preset buttons.
+- Shared pieces to reuse, not copy: `value_editor` (numbers), the confirmation `ui_confirm` (`main/ui/core/ui_confirm.h`), the timer tile's preset buttons.
 
 ## Relation to the other project skills
 

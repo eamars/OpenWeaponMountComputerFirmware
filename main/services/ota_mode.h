@@ -1,8 +1,10 @@
 #ifndef OTA_MODE_H_
 #define OTA_MODE_H_
 
+#include <stddef.h>
 #include <stdint.h>
 
+#include "esp_err.h"
 #include "lvgl.h"
 #include "settings_ui.h"
 
@@ -50,6 +52,25 @@ typedef struct {
 #define OTA_UPDATE_TASK_STACK 7168     // internal RAM. An HTTPS update uses about 4.7 KB
 #define OTA_UPDATE_TASK_PRIORITY 7
 
+// Where the update stands, as the screens show it
+typedef enum {
+    OTA_STATUS_WAITING = 0,     // for the network
+    OTA_STATUS_CHECKING,        // asking the update sources
+    OTA_STATUS_NONE,            // nothing to offer
+    OTA_STATUS_OFFERED,         // a newer firmware found, not installed
+    OTA_STATUS_INSTALLING,      // after Install: `step` says which part
+    OTA_STATUS_INSTALLED,       // restart to run it
+    OTA_STATUS_FAILED,          // the running firmware stays; `err` says why
+} ota_status_state_e;
+
+typedef struct {
+    ota_status_state_e state;
+    const char * step;          // while installing: connecting, preparing, downloading or checking; "" otherwise
+    int read;                   // bytes of the firmware read
+    int size;                   // its size; 0 until known, or when the server sent none
+    esp_err_t err;              // the failure's code
+} ota_status_t;
+
 
 #ifdef __cplusplus
 extern "C" {
@@ -61,6 +82,9 @@ void create_ota_prompt_view(lv_obj_t * parent);
 void enter_ota_mode(bool enable);
 /** @brief True while the OTA tile is shown (an update may be downloading); any task */
 bool ota_mode_is_active(void);
+/** @brief Where the update stands, and the version offered ("" when none); any task */
+void ota_mode_get_status(ota_status_t * status, char * version, size_t version_size);
+const char * ota_status_state_name(ota_status_state_e state);
 /** @brief The hub's "Update available" row, hidden until a newer firmware is found (ADR-008) */
 lv_obj_t * create_settings_update_row(settings_page_t * hub);
 

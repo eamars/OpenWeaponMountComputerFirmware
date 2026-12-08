@@ -12,16 +12,17 @@
 #include "ui_bridge.h"
 #include "value_editor.h"
 #include "wifi.h"
+#include "ui_theme.h"
 
 #define TAG "SettingsUI"
 
 // Sizes (ADR-008, `embedded-ui-design`): an 8 px margin, 20 px between targets, the header pinned
-#define SET_GAP_PX 20
+#define SET_GAP_PX UI_GAP_PX
 #define SET_HEADER_PORTRAIT_PX 92           // across the top; 92 so three 96 px rows fill the rest exactly
 #define SET_HEADER_LANDSCAPE_PX 122         // down the left
 #define SET_BACK_LANDSCAPE_PX 96            // landscape: Back's height in the column
-#define SET_ROW_PORTRAIT_PX 96              // portrait, three rows a screen (the owner's choice by hand, 2026-11-07)
-#define SET_ROW_LANDSCAPE_PX 122
+#define SET_ROW_PORTRAIT_PX UI_ROW_PX              // portrait, three rows a screen (the owner's choice by hand, 2026-11-07)
+#define SET_ROW_LANDSCAPE_PX UI_ACTION_PX
 #define SET_ROW_PAD_PX 20                   // inside a row, left and right
 #define SET_SWITCH_W_PX 60                  // leaves a toggle's label 148 px: two lines for most labels
 #define SET_SWITCH_H_PX 34
@@ -30,7 +31,6 @@
 #define SET_PAGES_MAX 20
 #define SET_STACK_MAX 4
 #define SET_REFRESH_MS 500
-#define SET_RESET_COLOUR lv_palette_darken(LV_PALETTE_RED, 3)
 
 typedef enum {
     ROW_LINK,
@@ -302,9 +302,9 @@ static void layout_page(settings_page_t * page) {
 
 static void layout_confirm(void) {
     static const int32_t portrait_cols[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t portrait_rows[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t portrait_rows[] = {LV_GRID_FR(1), UI_ACTION_PX, UI_ACTION_PX, LV_GRID_TEMPLATE_LAST};
     static const int32_t landscape_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t landscape_rows[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t landscape_rows[] = {LV_GRID_FR(1), UI_ACTION_PX, LV_GRID_TEMPLATE_LAST};
 
     if (is_portrait()) {
         lv_obj_set_grid_dsc_array(confirm_screen, portrait_cols, portrait_rows);
@@ -583,7 +583,7 @@ static lv_obj_t * create_swatch(lv_obj_t * parent) {
     lv_obj_set_style_radius(swatch, LV_RADIUS_CIRCLE, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(swatch, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_border_width(swatch, 2, LV_PART_MAIN);
-    lv_obj_set_style_border_color(swatch, lv_palette_lighten(LV_PALETTE_GREY, 1), LV_PART_MAIN);
+    lv_obj_set_style_border_color(swatch, UI_COLOUR_CAPTION, LV_PART_MAIN);
     return swatch;
 }
 
@@ -600,7 +600,7 @@ static row_t * add_row(settings_page_t * page, row_t * row, const char * symbol,
         lv_obj_set_style_pad_hor(row->button, SET_ROW_PAD_PX, LV_PART_MAIN);  // in line with the row labels
         lv_obj_set_flex_flow(row->button, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(row->button, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        row->label = value_editor_create_label(row->button, &lv_font_montserrat_20);
+        row->label = ui_label_create(row->button, &lv_font_montserrat_20);
         lv_obj_set_flex_grow(row->label, 1);
         lv_label_set_long_mode(row->label, LV_LABEL_LONG_MODE_WRAP);
         lv_label_set_text(row->label, "");
@@ -610,7 +610,7 @@ static row_t * add_row(settings_page_t * page, row_t * row, const char * symbol,
         return row;
     }
 
-    row->button = value_editor_create_button(page->list, LV_PALETTE_ORANGE);
+    row->button = ui_button_create(page->list, UI_LOOK_NEUTRAL);
     lv_obj_set_scroll_on_focus(row->button, false);   // the list's position is the grid's
     lv_obj_set_width(row->button, lv_pct(100));
     lv_obj_set_style_pad_hor(row->button, SET_ROW_PAD_PX, LV_PART_MAIN);
@@ -620,8 +620,8 @@ static row_t * add_row(settings_page_t * page, row_t * row, const char * symbol,
     lv_obj_add_event_cb(row->button, row_clicked_cb, LV_EVENT_SHORT_CLICKED, row);
 
     if (symbol != NULL) {
-        lv_obj_t * icon = value_editor_create_label(row->button, &lv_font_montserrat_28);
-        lv_obj_set_style_text_color(icon, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+        lv_obj_t * icon = ui_label_create(row->button, &lv_font_montserrat_28);
+        lv_obj_set_style_text_color(icon, UI_COLOUR_ACCENT, LV_PART_MAIN);
         lv_label_set_text(icon, symbol);
     }
 
@@ -634,7 +634,7 @@ static row_t * add_row(settings_page_t * page, row_t * row, const char * symbol,
     lv_obj_set_flex_flow(column, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(column, 4, LV_PART_MAIN);
 
-    row->label = value_editor_create_label(column, &lv_font_montserrat_24);
+    row->label = ui_label_create(column, &lv_font_montserrat_24);
     lv_obj_set_width(row->label, lv_pct(100));
     lv_label_set_long_mode(row->label, LV_LABEL_LONG_MODE_WRAP);
     lv_label_set_text(row->label, label);
@@ -642,10 +642,10 @@ static row_t * add_row(settings_page_t * page, row_t * row, const char * symbol,
 
     // A toggle's switch shows its state (its knob's side and colour), so its label gets the row's two lines
     if (row->kind != ROW_RESET && row->kind != ROW_OPTION && row->kind != ROW_TOGGLE) {
-        row->value_label = value_editor_create_label(column, &lv_font_montserrat_20);
+        row->value_label = ui_label_create(column, &lv_font_montserrat_20);
         lv_obj_set_width(row->value_label, lv_pct(100));
         lv_label_set_long_mode(row->value_label, LV_LABEL_LONG_MODE_WRAP);
-        lv_obj_set_style_text_color(row->value_label, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+        lv_obj_set_style_text_color(row->value_label, UI_COLOUR_ACCENT, LV_PART_MAIN);
     }
 
     if (page != choice_page && page->row_count < SET_ROWS_MAX) {
@@ -725,9 +725,9 @@ void settings_row_toggle(settings_page_t * page, const char * label, bool (*get)
     row->sw = lv_switch_create(row->button);
     lv_obj_set_clickable(row->sw, false);
     lv_obj_set_size(row->sw, SET_SWITCH_W_PX, SET_SWITCH_H_PX);
-    lv_obj_set_style_bg_color(row->sw, lv_palette_darken(LV_PALETTE_GREY, 2), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(row->sw, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_INDICATOR | LV_STATE_CHECKED);
-    lv_obj_set_style_bg_color(row->sw, lv_color_white(), LV_PART_KNOB);
+    lv_obj_set_style_bg_color(row->sw, UI_COLOUR_SWITCH_OFF, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(row->sw, UI_COLOUR_ACCENT, LV_PART_INDICATOR | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(row->sw, UI_COLOUR_TEXT, LV_PART_KNOB);
 }
 
 
@@ -760,7 +760,7 @@ lv_obj_t * settings_row_action(settings_page_t * page, const char * symbol, cons
     row->destructive = destructive;
     add_row(page, row, symbol, label);
     if (destructive) {
-        lv_obj_set_style_bg_color(row->button, SET_RESET_COLOUR, LV_PART_MAIN);
+        ui_button_set_look(row->button, UI_LOOK_DANGER);
     }
     return row->button;
 }
@@ -778,7 +778,7 @@ void settings_row_reset(settings_page_t * page, const char * label, const char *
     row->action = reset;
     row->ctx = ctx;
     add_row(page, row, NULL, label);
-    lv_obj_set_style_bg_color(row->button, SET_RESET_COLOUR, LV_PART_MAIN);
+    ui_button_set_look(row->button, UI_LOOK_DANGER);
 }
 
 
@@ -798,13 +798,13 @@ void settings_row_highlight(settings_page_t * page) {
         return;
     }
     row_t * row = page->rows[page->row_count - 1];
-    lv_obj_set_style_bg_color(row->button, lv_palette_darken(LV_PALETTE_ORANGE, 2), LV_PART_MAIN);
+    ui_button_set_look(row->button, UI_LOOK_ACTION);
     if (row->value_label != NULL) {
-        lv_obj_set_style_text_color(row->value_label, lv_color_white(), LV_PART_MAIN);
+        lv_obj_set_style_text_color(row->value_label, UI_COLOUR_TEXT, LV_PART_MAIN);
     }
     uint32_t children = lv_obj_get_child_count(row->button);        // the icon
     for (uint32_t i = 0; i < children; i++) {
-        lv_obj_set_style_text_color(lv_obj_get_child(row->button, i), lv_color_white(), LV_PART_MAIN);
+        lv_obj_set_style_text_color(lv_obj_get_child(row->button, i), UI_COLOUR_TEXT, LV_PART_MAIN);
     }
 }
 
@@ -850,7 +850,8 @@ static void open_choice(row_t * source) {
         row->index = i;
         add_row(choice_page, row, i == current ? LV_SYMBOL_OK : NULL, source->options[i]);
         if (i == current) {
-            lv_obj_set_style_bg_color(row->button, lv_palette_darken(LV_PALETTE_ORANGE, 2), LV_PART_MAIN);
+            lv_obj_add_state(row->button, LV_STATE_CHECKED);
+            lv_obj_set_style_text_color(lv_obj_get_child(row->button, 0), UI_COLOUR_TEXT, LV_PART_MAIN);  // the tick
         }
         if (source->kind == ROW_COLOUR) {
             lv_obj_set_style_bg_color(create_swatch(row->button), source->colour(i), LV_PART_MAIN);
@@ -876,8 +877,7 @@ static void open_confirm(row_t * row) {
     confirm_row = row;
     lv_label_set_text(confirm_label, row->question);
     lv_label_set_text(confirm_action_label, row->confirm != NULL ? row->confirm : "OK");
-    lv_obj_set_style_bg_color(confirm_action_button, row->destructive ? lv_palette_darken(LV_PALETTE_RED, 2) :
-                              lv_palette_darken(LV_PALETTE_ORANGE, 2), LV_PART_MAIN);
+    ui_button_set_look(confirm_action_button, row->destructive ? UI_LOOK_DANGER : UI_LOOK_ACTION);
     layout_confirm();
     lv_obj_set_hidden(confirm_screen, false);
     lv_obj_move_foreground(confirm_screen);
@@ -903,7 +903,7 @@ static void create_confirm(void) {
     confirm_screen = lv_obj_create(root);
     lv_obj_remove_style_all(confirm_screen);
     lv_obj_set_size(confirm_screen, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(confirm_screen, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(confirm_screen, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(confirm_screen, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_pad_all(confirm_screen, DISPLAY_MARGIN_PX, LV_PART_MAIN);
     lv_obj_set_style_pad_row(confirm_screen, SET_GAP_PX, LV_PART_MAIN);
@@ -912,16 +912,16 @@ static void create_confirm(void) {
     lv_obj_set_clickable(confirm_screen, true);     // nothing behind it takes a tap
     lv_obj_set_hidden(confirm_screen, true);
 
-    confirm_label = value_editor_create_label(confirm_screen, &lv_font_montserrat_24);
+    confirm_label = ui_label_create(confirm_screen, &lv_font_montserrat_24);
     lv_label_set_long_mode(confirm_label, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_align(confirm_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
 
-    confirm_action_button = value_editor_create_button(confirm_screen, LV_PALETTE_RED);
-    confirm_action_label = value_editor_create_label(confirm_action_button, &lv_font_montserrat_32);
+    confirm_action_button = ui_button_create(confirm_screen, UI_LOOK_DANGER);
+    confirm_action_label = ui_label_create(confirm_action_button, &lv_font_montserrat_32);
     lv_obj_add_event_cb(confirm_action_button, confirm_action_cb, LV_EVENT_SHORT_CLICKED, NULL);
 
-    confirm_cancel_button = value_editor_create_button(confirm_screen, LV_PALETTE_GREY);
-    lv_label_set_text(value_editor_create_label(confirm_cancel_button, &lv_font_montserrat_32), "Cancel");
+    confirm_cancel_button = ui_button_create(confirm_screen, UI_LOOK_NEUTRAL);
+    lv_label_set_text(ui_label_create(confirm_cancel_button, &lv_font_montserrat_32), "Cancel");
     lv_obj_add_event_cb(confirm_cancel_button, confirm_cancel_cb, LV_EVENT_SHORT_CLICKED, NULL);
 }
 
@@ -954,21 +954,21 @@ static settings_page_t * page_create(const char * title, bool with_back) {
     lv_obj_set_clickable(page->header, false);
 
     if (with_back) {
-        page->back = value_editor_create_button(page->header, LV_PALETTE_ORANGE);
-        lv_obj_t * arrow = value_editor_create_label(page->back, &lv_font_montserrat_40);
-        lv_obj_set_style_text_color(arrow, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+        page->back = ui_button_create(page->header, UI_LOOK_NEUTRAL);
+        lv_obj_t * arrow = ui_label_create(page->back, &lv_font_montserrat_40);
+        lv_obj_set_style_text_color(arrow, UI_COLOUR_ACCENT, LV_PART_MAIN);
         lv_label_set_text(arrow, LV_SYMBOL_LEFT);
         lv_obj_add_event_cb(page->back, back_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
     }
 
-    page->status = value_editor_create_label(page->header, &lv_font_montserrat_20);
-    lv_obj_set_style_text_color(page->status, lv_palette_lighten(LV_PALETTE_GREY, 1), LV_PART_MAIN);
+    page->status = ui_label_create(page->header, &lv_font_montserrat_20);
+    lv_obj_set_style_text_color(page->status, UI_COLOUR_CAPTION, LV_PART_MAIN);
     char status[40];
     format_status(status, sizeof(status));
     lv_label_set_text(page->status, status);
 
-    page->title = value_editor_create_label(page->header, &lv_font_montserrat_28);
-    lv_obj_set_style_text_color(page->title, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    page->title = ui_label_create(page->header, &lv_font_montserrat_28);
+    lv_obj_set_style_text_color(page->title, UI_COLOUR_ACCENT, LV_PART_MAIN);
     lv_label_set_long_mode(page->title, LV_LABEL_LONG_MODE_WRAP);
     lv_label_set_text(page->title, title);
 
@@ -984,7 +984,7 @@ static settings_page_t * page_create(const char * title, bool with_back) {
     lv_obj_set_style_width(page->list, 4, LV_PART_SCROLLBAR);
     lv_obj_set_style_pad_right(page->list, 1, LV_PART_SCROLLBAR);
     lv_obj_set_style_radius(page->list, 2, LV_PART_SCROLLBAR);
-    lv_obj_set_style_bg_color(page->list, lv_palette_lighten(LV_PALETTE_GREY, 1), LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_color(page->list, UI_COLOUR_CAPTION, LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_opa(page->list, LV_OPA_COVER, LV_PART_SCROLLBAR);
 
     page->body = lv_obj_create(page->obj);
@@ -1013,7 +1013,7 @@ settings_page_t * settings_ui_create(lv_obj_t * tile) {
     root = lv_obj_create(tile);
     lv_obj_remove_style_all(root);
     lv_obj_set_size(root, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(root, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(root, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_scrollable(root, false);
 

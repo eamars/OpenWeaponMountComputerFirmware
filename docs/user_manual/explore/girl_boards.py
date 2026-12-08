@@ -1,0 +1,525 @@
+"""Just for fun, not a design: boards 00 to 02 re-skinned for an AI's anime girl, one theme per girl.
+
+- claude: Claude娘, "ors scholar": very long orange hair, an orange flower and a black bow, a white scholar dress with
+  a black corset, a white capelet and a gold chain. Her colours: orange, ivory, corset black, gold.
+- deepseek: DeepSeek's whale girl (大肥鱼): very long gradient-blue hair, whale-fin ears, blue bows, a whale tail,
+  a navy maid dress with a white frilled apron. Her colours: DeepSeek blue, navy, sea-glass mint, white lace.
+
+The real boards are drawn by ../tools; this script takes their HTML and re-skins it: every colour mapped to the girl's,
+the buttons glossed, rounded fonts, a themed page, and the girl herself (stickers cut from art/, made by make_girls.py
+on the local image service). Nothing in ../tools changes. The four button meanings keep four distinct colours.
+On the level (board 02) the levelled screen shows her flat redraw (art/<girl>_flat.png, her key visual redrawn flat
+by the image service's edit model) on her field colour, and each lean turns the screen one of her colours.
+
+    venv/Scripts/python docs/user_manual/explore/girl_boards.py claude|deepseek [--canvas DIR]
+
+Writes docs/user_manual/build/<girl>_00_buttons.png and <girl>_01_at_a_glance.png (and their HTML); with --canvas,
+also the design canvas's <Girl>Buttons.dc.html and <Girl>Glance.dc.html into DIR, for its "Editions (for fun)" page."""
+import argparse
+import base64
+import io
+import json
+import pathlib
+import re
+import sys
+import urllib.parse
+
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+HERE = pathlib.Path(__file__).parent
+sys.path.insert(0, str(HERE.parent / "tools"))
+import boards     # noqa: E402
+import build      # noqa: E402
+import guide00    # noqa: E402
+import layout     # noqa: E402
+import screens    # noqa: E402
+
+OUT = HERE.parent / "build"
+ART = HERE / "art"
+# The canvas's file for each board: <girl><name>.dc.html, on its own page beside the real boards
+CANVAS_NAMES = {"00_buttons": "Buttons", "01_at_a_glance": "Glance", "02_level": "Level"}
+HEX = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])")
+
+# The boards' own colours, by what they are; each theme maps them
+ON_UNIT = ["#000000", "#000", "#ffffff", "#fff", "#ff9800", "#212121", "#bdbdbd", "#757575", "#ff5252", "#ef5350",
+           "#ffc107", "#ffcc80", "#ffb74d", "#ffe0b2", "#2c2c30", "#4a4a4e", "#6d6d72"]
+BUTTONS = ["#f57c00", "#0288d1", "#c62828", "#424242"]     # action, confirm, danger, neutral
+MEANINGS = ["action", "confirm", "danger", "neutral"]
+LEFT, RIGHT, LEVEL = "#03a9f4", "#ffc107", "#8bc34a"      # the level's default colours, as screens.py draws them
+LEVEL_RECTS = {(w, h): f'<rect width="{w}" height="{h}" fill="#8bc34a"></rect>'   # a levelled screen's whole fill
+               for w, h in ((280, 456), (456, 280))}
+PRESSED = "#212121"
+
+# ---- the themes ------------------------------------------------------------------------------------------------------
+
+PETAL = "M0 -12 C7 -12 10 -3 6 4 C4 8 0 11 0 11 C0 11 -4 8 -6 4 C-10 -3 -7 -12 0 -12 Z"
+
+
+def sparkle(x, y, size, colour):
+    s = size / 2
+    return (f'<svg class="deco" style="left:{x}px;top:{y}px" width="{size}" height="{size}" viewBox="-{s} -{s} {size} {size}">'
+            f'<path d="M0 -{s} Q{s*.18} -{s*.18} {s} 0 Q{s*.18} {s*.18} 0 {s} Q-{s*.18} {s*.18} -{s} 0 '
+            f'Q-{s*.18} -{s*.18} 0 -{s} Z" fill="{colour}"></path></svg>')
+
+
+def blossom(x, y, size, opacity, rot):
+    petals = "".join(f'<path d="{PETAL}" transform="rotate({i * 72}) translate(0 -11)" fill="#ffb06a" '
+                     f'stroke="#e8702a" stroke-width="1.2"></path>' for i in range(5))
+    return (f'<svg class="deco" style="left:{x}px;top:{y}px;opacity:{opacity}" width="{size}" height="{size}" '
+            f'viewBox="-32 -32 64 64"><g transform="rotate({rot})">{petals}<circle r="5" fill="#d8a947"></circle>'
+            f'</g></svg>')
+
+
+def petal(x, y, size, rot):
+    return (f'<svg class="deco" style="left:{x}px;top:{y}px;opacity:.75" width="{size}" height="{size}" '
+            f'viewBox="-14 -14 28 28"><path d="{PETAL}" transform="rotate({rot})" fill="#ffb06a" stroke="#e8702a" '
+            f'stroke-width="1.2"></path></svg>')
+
+
+def gold_chain(y):
+    links = "".join(f'<ellipse cx="{x}" cy="6" rx="7" ry="4" fill="none" stroke="#d8a947" stroke-width="2"></ellipse>'
+                    for x in range(8, 1260, 13))
+    return f'<svg class="deco" style="left:42px;top:{y}px;opacity:.7" width="1270" height="12">{links}</svg>'
+
+
+def claude_deco(height):
+    d = [blossom(1260, 330, 64, .55, 10), blossom(1290, 980, 50, .45, 30), blossom(-14, height - 120, 80, .5, 5),
+         blossom(640, height - 70, 46, .4, 50), blossom(1180, height - 140, 64, .5, 20)]
+    d += [petal(1220, 450, 22, 40), petal(1300, 660, 18, 120), petal(1240, 1200, 20, 200), petal(30, 720, 18, 300),
+          petal(900, height - 40, 18, 160)]
+    d += [sparkle(520, 40, 26, "#d8a947"), sparkle(570, 92, 14, "#f08a3c"), sparkle(1320, 250, 18, "#d8a947"),
+          sparkle(20, 1000, 20, "#f08a3c"), sparkle(1320, 1400, 22, "#d8a947")]
+    return "".join(d) + gold_chain(232)
+
+
+def bubble(x, y, r, opacity=.6):
+    return (f'<svg class="deco" style="left:{x}px;top:{y}px;opacity:{opacity}" width="{2 * r + 4}" height="{2 * r + 4}">'
+            f'<circle cx="{r + 2}" cy="{r + 2}" r="{r}" fill="rgba(143,211,255,.18)" stroke="#8fb8ff" stroke-width="2">'
+            f'</circle><path d="M{r * .55 + 2} {r * .7 + 2} Q{r * .7 + 2} {r * .45 + 2} {r + 2} {r * .45 + 2}" '
+            f'fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"></path></svg>')
+
+
+def whale(x, y, w, flip=False, opacity=.55):
+    """A small whale, as on her hair clip."""
+    t = f"translate({w} 0) scale(-1 1)" if flip else ""
+    return (f'<svg class="deco" style="left:{x}px;top:{y}px;opacity:{opacity}" width="{w}" height="{w * .6:.0f}" '
+            f'viewBox="0 0 100 60"><g transform="{t}">'
+            f'<path d="M8 34 Q10 12 40 12 Q70 12 80 30 Q86 22 96 16 Q94 30 90 36 Q96 44 98 52 Q86 48 80 42 '
+            f'Q66 56 40 54 Q10 54 8 34 Z" fill="#4d6bfe"></path>'
+            f'<path d="M14 40 Q40 52 72 40 Q60 52 40 52 Q20 52 14 40 Z" fill="#dfe8ff"></path>'
+            f'<circle cx="26" cy="30" r="3.5" fill="#0d1330"></circle>'
+            f'<path d="M30 8 Q32 2 36 6 M34 8 Q38 0 42 6" fill="none" stroke="#8fd3ff" stroke-width="3" '
+            f'stroke-linecap="round"></path></g></svg>')
+
+
+def wave_rule(y):
+    path = "M0 8 " + " ".join(f"Q{x + 10} {0 if (x // 20) % 2 == 0 else 16} {x + 20} 8" for x in range(0, 1260, 20))
+    return (f'<svg class="deco" style="left:42px;top:{y}px;opacity:.7" width="1270" height="16">'
+            f'<path d="{path}" fill="none" stroke="#6f8bff" stroke-width="2.5" stroke-linecap="round"></path></svg>')
+
+
+def deepseek_deco(height):
+    d = [bubble(1270, 330, 22), bubble(1300, 300, 12), bubble(1250, 980, 16), bubble(2, 760, 18), bubble(12, 726, 8),
+         bubble(640, height - 60, 14), bubble(1300, 1350, 20), bubble(560, 36, 12), bubble(600, 90, 7)]
+    d += [whale(372, 58, 110, False, .7), whale(440, 150, 56, True, .45)]
+    d += [sparkle(520, 48, 22, "#8fd3ff"), sparkle(1320, 250, 18, "#4d6bfe"), sparkle(20, 1000, 18, "#8fd3ff")]
+    return "".join(d) + wave_rule(228)
+
+
+# ---- button trims: small images over the button's fill and under its words, as an LVGL image on a button ---------------
+
+HEART = ("M12 21C12 21 3 14.5 3 8.6C3 5.5 5.4 3.5 8 3.5C9.8 3.5 11.2 4.5 12 5.8C12.8 4.5 14.2 3.5 16 3.5"
+         "C18.6 3.5 21 5.5 21 8.6C21 14.5 12 21 12 21Z")
+
+
+def svg(body, box="0 0 24 24"):
+    return f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{box}'>{body}</svg>"
+
+
+def heart(fill="#fff", stroke="none", width=0, opacity=.9):
+    return svg(f"<path d='{HEART}' fill='{fill}' stroke='{stroke}' stroke-width='{width}' opacity='{opacity}'/>")
+
+
+def popped_heart(fill):
+    lines = "".join(f"<path d='{d}' stroke='#fff' stroke-width='1.6' stroke-linecap='round'/>"
+                    for d in ("M3 4L5.5 6.5", "M12 1V4", "M21 4L18.5 6.5"))
+    return svg(f"<g transform='translate(3.6 5.4) scale(.7)'><path d='{HEART}' fill='{fill}'/></g>{lines}")
+
+
+def flower(centre):
+    petals = "".join(f"<ellipse cx='12' cy='6.6' rx='3.7' ry='5' fill='#fff' opacity='.92' "
+                     f"transform='rotate({i * 72} 12 12)'/>" for i in range(5))
+    return svg(f"{petals}<circle cx='12' cy='12' r='2.8' fill='{centre}'/>")
+
+
+def little_whale(eye):
+    return svg("<path d='M8 34Q10 12 40 12Q70 12 80 30Q86 22 96 16Q94 30 90 36Q96 44 98 52Q86 48 80 42Q66 56 40 54"
+               f"Q10 54 8 34Z' fill='#fff' opacity='.92'/><circle cx='26' cy='30' r='4' fill='{eye}'/>"
+               "<path d='M30 8Q32 2 36 6M34 8Q38 0 42 6' fill='none' stroke='#fff' stroke-width='4' "
+               "stroke-linecap='round'/>", "0 0 100 60")
+
+
+def bubbles():
+    return svg("".join(f"<circle cx='{x}' cy='{y}' r='{r}' fill='rgba(255,255,255,.15)' stroke='#fff' "
+                       f"stroke-width='1.4'/>" for x, y, r in ((7, 17, 4.6), (16, 10, 3.4), (11, 4, 2.2))))
+
+
+def lace(hole):
+    return svg(f"<path d='M0 9L0 6A5 5 0 0 1 10 6A5 5 0 0 1 20 6L20 9Z' fill='#fff' opacity='.9'/>"
+               f"<circle cx='5' cy='6' r='1.1' fill='{hole}'/><circle cx='15' cy='6' r='1.1' fill='{hole}'/>",
+               "0 0 20 9")
+
+
+CORNER = "right 10px top 8px / 24px 24px no-repeat"
+
+
+def layer(image, where=CORNER):
+    """One background layer: the image as a data URI, fully escaped so it sits in a style attribute and no colour
+    in it is mapped again."""
+    return f"url(data:image/svg+xml,{urllib.parse.quote(image, safe='')}) {where}"
+
+
+THEMES = {
+    "claude": dict(
+        title="Claude-chan edition", canvas="Claude", icon="❀",
+        art={"00_buttons": "claude_explain_2.png", "01_at_a_glance": "claude_wink_0.png",
+             "02_level": "claude_explain_2.png"},
+        say={"00_buttons": "One colour, one meaning! <b>Gold</b> does the thing, <b>orange</b> keeps your value, and "
+                           "<b>rose</b> cannot be undone, so I always ask first.",
+             "01_at_a_glance": "The level is home! Swipe to the timer, the dope card or settings, and swipe back the "
+                               "other way ♪",
+             "02_level": "Hold it level and I'm there! Lean left and you get <b>periwinkle</b>, lean right and it's "
+                         "<b>terracotta</b>. No me, no shot~"},
+        # The level: honey with her picture when level, Claude Code's periwinkle leaning left, Claude's terracotta
+        # leaning right, her darkest brown below the edge
+        level=dict(field="#f0c27a", left="#b1b9f9", right="#d77757", band="#2b1d18", art="claude_flat.png", crop=(20, 0, 380), land=(-230, 10, 190),
+                   names=dict(left="Periwinkle", right="Terracotta", field="Honey", band="Dark brown")),
+        # Her key visual and Claude Code's palette: gold (her chain) acts, Claude's terracotta confirms,
+        # Claude Code's error rose cannot be undone, her corset ink is neutral
+        buttons=[("#f8d77e", "#dcaa3e"), ("#eb9f7f", "#c4603f"), ("#ff8b9c", "#e04d66"), ("#463b40", "#2c2529")],
+        action_ink="#2a2024",
+        neutral_edge="inset 0 0 0 2px #d8a947,inset 0 0 0 5px rgba(216,169,71,.18)",
+        unit=["#120e10", "#120e10", "#fffaf2", "#fffaf2", "#ffb36b", "#1b1518", "#dccab0", "#8f7f74", "#f2627d",
+              "#f2627d", "#ffd36a", "#ffcf9a", "#ffa257", "#b0602a", "#2c2529", "#5a4c52", "#b39a7a"],
+        words=[("Grey", "Ink"), ("grey", "ink"), ("dark ink", "deepest ink"), ("Red", "Rose"), ("red", "rose"),
+               ("Orange: what", "Gold: what"), ("action's orange", "action's gold"), ("Blue", "Orange"),
+               ("blue", "orange")],
+        tiles=["linear-gradient(180deg,#ffa257,#e8702a)", "#fffdf8", "#ead2ae", "#e6c99a", "#b39a7a"],
+        vars=dict(ink="#2a2024", soft="#6e5a52", strong="#c8611e", paper="#fffaf2", edge="#f08a3c",
+                  dot1="rgba(240,138,60,.16)", dot2="rgba(216,169,71,.18)", hl="rgba(240,138,60,.32)",
+                  tag="linear-gradient(90deg,#2a2024,#4a3a38)", tag_ring="#d8a947", tag_icon="#ffa257",
+                  card="#fffdf8", card_line="#ead2ae", th="#fff0dc", th_ink="#b4652c", dash="#ecd5b4",
+                  bezel="#1e181b", rim="0 0 0 10px #d8a947", shadow="rgba(120,70,20,.28)",
+                  star1="rgba(255,220,170,.5)", star2="rgba(255,200,140,.45)",
+                  ribbon="linear-gradient(90deg,#f08a3c,#e8a23c,#d8a947)", ribbon_ink="#fffaf2",
+                  ribbon_ring="#2a2024", bubble="#fffdf8", bubble_shadow="#f3c48c"),
+        page={"#161618": "#fffaf2", "#f0f0f0": "#2a2024", "#d0d0d4": "#4a3a38", "#d8d8dc": "#4a3a38",
+              "#c8c8cc": "#6e5a52", "#b8b8bc": "#6e5a52", "#a8a8ad": "#6e5a52", "#8e8e93": "#b4652c",
+              "#2e2e32": "#f0dcc2"},
+        deco=claude_deco,
+        trims=dict(action=layer(flower("#e8702a")), confirm=layer(heart()),
+                   danger=None, neutral=None,
+                   pressed=layer(popped_heart("#ff7aa8"))),
+    ),
+    "deepseek": dict(
+        title="DeepSeek whale girl edition", canvas="DeepSeek", icon="✦",
+        art={"00_buttons": "deepseek_explain_2.png", "01_at_a_glance": "deepseek_wink_2.png",
+             "02_level": "deepseek_wink_2.png"},
+        say={"00_buttons": "One colour, one meaning! <b>Blue</b> does the thing, <b>mint</b> keeps your value, and "
+                           "<b>coral</b> cannot be undone, so I'll ask before I tidy it away~",
+             "01_at_a_glance": "Welcome home! The level is home too: swipe out to the timer, the dope card or "
+                               "settings, and swipe back again ♡",
+             "02_level": "Level? Then I pop up to wave! Tip left and the sea turns <b>DeepSeek blue</b>, tip right "
+                         "and it goes <b>coral</b> ♡"},
+        level=dict(field="#c8ecff", left="#4d6bfe", right="#ff8f8f", band="#0f2a5c", art="deepseek_flat.png", crop=(156, 11, 400), land=(-108, 21, 200),
+                   names=dict(left="DeepSeek blue", right="Coral", field="Pale aqua", band="Navy")),
+        buttons=[("#7d96ff", "#4361f0"), ("#6fe8b4", "#1aa872"), ("#ff8f8f", "#e2506a"), ("#33407a", "#1e2752")],
+        neutral_edge="inset 0 0 0 2px rgba(255,255,255,.4)",
+        unit=["#060a18", "#060a18", "#f5f9ff", "#f5f9ff", "#8fd3ff", "#0c1230", "#b8c6e8", "#7a86a8", "#ff7f92",
+              "#ff7f92", "#ffe08a", "#cfe6ff", "#8fb8ff", "#3651d6", "#1e2752", "#3a4a8a", "#8fa2d8"],
+        words=[("an orange", "a QQblue"), ("Orange", "QQBLUE"), ("orange", "QQblue"), ("Blue", "Mint"), ("blue", "mint"), ("QQBLUE", "Blue"),
+               ("QQblue", "blue"), ("Grey", "Navy"), ("grey", "navy"), ("dark navy", "deep-sea navy"),
+               ("Red", "Coral"), ("red", "coral")],
+        tiles=["linear-gradient(180deg,#7d96ff,#4361f0)", "#ffffff", "#cdd9ff", "#b9c8f5", "#8fa2d8"],
+        vars=dict(ink="#1b2550", soft="#4f5d86", strong="#3651d6", paper="#f3f8ff", edge="#4d6bfe",
+                  dot1="rgba(77,107,254,.12)", dot2="rgba(80,200,230,.16)", hl="rgba(143,211,255,.55)",
+                  tag="linear-gradient(90deg,#1e2752,#33407a)", tag_ring="#ffffff", tag_icon="#8fd3ff",
+                  card="#ffffff", card_line="#cdd9ff", th="#e6eeff", th_ink="#3651d6", dash="#d6e0fb",
+                  bezel="#141a3a", rim="0 0 0 10px #ffffff,0 0 0 12px #9fb4ff", shadow="rgba(40,60,150,.25)",
+                  star1="rgba(170,220,255,.55)", star2="rgba(140,180,255,.45)",
+                  ribbon="linear-gradient(90deg,#4d6bfe,#5a8cff,#4fc3e8)", ribbon_ink="#ffffff",
+                  ribbon_ring="#1b2550", bubble="#ffffff", bubble_shadow="#b9c8f5"),
+        page={"#161618": "#f3f8ff", "#f0f0f0": "#1b2550", "#d0d0d4": "#2f3a66", "#d8d8dc": "#2f3a66",
+              "#c8c8cc": "#4f5d86", "#b8b8bc": "#4f5d86", "#a8a8ad": "#4f5d86", "#8e8e93": "#3651d6",
+              "#2e2e32": "#d6e0fb"},
+        deco=deepseek_deco,
+        trims=dict(action=layer(little_whale("#3651d6"), "right 10px top 10px / 34px 20px no-repeat"),
+                   confirm=layer(heart()), danger=None,
+                   neutral=layer(lace("#1e2752"), "left 0 bottom 5px / 20px 9px repeat-x"), pressed=layer(bubbles())),
+    ),
+}
+
+
+# ---- re-skinning -----------------------------------------------------------------------------------------------------
+
+def reskin(html, t):
+    """Every colour to the girl's, the buttons glossed, the fonts rounded."""
+    grad, card, line, dashed, dashed_ink = t["tiles"]
+    ink = t["vars"]["ink"]
+    html = html.replace("background:#2c2c30;border:2px solid #ff9800;color:#fff;font-weight:600",
+                        f"background:{grad};color:#fff;font-weight:700;box-shadow:inset 0 2px 0 rgba(255,255,255,.3),"
+                        "0 3px 0 rgba(0,0,0,.18)")
+    html = html.replace("background:#2c2c30;color:#d0d0d4", f"background:{card};border:2px solid {line};color:{ink};"
+                                                            "font-weight:500")
+    html = html.replace("border:1px dashed #4a4a4e;color:#6d6d72", f"border:2px dashed {dashed};color:{dashed_ink}")
+    html = html.replace('<div class="h">&nbsp;</div>', '<div class="h" style="visibility:hidden">&nbsp;</div>')
+
+    def gloss(m):
+        colour = m.group(1).lower()
+        if colour == PRESSED:
+            return f"background:{t['trims']['pressed']},{colour}"
+        if colour not in BUTTONS:
+            return m.group(0)
+        top, bottom = t["buttons"][BUTTONS.index(colour)]
+        ink = f";color:{t['action_ink']}!important" if colour == BUTTONS[0] and t.get("action_ink") else ""
+        trim = t["trims"][MEANINGS[BUTTONS.index(colour)]]
+        edge = f",{t['neutral_edge']}" if colour == "#424242" else ""
+        return (f"background:{trim + ',' if trim else ''}linear-gradient(180deg,{top} 0%,{bottom} 100%);"
+                f"box-shadow:inset 0 3px 0 rgba(255,255,255,.25),inset 0 -5px 0 rgba(0,0,20,.22){edge}{ink}")
+    html = re.sub(r"background:\s*(#[0-9a-fA-F]{6})(?![0-9a-fA-F])", gloss, html)
+    html = level_screens(html, t)
+    lv = t["level"]
+    colours = dict(zip(ON_UNIT, t["unit"]), **t["page"])
+    colours.update({LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"]})
+    html = HEX.sub(lambda m: colours.get(m.group(0).lower(), m.group(0)), html)
+    html = html.replace("Montserrat,sans-serif", "'M PLUS Rounded 1c',sans-serif")
+    return html.replace("Inter,sans-serif", "'Zen Maru Gothic',sans-serif")
+
+
+def rgb(h):
+    """A colour written so the colour map can't catch it again."""
+    return "rgb({},{},{})".format(*(int(h[i:i + 2], 16) for i in (1, 3, 5)))
+
+
+def level_screens(html, t):
+    """The level in her colours: her picture on the field when level, her darkest tone below a leaning edge."""
+    lv = t["level"]
+    html = html.replace('fill="#000"></polygon>', f'fill="{rgb(lv["band"])}"></polygon>')
+    # Block's dark blocks are the foreground colour too: lay her band under each Block background
+    html = re.sub(r'(<svg[^>]*>)(?=(?:(?!</svg>).)*crispEdges)',
+                  lambda m: m.group(1) + f'<rect width="100%" height="100%" fill="{rgb(lv["band"])}"></rect>', html,
+                  flags=re.S)
+    for (w, h), rect in LEVEL_RECTS.items():
+        if rect not in html:
+            continue
+        mid = h // 2                        # the band starts where the Level background's edge sits when level
+        if w < h:                           # portrait: the square around her head and hand, its top part
+            x, y, side = lv["crop"]
+            region = (x, y, side, side * mid / w)
+        else:                               # landscape: her head, beside the angle box (its x below 0 pads paper)
+            x, y, rh = lv["land"]
+            region = (x, y, rh * w / mid, rh)
+        buf = io.BytesIO()
+        on_field(lv["art"], lv["field"], region, (w, mid)).save(buf, "PNG")
+        pic = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+        html = html.replace(rect, f'<rect width="{w}" height="{h}" fill="{rgb(lv["field"])}"></rect>'
+                                  f'<image href="{pic}" x="0" y="0" width="{w}" height="{mid}"></image>'
+                                  f'<rect y="{mid}" width="{w}" height="{h - mid}" fill="{rgb(lv["band"])}"></rect>')
+    return html
+
+
+def on_field(path, field, region, size):
+    """Her flat picture (our key visual, redrawn flat by Qwen's edit route): `region` of it (x, y, w, h; past its
+    edges is paper) at `size`, its white paper replaced by the field (her skin is cream: it stays)."""
+    art = Image.open(ART / path).convert("RGB")
+    x, y, w, h = region
+    img = Image.new("RGB", (round(w), round(h)), (255, 255, 255))
+    img.paste(art, (-x, -y))
+    img = img.resize(size, Image.LANCZOS)
+    paper = None
+    for ch in img.split():
+        cut = ch.point(lambda v: 255 if v > 236 else 0)
+        paper = cut if paper is None else ImageChops.multiply(paper, cut)
+    paper = paper.filter(ImageFilter.GaussianBlur(0.6))
+    return Image.composite(Image.new("RGB", img.size, field), img, paper)
+
+
+def rename_colours(inner, t):
+    """The words that name a colour, outside the tags. The level's colour names go through placeholders first, so the
+    theme's own colour words (Blue to Mint...) don't catch them."""
+    n = t["level"]["names"]
+    names = [("Light blue", "QQLEFT"), ("light blue", "QQleft"), ("Light green", "QQFIELD"),
+             ("light green", "QQfield"), ("Amber", "QQRIGHT"), ("amber", "QQright"), ("is green", "is QQfield"),
+             ("screen green", "screen QQfield"), ("Black", "QQBAND"),
+             ("fill the screen with the levelled colour", "show her picture on the levelled colour")]
+    def mid_sentence(name):         # "Honey" to "honey", but a name stays a name
+        return name if name.startswith("DeepSeek") else name[0].lower() + name[1:]
+    back = [(f"QQ{k.upper()}", v) for k, v in n.items()] + [(f"QQ{k}", mid_sentence(v)) for k, v in n.items()]
+    parts = re.split(r"(<[^>]+>)", inner)
+    for i, p in enumerate(parts):
+        if not p.startswith("<"):
+            for a, b in names + t["words"] + back:
+                p = re.sub(r"\b" + re.escape(a) + r"\b", b, p)
+            parts[i] = p
+    return "".join(parts)
+
+
+def sticker(name, height, keep=0.6):
+    """The girl with her white background taken away, a white sticker edge, cut at the waist with a fade."""
+    img = Image.open(ART / name).convert("RGB")
+    w, h = img.size
+    # The background: everything near white joined to the border (a white frame around the picture joins it all)
+    flood = Image.new("L", (w + 2, h + 2), 255)
+    flood.paste(Image.eval(img.convert("L"), lambda v: 255 if v > 232 else 0), (1, 1))
+    ImageDraw.floodfill(flood, (0, 0), 128)
+    bg = flood.crop((1, 1, w + 1, h + 1)).point(lambda v: 255 if v == 128 else 0)
+    subject = Image.eval(bg, lambda v: 255 - v).filter(ImageFilter.MinFilter(3))
+    edge = subject.filter(ImageFilter.MaxFilter(17)).filter(ImageFilter.GaussianBlur(1.2))
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    out.paste((255, 255, 255, 255), (0, 0), edge)
+    rgba = img.convert("RGBA")
+    rgba.putalpha(subject.filter(ImageFilter.GaussianBlur(0.8)))
+    out.alpha_composite(rgba)
+    box = out.getbbox()
+    out = out.crop((box[0], box[1], box[2], box[1] + round((box[3] - box[1]) * keep)))
+    fade = Image.new("L", out.size, 255)
+    start = round(out.height * 0.8)
+    for y in range(start, out.height):
+        ImageDraw.Draw(fade).line([(0, y), (out.width, y)], fill=round(255 * (out.height - y) / (out.height - start)))
+    out.putalpha(Image.composite(out.getchannel("A"), Image.new("L", out.size, 0), fade))
+    out = out.resize((round(out.width * height / out.height), height), Image.LANCZOS)
+    buf = io.BytesIO()
+    out.save(buf, "PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+# ---- the page --------------------------------------------------------------------------------------------------------
+
+FONTS = ('<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700'
+         '&amp;family=Zen+Maru+Gothic:wght@400;500;700&amp;family=Mochiy+Pop+One&amp;display=swap" rel="stylesheet">')
+
+CSS = """
+body{margin:0;background:#fff}
+.girl{position:relative;width:1360px;box-sizing:border-box;padding:28px 48px 48px 42px;overflow:hidden;color:{ink};
+  font-family:'Zen Maru Gothic',sans-serif;border-left:6px solid {edge};background-color:{paper};
+  background-image:radial-gradient(circle at 12px 12px,{dot1} 2.6px,transparent 3px),
+                   radial-gradient(circle at 36px 36px,{dot2} 2.2px,transparent 2.6px);background-size:48px 48px}
+.girl .content{position:relative;z-index:1}
+.girl h1{font-family:'Mochiy Pop One',sans-serif!important;font-weight:400!important;font-size:34px!important;color:{ink};
+  display:inline-block;background:linear-gradient(transparent 62%,{hl} 62%)}
+.girl .h{display:inline-block;font-family:'M PLUS Rounded 1c',sans-serif;font-weight:700;font-size:13px;letter-spacing:.8px;
+  color:#fff!important;background:{tag};padding:5px 14px 5px 12px;border-radius:999px;
+  box-shadow:0 0 0 2px {tag_ring},0 3px 0 2px rgba(0,0,0,.14)}
+.girl .h::before{content:"{icon}  ";color:{tag_icon}}
+.girl .note,.girl .cap2,.girl .steps{color:{soft}!important}
+.girl .note b,.girl .steps b{color:{ink}!important;font-weight:700}
+.girl table{background:{card};border-radius:18px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.07);
+  border:2px solid {card_line}}
+.girl th{background:{th};color:{th_ink}!important;font-weight:700}
+.girl td,.girl td[style]{color:{ink}!important;border-bottom:1px dashed {dash}!important}
+.girl tr:last-child td{border-bottom:0!important}
+.girl .scr{box-shadow:0 0 0 7px {bezel},{rim},0 16px 30px {shadow}!important;border-radius:32px!important;
+  background-image:radial-gradient(1.4px 1.4px at 38px 54px,{star1},transparent),
+                   radial-gradient(1.2px 1.2px at 210px 120px,{star2},transparent),
+                   radial-gradient(1.6px 1.6px at 120px 300px,{star1},transparent),
+                   radial-gradient(1.2px 1.2px at 250px 410px,{star2},transparent),
+                   radial-gradient(1.3px 1.3px at 400px 60px,{star1},transparent)!important}
+.girl .scr *{font-family:'M PLUS Rounded 1c',sans-serif!important}
+.girl .deco{position:absolute;pointer-events:none;z-index:0}
+.band{position:relative;height:230px}
+.ribbon{position:absolute;left:0;top:44px;display:inline-flex;align-items:center;gap:8px;font-family:'Mochiy Pop One',sans-serif;
+  font-size:15px;color:{ribbon_ink};background:{ribbon};padding:7px 18px;border-radius:999px;
+  box-shadow:0 0 0 2px {ribbon_ring},0 4px 0 2px rgba(0,0,0,.18)}
+.bubble{position:absolute;right:300px;top:46px;max-width:440px;background:{bubble};border:3px solid {ink};border-radius:26px;
+  padding:14px 20px;font-family:'M PLUS Rounded 1c',sans-serif;font-weight:500;font-size:17px;line-height:25px;color:{ink};
+  box-shadow:5px 5px 0 {bubble_shadow}}
+.bubble b{color:{strong}}
+.bubble::after{content:"";position:absolute;right:-22px;top:42px;border:12px solid transparent;border-left:20px solid {ink}}
+.bubble::before{content:"";position:absolute;right:-14px;top:45px;border:9px solid transparent;border-left:15px solid {bubble};z-index:1}
+.pic{position:absolute;right:-10px;top:-14px;z-index:3;filter:drop-shadow(0 8px 10px {shadow})}
+"""
+
+
+def css(t):
+    out = CSS.replace("{icon}", t["icon"].encode("unicode_escape").decode().replace("\\u", "\\"))
+    for k, v in t["vars"].items():
+        out = out.replace("{" + k + "}", v)
+    return out
+
+
+def page(t, file, inner, height):
+    style = f"height:{height}px" if height else ""
+    pic = sticker(t["art"][file], 270)
+    band = (f'<div class="band"><div class="ribbon">{t["icon"]} {t["title"]}</div>'
+            f'<div class="bubble">{t["say"][file]}</div><img class="pic" src="{pic}" height="270"></div>')
+    return f'<div class="girl" style="{style}">{t["deco"](height or 1800)}<div class="content">{band}{inner}</div></div>'
+
+
+def html_of(t, title, root):
+    return (f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>{title}</title>{FONTS}'
+            f'<style>{reskin(layout.CSS, t)}{css(t)}</style></head><body>{root}</body></html>\n')
+
+
+def measure(png):
+    img = Image.open(png).convert("RGB")
+    for y in range(img.height - 1, -1, -1):
+        if img.getpixel((2, y)) != (255, 255, 255):
+            return y + 1
+    raise RuntimeError("no page found")
+
+
+def canvas_html(t, title, root, height):
+    """The board as the design canvas's .dc.html, as build.py writes the real ones."""
+    props = json.dumps({"$preview": {"width": 1360, "height": height}})
+    return ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+            f"<title>{title}</title>\n<script src=\"./support.js\"></script>\n</head>\n<body>\n<x-dc>\n<helmet>\n"
+            f"{FONTS}\n<style>\n{reskin(layout.CSS, t)}{css(t)}\n</style>\n</helmet>\n{root}\n</x-dc>\n"
+            f"<script type=\"text/x-dc\" data-dc-script data-props='{props}'>\n"
+            "class Component extends DCLogic {\n  renderVals() {\n    return {};\n  }\n}\n</script>\n</body>\n</html>\n")
+
+
+def with_landscape_level(inner):
+    """Board 02 shows landscape only leaning; here she shows in landscape too: a row of the Level background, level
+    and leaning, before the row on the first reading."""
+    def shot(bg, angle, caption):
+        return f'<div>{screens.level("L", bg, "match", angle)}<div class="cap2">{caption}</div></div>'
+    land = layout.row(
+        layout.col(456, layout.head("LANDSCAPE, LEVEL"), shot("level_level", "0", "Level")),
+        layout.col(456, layout.head("&nbsp;"), shot("level_right", "3", "Level, leaning right")),
+        layout.col(280, layout.note("<b>Landscape:</b> level, her face sits beside the angle box; leaning, the "
+                                    "leaning side's colour fills the screen above an edge sloping with the cant.", 0)))
+    anchor = layout.row(layout.col(280, layout.head("BEFORE THE FIRST READING")))[:-len("</div></div>")]
+    assert anchor in inner, "board 02 no longer has its first-reading row"
+    return inner.replace(anchor, land + anchor)
+
+
+def main():
+    ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("girl", choices=sorted(THEMES))
+    ap.add_argument("--canvas", type=pathlib.Path, help="also write the canvas's .dc.html files here")
+    args = ap.parse_args()
+    t = THEMES[args.girl]
+    chrome = build.find_chrome()
+    OUT.mkdir(exist_ok=True)
+    level = next(b for b in boards.BOARDS if b["file"] == "02_level")
+    for file, title, inner in [("00_buttons", guide00.TITLE, guide00.INNER),
+                               ("01_at_a_glance", boards.B1["title"], boards.B1["inner"]),
+                               ("02_level", level["title"], with_landscape_level(level["inner"]))]:
+        inner = reskin(rename_colours(inner, t), t)
+        html = OUT / f"{args.girl}_{file}.html"
+        png = OUT / f"{args.girl}_{file}.png"
+        html.write_text(html_of(t, title, page(t, file, inner, None)), encoding="utf-8")
+        build.shoot(chrome, html, png, 4200)
+        height = measure(png)
+        root = page(t, file, inner, height)
+        html.write_text(html_of(t, title, root), encoding="utf-8")
+        build.shoot(chrome, html, png, height)
+        if args.canvas:
+            args.canvas.mkdir(parents=True, exist_ok=True)
+            (args.canvas / f"{t['canvas']}{CANVAS_NAMES[file]}.dc.html").write_text(
+                canvas_html(t, title, root, height), encoding="utf-8")
+        print(png, height)
+
+
+if __name__ == "__main__":
+    main()

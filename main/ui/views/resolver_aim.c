@@ -10,29 +10,27 @@
 #include "app.h"
 #include "ballistics.h"
 #include "bno085.h"
-#include "digital_level_view_controller.h"
 #include "display_shape.h"
 #include "dope_view.h"
 #include "sensor_frame.h"
 #include "value_editor.h"
+#include "ui_confirm.h"
+#include "ui_theme.h"
 
-// A target: aim at A and tap At A, then swing to the target and tap Set; the angle kept is the heading turned between
-// the two taps (the heading holds over seconds, not over a stage: ADR-023 step 2), and the inclination is the level's
-// pitch at Set. Target A is 0 by definition: Set keeps its inclination alone. The wind: its clock at A follows the
-// swing from A until ±0:30 is touched, after which it is set by hand.
+// One tap a target: aim and tap Set. Each target keeps its bearing in the stage's frame (ballistics.h), read from the
+// gyroscope's heading, which holds over a stage with the sensor's self-calibration off (ADR-025). The heading counts
+// once lined up with the frame: by the first target set since the sensor last restarted (a restart starts the heading
+// afresh). That target keeps its bearing, or starts the frame at 0 when none is aimed; a target not yet aimed waits
+// for one that is. The inclination is the pitch at Set. The wind: its bearing follows the rifle until ±0:30 is
+// touched, after which it is set by hand; it is shown on the reference's line.
 
-#define AIM_GAP_PX 20
-#define AIM_CELL_PX 122
-#define AIM_SMALL_CELL_PX 96
+#define AIM_GAP_PX UI_GAP_PX
+#define AIM_CELL_PX UI_ACTION_PX
+#define AIM_SMALL_CELL_PX UI_ROW_PX
 #define AIM_STEP_CELL_PX 80             // portrait, the wind's -0:30 and +0:30, and Cancel above them
 #define AIM_REFRESH_MS 100
 
 #define TAG "ResolverAim"
-
-typedef enum {
-    AIM_AT_A,       // waiting for the tap at A
-    AIM_SWING,      // A taken: the readout follows the swing
-} aim_state_t;
 
 static lv_obj_t * screen = NULL;
 static lv_obj_t * cancel_button = NULL;
@@ -45,13 +43,16 @@ static lv_obj_t * minus_button = NULL;
 static lv_obj_t * plus_button = NULL;
 static lv_obj_t * set_button = NULL;
 static lv_obj_t * set_label = NULL;
+static ui_confirm_t * confirm = NULL;    // clearing a target's aim asks first
 static lv_timer_t * timer = NULL;
 static bool portrait = false;
 
 static int target_index = -1;           // the target aimed; -1 for the wind's direction
-static aim_state_t state = AIM_AT_A;
-static float heading_a = 0.0f;          // the heading at the tap at A
-static int32_t clock_value = 0;         // the wind: half hours from 12:00
+static int return_index = -2;           // opened from this target (or -1, the wind) to line up first; -2: none
+static bool lined_up = false;           // the heading has been lined up with the stage's frame
+static float zero_heading = 0.0f;       // the heading at the frame's 0
+static uint32_t lined_up_resets = 0;    // the sensor's reset count then
+static int32_t clock_value = 0;         // the wind: half hours from 12:00 on the reference's line
 static bool clock_by_hand = false;      // ±0:30 touched: the clock no longer follows the rifle
 static bool lost_heading = false;       // the last tap found no heading (the unit held too steep)
 
@@ -62,6 +63,11 @@ Reading the unit
 ----------------------------------------------------
 */
 
+static float wrap_180(float deg) {
+    return fmodf(fmodf(deg + 180.0f, 360.0f) + 360.0f, 360.0f) - 180.0f;
+}
+
+
 static bool read_heading(float * heading) {
     float quat[4];
     if (bno085_get_game_rotation_quaternion(bno085_dev, quat) == 0) {
@@ -71,20 +77,35 @@ static bool read_heading(float * heading) {
 }
 
 
-// The swing from A, degrees, > 0 right; false while there is no heading
-static bool read_swing(float * swing) {
+// The heading counts while the sensor has not restarted since it was lined up
+static bool heading_counts(void) {
+    return lined_up && bno085_get_reset_count(bno085_dev) == lined_up_resets;
+}
+
+
+// The bearing the unit points along, degrees, > 0 right; false while there is no heading. The heading grows to the left
+static bool read_bearing(float * bearing) {
     float heading;
     if (!read_heading(&heading)) {
         return false;
     }
-    float turned = fmodf(heading - heading_a + 540.0f, 360.0f) - 180.0f;    // -180 to 180, > 0 left
-    *swing = -turned;
+    *bearing = wrap_180(zero_heading - heading);
     return true;
 }
 
 
+// From the newest game rotation vector, as the level works it out: the level's own reading stops with its tile
 static float read_inclination(void) {
-    return sensor_pitch_thread_unsafe * 180.0f / (float) M_PI;
+    float quat[4];
+    if (bno085_get_game_rotation_quaternion(bno085_dev, quat) == 0) {
+        return 0.0f;
+    }
+    float up[3];
+    float cant_rad;
+    float pitch_rad;
+    sensor_frame_up_from_quaternion(quat, up);
+    sensor_frame_cant_pitch(up, &cant_rad, &pitch_rad);
+    return pitch_rad * 180.0f / (float) M_PI;
 }
 
 
@@ -94,7 +115,7 @@ Text
 ----------------------------------------------------
 */
 
-static void format_swing(char * buf, size_t size, float deg) {
+static void format_turn(char * buf, size_t size, float deg) {
     const long whole = lroundf(deg);
     snprintf(buf, size, "%ld°%s", labs(whole), whole == 0 ? "" : whole > 0 ? " R" : " L");
 }
@@ -117,41 +138,82 @@ static void format_clock(char * buf, size_t size, int32_t half_hours) {
 }
 
 
+// The reference (the first target aimed on the card), or the first on the card while none is aimed
+static int shown_reference(const ballistics_stage_t * stage) {
+    int index = ballistics_reference(stage);
+    for (int i = 0; index < 0 && i < BALLISTICS_STAGE_MAX; i++) {
+        if (stage->target[i].range_m != 0) {
+            index = i;
+        }
+    }
+    return index < 0 ? 0 : index;
+}
+
+
 /*
 ----------------------------------------------------
 Showing
 ----------------------------------------------------
 */
 
+static void show_wind(const ballistics_stage_t * stage) {
+    char text[32];
+    char line[48];
+    char reference[DOPE_TARGET_NAME_SIZE];
+    const bool counts = heading_counts();
+    const int aimed_reference = ballistics_reference(stage);
+    dope_target_name(reference, sizeof(reference), shown_reference(stage));
+
+    snprintf(line, sizeof(line), "Wind from, at %s", reference);
+    lv_label_set_text(title, line);
+    float bearing;
+    const bool following = counts && !clock_by_hand && read_bearing(&bearing);
+    if (following) {
+        clock_value = ((lroundf((bearing - ballistics_reference_deg(stage)) / 15.0f) % 24) + 24) % 24;
+    }
+    format_clock(text, sizeof(text), clock_value);
+    lv_label_set_text(value, text);
+    const bool aim_first = !counts && !clock_by_hand && aimed_reference >= 0;
+    if (clock_by_hand) {
+        lv_label_set_text(hint, "Set by hand");
+    }
+    else if (aim_first) {
+        snprintf(line, sizeof(line), "Aim %s first, or ±0:30", reference);
+        lv_label_set_text(hint, line);
+    }
+    else if (!counts) {
+        lv_label_set_text(hint, "Aim a target first, or ±0:30");
+    }
+    else if (!following) {
+        lv_label_set_text(hint, "Hold the rifle level");
+    }
+    else {
+        lv_label_set_text(hint, "Aim into the wind, tap Set");
+    }
+    if (aim_first) {
+        snprintf(line, sizeof(line), "Aim %s", reference);
+        lv_label_set_text(set_label, line);
+    }
+    else {
+        lv_label_set_text(set_label, "Set");
+    }
+    lv_obj_set_hidden(clear_button, true);
+}
+
+
 static void show(void) {
     char text[32];
     char line[64];
     char name[DOPE_TARGET_NAME_SIZE];
+    char reference[DOPE_TARGET_NAME_SIZE];
     const bool wind = target_index < 0;
+    ballistics_stage_t stage;
+    ballistics_get_stage(&stage);
 
     lv_obj_set_hidden(minus_button, !wind);
     lv_obj_set_hidden(plus_button, !wind);
     if (wind) {
-        lv_label_set_text(title, "Wind from, at A");
-        if (state == AIM_SWING && !clock_by_hand) {
-            float swing;
-            if (read_swing(&swing)) {
-                clock_value = ((lroundf(swing / 15.0f) % 24) + 24) % 24;
-            }
-        }
-        format_clock(text, sizeof(text), clock_value);
-        lv_label_set_text(value, text);
-        if (lost_heading) {
-            lv_label_set_text(hint, "Hold the rifle level, tap again");
-        }
-        else if (clock_by_hand) {
-            lv_label_set_text(hint, "Set by hand");
-        }
-        else {
-            lv_label_set_text(hint, state == AIM_AT_A ? "Aim at A, tap At A; or ±0:30" : "Swing into the wind, tap Set");
-        }
-        lv_label_set_text(set_label, state == AIM_AT_A && !clock_by_hand ? "At A" : "Set");
-        lv_obj_set_hidden(clear_button, true);
+        show_wind(&stage);
         return;
     }
 
@@ -160,39 +222,51 @@ static void show(void) {
     lv_label_set_text(title, line);
     char inclination[24];
     format_inclination(inclination, sizeof(inclination), read_inclination());
-
-    if (target_index == 0) {
-        // A: the reference; only its inclination is kept
-        lv_label_set_text(value, inclination);
-        lv_label_set_text(hint, "A is the reference: aim, tap Set");
-        lv_label_set_text(set_label, "Set");
-        lv_obj_set_hidden(clear_button, true);
-        return;
-    }
-
-    ballistics_stage_t stage;
-    ballistics_get_stage(&stage);
     const bool aimed = stage.target[target_index].angle_x10 != BALLISTICS_NOT_AIMED;
-    if (state == AIM_AT_A) {
-        lv_label_set_text(value, "Aim at A");
-        lv_label_set_text(hint, lost_heading ? "Hold the rifle level, tap again" : "then tap At A");
-        lv_label_set_text(set_label, "At A");
-        lv_obj_set_hidden(clear_button, !aimed);
+    const int ref = ballistics_reference(&stage);
+    if (ref >= 0) {
+        dope_target_name(reference, sizeof(reference), ref);
+    }
+    lv_obj_set_hidden(clear_button, !aimed);
+    lv_label_set_text(set_label, "Set");
+
+    if (heading_counts() && ref >= 0 && ref != target_index) {
+        // The turn from the reference, live
+        float bearing;
+        if (read_bearing(&bearing)) {
+            format_turn(text, sizeof(text), wrap_180(bearing - ballistics_reference_deg(&stage)));
+            lv_label_set_text(value, text);
+            snprintf(line, sizeof(line), "%s • from %s, tap Set", inclination, reference);
+            lv_label_set_text(hint, line);
+        }
+        else {
+            lv_label_set_text(value, "--");
+            lv_label_set_text(hint, "Hold the rifle level");
+        }
         return;
     }
-    float swing;
-    if (read_swing(&swing)) {
-        format_swing(text, sizeof(text), swing);
-        lv_label_set_text(value, text);
-        snprintf(line, sizeof(line), "%s • swing to %s, tap Set", inclination, name);
+    if (!heading_counts() && !aimed && ref >= 0) {
+        // The heading has started afresh: a target already aimed lines it up again
+        snprintf(line, sizeof(line), "Aim %s first", reference);
+        lv_label_set_text(value, line);
+        lv_label_set_text(hint, "The turns count from a target already set");
+        snprintf(line, sizeof(line), "Aim %s", reference);
+        lv_label_set_text(set_label, line);
+        return;
+    }
+    // The reference, the first target, or a target set before the heading started afresh: its inclination
+    lv_label_set_text(value, inclination);
+    if (lost_heading) {
+        lv_label_set_text(hint, "Hold the rifle level, tap again");
+    }
+    else if (!heading_counts() && aimed) {
+        snprintf(line, sizeof(line), "Aim %s as before, tap Set", name);
         lv_label_set_text(hint, line);
     }
     else {
-        lv_label_set_text(value, "--");
-        lv_label_set_text(hint, "Hold the rifle level");
+        snprintf(line, sizeof(line), "The turns count from %s: aim, tap Set", name);
+        lv_label_set_text(hint, line);
     }
-    lv_label_set_text(set_label, "Set");
-    lv_obj_set_hidden(clear_button, true);
 }
 
 
@@ -207,61 +281,93 @@ Taps
 ----------------------------------------------------
 */
 
-static void take_a(void) {
-    lost_heading = !read_heading(&heading_a);
-    if (!lost_heading) {
-        state = AIM_SWING;
-        ESP_LOGI(TAG, "at A: heading %.1f deg", heading_a);
-    }
+static void open_screen(int index);
+
+// A target already aimed first, to line the heading up; back to where it was opened from once it is set
+static void open_reference_for(int from, int reference) {
+    open_screen(reference);
+    return_index = from;
 }
 
 
 static void set_clicked_cb(lv_event_t * e) {
+    ballistics_stage_t stage;
+    ballistics_get_stage(&stage);
+    const int ref = ballistics_reference(&stage);
+
     if (target_index < 0) {
-        if (state == AIM_AT_A && !clock_by_hand) {
-            take_a();
-            show();
+        if (!heading_counts() && !clock_by_hand && ref >= 0) {
+            open_reference_for(-1, ref);
             return;
         }
-        ballistics_stage_t stage;
-        ballistics_get_stage(&stage);
-        ESP_LOGI(TAG, "wind from %ld half hours at A (%s)", (long) clock_value, clock_by_hand ? "by hand" : "aimed");
+        const int32_t from_x10 = clock_value * 150 + lroundf(ballistics_reference_deg(&stage) * 10.0f);
+        ESP_LOGI(TAG, "wind from %ld half hours on the reference's line (%s)", (long) clock_value,
+                 clock_by_hand ? "by hand" : "aimed");
         ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_stage_wind(stage.wind_x10, stage.gust_x10,
-                                                                (uint16_t) clock_value));
+                                                                (uint16_t) (((from_x10 % 3600) + 3600) % 3600)));
         resolver_aim_close();
         return;
     }
 
+    const ballistics_target_t * t = &stage.target[target_index];
+    const bool aimed = t->angle_x10 != BALLISTICS_NOT_AIMED;
+    if (!heading_counts() && !aimed && ref >= 0) {
+        open_reference_for(target_index, ref);
+        return;
+    }
     const float inclination = read_inclination();
-    if (target_index == 0) {
-        ESP_LOGI(TAG, "target 0: the reference, inclination %.1f deg", inclination);
-        ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_target_aim(0, 0, (int16_t) lroundf(inclination * 10.0f)));
-        resolver_aim_close();
-        return;
-    }
-    if (state == AIM_AT_A) {
-        take_a();
-        show();
-        return;
-    }
-    float swing;
-    if (!read_swing(&swing)) {
+    float heading;
+    if (!read_heading(&heading)) {
         lost_heading = true;
         show();
         return;
     }
-    ESP_LOGI(TAG, "target %d: %.1f deg from A, inclination %.1f deg", target_index, swing, inclination);
-    ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_target_aim(target_index, (int16_t) lroundf(swing * 10.0f),
+    int16_t bearing_x10;
+    if (heading_counts()) {
+        bearing_x10 = (int16_t) lroundf(wrap_180(zero_heading - heading) * 10.0f);
+    }
+    else {
+        // Lined up by this target: it keeps its bearing, or starts the frame
+        bearing_x10 = aimed ? t->angle_x10 : 0;
+        zero_heading = heading + bearing_x10 / 10.0f;
+        lined_up_resets = bno085_get_reset_count(bno085_dev);
+        lined_up = true;
+        ESP_LOGI(TAG, "heading lined up by target %d, at %.1f deg", target_index, bearing_x10 / 10.0);
+    }
+    ESP_LOGI(TAG, "target %d: bearing %.1f deg, inclination %.1f deg", target_index, bearing_x10 / 10.0,
+             inclination);
+    ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_target_aim(target_index, bearing_x10,
                                                             (int16_t) lroundf(inclination * 10.0f)));
+    const int back = return_index;
+    if (back != -2) {
+        open_screen(back);
+    }
+    else {
+        resolver_aim_close();
+    }
+}
+
+
+static void clear_answered(bool confirmed, void * ctx) {
+    if (!confirmed) {
+        return;     // back on the aim screen
+    }
+    if (target_index >= 0) {
+        ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_target_aim(target_index, BALLISTICS_NOT_AIMED, 0));
+    }
     resolver_aim_close();
 }
 
 
 static void clear_clicked_cb(lv_event_t * e) {
-    if (target_index > 0) {
-        ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_target_aim(target_index, BALLISTICS_NOT_AIMED, 0));
+    if (target_index < 0) {
+        return;
     }
-    resolver_aim_close();
+    char name[DOPE_TARGET_NAME_SIZE];
+    char question[48];
+    dope_target_name(name, sizeof(name), target_index);
+    snprintf(question, sizeof(question), "Clear the aim of target %s?", name);
+    ui_confirm_open(confirm, question, "Clear", UI_LOOK_DANGER, clear_answered, NULL);
 }
 
 
@@ -288,13 +394,14 @@ static void layout(void);
 
 static void open_screen(int index) {
     target_index = index;
-    state = AIM_AT_A;
+    return_index = -2;
     clock_by_hand = false;
     lost_heading = false;
     if (index < 0) {
         ballistics_stage_t stage;
         ballistics_get_stage(&stage);
-        clock_value = stage.wind_clock;
+        const float on_line = stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage);
+        clock_value = ((lroundf(on_line / 15.0f) % 24) + 24) % 24;
     }
     layout();
     lv_obj_set_hidden(screen, false);
@@ -325,6 +432,7 @@ void resolver_aim_close(void) {
     }
     if (screen != NULL) {
         lv_obj_set_hidden(screen, true);
+        ui_confirm_close(confirm);
     }
 }
 
@@ -336,8 +444,8 @@ Building
 */
 
 static lv_obj_t * create_button(const char * text, const lv_font_t * font, lv_event_cb_t cb, void * user_data) {
-    lv_obj_t * button = value_editor_create_button(screen, LV_PALETTE_ORANGE);
-    lv_obj_t * label = value_editor_create_label(button, font);
+    lv_obj_t * button = ui_button_create(screen, UI_LOOK_NEUTRAL);
+    lv_obj_t * label = ui_label_create(button, font);
     lv_label_set_text(label, text);
     lv_obj_add_event_cb(button, cb, LV_EVENT_SHORT_CLICKED, user_data);
     return button;
@@ -348,7 +456,7 @@ void resolver_aim_create(lv_obj_t * parent) {
     screen = lv_obj_create(parent);
     lv_obj_remove_style_all(screen);
     lv_obj_set_size(screen, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(screen, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(screen, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_pad_all(screen, DISPLAY_MARGIN_PX, LV_PART_MAIN);
     lv_obj_set_style_pad_row(screen, AIM_GAP_PX, LV_PART_MAIN);
@@ -358,28 +466,30 @@ void resolver_aim_create(lv_obj_t * parent) {
     lv_obj_set_hidden(screen, true);
 
     cancel_button = create_button("Cancel", &lv_font_montserrat_28, cancel_clicked_cb, NULL);
-    lv_obj_set_style_text_color(lv_obj_get_child(cancel_button, 0), lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
     clear_button = create_button("Clear", &lv_font_montserrat_28, clear_clicked_cb, NULL);
-    lv_obj_set_style_bg_color(clear_button, lv_palette_darken(LV_PALETTE_RED, 2), LV_PART_MAIN);
+    ui_button_set_look(clear_button, UI_LOOK_DANGER);
     minus_button = create_button("-0:30", &lv_font_montserrat_28, step_clicked_cb, (void *) (intptr_t) -1);
     plus_button = create_button("+0:30", &lv_font_montserrat_28, step_clicked_cb, (void *) (intptr_t) 1);
     set_button = create_button("Set", &lv_font_montserrat_32, set_clicked_cb, NULL);
     set_label = lv_obj_get_child(set_button, 0);
-    lv_obj_set_style_bg_color(set_button, lv_palette_darken(LV_PALETTE_LIGHT_BLUE, 2), LV_PART_MAIN);
+    ui_button_set_look(set_button, UI_LOOK_CONFIRM);
 
     readout = lv_obj_create(screen);
     lv_obj_remove_style_all(readout);
     lv_obj_set_scrollable(readout, false);
     lv_obj_set_flex_flow(readout, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(readout, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    title = value_editor_create_label(readout, &lv_font_montserrat_24);
-    lv_obj_set_style_text_color(title, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
-    value = value_editor_create_label(readout, &lv_font_montserrat_40);
-    hint = value_editor_create_label(readout, &lv_font_montserrat_20);
-    lv_obj_set_style_text_color(hint, lv_palette_lighten(LV_PALETTE_GREY, 1), LV_PART_MAIN);
+    title = ui_label_create(readout, &lv_font_montserrat_24);
+    lv_obj_set_style_text_color(title, UI_COLOUR_ACCENT, LV_PART_MAIN);
+    value = ui_label_create(readout, &lv_font_montserrat_40);
+    hint = ui_label_create(readout, &lv_font_montserrat_20);
+    lv_obj_set_style_text_color(hint, UI_COLOUR_CAPTION, LV_PART_MAIN);
     lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_long_mode(hint, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(hint, lv_pct(100));
+
+    confirm = ui_confirm_create(parent);    // made after the screen, so it covers it
+    ESP_ERROR_CHECK(confirm == NULL ? ESP_ERR_NO_MEM : ESP_OK);
 }
 
 
@@ -420,4 +530,5 @@ static void layout(void) {
 void resolver_aim_set_rotation(bool is_portrait) {
     portrait = is_portrait;
     layout();
+    ui_confirm_set_rotation(confirm, is_portrait);
 }

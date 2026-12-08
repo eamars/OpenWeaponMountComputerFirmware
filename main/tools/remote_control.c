@@ -44,6 +44,8 @@
 #include "main_tileview.h"
 #include "display_shape.h"
 #include "kestrel_service.h"
+#include "buzzer.h"
+#include "compass.h"
 #include "ballistics.h"
 #include "resolver.h"
 #include "dope_view.h"
@@ -72,7 +74,7 @@
 #define RC_MAX_ARGS 6   // "settings open How to pair"
 
 #define RC_BT_DEPTH 24
-#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass rifle stage weather"
+#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass beep rifle stage weather solve"
 
 
 typedef struct {
@@ -679,6 +681,18 @@ static bool rc_cmd_settings(int argc, char **argv, char *reply, size_t reply_siz
 }
 
 
+// ota: where the update stands, without the screen: state (waiting, checking, none, offered, installing, installed,
+// failed), the step while installing, bytes read of the size, the version offered and the failure's code
+static bool rc_cmd_ota_status(char *reply, size_t reply_size) {
+    ota_status_t status;
+    char version[32];
+    ota_mode_get_status(&status, version, sizeof(version));
+    return rc_reply(reply, reply_size, true, "@ok ota state=%s step=%s read=%d size=%d version=%s err=%s",
+                    ota_status_state_name(status.state), status.step[0] ? status.step : "-", status.read,
+                    status.size, version[0] ? version : "-", status.err == ESP_OK ? "-" : esp_err_to_name(status.err));
+}
+
+
 // ota mock [critical] | offer show|hide|end | view connecting|downloading|done|failed: the update's screens with mock
 // data (ADR-008), memory only. `tile 0 1` shows the OTA tile; its view here does not start a download
 static bool rc_cmd_ota(int argc, char **argv, char *reply, size_t reply_size) {
@@ -789,9 +803,9 @@ static bool rc_cmd_weather(int argc, char **argv, char *reply, size_t reply_size
 }
 
 
-// stage (ADR-023): the stage's wind and, for each target on the card, its index, range, angle from A (- not aimed),
-// where the wind comes from on its line (degrees from 12:00) and its holds in mil as the Kestrel signs them (! when
-// not worked out); ms is the time to work out the whole card
+// stage (ADR-023): the stage's wind (from= a bearing) and, for each target on the card, its index, range, bearing (-
+// not aimed; ADR-025), where the wind comes from on its line (degrees from 12:00) and its holds in mil as the Kestrel
+// signs them (! when not worked out); ms is the time to work out the whole card
 static bool rc_cmd_stage(int argc, char **argv, char *reply, size_t reply_size) {
     if (argc != 1) {
         return rc_reply(reply, reply_size, false, "@err args");
@@ -808,7 +822,7 @@ static bool rc_cmd_stage(int argc, char **argv, char *reply, size_t reply_size) 
 
     static const char * const sent_names[] = {"no", "yes", "changed"};
     int used = snprintf(reply, reply_size, "@ok stage wind=%u.%u/%u.%u from=%u sent=%s ms=%ld", stage.wind_x10 / 10,
-                        stage.wind_x10 % 10, stage.gust_x10 / 10, stage.gust_x10 % 10, stage.wind_clock * 15U,
+                        stage.wind_x10 % 10, stage.gust_x10 / 10, stage.gust_x10 % 10, stage.wind_from_x10 / 10U,
                         stage.sent < 3 ? sent_names[stage.sent] : "?", took_ms);
     for (int i = 0; i < BALLISTICS_STAGE_MAX && used > 0 && (size_t) used < reply_size; i++) {
         const ballistics_target_t * t = &stage.target[i];
@@ -828,6 +842,62 @@ static bool rc_cmd_stage(int argc, char **argv, char *reply, size_t reply_size) 
                          (double) a->holds.wind2_mil, a->result == ESP_OK ? "" : "!");
     }
     return true;
+}
+
+
+// solve <range_m> [inclination_deg [n]]: the resolver's speed on a unit. One shot with the rifle and the weather in
+// use and the stage's wind (on the reference's line, as an unaimed target takes it), worked out n times (1 when left
+// out, at most 50); us is the quickest and the mean time of one, then its holds in mil as the Kestrel signs them
+static bool rc_cmd_solve(int argc, char **argv, char *reply, size_t reply_size) {
+    if (argc < 2 || argc > 4) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+    if (!resolver_present()) {
+        return rc_reply(reply, reply_size, false, "@err solve no resolver in this build");
+    }
+    const float range_m = strtof(argv[1], NULL);
+    const float inclination_deg = argc >= 3 ? strtof(argv[2], NULL) : 0.0f;
+    const long n = argc == 4 ? strtol(argv[3], NULL, 10) : 1;
+    if (!(range_m > 0.0f) || !(fabsf(inclination_deg) < 90.0f) || n < 1 || n > 50) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+
+    HEAPS_CAPS_ATTR static ballistics_stage_t stage;
+    ballistics_get_stage(&stage);
+    const ballistics_weather_t w = ballistics_get_weather();
+    const resolver_weather_t air = {
+        .temperature_c = w.temperature_x10 / 10.0f,
+        .station_pressure_hpa = ballistics_station_pressure_hpa(&w),
+        .humidity_pct = w.humidity_pct,
+        .latitude_deg = w.latitude_x10 / 10.0f,
+    };
+    const resolver_shot_t shot = {
+        .range_m = range_m,
+        .inclination_deg = inclination_deg,
+        .direction_of_fire_deg = 0.0f,
+        .wind1_ms = stage.wind_x10 / 10.0f,
+        .wind2_ms = stage.gust_x10 / 10.0f,
+        .wind_from_deg = fmodf(stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage) + 360.0f, 360.0f),
+    };
+
+    resolver_holds_t holds = {0};
+    int64_t quickest_us = INT64_MAX;
+    int64_t total_us = 0;
+    for (long i = 0; i < n; i++) {
+        const int64_t start = esp_timer_get_time();
+        const esp_err_t ret = resolver_solve(&air, &shot, &holds);
+        const int64_t took_us = esp_timer_get_time() - start;
+        if (ret != ESP_OK) {
+            return rc_reply(reply, reply_size, false, "@err solve %s", esp_err_to_name(ret));
+        }
+        total_us += took_us;
+        if (took_us < quickest_us) {
+            quickest_us = took_us;
+        }
+    }
+    return rc_reply(reply, reply_size, true, "@ok solve range=%.0f incl=%.1f n=%ld us=%ld/%ld holds=%.3f/%.3f/%.3f",
+                    (double) range_m, (double) inclination_deg, n, (long) quickest_us, (long) (total_us / n),
+                    (double) holds.elevation_mil, (double) holds.wind1_mil, (double) holds.wind2_mil);
 }
 
 
@@ -1566,10 +1636,31 @@ static void rc_compass_timer_cb(void *arg) {
         esp_timer_stop(rc_compass_timer);
         bno085_enable_rotation_vector_report(bno085_dev, 0);
         bno085_enable_magnetic_field_report(bno085_dev, 0);
-        bno085_set_dynamic_calibration(bno085_dev, SH2_CAL_GYRO);
+        bno085_set_dynamic_calibration(bno085_dev, 0);    // as in use (ADR-025); a restart clears what was switched
         ESP_LOGI(TAG, "compass end");
     }
 #endif  // USE_BNO085
+}
+
+
+// Debug (ADR-025): `beep <on_ms> <off_ms> <count>` sounds the beeper as the UI does, to see what it does to the
+// magnetometer
+static bool rc_cmd_beep(int argc, char **argv, char *reply, size_t reply_size) {
+#if USE_BUZZER
+    long on_ms = 0;
+    long off_ms = 0;
+    long count = 0;
+    if (argc != 4 || !rc_parse_long(argv[1], &on_ms) || !rc_parse_long(argv[2], &off_ms) ||
+        !rc_parse_long(argv[3], &count) || on_ms < 1 || on_ms > 10000 || off_ms < 0 || off_ms > 10000 ||
+        count < 1 || count > 100) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+    esp_err_t ret = buzzer_run((uint32_t) on_ms, (uint32_t) off_ms, (uint8_t) count, false);
+    return rc_reply(reply, reply_size, ret == ESP_OK, ret == ESP_OK ? "@ok beep %ld %ld %ld" : "@err beep %ld %ld %ld",
+                    on_ms, off_ms, count);
+#else
+    return rc_reply(reply, reply_size, false, "@err beep needs the beeper");
+#endif  // USE_BUZZER
 }
 
 
@@ -1578,6 +1669,7 @@ static bool rc_cmd_compass(int argc, char **argv, char *reply, size_t reply_size
     if (argc == 1) {
         rc_compass_sample_t s;
         rc_compass_read(&s);
+        const compass_record_t rec = compass_record();
         const bool running = esp_timer_is_active(rc_compass_timer);
         const long left_s = running ? (long) ((rc_compass_length_us - (esp_timer_get_time() - rc_compass_start_us))
                                               / 1000000) : 0;
@@ -1588,8 +1680,22 @@ static bool rc_cmd_compass(int argc, char **argv, char *reply, size_t reply_size
         const float field = sqrtf(s.m[0] * s.m[0] + s.m[1] * s.m[1] + s.m[2] * s.m[2]);
         return rc_reply(reply, reply_size, true,
                         "@ok compass h=%s acc=%.1f st=%u n=%" PRIu32 " m=%.1f,%.1f,%.1f |m|=%.1f mst=%u mn=%" PRIu32
-                        " run=%ld", heading, (double) s.accuracy_deg, s.status, s.count, (double) s.m[0],
-                        (double) s.m[1], (double) s.m[2], (double) field, s.m_status, s.m_count, left_s);
+                        " run=%ld rec=%d,%.1f,%" PRIu32, heading, (double) s.accuracy_deg, s.status, s.count,
+                        (double) s.m[0], (double) s.m[1], (double) s.m[2], (double) field, s.m_status, s.m_count,
+                        left_s, rec.calibrated, (double) rec.field_ut, rec.passes);
+    }
+    // `compass save` writes the hub's calibration data to its flash; `compass autosave <0|1>` switches its periodic
+    // saving (ADR-025 step 1). Both are kept by the hub, not by us
+    if (argc == 2 && strcmp(argv[1], "save") == 0) {
+        esp_err_t ret = bno085_save_calibration(bno085_dev);
+        return rc_reply(reply, reply_size, ret == ESP_OK, ret == ESP_OK ? "@ok compass save" : "@err compass save");
+    }
+    long autosave = 0;
+    if (argc == 3 && strcmp(argv[1], "autosave") == 0 && rc_parse_long(argv[2], &autosave) &&
+        (autosave == 0 || autosave == 1)) {
+        esp_err_t ret = bno085_set_calibration_autosave(bno085_dev, autosave == 1);
+        return rc_reply(reply, reply_size, ret == ESP_OK,
+                        ret == ESP_OK ? "@ok compass autosave=%ld" : "@err compass autosave=%ld", autosave);
     }
 
     long value = 0;
@@ -1717,7 +1823,7 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     bool is_observer = strcmp(cmd, "idle") == 0 || strcmp(cmd, "state") == 0 || strcmp(cmd, "top") == 0 ||
                        strcmp(cmd, "stats") == 0 || strcmp(cmd, "sleep") == 0 || strcmp(cmd, "help") == 0 ||
                        strcmp(cmd, "lastreset") == 0 || strcmp(cmd, "rifle") == 0 || strcmp(cmd, "stage") == 0 ||
-                       strcmp(cmd, "weather") == 0 ||
+                       strcmp(cmd, "weather") == 0 || strcmp(cmd, "solve") == 0 ||
                        strcmp(cmd, "bt") == 0 || strcmp(cmd, "pmic") == 0 || strcmp(cmd, "snap") == 0;
     bool is_known = is_observer ||
                     strcmp(cmd, "tap") == 0 || strcmp(cmd, "swipe") == 0 || strcmp(cmd, "tile") == 0 ||
@@ -1727,7 +1833,7 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
                     strcmp(cmd, "settings") == 0 || strcmp(cmd, "ota") == 0 ||
                     strcmp(cmd, "top") == 0 || strcmp(cmd, "tear") == 0 || strcmp(cmd, "grav") == 0 ||
                     strcmp(cmd, "trace") == 0 || strcmp(cmd, "layer") == 0 || strcmp(cmd, "aim") == 0 ||
-                    strcmp(cmd, "compass") == 0;
+                    strcmp(cmd, "compass") == 0 || strcmp(cmd, "beep") == 0;
 
     if (!is_known) {
         return rc_reply(reply, reply_size, false, "@err unknown %s", cmd);
@@ -1862,6 +1968,9 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     if (strcmp(cmd, "weather") == 0) {
         return rc_cmd_weather(argc, argv, reply, reply_size);
     }
+    if (strcmp(cmd, "solve") == 0) {
+        return rc_cmd_solve(argc, argv, reply, reply_size);
+    }
     if (strcmp(cmd, "top") == 0) {
         return rc_cmd_top(argc, argv, reply, reply_size);
     }
@@ -1883,7 +1992,13 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     if (strcmp(cmd, "compass") == 0) {
         return rc_cmd_compass(argc, argv, reply, reply_size);
     }
+    if (strcmp(cmd, "beep") == 0) {
+        return rc_cmd_beep(argc, argv, reply, reply_size);
+    }
     if (strcmp(cmd, "ota") == 0) {
+        if (argc == 1) {
+            return rc_cmd_ota_status(reply, reply_size);
+        }
         return rc_run_in_lvgl(rc_cmd_ota, argc, argv, reply, reply_size);
     }
     return rc_cmd_save(argc, argv, reply, reply_size);

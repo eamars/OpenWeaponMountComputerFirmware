@@ -163,7 +163,7 @@ void sensor_poller_task(void *self) {
         // Wait until the interrupt happens. Work a reset left pending is done even without one: a callback that ran
         // in another task's SH-2 operation leaves it, and a sensor with its reports off sends nothing more
         const bool interrupt = _bno085_wait_for_interrupt(ctx) == ESP_OK;
-        if (interrupt || ctx->reports_pending || ctx->cal_config_pending) {
+        if (interrupt || ctx->reports_pending || ctx->cal_config_pending || ctx->autosave_pending) {
             sh2_lock(ctx);
             if (interrupt) {
                 sh2_service();
@@ -185,6 +185,17 @@ void sensor_poller_task(void *self) {
                 }
                 else {
                     ESP_LOGI(TAG, "Dynamic calibration set again after a reset: 0x%02x", ctx->cal_config);
+                }
+            }
+            if (ctx->autosave_pending) {
+                ctx->autosave_pending = false;
+                int status = sh2_setDcdAutoSave(ctx->autosave);
+                if (status != SH2_OK) {
+                    ESP_LOGE(TAG, "Failed to set the calibration data's periodic save after a reset: %d", status);
+                }
+                else {
+                    ESP_LOGI(TAG, "Calibration data's periodic save set again after a reset: %s",
+                             ctx->autosave ? "on" : "off");
                 }
             }
             sh2_unlock(ctx);
@@ -218,6 +229,7 @@ static void sh2_event_callback(void *cookie, sh2_AsyncEvent_t *pEvent) {
             // Both sent by the poller task, not from this callback
             ctx->reports_pending = true;
             ctx->cal_config_pending = ctx->cal_config_set;
+            ctx->autosave_pending = ctx->autosave_set;
             break;
         }
         case SH2_SHTP_EVENT: {
@@ -500,6 +512,35 @@ esp_err_t bno085_enable_gyro_rotation_vector_report(bno085_ctx_t *ctx, uint32_t 
     config.reportInterval_us = interval_us;
 
     return bno085_configure_report(ctx, SH2_GYRO_INTEGRATED_RV, &config);
+}
+
+
+esp_err_t bno085_save_calibration(bno085_ctx_t *ctx) {
+    sh2_lock(ctx);
+    int status = sh2_saveDcdNow();
+    sh2_unlock(ctx);
+    if (status != SH2_OK) {
+        ESP_LOGE(TAG, "Failed to save the calibration data: %d", status);
+        return ESP_FAIL;
+    }
+    ESP_LOGI(TAG, "Calibration data saved");
+    return ESP_OK;
+}
+
+
+esp_err_t bno085_set_calibration_autosave(bno085_ctx_t *ctx, bool enabled) {
+    sh2_lock(ctx);
+    ctx->autosave = enabled;
+    ctx->autosave_set = true;
+    ctx->autosave_pending = false;
+    int status = sh2_setDcdAutoSave(enabled);
+    sh2_unlock(ctx);
+    if (status != SH2_OK) {
+        ESP_LOGE(TAG, "Failed to set the calibration data's periodic save: %d", status);
+        return ESP_FAIL;
+    }
+    ESP_LOGI(TAG, "Calibration data's periodic save: %s", enabled ? "on" : "off");
+    return ESP_OK;
 }
 
 

@@ -131,6 +131,13 @@ const char * wifi_get_hostname();
 bool wifi_get_address(char * buf, size_t size);
 
 /**
+ * @brief Announce one service on mDNS while connected (the remote control over Wi-Fi), or withdraw it with port 0.
+ * The Wi-Fi service owns mDNS and starts it afresh at each connection, so it adds the service again itself. Any task;
+ * the strings must outlive the service (literals, the app's version)
+ */
+void wifi_announce_service(const char * service, const char * proto, uint16_t port, const char * version);
+
+/**
  * @brief Block waiting for wifi to expire.
  */
 esp_err_t wifi_wait_for_expire(uint32_t block_wait_ms);

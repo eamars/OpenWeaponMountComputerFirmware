@@ -24,6 +24,7 @@ void main_tileview_set_tile_dir(lv_obj_t * tile, lv_dir_t dir);
 extern lv_obj_t * main_tileview;
 extern lv_obj_t * default_tile;
 extern lv_obj_t * tile_sensor_calibration_view;
+extern lv_obj_t * tile_compass_calibration_view;
 extern lv_obj_t * tile_ota_mode_view;
 
 #endif // MAIN_TILEVIEW_H

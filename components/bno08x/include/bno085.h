@@ -101,6 +101,11 @@ typedef struct {
     uint8_t cal_config;
     volatile bool cal_config_pending;
 
+    // The calibration data's periodic saving, kept and sent again after each reset the same way (ADR-025)
+    bool autosave_set;
+    bool autosave;
+    volatile bool autosave_pending;
+
     // A reset turns every report off; the poller task enables the saved ones again (not the event callback, which
     // runs inside the SH-2 receive path, possibly in another task's SH-2 operation)
     volatile bool reports_pending;
@@ -165,6 +170,15 @@ esp_err_t bno085_enable_magnetic_field_report(bno085_ctx_t *ctx, uint32_t interv
  * returns how many have arrived since start-up
  */
 uint32_t bno085_get_magnetic_field(bno085_ctx_t *ctx, float field_ut[3], uint8_t *status);
+
+/**
+ * @brief Write the hub's dynamic calibration data (DCD: every sensor's, the accelerometer's included) from its RAM
+ * to its flash now (SH-2 6.4.5), so it survives a power-up (ADR-025)
+ */
+esp_err_t bno085_save_calibration(bno085_ctx_t *ctx);
+
+/** @brief Switch the hub's periodic saving of its calibration data on or off (SH-2 6.4.7; ADR-025) */
+esp_err_t bno085_set_calibration_autosave(bno085_ctx_t *ctx, bool enabled);
 
 /**
  * @brief If a tare is persisted (the master sensor orientation record, FRS 0x2D3E, holds data), clear it: the

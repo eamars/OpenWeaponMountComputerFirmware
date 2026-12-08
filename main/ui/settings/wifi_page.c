@@ -15,6 +15,7 @@
 
 #include "common.h"
 #include "app_cfg.h"
+#include "ui_theme.h"
 
 #define TAG "WiFiConfig"
 
@@ -33,8 +34,8 @@ static lv_obj_t * provision_note = NULL;
 static void create_provision_qr_code() {
     qr_code = lv_qrcode_create(qr_container);
 
-    lv_color_t bg_color = lv_color_white();
-    lv_color_t fg_color = lv_color_black();
+    lv_color_t bg_color = UI_COLOUR_TEXT;
+    lv_color_t fg_color = UI_COLOUR_BACKGROUND;
 
     lv_qrcode_set_dark_color(qr_code, fg_color);
     lv_qrcode_set_light_color(qr_code, bg_color);
@@ -71,7 +72,7 @@ static void wifi_provision_panel_observer_cb(lv_observer_t * observer, lv_subjec
         provision_note = lv_label_create(qr_container);
         lv_obj_set_width(provision_note, lv_pct(100));
         lv_label_set_long_mode(provision_note, LV_LABEL_LONG_MODE_WRAP);
-        lv_obj_set_style_text_color(provision_note, lv_color_white(), LV_PART_MAIN);
+        lv_obj_set_style_text_color(provision_note, UI_COLOUR_TEXT, LV_PART_MAIN);
         lv_obj_set_style_text_font(provision_note, &lv_font_montserrat_24, LV_PART_MAIN);
     }
 

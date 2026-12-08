@@ -47,10 +47,4 @@ bool value_editor_is_open(const value_editor_t * editor);
 
 void value_editor_set_rotation(value_editor_t * editor, lv_display_rotation_t rotation);
 
-/** @brief The rounded dark button the editor and the tiles share; `checked_palette` colours LV_STATE_CHECKED. */
-lv_obj_t * value_editor_create_button(lv_obj_t * parent, lv_palette_t checked_palette);
-
-/** @brief A white label, centred in its parent. */
-lv_obj_t * value_editor_create_label(lv_obj_t * parent, const lv_font_t * font);
-
 #endif  // VALUE_EDITOR_H_
