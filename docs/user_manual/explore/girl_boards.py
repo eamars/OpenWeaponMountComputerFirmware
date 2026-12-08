@@ -1,4 +1,4 @@
-"""Just for fun, not a design: boards 00 to 06 re-skinned for an AI's anime girl, one theme per girl.
+"""Just for fun, not a design: boards 00 to 07 re-skinned for an AI's anime girl, one theme per girl.
 
 - claude: Claude娘, "ors scholar": very long orange hair, an orange flower and a black bow, a white scholar dress with
   a black corset, a white capelet and a gold chain. Her colours: orange, ivory, corset black, gold.
@@ -40,7 +40,8 @@ ART = HERE / "art"
 CANVAS_NAMES = {"00_buttons": "Buttons", "01_at_a_glance": "Glance", "02_level": "Level",
                 "03_level_foregrounds": "Foregrounds", "04_kestrel_stream": "Stream",
                 "05_dope_card": "Dope",
-                "06_timer": "Timer"}
+                "06_timer": "Timer",
+                "07_settings": "Settings"}
 HEX = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])")
 
 # The boards' own colours, by what they are; each theme maps them
@@ -189,7 +190,8 @@ THEMES = {
         art={"00_buttons": "claude_explain_2.png", "01_at_a_glance": "claude_wink_0.png",
              "02_level": "claude_explain_2.png", "03_level_foregrounds": "claude_wink_0.png",
              "04_kestrel_stream": "claude_explain_2.png", "05_dope_card": "claude_wink_0.png",
-             "06_timer": "claude_explain_2.png"},
+             "06_timer": "claude_explain_2.png",
+             "07_settings": "claude_wink_0.png"},
         say={"00_buttons": "One colour, one meaning! <b>Gold</b> does the thing, <b>orange</b> keeps your value, and "
                            "<b>rose</b> means I ask first: it can't be undone, or it could hurt.",
              "01_at_a_glance": "The level is home! Swipe to the timer, the dope card or settings, and swipe back the "
@@ -203,7 +205,9 @@ THEMES = {
              "05_dope_card": "Pull the whole stage from the Kestrel, or tap a cell and nudge it by 0.1 ♪ <b>Rose</b> "
                              "means I'll ask before anything is cleared!",
              "06_timer": "Tap a preset and I'm armed; tap the bar and the clock runs! I count you down with "
-                         "beeps, and turn <b>rose</b> for the last 10 s ♪"},
+                         "beeps, and turn <b>rose</b> for the last 10 s ♪",
+             "07_settings": "Five rows, and every setting lives in just one of them! A <b>⚠</b> means I'll ask "
+                            "before a change that could hurt ♪"},
         # The level: honey with her picture when level, Claude Code's periwinkle leaning left, Claude's terracotta
         # leaning right, her darkest brown below the edge
         level=dict(field="#f0c27a", left="#b1b9f9", right="#d77757", band="#2b1d18", art="claude_flat.png", crop=(20, 0, 380), land=(-230, 10, 190),
@@ -226,7 +230,8 @@ THEMES = {
                   bezel="#1e181b", rim="0 0 0 10px #d8a947", shadow="rgba(120,70,20,.28)",
                   star1="rgba(255,220,170,.5)", star2="rgba(255,200,140,.45)",
                   ribbon="linear-gradient(90deg,#f08a3c,#e8a23c,#d8a947)", ribbon_ink="#fffaf2",
-                  ribbon_ring="#2a2024", bubble="#fffdf8", bubble_shadow="#f3c48c"),
+                  ribbon_ring="#2a2024", bubble="#fffdf8", bubble_shadow="#f3c48c",
+                  tree_line="#dcbf98", danger_ink="#d9465f", warn="#c98a12"),
         page={"#161618": "#fffaf2", "#f0f0f0": "#2a2024", "#d0d0d4": "#4a3a38", "#d8d8dc": "#4a3a38",
               "#c8c8cc": "#6e5a52", "#b8b8bc": "#6e5a52", "#a8a8ad": "#6e5a52", "#8e8e93": "#b4652c",
               "#2e2e32": "#f0dcc2"},
@@ -240,7 +245,8 @@ THEMES = {
         art={"00_buttons": "deepseek_explain_2.png", "01_at_a_glance": "deepseek_wink_2.png",
              "02_level": "deepseek_wink_2.png", "03_level_foregrounds": "deepseek_explain_2.png",
              "04_kestrel_stream": "deepseek_wink_2.png", "05_dope_card": "deepseek_explain_2.png",
-             "06_timer": "deepseek_wink_2.png"},
+             "06_timer": "deepseek_wink_2.png",
+             "07_settings": "deepseek_explain_2.png"},
         say={"00_buttons": "One colour, one meaning! <b>Blue</b> does the thing, <b>mint</b> keeps your value, and "
                            "<b>coral</b> means I'll ask first, before anything I can't undo or that could hurt~",
              "01_at_a_glance": "Welcome home! The level is home too: swipe out to the timer, the dope card or "
@@ -254,7 +260,9 @@ THEMES = {
              "05_dope_card": "Hold a row to clear one target, or swim to the end for <b>Clear all</b>. Don't "
                              "worry, I always ask first ♡",
              "06_timer": "Hold the bar and I'm armed again with my full time. When my bar goes <b>coral</b>, "
-                         "swim fast! ♡"},
+                         "swim fast! ♡",
+             "07_settings": "Tap <b>Check for update</b> and I say Checking right away, then what I found, or "
+                            "that nobody answered ♡"},
         level=dict(field="#c8ecff", left="#4d6bfe", right="#ff8f8f", band="#0f2a5c", art="deepseek_flat.png", crop=(156, 11, 400), land=(-108, 21, 200),
                    names=dict(left="DeepSeek blue", right="Coral", field="Pale aqua", band="Navy")),
         buttons=[("#7d96ff", "#4361f0"), ("#6fe8b4", "#1aa872"), ("#ff8f8f", "#e2506a"), ("#33407a", "#1e2752")],
@@ -272,7 +280,8 @@ THEMES = {
                   bezel="#141a3a", rim="0 0 0 10px #ffffff,0 0 0 12px #9fb4ff", shadow="rgba(40,60,150,.25)",
                   star1="rgba(170,220,255,.55)", star2="rgba(140,180,255,.45)",
                   ribbon="linear-gradient(90deg,#4d6bfe,#5a8cff,#4fc3e8)", ribbon_ink="#ffffff",
-                  ribbon_ring="#1b2550", bubble="#ffffff", bubble_shadow="#b9c8f5"),
+                  ribbon_ring="#1b2550", bubble="#ffffff", bubble_shadow="#b9c8f5",
+                  tree_line="#aebff0", danger_ink="#d9435f", warn="#c98a12"),
         page={"#161618": "#f3f8ff", "#f0f0f0": "#1b2550", "#d0d0d4": "#2f3a66", "#d8d8dc": "#2f3a66",
               "#c8c8cc": "#4f5d86", "#b8b8bc": "#4f5d86", "#a8a8ad": "#4f5d86", "#8e8e93": "#3651d6",
               "#2e2e32": "#d6e0fb"},
@@ -465,6 +474,15 @@ body{margin:0;background:#fff}
 .bubble::after{content:"";position:absolute;right:-22px;top:42px;border:12px solid transparent;border-left:20px solid {ink}}
 .bubble::before{content:"";position:absolute;right:-14px;top:45px;border:9px solid transparent;border-left:15px solid {bubble};z-index:1}
 .pic{position:absolute;right:-10px;top:-14px;z-index:3;filter:drop-shadow(0 8px 10px {shadow})}
+.girl .tr li{color:{ink}!important}
+.girl .tr li::before,.girl .tr li::after{border-color:{tree_line}!important}
+.girl .tr .c,.girl .tr .info,.girl .legend{color:{soft}!important}
+.girl .tr .c b,.girl .tr .root,.girl .tr .page,.girl .legend span[style]{color:{strong}!important}
+.girl .legend span b{color:{ink}!important}
+.girl .tr .reset,.girl .legend b[style*="ff6e6e"]{color:{danger_ink}!important}
+.girl .tr .warn::before,.girl .legend b[style*="ffb300"]{color:{warn}!important}
+.girl .tr .found{color:{strong}!important;border-color:{strong}!important}
+.girl .tr .top{background:{tag}!important;color:#fff!important;box-shadow:0 0 0 2px {tag_ring}}
 """
 
 
@@ -557,7 +575,8 @@ def main():
                                ("03_level_foregrounds", boards.B3["title"], boards.B3["inner"]),
                                ("04_kestrel_stream", boards.B4["title"], boards.B4["inner"]),
                                ("05_dope_card", boards.B5["title"], boards.B5["inner"]),
-                               ("06_timer", boards.B6["title"], boards.B6["inner"])]:
+                               ("06_timer", boards.B6["title"], boards.B6["inner"]),
+                               ("07_settings", boards.B7["title"], boards.B7["inner"])]:
         inner = reskin(rename_colours(with_level_screens(file, inner), t), t)
         html = OUT / f"{args.girl}_{file}.html"
         png = OUT / f"{args.girl}_{file}.png"
