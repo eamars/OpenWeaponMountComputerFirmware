@@ -124,7 +124,7 @@ def wave_rule(y):
 def deepseek_deco(height):
     d = [bubble(1270, 330, 22), bubble(1300, 300, 12), bubble(1250, 980, 16), bubble(2, 760, 18), bubble(12, 726, 8),
          bubble(640, height - 60, 14), bubble(1300, 1350, 20), bubble(560, 36, 12), bubble(600, 90, 7)]
-    d += [whale(372, 58, 110, False, .7), whale(440, 150, 56, True, .45)]
+    d += [whale(224, 116, 110, False, .7), whale(150, 168, 56, True, .45)]   # under the ribbon: no bubble reaches there
     d += [sparkle(520, 48, 22, "#8fd3ff"), sparkle(1320, 250, 18, "#4d6bfe"), sparkle(20, 1000, 18, "#8fd3ff")]
     return "".join(d) + wave_rule(228)
 
@@ -201,8 +201,8 @@ THEMES = {
                            "<b>rose</b> means I ask first: it can't be undone, or it could hurt.",
              "0.1_at_a_glance": "The level is home! Swipe to the timer, the dope card or settings, and swipe back the "
                                "other way ♪",
-             "1.1_setting_up": "Charge me, give me your Wi-Fi for my updates, and pair me with your Kestrel. Then "
-                              "we're ready ♪",
+             "1.1_setting_up": "Charge me and give me your Wi-Fi for updates ♪ Using a Kestrel? Pair me with it "
+                              "too.",
              "2.1_compass": "Calibrate my compass off the rifle, in about a minute. I only show a bearing I can "
                            "trust.",
              "2.2_compass_start": "Hold me upright in your hand, off the rifle. I run this in portrait, whatever "
@@ -280,8 +280,8 @@ THEMES = {
                            "<b>coral</b> means I'll ask first, before anything I can't undo or that could hurt~",
              "0.1_at_a_glance": "Welcome home! The level is home too: swipe out to the timer, the dope card or "
                                "settings, and swipe back again ♡",
-             "1.1_setting_up": "Charge me up, give me your Wi-Fi for my updates, and pair me with your Kestrel. "
-                              "Then let's swim! ♡",
+             "1.1_setting_up": "Charge me up and give me your Wi-Fi for my updates, then let's swim! Got a "
+                              "Kestrel? Pair me with it too ♡",
              "2.1_compass": "Calibrate my compass off the rifle, about a minute~ I only point you somewhere I can "
                            "trust ♡",
              "2.2_compass_start": "Hold me upright in your hand, off the rifle. I do this in portrait, whichever "

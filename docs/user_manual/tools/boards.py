@@ -395,7 +395,8 @@ B8 = dict(file="5.1_updating", title="Updating the firmware", inner=title(
 
 B_SETUP = dict(file="1.1_setting_up", title="Setting up", inner=title(
     "Setting up",
-    "A new unit: charge it, give it a Wi-Fi network for its updates, and pair it with your Kestrel.") +
+    "A new unit: charge it, and give it a Wi-Fi network for its updates. A Kestrel is optional: pair it only if you "
+    "use one.") +
     row(col(1264, head("CHARGE IT"),
             note("Charge the unit over its USB cable before the first use; it works while it charges. A short press "
                  "of the power key turns it on, on the level (board 0.1). Settings › Unit › Power shows the "
@@ -416,9 +417,12 @@ B_SETUP = dict(file="1.1_setting_up", title="Setting up", inner=title(
     row(col(280, head("HUD MODE: HOW TO PAIR"), snap("r2_how_to_pair")),
         col(280, head("PHONE MODE"), snap("r2_kestrel_phone")),
         col(280, head("KESTRELS NEARBY"), snap("r2_kestrel_nearby", "Each Kestrel by its own name"))) +
-    row(col(600, head("THE KESTREL, TWO WAYS"),
+    row(col(600, head("A KESTREL, IF YOU USE ONE"),
+            note("<b>Optional.</b> Without one, leave Settings › Kestrel Off: everything else works, and the dope card "
+                 "is entered by hand (board 3.4). A Kestrel adds <b>Pull</b>, the card read from it, and <b>Stream</b>, "
+                 "its live solution (board 3.3). It talks to the unit one of two ways.", 0),
             note("<b>HUD (Device mode):</b> the Kestrel connects to the unit. Pair once, on the Kestrel, with this "
-                 "unit's HUD name (board 3.3). Needed for Stream.", 0),
+                 "unit's HUD name (board 3.3). Needed for Stream."),
             note("<b>Phone mode:</b> the unit connects to the Kestrel, as its phone app does. <b>Find Kestrels "
                  "nearby</b> searches about 8 s and lists what it hears with its signal; tap yours, and it is "
                  "<b>Picked</b>. The Kestrel in its normal Bluetooth mode, the phone app closed.")))
