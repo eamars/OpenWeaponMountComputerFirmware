@@ -52,3 +52,14 @@ Trying Stream live, the HUD link would not hold, with the owner's Kestrel and wi
   The emulator's radio answers the feature request (status `0x0`), so it shows the fix breaks nothing but cannot show the `0x1a` path.
 - **With the owner's Kestrel** (linked by the owner, the same build): connected with status `0x1a`, subscribed 0.76 s later, live 3 s after the connection. Then 74 readings in about 80 s, about one a second, with no drop, following the Kestrel's range and holds as they changed (500 to 511 m). The `0x1a` connection now opens.
 - **Stream on the unit** (snaps in `logs/rc/snaps/adr026`): live and with an old hold, in rotations 0 and 3, the holds where Match's are. Portrait first showed the range centred under the name: the header's column centred its lines. Fixed: both lines start at the left edge in portrait, as board 04 draws them.
+
+## Step 3a: the resolver's screens put right before the boards (2026-12-08)
+
+The owner reviewed ADR-023's mockups beside the unit's screens (snaps in `logs/rc/snaps/adr026/review`) and chose what moves: the unit's defects fixed here, the mockups to follow the unit where ADR-025 changed it on purpose (the aim screen's layout; no clock dials). The boards are drawn next, with the owner.
+
+- **The card in portrait:** with no gust, the wind sat a line above the elevation (its empty gust line under it still took a row). An empty gust is hidden, on the card and the target's page, so the wind sits on the elevation's line.
+- **The wind's clock to the nearest 0:30** (owner): the wind kept as a bearing (ADR-025) showed as "from 12:48", which reads like a time of day and is finer than a wind can be judged. Every clock shown is rounded to the half hour, as the aim screen already sets it; the holds are still worked out from the bearing.
+- **The wind page:** "From, at B" wrapped in landscape. A cell's side padding is 6 px (was the theme's), so 105 px of caption fits a third of the landscape width. The Kestrel cell held four lines in a two-line cell; it now reads as its neighbours, "Read from" over "Kestrel", and during a read its message fills the cell, ending in an ellipsis where it is too long.
+- **The target page:** "Elevation" and "Wind • 1:00" ran into each other in landscape, white at 24 px; they are the card's grey captions at 20 px.
+- **The aim screen's title:** "Aim at B" (was "B  Aim").
+- **On the turret unit** (`v1.4.1-133+resolver`, by OTA; snaps in `logs/rc/snaps/adr026/after`): the card, the wind page, the target page and the aim screen in both rotations, every text inside its box. A read from the wind page with the Kestrel away: "Waiting for the Kestrel (HUD-8…" and, after its 60 s, "Kestrel not found: on, in HUD …", both inside the cell but the failure's advice cut.

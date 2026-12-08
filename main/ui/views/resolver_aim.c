@@ -218,7 +218,7 @@ static void show(void) {
     }
 
     dope_target_name(name, sizeof(name), target_index);
-    snprintf(line, sizeof(line), "%s  Aim", name);
+    snprintf(line, sizeof(line), "Aim at %s", name);
     lv_label_set_text(title, line);
     char inclination[24];
     format_inclination(inclination, sizeof(inclination), read_inclination());
