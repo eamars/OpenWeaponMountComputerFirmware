@@ -499,6 +499,7 @@ static lv_obj_t * create_text(lv_obj_t * parent, int32_t y, const lv_font_t * fo
     lv_obj_set_width(label, CAL_SCREEN_W - 2 * CAL_TEXT_SIDE_PX);
     lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_font(label, font, LV_PART_MAIN);
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);     // as board 6.1 draws every step
     lv_obj_set_pos(label, CAL_TEXT_SIDE_PX, y);
     return label;
 }

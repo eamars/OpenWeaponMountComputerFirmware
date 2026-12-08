@@ -32,6 +32,8 @@ typedef struct {
     ui_button_colours_t neutral;    // every other button and row
     uint32_t neutral_edge;          // a ring just inside a neutral button's edge
     uint8_t neutral_edge_opa;       // LV_OPA_TRANSP: none
+    uint8_t neutral_glow_opa;       // a wider, fainter ring of the same colour inside it; LV_OPA_TRANSP: none
+    bool glossed;                   // a light lip along the top and a shade along the bottom, and her trims
     uint32_t pressed;               // any button while a finger is on it
     // Everything else on screen
     uint32_t background;    // near black: the AMOLED's pixels off, or nearly
@@ -47,6 +49,7 @@ typedef struct {
     uint32_t track;         // the empty part of a ring or a bar
     uint32_t switch_off;    // a switch's track when off, on a neutral row
     uint32_t surface;       // a panel that is not a button
+    uint32_t scrollbar;     // a list's scroll bar
 } ui_palette_t;
 
 typedef enum {
@@ -83,6 +86,7 @@ extern const char * const ui_skin_names[UI_SKIN_COUNT];
 #define UI_COLOUR_TRACK         lv_color_hex(ui_palette->track)
 #define UI_COLOUR_SWITCH_OFF    lv_color_hex(ui_palette->switch_off)
 #define UI_COLOUR_SURFACE       lv_color_hex(ui_palette->surface)
+#define UI_COLOUR_SCROLLBAR     lv_color_hex(ui_palette->scrollbar)
 
 // Sizes: the same job has the same size on every screen
 #define UI_ACTION_PX            (122)   // an action's height (its width in landscape, side by side)

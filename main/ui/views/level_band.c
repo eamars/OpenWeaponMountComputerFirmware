@@ -26,6 +26,7 @@
 #define BAND_LANDSCAPE_TOP_PX 164       // ticks at 136..144 (half of 280)
 #define BAND_TOUCH_EXTRA_PX 16          // the time and the bar take touches a little beyond their edges
 #define BAND_LAST_SECONDS_MS 10000      // the bar turns red, matching the beeps
+#define BAND_BAR_PORTRAIT_PX 210        // portrait: the bar's length, as board 3.5 draws it; landscape: the band's width
 
 static lv_obj_t * band = NULL;
 static lv_obj_t * timer_bar = NULL;
@@ -373,6 +374,7 @@ void level_band_create(lv_obj_t * overlay, countdown_timer_t * timer) {
     lv_obj_set_style_text_font(info_label, &lv_font_montserrat_20, LV_PART_MAIN);
     lv_obj_set_flex_grow(info_label, 1);
     time_label = create_text(header_row, UI_COLOUR_TEXT);
+    lv_obj_set_style_text_font(time_label, &lv_font_montserrat_24, LV_PART_MAIN);     // board 3.5's 22 px
     lv_obj_set_ext_click_area(time_label, BAND_TOUCH_EXTRA_PX);
     lv_obj_add_event_cb(time_label, countdown_timer_button_press_event_cb, LV_EVENT_SHORT_CLICKED, timer);
     lv_obj_add_event_cb(time_label, countdown_timer_button_press_event_cb, LV_EVENT_LONG_PRESSED, timer);
@@ -413,12 +415,12 @@ void level_band_set_rotation(lv_display_rotation_t rotation) {
     if (portrait) {
         // Bar, name and time, elevation, wind: four rows
         lv_obj_set_style_pad_row(band, 10, LV_PART_MAIN);
-        lv_obj_set_style_text_font(time_label, &lv_font_montserrat_32, LV_PART_MAIN);
+        lv_obj_set_width(timer_bar, BAND_BAR_PORTRAIT_PX);
     }
     else {
         // Bar, name and time, then elevation and wind side by side: three rows
         lv_obj_set_style_pad_row(band, 6, LV_PART_MAIN);
-        lv_obj_set_style_text_font(time_label, &lv_font_montserrat_28, LV_PART_MAIN);
+        lv_obj_set_width(timer_bar, lv_pct(100));
     }
     level_band_holds_set_rotation(&holds, portrait);
 }

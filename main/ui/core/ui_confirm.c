@@ -58,6 +58,9 @@ ui_confirm_t * ui_confirm_create(lv_obj_t * parent) {
     confirm->question = ui_label_create(screen, &lv_font_montserrat_24);
     lv_label_set_long_mode(confirm->question, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_align(confirm->question, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    // As the boards draw it: 8 px in from the margins, lines 30 px apart (the font's 27 and 3)
+    lv_obj_set_style_pad_hor(confirm->question, 8, LV_PART_MAIN);
+    lv_obj_set_style_text_line_space(confirm->question, 3, LV_PART_MAIN);
 
     confirm->action = ui_button_create(screen, UI_LOOK_DANGER);
     lv_obj_set_press_lock(confirm->action, false);  // a finger slid off the action does nothing

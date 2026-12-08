@@ -126,6 +126,7 @@ value_editor_t * value_editor_create(lv_obj_t * parent) {
     lv_obj_set_clickable(editor->value_box, false);
     editor->title_label = ui_label_create(editor->value_box, &lv_font_montserrat_20);
     lv_obj_set_style_text_color(editor->title_label, UI_COLOUR_CAPTION, LV_PART_MAIN);
+    lv_label_set_recolor(editor->title_label, true);    // a title may colour a word ("#rrggbb word#")
     editor->value_label = ui_label_create(editor->value_box, &lv_font_montserrat_48);
 
     editor->minus_button = ui_button_create(screen, UI_LOOK_NEUTRAL);

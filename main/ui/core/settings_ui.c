@@ -252,20 +252,25 @@ static void layout_page(settings_page_t * page) {
             lv_obj_set_pos(page->back, 0, 0);
             lv_obj_set_size(page->back, SET_HEADER_PORTRAIT_PX, SET_HEADER_PORTRAIT_PX);
         }
-        int32_t text_w = w - 2 * m - (has_back ? SET_HEADER_PORTRAIT_PX : 0) - 2 * 12;
+        // As board 3.6 draws it: the status ending 2 px in; one line of title at 52 px down, two lines (and a
+        // choice list's title) at 44, their right edges 12 px in
+        int32_t text_w = w - 2 * m - (has_back ? SET_HEADER_PORTRAIT_PX : 0) - 12;
         lv_obj_set_width(page->title, text_w);
         lv_obj_set_width(page->status, text_w);
-        fit_title(page->title, text_w, true);
+        fit_title(page->title, text_w, page != choice_page);
         lv_obj_set_style_text_align(page->title, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
         lv_obj_set_style_text_align(page->status, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
-        lv_obj_align(page->status, LV_ALIGN_TOP_RIGHT, -12, 6);     // two lines of title fit under it
-        lv_obj_align(page->title, LV_ALIGN_BOTTOM_RIGHT, -12, -4);
+        lv_obj_align(page->status, LV_ALIGN_TOP_RIGHT, -2, 6);
+        bool one_line = lv_obj_get_style_text_font(page->title, LV_PART_MAIN) == &lv_font_montserrat_28;
+        lv_obj_align(page->title, LV_ALIGN_TOP_RIGHT, -12, one_line ? 52 - m : 44 - m);
 
         // The rows run to the screen's right edge so the scroll bar sits in the margin
         int32_t top = m + SET_HEADER_PORTRAIT_PX + SET_GAP_PX;
         list_height = h - top - m;
         lv_obj_set_pos(page->list, m, top);
         lv_obj_set_size(page->list, w - m, list_height);
+        lv_obj_set_style_pad_right(page->list, 2 * m, LV_PART_MAIN);       // rows 256 wide, as the boards draw them
+        lv_obj_set_style_pad_right(page->list, 6, LV_PART_SCROLLBAR);      // the bar at 270 px
         lv_obj_set_pos(page->body, m, top);
         lv_obj_set_size(page->body, w - 2 * m, list_height);
     }
@@ -282,14 +287,16 @@ static void layout_page(settings_page_t * page) {
         lv_obj_set_width(page->status, SET_HEADER_LANDSCAPE_PX);
         fit_title(page->title, SET_HEADER_LANDSCAPE_PX, false);
         lv_obj_set_style_text_align(page->title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-        lv_obj_set_style_text_align(page->status, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-        lv_obj_align(page->status, LV_ALIGN_TOP_MID, 0, below + 16);
-        lv_obj_align(page->title, LV_ALIGN_TOP_MID, 0, below + 48);
+        lv_obj_set_style_text_align(page->status, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
+        lv_obj_align(page->status, LV_ALIGN_TOP_RIGHT, -2, below + 8);      // board 3.6: status at 112, title at 140
+        lv_obj_align(page->title, LV_ALIGN_TOP_MID, 0, below + 36);
 
         int32_t left = m + SET_HEADER_LANDSCAPE_PX + SET_GAP_PX;
         list_height = h - 2 * m;
         lv_obj_set_pos(page->list, left, m);
         lv_obj_set_size(page->list, w - left, list_height);
+        lv_obj_set_style_pad_right(page->list, 12, LV_PART_MAIN);          // rows 294 wide, as the boards draw them
+        lv_obj_set_style_pad_right(page->list, 2, LV_PART_SCROLLBAR);      // the bar at 450 px
         lv_obj_set_pos(page->body, left, m);
         lv_obj_set_size(page->body, w - left - m, list_height);
     }
@@ -584,7 +591,8 @@ static row_t * add_row(settings_page_t * page, row_t * row, const char * symbol,
         lv_obj_set_style_pad_hor(row->button, SET_ROW_PAD_PX, LV_PART_MAIN);  // in line with the row labels
         lv_obj_set_flex_flow(row->button, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(row->button, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        row->label = ui_label_create(row->button, &lv_font_montserrat_20);
+        row->label = ui_label_create(row->button, &lv_font_montserrat_18);     // the boards' 19 px on 22 px lines
+        lv_obj_set_style_text_line_space(row->label, 2, LV_PART_MAIN);
         lv_obj_set_flex_grow(row->label, 1);
         lv_label_set_long_mode(row->label, LV_LABEL_LONG_MODE_WRAP);
         lv_label_set_text(row->label, "");
@@ -627,7 +635,7 @@ static row_t * add_row(settings_page_t * page, row_t * row, const char * symbol,
 
     // A toggle's switch shows its state (its knob's side and colour), so its label gets the row's two lines
     if (row->kind != ROW_RESET && row->kind != ROW_OPTION && row->kind != ROW_TOGGLE) {
-        row->value_label = ui_label_create(column, &lv_font_montserrat_20);
+        row->value_label = ui_label_create(column, &lv_font_montserrat_18);     // the boards' 18 px value
         lv_obj_set_width(row->value_label, lv_pct(100));
         lv_label_set_long_mode(row->value_label, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_style_text_color(row->value_label, UI_COLOUR_ACCENT, LV_PART_MAIN);
@@ -1011,8 +1019,7 @@ static settings_page_t * page_create(const char * title, bool with_back) {
         lv_obj_add_event_cb(page->back, back_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
     }
 
-    page->status = ui_label_create(page->header, &lv_font_montserrat_20);
-    lv_obj_set_style_text_color(page->status, UI_COLOUR_CAPTION, LV_PART_MAIN);
+    page->status = ui_label_create(page->header, &lv_font_montserrat_18);   // the boards' 17 px, in white
     char status[40];
     format_status(status, sizeof(status));
     lv_label_set_text(page->status, status);
@@ -1025,16 +1032,14 @@ static settings_page_t * page_create(const char * title, bool with_back) {
     // The rows: a column that snaps to row edges; the scroll bar in the right margin shows there is more
     page->list = lv_obj_create(page->obj);
     lv_obj_remove_style_all(page->list);
-    lv_obj_set_style_pad_right(page->list, DISPLAY_MARGIN_PX, LV_PART_MAIN);
     lv_obj_set_style_pad_row(page->list, SET_GAP_PX, LV_PART_MAIN);
     lv_obj_set_flex_flow(page->list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(page->list, LV_DIR_VER);
     lv_obj_set_scroll_snap_y(page->list, LV_SCROLL_SNAP_START);
     lv_obj_set_scrollbar_mode(page->list, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_style_width(page->list, 4, LV_PART_SCROLLBAR);
-    lv_obj_set_style_pad_right(page->list, 1, LV_PART_SCROLLBAR);
     lv_obj_set_style_radius(page->list, 2, LV_PART_SCROLLBAR);
-    lv_obj_set_style_bg_color(page->list, UI_COLOUR_CAPTION, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_color(page->list, UI_COLOUR_SCROLLBAR, LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_opa(page->list, LV_OPA_COVER, LV_PART_SCROLLBAR);
 
     page->body = lv_obj_create(page->obj);

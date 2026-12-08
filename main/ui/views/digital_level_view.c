@@ -195,10 +195,11 @@ void create_roll_deg_indicator(lv_obj_t * parent) {
     lv_style_set_border_width(&btn_style, 2);
     lv_style_set_border_color(&btn_style, UI_COLOUR_TEXT);
     lv_style_set_shadow_width(&btn_style, 0);
+    lv_style_set_pad_all(&btn_style, 0);        // the digits centred in the board's 48 px, not pushed by the theme's pads
 
     tilt_angle_button = lv_btn_create(parent);
     lv_obj_add_style(tilt_angle_button, &btn_style, LV_PART_MAIN);
-    lv_obj_set_width(tilt_angle_button, 80);
+    lv_obj_set_size(tilt_angle_button, 80, 48);     // as the boards draw it
     lv_obj_add_event_cb(tilt_angle_button, tilt_angle_button_event_cb, LV_EVENT_SHORT_CLICKED, NULL);
     lv_obj_add_event_cb(tilt_angle_button, tilt_angle_button_event_cb, LV_EVENT_LONG_PRESSED, NULL);
 

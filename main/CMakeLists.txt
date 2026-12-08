@@ -68,6 +68,10 @@ endif()
 # The skins' pictures on the levelled screen (ADR-026), from tools/skins/make_level_pictures.py
 set(SKIN_PICTURES skins/claude_level_portrait.bin skins/claude_level_landscape.bin
                   skins/deepseek_level_portrait.bin skins/deepseek_level_landscape.bin)
+# Their button trims (ADR-026), from tools/skins/make_button_trims.py
+list(APPEND SKIN_PICTURES skins/claude_action.bin skins/claude_confirm.bin skins/claude_pressed.bin
+                          skins/deepseek_action.bin skins/deepseek_confirm.bin skins/deepseek_neutral.bin
+                          skins/deepseek_pressed.bin)
 
 idf_component_register(
     SRCS ${SRC_FILES}

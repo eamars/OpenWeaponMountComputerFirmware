@@ -372,7 +372,6 @@ def reskin(html, t):
     unit = dict(zip(ON_UNIT, t["unit"]))
     level = {LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"], TIMER_RED: unit["#ff5252"]}
     html = map_colours(html, {**unit, **t["page"], **level}, {**unit, **level})
-    html = html.replace("Montserrat,sans-serif", "'M PLUS Rounded 1c',sans-serif")
     return html.replace("Inter,sans-serif", "'Zen Maru Gothic',sans-serif")
 
 
@@ -533,7 +532,8 @@ def sticker(name, height, keep=None):
 # ---- the page --------------------------------------------------------------------------------------------------------
 
 FONTS = ('<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700'
-         '&amp;family=Zen+Maru+Gothic:wght@400;500;700&amp;family=Mochiy+Pop+One&amp;display=swap" rel="stylesheet">')
+         '&amp;family=Zen+Maru+Gothic:wght@400;500;700&amp;family=Mochiy+Pop+One&amp;family=Montserrat:wght@400;500'
+         '&amp;display=swap" rel="stylesheet">')
 
 CSS = """
 body{margin:0;background:#fff}
@@ -561,7 +561,6 @@ body{margin:0;background:#fff}
                    radial-gradient(1.6px 1.6px at 120px 300px,{star1},transparent),
                    radial-gradient(1.2px 1.2px at 250px 410px,{star2},transparent),
                    radial-gradient(1.3px 1.3px at 400px 60px,{star1},transparent)!important}
-.girl .scr *{font-family:'M PLUS Rounded 1c',sans-serif!important}
 .girl .deco{position:absolute;pointer-events:none;z-index:0}
 .band{position:relative;height:230px}
 .ribbon{position:absolute;left:0;top:44px;display:inline-flex;align-items:center;gap:8px;font-family:'Mochiy Pop One',sans-serif;

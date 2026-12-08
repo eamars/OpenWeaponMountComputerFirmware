@@ -221,6 +221,12 @@ static void set_buttons(const char * primary, const char * secondary) {
 }
 
 
+// The body with its first words in the text colour, the rest grey, as boards 2.2 and 2.3 draw them
+static void set_body_lead(const char * lead, const char * rest) {
+    lv_label_set_text_fmt(body_label, "#%06lx %s# %s", (unsigned long) ui_palette->text, lead, rest);
+}
+
+
 static void set_caption(const char * text, bool orange) {
     lv_obj_set_hidden(caption_label, text == NULL);
     if (text != NULL) {
@@ -246,7 +252,7 @@ static void show_step(cc_step_t step) {
         }
         lv_label_set_text(title_label, "Compass");
         set_caption(rec.calibrated ? caption : "Not calibrated", !rec.calibrated);
-        lv_label_set_text(body_label, "Off the rifle, outdoors, away from steel. Phone and keys in another pocket.");
+        set_body_lead("Off the rifle, outdoors,", "away from steel. Phone and keys in another pocket.");
         lv_obj_set_y(body_label, CC_BODY_TOP_Y);
         show_pills(-1);
         show_picto(PICTO_NONE);
@@ -256,8 +262,12 @@ static void show_step(cc_step_t step) {
     case CC_STILL:
         lv_label_set_text(title_label, "Set it down");
         set_caption("Still", false);
-        lv_label_set_text(body_label, moved ? "It moved. Hands off until it beeps." :
-                                      "On a table or the ground. Hands off until it beeps.");
+        if (moved) {
+            set_body_lead("It moved.", "Hands off until it beeps.");
+        }
+        else {
+            lv_label_set_text(body_label, "On a table or the ground. Hands off until it beeps.");
+        }
         show_pills(-1);
         show_picto(PICTO_STILL);
         set_ring(0, UI_COLOUR_ACCENT);
@@ -750,6 +760,7 @@ void create_compass_calibration_view(lv_obj_t * parent) {
     title_label = create_text(screen, CC_TITLE_Y, &lv_font_montserrat_28, UI_COLOUR_TEXT);
     caption_label = create_text(screen, CC_CAPTION_Y, &lv_font_montserrat_20, grey);
     body_label = create_text(screen, CC_BODY_Y, &lv_font_montserrat_20, grey);
+    lv_label_set_recolor(body_label, true);     // set_body_lead's white words
 
     // The moves: one pill each, orange when done, white for the one now
     const int32_t pills_x = (CC_SCREEN_W - 3 * CC_PILL_W - 2 * 8) / 2;

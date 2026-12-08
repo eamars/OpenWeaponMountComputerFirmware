@@ -44,6 +44,7 @@ static const uint8_t timer_step_options_s[] = {5, 10, 15};
 
 typedef struct {
     lv_obj_t * button;
+    lv_obj_t * check;   // the armed one's tick, smaller than the time, as board 3.5 draws it
     lv_obj_t * label;
 } timer_preset_widget_t;
 
@@ -100,8 +101,9 @@ static void refresh_preset_widgets() {
         }
         char text[8];
         format_time(text, sizeof(text), countdown_timer_config.preset_s[i]);
+        lv_label_set_text(preset_widgets[i].label, text);
         // The armed one: selected, with a tick
-        lv_label_set_text_fmt(preset_widgets[i].label, "%s%s", i == selected_preset ? LV_SYMBOL_OK "  " : "", text);
+        lv_obj_set_hidden(preset_widgets[i].check, i != selected_preset);
 
         if (i == selected_preset) {
             lv_obj_add_state(preset_widgets[i].button, LV_STATE_CHECKED);
@@ -256,7 +258,14 @@ void create_countdown_timer_config_view(lv_obj_t * parent) {
         lv_obj_add_event_cb(button, preset_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) i);
         lv_obj_add_event_cb(button, preset_long_pressed_cb, LV_EVENT_LONG_PRESSED, (void *) (intptr_t) i);
 
+        // The tick and the time side by side, centred together
+        lv_obj_set_flex_flow(button, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(button, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(button, 12, LV_PART_MAIN);
+
         preset_widgets[i].button = button;
+        preset_widgets[i].check = ui_label_create(button, &lv_font_montserrat_24);
+        lv_label_set_text(preset_widgets[i].check, LV_SYMBOL_OK);
         preset_widgets[i].label = ui_label_create(button, &lv_font_montserrat_40);
     }
 

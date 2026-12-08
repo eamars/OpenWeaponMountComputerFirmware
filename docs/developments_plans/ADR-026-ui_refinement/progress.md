@@ -121,10 +121,21 @@ Left for the owner, each a change of who does the work (ADR-024's rule):
 
 The owner asked for every screen to be checked against its board, in layout and size. Boards 0.1, 1.1, 3.3, 3.6, 5.1 and 6.1 were set beside the unit's snaps at the same scale:
 
-- **The boards drew the settings a little small:** rows 8 px narrower than the unit's (256 against 264 in portrait, 294 against 298 in landscape) and the words a step smaller (labels 23 px against 24, values 18 against 20, titles 27 against 28). So a label could fit one line on a board and take two on the unit (Factory calibration). The boards now draw the unit's sizes (`screens.py`); the unit's are the owner's, chosen by hand.
+- **The boards are the spec** (owner: the code matches the mock-up, not the other way round): the first pass brought three board scripts to the unit (the settings' sizes, "No answer", her band). All three are back as approved, and the unit was brought to them instead.
 - **The unit drew the row icons large:** 28 px against the boards' 20, the ⚠ mark 24. Both are 20 px now.
-- **Check for update's "No answer: try again"** took four lines in a 96 px row and ran out of it, on the board and so on the unit. It says "No answer"; board 4.1 says to tap it again.
 - **The build date** read "Dec  9 2026" (the compiler pads a day under 10); the space is taken out.
-- The buttons of the editions, measured against the unit: see step 7.
-
-Not yet on the unit: this build (the editions' buttons, the 20 px icons, "No answer"). The unit went to sleep before it could be flashed: its USB power came and went about every 10 s (`USB power out` / `in` in its log), each time allowing light sleep, which stops its USB console; it stayed out of reach over USB and Wi-Fi for 45 minutes. The old turret unit was lost the same way. The tour that snaps every view the boards draw, in each skin, is ready to run once it answers.
+- **Brought to the boards** (a reviewer set every snapped screen beside its board; colour and layout, not pixels):
+  - Settings pages: values and status lines in 18 px (Montserrat 18 added to `sdkconfig.defaults.esp32s3`; the regenerated `sdkconfig` differs by that font alone), the title and status placed as board 3.6 places them, the scroll bar in the skin's own colour (`scrollbar` in the palette). "No answer: try again" as board 4.1 says it.
+  - The level's angle box 80 x 48. The armed bar 210 px in portrait (the band's width in landscape), its time 24 px (the boards' 22; Montserrat has no 22).
+  - The armed preset's tick 24 px beside the time, not 40.
+  - The careful question 8 px in from the margins, its lines 30 px apart.
+  - The dope card: captions 18 px, the range in the text colour; in landscape the cells at x 104 and 282, 12 px apart. The value editor's title names the target in the accent colour.
+  - The compass routine's first words in the text colour ("Off the rifle, outdoors,", "It moved."); the factory calibration's steps centred.
+  - Skins: each button has the editions' gloss (a light lip along the top, a shade along the bottom), Claude's neutral its faint gold glow, and her trims over the fill and under the words: Claude's flower on gold, a heart on Done, the heart popping while pressed; DeepSeek's whale on blue, a heart on Done, lace along the navy buttons, bubbles while pressed. The trims are rendered from the boards' own drawings by `tools/skins/make_button_trims.py` (`main/skins/*_action.bin` and the rest, 11 KB in all) and placed where the boards' CSS places them; Standard stays flat.
+  - The editions' boards draw their screens in Montserrat, as the unit does (owner's choice over a rounded font on the unit); their font link now loads it.
+- **On the unit** (`v1.4.1-163+resolver`, by USB to unit 3861330): the tour in DeepSeek, Claude and Standard (timer, settings, routines, the dope card in landscape) and the armed band with one target, set beside boards 2.2, 3.5 and 00 of each edition; each skin chosen by its row, no restart but the skin's own (`lastreset` SW). The canvas carries the editions in Montserrat.
+- **Left as they are, for the owner:**
+  - The white ticks at mid-height over her picture on a levelled Level: no board draws them, but they are the only cue for pitch while level.
+  - "…": Montserrat has no such glyph, so the unit writes "...".
+  - The value editor is drawn twice on the boards: board 3.4's (a white 18 px title, the value 40 px) and the timer's and the pull's (a grey 20 px title, 46 px). The unit has one editor: grey 20 px and 48 px.
+  - Not yet snapped against their boards: the landscape power menu, Wi-Fi before set-up and its QR page, the Kestrel pairing pages, the compass routine past its start, Rotation, Hold to set zero, the tilted level screens, the Dope, Stream and Off foregrounds, the timer running and ending, the charge rows, the failures of board 4.1, an update offered and installing.
