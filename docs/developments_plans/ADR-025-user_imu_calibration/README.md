@@ -1,6 +1,6 @@
 # ADR-025: the motion sensor calibrated by the user, as a headset or a rangefinder's compass is
 
-Status: **Open**, approved by the owner 2026-12-07, with the accelerometer left to the factory unless step 1 shows the level's zero does not move. Progress in [progress.md](progress.md).
+Status: **Built**, closed by the owner's direction on 2026-12-08 without its hand tests ([progress](progress.md), "Closed"). Built and run on the turret unit: the routine's screens, its start, still step and cancel; the life cycle (the sensor learns only in the routine, the routine always ends with the sensor restarted); the stage in one frame; one tap a target. Not tested: no hand has run the routine to a pass, so its thresholds are placeholders. Step 1's hand tests, the thresholds they set and whether a failure must write back the old calibration (test 8) are ADR-026's last step; the watches on the gyroscope's zero and the field's strength are a candidate for a later ADR. Approved by the owner 2026-12-07, with the accelerometer left to the factory unless step 1 shows the level's zero does not move.
 
 ## What we want
 

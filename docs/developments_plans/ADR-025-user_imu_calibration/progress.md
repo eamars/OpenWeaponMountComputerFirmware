@@ -168,7 +168,7 @@ The owner's hands, Claude on the remote control over Wi-Fi (the unit keeps its l
 
 The test on the rifle is dropped (owner, 2026-12-08): it goes to the ADR that shows bearings.
 
-## Handoff (2026-12-08, end of the night; the hand tests in the next session)
+## Handoff (2026-12-08, end of the night; superseded by "Closed" below)
 
 **Where it stands.** ADR-025 is Open on `adr025_unit_calibration`, pushed to `afe2089`; no PR yet (CI runs only on PRs and `main`). The turret unit runs the firmware of `fce73f5` (`v1.4.1-108+resolver`, put on by OTA); `afe2089` changed only the host's `rc_run.py`. The unit sits on the turret in the resolver's mount, Idle and Sleep set to Never, the Wi-Fi remote control on.
 
@@ -193,3 +193,15 @@ The test on the rifle is dropped (owner, 2026-12-08): it goes to the ADR that sh
 - Updates without a cable: `scripts/ota_host.py --force --importance 1`, then `reboot`, Install when `ota` says offered, stop the host when it says installed, then Restart (AGENTS.md). Keep a copy of each build's ELF to decode a `lastreset` backtrace.
 - The stage on the unit holds the test targets (A off, B and C aimed, the wind aimed): clear it before a real stage.
 
+## Closed (2026-12-08, the owner's direction)
+
+The owner closed this ADR without its hand tests: one test session after the next ADR's work, rather than this ADR held open for it. It is built, not proven by hand:
+- **Built and run on the turret unit:** the Compass page and the routine's screens, its start, still step and cancel; the sensor learning only in the routine; the routine always ending with the sensor restarted; the stage in one frame; one tap a target.
+- **Not tested:** the routine's pass (no hand has turned the unit through its moves), so every `CC_*` threshold in `compass_calibration_view.c` is still a placeholder. Units get a build only from a release the owner publishes; none should carry this routine before the tests pass.
+
+**Where the rest goes:**
+- **ADR-026's last step:** step 1's eleven hand tests (above, "Step 1: the hand tests"), the `CC_*` thresholds set from their numbers, and test 8's answer (whether a failure must write the old calibration back). If test 9 finds the level's zero moved, the accelerometer question goes back to the owner.
+- **ADR-026:** the boards brought up to date (the aim screen and the stage card changed; on the wind page "From, at B" wraps onto two lines and the From the Kestrel cell's text is cut).
+- **A candidate for a later ADR, not approved:** the watch on the gyroscope's zero and on the field's strength, shown on the Compass page and the aim screen's hint.
+- **Still open for the owner** (README): the accelerometer in or out of the routine; the life cycle's recommendations; where the routine is offered.
+- **Next after ADR-026:** ADR-023's step 7b, the direction of fire, as its own ADR.
