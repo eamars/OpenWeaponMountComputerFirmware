@@ -312,8 +312,18 @@ STREAM_DIM = "#9e9e9e"                  # UI_COLOUR_DIM: an old hold's numbers
 STREAM_STATE = "#e0e0e0"                # UI_COLOUR_TEXT_SOFT: the state while not live
 
 
-def fg_stream(kind, state="live"):
-    """Stream in Match's band (ADR-026): the gun's name where the target's is, the range after it, the holds in
+def stream_header(kind, rng, gun):
+    """Live: the range where Match's target is, always whole; the gun's name after it in the second slot, cut with
+    an ellipsis where the line ends (the Kestrel sends at most 12 characters)."""
+    width = 248 if kind == "P" else 424
+    return (f'<div style="display:flex;align-items:baseline;white-space:nowrap;width:{width}px">'
+            f'<span style="color:{ORANGE};font-size:26px;flex:none">{rng}</span>'
+            f'<span style="color:{STREAM_STATE};font-size:18px;margin-left:10px;overflow:hidden;'
+            f'text-overflow:ellipsis;min-width:0">{gun}</span></div>')
+
+
+def fg_stream(kind, state="live", gun="6.5cm-140-24"):
+    """Stream in Match's band (ADR-026): the range where the target's is, the gun's name after it, the holds in
     Match's rows. An old hold: its age and the state's short word in the header, the numbers grey. No hold: the
     state alone in the header's place, on up to two lines."""
     if state == "waiting":
@@ -324,7 +334,7 @@ def fg_stream(kind, state="live"):
         header = (f'<span style="color:{STREAM_STATE};font-size:26px">12 s ago</span>'
                   f'<span style="color:{STREAM_STATE};font-size:18px;margin-left:10px">not answering</span>')
         return band(kind, header, STREAM_HOLDS, STREAM_DIM)
-    return band(kind, band_line("6.5cm-140-24", "603 m", ""), STREAM_HOLDS)
+    return band(kind, stream_header(kind, "603 m", gun), STREAM_HOLDS)
 
 
 def level(kind, bg, fg=None, angle="0", **kw):
@@ -335,7 +345,7 @@ def level(kind, bg, fg=None, angle="0", **kw):
     elif fg == "dope":
         inner += fg_dope(kind)
     elif fg == "stream":
-        inner += fg_stream(kind, kw.get("state", "live"))
+        inner += fg_stream(kind, kw.get("state", "live"), kw.get("gun", "6.5cm-140-24"))
     return screen(kind, box(0, 0, w, h, inner) + angle_box(w, angle))
 
 
@@ -603,6 +613,7 @@ SCREENS = {
     "r2_stream_live": lambda: level("P", "level_right", "stream", "2"),
     "r3_stream_live": lambda: level("L", "level_right", "stream", "2"),
     "r2_stream_stale": lambda: level("P", "level_right", "stream", "2", state="stale"),
+    "r2_stream_long": lambda: level("P", "level_right", "stream", "2", gun="WWWWWWWWWWWW"),
     "r2_stream_lost": lambda: level("P", "level_right", "stream", "2", state="waiting"),
     # the timer
     "r2_tile_timer": lambda: timer_tile(),
