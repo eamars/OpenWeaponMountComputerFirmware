@@ -139,14 +139,17 @@ B4 = dict(file="04_kestrel_stream", title="The Kestrel's live solution: Stream",
     "about once a second.") +
     row(col(280, head("LIVE"), snap("r2_stream_live")),
         col(456, head("LIVE, LANDSCAPE"), snap("r3_stream_live"),
-            note("In orange the Kestrel's gun name (“Live” if it has none); the range; the elevation, large, U or "
-                 "D; the wind, L or R, “/ gust” (the Kestrel's second wind hold). Mils and metres.")),
+            note("Where Match's band is, in its rows (board 3), so changing the foreground moves nothing: in orange "
+                 "the Kestrel's gun name (“Live” if it has none), then the range; the elevation, large, U or D; the "
+                 "wind, L or R, “/ gust” (the Kestrel's second wind hold). Mils and metres.")),
         col(280, head("NOT ANSWERING"), snap("r2_stream_stale"),
-            note("After about 4.5 s with nothing new the numbers go grey with their age; after 30 s they are "
+            note("After about 4.5 s with nothing new the numbers go grey; the line above gives their age and the "
+                 "state in a word (waiting, connecting, no solution, not answering). After 30 s they are "
                  "cleared.")),
         top=32) +
     row(col(280, head("WAITING"), snap("r2_stream_lost"),
-            note("The unit shows itself to the Kestrel and waits; the Kestrel connects again by itself.")),
+            note("With no numbers, the state takes the band's first line, on two lines if it needs them. The unit "
+                 "shows itself to the Kestrel and waits; the Kestrel connects again by itself.")),
         col(456, head("SET IT UP ONCE"),
             '<ol class="steps">'
             '<li>On the unit: Settings › Kestrel › Kestrel: <b>HUD (Device mode)</b>. The page shows this unit\'s '

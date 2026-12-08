@@ -241,16 +241,27 @@ def fg_match(kind, timer=None):
         if timer:
             track, time = timer_bar(12, 222, 210, timer)
             bar = track + text(206, 238, 64, time, 22, "#fff", "right")
-        return bar + box(12, 238, 260, 210, band_line() + f'<div style="margin-top:8px">{holds()}</div>')
+        return bar + band(kind, band_line())
     bar = ""
     if timer:
         track, time = timer_bar(16, 156, 424, timer)
         bar = track + text(360, 168, 80, time, 22, "#fff", "right")
-    line2 = (f'<div style="display:flex;align-items:baseline;gap:28px;margin-top:6px;line-height:1">'
-             f'<div><span style="font-size:60px">2.2</span><span style="font-size:18px;margin-left:4px">U</span></div>'
-             f'<div><span style="font-size:40px">R0.6</span><span style="font-size:24px;margin-left:4px">/ 0.9</span>'
-             f'</div></div>')
-    return bar + box(16, 168, 430, 108, band_line() + line2)
+    return bar + band(kind, band_line())
+
+
+def band(kind, header, values=("2.2", "U", "R0.6", "0.9"), colour="#fff"):
+    """The band under the level (level_band.c), shared by Match and Stream: a header line, then the elevation and
+    the wind, in two rows in portrait and one in landscape. The timer's bar sits above it, its place kept."""
+    elev, ud, wind, gust = values
+    if kind == "P":
+        return box(12, 238, 260, 210, header + f'<div style="margin-top:8px">'
+                                               f'{holds(elev, ud, wind, gust, colour=colour)}</div>')
+    line2 = (f'<div style="display:flex;align-items:baseline;gap:28px;margin-top:6px;line-height:1;color:{colour}">'
+             f'<div><span style="font-size:60px">{elev}</span>'
+             f'<span style="font-size:18px;margin-left:4px">{ud}</span></div>'
+             f'<div><span style="font-size:40px">{wind}</span>'
+             f'<span style="font-size:24px;margin-left:4px">/ {gust}</span></div></div>')
+    return box(16, 168, 430, 108, header + line2)
 
 
 CARD = [("A", "440", "2.2", "R0.6", "0.9"), ("B", "520", "3.0", "R0.7", "1.1"), ("C", "600", "3.8", "R0.9", "1.3"),
@@ -296,28 +307,24 @@ def fg_dope(kind):
     return out + box(30, 269, round(396 * 4 / len(CARD)), 3, "", "background:#fff;border-radius:1px")
 
 
+STREAM_HOLDS = ("3.8", "U", "R0.9", "1.3")
+STREAM_DIM = "#9e9e9e"                  # UI_COLOUR_DIM: an old hold's numbers
+STREAM_STATE = "#e0e0e0"                # UI_COLOUR_TEXT_SOFT: the state while not live
+
+
 def fg_stream(kind, state="live"):
+    """Stream in Match's band (ADR-026): the gun's name where the target's is, the range after it, the holds in
+    Match's rows. An old hold: its age and the state's short word in the header, the numbers grey. No hold: the
+    state alone in the header's place, on up to two lines."""
     if state == "waiting":
-        return text(16, 200, 248, "Waiting for the Kestrel<br>(HUD-8626470)", 17, "#fff", "center") if kind == "P" \
-            else text(16, 120, 300, "Waiting for the Kestrel (HUD-8626470)", 17, "#fff", "center")
-    c = "#757575" if state == "stale" else "#fff"
-    top = text(8, 120, 264, "Kestrel is not answering<br>12 s ago", 17, "#fff", "center") if state == "stale" else \
-        text(8, 132, 264, "6.5cm-140-24", 17, ORANGE, "center")
-    if kind == "P":
-        return top + box(8, 168, 264, 240,
-                         f'<div style="text-align:center;color:{c};line-height:1">'
-                         f'<div><span style="font-size:42px">603</span><span style="font-size:20px"> m</span></div>'
-                         f'<div style="margin-top:6px"><span style="font-size:76px">3.8</span>'
-                         f'<span style="font-size:22px"> U</span></div>'
-                         f'<div style="margin-top:8px"><span style="font-size:40px">R0.9</span>'
-                         f'<span style="font-size:24px"> / 1.3</span></div></div>')
-    return (text(150, 130, 160, "6.5cm-140-24", 17, ORANGE, "center") +
-            box(12, 150, 430, 110, f'<div style="display:flex;align-items:center;justify-content:space-between;'
-                                   f'line-height:1;color:{c}"><div><span style="font-size:40px">603</span>'
-                                   f'<span style="font-size:20px"> m</span></div><div><span style="font-size:80px">'
-                                   f'3.8</span><span style="font-size:22px"> U</span></div><div style="text-align:center">'
-                                   f'<div style="font-size:40px">R0.9</div><div style="font-size:22px">/ 1.3</div></div>'
-                                   f'</div>'))
+        words = "Waiting for the Kestrel<br>(HUD-8626470)" if kind == "P" else "Waiting for the Kestrel (HUD-8626470)"
+        x, y, w = (12, 238, 256) if kind == "P" else (16, 168, 424)
+        return text(x, y, w, words, 20, STREAM_STATE)
+    if state == "stale":
+        header = (f'<span style="color:{STREAM_STATE};font-size:26px">12 s ago</span>'
+                  f'<span style="color:{STREAM_STATE};font-size:18px;margin-left:10px">not answering</span>')
+        return band(kind, header, STREAM_HOLDS, STREAM_DIM)
+    return band(kind, band_line("6.5cm-140-24", "603 m", ""), STREAM_HOLDS)
 
 
 def level(kind, bg, fg=None, angle="0", **kw):
