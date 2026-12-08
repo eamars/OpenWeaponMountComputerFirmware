@@ -104,7 +104,7 @@ def bubble(x, y, r, opacity=.6):
 
 def whale(x, y, w, flip=False, opacity=.55):
     """A small whale, as on her hair clip."""
-    t = f"translate({w} 0) scale(-1 1)" if flip else ""
+    t = "translate(100 0) scale(-1 1)" if flip else ""   # mirrored across its own 100-wide drawing
     return (f'<svg class="deco" style="left:{x}px;top:{y}px;opacity:{opacity}" width="{w}" height="{w * .6:.0f}" '
             f'viewBox="0 0 100 60"><g transform="{t}">'
             f'<path d="M8 34 Q10 12 40 12 Q70 12 80 30 Q86 22 96 16 Q94 30 90 36 Q96 44 98 52 Q86 48 80 42 '
