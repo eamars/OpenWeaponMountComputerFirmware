@@ -174,16 +174,26 @@ def choice_l(title, options, picked):
 
 # ---- the level -----------------------------------------------------------------------------------------------------
 
+def level_marks(w, h):
+    """The Level background's two white marks, 20 x 8 px at each edge at mid-height, level or not: the cue for pitch
+    (digital_level_view_type_1.c; they move with pitch, drawn here at none). White written as rgb() so no skin's
+    colour map changes it: the unit draws them white in every skin."""
+    y = h / 2 - 4
+    return (f'<rect x="0" y="{y}" width="20" height="8" fill="rgb(255,255,255)"></rect>'
+            f'<rect x="{w - 20}" y="{y}" width="20" height="8" fill="rgb(255,255,255)"></rect>')
+
+
 def background(kind, w, h, angle=0.0):
     mid = h / 2
     if kind == "off":
         return ""
     if kind == "level_level":
-        return _svg(w, h, f'<rect width="{w}" height="{h}" fill="{LEVEL}"></rect>')
+        return _svg(w, h, f'<rect width="{w}" height="{h}" fill="{LEVEL}"></rect>' + level_marks(w, h))
     if kind == "level_right":           # top leaning right: the tilt colour above, the edge rising to the right
         dy = min(math.tan(math.radians(abs(angle))) * w / 2, mid - 20)     # as the view: roll gain 1.0
         return _svg(w, h, f'<rect width="{w}" height="{h}" fill="{RIGHT}"></rect>'
-                          f'<polygon points="{w},{mid - dy} {w},{h} 0,{h} 0,{mid + dy}" fill="#000"></polygon>')
+                          f'<polygon points="{w},{mid - dy} {w},{h} 0,{h} 0,{mid + dy}" fill="#000"></polygon>' +
+                          level_marks(w, h))
     if kind.startswith("block"):
         cols = {"block_level": [None, LEVEL, None], "block_right": [None, RIGHT, RIGHT],
                 "block_far": [None, None, RIGHT], "block_left": [LEFT, LEFT, None]}[kind]
