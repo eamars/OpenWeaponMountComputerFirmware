@@ -509,7 +509,7 @@ B_TROUBLE = dict(file="4.1_when_something_goes_wrong", title="When something goe
          "Settings › Unit › Wi-Fi: switch Wi-Fi on"],
         ["Check for update says Wi-Fi is off", "Wi-Fi is switched off", "Settings › Unit › Wi-Fi: switch it on"],
         ["Check for update says Wi-Fi not set up", "The unit has no network", "Set it up (board 1.1)"],
-        ["Check for update says No answer", "Nothing answered the check",
+        ["Check for update says No answer: try again", "Nothing answered the check",
          "Make sure the network reaches the internet; tap it again"],
         ["Update failed", "The download or the check stopped; the unit keeps its firmware",
          "Tap Restart: the unit finds the update again"],

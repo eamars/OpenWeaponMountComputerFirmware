@@ -1228,7 +1228,7 @@ static void check_text(char * buf, size_t size, void * ctx) {
         snprintf(buf, size, "Up to date");
         break;
     case OTA_STATUS_NO_ANSWER:
-        snprintf(buf, size, "No answer");         // one line under the row's two; tap again to retry
+        snprintf(buf, size, "No answer: try again");
         break;
     case OTA_STATUS_OFFERED:
         snprintf(buf, size, "%s found", version);
