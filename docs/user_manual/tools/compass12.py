@@ -37,7 +37,7 @@ INNER = f"""
 <div>
 <div class="h">MOVE 1 · TURNING</div>
 {ROLL}
-<p class="note"><b>The ring is how far it has turned</b>: full at 180 degrees. Back to the start, one beep, and the next move shows.</p>
+<p class="note"><b>The ring is how far it has turned</b>: full at 180 degrees, and the line under it says <b>Now back</b>. Back on the same turn, one beep, and the next move shows.</p>
 </div>
 <div>
 <div class="h">MOVE 2 · NEARLY OVER</div>
@@ -68,7 +68,7 @@ INNER = f"""
 <div style="margin-top:44px;display:flex;gap:36px">
 <div style="width:614px">
 <div class="h">THE BEEPS: ONLY BETWEEN MOVES</div>
-<p class="note" style="margin-top:0">A beep sounds only between moves, once the unit is back where it started: the beeper disturbs the compass while it sounds. One short beep per move, and one after the still step.</p>
+<p class="note" style="margin-top:0">A beep sounds only between moves, once the turn is back where it started: the beeper disturbs the compass while it sounds. One short beep per move, and one after the still step.</p>
 </div>
 <div style="width:614px">
 <div class="h">WHAT SHOWS, WHAT DOES NOT</div>

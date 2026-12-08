@@ -25,8 +25,8 @@
 #define TAG "CompassCalibration"
 
 // The compass's calibration by the user (ADR-025; the boards in its mockups folder). On the bare unit, held in the
-// hand: set down still for 3 s (the gyroscope's zero), then turned about 180 degrees and back about each of its three
-// axes, as the BNO085's maker asks for the magnetometer (datasheet 1000-3927, figure 3-2). Held upright in rotation 0,
+// hand: set down on a table or the ground for 3 s (the gyroscope's zero), judged by the sensor's own stability
+// classifier, not by our threshold; then turned about 180 degrees and back about each of its three axes, as the BNO085's maker asks for the magnetometer (datasheet 1000-3927, figure 3-2). Held upright in rotation 0,
 // screen towards you, the three turns are a steering wheel (about the screen's normal, the sensor's Z), tipping it
 // over (about the screen's left-right axis, X) and a door (about its long axis, Y). The game rotation vector counts
 // each turn; the routine moves on by itself with a beep between moves, never during one: the beeper adds about
@@ -38,10 +38,11 @@
 // ADR-025 step 1 measures them; every judgement is logged.
 
 #define CC_TIMER_MS 50
-#define CC_STILL_S 3                    // the still step: how long, hands off
-#define CC_STILL_DEG 1.0f               // moved: turned this far from where the still step began
+#define CC_STILL_S 3                    // the still step: how long on the table, hands off
+#define CC_STABILITY_MS 100             // the sensor's stability classifier, while the routine runs
 #define CC_FAR_DEG 150.0f               // a move reaches the far side
-#define CC_BACK_DEG 30.0f               // and comes back: within this of where it began
+#define CC_BACK_DEG 30.0f               // and comes back: its own turn within this of where it began (the other
+                                        // axes are the hand's)
 #define CC_ROUNDS 3
 #define CC_SETTLED_STATUS 2             // the sensor's own accuracy, medium or better
 #define CC_SETTLED_MIN_S 2              // the field judged over at least this long at that accuracy, per round
@@ -117,7 +118,8 @@ static uint32_t last_report_count = 0;
 static uint32_t tick = 0;
 static int round_number = 1;
 static float q_start[4];                // where the still step or the move began
-static int64_t still_since_us = 0;
+static int64_t still_since_us = 0;    // on the table since; 0 while it is not
+static uint8_t stability = STABILITY_CLASSIFIER_UNKNOWN;
 static bool moved = false;
 static bool far_reached = false;
 static int64_t quiet_until_us = 0;
@@ -330,6 +332,7 @@ static void round_reset(void) {
 
 static void start_still(void) {
     moved = false;
+    still_since_us = 0;
     last_report_count = 0;
     round_number = 1;
     round_reset();
@@ -424,22 +427,31 @@ static void cc_timer_cb(lv_timer_t * timer) {
     if (count == last_report_count) {
         return;  // no new report
     }
-    const bool first = last_report_count == 0;
     last_report_count = count;
     float strength = 0;
     uint8_t status = 0;
     sample_field(&strength, &status);
     const int64_t now_us = esp_timer_get_time();
 
+    uint8_t classification;
+    if (bno085_wait_for_stability_classification_report(bno085_dev, &classification, false) == ESP_OK &&
+        classification != stability) {
+        ESP_LOGI(TAG, "stability=%u t=%" PRId64, classification, (now_us - routine_start_us) / 1000);
+        stability = classification;
+    }
+
     if (cc_step == CC_STILL) {
-        float r[4];
-        relative_turn(q_start, q, r);
-        if (first || turn_angle_deg(r) > CC_STILL_DEG) {
-            if (!first && now_us - still_since_us > 300 * 1000 && !moved) {
+        if (stability != STABILITY_CLASSIFIER_ON_TABLE) {
+            // Not on a table (in a hand, however steady, should not be): the count waits
+            if (still_since_us != 0 && now_us - still_since_us > 300 * 1000 && !moved) {
                 moved = true;
                 show_step(CC_STILL);
             }
-            memcpy(q_start, q, sizeof(q_start));
+            still_since_us = 0;
+            set_ring(0, UI_COLOUR_ACCENT);
+            return;
+        }
+        if (still_since_us == 0) {
             still_since_us = now_us;
         }
         const int64_t still_us = now_us - still_since_us;
@@ -474,10 +486,11 @@ static void cc_timer_cb(lv_timer_t * timer) {
         if (twist >= CC_FAR_DEG) {
             far_reached = true;
             set_ring(100, UI_COLOUR_ACCENT);
+            lv_label_set_text(body_label, "Now back. It beeps when done.");
         }
         return;
     }
-    if (angle > CC_BACK_DEG) {
+    if (twist > CC_BACK_DEG) {
         return;
     }
     ESP_LOGI(TAG, "move=%s done t=%" PRId64, step_names[cc_step], (now_us - routine_start_us) / 1000);
@@ -532,6 +545,8 @@ void enter_compass_calibration_mode(bool enable) {
         rotation_before = system_config.rotation;
         system_config_set_rotation(LV_DISPLAY_ROTATION_0);  // RAM only: the moves are told for the unit held upright
         bno085_enable_game_rotation_vector_report(bno085_dev, SENSOR_GAME_ROTATION_VECTOR_REPORT_PERIOD_MS);
+        bno085_enable_stability_classification_report(bno085_dev, CC_STABILITY_MS);
+        stability = STABILITY_CLASSIFIER_UNKNOWN;
         last_report_count = 0;
         show_step(CC_INTRO);
         if (cc_timer == NULL) {
@@ -544,6 +559,7 @@ void enter_compass_calibration_mode(bool enable) {
             cc_timer = NULL;
         }
         end_routine(false);  // left in the middle (Cancel, or anything else): nothing saved
+        bno085_enable_stability_classification_report(bno085_dev, 0);
         if (!sensor_config.enable_game_rotation_vector_report) {
             bno085_enable_game_rotation_vector_report(bno085_dev, 0);
         }

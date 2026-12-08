@@ -51,6 +51,8 @@ The level reads the same whichever foreground is chosen: Stream's numbers where 
    - this ADR: Stream live, with an old hold and waiting, in both rotations, against Match; `scenario state_change`; `scenario layer_tour --min-largest-dma 70000` (a foreground changed);
    - ADR-025's eleven hand tests ([its progress](../ADR-025-user_imu_calibration/progress.md), "Step 1: the hand tests"), the routine's `CC_*` thresholds set from their numbers, and test 8's answer: whether a failure must write the old calibration back. If test 9 finds the level's zero moved, the accelerometer question goes back to the owner.
 
+6. **The compass routine's moves and still step** (owner, 2026-12-09, from trying ADR-025's routine by hand: "fix any issue reported now so I can test straightaway"). The routine hung on board 2.3: a move counted only when the unit came back within 30° of the whole pose it started from, which a hand does not do, and each move started where the last was judged done, sometimes mid-swing. And the still step passed in a steady hand. A move now counts when its own turn comes back within 30°, the screen says "Now back" once the ring is full, and the still step counts only while the sensor's stability classifier says on table. Boards 2.2 and 2.3 follow.
+
 Other refinements found while the owner reviews the boards join this ADR as steps only when the owner adds them.
 
 ## How the unit shows it works

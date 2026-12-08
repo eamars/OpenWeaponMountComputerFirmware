@@ -49,12 +49,12 @@ INNER = f"""
 <div>
 <div class="h">2 · SET IT DOWN, STILL</div>
 {STILL}
-<p class="note"><b>3 seconds, hands off.</b> The ring fills orange while the unit is still. One beep, then board 2.3.</p>
+<p class="note"><b>3 seconds on a table, hands off.</b> The ring fills orange only while the unit lies on a table or the ground; in a hand it stays empty and waits. One beep, then board 2.3.</p>
 </div>
 <div>
 <div class="h">2 · IT MOVED</div>
 {MOVED}
-<p class="note">A touch or a knock empties the ring and the count starts again. No failure: it waits.</p>
+<p class="note">Picking it up, a touch or a knock empties the ring and the count starts again. No failure: it waits.</p>
 </div>
 </div>
 

@@ -71,3 +71,12 @@ The owner added a step: once every board has been reviewed, the firmware is brou
 ## The boards as a manual, by chapter (2026-12-08)
 
 The owner set the manual's order, as a consumer device's manual runs from unboxing: 0 the unit at a glance, 1 setting up, 2 calibration (the compass off the rifle, then rotation and zero on it), 3 the functions, 4 when something goes wrong, 5 updating the firmware, 6 developers (factory calibration and the Developer page last). The boards are numbered by chapter (0.1 to 6.1; 00 stays the design rules). Board 09 split into 1.1 (setting up) and 6.1 (developers); 2.5 (on the rifle) and 4.1 (what the unit says when something goes wrong, gathered from the Stream, pull, compass, Wi-Fi and update boards) are new. Board 14 (what the sensor is told) left the boards: it was for the developer, and ADR-025 holds it. In step 4, Factory calibration moves from Calibrate to the end of Developer.
+
+## Step 6: the compass routine, from the owner's hand test (2026-12-09)
+
+The owner ran the routine by hand (ADR-025) and hung at the third move; the unit's own log of the run (`logs/rc/rc_send_20261209_005917.log`) shows why.
+
+- **The still step passed in the hand:** it waited for 3 s turned less than 1°, which a steady hand holds; the unit stayed within 1° for another 4.6 s after the beep.
+- **The moves hung:** a move was done when the unit came back within 30° of the whole pose it began at. Upside down was done at 19.5 s. Tip it over came back on its own turn at 27 s (twist 26°) but the whole pose was still 108° off; it was done only by chance at 59 s, mid-swing, and that pose became the next move's start. Turn it away came back on its own turn at 68 s, the whole pose 81 to 89° off throughout; Cancel at 95 s.
+- **Built:** a move is done when its own turn (the twist about its axis) is back within 30°; by the log that is 19.5, 27 and 68 s, all three done. Once the ring is full the line says "Now back. It beeps when done." The still step counts its 3 s only while the sensor's stability classifier says on table (its own judgement, read 10 times a second while the routine runs, each change logged as `stability=`); 1° of our own is gone. Boards 2.2 and 2.3 say so.
+- **On the unit:** `v1.4.1-155+resolver`, by OTA to HUD-8626470. The owner's hand test is the check: whether the classifier tells a hand from a table, and the three moves done.
