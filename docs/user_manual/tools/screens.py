@@ -603,12 +603,6 @@ def update_page(check):
                                             dict(info="Built Dec  7 2026<br>ESP-IDF v6.1.1")])
 
 
-LEVEL_PAGE = [("Background", "Level"), ("Foreground", "Match"), ("Roll display gain", "1.0 x"),
-              ("Pitch display gain", "0.1 x"), ("Level threshold", "1.0°"),
-              dict(label="Left tilt colour", value="Light blue", swatch=LEFT),
-              dict(label="Right tilt colour", value="Amber", swatch=RIGHT),
-              dict(label="Levelled colour", value="Light green", swatch=LEVEL)]
-
 SCREENS = {
     # the level and its layers
     "r2_tile_level": lambda: level("P", "level_right", "match", "2"),
@@ -647,12 +641,6 @@ SCREENS = {
     "r2_ota_installed": ota_installed,
     # settings
     "r2_tile_settings": lambda: page_p("Settings", HUB[0:3], back=False),
-    "r2_page_Level_00": lambda: page_p("Level", LEVEL_PAGE[0:3]),
-    "r2_page_Level_03": lambda: page_p("Level", LEVEL_PAGE[3:6], scroll=0.45),
-    "r2_page_Dope_00": lambda: page_p("Dope", [("Target names", "A, B, C"), ("Card size", "12 targets"),
-                                               dict(label="Next target on recoil", toggle=False)]),
-    "r2_page_Timer_00": lambda: page_p("Timer", [("Editor step", "5 s"), dict(label="Start on first shot", toggle=True),
-                                                 dict(label="Reset Timer", reset=True)]),
     # added: the everyday states
     "r2_timer_running": lambda: level("P", "level_right", "match", "2", timer=("running", 0.69, "1:02")),
     "r2_timer_paused": lambda: level("P", "level_right", "match", "2", timer=("paused", 0.52, "0:47")),

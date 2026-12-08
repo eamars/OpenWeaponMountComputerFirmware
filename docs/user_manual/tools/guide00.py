@@ -81,7 +81,7 @@ INNER = (title(TITLE, "The colour of a button says what a tap does, the same on 
          look("Setting row", "Grey, 96 px: a label in white, its value in orange, an orange icon on the hub.",
               state("NORMAL", setting("Card size", "12 targets")),
               state("PRESSED", setting("Card size", "12 targets", PRESSED)),
-              state("SWITCH", setting("Next target<br>on recoil", "", right=toggle(True)),
+              state("SWITCH", setting("Next target<br>on a shot", "", right=toggle(True)),
                     "A switch: orange when on, grey when off. It changes at once.")) +
 
          look("Back", "Grey with an orange chevron, top left on every page.",

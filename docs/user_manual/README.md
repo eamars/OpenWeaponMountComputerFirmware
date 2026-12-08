@@ -46,11 +46,11 @@ Boards 01 to 09 are drawn from firmware v1.4.1. A Kestrel's own name and the set
 | Board | What it covers |
 |---|---|
 | `01_at_a_glance` | The tiles and how to move between them, the power key and its menus, the battery |
-| `02_level` | The four backgrounds, the landscape view, before the first reading, level, setting the zero, the Level settings page |
+| `02_level` | The four backgrounds, the landscape view, before the first reading, level, setting the zero |
 | `03_level_foregrounds` | The foregrounds (Match, Dope, Stream, Off) and the gestures on the level |
 | `04_kestrel_stream` | Live, stale and waiting, setting up the Kestrel, what each status means |
-| `05_dope_card` | The card and its end, pulling from the Kestrel (how many, under way), clearing a target, the Dope page |
-| `06_timer` | The timer armed, running, paused, in its last 10 s and at the end, its beeps, changing a preset, the Timer page |
+| `05_dope_card` | The card and its end, pulling from the Kestrel (how many, under way), clearing a target |
+| `06_timer` | The timer armed, running, paused, in its last 10 s and at the end, its beeps, changing a preset |
 | `07_settings` | Every setting as a tree from Settings' five rows, each with its choices and default; a ⚠ row and its question |
 | `08_updating` | Looking for an update (Check for update and what it says), the offer, installing, failed, installed |
 | `09_set_up_once` | Wi-Fi set-up and its QR code, the Kestrel in HUD and Phone mode, the factory's sensor calibration |

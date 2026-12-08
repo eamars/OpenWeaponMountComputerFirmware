@@ -52,19 +52,6 @@ B1 = dict(file="01_at_a_glance", title="The unit at a glance", inner=title(
                  "unit awake.")))
 )
 
-LEVEL_ROWS = [
-    ["Background", "Level, Block, Chevrons, Off", "Level"],
-    ["Foreground", "Match, Dope, Stream, Off (board 3)", "Match"],
-    ["Roll display gain", "1.0 to 2.0 x (Level background only)", "1.0 x"],
-    ["Pitch display gain", "0.1 to 1.0 x (Level background only)", "0.1 x"],
-    ["Level threshold", "0.5 to 2.0°: within it counts as level", "1.0°"],
-    ["Left tilt colour", "20 colours", "Light blue"],
-    ["Right tilt colour", "20 colours", "Amber"],
-    ["Levelled colour", "20 colours", "Light green"],
-    ["Foreground colour", "20 colours: the Level background's lower area and Block's dark blocks", "Black"],
-    ["Reset Level settings", "Asks: “Reset the Level settings? The zero stays.”", ""],
-]
-
 B2 = dict(file="02_level", title="The level", inner=title(
     "The level",
     "The whole screen says whether the rifle is level: one colour when it is, the leaning side's colour when it "
@@ -96,11 +83,8 @@ B2 = dict(file="02_level", title="The level", inner=title(
                  "levelled colour; Block lights its centre."),
             note("<b>A tap</b> on the box shows “Hold to set zero” for a moment; a hold sets the zero and shows "
                  "“Zero set”."))) +
-    row(col(280, head("SETTINGS › LEVEL"), snap("r2_page_Level_00")), col(280, head("&nbsp;"),
-                                                                        snap("r2_page_Level_03")),
-        col(632, head("ITS ROWS, TOP TO BOTTOM"), table(["Row", "Choices", "Default"], LEVEL_ROWS, width=632,
-                                                        widths=[170, None, 100]),
-            note("The threshold and the colours are not shown with the Off background.")))
+    row(col(1264, note("<b>Its settings</b> are in Settings › Screen (board 7): the foreground, the background, "
+                       "the threshold, the gains and the colours.", 0)))
 )
 
 B3 = dict(file="03_level_foregrounds", title="What the level shows over its colour", inner=title(
@@ -218,13 +202,8 @@ B5 = dict(file="05_dope_card", title="The dope card", inner=title(
                 ["Pick your Kestrel on the Kestrel page", "Phone mode with no Kestrel picked yet"],
                 ["Not while Stream is on / Wi-Fi is being set up / updating", "Bluetooth is busy with that"],
             ], widths=[560, None]))) +
-    row(col(280, head("SETTINGS › DOPE"), snap("r2_page_Dope_00")),
-        col(944, head("ITS ROWS"), table(["Row", "Choices", "Default"], [
-            ["Target names", "A, B, C or 1, 2, 3", "A, B, C"],
-            ["Card size", "10, 12 or 15 targets: a smaller card keeps the others, hidden", "12"],
-            ["Next target on recoil", "A shot steps to the next target on the level", "Off"],
-            ["Reset Dope settings", "Asks: “Reset the Dope settings? The targets stay.”", ""],
-        ], width=944, widths=[200, None, 100])))
+    row(col(1264, note("<b>Its settings</b> are in Settings › Stage (board 7): Target names, Card size and Next "
+                       "target on a shot.", 0)))
 )
 
 B6 = dict(file="06_timer", title="The stage timer", inner=title(
@@ -239,9 +218,9 @@ B6 = dict(file="06_timer", title="The stage timer", inner=title(
             note("<b>Tap a preset:</b> the timer is armed with it and the level comes back, with the full bar. "
                  "<b>Tap it again</b> on the timer screen to put the timer away.", 0),
             note("<b>Start:</b> a tap on the bar or the time, a tap anywhere else on the level, the hardware "
-                 "button, or the first shot (with Start on first shot). A tap on the bar pauses and continues; "
+                 "button, or the first shot (with Start timer on a shot). A tap on the bar pauses and continues; "
                  "<b>hold</b> arms it again with its full time. At the end a tap arms it again without starting."),
-            note("<b>Hold a preset</b> to change its time: minus and plus by the editor step, up to 10:00, Done. "
+            note("<b>Hold a preset</b> to change its time: minus and plus by the timer step, up to 10:00, Done. "
                  "A running timer keeps the unit awake.")),
         col(628, head("THE BAR AND THE BEEPS"),
             table(["When", "Bar", "Beeps"], [
@@ -252,14 +231,10 @@ B6 = dict(file="06_timer", title="The stage timer", inner=title(
                 ["The end", "Red", ""],
             ], width=628, widths=[180, 230, None]),
             note("A warning sounds only if the preset is longer than it."))) +
-    row(col(280, head("SETTINGS › TIMER"), snap("r2_page_Timer_00")),
-        col(280, head("HOLD A PRESET"), snap("r2_timer_editor", "Its time, by the editor step")),
-        col(628, head("ITS ROWS"), table(["Row", "Choices", "Default"], [
-            ["Editor step", "5, 10 or 15 s: the step when a preset is changed", "5 s"],
-            ["Start on first shot", "A shot starts (or continues) an armed timer", "On"],
-            ["Reset Timer", "Asks: “Reset the Timer settings and presets?” The presets go back to 1:30, 2:00, "
-                            "1:00", ""],
-        ], width=628, widths=[160, None, 70])))
+    row(col(280, head("HOLD A PRESET"), snap("r2_timer_editor", "Its time, by the timer step")),
+        col(944, head("&nbsp;"),
+            note("<b>Its settings</b> are in Settings › Stage (board 7): Timer step, the step a preset changes by, "
+                 "and Start timer on a shot.", 0)))
 )
 
 TREE_CSS = """<style>
