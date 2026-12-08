@@ -434,7 +434,8 @@ def rgb(h):
 
 
 def level_screens(html, t):
-    """The level in her colours: her picture on the field when level, her darkest tone below a leaning edge."""
+    """The level in her colours: her picture on the field's top half when level (the field fills the screen, as on
+    the unit), her darkest tone below a leaning edge."""
     lv = t["level"]
     html = html.replace('fill="#000"></polygon>', f'fill="{rgb(lv["band"])}"></polygon>')
     # Block's dark blocks are the foreground colour too: lay her band under each Block background
@@ -444,7 +445,7 @@ def level_screens(html, t):
     for (w, h), rect in LEVEL_RECTS.items():
         if rect not in html:
             continue
-        mid = h // 2                        # the band starts where the Level background's edge sits when level
+        mid = h // 2                        # her picture fills the top half, down to where the edge sits when level
         if w < h:                           # portrait: the square around her head and hand, its top part
             x, y, side = lv["crop"]
             region = (x, y, side, side * mid / w)
@@ -455,8 +456,7 @@ def level_screens(html, t):
         on_field(lv["art"], lv["field"], region, (w, mid)).save(buf, "PNG")
         pic = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
         html = html.replace(rect, f'<rect width="{w}" height="{h}" fill="{rgb(lv["field"])}"></rect>'
-                                  f'<image href="{pic}" x="0" y="0" width="{w}" height="{mid}"></image>'
-                                  f'<rect y="{mid}" width="{w}" height="{h - mid}" fill="{rgb(lv["band"])}"></rect>')
+                                  f'<image href="{pic}" x="0" y="0" width="{w}" height="{mid}"></image>')
     return html
 
 

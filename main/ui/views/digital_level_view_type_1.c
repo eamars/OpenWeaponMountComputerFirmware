@@ -5,6 +5,8 @@
 #include "digital_level_view.h"
 #include "system_config.h"
 #include "app_cfg.h"
+#include "ui_theme.h"
+#include "skin_pictures.h"
 #include "bno085.h"
 
 #include "esp_check.h"
@@ -64,13 +66,13 @@ static void digital_level_view_draw_event_cb(lv_event_t * e) {
     coords.y2 = disp_height;
     // Set background colour based on the left/right tilt
     if (roll_rad_local < -threshold_rad) {
-        bg_dsc.bg_color = lv_palette_main(digital_level_view_config.colour_left_tilt_indicator);
+        bg_dsc.bg_color = digital_level_colour(digital_level_view_config.colour_left_tilt_indicator);
     }
     else if (roll_rad_local > threshold_rad) {
-        bg_dsc.bg_color = lv_palette_main(digital_level_view_config.colour_right_tilt_indicator);
+        bg_dsc.bg_color = digital_level_colour(digital_level_view_config.colour_right_tilt_indicator);
     }
     else {
-        bg_dsc.bg_color = lv_palette_main(digital_level_view_config.colour_horizontal_level_indicator);
+        bg_dsc.bg_color = digital_level_colour(digital_level_view_config.colour_horizontal_level_indicator);
     }
     lv_draw_rect(layer, &bg_dsc, &coords);
 
@@ -79,12 +81,22 @@ static void digital_level_view_draw_event_cb(lv_event_t * e) {
         // Draw rectangle
         lv_draw_rect_dsc_t rect_dsc;
         lv_draw_rect_dsc_init(&rect_dsc);
-        rect_dsc.bg_color = lv_palette_main(digital_level_view_config.colour_horizontal_level_indicator);
+        rect_dsc.bg_color = digital_level_colour(digital_level_view_config.colour_horizontal_level_indicator);
         coords.x1 = 0;
         coords.y1 = disp_height / 2;
         coords.x2 = disp_width;
         coords.y2 = disp_height;
         lv_draw_rect(layer, &rect_dsc, &coords);
+
+        // The skin's picture over the top half, on the levelled colour (ADR-026); a skin may have none
+        const lv_image_dsc_t * picture = skin_level_picture(ui_theme_skin(), disp_height > disp_width);
+        if (picture != NULL && picture->header.w == disp_width) {
+            lv_draw_image_dsc_t image_dsc;
+            lv_draw_image_dsc_init(&image_dsc);
+            image_dsc.src = picture;
+            lv_area_t area = {0, 0, picture->header.w - 1, picture->header.h - 1};
+            lv_draw_image(layer, &image_dsc, &area);
+        }
     }
     else {
         // Calculate verticies for the triangle
@@ -99,7 +111,7 @@ static void digital_level_view_draw_event_cb(lv_event_t * e) {
         // Draw triangle
         lv_draw_triangle_dsc_t tri_dsc;
         lv_draw_triangle_dsc_init(&tri_dsc);
-        tri_dsc.color = lv_palette_main(digital_level_view_config.colour_foreground);
+        tri_dsc.color = digital_level_colour(digital_level_view_config.colour_foreground);
 
         // Depending on the roll direction, set the points of the triangle
         if (roll_rad_local < 0) {
@@ -119,7 +131,7 @@ static void digital_level_view_draw_event_cb(lv_event_t * e) {
         // Draw rectangle
         lv_draw_rect_dsc_t rect_dsc;
         lv_draw_rect_dsc_init(&rect_dsc);
-        rect_dsc.bg_color = lv_palette_main(digital_level_view_config.colour_foreground);
+        rect_dsc.bg_color = digital_level_colour(digital_level_view_config.colour_foreground);
         lv_area_t coords = {0, vertical_base_position + dy, disp_width, disp_height};
         lv_draw_rect(layer, &rect_dsc, &coords);
     }

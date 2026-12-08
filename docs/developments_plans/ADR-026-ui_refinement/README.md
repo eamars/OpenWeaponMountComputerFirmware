@@ -55,9 +55,9 @@ The level reads the same whichever foreground is chosen: Stream's numbers where 
 
 7. **Skins** (owner, 2026-12-09: "build Claude and DeepSeek skin"; folded into this ADR, built while the owner is away; in public releases; applied by a restart). The two girls of the boards' editions on the unit itself: a skin is the screens' colours (the theme's, kept dark on the AMOLED), the four button colours, the level's four colours and her picture on the levelled screen. One firmware holds all skins:
    - a **Skin** row in Settings › Screen (Standard, Claude, DeepSeek); choosing one saves it, sets the level's four colours to the skin's (the user can change them after) and restarts the unit, which starts in it. Fonts and sounds stay.
-   - The theme's colours (`ui_theme.h`, 163 uses, none outside it) become the skin's palette, read at start; the screens build in it as today.
+   - The theme's colours (`ui_theme.h`, 163 uses, none outside it) become the skin's palette, read at start; the screens build in it as today. Standard is a palette like the others: no path is the default's own.
    - The level's colours are stored as picks of a list (`lv_palette_t`, 20 entries); each skin's colours join the list, so the stored format does not change. The skin is one byte appended to the screen's settings (`load_config_grown`): nothing saved resets.
-   - Her picture: the edition's flat redraw, about 250 KB each in the firmware (2.6 MB now, of a 4 MB slot).
+   - Her picture: the edition's flat redraw over the levelled screen's top half, cut as her boards cut it, its paper clear so it sits on any levelled colour: one for portrait and one for landscape, 190 KB each (`tools/skins/make_level_pictures.py`, embedded from `main/skins/`). The app grows from 2.6 to 3.25 MB of its 4 MB slot.
    - The art's terms: the DeepSeek whale girl's design is CC BY-NC-SA 4.0 (上善无形 / ZipZipPipe), the Claude girl fan-made, both non-commercial; the owner ships them in public releases.
 
 Other refinements found while the owner reviews the boards join this ADR as steps only when the owner adds them.

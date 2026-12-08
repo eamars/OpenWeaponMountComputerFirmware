@@ -120,56 +120,58 @@ def setting_row(r, w, h):
                 f'box-sizing:border-box;font-size:19px;line-height:22px;color:#fff">{r["info"]}</div>')
     bg = DANGER if r.get("reset") else GREY      # one red for whatever cannot be undone
     left = f'<div style="flex:none;margin-right:12px">{icon(r["icon"])}</div>' if r.get("icon") else ""
-    value = (f'<div style="font-size:18px;line-height:21px;color:{ORANGE}">{r["value"]}</div>'
+    value = (f'<div style="font-size:20px;line-height:22px;color:{ORANGE}">{r["value"]}</div>'
              if r.get("value") else "")
     right = toggle(r["toggle"]) if "toggle" in r else (swatch(r["swatch"]) if r.get("swatch") else "")
     return (f'<div style="width:{w}px;height:{h}px;background:{bg};border-radius:22px;display:flex;align-items:center;'
             f'padding:0 {16 if right else 20}px 0 {16 if left else 20}px;box-sizing:border-box;flex:none">{left}'
-            f'<div style="flex:1;min-width:0"><div style="font-size:23px;line-height:26px">{r["label"]}</div>{value}'
+            f'<div style="flex:1;min-width:0"><div style="font-size:24px;line-height:27px">{r["label"]}</div>{value}'
             f'</div>{right}</div>')
 
 
 def page_p(title, rows, back=True, scroll=0.0):
     two = "<br>" in title     # a long title takes two lines under the status, in a smaller font
     head = (button(8, 8, 92, 92, CHEVRON) if back else "") + status(150, 14) + \
-        (text(100, 44, 160, title, 22, ORANGE, "right", 26) if two else text(20, 52, 240, title, 27, ORANGE, "right", 32))
-    body = "".join(setting_row(r, 256, 96) for r in rows)
-    bar = box(270, 120 + int(scroll * 200), 4, 70, "", "background:#757575;border-radius:2px")
-    return screen("P", head + box(8, 120, 256, 336, f'<div style="display:flex;flex-direction:column;gap:20px">'
+        (text(100, 40, 160, title, 24, ORANGE, "right", 27) if two else text(20, 52, 240, title, 28, ORANGE, "right", 32))
+    body = "".join(setting_row(r, 264, 96) for r in rows)
+    bar = box(275, 120 + int(scroll * 200), 4, 70, "", "background:#757575;border-radius:2px")
+    return screen("P", head + box(8, 120, 264, 336, f'<div style="display:flex;flex-direction:column;gap:20px">'
                                                      f'{body}</div>', "overflow:hidden") + bar)
 
 
 def page_l(title, rows, back=True):
     head = (button(8, 8, 122, 96, CHEVRON) if back else "") + status(8, 112) + \
         text(4, 140, 136, title, 24, ORANGE, "center", 28)
-    body = "".join(setting_row(r, 294, 122) for r in rows)
-    bar = box(450, 10, 4, 70, "", "background:#757575;border-radius:2px")
-    return screen("L", head + box(150, 8, 294, 272, f'<div style="display:flex;flex-direction:column;gap:20px">'
+    body = "".join(setting_row(r, 298, 122) for r in rows)
+    bar = box(451, 10, 4, 70, "", "background:#757575;border-radius:2px")
+    return screen("L", head + box(150, 8, 298, 272, f'<div style="display:flex;flex-direction:column;gap:20px">'
                                                      f'{body}</div>', "overflow:hidden") + bar)
 
 
 def choice_p(title, options, picked):
-    head = button(8, 8, 92, 92, CHEVRON) + status(150, 14) + text(100, 44, 160, title, 22, ORANGE, "right", 26)
+    head = button(8, 8, 92, 92, CHEVRON) + status(150, 14) + \
+        (text(100, 40, 160, title, 24, ORANGE, "right", 27) if "<br>" in title else
+         text(20, 52, 240, title, 28, ORANGE, "right", 32))
     rows = ""
     for i, o in enumerate(options):
         bg = "#f57c00" if o == picked else GREY
         mark = f'<div style="margin-right:12px">{CHECK}</div>' if o == picked else ""
-        rows += box(8, 120 + i * 116, 256, 96, f'{mark}{o}', f"background:{bg};border-radius:22px;display:flex;"
+        rows += box(8, 120 + i * 116, 264, 96, f'{mark}{o}', f"background:{bg};border-radius:22px;display:flex;"
                                                             f"align-items:center;padding:0 20px;box-sizing:border-box;"
-                                                            f"font-size:23px")
-    return screen("P", head + rows + box(270, 200, 4, 70, "", "background:#757575;border-radius:2px"))
+                                                            f"font-size:24px")
+    return screen("P", head + rows + box(275, 200, 4, 70, "", "background:#757575;border-radius:2px"))
 
 
 def choice_l(title, options, picked):
-    head = button(8, 8, 122, 96, CHEVRON) + status(8, 112) + text(4, 140, 136, title, 22, ORANGE, "center", 26)
+    head = button(8, 8, 122, 96, CHEVRON) + status(8, 112) + text(4, 140, 136, title, 24, ORANGE, "center", 28)
     rows = ""
     for i, o in enumerate(options):
         bg = "#f57c00" if o == picked else GREY
         mark = f'<div style="margin-right:12px">{CHECK}</div>' if o == picked else ""
-        rows += box(150, 8 + i * 142, 294, 122, f'{mark}{o}', f"background:{bg};border-radius:22px;display:flex;"
+        rows += box(150, 8 + i * 142, 298, 122, f'{mark}{o}', f"background:{bg};border-radius:22px;display:flex;"
                                                              f"align-items:center;padding:0 20px;"
-                                                             f"box-sizing:border-box;font-size:23px")
-    return screen("L", head + rows + box(450, 150, 4, 70, "", "background:#757575;border-radius:2px"))
+                                                             f"box-sizing:border-box;font-size:24px")
+    return screen("L", head + rows + box(451, 150, 4, 70, "", "background:#757575;border-radius:2px"))
 
 
 # ---- the level -----------------------------------------------------------------------------------------------------
@@ -476,14 +478,14 @@ def dope_card_end():
 
 
 def hub_update():
-    row = box(8, 120, 256, 96, f'<div style="flex:none;margin-right:12px">{icon("download")}</div>'
-                               f'<div style="font-size:23px;line-height:26px">Update<br>available</div>',
+    row = box(8, 120, 264, 96, f'<div style="flex:none;margin-right:12px">{icon("download")}</div>'
+                               f'<div style="font-size:24px;line-height:27px">Update<br>available</div>',
               "background:#f57c00;border-radius:22px;display:flex;align-items:center;padding:0 16px;"
               "box-sizing:border-box")
-    rest = box(8, 236, 256, 212, '<div style="display:flex;flex-direction:column;gap:20px">' +
-               "".join(setting_row(r, 256, 96) for r in HUB[0:2]) + '</div>', "overflow:hidden")
-    return screen("P", status(150, 14) + text(20, 52, 240, "Settings", 27, ORANGE, "right", 32) + row + rest +
-                  box(270, 120, 4, 70, "", "background:#757575;border-radius:2px"))
+    rest = box(8, 236, 264, 212, '<div style="display:flex;flex-direction:column;gap:20px">' +
+               "".join(setting_row(r, 264, 96) for r in HUB[0:2]) + '</div>', "overflow:hidden")
+    return screen("P", status(150, 14) + text(20, 52, 240, "Settings", 28, ORANGE, "right", 32) + row + rest +
+                  box(275, 120, 4, 70, "", "background:#757575;border-radius:2px"))
 
 
 def ota_offer_normal():
@@ -530,7 +532,7 @@ def qr_code(side):
     return _svg(side, side, f'<rect width="{side}" height="{side}" fill="#fff"></rect>{rects}')
 
 
-def page_body(title, body, back=True, title_size=27):
+def page_body(title, body, back=True, title_size=28):
     head = (button(8, 8, 92, 92, CHEVRON) if back else "") + status(150, 14) + \
         text(100, 52 if title_size > 24 else 46, 160, title, title_size, ORANGE, "right", round(title_size * 1.15))
     return screen("P", head + box(8, 112, 264, 336, body, "overflow:hidden"))
@@ -538,7 +540,7 @@ def page_body(title, body, back=True, title_size=27):
 
 def wifi_qr():
     return page_body("Set-up QR<br>code", f'<div style="display:flex;justify-content:center;padding-top:20px">'
-                                          f'{qr_code(240)}</div>', title_size=22)
+                                          f'{qr_code(240)}</div>', title_size=24)
 
 
 def how_to_pair():
@@ -686,7 +688,7 @@ SCREENS = {
     # Check for update, and a careful row's question
     "r2_check_none": lambda: update_page("Up to date"),
     "r2_check_running": lambda: update_page("Checking… 12 s"),
-    "r2_check_failed": lambda: update_page("No answer: try again"),
+    "r2_check_failed": lambda: update_page("No answer"),
     "r2_power_careful": lambda: page_p("Power", [("Sleep timeout", "5 h"),
                                                  dict(label="USB current limit", value="1000 mA", icon="warn"),
                                                  dict(label="Charge current", value="500 mA", icon="warn")],

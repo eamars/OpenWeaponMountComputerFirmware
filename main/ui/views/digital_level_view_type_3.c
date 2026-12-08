@@ -167,8 +167,8 @@ static bool chevron_build_tiles(int32_t view_h) {
         return false;
     }
     const int32_t period = (int32_t) (view_h * CHEVRON_PERIOD_PER_HEIGHT);
-    const lv_color_t right_tilt = lv_palette_main(digital_level_view_config.colour_right_tilt_indicator);
-    const lv_color_t left_tilt = lv_palette_main(digital_level_view_config.colour_left_tilt_indicator);
+    const lv_color_t right_tilt = digital_level_colour(digital_level_view_config.colour_right_tilt_indicator);
+    const lv_color_t left_tilt = digital_level_colour(digital_level_view_config.colour_left_tilt_indicator);
     const int64_t start_us = esp_timer_get_time();
     if (!chevron_render_tile(&chevron_tiles[TILE_POINTS_LEFT], period, view_h, false, right_tilt) ||
         !chevron_render_tile(&chevron_tiles[TILE_POINTS_RIGHT], period, view_h, true, left_tilt)) {
@@ -188,7 +188,7 @@ static void chevron_show_state(chevron_state_t state) {
     chevron_state = state;
     if (state == CHEVRON_STATE_LEVEL) {
         lv_obj_set_style_bg_color(chevron_view,
-                                  lv_palette_main(digital_level_view_config.colour_horizontal_level_indicator),
+                                  digital_level_colour(digital_level_view_config.colour_horizontal_level_indicator),
                                   LV_PART_MAIN);
         lv_obj_set_hidden(chevron_strip, true);
         return;

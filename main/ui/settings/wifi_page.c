@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -153,6 +154,7 @@ static bool forget_shown(void) {
 
 void wifi_settings_summary(char * buf, size_t size, void * ctx) {
     snprintf(buf, size, "%s", wifi_state_name((wireless_state_e) lv_subject_get_int(ui_wifi_state)));
+    buf[0] = (char) toupper((unsigned char) buf[0]);    // a line of its own: "Connected"
 }
 
 

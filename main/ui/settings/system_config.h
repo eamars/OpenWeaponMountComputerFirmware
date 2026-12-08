@@ -23,6 +23,8 @@ typedef struct {
     lv_display_rotation_t rotation;
     screen_brightness_pct_t screen_brightness_normal_pct;
     esp_log_level_t global_log_level;
+    // Appended (ADR-026): settings saved before it load as they were, Standard here
+    uint8_t skin;               // ui_skin_t
 } system_config_t;
 
 
@@ -34,13 +36,13 @@ esp_err_t save_system_config();
  */
 void system_config_set_rotation(lv_display_rotation_t rotation);
 
-/** @brief The Display page of the settings, and its line on the hub (ADR-008) */
-settings_page_t * create_display_settings_page(void);
-void system_display_settings_summary(char * buf, size_t size, void * ctx);
+/** @brief Settings › Screen: the brightness and the rotation; their part of Reset Screen */
+void system_screen_settings_add_rows(settings_page_t * page);
+void system_screen_settings_reset(void);
 
-/** @brief Advanced: log level and remote control; their part of Advanced's Reset */
-void system_settings_add_advanced_rows(settings_page_t * page);
-void system_settings_reset_advanced(void);
+/** @brief Settings › Unit › Developer: the log level and the remote controls; their part of Reset Developer */
+void system_settings_add_developer_rows(settings_page_t * page);
+void system_settings_reset_developer(void);
 
 // Shared state, defined in system_config.c
 extern system_config_t system_config;

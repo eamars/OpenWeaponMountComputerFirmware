@@ -486,15 +486,56 @@ static const uint8_t foreground_values[LEVEL_FOREGROUND_COUNT] = {
     LEVEL_FOREGROUND_MATCH, LEVEL_FOREGROUND_DOPE, LEVEL_FOREGROUND_STREAM, LEVEL_FOREGROUND_OFF,
 };
 
-// The colours a tilt or the level can show: LVGL's palette, and black (LV_PALETTE_BLACK, after the palette)
+// The colours a tilt or the level can show: LVGL's palette, black (LV_PALETTE_BLACK, after the palette), then the
+// skins' (ADR-026). Stored as their place in this list
 static const char * const colour_names[MAX_NUM_COLOURS] = {
     "Red", "Pink", "Purple", "Deep purple", "Indigo", "Blue", "Light blue", "Cyan", "Teal", "Green",
     "Light green", "Lime", "Yellow", "Amber", "Orange", "Deep orange", "Brown", "Blue grey", "Grey", "Black",
+    "Periwinkle", "Terracotta", "Honey", "Dark brown", "DeepSeek blue", "Coral", "Pale aqua", "Navy",
+};
+
+#define SKIN_COLOUR_FIRST (LV_PALETTE_BLACK + 1)
+static const uint32_t skin_colours[MAX_NUM_COLOURS - SKIN_COLOUR_FIRST] = {
+    0xb1b9f9, 0xd77757, 0xf0c27a, 0x2b1d18,     // Claude: Claude Code's periwinkle, Claude's terracotta, honey, her brown
+    0x4d6bfe, 0xff8f8f, 0xc8ecff, 0x0f2a5c,     // DeepSeek: its blue, coral, the sea's pale aqua, the maid's navy
+};
+
+// Each skin's left tilt, right tilt, levelled and foreground; Standard's are the defaults
+static const lv_palette_t skin_level_colours[UI_SKIN_COUNT][4] = {
+    [UI_SKIN_STANDARD] = {LV_PALETTE_LIGHT_BLUE, LV_PALETTE_AMBER, LV_PALETTE_LIGHT_GREEN, LV_PALETTE_BLACK},
+    [UI_SKIN_CLAUDE] = {SKIN_COLOUR_FIRST + 0, SKIN_COLOUR_FIRST + 1, SKIN_COLOUR_FIRST + 2, SKIN_COLOUR_FIRST + 3},
+    [UI_SKIN_DEEPSEEK] = {SKIN_COLOUR_FIRST + 4, SKIN_COLOUR_FIRST + 5, SKIN_COLOUR_FIRST + 6, SKIN_COLOUR_FIRST + 7},
 };
 
 
+lv_color_t digital_level_colour(int index) {
+    if (index >= 0 && index < LV_PALETTE_LAST) {
+        return lv_palette_main((lv_palette_t) index);
+    }
+    if (index >= SKIN_COLOUR_FIRST && index < MAX_NUM_COLOURS) {
+        return lv_color_hex(skin_colours[index - SKIN_COLOUR_FIRST]);
+    }
+    return lv_color_black();
+}
+
+
 static lv_color_t colour_of(int index) {
-    return index < LV_PALETTE_LAST ? lv_palette_main((lv_palette_t) index) : lv_color_black();
+    return digital_level_colour(index);
+}
+
+
+static void set_skin_colours(int skin) {
+    const lv_palette_t * colours = skin_level_colours[skin >= 0 && skin < UI_SKIN_COUNT ? skin : UI_SKIN_STANDARD];
+    digital_level_view_config.colour_left_tilt_indicator = colours[0];
+    digital_level_view_config.colour_right_tilt_indicator = colours[1];
+    digital_level_view_config.colour_horizontal_level_indicator = colours[2];
+    digital_level_view_config.colour_foreground = colours[3];
+}
+
+
+void digital_level_wear_skin(int skin) {
+    set_skin_colours(skin);
+    ESP_ERROR_CHECK_WITHOUT_ABORT(save_digital_level_view_config());
 }
 
 
@@ -589,25 +630,59 @@ static void set_colour(int index, void * ctx) {
 
 // Reset restores the preferences, not the calibration: the zero (the rifle's mounting offset) stays (owner, ADR-005);
 // a new factory calibration clears it (ADR-011)
-static void reset_level(void * ctx) {
+void digital_level_settings_reset(void) {
     float zero_rad = digital_level_view_config.user_roll_rad_offset;
     memcpy(&digital_level_view_config, &digital_level_view_config_default, sizeof(digital_level_view_config));
     digital_level_view_config.user_roll_rad_offset = zero_rad;
+    set_skin_colours(system_config.skin);     // the skin worn's colours are its defaults
     apply_digital_level_view_style();
     show_level_foreground(select_level_foreground(digital_level_view_config.foreground));
     save_level();
 }
 
 
-void digital_level_settings_summary(char * buf, size_t size, void * ctx) {
-    int32_t tenths = (int32_t) lroundf(digital_level_view_config.delta_level_threshold * 10.0f);
-    snprintf(buf, size, "%s, within %ld.%ld\xC2\xB0",
-             background_names[digital_level_view_config.level_style % DIGITAL_LEVEL_VIEW_TYPE_COUNT],
-             (long) (tenths / 10), (long) (tenths % 10));
+const char * digital_level_foreground_name(void) {
+    return foreground_names[get_foreground(NULL)];
 }
 
 
-settings_page_t * create_digital_level_settings_page(void) {
+void digital_level_zero_text(char * buf, size_t size, void * ctx) {
+    // An angle: shown within a half turn either way (+358.8 is -1.2)
+    float zero_deg = remainderf(digital_level_view_config.user_roll_rad_offset * (float) (180.0 / M_PI), 360.0f);
+    snprintf(buf, size, "Level zero %+.1f\xC2\xB0\nHold the angle box on the level to set it", (double) zero_deg);
+}
+
+
+static void colours_summary(char * buf, size_t size, void * ctx) {
+    snprintf(buf, size, "%s, %s, %s",
+             colour_names[digital_level_view_config.colour_left_tilt_indicator % MAX_NUM_COLOURS],
+             colour_names[digital_level_view_config.colour_horizontal_level_indicator % MAX_NUM_COLOURS],
+             colour_names[digital_level_view_config.colour_right_tilt_indicator % MAX_NUM_COLOURS]);
+}
+
+
+// The level's four colours, a page of their own under Screen
+static settings_page_t * create_colours_page(void) {
+    settings_page_t * page = settings_page_create("Colours");
+    settings_row_colour(page, "Left tilt", colour_names, MAX_NUM_COLOURS, colour_of, get_colour, set_colour,
+                        &digital_level_view_config.colour_left_tilt_indicator);
+    settings_row_colour(page, "Right tilt", colour_names, MAX_NUM_COLOURS, colour_of, get_colour, set_colour,
+                        &digital_level_view_config.colour_right_tilt_indicator);
+    settings_row_colour(page, "Levelled", colour_names, MAX_NUM_COLOURS, colour_of, get_colour, set_colour,
+                        &digital_level_view_config.colour_horizontal_level_indicator);
+    settings_row_colour(page, "Foreground", colour_names, MAX_NUM_COLOURS, colour_of, get_colour, set_colour,
+                        &digital_level_view_config.colour_foreground);
+    return page;
+}
+
+
+void digital_level_settings_add_colours_row(settings_page_t * page) {
+    settings_row_link(page, NULL, "Colours", colours_summary, NULL, create_colours_page());
+    settings_row_shown_when(page, background_shown);
+}
+
+
+void digital_level_settings_add_rows(settings_page_t * page) {
     static const settings_number_t roll_gain = {.min = 10, .max = 20, .step = 1, .fast_steps = 1,
                                                 .format_value = format_gain, .format_step = format_tenth_step};
     static const settings_number_t pitch_gain = {.min = 1, .max = 10, .step = 1, .fast_steps = 1,
@@ -615,10 +690,9 @@ settings_page_t * create_digital_level_settings_page(void) {
     static const settings_number_t threshold = {.min = 5, .max = 20, .step = 1, .fast_steps = 1,
                                                 .format_value = format_degrees, .format_step = format_tenth_step};
 
-    settings_page_t * page = settings_page_create("Level");
-    settings_row_choice(page, "Background", background_names, DIGITAL_LEVEL_VIEW_TYPE_COUNT, get_style, set_style,
-                        NULL);
     settings_row_choice(page, "Foreground", foreground_names, LEVEL_FOREGROUND_COUNT, get_foreground, set_foreground,
+                        NULL);
+    settings_row_choice(page, "Background", background_names, DIGITAL_LEVEL_VIEW_TYPE_COUNT, get_style, set_style,
                         NULL);
     settings_row_number(page, "Roll display gain", &roll_gain, get_tenths, set_tenths,
                         &digital_level_view_config.roll_display_gain);
@@ -629,20 +703,6 @@ settings_page_t * create_digital_level_settings_page(void) {
     settings_row_number(page, "Level threshold", &threshold, get_tenths, set_tenths,
                         &digital_level_view_config.delta_level_threshold);
     settings_row_shown_when(page, background_shown);
-    settings_row_colour(page, "Left tilt colour", colour_names, MAX_NUM_COLOURS, colour_of, get_colour, set_colour,
-                        &digital_level_view_config.colour_left_tilt_indicator);
-    settings_row_shown_when(page, background_shown);
-    settings_row_colour(page, "Right tilt colour", colour_names, MAX_NUM_COLOURS, colour_of, get_colour, set_colour,
-                        &digital_level_view_config.colour_right_tilt_indicator);
-    settings_row_shown_when(page, background_shown);
-    settings_row_colour(page, "Levelled colour", colour_names, MAX_NUM_COLOURS, colour_of, get_colour, set_colour,
-                        &digital_level_view_config.colour_horizontal_level_indicator);
-    settings_row_shown_when(page, background_shown);
-    settings_row_colour(page, "Foreground colour", colour_names, MAX_NUM_COLOURS, colour_of, get_colour, set_colour,
-                        &digital_level_view_config.colour_foreground);
-    settings_row_shown_when(page, background_shown);
-    settings_row_reset(page, "Reset Level settings", "Reset the Level settings? The zero stays.", reset_level, NULL);
-    return page;
 }
 
 

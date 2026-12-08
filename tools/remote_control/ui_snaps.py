@@ -7,11 +7,11 @@ Usage, from the repo root with the repo venv:
     python tools/remote_control/ui_snaps.py compare logs/rc/snaps/before logs/rc/snaps/after [montage.png]
 
 capture: drives the unit over its USB console (rc_run.Session): the four tiles (timer, level, dope, settings) and
-the nine settings pages, in the unit's rotation and the next one. `rot` is RAM only; the rotation and the level tile
+every settings page, in the unit's rotation and the next one. `rot` is RAM only; the rotation and the level tile
 are put back at the end. Nothing is tapped, so no setting changes.
 
 compare: per screen, the share of pixels that differ and the box around them. Live values (the level's angle, the
-Power page's readings, the version on About, the settings hub's scroll position) differ by nature; anything else is
+Power page's readings, the version on Version and update, the settings hub's scroll position) differ by nature; anything else is
 worth a look. With a montage path, the screens that differ are saved side by side (before, after, difference).
 """
 import argparse
@@ -24,7 +24,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import rc_run  # noqa: E402
 
 TILES = {"timer": "2 0", "level": "2 1", "dope": "2 2", "settings": "3 1"}
-PAGES = ["Timer", "Dope", "Kestrel", "Level", "Compass", "Display", "Wi-Fi", "Power", "Advanced", "About"]
+PAGES = ["Screen", "Colours", "Stage", "Kestrel", "Calibrate", "Compass", "Unit", "Wi-Fi", "Power", "Version and update",
+         "Developer"]
 
 
 def capture(port: str, host, out: pathlib.Path) -> int:
@@ -50,7 +51,8 @@ def capture(port: str, host, out: pathlib.Path) -> int:
                 session.command("settings home")
                 reply = session.command(f"settings open {page}")
                 time.sleep(0.6)
-                if not reply.startswith("@ok") or not session.snap(out / f"r{rot}_page_{page.replace('-', '')}.png"):
+                name = page.replace("-", "").replace(" ", "_")
+                if not reply.startswith("@ok") or not session.snap(out / f"r{rot}_page_{name}.png"):
                     failures.append(f"r{rot} page {page}: {reply}")
         session.command("settings home")
         session.command(f"rot {own}")

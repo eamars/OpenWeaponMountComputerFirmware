@@ -1,6 +1,8 @@
 #include <lvgl.h>
 
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #include "app_cfg.h"
 #include "main_tileview.h"
@@ -106,6 +108,13 @@ void main_tileview_set_tile_dir(lv_obj_t * tile, lv_dir_t dir) {
 }
 
 
+// The UI is built in one go at start, on CPU 1 (about 5 s: each of the dope card, the resolver and the settings lays
+// out the whole screen once). A tick between tiles lets CPU 1's idle task run, so the task watchdog (5 s) is fed
+static void boot_yield(void) {
+    vTaskDelay(1);
+}
+
+
 void create_main_tileview(lv_obj_t *parent)
 {
     main_tileview = lv_tileview_create(parent);
@@ -121,6 +130,7 @@ void create_main_tileview(lv_obj_t *parent)
     lv_obj_t * tile_countdown_timer_config_view = lv_tileview_add_tile(main_tileview, 2, 0, LV_DIR_BOTTOM);
     lv_obj_set_user_data(tile_countdown_timer_config_view, enable_countdown_timer_config_view);
     create_countdown_timer_config_view(tile_countdown_timer_config_view);
+    boot_yield();
     lv_obj_add_event_cb(tile_countdown_timer_config_view, countdown_timer_rotation_event_callback, LV_EVENT_SIZE_CHANGED, NULL);
 
     // Digital level view (main tile). The view takes away the swipes its foreground has no use for (ADR-017), and
@@ -129,11 +139,13 @@ void create_main_tileview(lv_obj_t *parent)
                                                               (resolver_present() ? LV_DIR_LEFT : LV_DIR_NONE));
     lv_obj_set_user_data(tile_digital_level_view, enable_digital_level_view_controller);
     create_digital_level_view(tile_digital_level_view);
+    boot_yield();
 
     // Dope view (swiped down from digital level view)
     lv_obj_t * tile_dope_config_view = lv_tileview_add_tile(main_tileview, 2, 2, LV_DIR_TOP);
     lv_obj_set_user_data(tile_dope_config_view, enable_dope_config_view);
     create_dope_config_view(tile_dope_config_view);
+    boot_yield();
     lv_obj_add_event_cb(tile_dope_config_view, dope_config_view_rotation_event_callback, LV_EVENT_SIZE_CHANGED, NULL);
 
     // The resolver left of the level, its set-up below it (ADR-023); only in a build with the resolver. Column 0 stays
@@ -142,11 +154,13 @@ void create_main_tileview(lv_obj_t *parent)
         lv_obj_t * tile_resolver_view = lv_tileview_add_tile(main_tileview, 1, 1, LV_DIR_RIGHT | LV_DIR_BOTTOM);
         lv_obj_set_user_data(tile_resolver_view, enable_resolver_view);
         create_resolver_view(tile_resolver_view);
+        boot_yield();
         lv_obj_add_event_cb(tile_resolver_view, resolver_view_rotation_event_callback, LV_EVENT_SIZE_CHANGED, NULL);
 
         lv_obj_t * tile_resolver_setup_view = lv_tileview_add_tile(main_tileview, 1, 2, LV_DIR_TOP);
         lv_obj_set_user_data(tile_resolver_setup_view, enable_resolver_setup_view);
         create_resolver_setup_view(tile_resolver_setup_view);
+        boot_yield();
         lv_obj_add_event_cb(tile_resolver_setup_view, resolver_setup_view_rotation_event_callback,
                             LV_EVENT_SIZE_CHANGED, NULL);
     }
@@ -175,21 +189,25 @@ void create_main_tileview(lv_obj_t *parent)
     tile_ota_mode_view = lv_tileview_add_tile(main_tileview, 0, 1, LV_DIR_NONE);  // The tile can only be entered automatically
     lv_obj_set_user_data(tile_ota_mode_view, enter_ota_mode);  // Use enter and exit code to activate and deactivate the low power mode
     create_ota_mode_view(tile_ota_mode_view);
+    boot_yield();
 
     // Sensor calibration view
     tile_sensor_calibration_view = lv_tileview_add_tile(main_tileview, 0, 2, LV_DIR_BOTTOM);
     lv_obj_set_user_data(tile_sensor_calibration_view, enter_sensor_calibration_mode);  // No need for callback
     create_sensor_calibration_view(tile_sensor_calibration_view);
+    boot_yield();
 
     // The compass's calibration by the user (ADR-025): entered from Settings, Compass; left by its own buttons
     tile_compass_calibration_view = lv_tileview_add_tile(main_tileview, 0, 0, LV_DIR_NONE);
     lv_obj_set_user_data(tile_compass_calibration_view, enter_compass_calibration_mode);
     create_compass_calibration_view(tile_compass_calibration_view);
+    boot_yield();
 
     // Configuration view (Swiped right from digital level view). Every setting it shows is read at start-up, so it
     // does not depend on the other views being created first. The last column: the only swipe is back to the level
     lv_obj_t * tile_config_view = lv_tileview_add_tile(main_tileview, 3, 1, LV_DIR_LEFT);
     create_config_view(tile_config_view);
+    boot_yield();
 
     // Switch to the default view
 #if USE_BNO085

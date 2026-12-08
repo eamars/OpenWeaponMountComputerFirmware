@@ -21,10 +21,9 @@ void create_countdown_timer_config_view(lv_obj_t * parent);
 void enable_countdown_timer_config_view(bool enable);
 void countdown_timer_rotation_event_callback(lv_event_t * e);
 
-/** @brief The Timer page of the settings (ADR-008) */
-settings_page_t * create_countdown_timer_settings_page(void);
-/** @brief One line for the hub: the step and the first-shot start */
-void countdown_timer_settings_summary(char * buf, size_t size, void * ctx);
+/** @brief Settings › Stage: the timer's step and its start on a shot; their part of Reset Stage (the presets too) */
+void countdown_timer_settings_add_rows(settings_page_t * page);
+void countdown_timer_settings_reset(void);
 
 esp_err_t load_countdown_timer_config();
 esp_err_t save_countdown_timer_config();

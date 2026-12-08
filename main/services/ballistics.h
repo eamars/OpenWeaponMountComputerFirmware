@@ -165,4 +165,8 @@ int32_t ballistics_sent_age_s(void);
  */
 void ballistics_solve_stage(int count, ballistics_answer_t * answers);
 
+/** @brief One shot through the resolver, one caller at a time (the remote control's `solve`) */
+esp_err_t ballistics_resolver_solve(const resolver_weather_t * weather, const resolver_shot_t * shot,
+                                    resolver_holds_t * holds);
+
 #endif  // BALLISTICS_H_

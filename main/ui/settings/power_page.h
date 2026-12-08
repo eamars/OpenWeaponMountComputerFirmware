@@ -11,8 +11,6 @@
  * of its Reset (ADR-008) */
 settings_page_t * create_power_settings_page(void);
 void pmic_settings_summary(char * buf, size_t size, void * ctx);
-void pmic_settings_add_advanced_rows(settings_page_t * page);
-void pmic_settings_reset_advanced(void);
 
 /** @brief The power button's menu (Reboot, Power off, Cancel), full screen over every view; built once at start-up */
 void create_power_menu_overlay(void);

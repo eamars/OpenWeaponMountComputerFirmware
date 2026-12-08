@@ -1,4 +1,5 @@
 #include "dope_view.h"
+#include "sensor_config.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -983,29 +984,22 @@ static bool get_next_on_recoil(void * ctx) {
 static void set_next_on_recoil(bool on, void * ctx) {
     dope_settings.next_target_on_recoil = on;
     ESP_ERROR_CHECK_WITHOUT_ABORT(save_dope_settings());
+    if (on) {
+        sensor_settings_need_shots();
+    }
 }
 
 
 // The settings, not the card: Clear all on the tile clears the targets
-static void reset_dope_settings(void * ctx) {
+void dope_settings_reset(void) {
     memcpy(&dope_settings, &dope_settings_default, sizeof(dope_settings));
     ESP_ERROR_CHECK_WITHOUT_ABORT(save_dope_settings());
     refresh_card();
 }
 
 
-void dope_settings_summary(char * buf, size_t size, void * ctx) {
-    snprintf(buf, size, "%d targets, %s", dope_target_count(),
-             dope_settings.target_names == DOPE_TARGET_NAMES_NUMBERS ? "1, 2, 3" : "A, B, C");
-}
-
-
-settings_page_t * create_dope_settings_page(void) {
-    settings_page_t * page = settings_page_create("Dope");
+void dope_settings_add_rows(settings_page_t * page) {
     settings_row_choice(page, "Target names", target_names_option_names, 2, get_target_names, set_target_names, NULL);
     settings_row_choice(page, "Card size", target_count_option_names, 3, get_target_count, set_target_count, NULL);
-    settings_row_toggle(page, "Next target on recoil", get_next_on_recoil, set_next_on_recoil, NULL);
-    settings_row_reset(page, "Reset Dope settings", "Reset the Dope settings? The targets stay.", reset_dope_settings,
-                       NULL);
-    return page;
+    settings_row_toggle(page, "Next target on a shot", get_next_on_recoil, set_next_on_recoil, NULL);
 }

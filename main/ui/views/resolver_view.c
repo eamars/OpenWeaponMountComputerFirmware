@@ -874,12 +874,12 @@ static void create_card(void) {
     lv_obj_set_flex_flow(send_row, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(send_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(send_row, 6, LV_PART_MAIN);
-    lv_obj_t * send_caption = create_label(send_row, &lv_font_montserrat_32, UI_COLOUR_TEXT);
+    lv_obj_t * send_caption = create_label(send_row, &lv_font_montserrat_32, UI_COLOUR_ACTION_INK);
     lv_label_set_text(send_caption, "Send to the dope card");
     lv_label_set_long_mode(send_caption, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(send_caption, lv_pct(100));
     lv_obj_set_style_text_align(send_caption, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    send_status = create_label(send_row, &lv_font_montserrat_20, UI_COLOUR_TEXT);
+    send_status = create_label(send_row, &lv_font_montserrat_20, UI_COLOUR_ACTION_INK);
 }
 
 

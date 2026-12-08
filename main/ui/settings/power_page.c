@@ -151,7 +151,7 @@ void create_power_menu_overlay(void) {
 
 /*
 ----------------------------------------------------
-Settings: the Power page and the charging rows of Advanced (ADR-008: each change stored when made)
+Settings: the Power page (ADR-008: each change stored when made)
 ----------------------------------------------------
 */
 
@@ -219,23 +219,16 @@ static void power_status_text(char * buf, size_t size, void * ctx) {
 static void reset_power(void * ctx) {
     power_management_config.idle_timeout = default_power_management_config.idle_timeout;
     power_management_config.sleep_timeout = default_power_management_config.sleep_timeout;
-    save_power();
+    power_management_config.vbus_current_limit = default_power_management_config.vbus_current_limit;
+    power_management_config.battery_charge_current = default_power_management_config.battery_charge_current;
+    power_management_config.battery_charge_voltage = default_power_management_config.battery_charge_voltage;
+    save_charging();
 }
 
 
 void pmic_settings_summary(char * buf, size_t size, void * ctx) {
     snprintf(buf, size, "Idle %s, sleep %s", idle_timeout_names[power_management_config.idle_timeout % 5],
              sleep_timeout_names[power_management_config.sleep_timeout % 5]);
-}
-
-
-settings_page_t * create_power_settings_page(void) {
-    settings_page_t * page = settings_page_create("Power");
-    settings_row_status(page, power_status_text, NULL);
-    settings_row_choice(page, "Idle timeout", idle_timeout_names, 5, get_idle_timeout, set_idle_timeout, NULL);
-    settings_row_choice(page, "Sleep timeout", sleep_timeout_names, 5, get_sleep_timeout, set_sleep_timeout, NULL);
-    settings_row_reset(page, "Reset Power", "Reset the idle and sleep timeouts?", reset_power, NULL);
-    return page;
 }
 
 
@@ -272,19 +265,24 @@ static void set_charge_voltage(int index, void * ctx) {
 }
 
 
-void pmic_settings_add_advanced_rows(settings_page_t * page) {
+settings_page_t * create_power_settings_page(void) {
+    settings_page_t * page = settings_page_create("Power");
+    settings_row_status(page, power_status_text, NULL);
+    settings_row_choice(page, "Idle timeout", idle_timeout_names, 5, get_idle_timeout, set_idle_timeout, NULL);
+    settings_row_choice(page, "Sleep timeout", sleep_timeout_names, 5, get_sleep_timeout, set_sleep_timeout, NULL);
     settings_row_choice(page, "USB current limit", vbus_current_limit_names, 6, get_vbus_limit, set_vbus_limit, NULL);
+    settings_row_careful(page, "USB current limit %s? Too low, the unit may not charge; too high can overload a weak "
+                         "USB port.", "Change", default_power_management_config.vbus_current_limit);
     settings_row_choice(page, "Charge current", battery_charge_current_names, 10, get_charge_current,
                         set_charge_current, NULL);
+    settings_row_careful(page, "Charge at %s? More than the cell is made for can damage it.", "Change",
+                         default_power_management_config.battery_charge_current);
     settings_row_choice(page, "Charge voltage", battery_charge_voltage_names, 5, get_charge_voltage,
                         set_charge_voltage, NULL);
-}
-
-
-void pmic_settings_reset_advanced(void) {
-    power_management_config.vbus_current_limit = default_power_management_config.vbus_current_limit;
-    power_management_config.battery_charge_current = default_power_management_config.battery_charge_current;
-    power_management_config.battery_charge_voltage = default_power_management_config.battery_charge_voltage;
-    save_charging();
+    settings_row_careful(page, "Charge to %s? Only for a cell made for it: more can damage it.", "Change",
+                         default_power_management_config.battery_charge_voltage);
+    settings_row_reset(page, "Reset Power", "Reset the Power settings? The timeouts and charging go back to their "
+                       "defaults.", reset_power, NULL);
+    return page;
 }
 

@@ -81,3 +81,49 @@ The owner ran the routine by hand (ADR-025) and hung at the third move; the unit
 - **Built:** a move is done when its own turn (the twist about its axis) is back within 30°; by the log that is 19.5, 27 and 68 s, all three done. Once the ring is full the line says "Now back. It beeps when done." The still step counts its 3 s only while the sensor's stability classifier says on table (its own judgement, read 10 times a second while the routine runs, each change logged as `stability=`); 1° of our own is gone. Boards 2.2 and 2.3 say so.
 - **On the unit:** `v1.4.1-155+resolver`, by OTA to HUD-8626470.
 - **The owner's hand test** (`logs/rc/rc_send_20261209_011019.log`): a pass in round 3 (field 49.6 uT, steady within 9.3), every move done. In the hand the classifier said stationary (2) or stable (3), never on table; on the table it said on table (1), and the still step passed 3 s after. The first move hung at the full ring: on the way back the owner stopped at 106° for about 1.6 s, the ring still full, and it beeped 4.4 s after the far side. The ring now empties, orange, as the turn comes back (`v1.4.1-156+resolver`, by OTA).
+
+## Step 4: the firmware brought to the boards (2026-12-09)
+
+- **Careful rows:** `settings_row_careful()` marks a row with a warning sign and asks before any change but one back to its default, the new value in its question, its action named for what it does, on the confirmation screen the resets use. The settings' own copy of that screen is gone: Settings uses `ui_confirm`, as the dope card and the resolver do. Careful: USB current limit, Charge current, Charge voltage, Wi-Fi remote control, Game rotation, Linear accel, Rotation vector. `ui_theme.h`: red is for what cannot be undone or can do harm. Every red button found asks first (the resets, Forget network, Clear and Clear all, the resolver's Delete and Clear; Power off is the held button's menu).
+- **The tree:** Screen, Stage, Kestrel, Calibrate, Unit (Wi-Fi, Power, Version and update, Developer), each root saying what is set now. Each module adds its rows to the page they belong on; no setting moved between structs, nothing stored changed. Reset Screen, Reset Stage, Reset Power and Reset Developer reset what their pages hold. Shot sensitivity is always shown; switching on Start timer on a shot or Next target on a shot switches on the linear acceleration report. Factory calibration says whether the unit is calibrated.
+- **Check for update:** a row on Version and update, and `ota check` over the remote control. A tap answers at once (Checking… n s, or Waiting for Wi-Fi…, Wi-Fi is off, Wi-Fi not set up) and wakes the update's own task, which now stays for the unit's life and checks again on each ask; a check no source answered ends as `no_answer` ("No answer"); a newer firmware found by a check opens its offer. `ota` reports `check=`.
+- **A boot that never finished:** the first build of this step, put on the turret unit over the air, restarted by the task watchdog at every start (CPU 1's idle task starved; the main task in LVGL's layout). Measured over USB: building the UI takes 3.8 s on CPU 1 (the dope card 0.7 s, the resolver 1.3 s, the settings 1.3 s, each laying out the whole screen once), then the first layout of the 1048 objects 0.93 s: 4.8 s against the watchdog's 5 s, crossed by this step's few rows. The layout itself settles in one pass. Fixed by its cause: the start-up gives CPU 1's idle task a tick between tiles (`boot_yield()` in `main_tileview.c`). Three restarts after it, each clean. There is no app rollback, so the unit could only be brought back by USB; the owner plugged it in.
+- **On the unit** (`v1.4.1-158+resolver`, by USB to HUD-8626470; snaps in `logs/rc/snaps/step4` and `logs/rc/snaps/careful`): every root and page in portrait; a careful toggle asks ("Game rotation off? The level stops.", Turn off) and Cancel keeps it on; a careful choice asks with its value ("Charge at 900 mA? More than the cell is made for can damage it.", Change); Check for update went from "Checking... 0 s" to "Up to date" (GitHub's v1.4.1 answered). A careful toggle's label broke mid-word ("Rotatio n vector"): rows with an icon or a switch now keep 16 px at that edge and 12 px between parts, as board 3.6 draws them. The level zero read +358.8°: shown within a half turn (−1.2°).
+
+## Step 7: skins (2026-12-09)
+
+- **Built:** the theme's colours are a palette (`ui_palette_t` in `ui_theme.h`), one for each skin, Standard among them; every `UI_COLOUR_*` reads the palette worn, set once at start from the saved skin, before any screen is built. No path is the default's own. The skin is one byte appended to the screen's settings (`load_config_grown`: a unit's saved settings load as before, Standard). The level's colour list grew from 20 to 28 (each skin's four appended), so its stored picks keep their meaning. The Skin row in Settings › Screen asks ("Wear the Claude skin? The unit restarts in it, and the level takes its colours.", Restart, in the action colour: a restart is not harm), sets the level's four colours to the skin's and restarts. Her picture is drawn on the Level background when levelled, over the top half (`main/skins/`, 190 KB each; the app is 3.25 MB of its 4 MB slot). The pictures' terms are in `main/skins/README.md`.
+- **Buttons as the editions draw them** (owner, on the first look: the skins' buttons did not look like the posters): each look's fill runs from the edition's top colour to its bottom one, its words in the look's own ink (dark on Claude's gold, as her boards have it), and the neutral look has the edition's ring just inside its edge; Standard's top and bottom are one colour and it has no ring, so its buttons stay as they were. A label made on a button takes its look's ink, pressed and selected included. The editions' small trims (flowers, hearts, the whale) are pictures and are left out. At first the fills were flat and darkened so white words stayed readable; that was a guess, not the posters.
+- **On the unit** (`v1.4.1-158+resolver`, by USB to unit 3861330, the replacement for the turret unit): each skin chosen by its row, the unit back in it after the restart; every tile and settings page snapped in both rotations in each skin (`logs/rc/snaps/skin_standard`, `skin_claude`, `skin_deepseek`; side by side `skin_all_r2.png`, `skin_all_r3.png`): no text lost on any background. The level's colours follow the skin and the Colours page still changes them (DeepSeek blue, the 25th colour, opens its list). `scenario layer_tour --min-largest-dma 70000` passes in Claude and in DeepSeek. Her picture when levelled is not yet seen: the unit lay flat on the desk.
+
+## The independent review (2026-12-09)
+
+A reviewer with none of this session's context read everything ADR-023 to ADR-026 changed. Fixed:
+
+- a choice list held 24 options; the level's 28 colours would have written past it (`SET_OPTIONS_MAX 32`);
+- the remote control's `solve` ran the resolver without its lock (`ballistics_resolver_solve()`);
+- Check for update waited for ever when the Wi-Fi's time had run out (it now starts a new window), and showed "Wi-Fi is off" after it was turned on;
+- Reset Stage could leave a shot switch on without its report;
+- a confirmed change did not lay the page out again when rows came or went;
+- a compass pass refused because the sensor restarted said "Did not settle" (now "Sensor restarted");
+- `ota` said offered before the offer was on screen;
+- the version line hid a development build (now `v1.4.1-158`);
+- a stale comment in `compass.c`.
+
+Left for the owner, each a change of who does the work (ADR-024's rule):
+
+- the resolver's card is solved on the LVGL task, up to about 1.5 s with a full card;
+- the compass's save and reset run on the LVGL task, and an `esp_timer` callback makes a blocking call to the sensor;
+- the dope card has its own confirmation screen, a copy of `ui_confirm`.
+
+## The boards against the unit (2026-12-09)
+
+The owner asked for every screen to be checked against its board, in layout and size. Boards 0.1, 1.1, 3.3, 3.6, 5.1 and 6.1 were set beside the unit's snaps at the same scale:
+
+- **The boards drew the settings a little small:** rows 8 px narrower than the unit's (256 against 264 in portrait, 294 against 298 in landscape) and the words a step smaller (labels 23 px against 24, values 18 against 20, titles 27 against 28). So a label could fit one line on a board and take two on the unit (Factory calibration). The boards now draw the unit's sizes (`screens.py`); the unit's are the owner's, chosen by hand.
+- **The unit drew the row icons large:** 28 px against the boards' 20, the ⚠ mark 24. Both are 20 px now.
+- **Check for update's "No answer: try again"** took four lines in a 96 px row and ran out of it, on the board and so on the unit. It says "No answer"; board 4.1 says to tap it again.
+- **The build date** read "Dec  9 2026" (the compiler pads a day under 10); the space is taken out.
+- The buttons of the editions, measured against the unit: see step 7.
+
+Not yet on the unit: this build (the editions' buttons, the 20 px icons, "No answer"). The unit went to sleep before it could be flashed: its USB power came and went about every 10 s (`USB power out` / `in` in its log), each time allowing light sleep, which stops its USB console; it stayed out of reach over USB and Wi-Fi for 45 minutes. The old turret unit was lost the same way. The tour that snaps every view the boards draw, in each skin, is ready to run once it answers.

@@ -91,6 +91,11 @@ void ui_confirm_close(ui_confirm_t * confirm) {
 }
 
 
+bool ui_confirm_is_open(const ui_confirm_t * confirm) {
+    return !lv_obj_is_hidden(confirm->screen);
+}
+
+
 void ui_confirm_set_rotation(ui_confirm_t * confirm, bool portrait) {
     static const int32_t portrait_cols[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t portrait_rows[] = {LV_GRID_FR(1), UI_ACTION_PX, UI_ACTION_PX, LV_GRID_TEMPLATE_LAST};

@@ -585,6 +585,15 @@ void ballistics_solve_stage(int count, ballistics_answer_t * answers) {
 }
 
 
+esp_err_t ballistics_resolver_solve(const resolver_weather_t * weather, const resolver_shot_t * shot,
+                                    resolver_holds_t * holds) {
+    xSemaphoreTake(scratch_mutex, portMAX_DELAY);    // the resolver, one caller at a time
+    esp_err_t ret = resolver_solve(weather, shot, holds);
+    xSemaphoreGive(scratch_mutex);
+    return ret;
+}
+
+
 esp_err_t ballistics_init(void) {
     status_mutex = xSemaphoreCreateMutex();
     scratch_mutex = xSemaphoreCreateMutex();

@@ -9,4 +9,7 @@
 settings_page_t * create_about_settings_page(void);
 void about_settings_summary(char * buf, size_t size, void * ctx);
 
+/** @brief The firmware's version to its first "-" (v1.4.1) */
+void about_short_version(char * buf, size_t size);
+
 #endif  // ABOUT_PAGE_H_

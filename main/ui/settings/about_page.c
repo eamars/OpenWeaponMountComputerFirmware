@@ -11,10 +11,11 @@
 #include "esp_partition.h"
 
 #include "app_cfg.h"
+#include "ota_mode.h"
 
 #define TAG "AboutConfig"
 
-// The About page (ADR-008): what runs, and what the other app slot holds
+// Settings › Unit › Version and update (ADR-008): what runs, and what the other app slot holds
 
 
 static void version_text(char * buf, size_t size, void * ctx) {
@@ -24,7 +25,14 @@ static void version_text(char * buf, size_t size, void * ctx) {
 
 static void build_text(char * buf, size_t size, void * ctx) {
     const esp_app_desc_t * app = esp_app_get_description();
-    snprintf(buf, size, "Built %s\nESP-IDF %s", app->date, app->idf_ver);
+    // The compiler's date pads a day under 10 with a space: "Dec  9 2026"
+    const char * date = app->date;
+    char day_padded[sizeof(app->date)];
+    if (strlen(date) > 5 && date[3] == ' ' && date[4] == ' ') {
+        snprintf(day_padded, sizeof(day_padded), "%.3s%s", date, date + 4);
+        date = day_padded;
+    }
+    snprintf(buf, size, "Built %s\nESP-IDF %s", date, app->idf_ver);
 }
 
 
@@ -43,13 +51,26 @@ static void slots_text(char * buf, size_t size, void * ctx) {
 }
 
 
+// The version without its commit: v1.4.1 for a release, v1.4.1-158 for a build 158 commits after it
+void about_short_version(char * buf, size_t size) {
+    const char * version = esp_app_get_description()->version;
+    size_t len = strcspn(version, "-");
+    if (version[len] == '-') {
+        len += 1 + strcspn(version + len + 1, "-+");
+    }
+    snprintf(buf, size, "%.*s", (int) len, version);
+}
+
+
 void about_settings_summary(char * buf, size_t size, void * ctx) {
-    snprintf(buf, size, "%s", esp_app_get_description()->version);
+    about_short_version(buf, size);
 }
 
 
 settings_page_t * create_about_settings_page(void) {
-    settings_page_t * page = settings_page_create("About");
+    settings_page_t * page = settings_page_create("Version and update");
+    create_settings_update_row(page);   // hidden until a newer firmware is found
+    ota_mode_add_check_row(page);
     settings_row_status(page, version_text, NULL);
     settings_row_status(page, build_text, NULL);
     settings_row_status(page, slots_text, NULL);

@@ -99,6 +99,20 @@ void settings_row_status(settings_page_t * page, settings_text_fn text, void * c
  */
 void settings_row_shown_when(settings_page_t * page, bool (*shown)(void));
 
+/**
+ * @brief Makes the row just added (a choice, colour, toggle or number) careful, marked with a warning sign: a change
+ * to anything but `default_value` (an index, 1 or 0 for a switch, or the number) asks `question` first, its "%s"
+ * replaced by the new value, on the confirmation screen, `action` naming its button. Cancel keeps the value it had;
+ * going back to the default never asks
+ */
+void settings_row_careful(settings_page_t * page, const char * question, const char * action, int32_t default_value);
+
+/**
+ * @brief The row just added asks `question` (its "%s" the new value) before every change, as a careful row does but
+ * unmarked: for a change that is safe but not small (a restart)
+ */
+void settings_row_asks(settings_page_t * page, const char * question, const char * action);
+
 /** @brief The row just added in orange, its icon and value in white: the one row that asks for attention (an update) */
 void settings_row_highlight(settings_page_t * page);
 

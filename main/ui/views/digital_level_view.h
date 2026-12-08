@@ -8,7 +8,7 @@
 #include "digital_level_view_controller.h"
 #include "countdown_timer.h"
 
-#define MAX_NUM_COLOURS 20                  // the 19 colours of lv_palette_t, and black
+#define MAX_NUM_COLOURS 28                  // the 19 colours of lv_palette_t, black, then the skins' eight
 #define LV_PALETTE_BLACK LV_PALETTE_LAST
 
 typedef struct {
@@ -44,10 +44,27 @@ typedef struct {
 
 
 void create_digital_level_view(lv_obj_t *parent);
-/** @brief The Level page of the settings (ADR-008) */
-settings_page_t * create_digital_level_settings_page(void);
+/** @brief The level's rows in Settings › Screen: the foreground, the background, its gains and its threshold */
+void digital_level_settings_add_rows(settings_page_t * page);
+
+/** @brief The link to the level's four colours, a page of their own; shown with a background */
+void digital_level_settings_add_colours_row(settings_page_t * page);
+
+/** @brief The level's settings back to their defaults (it stores them); the zero stays */
+void digital_level_settings_reset(void);
+
+/** @brief A level colour as stored (a pick of the level's colour list) */
+lv_color_t digital_level_colour(int index);
+
+/** @brief The level's four colours set to a skin's (ui_skin_t), and saved */
+void digital_level_wear_skin(int skin);
+
+/** @brief The chosen foreground's name */
+const char * digital_level_foreground_name(void);
+
+/** @brief The level's zero, and how it is set (Settings › Calibrate) */
+void digital_level_zero_text(char * buf, size_t size, void * ctx);
 /** @brief One line for the hub */
-void digital_level_settings_summary(char * buf, size_t size, void * ctx);
 
 esp_err_t load_digital_level_view_config();
 esp_err_t save_digital_level_view_config();

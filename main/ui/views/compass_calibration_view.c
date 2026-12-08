@@ -78,6 +78,7 @@ typedef enum {
     CC_PASS,
     CC_FAIL_STRONG,
     CC_FAIL_SETTLE,
+    CC_FAIL_RESTART,        // the sensor restarted during the turns: what it learnt is not saved
 } cc_step_t;
 
 typedef enum {
@@ -301,11 +302,14 @@ static void show_step(cc_step_t step) {
     }
     case CC_FAIL_STRONG:
     case CC_FAIL_SETTLE:
-        lv_label_set_text(title_label, step == CC_FAIL_STRONG ? "Field too strong" : "Did not settle");
+    case CC_FAIL_RESTART:
+        lv_label_set_text(title_label, step == CC_FAIL_STRONG ? "Field too strong" :
+                                       step == CC_FAIL_RESTART ? "Sensor restarted" : "Did not settle");
         lv_obj_set_style_text_color(title_label, UI_COLOUR_FAIL, LV_PART_MAIN);
         set_caption("Old calibration kept", false);
         lv_label_set_text(body_label, step == CC_FAIL_STRONG ?
                           "Something magnetic is close. Move away from steel and your phone." :
+                          step == CC_FAIL_RESTART ? "It restarted during the turns. Try again." :
                           "Turn it more slowly, all the way over each time.");
         lv_obj_set_y(body_label, CC_BODY_TOP_Y);
         show_pills(-1);
@@ -398,7 +402,7 @@ static void judge_round(void) {
              (double) result_spread, (esp_timer_get_time() - routine_start_us) / 1000, verdict);
 
     if (pass) {
-        show_step(end_routine(true) ? CC_PASS : CC_FAIL_SETTLE);
+        show_step(end_routine(true) ? CC_PASS : CC_FAIL_RESTART);
     }
     else if (strong) {
         end_routine(false);
