@@ -385,59 +385,32 @@ LEGEND = ('<div class="legend">'
 
 B7 = dict(file="07_settings", title="Settings", inner=TREE_CSS + title(
     "Settings",
-    "Proposed, not on the unit yet. Five rows, each named by what you came to do, so one name, and only one, "
-    "leads to each setting. Every change is kept the moment it is made: there is no Save.") +
+    "Five rows, each named by what you came to do; under each, everything that belongs to it. Every change is kept "
+    "the moment it is made: there is no Save.") +
     row(col(1264, LEGEND), top=20) +
     row(col(640, LEFT_TREE), col(588, RIGHT_TREE), top=24) +
-    row(col(1264, head("A CAREFUL ROW ASKS FIRST")), top=40) +
-    row(snap("r2_power_careful", "Power: the charge rows, marked"),
-        snap("r2_careful_voltage", "A change away from the default"), snap("r2_careful_remote", "The same, a switch"),
-        col(316, note("<b>One rule:</b> a row marked ⚠ asks before every change except back to its default, and "
-                      "the question says what could go wrong. Cancel keeps the value it had.", 0),
-            note("<b>One screen:</b> the question every reset already uses, its action named for what it does "
-                 "(Change, Turn on) in red, Cancel under it. A row is made careful by giving it its question, "
-                 "so any setting can be."),
-            note("<b>Nothing hidden:</b> the charge rows are back in Power, where a user looks for them, and "
-                 "the mark shows before anything is tapped.")), top=12) +
+    row(col(1264, head("A ⚠ ROW ASKS FIRST")), top=40) +
+    row(snap("r2_power_careful", "Power: the charge rows, marked ⚠"),
+        snap("r2_careful_voltage", "Changed away from its default"), snap("r2_careful_remote", "The same for a switch"),
+        col(316, note("A row marked ⚠ can do harm when it is set wrong. Changing it asks first and says what could "
+                      "go wrong; <b>Cancel</b> keeps the value it had.", 0),
+            note("Going back to its default never asks.")), top=12) +
     row(col(1264, head("CHECK FOR UPDATE (UNIT › VERSION AND UPDATE)")), top=40) +
-    row(snap("r2_check_none", "After the start's check"), snap("r2_check_running", "Tapped: at once, counting"),
-        snap("r2_check_failed", "No source answered"), snap("r2_ota_offer_normal", "Found: the offer opens"),
+    row(snap("r2_check_none", "Nothing newer"), snap("r2_check_running", "Checking, the seconds counting"),
+        snap("r2_check_failed", "Nothing answered"), snap("r2_ota_offer_normal", "Found: the offer opens"),
         top=12) +
     row(col(628, table(["When", "The row says", "Then"], [
-            ["A tap", "Checking… 1 s, 2 s…", "The unit asks the local host, then GitHub"],
+            ["A tap", "Checking… 1 s, 2 s…", "The unit looks for a newer firmware"],
             ["A newer firmware", "v1.5.0 found", "The offer opens; Update available tops Settings"],
             ["Nothing newer", "Up to date", ""],
-            ["No source answers", "No answer: try again", "Nothing changes; tap to try again"],
-            ["Wi-Fi is off", "Wi-Fi is off", "Nothing is asked: turn it on in Unit › Wi-Fi"],
+            ["Nothing answers", "No answer: try again", "Nothing changes; tap to try again"],
+            ["Wi-Fi is off", "Wi-Fi is off", "Turn it on in Unit › Wi-Fi"],
             ["No network set up", "Wi-Fi not set up", "Unit › Wi-Fi › Set-up QR code"],
-            ["Wi-Fi joining", "Waiting for Wi-Fi…", "Checks once it has joined"],
-            ["A tap while checking", "Checking…", "The same check, not a second one"],
+            ["Wi-Fi joining", "Waiting for Wi-Fi…", "It checks once Wi-Fi has joined"],
         ], width=628, widths=[150, 190, None])),
-        col(600, head("FOR THE BUILD"),
-            note("<b>Feedback at once:</b> the row says Checking in the tap itself, before anything is asked of "
-                 "the network. The check runs on the update's own task, which the tap only asks; the screen never "
-                 "waits for the network.", 0),
-            note("<b>No answer is its own outcome.</b> Today a check that reaches no source ends as nothing to "
-                 "offer, which would read as Up to date."),
-            note("<b>The wait:</b> 20 s for each source today, the local host and then GitHub; the counting "
-                 "seconds show the check is alive. Measured on a unit before it is settled."),
-            note("<b>Tested without a finger:</b> the remote control gets a command that starts a check, and "
-                 "<code>ota</code> reports its outcome.")),
-        top=20) +
-    row(col(1264, head("WHERE EACH SETTING WENT"), table(["Was", "Now"], [
-            ["Level: background, foreground, threshold, colours, gains; Display: rotation, brightness", "Screen"],
-            ["Timer: editor step, start on first shot; Dope: target names, card size, next target on recoil",
-             "Stage: Timer step, Start timer on a shot, Target names, Card size, Next target on a shot"],
-            ["Advanced: recoil trigger level (shown only with Linear accel on)", "Stage: Shot sensitivity, always "
-                                                                                 "shown; a shot switch turns on the "
-                                                                                 "sensor it needs"],
-            ["Compass; Advanced: sensor calibration; the level zero (only by holding the angle box)",
-             "Calibrate: Calibrate compass, Factory calibration, and the zero shown with how to set it"],
-            ["Advanced: USB current limit, charge current, charge voltage", "Power, marked ⚠"],
-            ["Advanced: log level, remote control, the sensor's reports", "Developer"],
-            ["About", "Version and update, with Check for update"],
-            ["Wi-Fi, Power", "Unit"],
-        ], width=1264, widths=[560, None])), top=40)
+        col(600, note("The unit looks for a newer firmware by itself once, when Wi-Fi connects at start. "
+                      "<b>Check for update</b> looks again whenever you tap it: the row answers at once, and the "
+                      "seconds count while it waits.", 0)), top=20)
 )
 
 B8 = dict(file="08_settings_pages", title="The other settings pages", inner=title(
