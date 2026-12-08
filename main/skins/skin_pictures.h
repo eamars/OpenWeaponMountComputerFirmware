@@ -5,8 +5,11 @@
 
 #include "lvgl.h"
 
-// A skin's picture on the levelled screen (ADR-026): its top half, the width of the screen in that rotation.
-// NULL for a skin without one (Standard). The data is tools/skins/make_level_pictures.py's, embedded in the app
-const lv_image_dsc_t * skin_level_picture(int skin, bool portrait);
+// A skin's levelled screen (ADR-026): her picture over the top half, laid on `field` (the levelled colour), and the
+// field below her, opaque and the size of the screen in that rotation, so it is drawn in place of the field, each pixel
+// once. NULL for a skin without a picture (Standard) or with no PSRAM for it. The pictures are
+// tools/skins/make_level_pictures.py's, embedded in the app. LVGL task only: the image returned is rebuilt by the
+// next call with another rotation or field
+const lv_image_dsc_t * skin_levelled_screen(int skin, bool portrait, lv_color_t field);
 
 #endif  // SKIN_PICTURES_H_
