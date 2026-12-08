@@ -19,6 +19,7 @@
 #include "app.h"
 #include "sensor_config.h"
 #include "main_tileview.h"
+#include "ui_theme.h"
 
 
 #define TAG "SensorCalibration"
@@ -48,11 +49,13 @@
 #define CAL_SCREEN_H 456
 #define CAL_TEXT_SIDE_PX 20
 #define CAL_TITLE_Y 24
-#define CAL_BODY_Y 100
+#define CAL_BODY_Y 100                  // the intro's body
+#define CAL_BODY_RING_Y 84              // over the ring
+#define CAL_BODY_RESULT_Y 66            // the result's four lines
 #define CAL_RING_PX 110
-#define CAL_RING_Y 220
-#define CAL_BUTTON_H 96
-#define CAL_GAP 20
+#define CAL_RING_Y 186
+#define CAL_BUTTON_H UI_ACTION_PX
+#define CAL_GAP UI_GAP_PX
 #define CAL_EDGE_BAR_H 10
 
 typedef enum {
@@ -241,6 +244,11 @@ static void beep(uint8_t count) {
 
 
 static void set_buttons(const char * primary, const char * secondary) {
+    // Above the edge bar while it shows
+    const int32_t bar = lv_obj_is_hidden(edge_bar) ? 0 : CAL_EDGE_BAR_H;
+    const int32_t lower_y = CAL_SCREEN_H - bar - DISPLAY_MARGIN_PX - CAL_BUTTON_H;
+    lv_obj_set_y(secondary_button, lower_y);
+    lv_obj_set_y(primary_button, lower_y - CAL_GAP - CAL_BUTTON_H);
     lv_obj_set_hidden(primary_button, primary == NULL);
     if (primary != NULL) {
         lv_label_set_text(primary_label, primary);
@@ -262,7 +270,7 @@ static void show_ring(bool show) {
 
 // The turn gauge: grey, fuller the nearer the position, with the degrees still to go
 static void show_turn_gauge(float to_go_deg) {
-    lv_obj_set_style_arc_color(ring, lv_palette_lighten(LV_PALETTE_GREY, 1), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(ring, UI_COLOUR_CAPTION, LV_PART_INDICATOR);
     lv_arc_set_value(ring, (int32_t) ((180.0f - to_go_deg) * 100.0f / 180.0f));
     lv_label_set_text_fmt(ring_label, "%d\xC2\xB0", (int) lroundf(to_go_deg));
 }
@@ -271,7 +279,7 @@ static void show_turn_gauge(float to_go_deg) {
 // The capture (owner): orange, filling while the unit is still and full while the reading settles; the degrees to go
 // stay in it, a reminder not to move it (none for placement A, which sets the reference: to_go_deg < 0)
 static void show_capture(float to_go_deg) {
-    lv_obj_set_style_arc_color(ring, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(ring, UI_COLOUR_ACCENT, LV_PART_INDICATOR);
     lv_arc_set_value(ring, window_count * 100 / CAL_WINDOW);
     if (to_go_deg < 0) {
         lv_label_set_text(ring_label, "");
@@ -287,21 +295,22 @@ static void show_step(cal_step_t step) {
     window_reset();
     heading_count = 0;
     capture_started = false;
-    lv_obj_set_style_text_color(title_label, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(title_label, UI_COLOUR_TEXT, LV_PART_MAIN);
 
     switch (step) {
     case CAL_INTRO: {
         const sensor_frame_config_t now = sensor_frame_get();
         char status[96];
         if (now.calibrated) {
-            snprintf(status, sizeof(status), "About a minute, on a flat, firm surface.\n\nCalibrated, offset %.1f\xC2\xB0",
+            snprintf(status, sizeof(status), "About a minute, on a flat, firm surface.\nCalibrated, offset %.1f\xC2\xB0",
                      (double) now.offset_deg);
         }
         else {
-            snprintf(status, sizeof(status), "About a minute, on a flat, firm surface.\n\nNot calibrated");
+            snprintf(status, sizeof(status), "About a minute, on a flat, firm surface.\nNot calibrated");
         }
         lv_label_set_text(title_label, "Sensor calibration");
         lv_label_set_text(body_label, status);
+        lv_obj_set_y(body_label, CAL_BODY_Y);
         show_ring(false);
         set_buttons("Start", "Cancel");
         break;
@@ -309,18 +318,21 @@ static void show_step(cal_step_t step) {
     case CAL_PLACE_A:
         lv_label_set_text(title_label, "Stand it on this edge");
         lv_label_set_text(body_label, "Screen towards you. Hands off until it beeps.");
+        lv_obj_set_y(body_label, CAL_BODY_RING_Y);
         show_ring(true);
         set_buttons(NULL, "Cancel");
         break;
     case CAL_TURN:
         lv_label_set_text(title_label, "Turn it around");
         lv_label_set_text(body_label, "Same edge down, same spot, until the ring shows 0\xC2\xB0. Two beeps when done.");
+        lv_obj_set_y(body_label, CAL_BODY_RING_Y);
         show_ring(true);
         set_buttons(NULL, "Cancel");
         break;
     case CAL_BACK:
         lv_label_set_text(title_label, "Turn it back");
         lv_label_set_text(body_label, "Screen towards you, until the ring shows 0\xC2\xB0. Hands off until it beeps.");
+        lv_obj_set_y(body_label, CAL_BODY_RING_Y);
         show_ring(true);
         set_buttons(NULL, "Cancel");
         break;
@@ -330,9 +342,9 @@ static void show_step(cal_step_t step) {
                  (double) result.offset_deg, (double) result.surface_deg, (double) result.repeat_deg,
                  result_pass ? "Saving also clears the rifle zero." : "Keep it still and try again.");
         lv_label_set_text(title_label, result_pass ? "Pass" : "Repeat too large");
-        lv_obj_set_style_text_color(title_label, lv_palette_main(result_pass ? LV_PALETTE_LIGHT_GREEN :
-                                                                               LV_PALETTE_DEEP_ORANGE), LV_PART_MAIN);
+        lv_obj_set_style_text_color(title_label, result_pass ? UI_COLOUR_PASS : UI_COLOUR_FAIL, LV_PART_MAIN);
         lv_label_set_text(body_label, text);
+        lv_obj_set_y(body_label, CAL_BODY_RESULT_Y);
         show_ring(false);
         set_buttons(result_pass ? "Save" : "Redo", result_pass ? "Redo" : "Cancel");
         break;
@@ -473,11 +485,10 @@ void enter_sensor_calibration_mode(bool enable) {
 }
 
 
-static lv_obj_t * create_button(lv_obj_t * parent, lv_color_t colour, lv_obj_t ** label, lv_event_cb_t cb) {
-    lv_obj_t * button = value_editor_create_button(parent, LV_PALETTE_GREY);
+static lv_obj_t * create_button(lv_obj_t * parent, ui_look_t look, lv_obj_t ** label, lv_event_cb_t cb) {
+    lv_obj_t * button = ui_button_create(parent, look);
     lv_obj_set_size(button, CAL_SCREEN_W - 2 * DISPLAY_MARGIN_PX, CAL_BUTTON_H);
-    lv_obj_set_style_bg_color(button, colour, LV_PART_MAIN);
-    *label = value_editor_create_label(button, &lv_font_montserrat_32);
+    *label = ui_label_create(button, &lv_font_montserrat_32);
     lv_obj_add_event_cb(button, cb, LV_EVENT_SHORT_CLICKED, NULL);
     return button;
 }
@@ -497,13 +508,13 @@ void create_sensor_calibration_view(lv_obj_t * parent) {
     lv_obj_t * screen = lv_obj_create(parent);
     lv_obj_remove_style_all(screen);
     lv_obj_set_size(screen, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(screen, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(screen, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_scrollable(screen, false);
 
     title_label = create_text(screen, CAL_TITLE_Y, &lv_font_montserrat_28);
     body_label = create_text(screen, CAL_BODY_Y, &lv_font_montserrat_20);
-    lv_obj_set_style_text_color(body_label, lv_palette_lighten(LV_PALETTE_GREY, 1), LV_PART_MAIN);
+    lv_obj_set_style_text_color(body_label, UI_COLOUR_CAPTION, LV_PART_MAIN);
 
     ring = lv_arc_create(screen);
     lv_obj_set_size(ring, CAL_RING_PX, CAL_RING_PX);
@@ -514,11 +525,11 @@ void create_sensor_calibration_view(lv_obj_t * parent) {
     lv_obj_set_clickable(ring, false);
     lv_obj_set_style_arc_width(ring, 12, LV_PART_MAIN);
     lv_obj_set_style_arc_width(ring, 12, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(ring, lv_palette_darken(LV_PALETTE_GREY, 3), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(ring, UI_COLOUR_TRACK, LV_PART_MAIN);
     lv_obj_set_style_opa(ring, LV_OPA_TRANSP, LV_PART_KNOB);
     ring_label = lv_label_create(ring);
     lv_obj_set_style_text_font(ring_label, &lv_font_montserrat_20, LV_PART_MAIN);
-    lv_obj_set_style_text_color(ring_label, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(ring_label, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_obj_center(ring_label);
 
     // The edge that goes down: the bottom edge in rotation 0
@@ -526,16 +537,14 @@ void create_sensor_calibration_view(lv_obj_t * parent) {
     lv_obj_remove_style_all(edge_bar);
     lv_obj_set_size(edge_bar, CAL_SCREEN_W - 60, CAL_EDGE_BAR_H);
     lv_obj_set_pos(edge_bar, 30, CAL_SCREEN_H - CAL_EDGE_BAR_H);
-    lv_obj_set_style_bg_color(edge_bar, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(edge_bar, UI_COLOUR_ACCENT, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(edge_bar, LV_OPA_COVER, LV_PART_MAIN);
 
-    const int32_t lower_button_y = CAL_SCREEN_H - CAL_EDGE_BAR_H - DISPLAY_MARGIN_PX - CAL_BUTTON_H;
-    primary_button = create_button(screen, lv_palette_darken(LV_PALETTE_ORANGE, 2), &primary_label,
-                                   primary_clicked_cb);
-    lv_obj_set_pos(primary_button, DISPLAY_MARGIN_PX, lower_button_y - CAL_GAP - CAL_BUTTON_H);
-    secondary_button = create_button(screen, lv_palette_darken(LV_PALETTE_GREY, 3), &secondary_label,
-                                     secondary_clicked_cb);
-    lv_obj_set_pos(secondary_button, DISPLAY_MARGIN_PX, lower_button_y);
+    // Their heights: set_buttons()
+    primary_button = create_button(screen, UI_LOOK_ACTION, &primary_label, primary_clicked_cb);
+    lv_obj_set_x(primary_button, DISPLAY_MARGIN_PX);
+    secondary_button = create_button(screen, UI_LOOK_NEUTRAL, &secondary_label, secondary_clicked_cb);
+    lv_obj_set_x(secondary_button, DISPLAY_MARGIN_PX);
 
     show_step(CAL_INTRO);
 }

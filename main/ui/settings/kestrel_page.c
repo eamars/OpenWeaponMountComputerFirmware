@@ -8,6 +8,7 @@
 
 #include "kestrel_service.h"
 #include "settings_ui.h"
+#include "ui_theme.h"
 
 #define TAG "KestrelConfigView"
 #define KESTREL_PAGE_REFRESH_MS 300
@@ -202,7 +203,7 @@ settings_page_t * create_kestrel_settings_page(void) {
     lv_obj_t * text = lv_label_create(settings_page_body(pairing_page));
     lv_obj_set_width(text, lv_pct(100));
     lv_label_set_long_mode(text, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_style_text_color(text, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(text, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_obj_set_style_text_font(text, &lv_font_montserrat_24, LV_PART_MAIN);
     lv_label_set_text(text, "Once, on the Kestrel:\nBluetooth > Conct = Device > HUD Connect > Name > New, "
                       "then pick this unit's HUD name.\n\n"

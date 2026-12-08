@@ -123,6 +123,15 @@ Every target's direction and the wind's are bearings from one 0 (owner, 2026-12-
 - **How the Kestrel does it** (its manual; the 5700X Elite's firmware 2.29 on the emulator, 2026-12-07): no reference target; each target's direction of fire is a compass bearing of its own, captured or typed for that target. A wind captured for all targets is read against A and then kept on each target against its own direction, so a target's wind turns with its direction. The unit's frame keeps the wind's real direction where the Kestrel does not.
 - **Showing bearings** against north (the frame's 0 turned by the compass at a Set): the ADR after this one, with ADR-023 step 7b.
 
+### The buttons, one look per meaning (owner, 2026-12-08: in this ADR; not its subject, done on its branch)
+
+The user manual's board 00 (`docs/user_manual/tools/guide00.py`) sets one look per meaning, with its states and sizes; the owner approved it on the canvas. The firmware follows it:
+- **One theme module** (`ui/core/ui_theme`): every colour the UI draws a button, row or text in is a named colour defined there once, and every button's look is one shared LVGL style per look and state, as a page's CSS classes. No view names a palette colour of its own.
+- **The looks:** main action, orange (`ORANGE` darken 2); confirm a value, blue (`LIGHT_BLUE` darken 2); cannot be undone, red (`RED` darken 2, one red); neutral, grey (`GREY` darken 3). Pressed, any look: dark grey (`GREY` darken 4, was `GREY` main). Selected: the main action's orange. Working (a pull under way): grey, its words in orange. Red words on grey and greyed-out buttons are never drawn (owner: red already means cannot be undone, and red on grey hardly shows on the AMOLED).
+- **Sizes by job:** an action 122 px high; a row, and what starts something that cannot be undone, 96 px in portrait. Pull, the value editor's Done, the update's and the power menu's buttons, the calibration routines' buttons and every confirmation take 122; Clear all becomes a 96 px red row. Every confirmation has one layout (`ui/core/ui_confirm` for the new ones).
+- **The aim screen's Clear asks first,** as every other clear does.
+- **Not changed:** the level's colours (the user's settings), and the three disabled tiles.
+
 ### Not in this ADR
 
 - The direction of fire on the stage card (ADR-023 step 7b), its own ADR after this one.
@@ -156,6 +165,7 @@ Every target's direction and the wind's are bearings from one 0 (owner, 2026-12-
 - The calibration still there after the unit is switched off and on.
 - The level's zero unchanged by the routine, within 0.02 degrees.
 - `scenario state_change` passes; snaps of the routine in both rotations.
+- The buttons: every screen's snap in both rotations (`ui_snaps.py capture`) against the capture before, each difference one the button guide asks for; no palette colour left outside the theme module (one search).
 
 ## Open for the owner
 

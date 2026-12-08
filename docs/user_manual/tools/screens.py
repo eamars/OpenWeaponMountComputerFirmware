@@ -48,7 +48,7 @@ BATTERY = _svg(26, 14, '<rect x="1" y="1" width="21" height="12" rx="2" fill="no
                        '<rect x="23" y="4.5" width="2.5" height="5" fill="#fff"></rect>')
 CHEVRON = _svg(30, 36, f'<path d="M22 4 L8 18 L22 32" fill="none" stroke="{ORANGE}" stroke-width="5" '
                        f'stroke-linecap="round" stroke-linejoin="round"></path>')
-CHECK = _svg(26, 22, '<path d="M3 11 L10 18 L23 4" fill="none" stroke="#ffcc80" stroke-width="4" '
+CHECK = _svg(26, 22, '<path d="M3 11 L10 18 L23 4" fill="none" stroke="#fff" stroke-width="4" '
                      'stroke-linecap="round" stroke-linejoin="round"></path>')
 
 
@@ -437,7 +437,7 @@ def dope_pulling():
 
 def dope_card_end():
     return screen("P", dope_target(8, "L", "", "-", "-", None) +
-                  button(8, 258, 264, 96, "Clear all", DANGER, 30))
+                  button(8, 238, 264, 96, "Clear all", DANGER, 30))
 
 
 def hub_update():

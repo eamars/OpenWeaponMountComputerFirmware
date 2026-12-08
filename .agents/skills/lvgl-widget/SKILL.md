@@ -64,7 +64,7 @@ Use the simplest widget with the right interaction contract:
 - `lv_tabview`: tabbed organization when tabs are a better model than swipe-only tile navigation.
 - `lv_msgbox` or a custom modal container: confirmation, warning, or short blocking prompt.
 
-How a control looks and behaves on this device (sizes, colours, corners, one action per row, store on change) is set by the `embedded-ui-design` skill; reuse its shared pieces (`value_editor_create_button`, `value_editor_create_label`, `value_editor`). The old settings helpers (menu containers, spin boxes, colour picker, drop-downs, Save/Reload/Reset, info message box) were removed in ADR-008; do not bring them back.
+How a control looks and behaves on this device (sizes, colours, corners, one action per row, store on change) is set by the `embedded-ui-design` skill; reuse its shared pieces (`ui_button_create`, `ui_label_create`, the named colours in `ui_theme`, `ui_confirm`, `value_editor`). The old settings helpers (menu containers, spin boxes, colour picker, drop-downs, Save/Reload/Reset, info message box) were removed in ADR-008; do not bring them back.
 
 ## Text And Lifetime
 

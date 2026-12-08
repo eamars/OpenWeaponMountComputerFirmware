@@ -30,6 +30,7 @@
 #include "main_tileview.h"
 #include "timer_view.h"
 #include "resolver.h"
+#include "ui_theme.h"
 
 
 #define TAG "DigitalLevelView"
@@ -89,8 +90,8 @@ static void show_hint(const char * text) {
 static void create_hint(lv_obj_t * parent) {
     hint_label = lv_label_create(parent);
     lv_obj_set_style_text_font(hint_label, &lv_font_montserrat_24, LV_PART_MAIN);
-    lv_obj_set_style_text_color(hint_label, lv_color_white(), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(hint_label, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(hint_label, UI_COLOUR_TEXT, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(hint_label, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(hint_label, LV_OPA_80, LV_PART_MAIN);
     lv_obj_set_style_pad_hor(hint_label, 16, LV_PART_MAIN);
     lv_obj_set_style_pad_ver(hint_label, 10, LV_PART_MAIN);
@@ -189,10 +190,10 @@ void create_roll_deg_indicator(lv_obj_t * parent) {
     // Create button
     static lv_style_t btn_style;  // NOTE: "static" is required to hold the style within the memory
     lv_style_init(&btn_style);
-    lv_style_set_bg_color(&btn_style, lv_color_black());
+    lv_style_set_bg_color(&btn_style, UI_COLOUR_BACKGROUND);
     lv_style_set_bg_opa(&btn_style, LV_OPA_COVER);
     lv_style_set_border_width(&btn_style, 2);
-    lv_style_set_border_color(&btn_style, lv_color_white());
+    lv_style_set_border_color(&btn_style, UI_COLOUR_TEXT);
     lv_style_set_shadow_width(&btn_style, 0);
 
     tilt_angle_button = lv_btn_create(parent);
@@ -207,7 +208,7 @@ void create_roll_deg_indicator(lv_obj_t * parent) {
     tilt_angle_label = lv_label_create(tilt_angle_button);
     lv_label_set_text(tilt_angle_label, "--");
     tilt_angle_label_deg = INT_MIN;
-    lv_obj_set_style_text_color(tilt_angle_label, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(tilt_angle_label, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_obj_set_style_text_font(tilt_angle_label, &lv_font_montserrat_32, LV_PART_MAIN);
     lv_obj_align(tilt_angle_label, LV_ALIGN_CENTER, 0, 0);
 
@@ -220,7 +221,7 @@ void create_roll_deg_indicator(lv_obj_t * parent) {
     lv_obj_refresh_ext_draw_size(tilt_angle_label);
     tilt_sign_label = lv_label_create(tilt_angle_label);
     lv_label_set_text(tilt_sign_label, "");
-    lv_obj_set_style_text_color(tilt_sign_label, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(tilt_sign_label, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_obj_set_style_text_font(tilt_sign_label, &lv_font_montserrat_32, LV_PART_MAIN);
     lv_obj_set_style_text_align(tilt_sign_label, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
     lv_obj_set_width(tilt_sign_label, sign_width);
@@ -372,7 +373,7 @@ static lv_obj_t * create_no_background(lv_obj_t * parent) {
     no_background_context.container = container;
     lv_obj_remove_style_all(container);
     lv_obj_set_size(container, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(container, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(container, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(container, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_scrollable(container, false);
     return container;

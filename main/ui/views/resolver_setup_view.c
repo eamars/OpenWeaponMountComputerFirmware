@@ -13,6 +13,8 @@
 #include "kestrel_service.h"
 #include "system_config.h"
 #include "value_editor.h"
+#include "ui_confirm.h"
+#include "ui_theme.h"
 
 // The resolver's set-up tile, below the stage card (ADR-023 board 6's list): the rifle in use and how to get one, the
 // weather's summary, the rifle's numbers, Delete this rifle and Clear the stage. Rifle opens the list of the rifles
@@ -20,12 +22,12 @@
 // (Kestrel or Hand), Read now, the values, Pressure given as, and the density altitude worked out. Rows are locked to
 // the grid (96 px or more in portrait, 122 px in landscape); a row is shown only while it does something.
 
-#define SETUP_GAP_PX 20
-#define SETUP_ROW_PORTRAIT_PX 96
-#define SETUP_ROW_LANDSCAPE_PX 122
+#define SETUP_GAP_PX UI_GAP_PX
+#define SETUP_ROW_PORTRAIT_PX UI_ROW_PX
+#define SETUP_ROW_LANDSCAPE_PX UI_ACTION_PX
 #define SETUP_ROW_INSET_PX 16
 #define SETUP_HEADER_PORTRAIT_PX 92     // the Weather page's Back and title, as the settings pages
-#define SETUP_SIDE_LANDSCAPE_PX 122     // the Weather page's Back and title, left
+#define SETUP_SIDE_LANDSCAPE_PX UI_ACTION_PX    // the Weather page's Back and title, left
 #define SETUP_REFRESH_MS 300
 
 typedef enum {
@@ -113,11 +115,7 @@ HEAPS_CAPS_ATTR static lv_obj_t * choice_subs[2];
 static choice_cb_t choice_cb = NULL;
 
 // The question before Clear the stage or Delete this rifle
-static lv_obj_t * confirm_screen = NULL;
-static lv_obj_t * confirm_label = NULL;
-static lv_obj_t * confirm_clear = NULL;
-static lv_obj_t * confirm_clear_label = NULL;
-static lv_obj_t * confirm_cancel = NULL;
+static ui_confirm_t * confirm = NULL;
 static confirm_t confirm_action = CONFIRM_CLEAR_STAGE;
 
 static uint32_t shown_rifle_id = UINT32_MAX;
@@ -291,10 +289,10 @@ static void show_weather_value(weather_row_t row, const char * text, bool from_k
     else {
         lv_label_set_text(weather_values[row], text);
     }
-    const lv_color_t dim = lv_palette_darken(LV_PALETTE_GREY, 1);
-    lv_obj_set_style_text_color(weather_values[row], from_kestrel ? dim : lv_palette_main(LV_PALETTE_ORANGE),
+    const lv_color_t dim = UI_COLOUR_DIM;
+    lv_obj_set_style_text_color(weather_values[row], from_kestrel ? dim : UI_COLOUR_ACCENT,
                                 LV_PART_MAIN);
-    lv_obj_set_style_text_color(weather_captions[row], from_kestrel ? dim : lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(weather_captions[row], from_kestrel ? dim : UI_COLOUR_TEXT, LV_PART_MAIN);
 }
 
 
@@ -356,7 +354,8 @@ static uint32_t show_rifles(void) {
         if (kept) {
             lv_label_set_text(rifle_captions[i], name);
             lv_label_set_text(rifle_values[i], i == in_use ? LV_SYMBOL_OK " In use" : "");
-            lv_obj_set_style_border_width(rifle_rows[i], i == in_use ? 3 : 0, LV_PART_MAIN);
+            lv_obj_set_state(rifle_rows[i], LV_STATE_CHECKED, i == in_use);
+            lv_obj_set_style_text_color(rifle_values[i], i == in_use ? UI_COLOUR_TEXT : UI_COLOUR_ACCENT, LV_PART_MAIN);
             shown |= 1U << i;
         }
     }
@@ -534,7 +533,8 @@ static void open_choice(const char * title, const char * const labels[2], const 
     for (int i = 0; i < 2; i++) {
         lv_label_set_text(choice_labels[i], labels[i]);
         lv_label_set_text(choice_subs[i], subs[i]);
-        lv_obj_set_style_border_width(choice_buttons[i], i == current ? 3 : 0, LV_PART_MAIN);
+        lv_obj_set_state(choice_buttons[i], LV_STATE_CHECKED, i == current);
+        lv_obj_set_style_text_color(choice_subs[i], i == current ? UI_COLOUR_TEXT : UI_COLOUR_CAPTION, LV_PART_MAIN);
     }
     choice_cb = cb;
     lv_obj_set_hidden(choice_screen, false);
@@ -578,15 +578,19 @@ Taps
 ----------------------------------------------------
 */
 
+static void confirm_answered(bool confirmed, void * ctx);
+
+
 static void open_confirm(confirm_t action) {
     confirm_action = action;
+    char question[RESOLVER_NAME_SIZE + 64];
     if (action == CONFIRM_DELETE_RIFLE) {
         char name[RESOLVER_NAME_SIZE];
         if (!ballistics_rifle_name(ballistics_rifle_in_use(), name, sizeof(name))) {
             return;
         }
-        lv_label_set_text_fmt(confirm_label, "Delete %s?\nThe stage keeps its targets; their holds need a rifle", name);
-        lv_label_set_text(confirm_clear_label, "Delete");
+        snprintf(question, sizeof(question), "Delete %s?\nThe stage keeps its targets; their holds need a rifle", name);
+        ui_confirm_open(confirm, question, "Delete", UI_LOOK_DANGER, confirm_answered, NULL);
     }
     else {
         ballistics_stage_t stage;
@@ -595,17 +599,15 @@ static void open_confirm(confirm_t action) {
         for (int i = 0; i < BALLISTICS_STAGE_MAX; i++) {
             count += stage.target[i].range_m != 0;
         }
-        lv_label_set_text_fmt(confirm_label, "Clear the stage?\n%d target%s, their aims and the stage wind", count,
-                              count == 1 ? "" : "s");
-        lv_label_set_text(confirm_clear_label, "Clear");
+        snprintf(question, sizeof(question), "Clear the stage?\n%d target%s, their aims and the stage wind", count,
+                 count == 1 ? "" : "s");
+        ui_confirm_open(confirm, question, "Clear", UI_LOOK_DANGER, confirm_answered, NULL);
     }
-    lv_obj_set_hidden(confirm_screen, false);
 }
 
 
-static void confirm_clicked_cb(lv_event_t * e) {
-    lv_obj_set_hidden(confirm_screen, true);
-    if (lv_event_get_target(e) != confirm_clear) {
+static void confirm_answered(bool confirmed, void * ctx) {
+    if (!confirmed) {
         return;
     }
     if (confirm_action == CONFIRM_DELETE_RIFLE) {
@@ -726,7 +728,7 @@ static lv_obj_t * create_row(lv_obj_t * parent, const char * caption, bool tappa
                              lv_obj_t ** caption_out, lv_obj_t ** value_out, const lv_font_t * value_font) {
     lv_obj_t * r;
     if (tappable) {
-        r = value_editor_create_button(parent, LV_PALETTE_ORANGE);
+        r = ui_button_create(parent, UI_LOOK_NEUTRAL);
         lv_obj_add_event_cb(r, cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) id);
     }
     else {
@@ -744,14 +746,14 @@ static lv_obj_t * create_row(lv_obj_t * parent, const char * caption, bool tappa
     lv_obj_set_width(c, lv_pct(100));
     lv_label_set_long_mode(c, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_font(c, &lv_font_montserrat_24, LV_PART_MAIN);
-    lv_obj_set_style_text_color(c, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(c, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_label_set_text(c, caption);
 
     lv_obj_t * v = lv_label_create(r);
     lv_obj_set_width(v, lv_pct(100));
     lv_label_set_long_mode(v, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_font(v, value_font, LV_PART_MAIN);
-    lv_obj_set_style_text_color(v, tappable ? lv_palette_main(LV_PALETTE_ORANGE) : lv_palette_lighten(LV_PALETTE_GREY, 1),
+    lv_obj_set_style_text_color(v, tappable ? UI_COLOUR_ACCENT : UI_COLOUR_CAPTION,
                                 LV_PART_MAIN);
     lv_label_set_text(v, "");
     *caption_out = c;
@@ -764,7 +766,7 @@ static lv_obj_t * create_overlay(void) {
     lv_obj_t * o = lv_obj_create(tile);
     lv_obj_remove_style_all(o);
     lv_obj_set_size(o, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(o, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(o, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_pad_all(o, DISPLAY_MARGIN_PX, LV_PART_MAIN);
     lv_obj_set_style_pad_row(o, SETUP_GAP_PX, LV_PART_MAIN);
@@ -781,7 +783,7 @@ static lv_obj_t * create_overlay(void) {
 static void create_setup_list(void) {
     list = create_list(tile);
     lv_obj_set_size(list, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(list, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(list, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(list, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_pad_all(list, DISPLAY_MARGIN_PX, LV_PART_MAIN);
 
@@ -803,7 +805,7 @@ static void create_setup_list(void) {
                              spec[i].font);
     }
     for (int i = ROW_DELETE; i <= ROW_CLEAR; i++) {
-        lv_obj_set_style_bg_color(rows[i], lv_palette_darken(LV_PALETTE_RED, 2), LV_PART_MAIN);
+        ui_button_set_look(rows[i], UI_LOOK_DANGER);
         lv_obj_set_hidden(values[i], true);
     }
     setup_list = (row_list_t) {.list = list, .rows = rows, .count = ROW_COUNT};
@@ -813,13 +815,13 @@ static void create_setup_list(void) {
 static void create_weather_page(void) {
     weather_page = create_overlay();
 
-    weather_back = value_editor_create_button(weather_page, LV_PALETTE_ORANGE);
-    lv_obj_t * back_label = value_editor_create_label(weather_back, &lv_font_montserrat_48);
-    lv_obj_set_style_text_color(back_label, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    weather_back = ui_button_create(weather_page, UI_LOOK_NEUTRAL);
+    lv_obj_t * back_label = ui_label_create(weather_back, &lv_font_montserrat_48);
+    lv_obj_set_style_text_color(back_label, UI_COLOUR_ACCENT, LV_PART_MAIN);
     lv_label_set_text(back_label, LV_SYMBOL_LEFT);
     lv_obj_add_event_cb(weather_back, weather_back_cb, LV_EVENT_SHORT_CLICKED, NULL);
-    weather_title = value_editor_create_label(weather_page, &lv_font_montserrat_32);
-    lv_obj_set_style_text_color(weather_title, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    weather_title = ui_label_create(weather_page, &lv_font_montserrat_32);
+    lv_obj_set_style_text_color(weather_title, UI_COLOUR_ACCENT, LV_PART_MAIN);
     lv_label_set_text(weather_title, "Weather");
 
     weather_list = create_list(weather_page);
@@ -842,7 +844,7 @@ static void create_weather_page(void) {
         weather_rows[i] = create_row(weather_list, spec[i].caption, spec[i].tappable, weather_row_clicked_cb, i,
                                      &weather_captions[i], &weather_values[i], &lv_font_montserrat_24);
     }
-    lv_obj_set_style_text_color(weather_values[W_DENSITY], lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(weather_values[W_DENSITY], UI_COLOUR_TEXT, LV_PART_MAIN);
     weather_row_list = (row_list_t) {.list = weather_list, .rows = weather_rows, .count = W_COUNT};
 }
 
@@ -850,20 +852,19 @@ static void create_weather_page(void) {
 static void create_rifle_page(void) {
     rifle_page = create_overlay();
 
-    rifle_back = value_editor_create_button(rifle_page, LV_PALETTE_ORANGE);
-    lv_obj_t * back_label = value_editor_create_label(rifle_back, &lv_font_montserrat_48);
-    lv_obj_set_style_text_color(back_label, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    rifle_back = ui_button_create(rifle_page, UI_LOOK_NEUTRAL);
+    lv_obj_t * back_label = ui_label_create(rifle_back, &lv_font_montserrat_48);
+    lv_obj_set_style_text_color(back_label, UI_COLOUR_ACCENT, LV_PART_MAIN);
     lv_label_set_text(back_label, LV_SYMBOL_LEFT);
     lv_obj_add_event_cb(rifle_back, rifle_back_cb, LV_EVENT_SHORT_CLICKED, NULL);
-    rifle_title = value_editor_create_label(rifle_page, &lv_font_montserrat_32);
-    lv_obj_set_style_text_color(rifle_title, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    rifle_title = ui_label_create(rifle_page, &lv_font_montserrat_32);
+    lv_obj_set_style_text_color(rifle_title, UI_COLOUR_ACCENT, LV_PART_MAIN);
     lv_label_set_text(rifle_title, "Rifles");
 
     rifle_list = create_list(rifle_page);
     for (int i = 0; i < BALLISTICS_RIFLE_MAX; i++) {
         rifle_rows[i] = create_row(rifle_list, "", true, rifle_row_clicked_cb, i, &rifle_captions[i],
                                    &rifle_values[i], &lv_font_montserrat_20);
-        lv_obj_set_style_border_color(rifle_rows[i], lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
     }
     rifle_rows[RIFLE_ROW_NONE] = create_row(rifle_list, "No rifles yet", false, NULL, RIFLE_ROW_NONE,
                                             &rifle_captions[RIFLE_ROW_NONE], &rifle_values[RIFLE_ROW_NONE],
@@ -875,50 +876,31 @@ static void create_rifle_page(void) {
 
 static void create_choice_screen(void) {
     choice_screen = create_overlay();
-    choice_back = value_editor_create_button(choice_screen, LV_PALETTE_ORANGE);
-    lv_obj_t * back_label = value_editor_create_label(choice_back, &lv_font_montserrat_48);
-    lv_obj_set_style_text_color(back_label, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    choice_back = ui_button_create(choice_screen, UI_LOOK_NEUTRAL);
+    lv_obj_t * back_label = ui_label_create(choice_back, &lv_font_montserrat_48);
+    lv_obj_set_style_text_color(back_label, UI_COLOUR_ACCENT, LV_PART_MAIN);
     lv_label_set_text(back_label, LV_SYMBOL_LEFT);
     lv_obj_add_event_cb(choice_back, choice_back_cb, LV_EVENT_SHORT_CLICKED, NULL);
-    choice_title = value_editor_create_label(choice_screen, &lv_font_montserrat_28);
-    lv_obj_set_style_text_color(choice_title, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    choice_title = ui_label_create(choice_screen, &lv_font_montserrat_28);
+    lv_obj_set_style_text_color(choice_title, UI_COLOUR_ACCENT, LV_PART_MAIN);
     lv_label_set_long_mode(choice_title, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_align(choice_title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     for (int i = 0; i < 2; i++) {
-        lv_obj_t * b = value_editor_create_button(choice_screen, LV_PALETTE_ORANGE);
-        lv_obj_set_style_border_color(b, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+        lv_obj_t * b = ui_button_create(choice_screen, UI_LOOK_NEUTRAL);
         lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
         lv_obj_set_style_pad_hor(b, SETUP_ROW_INSET_PX, LV_PART_MAIN);
         lv_obj_add_event_cb(b, choice_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) i);
         choice_labels[i] = lv_label_create(b);
         lv_obj_set_style_text_font(choice_labels[i], &lv_font_montserrat_28, LV_PART_MAIN);
-        lv_obj_set_style_text_color(choice_labels[i], lv_color_white(), LV_PART_MAIN);
+        lv_obj_set_style_text_color(choice_labels[i], UI_COLOUR_TEXT, LV_PART_MAIN);
         choice_subs[i] = lv_label_create(b);
         lv_obj_set_width(choice_subs[i], lv_pct(100));
         lv_label_set_long_mode(choice_subs[i], LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_style_text_font(choice_subs[i], &lv_font_montserrat_20, LV_PART_MAIN);
-        lv_obj_set_style_text_color(choice_subs[i], lv_palette_lighten(LV_PALETTE_GREY, 1), LV_PART_MAIN);
+        lv_obj_set_style_text_color(choice_subs[i], UI_COLOUR_CAPTION, LV_PART_MAIN);
         choice_buttons[i] = b;
     }
-}
-
-
-static void create_confirm_screen(void) {
-    confirm_screen = create_overlay();
-    confirm_label = value_editor_create_label(confirm_screen, &lv_font_montserrat_28);
-    lv_label_set_long_mode(confirm_label, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_style_text_align(confirm_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-
-    confirm_cancel = value_editor_create_button(confirm_screen, LV_PALETTE_GREY);
-    lv_label_set_text(value_editor_create_label(confirm_cancel, &lv_font_montserrat_32), "Cancel");
-    lv_obj_add_event_cb(confirm_cancel, confirm_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
-    confirm_clear = value_editor_create_button(confirm_screen, LV_PALETTE_RED);
-    lv_obj_set_style_bg_color(confirm_clear, lv_palette_darken(LV_PALETTE_RED, 2), LV_PART_MAIN);
-    lv_obj_set_press_lock(confirm_clear, false);  // a finger slid off Clear or Delete does nothing
-    confirm_clear_label = value_editor_create_label(confirm_clear, &lv_font_montserrat_32);
-    lv_label_set_text(confirm_clear_label, "Clear");
-    lv_obj_add_event_cb(confirm_clear, confirm_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
 }
 
 
@@ -934,7 +916,7 @@ static void set_rotation_setup(lv_display_rotation_t rotation) {
     // The Weather page: landscape, Back and the title in a column left of the list; portrait, a square Back and the
     // title right of it across the top, as the settings pages
     static const int32_t landscape_cols[] = {SETUP_SIDE_LANDSCAPE_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t landscape_rows[] = {96, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t landscape_rows[] = {UI_ROW_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t portrait_cols[] = {SETUP_HEADER_PORTRAIT_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t portrait_rows[] = {SETUP_HEADER_PORTRAIT_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     // The rifle list is laid out the same
@@ -961,7 +943,7 @@ static void set_rotation_setup(lv_display_rotation_t rotation) {
 
     // The choice: Back and its title, then the two options; landscape, Back and the title left of them
     static const int32_t choice_landscape_cols[] = {SETUP_SIDE_LANDSCAPE_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t choice_landscape_rows[] = {96, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t choice_landscape_rows[] = {UI_ROW_PX, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t choice_portrait_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t choice_portrait_rows[] = {SETUP_HEADER_PORTRAIT_PX, LV_GRID_FR(1), LV_GRID_FR(1),
                                                    LV_GRID_TEMPLATE_LAST};
@@ -980,24 +962,7 @@ static void set_rotation_setup(lv_display_rotation_t rotation) {
         lv_obj_set_grid_cell(choice_buttons[1], LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
     }
 
-    // The question: its text over Cancel and Clear; portrait, Clear then Cancel stacked, as the dope card's
-    static const int32_t confirm_landscape_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t confirm_landscape_rows[] = {LV_GRID_FR(1), 122, LV_GRID_TEMPLATE_LAST};
-    static const int32_t confirm_portrait_cols[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t confirm_portrait_rows[] = {LV_GRID_FR(1), 122, 122, LV_GRID_TEMPLATE_LAST};
-    if (portrait) {
-        lv_obj_set_grid_dsc_array(confirm_screen, confirm_portrait_cols, confirm_portrait_rows);
-        lv_obj_set_grid_cell(confirm_label, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-        lv_obj_set_grid_cell(confirm_clear, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-        lv_obj_set_grid_cell(confirm_cancel, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-    }
-    else {
-        lv_obj_set_grid_dsc_array(confirm_screen, confirm_landscape_cols, confirm_landscape_rows);
-        lv_obj_set_grid_cell(confirm_label, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_CENTER, 0, 1);
-        lv_obj_set_grid_cell(confirm_cancel, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-        lv_obj_set_grid_cell(confirm_clear, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-    }
-
+    ui_confirm_set_rotation(confirm, portrait);
     value_editor_set_rotation(editor, rotation);
     lock_all_rows();
 }
@@ -1009,7 +974,8 @@ void create_resolver_setup_view(lv_obj_t * parent) {
     create_weather_page();
     create_rifle_page();
     create_choice_screen();
-    create_confirm_screen();
+    confirm = ui_confirm_create(parent);
+    ESP_ERROR_CHECK(confirm == NULL ? ESP_ERR_NO_MEM : ESP_OK);
     editor = value_editor_create(parent);     // last: over the pages
     ESP_ERROR_CHECK(editor == NULL ? ESP_ERR_NO_MEM : ESP_OK);
 
@@ -1036,7 +1002,7 @@ void enable_resolver_setup_view(bool enable) {
         lv_obj_set_hidden(weather_page, true);
         lv_obj_set_hidden(rifle_page, true);
         lv_obj_set_hidden(choice_screen, true);
-        lv_obj_set_hidden(confirm_screen, true);
+        ui_confirm_close(confirm);
         if (refresh_timer != NULL) {
             lv_timer_delete(refresh_timer);
             refresh_timer = NULL;

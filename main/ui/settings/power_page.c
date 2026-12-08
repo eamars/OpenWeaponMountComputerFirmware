@@ -16,6 +16,7 @@
 
 #include "lvgl.h"
 #include "app.h"
+#include "ui_theme.h"
 
 #define TAG "AXP2101"
 
@@ -39,7 +40,7 @@ held button can do, each a large button, and Cancel. Portrait: stacked; landscap
 ----------------------------------------------------
 */
 
-#define POWER_MENU_GAP_PX 20
+#define POWER_MENU_GAP_PX UI_GAP_PX
 
 static lv_obj_t * power_menu_title = NULL;
 static lv_obj_t * reboot_button = NULL;
@@ -49,10 +50,10 @@ static lv_obj_t * power_cancel_button = NULL;
 
 static void layout_power_menu(void) {
     static const int32_t portrait_cols[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t portrait_rows[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1),
+    static const int32_t portrait_rows[] = {LV_GRID_FR(1), UI_ACTION_PX, UI_ACTION_PX, UI_ACTION_PX,
                                             LV_GRID_TEMPLATE_LAST};
     static const int32_t landscape_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t landscape_rows[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t landscape_rows[] = {LV_GRID_FR(1), UI_ACTION_PX, LV_GRID_TEMPLATE_LAST};
 
     // Three buttons side by side in landscape are 133 px wide: "Power off" fits at 24 px, not at 32
     bool portrait = lv_obj_get_height(power_menu) > lv_obj_get_width(power_menu);
@@ -62,6 +63,8 @@ static void layout_power_menu(void) {
         lv_obj_set_style_text_font(lv_obj_get_child(buttons[i], 0), font, LV_PART_MAIN);
     }
 
+    // Portrait: three actions fill the screen, so no title
+    lv_obj_set_hidden(power_menu_title, portrait);
     if (portrait) {
         lv_obj_set_grid_dsc_array(power_menu, portrait_cols, portrait_rows);
         lv_obj_set_grid_cell(power_menu_title, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_CENTER, 0, 1);
@@ -90,10 +93,9 @@ static void power_cancel_cb(lv_event_t * e) {
 }
 
 
-static lv_obj_t * create_power_menu_button(const char * text, lv_color_t colour, lv_event_cb_t cb) {
-    lv_obj_t * button = value_editor_create_button(power_menu, LV_PALETTE_GREY);
-    lv_obj_set_style_bg_color(button, colour, LV_PART_MAIN);
-    lv_label_set_text(value_editor_create_label(button, &lv_font_montserrat_32), text);
+static lv_obj_t * create_power_menu_button(const char * text, ui_look_t look, lv_event_cb_t cb) {
+    lv_obj_t * button = ui_button_create(power_menu, look);
+    lv_label_set_text(ui_label_create(button, &lv_font_montserrat_32), text);
     lv_obj_add_event_cb(button, cb, LV_EVENT_SHORT_CLICKED, NULL);
     return button;
 }
@@ -125,7 +127,7 @@ void create_power_menu_overlay(void) {
     power_menu = lv_obj_create(lv_screen_active());
     lv_obj_remove_style_all(power_menu);
     lv_obj_set_size(power_menu, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(power_menu, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(power_menu, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(power_menu, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_pad_all(power_menu, DISPLAY_MARGIN_PX, LV_PART_MAIN);
     lv_obj_set_style_pad_row(power_menu, POWER_MENU_GAP_PX, LV_PART_MAIN);
@@ -134,15 +136,13 @@ void create_power_menu_overlay(void) {
     lv_obj_set_clickable(power_menu, true);       // nothing behind it takes a tap
     lv_obj_add_event_cb(power_menu, power_menu_size_changed_cb, LV_EVENT_SIZE_CHANGED, NULL);
 
-    power_menu_title = value_editor_create_label(power_menu, &lv_font_montserrat_24);
+    power_menu_title = ui_label_create(power_menu, &lv_font_montserrat_24);
     lv_obj_set_style_text_align(power_menu_title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_text(power_menu_title, "Power");
 
-    reboot_button = create_power_menu_button("Reboot", lv_palette_darken(LV_PALETTE_ORANGE, 2),
-                                             on_reboot_button_pressed);
-    power_off_button = create_power_menu_button("Power off", lv_palette_darken(LV_PALETTE_RED, 2),
-                                                on_power_off_button_pressed);
-    power_cancel_button = create_power_menu_button("Cancel", lv_palette_darken(LV_PALETTE_GREY, 3), power_cancel_cb);
+    reboot_button = create_power_menu_button("Reboot", UI_LOOK_ACTION, on_reboot_button_pressed);
+    power_off_button = create_power_menu_button("Power off", UI_LOOK_DANGER, on_power_off_button_pressed);
+    power_cancel_button = create_power_menu_button("Cancel", UI_LOOK_NEUTRAL, power_cancel_cb);
 
     layout_power_menu();
     lv_obj_set_hidden(power_menu, true);

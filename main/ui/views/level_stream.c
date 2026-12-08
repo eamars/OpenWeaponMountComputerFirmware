@@ -11,6 +11,7 @@
 #include "font_dope_digits.h"
 #include "kestrel_service.h"
 #include "system_config.h"
+#include "ui_theme.h"
 
 // Layout (ADR-020): from 20 px under the tilt box to 8 px from the bottom edge, as the card (ADR-018). No background:
 // white text on the level's colour. Portrait: the status, the range, the elevation and the wind, one under another.
@@ -102,7 +103,7 @@ static void refresh(lv_timer_t * timer) {
         lv_label_set_text(view.status, s.message);
     }
     lv_obj_set_style_text_color(view.status,
-                                live ? lv_palette_main(LV_PALETTE_ORANGE) : lv_palette_lighten(LV_PALETTE_GREY, 3),
+                                live ? UI_COLOUR_ACCENT : UI_COLOUR_TEXT_SOFT,
                                 LV_PART_MAIN);
 
     lv_obj_set_hidden(view.values, !held);
@@ -138,7 +139,7 @@ static void refresh(lv_timer_t * timer) {
     }
 
     // Not live: grey, so an old hold does not pass for a current one
-    const lv_color_t colour = live ? lv_color_white() : lv_palette_main(LV_PALETTE_GREY);
+    const lv_color_t colour = live ? UI_COLOUR_TEXT : UI_COLOUR_DIM;
     lv_obj_set_style_text_color(view.range, colour, LV_PART_MAIN);
     lv_obj_set_style_text_color(view.elevation, colour, LV_PART_MAIN);
     lv_obj_set_style_text_color(view.wind, colour, LV_PART_MAIN);
@@ -150,7 +151,7 @@ static void build(bool portrait) {
     lv_obj_clean(panel);
     memset(&view, 0, sizeof(view));
 
-    const lv_color_t light_grey = lv_palette_lighten(LV_PALETTE_GREY, 3);
+    const lv_color_t light_grey = UI_COLOUR_TEXT_SOFT;
     const lv_font_t * value_font = portrait ? &lv_font_montserrat_48 : &lv_font_montserrat_40;
 
     view.status = create_text(panel, &lv_font_montserrat_20, light_grey);
@@ -165,20 +166,20 @@ static void build(bool portrait) {
 
     view.range_group = create_group(view.values, LV_FLEX_FLOW_ROW, LV_FLEX_ALIGN_END);
     lv_obj_set_style_pad_column(view.range_group, 4, LV_PART_MAIN);
-    view.range = create_text(view.range_group, value_font, lv_color_white());
+    view.range = create_text(view.range_group, value_font, UI_COLOUR_TEXT);
     lv_obj_t * metres = create_text(view.range_group, &lv_font_montserrat_24, light_grey);
     lv_label_set_text(metres, "m");
 
     lv_obj_t * elevation_group = create_group(view.values, LV_FLEX_FLOW_ROW, LV_FLEX_ALIGN_END);
     lv_obj_set_style_pad_column(elevation_group, 6, LV_PART_MAIN);
-    view.elevation = create_text(elevation_group, &font_dope_digits_84, lv_color_white());
+    view.elevation = create_text(elevation_group, &font_dope_digits_84, UI_COLOUR_TEXT);
     view.elevation_unit = create_text(elevation_group, &lv_font_montserrat_24, light_grey);
 
     // The gust after the wind in portrait, under it in landscape
     lv_obj_t * wind_group = create_group(view.values, portrait ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN,
                                          portrait ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(wind_group, 8, LV_PART_MAIN);
-    view.wind = create_text(wind_group, value_font, lv_color_white());
+    view.wind = create_text(wind_group, value_font, UI_COLOUR_TEXT);
     view.gust = create_text(wind_group, portrait ? &lv_font_montserrat_28 : &lv_font_montserrat_24, light_grey);
 }
 

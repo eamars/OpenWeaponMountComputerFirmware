@@ -19,6 +19,7 @@
 #include "sensor_config.h"
 #include "system_config.h"
 #include "value_editor.h"
+#include "ui_theme.h"
 
 
 #define TAG "CompassCalibration"
@@ -56,13 +57,13 @@
 #define CC_TEXT_SIDE_PX 20
 #define CC_TITLE_Y 16
 #define CC_CAPTION_Y 52
-#define CC_PILLS_Y 88
-#define CC_RING_Y 104
+#define CC_PILLS_Y 80
+#define CC_RING_Y 96
 #define CC_RING_PX 150
-#define CC_BODY_Y 266
-#define CC_BODY_TOP_Y 72                // the body on a screen with no ring
-#define CC_BUTTON_H 96
-#define CC_GAP 20
+#define CC_BODY_Y 254
+#define CC_BODY_TOP_Y 84                // the body on a screen with no ring, over two buttons
+#define CC_BUTTON_H UI_ACTION_PX
+#define CC_GAP UI_GAP_PX
 #define CC_PILL_W 40
 #define CC_PILL_H 8
 #define CC_ARC_POINTS 40
@@ -189,8 +190,8 @@ static void show_picto(picto_t picto) {
 static void show_pills(int now) {
     for (int i = 0; i < 3; i++) {
         lv_obj_set_hidden(pills[i], now < 0);
-        const lv_color_t colour = i < now ? lv_palette_main(LV_PALETTE_ORANGE) :
-                                  i == now ? lv_color_white() : lv_palette_darken(LV_PALETTE_GREY, 3);
+        const lv_color_t colour = i < now ? UI_COLOUR_ACCENT :
+                                  i == now ? UI_COLOUR_TEXT : UI_COLOUR_TRACK;
         lv_obj_set_style_bg_color(pills[i], colour, LV_PART_MAIN);
     }
 }
@@ -221,15 +222,15 @@ static void set_caption(const char * text, bool orange) {
     lv_obj_set_hidden(caption_label, text == NULL);
     if (text != NULL) {
         lv_label_set_text(caption_label, text);
-        lv_obj_set_style_text_color(caption_label, orange ? lv_palette_main(LV_PALETTE_ORANGE) :
-                                    lv_palette_lighten(LV_PALETTE_GREY, 1), LV_PART_MAIN);
+        lv_obj_set_style_text_color(caption_label, orange ? UI_COLOUR_ACCENT :
+                                    UI_COLOUR_CAPTION, LV_PART_MAIN);
     }
 }
 
 
 static void show_step(cc_step_t step) {
     cc_step = step;
-    lv_obj_set_style_text_color(title_label, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(title_label, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_obj_set_hidden(result_box, true);
     lv_obj_set_y(body_label, CC_BODY_Y);
 
@@ -243,7 +244,7 @@ static void show_step(cc_step_t step) {
         lv_label_set_text(title_label, "Compass");
         set_caption(rec.calibrated ? caption : "Not calibrated", !rec.calibrated);
         lv_label_set_text(body_label, "Off the rifle, outdoors, away from steel. Phone and keys in another pocket.");
-        lv_obj_set_y(body_label, CC_BODY_TOP_Y + 28);
+        lv_obj_set_y(body_label, CC_BODY_TOP_Y);
         show_pills(-1);
         show_picto(PICTO_NONE);
         set_buttons("Start", "Cancel");
@@ -256,7 +257,7 @@ static void show_step(cc_step_t step) {
                                       "On a table or the ground. Hands off until it beeps.");
         show_pills(-1);
         show_picto(PICTO_STILL);
-        set_ring(0, lv_palette_main(LV_PALETTE_ORANGE));
+        set_ring(0, UI_COLOUR_ACCENT);
         set_buttons(NULL, "Cancel");
         break;
     case CC_MOVE_ROLL:
@@ -275,14 +276,14 @@ static void show_step(cc_step_t step) {
         lv_label_set_text(body_label, bodies[move]);
         show_pills(move);
         show_picto((picto_t) (PICTO_ROLL + move));
-        set_ring(0, lv_palette_lighten(LV_PALETTE_GREY, 1));
+        set_ring(0, UI_COLOUR_CAPTION);
         set_buttons(NULL, "Cancel");
         break;
     }
     case CC_PASS: {
         char text[48];
         lv_label_set_text(title_label, "Pass");
-        lv_obj_set_style_text_color(title_label, lv_palette_main(LV_PALETTE_LIGHT_GREEN), LV_PART_MAIN);
+        lv_obj_set_style_text_color(title_label, UI_COLOUR_PASS, LV_PART_MAIN);
         set_caption("Saved", false);
         lv_label_set_text(accuracy_value, compass_accuracy_name(last_status));
         snprintf(text, sizeof(text), "%d uT", (int) lroundf(result_mean));
@@ -299,12 +300,11 @@ static void show_step(cc_step_t step) {
     case CC_FAIL_STRONG:
     case CC_FAIL_SETTLE:
         lv_label_set_text(title_label, step == CC_FAIL_STRONG ? "Field too strong" : "Did not settle");
-        lv_obj_set_style_text_color(title_label, lv_palette_main(LV_PALETTE_DEEP_ORANGE), LV_PART_MAIN);
-        set_caption(NULL, false);
+        lv_obj_set_style_text_color(title_label, UI_COLOUR_FAIL, LV_PART_MAIN);
+        set_caption("Old calibration kept", false);
         lv_label_set_text(body_label, step == CC_FAIL_STRONG ?
-                          "Something magnetic is close. Move away from steel and your phone.\n\n"
-                          "The old calibration is kept." :
-                          "Turn it more slowly, all the way over each time.\n\nThe old calibration is kept.");
+                          "Something magnetic is close. Move away from steel and your phone." :
+                          "Turn it more slowly, all the way over each time.");
         lv_obj_set_y(body_label, CC_BODY_TOP_Y);
         show_pills(-1);
         show_picto(PICTO_NONE);
@@ -443,7 +443,7 @@ static void cc_timer_cb(lv_timer_t * timer) {
             still_since_us = now_us;
         }
         const int64_t still_us = now_us - still_since_us;
-        set_ring((int32_t) (still_us * 100 / (CC_STILL_S * 1000000LL)), lv_palette_main(LV_PALETTE_ORANGE));
+        set_ring((int32_t) (still_us * 100 / (CC_STILL_S * 1000000LL)), UI_COLOUR_ACCENT);
         if (still_us >= CC_STILL_S * 1000000LL) {
             ESP_LOGI(TAG, "still t=%" PRId64, (now_us - routine_start_us) / 1000);
             beep();
@@ -470,10 +470,10 @@ static void cc_timer_cb(lv_timer_t * timer) {
                  (double) angle, far_reached, (double) strength, status);
     }
     if (!far_reached) {
-        set_ring((int32_t) fminf(100.0f, twist * 100.0f / 180.0f), lv_palette_lighten(LV_PALETTE_GREY, 1));
+        set_ring((int32_t) fminf(100.0f, twist * 100.0f / 180.0f), UI_COLOUR_CAPTION);
         if (twist >= CC_FAR_DEG) {
             far_reached = true;
-            set_ring(100, lv_palette_main(LV_PALETTE_ORANGE));
+            set_ring(100, UI_COLOUR_ACCENT);
         }
         return;
     }
@@ -559,11 +559,10 @@ Building the screen
 ----------------------------------------------------
 */
 
-static lv_obj_t * create_button(lv_obj_t * parent, lv_color_t colour, lv_obj_t ** label, lv_event_cb_t cb) {
-    lv_obj_t * button = value_editor_create_button(parent, LV_PALETTE_GREY);
+static lv_obj_t * create_button(lv_obj_t * parent, ui_look_t look, lv_obj_t ** label, lv_event_cb_t cb) {
+    lv_obj_t * button = ui_button_create(parent, look);
     lv_obj_set_size(button, CC_SCREEN_W - 2 * DISPLAY_MARGIN_PX, CC_BUTTON_H);
-    lv_obj_set_style_bg_color(button, colour, LV_PART_MAIN);
-    *label = value_editor_create_label(button, &lv_font_montserrat_32);
+    *label = ui_label_create(button, &lv_font_montserrat_32);
     lv_obj_add_event_cb(button, cb, LV_EVENT_SHORT_CLICKED, NULL);
     return button;
 }
@@ -606,16 +605,16 @@ static void create_unit(lv_obj_t * parent) {
     lv_obj_remove_style_all(unit);
     lv_obj_set_size(unit, 28, 46);
     lv_obj_set_style_radius(unit, 7, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(unit, lv_color_hex(0x1c1c1e), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(unit, UI_COLOUR_SURFACE, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(unit, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_border_color(unit, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_border_color(unit, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_obj_set_style_border_width(unit, 2, LV_PART_MAIN);
     lv_obj_center(unit);
     lv_obj_t * mark = lv_obj_create(unit);
     lv_obj_remove_style_all(mark);
     lv_obj_set_size(mark, 14, 4);
     lv_obj_set_style_radius(mark, 2, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(mark, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(mark, UI_COLOUR_ACCENT, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(mark, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_center(mark);
 }
@@ -624,7 +623,7 @@ static void create_unit(lv_obj_t * parent) {
 // An arrow along an ellipse about the pictogram's centre, from `from_deg` to `to_deg` (screen angles, y down), with a
 // head at each end: there and back
 static void create_arrow(lv_obj_t * parent, int index, float rx, float ry, float from_deg, float to_deg) {
-    const lv_color_t orange = lv_palette_main(LV_PALETTE_ORANGE);
+    const lv_color_t orange = UI_COLOUR_ACCENT;
     for (int i = 0; i < CC_ARC_POINTS; i++) {
         const float t = (from_deg + (to_deg - from_deg) * (float) i / (CC_ARC_POINTS - 1)) * (float) M_PI / 180.0f;
         arc_points[index][i].x = PICTO_C + rx * cosf(t);
@@ -658,7 +657,7 @@ static lv_obj_t * create_axis(lv_obj_t * parent, int index, bool vertical) {
     axis_points[index][0].y = vertical ? PICTO_C - 54 : PICTO_C;
     axis_points[index][1].x = vertical ? PICTO_C : PICTO_C + 54;
     axis_points[index][1].y = vertical ? PICTO_C + 54 : PICTO_C;
-    lv_obj_t * line = create_line(parent, axis_points[index], 2, 2, lv_palette_main(LV_PALETTE_GREY));
+    lv_obj_t * line = create_line(parent, axis_points[index], 2, 2, UI_COLOUR_DIM);
     lv_obj_set_style_line_dash_width(line, 4, LV_PART_MAIN);
     lv_obj_set_style_line_dash_gap(line, 5, LV_PART_MAIN);
     lv_obj_set_style_line_rounded(line, false, LV_PART_MAIN);
@@ -694,9 +693,9 @@ static void create_pictos(lv_obj_t * screen) {
             still_points[l][i].y = PICTO_C + still[l][i][1];
         }
     }
-    create_line(pictos[PICTO_STILL], still_points[0], 2, 3, lv_palette_main(LV_PALETTE_GREY));
-    create_line(pictos[PICTO_STILL], still_points[1], 5, 3, lv_color_white());
-    create_line(pictos[PICTO_STILL], still_points[2], 2, 4, lv_palette_main(LV_PALETTE_ORANGE));
+    create_line(pictos[PICTO_STILL], still_points[0], 2, 3, UI_COLOUR_DIM);
+    create_line(pictos[PICTO_STILL], still_points[1], 5, 3, UI_COLOUR_TEXT);
+    create_line(pictos[PICTO_STILL], still_points[2], 2, 4, UI_COLOUR_ACCENT);
 
     // Upside down: a steering wheel, about the screen's normal
     pictos[PICTO_ROLL] = create_picto_layer(screen);
@@ -721,12 +720,12 @@ void create_compass_calibration_view(lv_obj_t * parent) {
     lv_obj_t * screen = lv_obj_create(parent);
     lv_obj_remove_style_all(screen);
     lv_obj_set_size(screen, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(screen, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(screen, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_scrollable(screen, false);
 
-    const lv_color_t grey = lv_palette_lighten(LV_PALETTE_GREY, 1);
-    title_label = create_text(screen, CC_TITLE_Y, &lv_font_montserrat_28, lv_color_white());
+    const lv_color_t grey = UI_COLOUR_CAPTION;
+    title_label = create_text(screen, CC_TITLE_Y, &lv_font_montserrat_28, UI_COLOUR_TEXT);
     caption_label = create_text(screen, CC_CAPTION_Y, &lv_font_montserrat_20, grey);
     body_label = create_text(screen, CC_BODY_Y, &lv_font_montserrat_20, grey);
 
@@ -751,7 +750,7 @@ void create_compass_calibration_view(lv_obj_t * parent) {
     lv_obj_set_clickable(ring, false);
     lv_obj_set_style_arc_width(ring, 11, LV_PART_MAIN);
     lv_obj_set_style_arc_width(ring, 11, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(ring, lv_palette_darken(LV_PALETTE_GREY, 3), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(ring, UI_COLOUR_TRACK, LV_PART_MAIN);
     lv_obj_set_style_opa(ring, LV_OPA_TRANSP, LV_PART_KNOB);
     create_pictos(screen);
 
@@ -762,17 +761,17 @@ void create_compass_calibration_view(lv_obj_t * parent) {
     lv_obj_set_pos(result_box, 0, 96);
     lv_obj_t * accuracy_caption = create_text(result_box, 0, &lv_font_montserrat_20, grey);
     lv_label_set_text(accuracy_caption, "Accuracy");
-    accuracy_value = create_text(result_box, 26, &lv_font_montserrat_40, lv_color_white());
+    accuracy_value = create_text(result_box, 26, &lv_font_montserrat_40, UI_COLOUR_TEXT);
     lv_obj_t * field_caption = create_text(result_box, 90, &lv_font_montserrat_20, grey);
     lv_label_set_text(field_caption, "Field");
-    field_value = create_text(result_box, 116, &lv_font_montserrat_40, lv_color_white());
+    field_value = create_text(result_box, 116, &lv_font_montserrat_40, UI_COLOUR_TEXT);
     spread_label = create_text(result_box, 166, &lv_font_montserrat_20, grey);
 
     const int32_t lower_y = CC_SCREEN_H - DISPLAY_MARGIN_PX - CC_BUTTON_H;
-    primary_button = create_button(screen, lv_palette_darken(LV_PALETTE_ORANGE, 2), &primary_label,
+    primary_button = create_button(screen, UI_LOOK_ACTION, &primary_label,
                                    primary_clicked_cb);
     lv_obj_set_pos(primary_button, DISPLAY_MARGIN_PX, lower_y - CC_GAP - CC_BUTTON_H);
-    secondary_button = create_button(screen, lv_palette_darken(LV_PALETTE_GREY, 3), &secondary_label,
+    secondary_button = create_button(screen, UI_LOOK_NEUTRAL, &secondary_label,
                                      secondary_clicked_cb);
     lv_obj_set_pos(secondary_button, DISPLAY_MARGIN_PX, lower_y);
 

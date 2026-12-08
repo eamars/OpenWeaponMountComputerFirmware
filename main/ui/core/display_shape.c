@@ -3,6 +3,7 @@
 #include <math.h>
 
 #include "lvgl.h"
+#include "ui_theme.h"
 
 
 static lv_obj_t * display_outline = NULL;
@@ -89,7 +90,7 @@ void display_shape_show_outline(bool show) {
     lv_obj_set_size(display_outline, lv_pct(100), lv_pct(100));
     lv_obj_set_style_radius(display_outline, DISP_CORNER_RADIUS_PX, LV_PART_MAIN);
     lv_obj_set_style_border_width(display_outline, 1, LV_PART_MAIN);
-    lv_obj_set_style_border_color(display_outline, lv_palette_main(LV_PALETTE_RED), LV_PART_MAIN);
+    lv_obj_set_style_border_color(display_outline, UI_COLOUR_ALERT, LV_PART_MAIN);
     lv_obj_set_style_border_opa(display_outline, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_clickable(display_outline, false);
 }

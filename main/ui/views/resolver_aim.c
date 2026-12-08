@@ -14,6 +14,8 @@
 #include "dope_view.h"
 #include "sensor_frame.h"
 #include "value_editor.h"
+#include "ui_confirm.h"
+#include "ui_theme.h"
 
 // One tap a target: aim and tap Set. Each target keeps its bearing in the stage's frame (ballistics.h), read from the
 // gyroscope's heading, which holds over a stage with the sensor's self-calibration off (ADR-025). The heading counts
@@ -22,9 +24,9 @@
 // for one that is. The inclination is the pitch at Set. The wind: its bearing follows the rifle until ±0:30 is
 // touched, after which it is set by hand; it is shown on the reference's line.
 
-#define AIM_GAP_PX 20
-#define AIM_CELL_PX 122
-#define AIM_SMALL_CELL_PX 96
+#define AIM_GAP_PX UI_GAP_PX
+#define AIM_CELL_PX UI_ACTION_PX
+#define AIM_SMALL_CELL_PX UI_ROW_PX
 #define AIM_STEP_CELL_PX 80             // portrait, the wind's -0:30 and +0:30, and Cancel above them
 #define AIM_REFRESH_MS 100
 
@@ -41,6 +43,7 @@ static lv_obj_t * minus_button = NULL;
 static lv_obj_t * plus_button = NULL;
 static lv_obj_t * set_button = NULL;
 static lv_obj_t * set_label = NULL;
+static ui_confirm_t * confirm = NULL;    // clearing a target's aim asks first
 static lv_timer_t * timer = NULL;
 static bool portrait = false;
 
@@ -345,11 +348,26 @@ static void set_clicked_cb(lv_event_t * e) {
 }
 
 
-static void clear_clicked_cb(lv_event_t * e) {
+static void clear_answered(bool confirmed, void * ctx) {
+    if (!confirmed) {
+        return;     // back on the aim screen
+    }
     if (target_index >= 0) {
         ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_target_aim(target_index, BALLISTICS_NOT_AIMED, 0));
     }
     resolver_aim_close();
+}
+
+
+static void clear_clicked_cb(lv_event_t * e) {
+    if (target_index < 0) {
+        return;
+    }
+    char name[DOPE_TARGET_NAME_SIZE];
+    char question[48];
+    dope_target_name(name, sizeof(name), target_index);
+    snprintf(question, sizeof(question), "Clear the aim of target %s?", name);
+    ui_confirm_open(confirm, question, "Clear", UI_LOOK_DANGER, clear_answered, NULL);
 }
 
 
@@ -414,6 +432,7 @@ void resolver_aim_close(void) {
     }
     if (screen != NULL) {
         lv_obj_set_hidden(screen, true);
+        ui_confirm_close(confirm);
     }
 }
 
@@ -425,8 +444,8 @@ Building
 */
 
 static lv_obj_t * create_button(const char * text, const lv_font_t * font, lv_event_cb_t cb, void * user_data) {
-    lv_obj_t * button = value_editor_create_button(screen, LV_PALETTE_ORANGE);
-    lv_obj_t * label = value_editor_create_label(button, font);
+    lv_obj_t * button = ui_button_create(screen, UI_LOOK_NEUTRAL);
+    lv_obj_t * label = ui_label_create(button, font);
     lv_label_set_text(label, text);
     lv_obj_add_event_cb(button, cb, LV_EVENT_SHORT_CLICKED, user_data);
     return button;
@@ -437,7 +456,7 @@ void resolver_aim_create(lv_obj_t * parent) {
     screen = lv_obj_create(parent);
     lv_obj_remove_style_all(screen);
     lv_obj_set_size(screen, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(screen, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(screen, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_pad_all(screen, DISPLAY_MARGIN_PX, LV_PART_MAIN);
     lv_obj_set_style_pad_row(screen, AIM_GAP_PX, LV_PART_MAIN);
@@ -447,28 +466,30 @@ void resolver_aim_create(lv_obj_t * parent) {
     lv_obj_set_hidden(screen, true);
 
     cancel_button = create_button("Cancel", &lv_font_montserrat_28, cancel_clicked_cb, NULL);
-    lv_obj_set_style_text_color(lv_obj_get_child(cancel_button, 0), lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
     clear_button = create_button("Clear", &lv_font_montserrat_28, clear_clicked_cb, NULL);
-    lv_obj_set_style_bg_color(clear_button, lv_palette_darken(LV_PALETTE_RED, 2), LV_PART_MAIN);
+    ui_button_set_look(clear_button, UI_LOOK_DANGER);
     minus_button = create_button("-0:30", &lv_font_montserrat_28, step_clicked_cb, (void *) (intptr_t) -1);
     plus_button = create_button("+0:30", &lv_font_montserrat_28, step_clicked_cb, (void *) (intptr_t) 1);
     set_button = create_button("Set", &lv_font_montserrat_32, set_clicked_cb, NULL);
     set_label = lv_obj_get_child(set_button, 0);
-    lv_obj_set_style_bg_color(set_button, lv_palette_darken(LV_PALETTE_LIGHT_BLUE, 2), LV_PART_MAIN);
+    ui_button_set_look(set_button, UI_LOOK_CONFIRM);
 
     readout = lv_obj_create(screen);
     lv_obj_remove_style_all(readout);
     lv_obj_set_scrollable(readout, false);
     lv_obj_set_flex_flow(readout, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(readout, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    title = value_editor_create_label(readout, &lv_font_montserrat_24);
-    lv_obj_set_style_text_color(title, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
-    value = value_editor_create_label(readout, &lv_font_montserrat_40);
-    hint = value_editor_create_label(readout, &lv_font_montserrat_20);
-    lv_obj_set_style_text_color(hint, lv_palette_lighten(LV_PALETTE_GREY, 1), LV_PART_MAIN);
+    title = ui_label_create(readout, &lv_font_montserrat_24);
+    lv_obj_set_style_text_color(title, UI_COLOUR_ACCENT, LV_PART_MAIN);
+    value = ui_label_create(readout, &lv_font_montserrat_40);
+    hint = ui_label_create(readout, &lv_font_montserrat_20);
+    lv_obj_set_style_text_color(hint, UI_COLOUR_CAPTION, LV_PART_MAIN);
     lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_long_mode(hint, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(hint, lv_pct(100));
+
+    confirm = ui_confirm_create(parent);    // made after the screen, so it covers it
+    ESP_ERROR_CHECK(confirm == NULL ? ESP_ERR_NO_MEM : ESP_OK);
 }
 
 
@@ -509,4 +530,5 @@ static void layout(void) {
 void resolver_aim_set_rotation(bool is_portrait) {
     portrait = is_portrait;
     layout();
+    ui_confirm_set_rotation(confirm, is_portrait);
 }

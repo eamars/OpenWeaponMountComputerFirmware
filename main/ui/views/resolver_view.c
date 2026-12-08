@@ -18,6 +18,7 @@
 #include "resolver_aim.h"
 #include "system_config.h"
 #include "value_editor.h"
+#include "ui_theme.h"
 
 // The stage card (ADR-023 board 4), the tile left of the level: the stage's one wind on top, then one row per target
 // with its holds, then Add target and Send to the dope card. A row opens the target's page (board 1's layout for one
@@ -28,8 +29,8 @@
 // names did.
 
 #define CARD_GAP_PX 20
-#define CARD_ROW_MIN_PX 122
-#define CARD_CELL_PX 122
+#define CARD_ROW_MIN_PX UI_ACTION_PX
+#define CARD_CELL_PX UI_ACTION_PX
 #define CARD_ROW_INSET_PX 16
 #define CARD_REFRESH_MS 300
 #define CARD_FIRST_RANGE_M 300          // a new target's range when no target lies before it
@@ -747,7 +748,7 @@ static lv_obj_t * create_box(lv_obj_t * parent) {
 static void create_cell(cell_t * cell, lv_obj_t * parent, const char * caption, lv_event_cb_t event_cb,
                         void * user_data) {
     if (event_cb != NULL) {
-        cell->button = value_editor_create_button(parent, LV_PALETTE_ORANGE);
+        cell->button = ui_button_create(parent, UI_LOOK_NEUTRAL);
         lv_obj_add_event_cb(cell->button, event_cb, LV_EVENT_SHORT_CLICKED, user_data);
     }
     else {
@@ -757,7 +758,7 @@ static void create_cell(cell_t * cell, lv_obj_t * parent, const char * caption, 
     lv_obj_set_flex_align(cell->button, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(cell->button, 2, LV_PART_MAIN);
 
-    cell->caption = create_label(cell->button, &lv_font_montserrat_20, lv_palette_lighten(LV_PALETTE_GREY, 1));
+    cell->caption = create_label(cell->button, &lv_font_montserrat_20, UI_COLOUR_CAPTION);
     lv_obj_set_width(cell->caption, lv_pct(100));
     lv_label_set_long_mode(cell->caption, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_align(cell->caption, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
@@ -768,16 +769,16 @@ static void create_cell(cell_t * cell, lv_obj_t * parent, const char * caption, 
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
     lv_obj_set_style_pad_column(row, 4, LV_PART_MAIN);
-    cell->value = create_label(row, &lv_font_montserrat_40, lv_color_white());
-    cell->unit = create_label(row, &lv_font_montserrat_20, lv_palette_lighten(LV_PALETTE_GREY, 2));
+    cell->value = create_label(row, &lv_font_montserrat_40, UI_COLOUR_TEXT);
+    cell->unit = create_label(row, &lv_font_montserrat_20, UI_COLOUR_TEXT_SOFT);
 }
 
 
 static lv_obj_t * create_list_row(lv_event_cb_t event_cb, void * user_data) {
-    lv_obj_t * row = value_editor_create_button(list, LV_PALETTE_ORANGE);
+    lv_obj_t * row = ui_button_create(list, UI_LOOK_NEUTRAL);
     lv_obj_set_size(row, lv_pct(100), CARD_ROW_MIN_PX);     // the lock sets the height
     lv_obj_set_style_pad_hor(row, CARD_ROW_INSET_PX, LV_PART_MAIN);
-    lv_obj_set_style_border_color(row, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_border_color(row, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_obj_add_event_cb(row, event_cb, LV_EVENT_SHORT_CLICKED, user_data);
     return row;
 }
@@ -788,19 +789,19 @@ static void create_target_row(int i) {
     r->row = create_list_row(target_row_clicked_cb, (void *) (intptr_t) i);
 
     r->head = create_box(r->row);
-    r->letter = create_label(r->head, &lv_font_montserrat_40, lv_palette_main(LV_PALETTE_ORANGE));
-    r->where = create_label(r->head, &lv_font_montserrat_20, lv_palette_lighten(LV_PALETTE_GREY, 2));
+    r->letter = create_label(r->head, &lv_font_montserrat_40, UI_COLOUR_ACCENT);
+    r->where = create_label(r->head, &lv_font_montserrat_20, UI_COLOUR_TEXT_SOFT);
 
-    r->elevation_caption = create_label(r->row, &lv_font_montserrat_20, lv_palette_lighten(LV_PALETTE_GREY, 1));
+    r->elevation_caption = create_label(r->row, &lv_font_montserrat_20, UI_COLOUR_CAPTION);
     lv_label_set_text(r->elevation_caption, "Elevation");
-    r->elevation = create_label(r->row, &font_dope_digits_64, lv_color_white());
+    r->elevation = create_label(r->row, &font_dope_digits_64, UI_COLOUR_TEXT);
 
-    r->wind_caption = create_label(r->row, &lv_font_montserrat_20, lv_palette_lighten(LV_PALETTE_GREY, 1));
+    r->wind_caption = create_label(r->row, &lv_font_montserrat_20, UI_COLOUR_CAPTION);
     r->wind_box = create_box(r->row);
     lv_obj_set_flex_flow(r->wind_box, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(r->wind_box, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
-    r->wind = create_label(r->wind_box, &lv_font_montserrat_48, lv_color_white());
-    r->gust = create_label(r->wind_box, &lv_font_montserrat_24, lv_palette_lighten(LV_PALETTE_GREY, 2));
+    r->wind = create_label(r->wind_box, &lv_font_montserrat_48, UI_COLOUR_TEXT);
+    r->gust = create_label(r->wind_box, &lv_font_montserrat_24, UI_COLOUR_TEXT_SOFT);
 }
 
 
@@ -808,7 +809,7 @@ static void create_card(void) {
     list = lv_obj_create(tile);
     lv_obj_remove_style_all(list);
     lv_obj_set_size(list, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(list, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(list, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(list, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_pad_all(list, DISPLAY_MARGIN_PX, LV_PART_MAIN);
     lv_obj_set_style_pad_row(list, CARD_GAP_PX, LV_PART_MAIN);
@@ -820,10 +821,10 @@ static void create_card(void) {
     wind_row = create_list_row(wind_row_clicked_cb, NULL);
     lv_obj_set_flex_flow(wind_row, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(wind_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_t * caption = create_label(wind_row, &lv_font_montserrat_20, lv_palette_lighten(LV_PALETTE_GREY, 1));
+    lv_obj_t * caption = create_label(wind_row, &lv_font_montserrat_20, UI_COLOUR_CAPTION);
     lv_label_set_text(caption, "Stage wind");
-    wind_row_value = create_label(wind_row, &lv_font_montserrat_40, lv_color_white());
-    wind_row_from = create_label(wind_row, &lv_font_montserrat_24, lv_palette_main(LV_PALETTE_ORANGE));
+    wind_row_value = create_label(wind_row, &lv_font_montserrat_40, UI_COLOUR_TEXT);
+    wind_row_from = create_label(wind_row, &lv_font_montserrat_24, UI_COLOUR_ACCENT);
 
     for (int i = 0; i < BALLISTICS_STAGE_MAX; i++) {
         create_target_row(i);
@@ -833,26 +834,26 @@ static void create_card(void) {
     lv_obj_set_flex_flow(add_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(add_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(add_row, 16, LV_PART_MAIN);
-    lv_obj_t * plus = create_label(add_row, &lv_font_montserrat_40, lv_palette_main(LV_PALETTE_ORANGE));
+    lv_obj_t * plus = create_label(add_row, &lv_font_montserrat_40, UI_COLOUR_ACCENT);
     lv_label_set_text(plus, LV_SYMBOL_PLUS);
     lv_obj_t * add_text = create_box(add_row);
     lv_obj_set_flex_flow(add_text, LV_FLEX_FLOW_COLUMN);
-    lv_obj_t * add_caption = create_label(add_text, &lv_font_montserrat_32, lv_color_white());
+    lv_obj_t * add_caption = create_label(add_text, &lv_font_montserrat_32, UI_COLOUR_TEXT);
     lv_label_set_text(add_caption, "Add target");
-    add_letter = create_label(add_text, &lv_font_montserrat_24, lv_palette_main(LV_PALETTE_ORANGE));
+    add_letter = create_label(add_text, &lv_font_montserrat_24, UI_COLOUR_ACCENT);
 
     // Send: the card's one primary action, orange as the dope tile's Pull, with where the dope card stands under it
     send_row = create_list_row(send_clicked_cb, NULL);
-    lv_obj_set_style_bg_color(send_row, lv_palette_darken(LV_PALETTE_ORANGE, 2), LV_PART_MAIN);
+    ui_button_set_look(send_row, UI_LOOK_ACTION);
     lv_obj_set_flex_flow(send_row, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(send_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(send_row, 6, LV_PART_MAIN);
-    lv_obj_t * send_caption = create_label(send_row, &lv_font_montserrat_32, lv_color_white());
+    lv_obj_t * send_caption = create_label(send_row, &lv_font_montserrat_32, UI_COLOUR_TEXT);
     lv_label_set_text(send_caption, "Send to the dope card");
     lv_label_set_long_mode(send_caption, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(send_caption, lv_pct(100));
     lv_obj_set_style_text_align(send_caption, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    send_status = create_label(send_row, &lv_font_montserrat_20, lv_color_white());
+    send_status = create_label(send_row, &lv_font_montserrat_20, UI_COLOUR_TEXT);
 }
 
 
@@ -860,7 +861,7 @@ static lv_obj_t * create_page(void) {
     lv_obj_t * p = lv_obj_create(tile);
     lv_obj_remove_style_all(p);
     lv_obj_set_size(p, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(p, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(p, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(p, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_pad_all(p, DISPLAY_MARGIN_PX, LV_PART_MAIN);
     lv_obj_set_style_pad_row(p, CARD_GAP_PX, LV_PART_MAIN);
@@ -875,23 +876,23 @@ static void create_target_page(void) {
     page = create_page();
 
     create_cell(&page_back, page, NULL, back_clicked_cb, NULL);
-    lv_obj_set_style_text_color(page_back.value, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    lv_obj_set_style_text_color(page_back.value, UI_COLOUR_ACCENT, LV_PART_MAIN);
     lv_obj_set_style_text_font(page_back.value, &lv_font_montserrat_48, LV_PART_MAIN);
 
     // The holds: read only
     page_holds = create_box(page);
     page_elevation_group = create_box(page_holds);
     page_elevation_caption = create_label(page_elevation_group, &lv_font_montserrat_24,
-                                          lv_palette_lighten(LV_PALETTE_GREY, 2));
+                                          UI_COLOUR_TEXT_SOFT);
     lv_label_set_text(page_elevation_caption, "Elevation");
-    page_elevation = create_label(page_elevation_group, &font_dope_digits_64, lv_color_white());
+    page_elevation = create_label(page_elevation_group, &font_dope_digits_64, UI_COLOUR_TEXT);
     page_wind_group = create_box(page_holds);
-    page_wind_caption = create_label(page_wind_group, &lv_font_montserrat_24, lv_palette_lighten(LV_PALETTE_GREY, 2));
+    page_wind_caption = create_label(page_wind_group, &lv_font_montserrat_24, UI_COLOUR_TEXT_SOFT);
     lv_obj_t * wind_box = create_box(page_wind_group);
     lv_obj_set_flex_flow(wind_box, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(wind_box, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
-    page_wind = create_label(wind_box, &lv_font_montserrat_48, lv_color_white());
-    page_gust = create_label(wind_box, &lv_font_montserrat_24, lv_palette_lighten(LV_PALETTE_GREY, 2));
+    page_wind = create_label(wind_box, &lv_font_montserrat_48, UI_COLOUR_TEXT);
+    page_gust = create_label(wind_box, &lv_font_montserrat_24, UI_COLOUR_TEXT_SOFT);
 
     create_cell(&page_range, page, "Range", cell_clicked_cb, (void *) (intptr_t) EDIT_RANGE);
     create_cell(&page_aimed, page, "Aimed", aimed_clicked_cb, NULL);
@@ -901,7 +902,7 @@ static void create_target_page(void) {
     lv_obj_set_flex_align(lv_obj_get_parent(page_aimed.value), LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     create_cell(&page_next, page, "Next", next_clicked_cb, NULL);
-    lv_obj_set_style_text_color(page_next.value, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_MAIN);
+    lv_obj_set_style_text_color(page_next.value, UI_COLOUR_ACCENT, LV_PART_MAIN);
 }
 
 
@@ -913,16 +914,15 @@ static void create_wind_page(void) {
     create_cell(&from_cell, wind_page, "From, at A", from_clicked_cb, NULL);
     create_cell(&kestrel_cell, wind_page, LV_SYMBOL_DOWNLOAD " From the Kestrel", kestrel_clicked_cb, NULL);
     lv_obj_set_style_text_font(kestrel_cell.value, &lv_font_montserrat_20, LV_PART_MAIN);
-    lv_obj_set_style_text_color(kestrel_cell.value, lv_palette_lighten(LV_PALETTE_GREY, 2), LV_PART_MAIN);
+    lv_obj_set_style_text_color(kestrel_cell.value, UI_COLOUR_TEXT_SOFT, LV_PART_MAIN);
     lv_obj_set_style_text_align(kestrel_cell.value, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_long_mode(kestrel_cell.value, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(kestrel_cell.value, lv_pct(100));
     lv_obj_set_width(lv_obj_get_parent(kestrel_cell.value), lv_pct(100));
-    lv_obj_set_style_text_color(kestrel_cell.caption, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(kestrel_cell.caption, UI_COLOUR_TEXT, LV_PART_MAIN);
 
-    wind_done = value_editor_create_button(wind_page, LV_PALETTE_ORANGE);
-    lv_obj_set_style_bg_color(wind_done, lv_palette_darken(LV_PALETTE_LIGHT_BLUE, 2), LV_PART_MAIN);
-    lv_obj_t * done_label = value_editor_create_label(wind_done, &lv_font_montserrat_32);
+    wind_done = ui_button_create(wind_page, UI_LOOK_CONFIRM);
+    lv_obj_t * done_label = ui_label_create(wind_done, &lv_font_montserrat_32);
     lv_label_set_text(done_label, "Done");
     lv_obj_add_event_cb(wind_done, back_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
 }
@@ -1033,7 +1033,7 @@ static void set_rotation_wind_page(void) {
     static const int32_t landscape_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t landscape_rows[] = {LV_GRID_FR(1), CARD_CELL_PX, LV_GRID_TEMPLATE_LAST};
     static const int32_t portrait_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t portrait_rows[] = {CARD_CELL_PX, CARD_CELL_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t portrait_rows[] = {LV_GRID_FR(1), LV_GRID_FR(1), UI_ACTION_PX, LV_GRID_TEMPLATE_LAST};
 
     if (portrait) {
         lv_obj_set_grid_dsc_array(wind_page, portrait_cols, portrait_rows);

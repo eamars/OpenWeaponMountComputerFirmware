@@ -12,6 +12,7 @@
 #include "font_dope_digits.h"
 #include "lvgl_display.h"
 #include "system_config.h"
+#include "ui_theme.h"
 
 #define TAG "LevelBand"
 
@@ -171,16 +172,16 @@ void level_band_update_timer(int time_left_ms) {
     countdown_timer_state_t state = get_countdown_timer_state(band_timer);
     lv_color_t colour;
     if (time_left_ms <= 0 || state == COUNTDOWN_TIMER_EXPIRED) {
-        colour = lv_palette_main(LV_PALETTE_RED);
+        colour = UI_COLOUR_ALERT;
     }
     else if (state == COUNTDOWN_TIMER_RUN) {
-        colour = time_left_ms <= BAND_LAST_SECONDS_MS ? lv_palette_main(LV_PALETTE_RED) : lv_palette_main(LV_PALETTE_ORANGE);
+        colour = time_left_ms <= BAND_LAST_SECONDS_MS ? UI_COLOUR_ALERT : UI_COLOUR_ACCENT;
     }
     else if (time_left_ms >= total_ms) {
-        colour = lv_palette_main(LV_PALETTE_ORANGE);    // armed
+        colour = UI_COLOUR_ACCENT;    // armed
     }
     else {
-        colour = lv_palette_main(LV_PALETTE_GREY);      // paused
+        colour = UI_COLOUR_DIM;      // paused
     }
     lv_obj_set_style_bg_color(timer_bar, colour, LV_PART_INDICATOR);
 }
@@ -276,7 +277,7 @@ static void countdown_timer_button_press_event_cb(lv_event_t *e) {
 
 void level_band_create(lv_obj_t * overlay, countdown_timer_t * timer) {
     band_timer = timer;
-    const lv_color_t light_grey = lv_palette_lighten(LV_PALETTE_GREY, 3);
+    const lv_color_t light_grey = UI_COLOUR_TEXT_SOFT;
 
     band = lv_obj_create(overlay);
     lv_obj_remove_style_all(band);  // transparent
@@ -296,9 +297,9 @@ void level_band_create(lv_obj_t * overlay, countdown_timer_t * timer) {
     lv_bar_set_range(timer_bar, 0, 1000);
     lv_obj_set_style_radius(timer_bar, BAND_BAR_HEIGHT_PX / 2, LV_PART_MAIN);
     lv_obj_set_style_radius(timer_bar, BAND_BAR_HEIGHT_PX / 2, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(timer_bar, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(timer_bar, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(timer_bar, LV_OPA_20, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(timer_bar, lv_palette_main(LV_PALETTE_ORANGE), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(timer_bar, UI_COLOUR_ACCENT, LV_PART_INDICATOR);
     lv_obj_set_ext_click_area(timer_bar, BAND_TOUCH_EXTRA_PX);
     lv_obj_add_event_cb(timer_bar, countdown_timer_button_press_event_cb, LV_EVENT_SHORT_CLICKED, timer);
     lv_obj_add_event_cb(timer_bar, countdown_timer_button_press_event_cb, LV_EVENT_LONG_PRESSED, timer);
@@ -308,12 +309,12 @@ void level_band_create(lv_obj_t * overlay, countdown_timer_t * timer) {
     lv_obj_set_width(header_row, lv_pct(100));
     lv_obj_set_style_pad_column(header_row, 10, LV_PART_MAIN);
     lv_obj_set_flex_align(header_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    name_label = create_text(header_row, lv_palette_main(LV_PALETTE_ORANGE));
+    name_label = create_text(header_row, UI_COLOUR_ACCENT);
     lv_obj_set_style_text_font(name_label, &lv_font_montserrat_28, LV_PART_MAIN);
     info_label = create_text(header_row, light_grey);
     lv_obj_set_style_text_font(info_label, &lv_font_montserrat_20, LV_PART_MAIN);
     lv_obj_set_flex_grow(info_label, 1);
-    time_label = create_text(header_row, lv_color_white());
+    time_label = create_text(header_row, UI_COLOUR_TEXT);
     lv_obj_set_ext_click_area(time_label, BAND_TOUCH_EXTRA_PX);
     lv_obj_add_event_cb(time_label, countdown_timer_button_press_event_cb, LV_EVENT_SHORT_CLICKED, timer);
     lv_obj_add_event_cb(time_label, countdown_timer_button_press_event_cb, LV_EVENT_LONG_PRESSED, timer);
@@ -327,13 +328,13 @@ void level_band_create(lv_obj_t * overlay, countdown_timer_t * timer) {
 
     elevation_group = create_row(value_row);
     lv_obj_set_style_pad_column(elevation_group, 6, LV_PART_MAIN);
-    elevation_label = create_text(elevation_group, lv_color_white());
+    elevation_label = create_text(elevation_group, UI_COLOUR_TEXT);
     unit_label = create_text(elevation_group, light_grey);
     lv_obj_set_style_text_font(unit_label, &lv_font_montserrat_24, LV_PART_MAIN);
 
     wind_group = create_row(value_row);
     lv_obj_set_style_pad_column(wind_group, 8, LV_PART_MAIN);
-    wind_label = create_text(wind_group, lv_color_white());
+    wind_label = create_text(wind_group, UI_COLOUR_TEXT);
     gust_label = create_text(wind_group, light_grey);
     lv_obj_set_style_text_font(gust_label, &lv_font_montserrat_28, LV_PART_MAIN);
 
