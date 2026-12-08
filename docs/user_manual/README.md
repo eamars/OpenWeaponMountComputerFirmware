@@ -6,7 +6,7 @@ Only the scripts that draw the boards are kept here, not the boards themselves, 
 
 ## The canvas: where the boards are worked on
 
-The same boards are on a design canvas, [OWMC user manual boards](https://claude.ai/artifact/EKQmoaaSdXvgQHuxZcYnsd) (claude.ai artifact `6bd8d73a-f1af-40a8-8b28-79f1c32e4694`, in the owner's account), with two pages: Using the unit (01 to 09) and Compass calibration (10 to 14). It is where the owner and an agent work out a screen together: see every board at once, point, comment, try a change.
+The same boards are on a design canvas, [OWMC user manual boards](https://claude.ai/artifact/EKQmoaaSdXvgQHuxZcYnsd) (claude.ai artifact `6bd8d73a-f1af-40a8-8b28-79f1c32e4694`, in the owner's account), with three pages: Design rules (00), Using the unit (01 to 09) and Compass calibration (10 to 14). It is where the owner and an agent work out a screen together: see every board at once, point, comment, try a change.
 
 **The scripts here are the source; the canvas shows them.** A decision made on the canvas lands in the scripts, and the canvas is published again from them. An agent working on the boards:
 
@@ -32,6 +32,12 @@ Each board comes out in `docs/user_manual/build/` (not tracked) as a PNG and the
 - `tools/boards.py`: boards 01 to 09, the screens by name with their notes and tables. `tools/compass10.py` to `tools/compass14.py`: boards 10 to 14.
 - `tools/layout.py` and `tools/parts.py`: the board's frame, its CSS, and the helpers for rows, columns, notes and tables.
 - `--canvas DIR` also writes each board as the design canvas's `.dc.html`, under the file names the canvas uses.
+
+## Design rules
+
+| Board | What it covers |
+|---|---|
+| `00_buttons` | The buttons: one look per meaning (main action, confirm a value, cannot be undone, neutral, setting row, back), every state each has, the sizes, and what is never drawn on a button. Every other board follows it. Drawn by `tools/guide00.py`. |
 
 ## Using the unit
 

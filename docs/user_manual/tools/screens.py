@@ -8,6 +8,7 @@ import math
 ORANGE = "#ff9800"
 GREY = "#424242"
 RED = "#d32f2f"
+DANGER = "#c62828"          # the one red: a row or a button whose action cannot be undone
 LEFT, RIGHT, LEVEL = "#03a9f4", "#ffc107", "#8bc34a"     # the defaults: Light blue, Amber, Light green
 
 
@@ -114,7 +115,7 @@ def setting_row(r, w, h):
     if r.get("info"):
         return (f'<div style="width:{w}px;min-height:{h}px;display:flex;align-items:center;padding:0 20px;'
                 f'box-sizing:border-box;font-size:19px;line-height:22px;color:#fff">{r["info"]}</div>')
-    bg = RED if r.get("reset") else GREY
+    bg = DANGER if r.get("reset") else GREY      # one red for whatever cannot be undone
     left = f'<div style="flex:none;margin-right:12px">{icon(r["icon"])}</div>' if r.get("icon") else ""
     value = (f'<div style="font-size:18px;line-height:21px;color:{ORANGE}">{r["value"]}</div>'
              if r.get("value") else "")
@@ -129,9 +130,9 @@ def page_p(title, rows, back=True, scroll=0.0):
     two = "<br>" in title     # a long title takes two lines under the status, in a smaller font
     head = (button(8, 8, 84, 84, CHEVRON) if back else "") + status(150, 14) + \
         (text(100, 44, 160, title, 22, ORANGE, "right", 26) if two else text(20, 52, 240, title, 27, ORANGE, "right", 32))
-    body = "".join(setting_row(r, 256, 80) for r in rows)
-    bar = box(270, 112 + int(scroll * 200), 4, 70, "", "background:#757575;border-radius:2px")
-    return screen("P", head + box(8, 112, 256, 344, f'<div style="display:flex;flex-direction:column;gap:16px">'
+    body = "".join(setting_row(r, 256, 96) for r in rows)
+    bar = box(270, 120 + int(scroll * 200), 4, 70, "", "background:#757575;border-radius:2px")
+    return screen("P", head + box(8, 120, 256, 336, f'<div style="display:flex;flex-direction:column;gap:20px">'
                                                      f'{body}</div>', "overflow:hidden") + bar)
 
 
@@ -333,15 +334,21 @@ def level(kind, bg, fg=None, angle="0", **kw):
 
 # ---- the other screens ---------------------------------------------------------------------------------------------
 
+def dope_top(status, pulling=False):
+    """The top of the dope tile in portrait: rows of 210 px whatever the state; the Kestrel's row is the status over
+    Pull (an action: 122 px), a target's row its name line (40) over its cells. While a pull runs, Pull keeps its size
+    and shows the work under way: grey, its words in orange; a tap does nothing then."""
+    pull = button(8, 96, 264, 122, "Pulling…", GREY, 30, ORANGE) if pulling else \
+        button(8, 96, 264, 122, "Pull", "#f57c00", 34)
+    return screen("P", text(20, 38, 240, status, 18, "#e0e0e0") + pull +
+                  dope_target(238, "A", "440 m", "2.2", "R0.6", "0.9"))
+
+
 def dope_tile(kind):
     if kind == "P":
-        return screen("P", text(20, 30, 240, "No pull yet", 18, "#e0e0e0") +
-                      button(8, 80, 264, 100, "Pull", "#f57c00", 34) +
-                      box(20, 200, 240, 40, f'<span style="color:{ORANGE};font-size:30px">A</span>'
-                                            f'<span style="font-size:20px;margin-left:12px">440 m</span>') +
-                      cell(8, 250, 124, 196, "Elevation", "2.2") + cell(148, 250, 124, 196, "Wind / 0.9", "R0.6"))
+        return dope_top("No pull yet")
     return screen("L", text(20, 54, 260, "No pull yet", 18, "#e0e0e0") +
-                  button(296, 8, 152, 120, "Pull", "#f57c00", 34) +
+                  button(298, 8, 150, 122, "Pull", "#f57c00", 34) +
                   box(8, 176, 90, 90, f'<div style="text-align:center"><div style="color:{ORANGE};font-size:32px">A'
                                       f'</div><div style="font-size:18px">440 m</div></div>') +
                   cell(104, 148, 166, 124, "Elevation", "2.2") + cell(282, 148, 166, 124, "Wind / 0.9", "R0.6"))
@@ -358,8 +365,8 @@ def value_editor():
     return screen("P", text(8, 18, 264, f'<span style="color:{ORANGE}">A</span>&nbsp; Elevation', 18, "#fff",
                             "center") +
                   text(8, 42, 264, "2.2 U", 40, "#fff", "center") +
-                  button(8, 104, 124, 120, "-0.1", GREY, 28) + button(148, 104, 124, 120, "+0.1", GREY, 28) +
-                  button(8, 244, 264, 120, "Done", "#0288d1", 30))
+                  button(8, 112, 122, 194, "-0.1", GREY, 30) + button(150, 112, 122, 194, "+0.1", GREY, 30) +
+                  button(8, 326, 264, 122, "Done", "#0288d1", 30))
 
 
 def timer_tile(armed=None):
@@ -371,19 +378,19 @@ def timer_tile(armed=None):
 
 def power_menu(kind):
     if kind == "P":
-        return screen("P", text(8, 36, 264, "Power", 22, "#fff", "center") +
-                      button(8, 96, 264, 80, "Reboot", "#f57c00", 28) + button(8, 192, 264, 80, "Power off", RED, 28) +
-                      button(8, 288, 264, 80, "Cancel", GREY, 28))
+        # Three actions of 122 px fill the screen: no title
+        return screen("P", button(8, 42, 264, 122, "Reboot", "#f57c00", 30) +
+                      button(8, 184, 264, 122, "Power off", DANGER, 30) + button(8, 326, 264, 122, "Cancel", GREY, 30))
     return screen("L", text(8, 56, 440, "Power", 22, "#fff", "center") +
-                  button(8, 150, 136, 120, "Cancel", GREY, 24) + button(160, 150, 136, 120, "Reboot", "#f57c00", 24) +
-                  button(312, 150, 136, 120, "Power off", RED, 24))
+                  button(8, 150, 133, 122, "Cancel", GREY, 26) + button(161, 150, 134, 122, "Reboot", "#f57c00", 26) +
+                  button(315, 150, 133, 122, "Power off", DANGER, 26))
 
 
 def ota_offer():
     return screen("P", text(20, 16, 240, "Important<br>update", 26, ORANGE, "left", 28) +
                   text(20, 84, 244, "Firmware v1.4.2", 17, "#fff") +
                   text(20, 124, 244, "Local build v1.4.1", 17, "#fff") +
-                  button(8, 196, 264, 80, "Install", "#f57c00", 28) + button(8, 292, 264, 80, "Cancel", GREY, 28))
+                  button(8, 184, 264, 122, "Install", "#f57c00", 30) + button(8, 326, 264, 122, "Cancel", GREY, 30))
 
 
 def ota_installed():
@@ -391,62 +398,63 @@ def ota_installed():
                   box(8, 126, 264, 14, "", f"background:{ORANGE};border-radius:7px") +
                   text(8, 156, 264, "1910 K of 1910 K", 19, "#fff", "center") +
                   text(8, 192, 264, "Restart to run it.", 16, "#fff", "center") +
-                  button(8, 292, 264, 80, "Restart", "#f57c00", 28))
+                  button(8, 326, 264, 122, "Restart", "#f57c00", 30))
 
 
 def editor(title, value, minus, plus):
     """The value editor (value_editor.c): an optional grey title, the value, minus and plus, Done."""
     t = text(8, 22, 264, title, 20, "#bdbdbd", "center") if title else ""
     v = text(8, 44 if title else 34, 264, value, 46, "#fff", "center")
-    return screen("P", t + v + button(8, 112, 124, 120, minus, GREY, 30) + button(148, 112, 124, 120, plus, GREY, 30) +
-                  button(8, 248, 264, 120, "Done", "#0288d1", 30))
+    return screen("P", t + v + button(8, 112, 122, 194, minus, GREY, 30) + button(150, 112, 122, 194, plus, GREY, 30) +
+                  button(8, 326, 264, 122, "Done", "#0288d1", 30))
 
 
-def confirm(kind, question, action, cancel="Cancel", colour="#c62828"):
-    """A question on its own screen (settings_ui.c): the question, the red action, Cancel."""
+def confirm(kind, question, action, cancel="Cancel", colour=DANGER):
+    """A question on its own screen, the one layout for every confirmation: the question, then the red action and
+    Cancel as actions (122 px); Cancel at the bottom in portrait, on the left in landscape."""
     if kind == "P":
-        return screen("P", box(16, 8, 248, 140, question, "display:flex;align-items:center;justify-content:center;"
+        return screen("P", box(16, 8, 248, 168, question, "display:flex;align-items:center;justify-content:center;"
                                                           "text-align:center;font-size:24px;line-height:30px") +
-                      button(8, 156, 264, 140, action, colour, 32) + button(8, 308, 264, 140, cancel, GREY, 32))
-    return screen("L", box(16, 8, 424, 128, question, "display:flex;align-items:center;justify-content:center;"
+                      button(8, 184, 264, 122, action, colour, 32) + button(8, 326, 264, 122, cancel, GREY, 32))
+    return screen("L", box(16, 8, 424, 134, question, "display:flex;align-items:center;justify-content:center;"
                                                       "text-align:center;font-size:24px;line-height:30px") +
-                  button(8, 144, 212, 128, cancel, GREY, 32) + button(236, 144, 212, 128, action, colour, 32))
+                  button(8, 150, 210, 122, cancel, GREY, 32) + button(238, 150, 210, 122, action, colour, 32))
 
 
-def dope_target(y, name, rng, elev, wind, gust):
+def dope_target(y, name, rng, elev, wind, gust, cells_h=162):
+    """A target's row: its name line (40 px), 8 px, then its two cells (122 wide, 20 apart)."""
     head = (f'<span style="color:{ORANGE};font-size:30px">{name}</span>'
             f'<span style="font-size:20px;margin-left:12px">{rng}</span>')
     cap = f"Wind / {gust}" if gust else "Wind"
-    return box(20, y, 240, 40, head) + cell(8, y + 40, 124, 122, "Elevation", elev) + \
-        cell(148, y + 40, 124, 122, cap, wind)
+    return box(20, y, 240, 40, head) + cell(8, y + 48, 122, cells_h, "Elevation", elev) + \
+        cell(150, y + 48, 122, cells_h, cap, wind)
 
 
 def dope_pulling():
-    return screen("P", text(20, 30, 240, "Reading target 3/5", 18, "#e0e0e0") +
-                  button(8, 80, 264, 100, "Pull", "#f57c00", 34) + dope_target(200, "A", "440 m", "2.2", "R0.6", "0.9"))
+    return dope_top("Reading target 3/5", pulling=True)
 
 
 def dope_card_end():
-    return screen("P", dope_target(8, "K", "", "-", "-", None) + dope_target(190, "L", "", "-", "-", None) +
-                  button(8, 372, 264, 76, "Clear all", "#c62828", 30))
+    return screen("P", dope_target(8, "L", "", "-", "-", None) +
+                  button(8, 258, 264, 96, "Clear all", DANGER, 30))
 
 
 def hub_update():
-    row = box(8, 112, 256, 80, f'<div style="flex:none;margin-right:12px">{icon("download")}</div>'
+    row = box(8, 120, 256, 96, f'<div style="flex:none;margin-right:12px">{icon("download")}</div>'
                                f'<div style="font-size:23px;line-height:26px">Update<br>available</div>',
               "background:#f57c00;border-radius:22px;display:flex;align-items:center;padding:0 16px;"
               "box-sizing:border-box")
-    rest = box(8, 208, 256, 240, '<div style="display:flex;flex-direction:column;gap:16px">' +
-               "".join(setting_row(r, 256, 80) for r in HUB[0:2]) + '</div>', "overflow:hidden")
+    rest = box(8, 236, 256, 212, '<div style="display:flex;flex-direction:column;gap:20px">' +
+               "".join(setting_row(r, 256, 96) for r in HUB[0:2]) + '</div>', "overflow:hidden")
     return screen("P", status(150, 14) + text(20, 52, 240, "Settings", 27, ORANGE, "right", 32) + row + rest +
-                  box(270, 112, 4, 70, "", "background:#757575;border-radius:2px"))
+                  box(270, 120, 4, 70, "", "background:#757575;border-radius:2px"))
 
 
 def ota_offer_normal():
     return screen("P", text(20, 16, 240, "Update<br>available", 26, ORANGE, "left", 28) +
                   text(20, 84, 244, "Firmware v1.4.2", 17, "#fff") +
                   text(20, 124, 244, "The release's note.", 17, "#bdbdbd") +
-                  button(8, 196, 264, 80, "Install", "#f57c00", 28) + button(8, 292, 264, 80, "Cancel", GREY, 28))
+                  button(8, 184, 264, 122, "Install", "#f57c00", 30) + button(8, 326, 264, 122, "Cancel", GREY, 30))
 
 
 def ota_progress():
@@ -463,7 +471,7 @@ def ota_failed():
                   text(8, 140, 264, "812 K of 1910 K", 22, "#fff", "center") +
                   text(16, 176, 248, "The download stopped.<br>ESP_FAIL<br>The unit keeps its firmware.", 17,
                        "#fff", "center") +
-                  button(8, 292, 264, 80, "Restart", "#f57c00", 28))
+                  button(8, 326, 264, 122, "Restart", "#f57c00", 30))
 
 
 def qr_code(side):
@@ -511,7 +519,7 @@ def cal_ring(frac, colour, label=""):
            f'stroke-dasharray="{frac * c:.1f} {c:.1f}" transform="rotate(-90 55 55)"></circle>' if frac > 0 else "")
     lab = (f'<text x="55" y="62" text-anchor="middle" font-family="Montserrat" font-size="20" fill="#fff">{label}'
            f'</text>' if label else "")
-    return box(85, 220, 110, 110, _svg(110, 110, f'<circle cx="55" cy="55" r="{r}" fill="none" stroke="#424242" '
+    return box(85, 186, 110, 110, _svg(110, 110, f'<circle cx="55" cy="55" r="{r}" fill="none" stroke="#424242" '
                                                  f'stroke-width="10"></circle>{arc}{lab}'))
 
 
@@ -521,19 +529,19 @@ def factory_cal(step):
     title_colour = "#8bc34a" if step == "pass" else "#fff"
     titles = {"intro": "Sensor calibration", "place": "Stand it on this edge", "turn": "Turn it around",
               "pass": "Pass"}
-    bodies = {"intro": "About a minute, on a flat, firm surface.<br><br>Not calibrated",
+    bodies = {"intro": "About a minute, on a flat, firm surface.<br>Not calibrated",
               "place": "Screen towards you. Hands off until it beeps.",
               "turn": "Same edge down, same spot, until the ring shows 0°. Two beeps when done.",
               "pass": "Offset 0.4°<br>Surface 0.2°<br>Repeat 0.03°<br>Saving also clears the rifle zero."}
     out = text(20, 24, 240, titles[step], 27, title_colour, "center", 32) + \
-        text(20, 100, 240, bodies[step], 19, "#bdbdbd", "center", 24)
+        text(20, {"pass": 66, "intro": 100}.get(step, 84), 240, bodies[step], 19, "#bdbdbd", "center", 23)
     if step == "intro":
-        out += button(8, 226, 264, 96, "Start", "#f57c00", 30) + button(8, 342, 264, 96, "Cancel", GREY, 30)
+        out += button(8, 184, 264, 122, "Start", "#f57c00", 30) + button(8, 326, 264, 122, "Cancel", GREY, 30)
     elif step == "pass":
-        out += button(8, 226, 264, 96, "Save", "#f57c00", 30) + button(8, 342, 264, 96, "Redo", GREY, 30)
+        out += button(8, 184, 264, 122, "Save", "#f57c00", 30) + button(8, 326, 264, 122, "Redo", GREY, 30)
     else:
         ring = cal_ring(0.6, ORANGE) if step == "place" else cal_ring(60 / 180, "#bdbdbd", "120°")
-        out += ring + button(8, 342, 264, 96, "Cancel", GREY, 30) + edge
+        out += ring + button(8, 316, 264, 122, "Cancel", GREY, 30) + edge    # above the orange edge bar
     return screen("P", out)
 
 

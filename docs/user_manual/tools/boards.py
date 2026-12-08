@@ -184,15 +184,16 @@ B5 = dict(file="05_dope_card", title="The dope card", inner=title(
     row(snap("r2_tile_dope", "The top of the card"), snap("r3_tile_dope", "Landscape"),
         snap("r2_value_editor", "Changing a hold")) +
     row(snap("r2_dope_pulling", "A pull on its way"), snap("r2_pull_editor", "Pull: how many targets"),
-        snap("r2_dope_end", "The end of the card (12 targets)"), snap("r2_confirm_clear", "Hold a row: clear it")) +
+        snap("r2_dope_end", "The end of the card: Clear all"), snap("r2_confirm_clear", "Hold a row: clear it")) +
     row(col(600, head("ON THE CARD"),
             note("<b>A row per target</b> (A, B, C… or 1, 2, 3…, Settings › Dope), as many as the card size (10, 12 "
                  "or 15). Each row: the name and range, then <b>Elevation</b> and <b>Wind</b> (L or R; “Wind / 1.4” "
                  "when the Kestrel gave a gust). An empty target shows “-”.", 0),
             note("<b>Tap a cell</b> to change it: minus and plus by 0.1 mil, hold to repeat (faster after ten), "
                  "Done. A new target starts from the one before it. Changing the wind by hand clears the gust."),
-            note("<b>Hold a row</b> to clear that target (“Clear target A?”); the red <b>Clear all</b> row at the "
-                 "end clears the card (“Clear all targets?”). Each asks first, with a red Clear and a Cancel.")),
+            note("<b>Hold a row</b> to clear that target (“Clear target A?”); the <b>Clear all</b> row at the "
+                 "end, in red, clears the card (“Clear all targets?”). Each asks first, with a red Clear "
+                 "and a Cancel. While a pull runs, Pull shows it is under way, in orange words on grey: a tap does nothing then.")),
         col(628, head("FROM THE KESTREL: PULL"),
             note("The Pull row shows while Settings › Kestrel is not Off. <b>Pull</b> asks how many targets "
                  "(“A to E”), then reads them; leaving the screen pulls nothing.", 0),
@@ -260,7 +261,7 @@ B6 = dict(file="06_timer", title="The stage timer", inner=title(
 B7 = dict(file="07_settings", title="Settings", inner=title(
     "Settings",
     "One list of pages, right of the level. Every change is kept the moment it is made: there is no Save. "
-    "Reset rows and anything that cannot be undone are red, at the bottom, and ask first.") +
+    "A row that cannot be undone (a reset, forgetting the network) is red, sits at the bottom, and asks first.") +
     row(snap("r2_page_Settings_00", "The top of the list"), snap("r2_page_Settings_03"),
         snap("r2_page_Settings_06"), snap("r2_page_Settings_09", "The end")) +
     row(snap("r3_page_Settings_00", "Landscape: two rows a screen"),
@@ -268,7 +269,13 @@ B7 = dict(file="07_settings", title="Settings", inner=title(
     row(col(280, head("A RESET ASKS FIRST"), snap("r2_confirm_reset")),
         col(456, head("&nbsp;"), snap("r3_confirm_reset", "Landscape: Cancel on the left")),
         col(456, head("&nbsp;"), note("Every reset asks on a screen of its own: the question, the action in red, "
-                                      "and Cancel. The dope card's clears ask the same way (board 5).", 0))) +
+                                      "and Cancel. The dope card's clears ask the same way (board 5).", 0),
+                             note("<b>Sizes, the same on every screen:</b> an action (Pull, Done, Install, Start, "
+                                  "Cancel, and the red button that confirms) is 122 px high, full width in "
+                                  "portrait. A row that starts something that cannot be undone (Reset, Clear "
+                                  "all, Forget network) is smaller: a 96 px row like the others, in red, last "
+                                  "in its list. Three looks in all: orange for the main action, grey for the "
+                                  "rest, red for what cannot be undone."))) +
     row(col(600, head("THE LIST"),
             table(["Page", "Its line says"], [
                 ["Update available", "Only when a newer firmware was found (board 8)"],

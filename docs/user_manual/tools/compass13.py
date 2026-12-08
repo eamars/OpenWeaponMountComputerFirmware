@@ -10,13 +10,11 @@ PASS = portrait("Pass", "Saved",
                 '<span style="font-size:40px;line-height:46px;font-weight:500">52 uT</span>'
                 '<span class="cap">steady within 3.2 uT</span></div>',
                 "", [("Done", "go")], title_colour="#8bc34a")
-STRONG = portrait("Field too strong", None, "",
-                  "<b>Something magnetic is close.</b> Move away from steel and your phone."
-                  "<br><br>The old calibration is kept.",
+STRONG = portrait("Field too strong", "Old calibration kept", "",
+                  "<b>Something magnetic is close.</b> Move away from steel and your phone.",
                   [("Try again", "go"), ("Cancel", "no")], title_colour="#ff5722")
-SETTLE = portrait("Did not settle", None, "",
-                  "<b>Turn it more slowly,</b> all the way over each time."
-                  "<br><br>The old calibration is kept.",
+SETTLE = portrait("Did not settle", "Old calibration kept", "",
+                  "<b>Turn it more slowly,</b> all the way over each time.",
                   [("Try again", "go"), ("Cancel", "no")], title_colour="#ff5722")
 
 

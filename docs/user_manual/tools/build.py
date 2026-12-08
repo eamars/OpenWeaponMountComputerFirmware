@@ -27,14 +27,16 @@ HERE = pathlib.Path(__file__).parent
 OUT = HERE.parent / "build"     # ignored by the repo's .gitignore
 COMPASS = ["compass10", "compass11", "compass12", "compass13", "compass14"]
 # The canvas's file for each board, by its number: the canvas keeps these names, so keep them
-CANVAS_NAMES = {"01": "Glance", "02": "Level", "03": "Foregrounds", "04": "Stream", "05": "Dope", "06": "Timer",
+CANVAS_NAMES = {"00": "Buttons", "01": "Glance", "02": "Level", "03": "Foregrounds", "04": "Stream", "05": "Dope", "06": "Timer",
                 "07": "Settings", "08": "SettingsPages", "09": "Setup", "10": "Main", "11": "Start", "12": "Moves",
                 "13": "End", "14": "Under"}
 BACKGROUND = (22, 22, 24)       # the board's background, #161618: where it ends is the board's height
 
 
 def all_boards():
-    out = [(b["file"], b["title"], b["inner"]) for b in boards.BOARDS]
+    guide = importlib.import_module("guide00")
+    out = [(guide.FILE, guide.TITLE, guide.INNER)]
+    out += [(b["file"], b["title"], b["inner"]) for b in boards.BOARDS]
     for name in COMPASS:
         mod = importlib.import_module(name)
         out.append((mod.FILE, mod.TITLE, mod.INNER))

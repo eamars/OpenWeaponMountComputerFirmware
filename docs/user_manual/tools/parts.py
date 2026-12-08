@@ -8,13 +8,13 @@ CSS = """body{margin:0}
 .L{width:456px;height:280px}.P{width:280px;height:456px}
 .row{background:#424242;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;box-sizing:border-box;padding:0 20px;text-align:left;flex:none}
 .cell{background:#424242;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;padding:0 8px;text-align:center}
-.btn{width:264px;height:96px;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;font-size:32px;flex:none}
+.btn{width:264px;height:122px;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;font-size:32px;flex:none}
 .go{background:#f57c00}.no{background:#424242}
 .lab{font-size:24px;line-height:29px}
 .val{font-size:20px;line-height:25px;color:#ff9800}
 .cap{font-size:20px;line-height:25px;color:#bdbdbd}
 .t{font-size:28px;line-height:34px;font-weight:500;text-align:center}
-.body{font-size:20px;line-height:25px;color:#bdbdbd;text-align:center;padding:0 12px}
+.body{font-size:20px;line-height:23px;color:#bdbdbd;text-align:center;padding:0 12px}
 .body b{color:#fff;font-weight:400}
 .note{font-family:Inter,sans-serif;font-size:14px;line-height:20px;color:#b8b8bc;margin:12px 0 0}
 .note b{color:#f0f0f0;font-weight:600}
@@ -89,7 +89,7 @@ def portrait(title, caption, middle, body, buttons, title_colour="#fff", caption
     return (f'<div class="scr P" style="display:flex;flex-direction:column;align-items:center;padding-top:16px">'
             f'<div class="t" style="color:{title_colour}">{title}</div>{cap}'
             f'<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;'
-            f'gap:10px;width:100%;padding:12px 0">{middle}'
+            f'gap:8px;width:100%;padding:4px 0">{middle}'
             f'<div class="body">{body}</div></div>'
             f'<div style="display:flex;flex-direction:column;gap:20px">{btns}</div></div>')
 
