@@ -53,6 +53,13 @@ The level reads the same whichever foreground is chosen: Stream's numbers where 
 
 6. **The compass routine's moves and still step** (owner, 2026-12-09, from trying ADR-025's routine by hand: "fix any issue reported now so I can test straightaway"). The routine hung on board 2.3: a move counted only when the unit came back within 30° of the whole pose it started from, which a hand does not do, and each move started where the last was judged done, sometimes mid-swing. And the still step passed in a steady hand. A move now counts when its own turn comes back within 30°, the screen says "Now back" once the ring is full, and the still step counts only while the sensor's stability classifier says on table. Boards 2.2 and 2.3 follow.
 
+7. **Skins** (owner, 2026-12-09: "build Claude and DeepSeek skin"; folded into this ADR, built while the owner is away; in public releases; applied by a restart). The two girls of the boards' editions on the unit itself: a skin is the screens' colours (the theme's, kept dark on the AMOLED), the four button colours, the level's four colours and her picture on the levelled screen. One firmware holds all skins:
+   - a **Skin** row in Settings › Screen (Standard, Claude, DeepSeek); choosing one saves it, sets the level's four colours to the skin's (the user can change them after) and restarts the unit, which starts in it. Fonts and sounds stay.
+   - The theme's colours (`ui_theme.h`, 163 uses, none outside it) become the skin's palette, read at start; the screens build in it as today.
+   - The level's colours are stored as picks of a list (`lv_palette_t`, 20 entries); each skin's colours join the list, so the stored format does not change. The skin is one byte appended to the screen's settings (`load_config_grown`): nothing saved resets.
+   - Her picture: the edition's flat redraw, about 250 KB each in the firmware (2.6 MB now, of a 4 MB slot).
+   - The art's terms: the DeepSeek whale girl's design is CC BY-NC-SA 4.0 (上善无形 / ZipZipPipe), the Claude girl fan-made, both non-commercial; the owner ships them in public releases.
+
 Other refinements found while the owner reviews the boards join this ADR as steps only when the owner adds them.
 
 ## How the unit shows it works
@@ -62,6 +69,7 @@ Other refinements found while the owner reviews the boards join this ADR as step
 - `scenario state_change` and `layer_tour` pass.
 - Step 4 on the unit: every setting found under its root, a careful row's question before a change and none back to the default, and Check for update's outcomes, No answer among them (the local host and the internet away).
 - ADR-025's tests, each with its verdict, and the thresholds set from them.
+- Skins on the unit: each skin chosen, the unit back in it after its restart, every tile and settings page in its colours with no text lost on its background, the level's colours set by the skin and still changeable, her picture when level; `layer_tour` with `--min-largest-dma 70000` in each skin.
 
 ## Open for the owner
 
