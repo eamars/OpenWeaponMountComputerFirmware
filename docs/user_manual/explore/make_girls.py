@@ -2,7 +2,8 @@
 
     venv/Scripts/python docs/user_manual/explore/make_girls.py claude|deepseek [pose ...]
 
-Writes art/<girl>_<pose>_<n>.png (not tracked): three of each pose, to pick from."""
+Writes art/<girl>_<pose>_<n>.png: three of each pose, to pick from. Only the picks girl_boards.py names are kept in
+git, at half size (448 x 576); delete the rest once picked."""
 import json
 import pathlib
 import sys
