@@ -448,7 +448,8 @@ static int gap_event(struct ble_gap_event * event, void * arg) {
         }
         // As the peripheral, NimBLE reports the connection after asking the central for its features; a Bluetooth
         // 4.0 radio refuses that request from a peripheral (an error status) though the link is up. So the link
-        // counts when it exists, whatever the status
+        // counts when it exists, whatever the status. The Kestrel may have subscribed before this report, so the
+        // subscription is cleared only when a link ends
         struct ble_gap_conn_desc desc;
         bool found = ble_gap_conn_find(event->connect.conn_handle, &desc) == 0;
         bool linked = event->connect.status == 0 || found;
@@ -459,7 +460,7 @@ static int gap_event(struct ble_gap_event * event, void * arg) {
         }
         if (linked) {
             conn_handle = event->connect.conn_handle;
-            xEventGroupClearBits(link_events, EV_DISCONNECTED | EV_SUBSCRIBED);
+            xEventGroupClearBits(link_events, EV_DISCONNECTED);
             xEventGroupSetBits(link_events, EV_CONNECTED);
         }
         else {
@@ -484,6 +485,7 @@ static int gap_event(struct ble_gap_event * event, void * arg) {
         break;
     }
     case BLE_GAP_EVENT_SUBSCRIBE:
+        ESP_LOGI(TAG, "subscribe: handle %u, indicate %d", event->subscribe.attr_handle, event->subscribe.cur_indicate);
         if (event->subscribe.attr_handle == link_out_handle && event->subscribe.cur_indicate) {
             xEventGroupSetBits(link_events, EV_SUBSCRIBED);
         }
@@ -1400,12 +1402,21 @@ static void run_stream(void) {
         }
 
         set_stream(KESTREL_STREAM_LINKING, "Kestrel connected");
-        const bool open = stream_wait(EV_SUBSCRIBED, KESTREL_SUBSCRIBE_TIMEOUT_MS) &&
-                          expect(KL_TYPE_COMMAND, KL_OP_FREE_TO_COMMUNICATE, KESTREL_OPEN_TIMEOUT_MS, &p) == ESP_OK &&
-                          send_ack(KL_OP_FREE_TO_COMMUNICATE) == ESP_OK && authenticate() == ESP_OK;
-        if (!open) {
+        const char * stalled = NULL;
+        esp_err_t open_ret = ESP_OK;
+        if (!stream_wait(EV_SUBSCRIBED, KESTREL_SUBSCRIBE_TIMEOUT_MS)) {
+            stalled = "no subscription";
+        }
+        else if ((open_ret = expect(KL_TYPE_COMMAND, KL_OP_FREE_TO_COMMUNICATE, KESTREL_OPEN_TIMEOUT_MS, &p)) != ESP_OK ||
+                 (open_ret = send_ack(KL_OP_FREE_TO_COMMUNICATE)) != ESP_OK) {
+            stalled = "no FreeToCommunicate";
+        }
+        else if ((open_ret = authenticate()) != ESP_OK) {
+            stalled = "authentication";
+        }
+        if (stalled != NULL) {
             // Close what there is of the link, and let the Kestrel come again
-            ESP_LOGW(TAG, "stream: the link did not open");
+            ESP_LOGW(TAG, "stream: the link did not open: %s (%s)", stalled, esp_err_to_name(open_ret));
             if (conn_handle != BLE_HS_CONN_HANDLE_NONE) {
                 ble_gap_terminate(conn_handle, BLE_ERR_REM_USER_CONN_TERM);
                 stream_wait(EV_DISCONNECTED, KESTREL_DISCONNECT_TIMEOUT_MS);

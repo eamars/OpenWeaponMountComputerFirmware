@@ -146,7 +146,9 @@ static void build(bool portrait) {
     lv_obj_remove_style_all(view.header);
     lv_obj_set_size(view.header, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(view.header, portrait ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(view.header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    // Both lines from the left edge in portrait; on one line in landscape, centred on each other
+    lv_obj_set_flex_align(view.header, LV_FLEX_ALIGN_START, portrait ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_START);
     lv_obj_set_style_pad_row(view.header, STREAM_PAD_ROW_PX, LV_PART_MAIN);
     lv_obj_set_style_pad_column(view.header, STREAM_PAD_COLUMN_PX, LV_PART_MAIN);
     lv_obj_set_scrollable(view.header, false);

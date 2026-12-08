@@ -36,3 +36,18 @@ Boards 03 and 04 redrawn and published to the canvas for the owner, no code yet.
 
   The unit was put back to rotation 3 and Match.
 - **Not yet seen:** Stream live and with an old hold. That needs a Kestrel linked, and is part of step 4's session.
+
+## Step 2, seen live: the Kestrel's link fixed on the way (2026-12-08)
+
+Trying Stream live, the HUD link would not hold, with the owner's Kestrel and with the emulated one. A defect, not a design question, and it blocked this step, so it was fixed here.
+
+- **What the unit logged with the owner's Kestrel:** each connection reported with status `0x1a` (the Kestrel's Bluetooth 4.0 radio refuses the unit's feature request; the link is up, ADR-007), then exactly 10 s with nothing, then "the link did not open" and the unit closing the link (`0x216`). Once, a supervision timeout (`0x208`) 2 s in. Wi-Fi quiet made no difference.
+- **Why:** ESP-IDF 6.1.1 (ADR-022, after ADR-020's steady run of 118 readings) added `CONFIG_BT_NIMBLE_DEFER_CONN_EVENTS_UNTIL_CONNECT`, on by default. NimBLE now holds every request the central sends until it has reported the connection, and when that report carries an error it throws them away (`ble_gap_event_connect_call` in NimBLE's `ble_gap.c`: "Failure: drop the deferred queue"). With a Kestrel the report always carries `0x1a`, so the Kestrel's first request while it reads the unit's services is never answered; it never subscribes, and the unit gives up at its 10 s subscribe timeout.
+- **The fix:** the option off (`sdkconfig.defaults.esp32s3`), so requests are answered as they come, as before the upgrade. The unit no longer clears the Kestrel's subscription when the connection is reported, only when a link ends: the subscription can come before that report. The log now says which step a link that did not open stalled on, and each subscription.
+- **On the turret unit with the emulator** (`v1.4.1-131-g6a89ffb-dirty+resolver`, over the air): its bridge had stopped scanning since a drop at 19:10 (the Kestrel's screen said Searching, the bridge heard nothing); restarted on the same port, and the unit picked again from a search. Then:
+  - linked at once: subscribed 0.9 s after the connection, live 4 s later; 30 readings and no drop in the first minute (the emulator runs at about a third of real time, so fewer than one a second);
+  - after the unit's restart for the next build, the emulator came back to it by itself, live with no new pick;
+  - the bridge stopped: the hold greyed ("Not answering", its age), the link counted one drop, and the unit advertised again; the bridge started again: its first connection (status `0x0`) did not subscribe in 10 s, as ADR-023 saw on the emulator; the unit closed it, and the next subscribed 1.2 s in and was live 6 s later, with no new pick.
+
+  The emulator's radio answers the feature request (status `0x0`), so it shows the fix breaks nothing but cannot show the `0x1a` path. That needs the owner's Kestrel.
+- **Stream on the unit** (snaps in `logs/rc/snaps/adr026`): live and with an old hold, in rotations 0 and 3, the holds where Match's are. Portrait first showed the range centred under the name: the header's column centred its lines. Fixed: both lines start at the left edge in portrait, as board 04 draws them.
