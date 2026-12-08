@@ -1,18 +1,31 @@
-"""The girls for the themed boards, from the local image service (ComfyUI on :8191, one character route each).
+"""The girls for the themed boards, from the local image service (ComfyUI on :8191).
 
     venv/Scripts/python docs/user_manual/explore/make_girls.py claude|deepseek [pose ...]
+    venv/Scripts/python docs/user_manual/explore/make_girls.py claude|deepseek --mood focus|worried|cheer|teach
+    venv/Scripts/python docs/user_manual/explore/make_girls.py --extend art/<name>.png [left top right]
 
-Writes art/<girl>_<pose>_<n>.png: three of each pose, to pick from. Only the picks girl_boards.py names are kept in
-git, at half size (448 x 576); delete the rest once picked."""
+A pose is drawn new by her character route (Anima Turbo with her LoRA): art/<girl>_<pose>_<n>.png. A mood is her
+explaining picture (art/<girl>_explain_2.png) edited by Qwen-Image's edit route, so her face, outfit and style stay
+those of the boards: art/<girl>_<mood>_<n>.png. Three of each, to pick from; keep the pick at half size and delete
+the rest.
+
+A board cuts her out as a sticker: everything near white joined to the edge goes, and she is kept from the top down
+to her gesture (girl_boards.KEEP). So nothing of her may touch the picture's top or sides, or the sticker ends in a
+straight cut: --extend grows a picture by Qwen's extend (default 128 px on top and 192 px each side) on the same
+white. Anything white she holds (a whiteboard) needs a closed frame and a grey face, or it is cut out too."""
 import json
 import pathlib
 import sys
 import time
 import urllib.request
+import uuid
 
 API = "http://127.0.0.1:8191"
 ART = pathlib.Path(__file__).parent / "art"
 PLAIN = ", simple background, white background"
+SEEDS = (20261201, 20261202, 20261203)
+KEEP_SAME = (" Keep her face, hair, outfit, the art style and line work, the colours, the framing and the plain white "
+             "background the same.")
 
 GIRLS = {
     # Claude娘, "ors scholar"
@@ -39,6 +52,24 @@ GIRLS = {
     },
 }
 
+# Each mood as an edit of her explaining picture. Her gesture must sit high, at her chest or above, or the sticker's
+# fade takes it.
+MOODS = {
+    "focus": "Change her expression to calm concentration: eyes looking down at her hands, closed mouth, a slight "
+             "serious frown. Change her arms so she holds an open round brass pocket compass just below her chin, its "
+             "needle visible, and studies it.",
+    "worried": "Change her expression to worried and apologetic: eyebrows raised and drawn together, a small nervous "
+               "smile, a small sweat drop by her head. Change her arms so both hands are held together in front of "
+               "her chest.",
+    "cheer": "Change her expression to delighted: eyes bright, an open-mouthed happy smile. Change her arms: one hand "
+             "is raised in a fist pump beside her shoulder, and her other hand is lowered away from her face, resting "
+             "at her waist.",
+    "teach": "Give her a pair of thin round glasses. Change her pose so she points with a slim wooden pointer stick at "
+             "a small whiteboard beside her, with a complete wooden frame on all four sides, a very light grey "
+             "surface and a simple line chart drawn on it, no writing. Her expression is calm and confident, a slight "
+             "smile.",
+}
+
 
 def call(path, body=None):
     data = json.dumps(body).encode() if body is not None else None
@@ -47,25 +78,57 @@ def call(path, body=None):
         return json.load(r)
 
 
+def upload(png):
+    """The picture into the service's inputs; its name there."""
+    b = "----" + uuid.uuid4().hex
+    body = (f"--{b}\r\nContent-Disposition: form-data; name=\"type\"\r\n\r\ninput\r\n"
+            f"--{b}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"{png.name}\"\r\n"
+            f"Content-Type: image/png\r\n\r\n").encode() + png.read_bytes() + f"\r\n--{b}--\r\n".encode()
+    req = urllib.request.Request(API + "/upload/image", data=body,
+                                 headers={"Content-Type": f"multipart/form-data; boundary={b}"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        got = json.load(r)
+    return (got["subfolder"] + "/" if got.get("subfolder") else "") + got["name"]
+
+
+def run(workflow, parameters, out):
+    """One job; its pictures written as <out>_<n>.png."""
+    job = call("/project/generate", {"workflow": workflow, "parameters": parameters})
+    while True:
+        state = call(job["job_url"])
+        if state.get("state") in ("succeeded", "failed"):
+            break
+        time.sleep(2)
+    if state["state"] != "succeeded":
+        raise SystemExit(f"{out.name}: {json.dumps(state)[:600]}")
+    for i, o in enumerate(state["outputs"]):
+        path = out.with_name(f"{out.name}_{i}.png")
+        path.write_bytes(urllib.request.urlopen(API + o["url"], timeout=60).read())
+        print(path)
+
+
 def main():
-    girl = GIRLS[sys.argv[1]]
-    poses = sys.argv[2:] or list(girl["poses"])
+    args = sys.argv[1:]
+    if args[0] == "--extend":
+        png = pathlib.Path(args[1])
+        left, top, right = (int(v) for v in args[2:5]) if len(args) >= 5 else (192, 128, 192)
+        run("qwen-image-2.1-edit", {"prompt": "the rest of her hair, her clothes and anything she holds, on the same "
+                                              "plain white background",
+                                    "extend": {"left": left, "top": top, "right": right}, "seed": SEEDS[0],
+                                    "input_image": upload(png)}, png.with_name(png.stem + "_wide"))
+        return
+    name, girl = args[0], GIRLS[args[0]]
     ART.mkdir(exist_ok=True)
-    for pose in poses:
+    if args[1:2] == ["--mood"]:
+        mood = args[2]
+        source = upload(ART / f"{name}_explain_2.png")
+        for i, seed in enumerate(SEEDS):
+            run("qwen-image-2.1-edit", {"prompt": MOODS[mood] + KEEP_SAME, "seed": seed, "input_image": source},
+                ART / f"{name}_{mood}_s{i}")
+        return
+    for pose in args[1:] or list(girl["poses"]):
         prompt = girl["identity"] + girl["poses"][pose] + PLAIN
-        job = call("/project/generate", {"workflow": girl["workflow"],
-                                         "parameters": {"prompt": prompt, "batch_size": 3, "seed": 20261208}})
-        while True:
-            state = call(job["job_url"])
-            if state.get("state") in ("succeeded", "failed"):
-                break
-            time.sleep(2)
-        if state["state"] != "succeeded":
-            raise SystemExit(f"{pose}: {json.dumps(state)[:600]}")
-        for i, out in enumerate(state["outputs"]):
-            path = ART / f"{sys.argv[1]}_{pose}_{i}.png"
-            path.write_bytes(urllib.request.urlopen(API + out["url"], timeout=60).read())
-            print(path)
+        run(girl["workflow"], {"prompt": prompt, "batch_size": 3, "seed": 20261208}, ART / f"{name}_{pose}")
 
 
 if __name__ == "__main__":

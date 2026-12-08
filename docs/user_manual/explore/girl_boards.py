@@ -1,4 +1,5 @@
-"""Just for fun, not a design: the design rules (00) and boards 0.1, 3.1 to 3.6 and 5.1 re-skinned for an AI's anime girl, one theme per girl.
+"""Just for fun, not a design: the manual's boards re-skinned for an AI's anime girl, one theme per girl (each board
+her theme has a speech bubble for).
 
 - claude: Claude娘, "ors scholar": very long orange hair, an orange flower and a black bow, a white scholar dress with
   a black corset, a white capelet and a gold chain. Her colours: orange, ivory, corset black, gold.
@@ -14,7 +15,7 @@ by the image service's edit model) on her field colour, and each lean turns the 
     venv/Scripts/python docs/user_manual/explore/girl_boards.py claude|deepseek [--canvas DIR]
 
 Writes docs/user_manual/build/<girl>_<board>.png for each board (and its HTML); with --canvas, also the design
-canvas's <Girl><Name>.dc.html (CANVAS_NAMES) into DIR, for its "Editions (for fun)" page."""
+canvas's <Girl><Name>.dc.html (build.CANVAS_NAMES) into DIR, for its "Editions (for fun)" page."""
 import argparse
 import base64
 import io
@@ -36,13 +37,9 @@ import screens    # noqa: E402
 
 OUT = HERE.parent / "build"
 ART = HERE / "art"
-# The canvas's file for each board: <girl><name>.dc.html, on its own page beside the real boards
-CANVAS_NAMES = {"00_buttons": "Buttons", "0.1_at_a_glance": "Glance", "3.1_level": "Level",
-                "3.2_foregrounds": "Foregrounds", "3.3_kestrel_stream": "Stream",
-                "3.4_dope_card": "Dope",
-                "3.5_timer": "Timer",
-                "3.6_settings": "Settings",
-                "5.1_updating": "Updating"}
+# How much of each picture a sticker keeps, from the top (the rest, the default): the gesture must be in it
+KEEP = {"claude_focus.png": 0.8, "claude_worried.png": 0.8, "claude_cheer.png": 0.8, "claude_teach.png": 0.9,
+        "deepseek_focus.png": 0.8, "deepseek_worried.png": 0.9, "deepseek_cheer.png": 0.8, "deepseek_teach.png": 1.0}
 HEX = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])")
 
 # The boards' own colours, by what they are; each theme maps them
@@ -189,15 +186,32 @@ THEMES = {
     "claude": dict(
         title="Claude-chan edition", canvas="Claude", icon="❀",
         art={"00_buttons": "claude_explain_2.png", "0.1_at_a_glance": "claude_wink_0.png",
+             "1.1_setting_up": "claude_wink_0.png",
+             "2.1_compass": "claude_focus.png", "2.2_compass_start": "claude_focus.png",
+             "2.3_compass_moves": "claude_focus.png", "2.4_compass_end": "claude_cheer.png",
+             "2.5_on_the_rifle": "claude_focus.png",
              "3.1_level": "claude_explain_2.png", "3.2_foregrounds": "claude_wink_0.png",
              "3.3_kestrel_stream": "claude_explain_2.png", "3.4_dope_card": "claude_wink_0.png",
              "3.5_timer": "claude_explain_2.png",
              "3.6_settings": "claude_wink_0.png",
-             "5.1_updating": "claude_explain_2.png"},
+             "4.1_when_something_goes_wrong": "claude_worried.png",
+             "5.1_updating": "claude_cheer.png",
+             "6.1_developers": "claude_teach.png"},
         say={"00_buttons": "One colour, one meaning! <b>Gold</b> does the thing, <b>orange</b> keeps your value, and "
                            "<b>rose</b> means I ask first: it can't be undone, or it could hurt.",
              "0.1_at_a_glance": "The level is home! Swipe to the timer, the dope card or settings, and swipe back the "
                                "other way ♪",
+             "1.1_setting_up": "Charge me, give me your Wi-Fi for my updates, and pair me with your Kestrel. Then "
+                              "we're ready ♪",
+             "2.1_compass": "Calibrate my compass off the rifle, in about a minute. I only show a bearing I can "
+                           "trust.",
+             "2.2_compass_start": "Hold me upright in your hand, off the rifle. I run this in portrait, whatever "
+                                 "my rotation.",
+             "2.3_compass_moves": "Three turns: a steering wheel, tipping over, a door. Each about 180° and back in "
+                                 "2 s, and I move on by myself ♪",
+             "2.4_compass_end": "A pass is saved at once! If it fails, I say why and keep the calibration I had ♪",
+             "2.5_on_the_rifle": "Turn my screen to read upright from behind the rifle, then level the rifle and "
+                                "hold the angle box to set my zero.",
              "3.1_level": "Hold it level and I'm there! Lean left and you get <b>periwinkle</b>, lean right and it's "
                          "<b>terracotta</b>. No me, no shot~",
              "3.2_foregrounds": "Pick what rides on my level: <b>Match</b> for the stage, <b>Dope</b> for the "
@@ -210,8 +224,12 @@ THEMES = {
                          "beeps, and turn <b>rose</b> for the last 10 s ♪",
              "3.6_settings": "Five rows, and every setting lives in just one of them! A <b>⚠</b> means I'll ask "
                             "before a change that could hurt ♪",
+             "4.1_when_something_goes_wrong": "Something's not right? Find the words on my screen here: what "
+                                             "they mean, and what to do.",
              "5.1_updating": "Tap <b>Check for update</b> and I answer right away ♪ <b>Install</b> when you're "
-                            "ready, and if it fails, nothing changes!"},
+                            "ready, and if it fails, nothing changes!",
+             "6.1_developers": "My Developer page and my sensor's factory calibration. In normal use you need "
+                              "neither ♪"},
         # The level: honey with her picture when level, Claude Code's periwinkle leaning left, Claude's terracotta
         # leaning right, her darkest brown below the edge
         level=dict(field="#f0c27a", left="#b1b9f9", right="#d77757", band="#2b1d18", art="claude_flat.png", crop=(20, 0, 380), land=(-230, 10, 190),
@@ -247,15 +265,33 @@ THEMES = {
     "deepseek": dict(
         title="DeepSeek whale girl edition", canvas="DeepSeek", icon="✦",
         art={"00_buttons": "deepseek_explain_2.png", "0.1_at_a_glance": "deepseek_wink_2.png",
+             "1.1_setting_up": "deepseek_wink_2.png",
+             "2.1_compass": "deepseek_focus.png", "2.2_compass_start": "deepseek_focus.png",
+             "2.3_compass_moves": "deepseek_focus.png", "2.4_compass_end": "deepseek_cheer.png",
+             "2.5_on_the_rifle": "deepseek_focus.png",
              "3.1_level": "deepseek_wink_2.png", "3.2_foregrounds": "deepseek_explain_2.png",
              "3.3_kestrel_stream": "deepseek_wink_2.png", "3.4_dope_card": "deepseek_explain_2.png",
              "3.5_timer": "deepseek_wink_2.png",
              "3.6_settings": "deepseek_explain_2.png",
-             "5.1_updating": "deepseek_wink_2.png"},
+             "4.1_when_something_goes_wrong": "deepseek_worried.png",
+             "5.1_updating": "deepseek_cheer.png",
+             "6.1_developers": "deepseek_teach.png"},
         say={"00_buttons": "One colour, one meaning! <b>Blue</b> does the thing, <b>mint</b> keeps your value, and "
                            "<b>coral</b> means I'll ask first, before anything I can't undo or that could hurt~",
              "0.1_at_a_glance": "Welcome home! The level is home too: swipe out to the timer, the dope card or "
                                "settings, and swipe back again ♡",
+             "1.1_setting_up": "Charge me up, give me your Wi-Fi for my updates, and pair me with your Kestrel. "
+                              "Then let's swim! ♡",
+             "2.1_compass": "Calibrate my compass off the rifle, about a minute~ I only point you somewhere I can "
+                           "trust ♡",
+             "2.2_compass_start": "Hold me upright in your hand, off the rifle. I do this in portrait, whichever "
+                                 "way I'm turned~",
+             "2.3_compass_moves": "Steering wheel, tip over, door! Each about 180° and back in 2 s, and I swim on "
+                                 "by myself ♡",
+             "2.4_compass_end": "A pass is saved right away! If it fails I tell you why, and keep the calibration "
+                               "I had~",
+             "2.5_on_the_rifle": "Turn my screen upright from behind the rifle, level the rifle, then hold the "
+                                "angle box to set my zero ♡",
              "3.1_level": "Level? Then I pop up to wave! Tip left and the sea turns <b>DeepSeek blue</b>, tip right "
                          "and it goes <b>coral</b> ♡",
              "3.2_foregrounds": "On Match, tap the band for the next target and hold it to go back! On "
@@ -268,8 +304,12 @@ THEMES = {
                          "swim fast! ♡",
              "3.6_settings": "Every setting has one home in my tree~ Follow the line down from its row and "
                             "you'll find it ♡",
+             "4.1_when_something_goes_wrong": "Something's wrong? Find the words on my screen here, with what "
+                                             "they mean and what to do~",
              "5.1_updating": "An <b>important</b> update swims straight to you~ Keep me near Wi-Fi while I "
-                            "install, then <b>Restart</b> ♡"},
+                            "install, then <b>Restart</b> ♡",
+             "6.1_developers": "Class is in session~ My Developer page and my sensor's factory calibration. A "
+                              "unit in use needs neither ♡"},
         level=dict(field="#c8ecff", left="#4d6bfe", right="#ff8f8f", band="#0f2a5c", art="deepseek_flat.png", crop=(156, 11, 400), land=(-108, 21, 200),
                    names=dict(left="DeepSeek blue", right="Coral", field="Pale aqua", band="Navy")),
         buttons=[("#7d96ff", "#4361f0"), ("#6fe8b4", "#1aa872"), ("#ff8f8f", "#e2506a"), ("#33407a", "#1e2752")],
@@ -408,8 +448,9 @@ def rename_colours(inner, t):
     return "".join(parts)
 
 
-def sticker(name, height, keep=0.6):
-    """The girl with her white background taken away, a white sticker edge, cut at the waist with a fade."""
+def sticker(name, height, keep=None):
+    """The girl with her white background taken away, a white sticker edge, cut below her gesture with a fade."""
+    keep = keep or KEEP.get(name, 0.6)
     img = Image.open(ART / name).convert("RGB")
     w, h = img.size
     # The background: everything near white joined to the border (a white frame around the picture joins it all)
@@ -474,13 +515,14 @@ body{margin:0;background:#fff}
 .ribbon{position:absolute;left:0;top:44px;display:inline-flex;align-items:center;gap:8px;font-family:'Mochiy Pop One',sans-serif;
   font-size:15px;color:{ribbon_ink};background:{ribbon};padding:7px 18px;border-radius:999px;
   box-shadow:0 0 0 2px {ribbon_ring},0 4px 0 2px rgba(0,0,0,.18)}
-.bubble{position:absolute;right:300px;top:46px;max-width:440px;background:{bubble};border:3px solid {ink};border-radius:26px;
+.speak{position:absolute;right:-10px;top:-14px;display:flex;align-items:flex-start;gap:16px}
+.bubble{position:relative;margin-top:60px;max-width:440px;background:{bubble};border:3px solid {ink};border-radius:26px;
   padding:14px 20px;font-family:'M PLUS Rounded 1c',sans-serif;font-weight:500;font-size:17px;line-height:25px;color:{ink};
   box-shadow:5px 5px 0 {bubble_shadow}}
 .bubble b{color:{strong}}
 .bubble::after{content:"";position:absolute;right:-22px;top:42px;border:12px solid transparent;border-left:20px solid {ink}}
 .bubble::before{content:"";position:absolute;right:-14px;top:45px;border:9px solid transparent;border-left:15px solid {bubble};z-index:1}
-.pic{position:absolute;right:-10px;top:-14px;z-index:3;filter:drop-shadow(0 8px 10px {shadow})}
+.pic{position:relative;z-index:3;filter:drop-shadow(0 8px 10px {shadow})}
 .girl .tr li{color:{ink}!important}
 .girl .tr li::before,.girl .tr li::after{border-color:{tree_line}!important}
 .girl .tr .c,.girl .tr .info,.girl .legend{color:{soft}!important}
@@ -504,7 +546,7 @@ def page(t, file, inner, height):
     style = f"height:{height}px" if height else ""
     pic = sticker(t["art"][file], 270)
     band = (f'<div class="band"><div class="ribbon">{t["icon"]} {t["title"]}</div>'
-            f'<div class="bubble">{t["say"][file]}</div><img class="pic" src="{pic}" height="270"></div>')
+            f'<div class="speak"><div class="bubble">{t["say"][file]}</div><img class="pic" src="{pic}" height="270"></div></div>')
     return f'<div class="girl" style="{style}">{t["deco"](height or 1800)}<div class="content">{band}{inner}</div></div>'
 
 
@@ -574,16 +616,11 @@ def main():
     t = THEMES[args.girl]
     chrome = build.find_chrome()
     OUT.mkdir(exist_ok=True)
-    level = next(b for b in boards.BOARDS if b["file"] == "3.1_level")
-    for file, title, inner in [("00_buttons", guide00.TITLE, guide00.INNER),
-                               ("0.1_at_a_glance", boards.B1["title"], boards.B1["inner"]),
-                               ("3.1_level", level["title"], with_landscape_level(level["inner"])),
-                               ("3.2_foregrounds", boards.B3["title"], boards.B3["inner"]),
-                               ("3.3_kestrel_stream", boards.B4["title"], boards.B4["inner"]),
-                               ("3.4_dope_card", boards.B5["title"], boards.B5["inner"]),
-                               ("3.5_timer", boards.B6["title"], boards.B6["inner"]),
-                               ("3.6_settings", boards.B7["title"], boards.B7["inner"]),
-                               ("5.1_updating", boards.B8["title"], boards.B8["inner"])]:
+    for file, title, inner in build.all_boards():
+        if file not in t["say"]:
+            continue
+        if file == "3.1_level":
+            inner = with_landscape_level(inner)
         inner = reskin(rename_colours(with_level_screens(file, inner), t), t)
         html = OUT / f"{args.girl}_{file}.html"
         png = OUT / f"{args.girl}_{file}.png"
@@ -595,7 +632,7 @@ def main():
         build.shoot(chrome, html, png, height)
         if args.canvas:
             args.canvas.mkdir(parents=True, exist_ok=True)
-            (args.canvas / f"{t['canvas']}{CANVAS_NAMES[file]}.dc.html").write_text(
+            (args.canvas / f"{t['canvas']}{build.CANVAS_NAMES[file]}.dc.html").write_text(
                 canvas_html(t, title, root, height), encoding="utf-8")
         print(png, height)
 
