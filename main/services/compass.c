@@ -126,6 +126,14 @@ void compass_watch(void) {
 }
 
 
+void compass_resume(void) {
+    const bool routine = atomic_load(&routine_running);
+    bno085_set_dynamic_calibration(sensor, routine ? SH2_CAL_GYRO | SH2_CAL_MAG : 0);
+    bno085_enable_magnetic_field_report(sensor, routine ? COMPASS_ROUTINE_REPORT_MS :
+                                        atomic_load(&watching) ? COMPASS_WATCH_REPORT_MS : 0);
+}
+
+
 bool compass_field(float field_ut[3], float * strength_ut, uint8_t * status) {
     if (sensor == NULL) {
         return false;

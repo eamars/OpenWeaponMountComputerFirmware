@@ -174,3 +174,46 @@ On the turret unit (`owmc-8626470`) on the PC port that flickers, by USB (COM11)
   - Unplugged, over Wi-Fi, `idle 60`: **pass**, light sleep 49.5 s of 60 (80%; ADR-024 measured 81% on battery), 3,828 sleeps, back on its timer, no restart.
   - Left on a flickering PC port: the unit no longer light-sleeps while the PC talks on the line. A port the PC has left idle (no pulses) while VBUS-good also drops could still let it sleep; the console is not in use then.
   - Plugged in again, `scenario state_change` over USB (`logs/rc/rc_state_change_20261209_210313.log`), the run that froze the unit at 02:32: **PASS**. Its second idle ran 18 s with USB read out; no light sleep (the sleep counter unchanged since the run unplugged), the `wake` over the console answered, no restart.
+
+## Step 5: the test session (2026-12-09)
+
+The final build (`v1.4.1-176+resolver`, step 8's included) on both units over the air: the turret unit (`owmc-8626470`, on the PC port that flickers) for the runs, unit 3861330 in the owner's hands for ADR-025's tests, read over Wi-Fi.
+
+**The runs:**
+
+| Test | Verdict |
+|---|---|
+| `scenario state_change` over USB (step 8) | PASS |
+| `scenario layer_tour --min-largest-dma 70000`, Standard skin, over USB and over Wi-Fi | FAIL on the mark only, as ADR-024 recorded: the largest DMA block is 47,104 B while Stream's Bluetooth is up. New: after the first Stream of a boot it stays at 53,248 B (73,728 before), the free total back to within 108 B, the same on every later round: one small allocation kept from the first start, splitting the block. Over USB two of the replies to `layer fg 3` were lost while Bluetooth started (the console, not the unit: none over Wi-Fi) |
+| Stream against Match, rotations 0 and 3 (`logs/rc/snaps/adr026/step5`) | Pass: waiting, Stream's message on Match's header line (portrait) and in Match's band (landscape); live and old hold seen with this layout on 2026-12-08, since changed only in colour |
+| Her picture when levelled (step 7's last) | Seen: the turret unit in the Claude skin, level in rotation 3 |
+| The first screen's live gauge (step 9's last but one) | Seen on 3861330: "Calibrated, 48 uT", "Field here 50 uT", Clear, as board 2.2 |
+
+**ADR-025's tests**, against the routine as step 9 left it. Tests 2 to 5 were covered today by step 9's runs: the moves recognised (many runs), passes in one round at 55.8, 53.8, 55.5, 50.4 and now 47.7 µT, the bearing checked by the owner against a landmark. The routine's limits stay as the owner decided (step 9).
+
+| Test | Result | Verdict |
+|---|---|---|
+| 1. Level zero before (`grav`, three placements on the owner's mark) | cant 0.94, 0.87, 0.90°; pitch 0.04 to 0.11° | Reference |
+| (a pass between) | pass 6: 20.3 s, accuracy high, mean 47.7 µT, steadiness 1.5 µT | |
+| 6. A restart | 48.4 to 49.2 µT at high accuracy at once | Pass |
+| 7. Switched off and on (power menu, button; `lastreset reason=POWERON`) | 45.9 to 46.5 µT at high accuracy | Pass: the sensor's saved calibration survives a power-off |
+| 8. A failure keeps the old one (the routine near steel, about 90 µT at accuracy 0, Cancel during the somersault) | Back where pass 6 passed: 49.3 to 50.4 µT at high accuracy | Pass: the old calibration is kept; a failure need not write it back. (Read first at the desk, it showed 88 µT at accuracy 0: that spot had become disturbed; a restart left it the same, the clean spot did not) |
+| 9. Level zero after | cant 0.65° and pitch −0.42° on all three placements: 0.25° and 0.47° from test 1 | Repeated: restarts and a sensor reset with the unit untouched moved nothing; then the unit as it stood (0.65°, −0.43°), one routine (pass 7), back on the mark: 0.59°, −0.30°, within placing. **Pass:** the routine does not move the level's zero; the first difference was how it sat on the mark. The accelerometer question does not go back to the owner |
+| 11. The beeper on the heading (the unit upright, still; `compass 30`, `beep 200 200 25` from 10 s to 20 s) | Heading 48.7 to 49.1° before, 49.0 to 49.3° beeping, 48.7 to 49.2° after; the field up to 2.4 µT higher while beeping, accuracy high throughout | Recorded: at most 0.3°, about the heading's own jitter |
+| 10. The gyroscope after (`aim 60`, untouched) | About the vertical: 0.57 mil settled to 0.26 mil over the minute, 0.13 mil a minute over its last 45 s (5 s means within ±0.05); 0.03 and 0.01 mil a minute about the other two axes | Pass in practice: the class of ADR-019's good starts (+0.02, −0.09 mil a minute), not its drifting state (8 to 43 mil a minute); above the planned 0.05 mil a minute, which ADR-019's own good start already exceeded |
+
+The sensor was reset after `compass 30` (which runs the magnetometer's self-calibration), back to pass 7's saved calibration.
+
+**Strong field, its Save, and what they showed** (3861330, a strong magnet on the desk):
+- Strong field seen as board 2.4 draws it (`logs/rc/snaps/adr026/step5/strong_field.png`): every reading's mean 555 µT, none at medium accuracy. Save recorded it ("Saved anyway: 554.6 uT", pass 9). A first try passed: the magnet was near for the steering wheel only, the mean of every reading 78.8 µT, under the 80 µT mark, and the pass judged on 150 readings in a normal field (51.3 µT).
+- **A pass reported saved when it was not** (found here, fixed): the save began, the sensor's I2C bus timed out, the driver reset the sensor, `compass_routine_end` returned `ESP_FAIL`, the record kept the magnet's 323.6 µT; the view refused a pass only for a restart caught before the save, so it showed Pass. Any failed save now shows "Sensor restarted", "Not saved", "It restarted before the pass was saved. Try again." The bus's timeout was seen once in about fifteen saves; not reproduced.
+- **The Compass page froze** (the owner's magnet did not move the field): Settings refreshed its top page twice a second whichever tile was on screen (a tile scrolled away is not hidden), so Settings › Compass, left on top, kept the compass's watch on for ever; then the remote control's `compass 30` (test 11) switched the field report off at its end, under the watch, and nothing switched it on again. Fixed at both: Settings refreshes a page only while its tile is on screen; `compass <s>` hands the report and the self-calibration back to the compass (`compass_resume()`). On the unit: with the page on top and the level tile showing, the field's count stops; back on Settings it runs; `compass 2` with the page open leaves the field reported.
+
+**Test 8 settled from the sensor's own record.** Field readings could not tell whether a failure keeps the old calibration (a run's start depends on where it stands). `compass dcd` reads the calibration data as the sensor's flash holds it (FRS record 0x1F1F, 65 words), logs its words and answers its CRC-32. On the unit:
+- every sensor restart rewrites the record: words 1 to 3, 12 to 14 and 37 to 42 (small values, by their size the gyroscope's zero-rate offset and its certainty) and word 64 change; everything else stays bit for bit;
+- a routine cancelled in the revolving door: the same, and nothing else;
+- a pass (pass 14, 47.8 µT): words 15 to 36 and 44 to 58 change, the calibration learnt.
+
+So a failure keeps the old calibration, and the failure screens' "Old calibration kept" is true. Writing it back is not needed.
+
+Build `v1.4.1-177+resolver` (ELF `logs/elf/step5_fixes.elf`) on 3861330; the turret unit runs `v1.4.1-176`.

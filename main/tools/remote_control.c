@@ -1636,8 +1636,7 @@ static void rc_compass_timer_cb(void *arg) {
     if (since_us >= rc_compass_length_us) {
         esp_timer_stop(rc_compass_timer);
         bno085_enable_rotation_vector_report(bno085_dev, 0);
-        bno085_enable_magnetic_field_report(bno085_dev, 0);
-        bno085_set_dynamic_calibration(bno085_dev, 0);    // as in use (ADR-025); a restart clears what was switched
+        compass_resume();
         ESP_LOGI(TAG, "compass end");
     }
 #endif  // USE_BNO085
@@ -1690,6 +1689,14 @@ static bool rc_cmd_compass(int argc, char **argv, char *reply, size_t reply_size
     if (argc == 2 && strcmp(argv[1], "save") == 0) {
         esp_err_t ret = bno085_save_calibration(bno085_dev);
         return rc_reply(reply, reply_size, ret == ESP_OK, ret == ESP_OK ? "@ok compass save" : "@err compass save");
+    }
+    // `compass dcd`: the calibration data as the hub's flash holds it, its length and CRC-32, to see what changes it
+    if (argc == 2 && strcmp(argv[1], "dcd") == 0) {
+        uint16_t words = 0;
+        uint32_t crc = 0;
+        esp_err_t ret = bno085_read_calibration_record(bno085_dev, &words, &crc);
+        return rc_reply(reply, reply_size, ret == ESP_OK,
+                        ret == ESP_OK ? "@ok compass dcd words=%u crc=%08" PRIx32 : "@err compass dcd", words, crc);
     }
     long autosave = 0;
     if (argc == 3 && strcmp(argv[1], "autosave") == 0 && rc_parse_long(argv[2], &autosave) &&

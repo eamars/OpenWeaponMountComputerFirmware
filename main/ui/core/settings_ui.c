@@ -9,6 +9,7 @@
 
 #include "app_cfg.h"
 #include "display_shape.h"
+#include "main_tileview.h"
 #include "ui_bridge.h"
 #include "value_editor.h"
 #include "wifi.h"
@@ -437,8 +438,10 @@ static void refresh_top(void) {
 }
 
 
+// Only while Settings is the tile on screen: a tile scrolled away is not hidden, and a page's rows may keep a sensor
+// reporting while they are read (the Compass page)
 static void refresh_timer_cb(lv_timer_t * timer) {
-    if (!lv_obj_is_hidden(root)) {
+    if (!lv_obj_is_hidden(root) && lv_tileview_get_tile_active(main_tileview) == lv_obj_get_parent(root)) {
         refresh_top();
     }
 }

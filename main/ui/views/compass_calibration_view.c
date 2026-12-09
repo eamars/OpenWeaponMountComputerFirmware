@@ -408,12 +408,13 @@ static void show_step(cc_step_t step) {
         lv_label_set_text(title_label, step == CC_FAIL_UNSTEADY ? "Not steady" :
                                        step == CC_FAIL_RESTART ? "Sensor restarted" : "Did not settle");
         lv_obj_set_style_text_color(title_label, UI_COLOUR_FAIL, LV_PART_MAIN);
-        set_caption("Old calibration kept", false);
+        // A restart may cut the sensor's save in half, so what it holds then is not known
+        set_caption(step == CC_FAIL_RESTART ? "Not saved" : "Old calibration kept", false);
         if (step == CC_FAIL_UNSTEADY) {
             set_body_lead("The field changed", "as it turned. Move away from metal.");
         }
         else if (step == CC_FAIL_RESTART) {
-            lv_label_set_text(body_label, "It restarted during the turns. Try again.");
+            lv_label_set_text(body_label, "It restarted before the pass was saved. Try again.");
         }
         else {
             set_body_lead("Turn it all the way round", "each time, a little slower.");
@@ -463,14 +464,14 @@ static void begin_routine(void) {
 }
 
 
-// False when a pass could not be saved (the sensor restarted during the routine)
+// False when a pass could not be saved: the sensor restarted during the routine, or while it saved
 static bool end_routine(bool save) {
     esp_err_t ret = ESP_OK;
     if (routine_running) {
         ret = compass_routine_end(save, result_mean);
         routine_running = false;
     }
-    return !(save && ret == ESP_ERR_INVALID_STATE);
+    return !(save && ret != ESP_OK);
 }
 
 
