@@ -73,22 +73,6 @@ def tile_page(kind, title_text, items, back=False, scroll=0.0, title_size=27):
     return screen("L", head_ + rows_at(150, 8, 294, 122, items) + bar)
 
 
-def dial(size=56, hour=3):
-    """The wind's clock: the bore up, in white; the wind's arrow in orange, from its hour, pointing in."""
-    import math
-    a = math.radians(hour * 30)
-    r = size / 2 - 3
-    cx = cy = size / 2
-    ox, oy = cx + (r + 1) * math.sin(a), cy - (r + 1) * math.cos(a)
-    ix, iy = cx + (r - 13) * math.sin(a), cy - (r - 13) * math.cos(a)
-    return (f'<svg width="{size}" height="{size}" viewBox="0 0 {size} {size}" aria-hidden="true" style="display:block">'
-            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="#9e9e9e" stroke-width="3"></circle>'
-            f'<line x1="{cx}" y1="{cy}" x2="{cx}" y2="{cy - r + 6}" stroke="#fff" stroke-width="4" '
-            f'stroke-linecap="round"></line>'
-            f'<line x1="{ox}" y1="{oy}" x2="{ix}" y2="{iy}" stroke="{ORANGE}" stroke-width="4" stroke-linecap="round">'
-            f'</line><circle cx="{ix}" cy="{iy}" r="4" fill="{ORANGE}"></circle></svg>')
-
-
 # ---- the target card --------------------------------------------------------------------------------------------------
 
 def solved_with(lines):
@@ -108,7 +92,7 @@ NO_RIFLE = [("No rifle yet", 24, "#fff"), ("Swipe right for Rifles", 20, ORANGE)
 def stage_wind(speed="4.0 / 6.0", where="from 3:00 at A"):
     def draw(w, h):
         return (f'<div style="width:{w}px;height:{h}px;background:{GREY};border-radius:22px;display:flex;'
-                f'align-items:center;gap:14px;padding:0 16px;box-sizing:border-box">{dial()}'
+                f'align-items:center;padding:0 16px;box-sizing:border-box">'
                 f'<div><div style="font-size:20px;line-height:24px;color:{CAPTION}">Wind</div>'
                 f'<div style="font-size:28px;line-height:34px">{speed}<span style="font-size:18px;color:{SOFT}"> m/s'
                 f'</span></div><div style="font-size:18px;line-height:22px;color:{ORANGE}">{where}</div></div></div>')
@@ -257,7 +241,7 @@ R1 = (title(R1_TITLE, "Works out the holds for every target of a stage, for the 
               note("<b>Set up once:</b> a rifle, then the weather. <b>Each stage:</b> the target card, nearest the "
                    "level."),
               note("<b>How many targets</b> the card holds is the dope card's own setting, Settings › Stage › Card "
-                   "size: 1, 10, 12 or 15. With 1 the card is a single target and its inputs (board 27.2)."))) +
+                   "size: 1, 10, 12 or 15. With 1 the card has one target's row; it works the same (board 27.2)."))) +
       row(col(280, head("WEATHER"), shot(tile_page("P", "Weather", WEATHER[:3]))),
           col(280, head("RIFLES"), shot(tile_page("P", "Rifles", RIFLES[:3]))),
           col(280, head("TARGET CARD"), shot(stage_p())),
@@ -303,15 +287,16 @@ def at(x, y, w, h, f):
     return box(x, y, w, h, f(w, h))
 
 
-def value_cell(caption, value, unit="", lead="", size=40):
-    """A grey cell that opens an editor: its caption over its value."""
+def value_cell(caption, value, unit="", lead="", size=40, sub=""):
+    """A grey cell that opens an editor: its caption over its value, and an optional line under it."""
     def draw(w, h):
         u = f'<span style="font-size:20px;color:{SOFT}"> {unit}</span>' if unit else ""
+        under = f'<div style="font-size:20px;line-height:24px;color:{SOFT}">{sub}</div>' if sub else ""
         return (f'<div style="width:{w}px;height:{h}px;background:{GREY};border-radius:22px;display:flex;'
                 f'flex-direction:column;align-items:center;justify-content:center;gap:2px">'
                 f'<div style="font-size:20px;line-height:24px;color:{CAPTION}">{caption}</div>'
                 f'<div style="display:flex;align-items:center;gap:8px">{lead}<span style="font-size:{size}px;'
-                f'line-height:{size + 6}px">{value}{u}</span></div></div>')
+                f'line-height:{size + 6}px">{value}{u}</span></div>{under}</div>')
     return draw
 
 
@@ -319,8 +304,8 @@ def holds_top(caption):
     return f'<div style="font-size:17px;line-height:22px;color:{ORANGE}">{caption}</div>'
 
 
-def from_cell(caption="From", value="3:00", size=40, dial_size=48):
-    return value_cell(caption, value, "", dial(dial_size), size)
+def from_cell(caption="From", value="3:00", size=40):
+    return value_cell(caption, value, "", "", size)
 
 
 def working_row(label, value, left=""):
@@ -344,27 +329,20 @@ def confirm_screen(question, action_label):
 
 # ---- 27.2 the target card ---------------------------------------------------------------------------------------------
 
-ONE_CAPTION = RIFLE + " • 3° up"
+def card_one_p():
+    """Card size 1: the same card, with one target's row; Add target is gone, as on any full card."""
+    return screen("P", rows_at(8, 8, 264, 133, [solved_with(IN_USE), stage_wind("4.0", "from 3:00 at A"),
+                                                target("A", "520 m • ref.", "3.5", "R0.9", None, True)]))
 
 
-def one_p():
-    return screen("P", at(8, 8, 264, 133, holds_cols("3.5", "R0.9", "1.3", "Wind • 3:00", holds_top(ONE_CAPTION), 52, 40)) +
-                  at(8, 161, 122, 133, value_cell("Range", "520", "m")) +
-                  at(150, 161, 122, 133, value_cell("Wind", "4.0", "m/s", size=36)) +
-                  at(8, 314, 264, 133, from_cell()))
-
-
-def one_l():
-    return screen("L", at(8, 8, 440, 122, holds_cols("3.5", "R0.9", "1.3", "Wind • 3:00", holds_top(ONE_CAPTION), 56, 46)) +
-                  at(8, 150, 133, 122, value_cell("Range", "520", "m", size=36)) +
-                  at(161, 150, 134, 122, value_cell("Wind", "4.0", "m/s", size=34)) +
-                  at(315, 150, 133, 122, from_cell(size=32, dial_size=36)))
-
-
-def one_end():
-    return screen("P", at(8, 8, 264, 133, solved_with(IN_USE)) +
-                  text(24, 168, 240, "The dope card: sent", 18, SOFT) +
-                  at(8, 200, 264, 122, action("Send to the<br>dope card", MAIN, 26)))
+def target_a_page_p():
+    """Target A's page: as any target's; the last target has no Next."""
+    back = action(f'<span style="color:{ORANGE};font-size:40px">‹ A</span>', GREY)
+    return screen("P", at(8, 8, 122, 96, back) +
+                  at(8, 116, 264, 172, holds_cols("3.5", "R0.9", None, "Wind • 3:00",
+                                                  holds_top("520 m • ref. • 3° up"), 56, 42)) +
+                  at(8, 306, 122, 142, value_cell("Range", "520", "m", size=36)) +
+                  at(150, 306, 122, 142, value_cell("Aimed", "ref.", "", size=30, sub="3° up")))
 
 
 def target_page_p():
@@ -375,7 +353,7 @@ def target_page_p():
     return screen("P", at(8, 8, 122, 96, back) + at(150, 8, 122, 96, nxt) +
                   at(8, 116, 264, 172, holds_cols("2.5", "R0.6", "0.9", "Wind • 2:30", holds_top("410 m • 15° R • 3° up"), 56, 42)) +
                   at(8, 306, 122, 142, value_cell("Range", "410", "m", size=36)) +
-                  at(150, 306, 122, 142, value_cell("Aimed", "15° R", "", size=30)))
+                  at(150, 306, 122, 142, value_cell("Aimed", "15° R", "", size=30, sub="3° up")))
 
 
 def target_page_l():
@@ -383,7 +361,7 @@ def target_page_l():
     return screen("L", at(8, 8, 133, 122, back) +
                   at(150, 8, 298, 122, holds_cols("2.5", "R0.6", "0.9", "Wind • 2:30", "", 50, 38)) +
                   at(8, 150, 133, 122, value_cell("Range", "410", "m", size=34)) +
-                  at(161, 150, 134, 122, value_cell("Aimed", "15° R", "", size=30)) +
+                  at(161, 150, 134, 122, value_cell("Aimed", "15° R", "", size=28, sub="3° up")) +
                   at(315, 150, 133, 122, action(f'<span style="font-size:20px;color:{CAPTION}">Next</span>&nbsp;'
                                                f'<span style="color:{ORANGE};font-size:36px">C ›</span>', GREY)))
 
@@ -403,16 +381,17 @@ def aim_dial(size, turn):
             f'<circle cx="{c}" cy="{c}" r="4" fill="#fff"></circle></svg>')
 
 
-def aim_values(x, y, w, cap=16, size=36, gap=52):
-    return (text(x, y, w, "Direction from A", cap, CAPTION) + text(x, y + 18, w, "15° R", size, "#fff", "left", size + 4) +
+def aim_values(x, y, w, cap=16, size=36, gap=52, direction="15° R"):
+    return (text(x, y, w, "Direction from A", cap, CAPTION) +
+            text(x, y + 18, w, direction, size, "#fff", "left", size + 4) +
             text(x, y + gap + 18, w, "Inclination", cap, CAPTION) +
             text(x, y + gap + 36, w, "3° up", size, "#fff", "left", size + 4))
 
 
-def aim_p():
+def aim_p(name="B", turn=15, direction="15° R"):
     """Aim at a target: the rifle's direction from target A and its inclination, live; Set keeps both."""
-    return screen("P", text(8, 10, 264, "Aim at B", 22, CAPTION, "center") +
-                  box(16, 52, 100, 100, aim_dial(100, 15)) + aim_values(132, 44, 136) +
+    return screen("P", text(8, 10, 264, f"Aim at {name}", 22, CAPTION, "center") +
+                  box(16, 52, 100, 100, aim_dial(100, turn)) + aim_values(132, 44, 136, direction=direction) +
                   at(8, 184, 264, 122, action("Set", BLUE, 32)) +
                   at(8, 326, 122, 122, action("Clear", GREY, 28)) +
                   at(150, 326, 122, 122, action("Cancel", GREY, 28)))
@@ -461,18 +440,20 @@ def sent_end(state="sent"):
                   box(8, 314, 264, 96, danger("Clear all")(264, 96)))
 
 
-R2_TITLE = "The target card: one target, or a stage's"
+R2_TITLE = "The target card: one target or a whole stage"
 R2 = (title(R2_TITLE, "How many targets the card holds is the dope card's Card size (Settings › Stage): 1 for a "
-                      "single target, as a Kestrel's front screen; 10, 12 or 15 for a match stage, named A, B, C… "
-                      "or 1, 2, 3… as the dope card is.") +
-      row(col(280, head("ONE TARGET (CARD SIZE 1)"), shot(one_p())),
-          col(456, head("&nbsp;"), shot(one_l(), "Landscape")),
-          col(456, head("&nbsp;"),
-              note("<b>The holds on top</b>, read only, white on black: elevation and wind in mil, signed as the "
-                   "dope card writes them, for the rifle in use and the shot's angle from the level, live.", 0),
-              note("<b>Below, the inputs:</b> tap one to change it. <b>Range</b> opens the editor; <b>Wind</b> "
-                   "opens the wind's page (board 27.3); <b>From</b> is the wind's clock direction against the bore, "
-                   "aimed into the wind or set by hand."))) +
+                      "single target, as on a Kestrel's front screen; 10, 12 or 15 for a match stage, named A, B, "
+                      "C… or 1, 2, 3… as the dope card is. The card works the same at any size.") +
+      row(col(280, head("ONE TARGET (CARD SIZE 1)"), shot(card_one_p())),
+          col(280, head("&nbsp;"), shot(target_a_page_p(), "Tap its row")),
+          col(280, head("&nbsp;"), shot(aim_p("A", 0, "0°"), "Tap Aimed")),
+          col(316, head("&nbsp;"),
+              note("<b>One target is the same card with one row:</b> the rifle and weather, the wind, target A. "
+                   "Once the card is full, Add target is gone; the last target's page has no Next.", 0),
+              note("<b>The holds</b>, read only: elevation and wind in mil, signed as the dope card writes them, "
+                   "each in its column under its grey caption."),
+              note("<b>Aimed</b> keeps the target's inclination, and its direction from A. A is the card's "
+                   "reference: its own direction is 0°."))) +
       row(col(280, head("A STAGE: A TARGET'S PAGE"), shot(target_page_p(), "Tap a target's row")),
           col(456, head("&nbsp;"), shot(target_page_l(), "Landscape")),
           col(456, head("&nbsp;"),
@@ -487,15 +468,12 @@ R2 = (title(R2_TITLE, "How many targets the card holds is the dope card's Card s
               note("<b>Aim at the target and tap Set.</b> The screen shows, live, the rifle's <b>direction from "
                    "A</b> (the dial: A's line the orange mark, the bore the white line) and its <b>inclination</b> "
                    "up or down. Set keeps both, so each target gets its own wind direction and angle.", 0),
-              note("<b>Clear</b> forgets the aim; <b>Cancel</b> leaves it as it was. A is the card's reference: its "
-                   "own direction is 0°."))) +
-      row(col(280, head("ONE TARGET, SCROLLED"), shot(one_end())),
-          col(280, head("A STAGE, SCROLLED"), shot(card_middle_p())),
+              note("<b>Clear</b> forgets the aim; <b>Cancel</b> leaves it as it was."))) +
+      row(col(280, head("A STAGE, SCROLLED"), shot(card_middle_p())),
           col(280, head("RANGE"), shot(editor_screen("B • Range", "410 m", "-1 m", "+1 m"))),
-          col(316, head("&nbsp;"),
-              note("<b>One target:</b> below its inputs, what the holds are worked out with, and Send.", 0),
+          col(632, head("&nbsp;"),
               note("<b>A stage:</b> a row per target with a range, three to a screen; the current target is "
-                   "outlined in white."),
+                   "outlined in white.", 0),
               note("<b>Range:</b> a press, 1 m; hold, 10 m a step, repeating while held. Done keeps it."))) +
       row(col(280, head("SENDING"), shot(sent_end()), ),
           col(280, head("THE LEVEL, AFTER SEND"), shot(dope_level(), "The Dope foreground")),
@@ -520,7 +498,7 @@ R2 = (title(R2_TITLE, "How many targets the card holds is the dope card's Card s
 def wind_page_p():
     return screen("P", at(8, 8, 122, 133, value_cell("Wind", "4.0", "m/s", size=36)) +
                   at(150, 8, 122, 133, value_cell("Gust", "6.0", "m/s", size=36)) +
-                  at(8, 161, 122, 133, from_cell("From, at A", "3:00", 32, 36)) +
+                  at(8, 161, 122, 133, from_cell("From, at A", "3:00", 36)) +
                   at(150, 161, 122, 133, value_cell("From the", "Kestrel", "", size=26)) +
                   at(8, 314, 264, 133, action("Done", BLUE, 32)))
 
@@ -528,14 +506,14 @@ def wind_page_p():
 def wind_page_l():
     return screen("L", at(8, 8, 133, 122, value_cell("Wind", "4.0", "m/s", size=34)) +
                   at(161, 8, 134, 122, value_cell("Gust", "6.0", "m/s", size=34)) +
-                  at(315, 8, 133, 122, from_cell("From, at A", "3:00", 30, 32)) +
+                  at(315, 8, 133, 122, from_cell("From, at A", "3:00", 34)) +
                   at(8, 150, 287, 122, action("Done", BLUE, 32)) +
                   at(315, 150, 133, 122, value_cell("From the", "Kestrel", "", size=24)))
 
 
 def wind_aim_p():
     return screen("P", text(8, 12, 264, "Aim into the wind", 22, CAPTION, "center") +
-                  box(36, 46, 64, 64, dial(64, 3)) + text(108, 50, 150, "3:00", 52, "#fff", "left", 60) +
+                  text(8, 46, 264, "3:00", 56, "#fff", "center", 64) +
                   text(8, 118, 264, "at A, tap Set", 18, ORANGE, "center") +
                   at(8, 150, 122, 80, action("-0:30", GREY, 26)) + at(150, 150, 122, 80, action("+0:30", GREY, 26)) +
                   at(8, 246, 264, 64, action("Cancel", GREY, 26)) +
@@ -545,7 +523,7 @@ def wind_aim_p():
 def wind_reading_p():
     return screen("P", at(8, 8, 122, 133, value_cell("Wind", "4.0", "m/s", size=36)) +
                   at(150, 8, 122, 133, value_cell("Gust", "6.0", "m/s", size=36)) +
-                  at(8, 161, 122, 133, from_cell("From, at A", "3:00", 32, 36)) +
+                  at(8, 161, 122, 133, from_cell("From, at A", "3:00", 36)) +
                   box(150, 161, 122, 133, f'<div style="width:122px;height:133px;background:{GREY};border-radius:22px;'
                                           f'display:flex;align-items:center;justify-content:center;text-align:center;'
                                           f'font-size:20px;line-height:24px;color:{ORANGE};padding:0 8px;'
