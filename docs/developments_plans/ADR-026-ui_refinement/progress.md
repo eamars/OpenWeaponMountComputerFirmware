@@ -154,3 +154,23 @@ The owner asked for every screen to be checked against its board, in layout and 
   - The owner checked the bearing against a landmark, then calibrated again away from the steel (`logs/rc/rc_send_20261209_202421.log`): a pass in 20.0 s, accuracy high, mean 50.4 µT, standard deviation 1.3; record 50.4 µT, pass 5. **Owner: the routine is fine now.**
 - **Not yet seen on the unit:** Strong field and its Save (the owner could not make the steel bend the field past 80 µT again); the gauge on the first screen is not snapped.
 - **The editions** (`explore/girl_boards.py`): boards 2.2 to 2.4 and 4.1 rendered again for Claude and DeepSeek, their speech bubbles saying the full turns, unplugging the charger and the Strong field choice; on the canvas's Editions page, its rows moved down to fit.
+
+## Step 8: the freeze in light sleep (2026-12-09)
+
+On the turret unit (`owmc-8626470`) on the PC port that flickers, by USB (COM11), the owner at it. Its USB input limit set to 1000 mA in RAM (`pmic ilim 1000`), as ADR-024 did to make the port flicker: 13 changes of USB power in a minute, USB in 64% of the time, the battery full. Each try: the USB console open and read, `idle` sent over it the moment the PMIC read USB out (`logs/rc/freeze_repro_*.log`).
+
+| Try | What | Result |
+|---|---|---|
+| 1 | `idle 60`, the console read for 150 s | The unit idled, light-slept (USB read out for 1.7 s of it) and woke on its timer, well (uptime ran on). The console sent nothing more: not after a `reboot` either, until the owner replugged |
+| 2 | The same, `state` sent over the console every 5 s for 3 minutes, as `state_change` does | The same: the unit well, the console silent |
+| — | `hang` over Wi-Fi with the console in that state | Restarted in 10 s, `lastreset reason=TASK_WDT wdt="lvgl (CPU 0/1)"` with its dump and backtrace: a dead console does not stop the watchdog's record |
+| 3 | `idle` with no timer (as `state_change`), `wake` over the console a minute later | The `wake` arrived (the unit left idle at once), but no line came back: the console still received and no longer sent |
+
+- **The broken rule:** no light sleep while a cable is in. The firmware judged the cable by the PMIC's VBUS-good bit alone, and on this port the bit drops for 2 to 6 s at a time with the cable in. USB Serial/JTAG does not survive a light sleep on the S3: its sending side stays dead until a replug.
+- **The freeze itself was not reproduced** (3 of 3 tries the unit stayed well). Both freezes on record (2026-12-06 22:05, 2026-12-09 02:32) happened in this one condition only, after longer idles. The fix takes the condition away; it does not prove it was their cause.
+- **The fix** (`sdkconfig.defaults.esp32s3`): `CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION`, ESP-IDF's lock against light sleep while the host's 1 ms frame pulses arrive, beside the firmware's lock on VBUS-good. Either one keeps the chip awake. ADR-009 had tried ESP-IDF's lock alone: it let the chip sleep when the PC paused its pulses. Both together let it sleep only when both say the cable is out. No code changed; `sdkconfig` differs by that one line.
+- **On the unit** (`v1.4.1-176+resolver`, by OTA; ELF in `logs/elf/step8_usj_lock.elf`):
+  - The same try (`idle 60`, `state` every 5 s for 3 minutes, USB read out for 1.7 s of the idle, as in try 1): **pass**, 35 of 35 replies, the console live at the end, 0 light sleeps.
+  - Unplugged, over Wi-Fi, `idle 60`: **pass**, light sleep 49.5 s of 60 (80%; ADR-024 measured 81% on battery), 3,828 sleeps, back on its timer, no restart.
+  - Left on a flickering PC port: the unit no longer light-sleeps while the PC talks on the line. A port the PC has left idle (no pulses) while VBUS-good also drops could still let it sleep; the console is not in use then.
+  - Plugged in again, `scenario state_change` over USB (`logs/rc/rc_state_change_20261209_210313.log`), the run that froze the unit at 02:32: **PASS**. Its second idle ran 18 s with USB read out; no light sleep (the sleep counter unchanged since the run unplugged), the `wake` over the console answered, no restart.
