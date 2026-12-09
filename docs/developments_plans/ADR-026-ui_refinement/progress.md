@@ -144,8 +144,8 @@ The owner asked for every screen to be checked against its board, in layout and 
 
 - **Built:** each move a full turn, its twist about the move's axis added up report by report, done at 330°; one round, ending in Pass, Strong field (Try again, Cancel, Save), Did not settle or Not steady, steadiness by the strength's standard deviation (under 5 µT); the field gauge on the first screen of a unit calibrated before, and on Pass and Strong field. The moves' arrows are two arrows chasing each other on the move's axis, off the unit (owner), the unit off the centre so the two sit together. Boards 2.2 to 2.4 and 4.1 were redrawn and approved first.
 - **The high field was the charger** (owner, by trying it): the second unit's 130 to 176 µT came from charging over USB. On USB power the first screen now asks to unplug it ("On the charger").
-- **On the unit** (the second unit, by USB):
-  - `v1.4.1-167+resolver`: the first screen and the still step snapped as board 2.2 draws them. The owner's hand run passed: record 55.8 µT, pass 1.
-  - `v1.4.1-169+resolver`: the charger screen and move 1's arrows snapped as boards 2.2 and 2.3 draw them. The owner's hand run passed: record 53.8 µT, pass 2.
-  - Neither run's log was kept: the replug restarts the unit, and the kept log records only while Wi-Fi remote control is on.
-- **Not yet seen on the unit:** the field gauge unplugged, Strong field and its Save, Did not settle, Not steady.
+- **On the unit** (unit 3861330):
+  - `v1.4.1-167+resolver`, by USB: the first screen and the still step snapped as board 2.2 draws them. The owner's hand run passed: record 55.8 µT, pass 1.
+  - `v1.4.1-169+resolver`, by USB: the charger screen and move 1's arrows snapped as boards 2.2 and 2.3 draw them. The owner's hand run passed: record 53.8 µT, pass 2. Neither run's log was kept: the replug restarts the unit, and the kept log records only while Wi-Fi remote control is on.
+  - The same build, unplugged, its log read over Wi-Fi (`logs/rc/rc_send_20261209_201048.log`): a pass in 23.6 s from Start. The still step 3.0 s (on table from the first reading); the steering wheel done at 11.1 s, the somersault 17.7 s, the revolving door 23.6 s, about 6 to 8 s each, the last turned the other way round (the count negative, done all the same). The turn's count rose steadily through each move. Accuracy high (3) throughout, the field 51.6 to 58.4 µT, mean 55.5, standard deviation 1.2 (the limit 5); record 55.5 µT, pass 3. Afterwards, unplugged and still: 56.0 µT, where the charger had read 137.
+- **Not yet seen on the unit:** Strong field and its Save, Did not settle, Not steady; the gauge on the first screen is not snapped (the reading it shows, 56 µT, is Clear).
