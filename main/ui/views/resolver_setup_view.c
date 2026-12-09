@@ -120,6 +120,7 @@ HEAPS_CAPS_ATTR static lv_obj_t * rifle_values[BALLISTICS_RIFLE_MAX];
 static lv_obj_t * read_label = NULL;
 static lv_obj_t * read_note = NULL;             // under the read's words: why the last read failed
 static bool read_started = false;               // the read was started here, so the button follows it
+static uint32_t read_sequence = 0;              // the Kestrel's status when Read was tapped
 static uint32_t rifles_shown_visible = UINT32_MAX;
 static uint32_t rifles_shown_id = UINT32_MAX;
 static uint32_t rifles_shown_kestrel = UINT32_MAX;
@@ -127,6 +128,7 @@ static uint32_t rifles_shown_kestrel = UINT32_MAX;
 // A rifle's page, on the Rifles tile
 HEAPS_CAPS_ATTR static page_t rifle_page;
 static int rifle_page_index = -1;               // the kept rifle shown; -1 when the page is closed
+static char rifle_page_name[RESOLVER_NAME_SIZE]; // its name: a read can put another rifle in its place
 static lv_obj_t * rifle_in_use = NULL;          // the line "In use", for the rifle in use
 static lv_obj_t * rifle_use = NULL;             // Use this rifle, the action, for any other
 HEAPS_CAPS_ATTR static lv_obj_t * info_values[INFO_COUNT];
@@ -830,12 +832,17 @@ The Rifles tile
 ----------------------------------------------------
 */
 
-// The read's button: orange with its words; while the read runs, grey with orange words, as Pull on the dope tile; a
-// read that failed says why under the words until the next tap
+// The read's button: orange with its words; while the read runs, grey with orange words, as Pull on the dope tile;
+// while another of the Kestrel's jobs runs, grey, "The Kestrel is busy". A read that failed says why under the words
+// until the next tap; one that ended well lets the button go
 static void show_read(void) {
     const kestrel_status_t k = kestrel_get_status();
     rifles_shown_kestrel = k.sequence;
     const bool running = k.state == KESTREL_PULL_RUNNING;
+    const bool ended = read_started && k.sequence != read_sequence && !running;
+    if (ended && k.state == KESTREL_PULL_DONE) {
+        read_started = false;
+    }
     lv_obj_t * read = rifle_rows[RIFLE_ROW_READ];
     ui_button_set_look(read, running ? UI_LOOK_NEUTRAL : UI_LOOK_ACTION);
     lv_obj_set_style_text_color(read_label, running ? UI_COLOUR_ACCENT : UI_COLOUR_ACTION_INK, LV_PART_MAIN);
@@ -846,8 +853,10 @@ static void show_read(void) {
     else {
         lv_label_set_text(read_label, "Read from\nKestrel 5700");
     }
-    const bool failed = read_started && k.state == KESTREL_PULL_FAILED;
+    const bool failed = read_started && ended && k.state == KESTREL_PULL_FAILED;
     lv_obj_set_hidden(read_note, !failed);
+    // With why under them, the words are smaller, so both fit in the row
+    lv_obj_set_style_text_font(read_label, failed ? &lv_font_montserrat_24 : &lv_font_montserrat_28, LV_PART_MAIN);
     if (failed) {
         lv_label_set_text(read_note, k.message);
     }
@@ -887,11 +896,11 @@ static void show_rifle_page(void) {
         return;
     }
     char name[RESOLVER_NAME_SIZE];
-    resolver_rifle_info_t r;
-    if (!ballistics_rifle_name(rifle_page_index, name, sizeof(name)) || !ballistics_rifle_info(rifle_page_index, &r)) {
-        // Gone (deleted, or replaced by a read): back to the list
+    if (!ballistics_rifle_name(rifle_page_index, name, sizeof(name)) || strcmp(name, rifle_page_name) != 0) {
+        // Gone (deleted, or another rifle put in its place by a read): back to the list, its question closed
         rifle_page_index = -1;
         lv_obj_set_hidden(rifle_page.root, true);
+        ui_confirm_close(confirm);
         return;
     }
     if (strcmp(lv_label_get_text(rifle_page.title), name) != 0) {
@@ -899,10 +908,19 @@ static void show_rifle_page(void) {
         layout_page(&rifle_page);   // the title's size follows its length
     }
 
-    // The rifle in use says so; another rifle has Use this rifle, the action, in the same place
+    // The rifle in use says so; another rifle has Use this rifle, the action, in the same place. A kept rifle whose
+    // numbers cannot be worked out shows none and cannot be used, but can still be deleted
+    resolver_rifle_info_t r;
+    const bool known = ballistics_rifle_info(rifle_page_index, &r);
     const bool in_use = rifle_page_index == ballistics_rifle_in_use();
     lv_obj_set_hidden(rifle_in_use, !in_use);
-    lv_obj_set_hidden(rifle_use, in_use);
+    lv_obj_set_hidden(rifle_use, in_use || !known);
+    if (!known) {
+        for (int i = 0; i < INFO_COUNT; i++) {
+            lv_label_set_text(info_values[i], "-");
+        }
+        return;
+    }
 
     lv_label_set_text_fmt(info_values[INFO_VELOCITY], "%ld m/s", lroundf(r.muzzle_velocity_ms));
     lv_label_set_text_fmt(info_values[INFO_ZERO], "%ld m", lroundf(r.zero_range_m));
@@ -960,6 +978,9 @@ static void rifles_timer_cb(lv_timer_t * timer) {
 
 
 static void open_rifle_page(int index) {
+    if (!ballistics_rifle_name(index, rifle_page_name, sizeof(rifle_page_name))) {
+        return;
+    }
     rifle_page_index = index;
     lv_obj_scroll_to_y(rifle_page.list, 0, LV_ANIM_OFF);
     lv_obj_set_hidden(rifle_page.root, false);
@@ -976,6 +997,7 @@ static void rifle_row_clicked_cb(lv_event_t * e) {
     else if (index == RIFLE_ROW_READ && kestrel_get_status().state != KESTREL_PULL_RUNNING) {
         // The gun selected on the Kestrel; the button shows how it goes, a refusal says why
         read_started = true;
+        read_sequence = kestrel_get_status().sequence;
         kestrel_request_rifle();
         show_read();
     }
@@ -999,7 +1021,10 @@ static void use_clicked_cb(lv_event_t * e) {
 
 
 static void delete_answered(bool confirmed, void * ctx) {
-    if (!confirmed || rifle_page_index < 0) {
+    char name[RESOLVER_NAME_SIZE];
+    // Only the rifle the question named: a read may have put another in its place since
+    if (!confirmed || rifle_page_index < 0 || !ballistics_rifle_name(rifle_page_index, name, sizeof(name)) ||
+        strcmp(name, rifle_page_name) != 0) {
         return;
     }
     ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_delete_rifle(rifle_page_index));
@@ -1080,7 +1105,8 @@ static void create_rifles_list(void) {
     read_note = lv_label_create(read);
     lv_obj_set_width(read_note, lv_pct(100));
     lv_label_set_long_mode(read_note, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_style_text_font(read_note, &lv_font_montserrat_20, LV_PART_MAIN);
+    lv_obj_set_style_text_font(read_note, &lv_font_montserrat_18, LV_PART_MAIN);
+    lv_obj_set_height(read_note, lv_font_get_line_height(&lv_font_montserrat_18));     // one line, cut with dots
     lv_obj_set_style_text_align(read_note, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_obj_set_hidden(read_note, true);
     rifle_rows[RIFLE_ROW_READ] = read;

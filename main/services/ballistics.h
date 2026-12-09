@@ -83,7 +83,8 @@ typedef struct {
 
 typedef struct {
     bool have_rifle;
-    uint32_t rifle_id;              // counts rifles taken, so a reader redraws only on a change
+    uint32_t rifle_id;              // counts changes to the rifle in use and the rifles kept, so a reader
+                                    // redraws only on a change
     resolver_rifle_info_t rifle;
     // The last rifle read's comparison: the Kestrel's live solution, and the unit's holds for the same shot
     bool have_check;

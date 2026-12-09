@@ -38,9 +38,19 @@ The custom curve agrees exactly. The G1 gun's elevation is 0.17 to 0.20 mil apar
 - Without the resolver: a clean build with no warnings and none of the resolver in the image; on the unit, no resolver tiles, `tile 3 1` answers `no_tile`, a right swipe stays on the level; Card size 1: the hub reads "1 target", "Next target on a shot" is hidden, the level shows A with no next, Pull read one target without asking (9.3 s). `scenario state_change`: PASS.
 - With the resolver: a clean build with no warnings. `scenario state_change`: FAIL, `save system: @err busy` right after a rotation. A rotation now takes 2.0 s to settle (from the new rotation to the tile view's next frame), against 0.7 s without the resolver and 1.2 to 1.4 s before this ADR; the remote control waits 2 s for the screen. LVGL lays out every object of every tile on a rotation, hidden or not: the target card's rotation handler takes 186 ms, Rifles' 25 ms, Weather's 29 ms, and the rest is LVGL's layout of their objects.
 
+**The second independent review (2026-12-10)**, of the built code, found five things, none a crash. Four are put right and checked on the unit (the meter out of HUD Connect, so a pull searched for 60 s):
+
+- Rifles' Read followed every later job of the Kestrel's after its first use, and showed their failures as its own. It now follows only its own read: during the pull it read "The Kestrel is busy", and after the pull failed it showed no reason; its own failed read showed "Kestrel not found: on, i..." under smaller words (the reason is cut to one line in the row).
+- A rifle's page, and its Delete question, stayed on its place in the list when a read put another rifle there: Delete could have deleted the rifle just received. The page now keeps the rifle's name, closes when another rifle takes its place, and Delete deletes only the rifle the question named. A deletion now also redraws the list (it did not when the rifle was not in use).
+- A kept rifle whose numbers could not be worked out could not be opened, so not deleted: its page now opens with "-" for each number and no Use this rifle.
+- The wind page's Kestrel cell, tapped while another job ran, took that job's outcome as its own: it says "Kestrel is busy" until that job ends, then "Read from Kestrel" again (seen during the pull).
+
+The fifth is a decision: with Card size 1, the targets kept past the card still take part on the target card. A hidden target that is aimed can be the reference ("from 3:00 at B", "Aim B first" on a card that shows only A), Clear all counts and clears them, and Send overwrites them on the dope card, while a pull keeps them.
+
 **Open:**
 
 - The G1 gap above.
+- What targets hidden past the card size do on the target card (the review's fifth point): a decision for the owner.
 - The rotation's time with the resolver: a decision for the owner.
 - `ui_snaps.py` across the screens in both rotations, and the owner's walk from an empty unit to Send (step 4's first check).
 - A vertical swipe at the top of the target card, where the list cannot scroll, opened the row under the finger (seen once, with the remote control's swipe).

@@ -121,8 +121,9 @@ HEAPS_CAPS_ATTR static cell_t gust_cell;
 HEAPS_CAPS_ATTR static cell_t from_cell;
 HEAPS_CAPS_ATTR static cell_t kestrel_cell;
 static lv_obj_t * wind_done = NULL;
-static uint32_t kestrel_read_sequence = 0;     // the Kestrel's status when the cell was tapped
+static uint32_t kestrel_read_sequence = 0;      // the Kestrel's status when the cell was tapped
 static bool kestrel_read_started = false;       // the Kestrel cell shows how its read goes, from its tap to the close
+static bool kestrel_busy_shown = false;         // tapped while another of the Kestrel's jobs ran
 static uint32_t shown_kestrel_sequence = UINT32_MAX;
 
 // What is shown, so the timer redraws only on a change
@@ -544,11 +545,15 @@ static void show_kestrel_cell(void) {
         lv_label_set_text(kestrel_cell.value, ended ? k.message : "Reading the Kestrel...");
     }
     else {
-        lv_obj_set_style_text_font(kestrel_cell.value, &lv_font_montserrat_28, LV_PART_MAIN);
+        // Tapped while another job ran: "Kestrel is busy" until that job ends, then the cell as before
+        kestrel_busy_shown = kestrel_busy_shown && k.state == KESTREL_PULL_RUNNING;
+        lv_obj_set_hidden(kestrel_cell.caption, kestrel_busy_shown);
+        lv_obj_set_style_text_font(kestrel_cell.value, kestrel_busy_shown ? &lv_font_montserrat_20 :
+                                   &lv_font_montserrat_28, LV_PART_MAIN);
         lv_obj_set_style_text_color(kestrel_cell.value, UI_COLOUR_TEXT, LV_PART_MAIN);
         lv_label_set_long_mode(kestrel_cell.value, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_height(kestrel_cell.value, LV_SIZE_CONTENT);
-        lv_label_set_text(kestrel_cell.value, "Kestrel");
+        lv_label_set_text(kestrel_cell.value, kestrel_busy_shown ? "Kestrel is busy" : "Kestrel");
     }
 }
 
@@ -598,7 +603,7 @@ static void refresh(void) {
 
 
 static void refresh_timer_cb(lv_timer_t * timer) {
-    if (kestrel_read_started && kestrel_get_status().sequence != shown_kestrel_sequence) {
+    if ((kestrel_read_started || kestrel_busy_shown) && kestrel_get_status().sequence != shown_kestrel_sequence) {
         show_kestrel_cell();
     }
     if (ballistics_change_count() != shown_change_count || dope_target_count() != shown_count ||
@@ -754,6 +759,7 @@ static void close_pages(void) {
     resolver_aim_close();
     page_index = -1;
     kestrel_read_started = false;
+    kestrel_busy_shown = false;
     lv_obj_set_hidden(page, true);
     lv_obj_set_hidden(wind_page, true);
     update_swipes();
@@ -781,12 +787,10 @@ static void wind_row_clicked_cb(lv_event_t * e) {
 
 // The Kestrel's current wind becomes the stage's: its two speeds and where it comes from (ADR-023)
 static void kestrel_clicked_cb(lv_event_t * e) {
-    kestrel_read_started = true;
     kestrel_read_sequence = kestrel_get_status().sequence;
-    if (ballistics_read_kestrel(true) != ESP_OK && kestrel_get_status().state == KESTREL_PULL_RUNNING) {
-        lv_label_set_text(kestrel_cell.value, "Kestrel is busy");
-        return;
-    }
+    const bool refused = ballistics_read_kestrel(true) != ESP_OK && kestrel_get_status().state == KESTREL_PULL_RUNNING;
+    kestrel_read_started = !refused;    // the other job's outcome is not this read's
+    kestrel_busy_shown = refused;
     show_kestrel_cell();
 }
 

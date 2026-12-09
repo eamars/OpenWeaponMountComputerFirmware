@@ -173,6 +173,7 @@ static void note_slot_info(int index, const resolver_rifle_info_t * info) {
     if (info != NULL) {
         slot_info[index] = *info;
     }
+    status.rifle_id++;      // the list shows the kept rifles' numbers
     xSemaphoreGive(status_mutex);
 }
 
