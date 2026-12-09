@@ -494,14 +494,17 @@ B_TROUBLE = dict(file="4.1_when_something_goes_wrong", title="When something goe
         ["Not while Stream is on", "Stream holds the Bluetooth", "Choose another foreground, then pull"],
     ]), note("A pull that fails leaves the dope card as it was."))) +
     row(col(1264, head("THE COMPASS"), trouble([
-        ["Field too strong", "Something magnetic is near the unit while it calibrates",
-         "Move away from steel and magnets; calibrate again (board 2.2)"],
-        ["Did not settle", "Three rounds of the moves were not enough", "Calibrate again, the moves slower"],
+        ["Strong field", "Something magnetic is close while it calibrates; bearings may be off",
+         "Move to where the gauge reads Clear and Try again; Save only where no better spot can be had"],
+        ["Did not settle", "The compass is still unsure after the moves: most often a turn not all the way round",
+         "Try again, each move all the way round, a little slower"],
+        ["Not steady", "The field changed as it turned: it passed near something magnetic",
+         "Move away from it and Try again"],
         ["Calibrate says Field off the recorded", "The unit itself has changed: a magnet near it, a knock, a repair",
          "Calibrate again"],
         ["No bearing for a moment", "Something magnetic is near: a vehicle, a steel barricade",
          "Move away; it comes back by itself"],
-    ]), note("A calibration that does not pass keeps the one the unit had."))) +
+    ]), note("A calibration that does not pass keeps the one the unit had, unless you Save it at Strong field."))) +
     row(col(1264, head("WI-FI AND UPDATES"), trouble([
         ["Wi-Fi status: disconnected", "It lost its network; it keeps trying for a while",
          "Bring it within reach of the network"],

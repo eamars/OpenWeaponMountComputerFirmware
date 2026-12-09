@@ -9,7 +9,7 @@ CSS = """body{margin:0}
 .row{background:#424242;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;box-sizing:border-box;padding:0 20px;text-align:left;flex:none}
 .cell{background:#424242;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;padding:0 8px;text-align:center}
 .btn{width:264px;height:122px;border:0;border-radius:22px;color:#fff;font-family:Montserrat,sans-serif;font-size:32px;flex:none}
-.go{background:#f57c00}.no{background:#424242}
+.go{background:#f57c00}.no{background:#424242}.red{background:#c62828}
 .lab{font-size:24px;line-height:29px}
 .val{font-size:20px;line-height:25px;color:#ff9800}
 .cap{font-size:20px;line-height:25px;color:#bdbdbd}
@@ -49,7 +49,7 @@ def move_glyph(kind, colour="#ff9800"):
                 '<path d="M-6,15 L0,9 L22,9 L16,15 z" fill="#ff9800"></path>')
     mid, defs = _marker(colour)
     arrow = (f'fill="none" stroke="{colour}" stroke-width="5" stroke-linecap="round" '
-             f'marker-start="url(#{mid})" marker-end="url(#{mid})"')
+             f'marker-end="url(#{mid})"')       # one way: a full turn, not there and back
     axis = 'stroke="#8e8e93" stroke-width="2" stroke-dasharray="4 5"'
     if kind == "roll":      # about the screen's normal: a steering wheel
         return defs + UNIT + f'<path d="M 44.3 -25.6 A 51 51 0 1 1 -44.3 -25.6" {arrow}></path>'
@@ -81,11 +81,42 @@ def glyph(kind, size=150, colour="#ff9800"):
             f'{move_glyph(kind, colour)}</svg>')
 
 
+# The field gauge: how strong the field is where the unit is, against the Earth's (25 to 65 uT anywhere on it)
+GAUGE_MAX_UT = 120
+GAUGE_ZONES = [(0, 20, "#ffb300"), (20, 65, "#8bc34a"), (65, 80, "#ffb300"), (80, GAUGE_MAX_UT, "#ff5722")]
+
+
+def gauge_word(ut):
+    return ("Strong", "#ff5722") if ut > 80 else ("Clear", "#8bc34a") if 20 <= ut <= 65 else ("Some", "#ffb300")
+
+
+def gauge(ut, label="Field here", width=248):
+    """A word for the field (Clear, Some, Strong) over a bar of the Earth's range, a white mark where it reads."""
+    word, colour = gauge_word(ut)
+    bars = "".join(f'<span style="position:absolute;left:{a / GAUGE_MAX_UT * 100:.2f}%;width:'
+                   f'{(b - a) / GAUGE_MAX_UT * 100:.2f}%;top:0;bottom:0;background:{c};opacity:.85"></span>'
+                   for a, b, c in GAUGE_ZONES)
+    x = min(ut, GAUGE_MAX_UT - 2) / GAUGE_MAX_UT * 100
+    return (f'<div style="width:{width}px;display:flex;flex-direction:column;gap:6px">'
+            f'<div style="display:flex;justify-content:space-between;align-items:baseline">'
+            f'<span class="cap">{label} <span style="font-size:16px">{ut} uT</span></span>'
+            f'<span style="font-size:24px;line-height:29px;color:{colour}">{word}</span></div>'
+            f'<div style="position:relative;height:16px"><div style="position:absolute;left:0;right:0;top:4px;'
+            f'height:8px;border-radius:4px;overflow:hidden">{bars}</div>'
+            f'<span style="position:absolute;left:calc({x:.2f}% - 3px);top:0;width:6px;height:16px;border-radius:3px;'
+            f'background:#fff;box-shadow:0 0 0 2px #000"></span></div></div>')
+
+
 def portrait(title, caption, middle, body, buttons, title_colour="#fff", caption_colour="#bdbdbd"):
-    """A screen of the routine, in rotation 0 as the factory routine."""
+    """A screen of the routine, in rotation 0 as the factory routine. A button is (words, look), or a list of two
+    for a pair side by side (122 x 122 each)."""
     cap = (f'<div class="cap" style="text-align:center;color:{caption_colour};height:25px">{caption}</div>'
            if caption is not None else "")
-    btns = "".join(f'<button class="btn {cls}">{text}</button>' for text, cls in buttons)
+    def btn(b, style=""):
+        return f'<button class="btn {b[1]}"{style}>{b[0]}</button>'
+    btns = "".join(btn(b) if isinstance(b, tuple) else
+                   '<div style="display:flex;gap:20px">' +
+                   "".join(btn(x, ' style="width:122px;font-size:28px"') for x in b) + '</div>' for b in buttons)
     return (f'<div class="scr P" style="display:flex;flex-direction:column;align-items:center;padding-top:16px">'
             f'<div class="t" style="color:{title_colour}">{title}</div>{cap}'
             f'<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;'

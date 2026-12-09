@@ -6,8 +6,8 @@ FILE = "2.2_compass_start"
 INTRO_NEW = portrait("Compass", "Not calibrated", "",
                      "<b>Off the rifle, outdoors,</b> away from steel. Phone and keys in another pocket.",
                      [("Start", "go"), ("Cancel", "no")], caption_colour="#ffb74d")
-INTRO_DONE = portrait("Compass", "Calibrated, 52 uT", "",
-                      "<b>Off the rifle, outdoors,</b> away from steel. Phone and keys in another pocket.",
+INTRO_DONE = portrait("Compass", "Calibrated, 52 uT", gauge(52),
+                      "<b>Outdoors,</b> off the rifle.",
                       [("Start", "go"), ("Cancel", "no")])
 STILL = portrait("Set it down", "Still", ring(0.6, "#ff9800", "still"),
                  "On a table or the ground. Hands off until it beeps.", [("Cancel", "no")])
@@ -44,7 +44,7 @@ INNER = f"""
 <div>
 <div class="h">1 · CALIBRATED BEFORE</div>
 {INTRO_DONE}
-<p class="note">The same screen once calibrated. Cancel (or Back) leaves everything as it was.</p>
+<p class="note">Once calibrated, <b>the gauge shows the field where you stand</b>, live: walk until it reads Clear, then Start. Cancel (or Back) leaves everything as it was.</p>
 </div>
 <div>
 <div class="h">2 · SET IT DOWN, STILL</div>
@@ -66,6 +66,17 @@ INNER = f"""
 {keep_away(PHONE, "Phone, keys, spare batteries", "another pocket")}
 </div>
 <p class="note">Outdoors, because a building's steel bends the field.</p>
+</div>
+
+<div style="margin-top:44px">
+<div class="h">THE GAUGE: HOW CLEAR THE SPOT IS</div>
+<div style="display:flex;gap:20px;width:1264px">
+{"".join(f'<div style="flex:1;background:#202023;border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:12px;font-family:Montserrat,sans-serif">{gauge(ut, width=368)}<div style="font-family:Inter,sans-serif;font-size:14px;line-height:20px;color:#c8c8cc">{text}</div></div>'
+         for ut, text in [(52, "<b style='color:#f0f0f0'>Clear:</b> the Earth's field alone, 20 to 65 uT. A good spot."),
+                          (72, "<b style='color:#f0f0f0'>Some:</b> something magnetic within a few metres. Move a little."),
+                          (130, "<b style='color:#f0f0f0'>Strong:</b> steel or a magnet close by. Move away from it.")])}
+</div>
+<p class="note">The bar is the field's strength; the green part is the Earth's own anywhere on it. Before its first calibration the unit reads the magnets inside itself too, about three times the Earth's, so the gauge shows only once it has been calibrated, and on the screens at the end (board 2.4).</p>
 </div>
 
 <div style="margin-top:44px;display:flex;gap:36px">

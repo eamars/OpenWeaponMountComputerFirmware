@@ -11,15 +11,12 @@ def pills(states):
                     for s in states) + '</div>')
 
 
-ROLL = portrait("Upside down", "1 of 3", pills(["now", "todo", "todo"]) + ring(0.45, "#bdbdbd", "roll"),
-                "Like a steering wheel, and back. It beeps when done.", [("Cancel", "no")])
-TIP = portrait("Tip it over", "2 of 3", pills(["done", "now", "todo"]) + ring(0.8, "#bdbdbd", "tip"),
-               "Top away from you, over, and back. It beeps when done.", [("Cancel", "no")])
-TURN = portrait("Turn it away", "3 of 3", pills(["done", "done", "now"]) + ring(0.2, "#bdbdbd", "turn"),
-                "Like a door, to face away, and back. It beeps when done.", [("Cancel", "no")])
-AGAIN = portrait("Upside down", "Again, slower", pills(["now", "todo", "todo"]) + ring(0.0, "#bdbdbd", "roll"),
-                 "The compass is still settling. The same three moves.", [("Cancel", "no")],
-                 caption_colour="#ffb74d")
+ROLL = portrait("Steering wheel", "1 of 3", pills(["now", "todo", "todo"]) + ring(0.15, "#ff9800", "roll"),
+                "All the way round, like a steering wheel. It beeps when done.", [("Cancel", "no")])
+TIP = portrait("Somersault", "2 of 3", pills(["done", "now", "todo"]) + ring(0.5, "#ff9800", "tip"),
+               "Top away, all the way over and round. It beeps when done.", [("Cancel", "no")])
+TURN = portrait("Revolving door", "3 of 3", pills(["done", "done", "now"]) + ring(0.9, "#ff9800", "turn"),
+                "All the way round, like a revolving door. It beeps when done.", [("Cancel", "no")])
 
 
 def manual(n, kind, title, text):
@@ -31,48 +28,49 @@ def manual(n, kind, title, text):
 
 INNER = f"""
 <h1 style="margin:0;font-size:28px;font-weight:600">{TITLE}</h1>
-<p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">Three turns, each about 180 degrees and back in about 2 seconds. Held upright in front of you, screen towards you: a steering wheel, tipping it over, and a door. The unit sees each turn and moves on by itself: no taps between moves.</p>
+<p style="margin:8px 0 0;font-size:15px;color:#a8a8ad;max-width:1180px">Three full turns, each all the way round in about 3 seconds, so the screen faces you again at the end of each. Held upright in front of you, screen towards you: a steering wheel, a somersault and a revolving door. The unit sees each turn and moves on by itself: no taps between moves.</p>
 
 <div style="display:grid;grid-template-columns:280px 280px 280px 280px;column-gap:36px;margin-top:32px">
 <div>
-<div class="h">MOVE 1 · TURNING</div>
+<div class="h">MOVE 1 · STARTING</div>
 {ROLL}
-<p class="note"><b>The ring is how far it has turned</b>: full at 180 degrees, and the line under it says <b>Now back</b>. On the way back it empties, orange; nearly empty, one beep, and the next move shows.</p>
+<p class="note"><b>The ring is how far round it has turned</b>, filling orange. Full, one beep, and the next move shows.</p>
 </div>
 <div>
-<div class="h">MOVE 2 · NEARLY OVER</div>
+<div class="h">MOVE 2 · HALF WAY</div>
 {TIP}
-<p class="note">The bar at the top: orange for a move done, white for this one. The screen faces away for half of moves 2 and 3, so <b>the beep, not the screen, says a move is done.</b></p>
+<p class="note">The bar at the top: orange for a move done, white for this one. Half way round in moves 2 and 3 the screen faces away; keep turning the same way and it faces you again.</p>
 </div>
 <div>
-<div class="h">MOVE 3 · STARTING</div>
+<div class="h">MOVE 3 · NEARLY ROUND</div>
 {TURN}
-<p class="note">After move 3: board 2.4's Pass, or, if the compass has not settled yet, the moves again.</p>
+<p class="note">After move 3: board 2.4, a pass or what stopped it.</p>
 </div>
 <div>
-<div class="h">IF IT HAS NOT SETTLED</div>
-{AGAIN}
-<p class="note">The three moves once more, the caption saying why. <b>Three rounds at most</b>, then board 2.4's <b>Did not settle</b>.</p>
+<div class="h">HOW IT COUNTS</div>
+<p class="note" style="margin-top:0"><b>Either way round.</b> Clockwise or anticlockwise, whichever is easier.</p>
+<p class="note"><b>Change your grip as you need.</b> Stop half way to take it in the other hand: the ring keeps its count. Turning back takes it off again.</p>
+<p class="note"><b>Only the turn about the move's own axis counts</b>; a hand that wobbles does not matter.</p>
 </div>
 </div>
 
 <div style="margin-top:44px">
 <div class="h">THE MOVES</div>
 <div style="display:flex;gap:20px;width:1264px">
-{manual(1, "roll", "Upside down", "Hold it upright, screen towards you. Turn it like a steering wheel until it is upside down, then back. About 2 seconds.")}
-{manual(2, "tip", "Tip it over", "Tip the top away from you, over until it is upside down and facing away, then back. About 2 seconds.")}
-{manual(3, "turn", "Turn it away", "Turn it like a door until the screen faces away from you, then back. About 2 seconds.")}
+{manual(1, "roll", "Steering wheel", "Hold it upright, screen towards you. Turn it like a steering wheel, all the way round until it is upright again. About 3 seconds.")}
+{manual(2, "tip", "Somersault", "Tip the top away from you, over and on round underneath, until the screen faces you again. About 3 seconds.")}
+{manual(3, "turn", "Revolving door", "Turn it like a revolving door, all the way round until the screen faces you again. About 3 seconds.")}
 </div>
 </div>
 
 <div style="margin-top:44px;display:flex;gap:36px">
 <div style="width:614px">
 <div class="h">THE BEEPS: ONLY BETWEEN MOVES</div>
-<p class="note" style="margin-top:0">A beep sounds only between moves, once the turn is back where it started: the beeper disturbs the compass while it sounds. One short beep per move, and one after the still step.</p>
+<p class="note" style="margin-top:0">A beep sounds only when a move is done, as the unit comes back round to face you: the beeper disturbs the compass while it sounds. One short beep per move, and one after the still step.</p>
 </div>
 <div style="width:614px">
 <div class="h">WHAT SHOWS, WHAT DOES NOT</div>
-<p class="note" style="margin-top:0">The moves show no numbers; the end (board 2.4) shows the field and the accuracy reached. A move done too fast still counts once it reaches the far side and comes back.</p>
+<p class="note" style="margin-top:0">The moves show no numbers: the compass is still learning while it turns. The end (board 2.4) shows the field and the accuracy reached.</p>
 </div>
 </div>
 """
