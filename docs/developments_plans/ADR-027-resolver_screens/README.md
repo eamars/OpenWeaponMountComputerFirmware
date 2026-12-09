@@ -83,7 +83,7 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
 
 - The owner walks a stage from an empty unit to Send without asking where something is.
 - Every resolver screen matches its approved board, in both rotations, no text cut.
-- The holds on a 12-target stage agree with the Kestrel's to 0.1 mil, as in ADR-023.
+- [x] The holds on a 12-target stage agree with the Kestrel's to 0.1 mil, as in ADR-023. Passed 2026-12-10: equal to 0.01 mil for the G1 and the custom-curve gun, 82 to 1530 m (progress).
 - A build without the resolver: no resolver tiles and no left swipe on the level; the dope card at Card size 1 works (one target, Pull without asking, no shot setting).
 
 ## Left out of the approved boards

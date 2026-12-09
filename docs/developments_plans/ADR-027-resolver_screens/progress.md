@@ -33,6 +33,18 @@ Unit `owmc-8626470` over Wi-Fi, firmware v1.4.1-195 with the resolver; the Kestr
 
 The custom curve agrees exactly. The G1 gun's elevation is 0.17 to 0.20 mil apart at every range, its wind and gust agree: not the drag (the wind drift, which follows the time of flight, agrees to 0.01 mil at 1530 m) and not the crosswind's jump (the gap stays with no wind). A gap of one angle at every range is what a different zero gives. It fails "agree to 0.1 mil" for that gun; the cause is in the computing part, outside this ADR, and this check is run again once it is found.
 
+**Run again with the resolver put right** (2026-12-10, `v1.4.1-198-gbf986b3+resolver` built with the computing part as fixed that day): the same way, on the emulated Kestrel, its target A's range moved for each row and put back after.
+
+| Gun | Range | Kestrel | Unit |
+|---|---|---|---|
+| TAC22-16, G1 0.132 | 1530 m | -406.60 / -18.34 / -30.76 | -406.60 / -18.34 / -30.76 |
+| TAC22-16, G1 0.132 | 115 m | -2.94 / -1.10 / -1.68 | -2.94 / -1.10 / -1.68 |
+| TAC22-16, G1 0.132 | 82 m | -1.23 / -0.82 / -1.24 | -1.23 / -0.82 / -1.24 |
+| 6.5cm-140-24, custom curve | 82 m | 0.08 / -0.11 / -0.17 | 0.08 / -0.11 / -0.17 |
+| 6.5cm-140-24, custom curve | 1530 m | -22.74 / -3.11 / -5.00 | -22.74 / -3.11 / -5.00 |
+
+Every hold equal to the Kestrel's as it shows them (to 0.01 mil), both guns, short and long: **passes** "agree to 0.1 mil". As in ADR-023, each row is one shot of the Kestrel's own; a stage's targets are worked out by the same solve, one shot each. The emulated Kestrel was put back as found (Ballistics, Bluetooth PC/Mobile, 6.5cm-140-24, A at 1530 m).
+
 **Builds and scenarios:**
 
 - Without the resolver: a clean build with no warnings and none of the resolver in the image; on the unit, no resolver tiles, `tile 3 1` answers `no_tile`, a right swipe stays on the level; Card size 1: the hub reads "1 target", "Next target on a shot" is hidden, the level shows A with no next, Pull read one target without asking (9.3 s). `scenario state_change`: PASS.
