@@ -205,11 +205,12 @@ THEMES = {
                               "too.",
              "2.1_compass": "Calibrate my compass off the rifle, in about a minute. I only show a bearing I can "
                            "trust.",
-             "2.2_compass_start": "Hold me upright in your hand, off the rifle. I run this in portrait, whatever "
-                                 "my rotation.",
-             "2.3_compass_moves": "Three turns: a steering wheel, tipping over, a door. Each about 180° and back in "
-                                 "2 s, and I move on by myself ♪",
-             "2.4_compass_end": "A pass is saved at once! If it fails, I say why and keep the calibration I had ♪",
+             "2.2_compass_start": "Unplug my charger and hold me upright, off the rifle, outdoors. I run this in "
+                                 "portrait, whatever my rotation.",
+             "2.3_compass_moves": "Three full turns: a steering wheel, a somersault, a revolving door. All the way "
+                                 "round each time, and I move on by myself ♪",
+             "2.4_compass_end": "A pass is saved at once! A strong field, and you choose; anything else, I say why "
+                               "and keep the calibration I had ♪",
              "2.5_on_the_rifle": "Turn my screen to read upright from behind the rifle, then level the rifle and "
                                 "hold the angle box to set my zero.",
              "3.1_level": "Hold it level and I'm there! Lean left and you get <b>periwinkle</b>, lean right and it's "
@@ -284,12 +285,12 @@ THEMES = {
                               "Kestrel? Pair me with it too ♡",
              "2.1_compass": "Calibrate my compass off the rifle, about a minute~ I only point you somewhere I can "
                            "trust ♡",
-             "2.2_compass_start": "Hold me upright in your hand, off the rifle. I do this in portrait, whichever "
-                                 "way I'm turned~",
-             "2.3_compass_moves": "Steering wheel, tip over, door! Each about 180° and back in 2 s, and I swim on "
-                                 "by myself ♡",
-             "2.4_compass_end": "A pass is saved right away! If it fails I tell you why, and keep the calibration "
-                               "I had~",
+             "2.2_compass_start": "Unplug my charger and hold me upright, off the rifle, outdoors. I do this in "
+                                 "portrait, whichever way I'm turned~",
+             "2.3_compass_moves": "Steering wheel, somersault, revolving door! All the way round each time, and I "
+                                 "swim on by myself ♡",
+             "2.4_compass_end": "A pass is saved right away! A strong field, and you choose~ Anything else, I tell "
+                               "you why and keep the calibration I had~",
              "2.5_on_the_rifle": "Turn my screen upright from behind the rifle, level the rifle, then hold the "
                                 "angle box to set my zero ♡",
              "3.1_level": "Level? Then I pop up to wave! Tip left and the sea turns <b>DeepSeek blue</b>, tip right "
