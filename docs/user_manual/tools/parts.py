@@ -1,4 +1,5 @@
 """The board's frame and its CSS, and the compass routine's pictograms and ring (boards 2.1 to 2.4)."""
+import math
 
 FONTS = ('<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500'
          '&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">')
@@ -48,17 +49,26 @@ def move_glyph(kind, colour="#ff9800"):
                 'stroke-linejoin="round"></path>'
                 '<path d="M-6,15 L0,9 L22,9 L16,15 z" fill="#ff9800"></path>')
     mid, defs = _marker(colour)
-    arrow = (f'fill="none" stroke="{colour}" stroke-width="5" stroke-linecap="round" '
-             f'marker-end="url(#{mid})"')       # one way: a full turn, not there and back
     axis = 'stroke="#8e8e93" stroke-width="2" stroke-dasharray="4 5"'
-    if kind == "roll":      # about the screen's normal: a steering wheel
-        return defs + UNIT + f'<path d="M 44.3 -25.6 A 51 51 0 1 1 -44.3 -25.6" {arrow}></path>'
-    if kind == "tip":       # about the left-right axis: top away from you, over
-        return (defs + f'<line x1="-68" y1="0" x2="68" y2="0" {axis}></line>' + UNIT +
-                f'<path d="M 9.6 -56.6 A 28 60 0 1 1 -9.6 -56.6" {arrow}></path>')
-    if kind == "turn":      # about the long axis: a door
-        return (defs + f'<line x1="0" y1="-68" x2="0" y2="68" {axis}></line>' + UNIT +
-                f'<path d="M -56.4 -7.5 A 60 22 0 1 1 -56.4 7.5" {arrow}></path>')
+
+    def cycle(cx, cy, rx, ry, start, width=5):
+        """Two arrows chasing each other round an ellipse: keep turning, one way, all the way round."""
+        out = ""
+        for half in (0, 180):
+            pts = " ".join(f"{cx + rx * math.cos(math.radians(start + half + i * 6)):.1f},"
+                           f"{cy + ry * math.sin(math.radians(start + half + i * 6)):.1f}" for i in range(24))
+            out += (f'<polyline points="{pts}" fill="none" stroke="{colour}" stroke-width="{width}" '
+                    f'stroke-linecap="round" stroke-linejoin="round" marker-end="url(#{mid})"></polyline>')
+        return out
+
+    if kind == "roll":      # about the screen's normal, which points at you: a steering wheel, round the unit
+        return defs + UNIT + cycle(0, 0, 50, 50, -60)
+    if kind == "tip":       # about the left-right axis: the arrows on the axis, beside the unit
+        return (defs + f'<line x1="-68" y1="0" x2="72" y2="0" {axis}></line>' + UNIT +
+                cycle(50, 0, 13, 30, -110, 4))
+    if kind == "turn":      # about the long axis: the arrows on the axis, under the unit
+        return (defs + f'<line x1="0" y1="-68" x2="0" y2="72" {axis}></line>' + UNIT +
+                cycle(0, 50, 36, 11, 160, 4))
     raise ValueError(kind)
 
 
