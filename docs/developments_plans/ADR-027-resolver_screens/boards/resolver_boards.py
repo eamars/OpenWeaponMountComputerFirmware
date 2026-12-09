@@ -142,7 +142,7 @@ def target(name, where, elev, wind, gust, current=False, kind="P", clock="3:00")
 def action(label, bg=MAIN, size=30):
     def draw(w, h):
         return (f'<div style="width:{w}px;height:{h}px;background:{bg};border-radius:22px;display:flex;'
-                f'align-items:center;justify-content:center;font-size:{size}px">{label}</div>')
+                f'align-items:center;justify-content:center;text-align:center;font-size:{size}px">{label}</div>')
     return draw
 
 
@@ -177,16 +177,14 @@ def stage_end():
 # ---- rifles and weather ----------------------------------------------------------------------------------------------
 
 RIFLES = [in_use(RIFLE, RIFLE_LINE), row_look("TAC22-16", "319 m/s • zero 50 m")]
-READ_5700 = ("From a Kestrel 5700", "Read the rifle")
-RECEIVE = ("From the Kestrel app", "Receive")
+READ_5700 = "Read from<br>Kestrel 5700"
+RECEIVE = "Receive from<br>Kestrel app"
 
 
-def fetch_block(x, y, w, caption, label, working=False):
-    """A way to add a rifle, as the dope tile's Pull: a line saying what it reads, over an action. While it runs the
-    action shows the work under way: grey, its words in orange."""
-    button_ = (action(f'<span style="color:{ORANGE}">{label}</span>', GREY, 28) if working else
-               action(label, MAIN, 28))
-    return text(x + 12, y + 4, w - 24, caption, 18, CARD_GREY) + box(x, y + 32, w, 122, button_(w, 122))
+def fetch_button(label, working=False):
+    """A way to add a rifle, an action as the dope tile's Pull. While it runs it shows the work under way: grey, its
+    words in orange."""
+    return (action(f'<span style="color:{ORANGE}">{label}</span>', GREY, 28) if working else action(label, MAIN, 28))
 
 
 def rifles_p(rows, fetches, y=120, header=True, scroll=0.0):
@@ -195,8 +193,8 @@ def rifles_p(rows, fetches, y=120, header=True, scroll=0.0):
     out += rows_at(8, y, 256, 96, rows)
     y += len(rows) * 116
     for f in fetches:
-        out += fetch_block(8, y, 256, *f)
-        y += 174
+        out += box(8, y, 256, 122, f(256, 122))
+        y += 142
     return screen("P", out + box(270, 120 + int(scroll * 260), 4, 70, "", "background:#757575;border-radius:2px"))
 WEATHER = [row_look("Update", "Kestrel"), row_look("Read now", "read 2 min ago", left=icon("refresh")),
            row_look("Temperature", "18 °C • Kestrel"), row_look("Station pressure", "1009 hPa • Kestrel"),
@@ -267,15 +265,15 @@ R1 = (title(R1_TITLE, "Works out the holds for every target of a stage, for the 
               note("<b>How many targets</b> the card holds is the dope card's own setting, Settings › Stage › Card "
                    "size: 1, 10, 12 or 15. With 1 the card has one target's row; it works the same (board 27.2)."))) +
       row(col(280, head("WEATHER"), shot(tile_page("P", "Weather", WEATHER[:3]))),
-          col(280, head("RIFLES"), shot(rifles_p(RIFLES, [READ_5700]))),
+          col(280, head("RIFLES"), shot(rifles_p(RIFLES, [fetch_button(READ_5700)]))),
           col(280, head("TARGET CARD"), shot(stage_p())),
           col(316, head("&nbsp;"),
               note("<b>Weather:</b> one set for the whole resolver. <b>Update</b> says where it comes from: the "
                    "Kestrel, read whenever the unit reads it, or typed here by hand.", 0),
               note("<b>Rifles:</b> the rifles kept on the unit, up to six. The one in use is outlined in white, "
                    "with a tick. Tap a rifle to see its numbers. Below them, in orange, the ways to add one: "
-                   "<b>Read the rifle</b> reads the gun selected on a Kestrel 5700; <b>Receive</b> takes one sent "
-                   "from the Kestrel app."),
+                   "<b>Read from Kestrel 5700</b> reads the gun selected on the Kestrel; <b>Receive from Kestrel "
+                   "app</b> takes one sent from the phone."),
               note("<b>Target card:</b> its first row says what the holds are worked out with: the rifle in use and "
                    "the weather. Then the wind, then a row per target, the current one outlined in white."))) +
       row(col(456, head("LANDSCAPE: TWO ROWS TO A SCREEN"), shot(tile_page("L", "Weather", WEATHER[:2]))),
@@ -568,10 +566,11 @@ R3 = (title(R3_TITLE, "The wind is one on the ground for every target: its speed
 
 # ---- 27.4 rifles ------------------------------------------------------------------------------------------------------
 
-def rifles_end(read=READ_5700, working=False):
+def rifles_end(reading=False):
     """The end of the list, scrolled: the last rifle, then the two ways to add one."""
-    return rifles_p([row_look("TAC22-16", "319 m/s • zero 50 m")], [read + (working,), RECEIVE + (False,)],
-                    y=8, header=False, scroll=1.0)
+    read = fetch_button("Reading the<br>Kestrel 5700…", True) if reading else fetch_button(READ_5700)
+    return rifles_p([row_look("TAC22-16", "319 m/s • zero 50 m")], [read, fetch_button(RECEIVE)],
+                    y=48, header=False, scroll=1.0)
 
 
 def receive_waiting():
@@ -600,20 +599,20 @@ R4_TITLE = "Rifles: the ones kept, and adding one"
 R4 = (title(R4_TITLE, "Up to six rifles are kept on the unit; one is in use for every hold. A new one comes from "
                       "the Kestrel: the gun selected on a Kestrel 5700, or one sent from the Kestrel app.") +
       row(col(280, head("THE END OF THE LIST"), shot(rifles_end())),
-          col(280, head("READING THE KESTREL 5700"), shot(rifles_end(("From a Kestrel 5700", "Reading…"), True))),
-          col(280, head("&nbsp;"), shot(rifles_end(("Read: 6.5cm-140-24", "Read the rifle")))),
+          col(280, head("READING THE KESTREL 5700"), shot(rifles_end(True))),
+          col(280, head("&nbsp;"), shot(rifles_p(RIFLES, [fetch_button(READ_5700)]), "Read, and in use")),
           col(316, head("&nbsp;"),
-              note("<b>Read the rifle</b> reads the gun selected on the Kestrel 5700, about 15 s. While it reads, "
-                   "the button is grey with orange words, as Pull on the dope tile; a tap does nothing then. The "
-                   "line above it then says which rifle was read.", 0),
+              note("<b>Read from Kestrel 5700</b> reads the gun selected on the Kestrel, about 15 s. While it "
+                   "reads, the button is grey with orange words, as Pull on the dope tile; a tap does nothing then. "
+                   "The rifle read then shows at the top of the list, in use.", 0),
               note("The rifle read becomes the one in use. One with the same name replaces the one kept; with six "
                    "kept, it replaces the one read longest ago."),
               note("The Kestrel must be on: in HUD mode, in HUD Connect; in Phone mode, in its normal Bluetooth "
                    "mode with the phone app closed (Settings › Kestrel)."))) +
-      row(col(280, head("FROM THE KESTREL APP"), shot(receive_waiting(), "Tap Receive")),
+      row(col(280, head("FROM THE KESTREL APP"), shot(receive_waiting(), "Tap Receive from Kestrel app")),
           col(280, head("&nbsp;"), shot(receive_done(), "A rifle arrived")),
           col(632, head("&nbsp;"),
-              note("<b>Receive</b> shows the unit to the phone as a Kestrel. In the app, connect to the name "
+              note("<b>Receive from Kestrel app</b> shows the unit to the phone as a Kestrel. In the app, connect to the name "
                    "shown and send the gun; the line follows: <b>Waiting for the phone</b>, <b>Connected</b>, "
                    "<b>Receiving</b>. The rifle received becomes the one in use; <b>Done</b> returns to the list.",
                    0),
