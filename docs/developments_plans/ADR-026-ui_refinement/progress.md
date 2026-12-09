@@ -217,3 +217,15 @@ The sensor was reset after `compass 30` (which runs the magnetometer's self-cali
 So a failure keeps the old calibration, and the failure screens' "Old calibration kept" is true. Writing it back is not needed.
 
 Build `v1.4.1-177+resolver` (ELF `logs/elf/step5_fixes.elf`) on 3861330; the turret unit runs `v1.4.1-176`.
+
+## Closed (2026-12-09, the owner)
+
+Every step built and run on a unit; the test session above is its proof. What it leaves, each a candidate for a later ADR, none approved:
+- **For the owner** (README, "Open for the owner"): Stream's state line (two lines with no hold, one short line with an old hold); the From the Kestrel cell's failure message, cut.
+- **Work on the wrong task** (the review, ADR-024's rule): the resolver's card solved on the LVGL task (up to about 1.5 s); the compass's save and reset on the LVGL task, Save on Strong field among them; the dope card's own copy of `ui_confirm`.
+- **Memory:** the first Stream of a boot keeps a small allocation that splits the largest DMA block (73,728 B to 53,248 B until a restart).
+- **The boards against the unit:** "…" drawn as "..." (the font has no ellipsis); the value editor drawn two ways; the screens not yet snapped against their boards (listed above).
+- **The Claude skin:** pale text on its periwinkle stripes, portrait, tilted, reads weakly (Match's header, Stream's message); the owner's call.
+- **The sensor's bus:** one save timed out on I2C (about fifteen saves); now reported as not saved, its cause not found.
+- **Not checked:** whether ADR-023's mockups were brought to the unit in step 3.
+- The turret unit runs `v1.4.1-176` (before the test session's three fixes); it takes the next build.

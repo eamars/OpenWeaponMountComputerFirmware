@@ -1,6 +1,6 @@
 # ADR-026: the screens refined, then one test session for them and ADR-025
 
-Status: **Open**, approved by the owner 2026-12-08. Progress in [progress.md](progress.md).
+Status: **Built**, closed by the owner 2026-12-09 ([progress](progress.md), "Closed"). Stream in Match's band; the boards as a manual, the firmware brought to them; skins; the compass routine in full turns, judged once, with the field shown; no light sleep with a PC on the USB line (the freeze's only shared condition, not proven its cause); one test session on the final build, ADR-025's hand tests in it. Approved by the owner 2026-12-08.
 
 ## What we want
 
@@ -83,6 +83,8 @@ Other refinements found while the owner reviews the boards join this ADR as step
 - The freeze: the reproduction that froze the unit before now comes back every time, over USB with the console in use and over Wi-Fi, on the PC port that flickers; or it restarts by itself and says why. Then `scenario state_change` over USB passes.
 
 ## Open for the owner
+
+Carried to a later ADR when the ADR closed ([progress](progress.md), "Closed"):
 
 - The stream's state in the header: two lines while no hold is shown, one short line with an old hold (step 1 draws both).
 - The From the Kestrel cell's failure message is cut ("Kestrel not found: on, in HUD …"): a short word in the cell recommended, settled when the resolver's boards are drawn.
