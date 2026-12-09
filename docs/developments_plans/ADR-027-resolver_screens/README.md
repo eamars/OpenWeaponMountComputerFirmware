@@ -47,7 +47,27 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
    - **The target card:** what the holds are worked out with (the rifle in use, the weather and its source), the Wind, a row per target, Add target, where the dope card stands, Send, then Clear all (which asks first). Every holds block, on a row or a target's page, in two columns, each its caption over its value. Target A's direction reads 0°.
    - **The aim screen:** the dial of the direction, Direction and Inclination, live.
    - **Range:** 1 m a press, 10 m a step while held.
-   - **Card size 1** in Settings › Stage, shared with the dope card. Card size is stored as the count, so nothing stored changes.
+   - **Card size 1** in Settings › Stage, shared with the dope card. Card size is stored as the count, so nothing stored changes. It reaches every build, not only the resolver's: the hub says "1 target"; Pull reads the one target without asking how many; "Next target on a shot" is hidden and no longer keeps the shot detection running; a pull replaces only the card's shown targets, so targets kept hidden past a smaller size stay.
+   - **Swipes:** while a page, the aim screen, an editor or a question is open on a resolver tile, the tile takes no sideways swipe, so an aim or an edit is not left by a slip of the finger.
+   - **The test tools** read where the level is from the unit (`state` says `home=`), and fall back to the old columns for a unit on older firmware.
+
+   **The independent review before building (2026-12-10)** found the boards broke the grid in three lists, used font sizes the unit does not have, drew grey a Clear that asks first, left the wind's aim buttons smaller than a target, drew the latitude unlike the code, and gave no interface for the numbers of rifles not in use. The boards were put right without changing what the owner approved: every list keeps one row height (the card's end is Add target, Send with where the dope card stands inside it, and Clear all, each a card row; the read is a row of the rifles list, as Settings' highlighted row); every text is at a size the unit has (Montserrat 18 to 48); Clear is red; "Use this rifle" is an action and "In use" a line of information; the wind's aim is −0:30 and +0:30, then Cancel and Set, each a full button; the wind page's Done is grey, as it only goes back; the rifle's name on the card is white, information under no title, as the dope tile has none; latitude comes from the Kestrel when the weather does.
+
+   **What the boards do not draw,** the screens a user meets only now and then (built as the code has them today):
+
+   | Where | When | What shows |
+   |---|---|---|
+   | Aim screen, a target | the sensor restarted since the stage's directions were set | Direction reads "Aim A first" (A: the reference's name); Set reads "Aim A" and opens A's aim, then comes back |
+   | Aim screen, a target | no heading (the unit held too steep) | Direction "--", a line under it: "Hold the rifle level" |
+   | Aim screen, a target | the target not yet aimed | no Clear |
+   | Aim screen, the wind | set with ±0:30 | a line: "Set by hand" |
+   | Aim screen, the wind | no target aimed yet | a line: "Aim a target first, or ±0:30" |
+   | Target card, a target | out of the resolver's reach | its wind caption reads "Out of reach", its holds "-" |
+   | Target card, first row | no rifle in use | "No rifle yet", "Swipe right for Rifles" (board 27.1) |
+   | Rifles, the read | the Kestrel busy with another read | the button grey, "The Kestrel is busy" |
+   | Rifles, the read | the read failed | the button as before, with why under its words until the next tap |
+
+   **The reference:** directions are kept from the first target aimed on the card, normally A. Every screen names that target ("from 3:00 at A", "Aim A first"), and it reads 0°; the boards show A, as a stage is entered from A.
 4. **One test session on a unit with the resolver:** a stage walked from an empty unit to Send by the owner, the holds still agreeing with the Kestrel's (ADR-023's check), `ui_snaps.py` across every resolver screen in both rotations, `scenario state_change`.
 
 ## How the unit shows it works
@@ -55,12 +75,15 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
 - The owner walks a stage from an empty unit to Send without asking where something is.
 - Every resolver screen matches its approved board, in both rotations, no text cut.
 - The holds on a 12-target stage agree with the Kestrel's to 0.1 mil, as in ADR-023.
-- A build without the resolver is unchanged: no stage card, no left swipe on the level.
+- A build without the resolver: no resolver tiles and no left swipe on the level; the dope card at Card size 1 works (one target, Pull without asking, no shot setting).
 
 ## Left out of the approved boards
 
 - The screens 7b will need (the direction of fire, the declination), which step 2 meant to draw: the approved boards do not draw them. They are drawn with 7b.
-- The bullet's maker and model on a rifle's page (board 27.1): the resolver's interface does not give them today; the page shows the bullet's weight and diameter until it does.
+- The bullet's maker and model on a rifle's page: the resolver's interface does not give them; the page shows the bullet's weight and diameter (the boards draw it so).
+- Where a rifle came from: every kept rifle comes from a Kestrel 5700 today, so the page says so; 6b, which adds the app, keeps the source with the rifle.
+- On A's aim screen the dial and Direction stay at 0° while the rifle swings, as A is the 0; the review suggested a dial without the bore for it, a special case the owner ruled out, so it is not built.
+- Range at 1 m a press: Off is one press below 25 m; holding steps 1 m for a second, then 10 m a step from wherever the value stands (not rounded to tens).
 
 ## Not in this ADR
 
