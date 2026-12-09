@@ -1,0 +1,44 @@
+# ADR-027: the resolver's screens, designed on boards first
+
+Status: **Draft**, not approved.
+
+## What we want
+
+The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who picks it up can set up a rifle and the weather, enter a stage and send it to the dope card without guessing what a screen is for or where the next step is. The screens are designed on boards with the owner first, approved, and only then built.
+
+## Owner's direction (2026-12-09)
+
+- "The next would be re-opening the Ballistic resolver. The current UI is a bit confusing."
+- Mockup first: the boards are designed before any code changes.
+- The resolver's computing part stays as ADR-023 set it: not distributed, not in this repository, and not built by CI, so no published binary carries it.
+
+## What we know (checked in the code, 2026-12-09)
+
+- **The screens today** (ADR-023 steps 1 to 5; ADR-025 and ADR-026 changed the aim screen and the card):
+  - the stage card, the tile left of the level (`ui/views/resolver_view.c`): the stage wind on top, a row per target, Add target, Send to the dope card and where the dope card stands; a target's page (holds, Range, Aimed, Next); the wind page (Wind, Gust, From, From the Kestrel, Done);
+  - the set-up tile below it (`ui/views/resolver_setup_view.c`): the rifle in use and the list of rifles kept, Read the Kestrel's rifle, the Weather page (Kestrel or Hand, pressure given as station or altitude and sea level, density altitude), Delete this rifle and Clear the stage;
+  - the aim screen (`ui/views/resolver_aim.c`): a swing from a target already set, or into the wind, with Set.
+- **The boards drawn for them** are ADR-023's mockups (`ADR-023-ballistic_resolver/mockups`, boards 1 to 6), drawn before ADR-025 changed the aim screen; ADR-026's step 3 put the unit's defects right but did not redraw them.
+- **The user manual's boards** (`docs/user_manual/tools`) leave the resolver out: published builds have none.
+- **What a stage needs from the shooter,** in order: a rifle (read from the Kestrel), the weather (from the Kestrel or typed), the stage's wind, each target's range and its angle from A, then Send. ADR-023 left two parts unbuilt: a rifle from the Kestrel app (6b) and the direction of fire from the compass (7b), which ADR-025's calibration now makes possible.
+- **What confuses** is not yet written down: step 1 records it from the owner's walk through the screens.
+
+## What we do
+
+1. **The screens as they are, walked by the owner:** every resolver screen snapped on a unit with the resolver, in both rotations, set beside ADR-023's boards. The owner walks a stage from an empty unit to Send, and says where it confuses; each point is recorded in the owner's words, with the screen it is on.
+2. **The boards, redrawn with the owner:** with the manual's tools (`docs/user_manual/tools`, the same parts, sizes and colours as the other boards) and published to the boards' canvas, in default settings. They answer step 1's points, and they draw the screens 7b will need (the direction of fire on the aim screen and target A's page, the declination on the Weather page) so the new layout has room for them, built later. The boards are kept in this ADR's folder, not in the manual, as published builds have no resolver. Iterated with the owner until approved.
+3. **The firmware brought to the approved boards:** each screen built as drawn, measured against its board in both rotations; anything the boards cannot do on the unit is raised, not substituted.
+4. **One test session on a unit with the resolver:** a stage walked from an empty unit to Send by the owner, the holds still agreeing with the Kestrel's (ADR-023's check), `ui_snaps.py` across every resolver screen in both rotations, `scenario state_change`.
+
+## How the unit shows it works
+
+- The owner walks a stage from an empty unit to Send without asking where something is.
+- Every resolver screen matches its approved board, in both rotations, no text cut.
+- The holds on a 12-target stage agree with the Kestrel's to 0.1 mil, as in ADR-023.
+- A build without the resolver is unchanged: no stage card, no left swipe on the level.
+
+## Not in this ADR
+
+- The computing part, and anything of how it works.
+- A rifle from the Kestrel app (ADR-023's 6b) and the direction of fire built (7b): their screens are drawn here, their work is later ADRs.
+- ADR-026's other open items (its progress, "Closed").
