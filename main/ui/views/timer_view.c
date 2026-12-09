@@ -1,4 +1,5 @@
 #include "timer_view.h"
+#include "sensor_config.h"
 #include "countdown_timer.h"
 #include "level_band.h"
 #include "system_config.h"
@@ -43,6 +44,7 @@ static const uint8_t timer_step_options_s[] = {5, 10, 15};
 
 typedef struct {
     lv_obj_t * button;
+    lv_obj_t * check;   // the armed one's tick, smaller than the time, as board 3.5 draws it
     lv_obj_t * label;
 } timer_preset_widget_t;
 
@@ -99,8 +101,9 @@ static void refresh_preset_widgets() {
         }
         char text[8];
         format_time(text, sizeof(text), countdown_timer_config.preset_s[i]);
+        lv_label_set_text(preset_widgets[i].label, text);
         // The armed one: selected, with a tick
-        lv_label_set_text_fmt(preset_widgets[i].label, "%s%s", i == selected_preset ? LV_SYMBOL_OK "  " : "", text);
+        lv_obj_set_hidden(preset_widgets[i].check, i != selected_preset);
 
         if (i == selected_preset) {
             lv_obj_add_state(preset_widgets[i].button, LV_STATE_CHECKED);
@@ -255,7 +258,14 @@ void create_countdown_timer_config_view(lv_obj_t * parent) {
         lv_obj_add_event_cb(button, preset_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) i);
         lv_obj_add_event_cb(button, preset_long_pressed_cb, LV_EVENT_LONG_PRESSED, (void *) (intptr_t) i);
 
+        // The tick and the time side by side, centred together
+        lv_obj_set_flex_flow(button, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(button, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(button, 12, LV_PART_MAIN);
+
         preset_widgets[i].button = button;
+        preset_widgets[i].check = ui_label_create(button, &lv_font_montserrat_24);
+        lv_label_set_text(preset_widgets[i].check, LV_SYMBOL_OK);
         preset_widgets[i].label = ui_label_create(button, &lv_font_montserrat_40);
     }
 
@@ -277,7 +287,7 @@ void enable_countdown_timer_config_view(bool enable) {
 
 /*
 ----------------------------------------------------
-Settings page: Timer (ADR-008: each change stored when made)
+Settings: the timer's rows of Stage (ADR-008: each change stored when made)
 ----------------------------------------------------
 */
 
@@ -313,28 +323,22 @@ static bool get_first_shot(void * ctx) {
 static void set_first_shot(bool on, void * ctx) {
     countdown_timer_config.start_on_first_shot = on;
     ESP_ERROR_CHECK_WITHOUT_ABORT(save_countdown_timer_config());
+    if (on) {
+        sensor_settings_need_shots();
+    }
 }
 
 
 // The step, the first-shot start and the three presets
-static void reset_timer(void * ctx) {
+void countdown_timer_settings_reset(void) {
     memcpy(&countdown_timer_config, &countdown_timer_config_default, sizeof(countdown_timer_config));
     refresh_preset_widgets();
     ESP_ERROR_CHECK_WITHOUT_ABORT(save_countdown_timer_config());
 }
 
 
-void countdown_timer_settings_summary(char * buf, size_t size, void * ctx) {
-    snprintf(buf, size, "%u s step, first shot %s", (unsigned) countdown_timer_config.step_s,
-             countdown_timer_config.start_on_first_shot ? "on" : "off");
-}
-
-
-settings_page_t * create_countdown_timer_settings_page(void) {
-    settings_page_t * page = settings_page_create("Timer");
-    settings_row_choice(page, "Editor step", step_option_names, sizeof(step_option_names) / sizeof(step_option_names[0]),
+void countdown_timer_settings_add_rows(settings_page_t * page) {
+    settings_row_choice(page, "Timer step", step_option_names, sizeof(step_option_names) / sizeof(step_option_names[0]),
                         get_step, set_step, NULL);
-    settings_row_toggle(page, "Start on first shot", get_first_shot, set_first_shot, NULL);
-    settings_row_reset(page, "Reset Timer", "Reset the Timer settings and presets?", reset_timer, NULL);
-    return page;
+    settings_row_toggle(page, "Start timer on a shot", get_first_shot, set_first_shot, NULL);
 }

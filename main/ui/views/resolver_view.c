@@ -23,7 +23,7 @@
 // The stage card (ADR-023 board 4), the tile left of the level: the stage's one wind on top, then one row per target
 // with its holds, then Add target and Send to the dope card. A row opens the target's page (board 1's layout for one
 // target: Back, the holds, Range, Aimed, Next); the wind row opens the stage wind's page (Wind, Gust, From at the
-// reference, From the Kestrel, Done). Angles and the wind are shown from the reference, the first target aimed on the
+// reference, Read from Kestrel, Done). Angles and the wind are shown from the reference, the first target aimed on the
 // card (ADR-025). Rows are locked to the grid: two to a screen in landscape, three in portrait. The holds are worked out
 // again whenever the stage, the weather or the rifle changed (ballistics_change_count), or the dope card's size or
 // names did.
@@ -32,6 +32,7 @@
 #define CARD_ROW_MIN_PX UI_ACTION_PX
 #define CARD_CELL_PX UI_ACTION_PX
 #define CARD_ROW_INSET_PX 16
+#define CARD_CELL_INSET_PX 6            // a cell's side padding
 #define CARD_REFRESH_MS 300
 #define CARD_FIRST_RANGE_M 300          // a new target's range when no target lies before it
 #define CARD_OUTLINE_PX 3               // the current target's white outline
@@ -128,11 +129,12 @@ Text
 ----------------------------------------------------
 */
 
-// A clock on the bore from degrees: 90 is 3:00, 100 is 3:20
+// A clock on the bore from degrees, to the nearest half hour as the aim screen sets it: 90 is 3:00, 100 is 3:30. The
+// holds are worked out from the degrees
 static void format_clock_deg(char * buf, size_t size, int32_t deg) {
-    deg = ((deg % 360) + 360) % 360;
-    const int32_t hour = deg / 30;
-    snprintf(buf, size, "%ld:%02ld", hour == 0 ? 12L : (long) hour, (long) ((deg % 30) * 2));
+    const int32_t half_hours = (((int32_t) lroundf(deg / 15.0f) % 24) + 24) % 24;
+    const int32_t hour = half_hours / 2;
+    snprintf(buf, size, "%ld:%s", hour == 0 ? 12L : (long) hour, half_hours % 2 ? "30" : "00");
 }
 
 
@@ -263,6 +265,7 @@ static void show_target_row(int i) {
     lv_label_set_text(r->elevation, elevation);
     lv_label_set_text(r->wind, wind);
     lv_label_set_text(r->gust, gust);
+    lv_obj_set_hidden(r->gust, gust[0] == '\0');    // an empty line under the wind would lift it off the elevation's
     if (answers[i].result == ESP_ERR_INVALID_ARG) {
         lv_label_set_text(r->wind_caption, "Out of reach");
     }
@@ -389,6 +392,7 @@ static void show_target_page(void) {
     lv_label_set_text(page_elevation, elevation);
     lv_label_set_text(page_wind, wind);
     lv_label_set_text(page_gust, gust);
+    lv_obj_set_hidden(page_gust, gust[0] == '\0');
     if (answers[page_index].result == ESP_ERR_INVALID_ARG) {
         lv_label_set_text(page_wind_caption, "Out of reach");
     }
@@ -432,11 +436,30 @@ static void show_target_page(void) {
 }
 
 
-// The Kestrel cell: what it does, then how the read it started goes
+// The Kestrel cell: "Read from" over "Kestrel" as its neighbours read; from its tap, how the read goes, filling the
+// cell, a message too long for it ending in an ellipsis
+#define KESTREL_CELL_LINES 4
 static void show_kestrel_cell(void) {
     const kestrel_status_t k = kestrel_get_status();
     shown_kestrel_sequence = k.sequence;
-    lv_label_set_text(kestrel_cell.value, kestrel_read_started ? k.message : "Wind, gust, from");
+    lv_obj_set_hidden(kestrel_cell.caption, kestrel_read_started);
+    if (kestrel_read_started) {
+        lv_obj_set_style_text_font(kestrel_cell.value, &lv_font_montserrat_20, LV_PART_MAIN);
+        lv_obj_set_style_text_color(kestrel_cell.value, UI_COLOUR_TEXT_SOFT, LV_PART_MAIN);
+        lv_label_set_long_mode(kestrel_cell.value, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_set_height(kestrel_cell.value, LV_MIN(KESTREL_CELL_LINES,
+                                                     lv_obj_get_content_height(kestrel_cell.button) /
+                                                     lv_font_get_line_height(&lv_font_montserrat_20)) *
+                                              lv_font_get_line_height(&lv_font_montserrat_20));
+        lv_label_set_text(kestrel_cell.value, k.message);
+    }
+    else {
+        lv_obj_set_style_text_font(kestrel_cell.value, &lv_font_montserrat_28, LV_PART_MAIN);
+        lv_obj_set_style_text_color(kestrel_cell.value, UI_COLOUR_TEXT, LV_PART_MAIN);
+        lv_label_set_long_mode(kestrel_cell.value, LV_LABEL_LONG_MODE_WRAP);
+        lv_obj_set_height(kestrel_cell.value, LV_SIZE_CONTENT);
+        lv_label_set_text(kestrel_cell.value, "Kestrel");
+    }
 }
 
 
@@ -757,6 +780,9 @@ static void create_cell(cell_t * cell, lv_obj_t * parent, const char * caption, 
     lv_obj_set_flex_flow(cell->button, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(cell->button, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(cell->button, 2, LV_PART_MAIN);
+    // Centred text needs little side room: "From, at B" is 105 px in a third of landscape (133), "Read from" 107 in half
+    // of portrait (122)
+    lv_obj_set_style_pad_hor(cell->button, CARD_CELL_INSET_PX, LV_PART_MAIN);
 
     cell->caption = create_label(cell->button, &lv_font_montserrat_20, UI_COLOUR_CAPTION);
     lv_obj_set_width(cell->caption, lv_pct(100));
@@ -848,12 +874,12 @@ static void create_card(void) {
     lv_obj_set_flex_flow(send_row, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(send_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(send_row, 6, LV_PART_MAIN);
-    lv_obj_t * send_caption = create_label(send_row, &lv_font_montserrat_32, UI_COLOUR_TEXT);
+    lv_obj_t * send_caption = create_label(send_row, &lv_font_montserrat_32, UI_COLOUR_ACTION_INK);
     lv_label_set_text(send_caption, "Send to the dope card");
     lv_label_set_long_mode(send_caption, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(send_caption, lv_pct(100));
     lv_obj_set_style_text_align(send_caption, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    send_status = create_label(send_row, &lv_font_montserrat_20, UI_COLOUR_TEXT);
+    send_status = create_label(send_row, &lv_font_montserrat_20, UI_COLOUR_ACTION_INK);
 }
 
 
@@ -882,12 +908,11 @@ static void create_target_page(void) {
     // The holds: read only
     page_holds = create_box(page);
     page_elevation_group = create_box(page_holds);
-    page_elevation_caption = create_label(page_elevation_group, &lv_font_montserrat_24,
-                                          UI_COLOUR_TEXT_SOFT);
+    page_elevation_caption = create_label(page_elevation_group, &lv_font_montserrat_24, UI_COLOUR_CAPTION);
     lv_label_set_text(page_elevation_caption, "Elevation");
     page_elevation = create_label(page_elevation_group, &font_dope_digits_64, UI_COLOUR_TEXT);
     page_wind_group = create_box(page_holds);
-    page_wind_caption = create_label(page_wind_group, &lv_font_montserrat_24, UI_COLOUR_TEXT_SOFT);
+    page_wind_caption = create_label(page_wind_group, &lv_font_montserrat_24, UI_COLOUR_CAPTION);
     lv_obj_t * wind_box = create_box(page_wind_group);
     lv_obj_set_flex_flow(wind_box, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(wind_box, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
@@ -912,14 +937,10 @@ static void create_wind_page(void) {
     lv_label_set_text(wind_cell.unit, "m/s");
     create_cell(&gust_cell, wind_page, "Gust", cell_clicked_cb, (void *) (intptr_t) EDIT_GUST);
     create_cell(&from_cell, wind_page, "From, at A", from_clicked_cb, NULL);
-    create_cell(&kestrel_cell, wind_page, LV_SYMBOL_DOWNLOAD " From the Kestrel", kestrel_clicked_cb, NULL);
-    lv_obj_set_style_text_font(kestrel_cell.value, &lv_font_montserrat_20, LV_PART_MAIN);
-    lv_obj_set_style_text_color(kestrel_cell.value, UI_COLOUR_TEXT_SOFT, LV_PART_MAIN);
+    create_cell(&kestrel_cell, wind_page, "Read from", kestrel_clicked_cb, NULL);
     lv_obj_set_style_text_align(kestrel_cell.value, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_label_set_long_mode(kestrel_cell.value, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(kestrel_cell.value, lv_pct(100));
     lv_obj_set_width(lv_obj_get_parent(kestrel_cell.value), lv_pct(100));
-    lv_obj_set_style_text_color(kestrel_cell.caption, UI_COLOUR_TEXT, LV_PART_MAIN);
 
     wind_done = ui_button_create(wind_page, UI_LOOK_CONFIRM);
     lv_obj_t * done_label = ui_label_create(wind_done, &lv_font_montserrat_32);
@@ -1002,6 +1023,7 @@ static void set_rotation_target_page(void) {
             lv_obj_set_flex_flow(groups[i], LV_FLEX_FLOW_ROW);
             lv_obj_set_flex_align(groups[i], LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         }
+        lv_obj_set_style_text_font(page_elevation_caption, &lv_font_montserrat_24, LV_PART_MAIN);
         lv_obj_set_style_text_font(page_wind_caption, &lv_font_montserrat_20, LV_PART_MAIN);
         lv_obj_set_style_text_font(page_wind, &lv_font_montserrat_40, LV_PART_MAIN);
         lv_obj_set_style_text_font(page_next.caption, &lv_font_montserrat_24, LV_PART_MAIN);
@@ -1020,7 +1042,9 @@ static void set_rotation_target_page(void) {
             lv_obj_set_flex_flow(groups[i], LV_FLEX_FLOW_COLUMN);
             lv_obj_set_flex_align(groups[i], LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         }
-        lv_obj_set_style_text_font(page_wind_caption, &lv_font_montserrat_24, LV_PART_MAIN);
+        // The captions at the card's 20 px, so "Elevation" and "Wind • 12:30" keep apart in two thirds of the width
+        lv_obj_set_style_text_font(page_elevation_caption, &lv_font_montserrat_20, LV_PART_MAIN);
+        lv_obj_set_style_text_font(page_wind_caption, &lv_font_montserrat_20, LV_PART_MAIN);
         lv_obj_set_style_text_font(page_wind, &lv_font_montserrat_48, LV_PART_MAIN);
         lv_obj_set_style_text_font(page_next.caption, &lv_font_montserrat_20, LV_PART_MAIN);
     }
@@ -1028,8 +1052,8 @@ static void set_rotation_target_page(void) {
 
 
 static void set_rotation_wind_page(void) {
-    // Landscape: Wind, Gust and From over From the Kestrel and Done; portrait: Wind and Gust, From across, then From
-    // the Kestrel and Done
+    // Landscape: Wind, Gust and From over Read from Kestrel and Done; portrait: Wind and Gust, From across, then Read from
+    // Kestrel and Done
     static const int32_t landscape_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t landscape_rows[] = {LV_GRID_FR(1), CARD_CELL_PX, LV_GRID_TEMPLATE_LAST};
     static const int32_t portrait_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};

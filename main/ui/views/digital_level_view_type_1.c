@@ -5,6 +5,8 @@
 #include "digital_level_view.h"
 #include "system_config.h"
 #include "app_cfg.h"
+#include "ui_theme.h"
+#include "skin_pictures.h"
 #include "bno085.h"
 
 #include "esp_check.h"
@@ -38,7 +40,13 @@ digital_level_view_t digital_level_view_type_1_context = {
 };
 
 
+// Before LVGL's own handling (LV_EVENT_PREPROCESS), which then stops: the view paints every pixel of its area itself,
+// so the theme's card is never drawn under it, and it tells LVGL it covers its area, so nothing behind it is drawn
 static void digital_level_view_draw_event_cb(lv_event_t * e) {
+    lv_event_stop_processing(e);
+    if (lv_event_get_code(e) == LV_EVENT_COVER_CHECK) {
+        return;     // the result starts as "covers"; LVGL's handler would have made it "masked" by the card's radius
+    }
     lv_layer_t * layer = lv_event_get_layer(e);
     lv_obj_t * obj = lv_event_get_target(e);
 
@@ -54,7 +62,6 @@ static void digital_level_view_draw_event_cb(lv_event_t * e) {
 
     float threshold_rad = DEG_TO_RAD(digital_level_view_config.delta_level_threshold);
 
-    // Set background colour of the widget
     lv_draw_rect_dsc_t bg_dsc;
     lv_draw_rect_dsc_init(&bg_dsc);
     bg_dsc.bg_opa = LV_OPA_COVER;
@@ -62,31 +69,33 @@ static void digital_level_view_draw_event_cb(lv_event_t * e) {
     coords.y1 = 0;
     coords.x2 = disp_width;
     coords.y2 = disp_height;
-    // Set background colour based on the left/right tilt
-    if (roll_rad_local < -threshold_rad) {
-        bg_dsc.bg_color = lv_palette_main(digital_level_view_config.colour_left_tilt_indicator);
-    }
-    else if (roll_rad_local > threshold_rad) {
-        bg_dsc.bg_color = lv_palette_main(digital_level_view_config.colour_right_tilt_indicator);
-    }
-    else {
-        bg_dsc.bg_color = lv_palette_main(digital_level_view_config.colour_horizontal_level_indicator);
-    }
-    lv_draw_rect(layer, &bg_dsc, &coords);
 
-    // With special case that the roll is less than the threshold, fill the background with rectangle for everything
     if (fabsf(roll_rad_local) < threshold_rad) {
-        // Draw rectangle
-        lv_draw_rect_dsc_t rect_dsc;
-        lv_draw_rect_dsc_init(&rect_dsc);
-        rect_dsc.bg_color = lv_palette_main(digital_level_view_config.colour_horizontal_level_indicator);
-        coords.x1 = 0;
-        coords.y1 = disp_height / 2;
-        coords.x2 = disp_width;
-        coords.y2 = disp_height;
-        lv_draw_rect(layer, &rect_dsc, &coords);
+        // Level: the skin's levelled screen (her picture on the levelled colour, the foreground below her; ADR-026) in
+        // place of the fill. A skin may have none
+        bg_dsc.bg_color = digital_level_colour(digital_level_view_config.colour_horizontal_level_indicator);
+        const lv_image_dsc_t * screen = skin_levelled_screen(
+            ui_theme_skin(), disp_height > disp_width, bg_dsc.bg_color,
+            digital_level_colour(digital_level_view_config.colour_foreground));
+        if (screen != NULL && screen->header.w == disp_width && screen->header.h == disp_height) {
+            lv_draw_image_dsc_t image_dsc;
+            lv_draw_image_dsc_init(&image_dsc);
+            image_dsc.src = screen;
+            lv_area_t area = {0, 0, disp_width - 1, disp_height - 1};
+            lv_draw_image(layer, &image_dsc, &area);
+        }
+        else {
+            lv_draw_rect(layer, &bg_dsc, &coords);
+        }
     }
     else {
+        // Tilted: the tilt's colour, the foreground over it below the edge
+        bg_dsc.bg_color = digital_level_colour(
+            roll_rad_local < -threshold_rad ? digital_level_view_config.colour_left_tilt_indicator
+            : roll_rad_local > threshold_rad ? digital_level_view_config.colour_right_tilt_indicator
+                                             : digital_level_view_config.colour_horizontal_level_indicator);
+        lv_draw_rect(layer, &bg_dsc, &coords);
+
         // Calculate verticies for the triangle
         float dy = fabsf(tanf(roll_rad_local) * (disp_width / 2));
 
@@ -99,7 +108,7 @@ static void digital_level_view_draw_event_cb(lv_event_t * e) {
         // Draw triangle
         lv_draw_triangle_dsc_t tri_dsc;
         lv_draw_triangle_dsc_init(&tri_dsc);
-        tri_dsc.color = lv_palette_main(digital_level_view_config.colour_foreground);
+        tri_dsc.color = digital_level_colour(digital_level_view_config.colour_foreground);
 
         // Depending on the roll direction, set the points of the triangle
         if (roll_rad_local < 0) {
@@ -119,7 +128,7 @@ static void digital_level_view_draw_event_cb(lv_event_t * e) {
         // Draw rectangle
         lv_draw_rect_dsc_t rect_dsc;
         lv_draw_rect_dsc_init(&rect_dsc);
-        rect_dsc.bg_color = lv_palette_main(digital_level_view_config.colour_foreground);
+        rect_dsc.bg_color = digital_level_colour(digital_level_view_config.colour_foreground);
         lv_area_t coords = {0, vertical_base_position + dy, disp_width, disp_height};
         lv_draw_rect(layer, &rect_dsc, &coords);
     }
@@ -161,7 +170,9 @@ lv_obj_t * create_digital_level_view_type_1(lv_obj_t *parent) {
     lv_obj_set_style_pad_all(digital_level, 0, LV_PART_MAIN);
 
     // Callback to draw the digital level
-    lv_obj_add_event_cb(digital_level, digital_level_view_draw_event_cb, LV_EVENT_DRAW_MAIN, NULL);
+    lv_obj_add_event_cb(digital_level, digital_level_view_draw_event_cb, LV_EVENT_DRAW_MAIN | LV_EVENT_PREPROCESS, NULL);
+    lv_obj_add_event_cb(digital_level, digital_level_view_draw_event_cb, LV_EVENT_COVER_CHECK | LV_EVENT_PREPROCESS,
+                        NULL);
 
     // A new view is drawn whole; the first update cannot compare against anything
     shown.valid = false;

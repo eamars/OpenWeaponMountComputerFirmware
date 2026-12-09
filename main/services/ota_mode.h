@@ -56,15 +56,26 @@ typedef struct {
 typedef enum {
     OTA_STATUS_WAITING = 0,     // for the network
     OTA_STATUS_CHECKING,        // asking the update sources
-    OTA_STATUS_NONE,            // nothing to offer
+    OTA_STATUS_NONE,            // a source answered: nothing newer
+    OTA_STATUS_NO_ANSWER,       // no source answered
     OTA_STATUS_OFFERED,         // a newer firmware found, not installed
     OTA_STATUS_INSTALLING,      // after Install: `step` says which part
     OTA_STATUS_INSTALLED,       // restart to run it
     OTA_STATUS_FAILED,          // the running firmware stays; `err` says why
 } ota_status_state_e;
 
+// What a Check for update found when it was asked (ADR-026): it asked the update's task, or why it could not
+typedef enum {
+    OTA_CHECK_NOT_ASKED = 0,
+    OTA_CHECK_ASKED,
+    OTA_CHECK_WIFI_OFF,
+    OTA_CHECK_NOT_SET_UP,
+} ota_check_e;
+
 typedef struct {
     ota_status_state_e state;
+    ota_check_e check;          // the last Check for update
+    int64_t since_us;           // when the state began (esp_timer), for the seconds a check takes
     const char * step;          // while installing: connecting, preparing, downloading or checking; "" otherwise
     int read;                   // bytes of the firmware read
     int size;                   // its size; 0 until known, or when the server sent none
@@ -85,8 +96,16 @@ bool ota_mode_is_active(void);
 /** @brief Where the update stands, and the version offered ("" when none); any task */
 void ota_mode_get_status(ota_status_t * status, char * version, size_t version_size);
 const char * ota_status_state_name(ota_status_state_e state);
-/** @brief The hub's "Update available" row, hidden until a newer firmware is found (ADR-008) */
-lv_obj_t * create_settings_update_row(settings_page_t * hub);
+const char * ota_check_name(ota_check_e check);
+/**
+ * @brief Check for update, from its row or the remote control; any task. With Wi-Fi on and set up, it asks the update's
+ * task to check now (it checks once Wi-Fi has joined); nothing is asked while an update is offered or under way
+ */
+ota_check_e ota_mode_check_now(void);
+/** @brief Version and update's Check for update row: where the check stands; a tap checks, or opens the offer */
+void ota_mode_add_check_row(settings_page_t * page);
+/** @brief An "Update available" row, hidden until a newer firmware is found (ADR-008): Settings, Version and update */
+lv_obj_t * create_settings_update_row(settings_page_t * page);
 
 // Test hooks for the remote control (ADR-008): the offer and the OTA tile with mock data, without a server.
 // LVGL lock held. The mock's server does not exist, so installing it fails

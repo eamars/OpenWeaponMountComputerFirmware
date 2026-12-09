@@ -36,6 +36,12 @@ esp_err_t compass_routine_end(bool save, float field_ut);
 /** @brief Keep the field reported for the next few seconds (the Compass page calls it while it shows) */
 void compass_watch(void);
 
+/**
+ * @brief Put the sensor's field report and self-calibration back as the compass has them (the routine's, the watch's
+ * or none), after a test that switched them itself (the remote control's `compass <s>`)
+ */
+void compass_resume(void);
+
 /** @brief The newest calibrated field (uT, sensor axes), its strength and its status (0..3); false before any report */
 bool compass_field(float field_ut[3], float * strength_ut, uint8_t * status);
 

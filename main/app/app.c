@@ -25,6 +25,7 @@
 #include "app_cfg.h"
 #include "bno085.h"
 #include "system_config.h"
+#include "ui_theme.h"
 #include "sensor_config.h"
 #include "bsp.h"
 #include "wifi.h"
@@ -130,6 +131,9 @@ void app_main(void)
 
     // Configure global log level
     esp_log_level_set("*", system_config.global_log_level);
+
+    // The skin's colours, before any screen is built (ADR-026)
+    ui_theme_use_skin(system_config.skin);
 
     // Read before the UI is created: the System page's Remote control switch shows this flag
     ESP_ERROR_CHECK(load_remote_control_config());

@@ -9,10 +9,12 @@
 
 #include "app_cfg.h"
 #include "display_shape.h"
+#include "main_tileview.h"
 #include "ui_bridge.h"
 #include "value_editor.h"
 #include "wifi.h"
 #include "ui_theme.h"
+#include "ui_confirm.h"
 
 #define TAG "SettingsUI"
 
@@ -24,12 +26,15 @@
 #define SET_ROW_PORTRAIT_PX UI_ROW_PX              // portrait, three rows a screen (the owner's choice by hand, 2026-11-07)
 #define SET_ROW_LANDSCAPE_PX UI_ACTION_PX
 #define SET_ROW_PAD_PX 20                   // inside a row, left and right
+#define SET_ROW_PAD_EDGE_PX 16              // beside an icon, a switch or a swatch at the row's edge (board 3.6)
+#define SET_ROW_GAP_PX 12                   // between a row's icon, its words and its switch
 #define SET_SWITCH_W_PX 60                  // leaves a toggle's label 148 px: two lines for most labels
 #define SET_SWITCH_H_PX 34
 #define SET_SWATCH_PX 44
 #define SET_ROWS_MAX 24
+#define SET_OPTIONS_MAX 32                  // a choice list's options: the level's 28 colours the longest
 #define SET_PAGES_MAX 20
-#define SET_STACK_MAX 4
+#define SET_STACK_MAX 5               // the hub, a root, a page, its page, a choice
 #define SET_REFRESH_MS 500
 
 typedef enum {
@@ -68,6 +73,10 @@ typedef struct row {
     const char * question;                      // ROW_ACTION, ROW_RESET
     const char * confirm;
     bool destructive;
+    const char * careful_question;              // a careful row (settings_row_careful)
+    const char * careful_action;
+    int32_t careful_default;
+    bool careful_harm;                          // marked: a change can do harm, its question in red
     void (*action)(void * ctx);
     struct row * source;                        // ROW_OPTION: the choice row it belongs to
     int index;
@@ -96,14 +105,11 @@ static settings_page_t * stack[SET_STACK_MAX];
 static int depth = 0;
 
 static settings_page_t * choice_page = NULL;    // one list, rebuilt for each choice
-HEAPS_CAPS_ATTR static row_t option_rows[SET_ROWS_MAX];
+HEAPS_CAPS_ATTR static row_t option_rows[SET_OPTIONS_MAX];
 
-static lv_obj_t * confirm_screen = NULL;
-static lv_obj_t * confirm_label = NULL;
-static lv_obj_t * confirm_action_button = NULL;
-static lv_obj_t * confirm_action_label = NULL;
-static lv_obj_t * confirm_cancel_button = NULL;
-static row_t * confirm_row = NULL;
+static ui_confirm_t * confirm = NULL;
+static row_t * confirm_row = NULL;     // the row asking
+static int32_t confirm_value = 0;      // a careful row's value, set if the answer is yes
 
 static value_editor_t * editor = NULL;
 
@@ -247,20 +253,25 @@ static void layout_page(settings_page_t * page) {
             lv_obj_set_pos(page->back, 0, 0);
             lv_obj_set_size(page->back, SET_HEADER_PORTRAIT_PX, SET_HEADER_PORTRAIT_PX);
         }
-        int32_t text_w = w - 2 * m - (has_back ? SET_HEADER_PORTRAIT_PX : 0) - 2 * 12;
+        // As board 3.6 draws it: the status ending 2 px in; one line of title at 52 px down, two lines (and a
+        // choice list's title) at 44, their right edges 12 px in
+        int32_t text_w = w - 2 * m - (has_back ? SET_HEADER_PORTRAIT_PX : 0) - 12;
         lv_obj_set_width(page->title, text_w);
         lv_obj_set_width(page->status, text_w);
-        fit_title(page->title, text_w, true);
+        fit_title(page->title, text_w, page != choice_page);
         lv_obj_set_style_text_align(page->title, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
         lv_obj_set_style_text_align(page->status, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
-        lv_obj_align(page->status, LV_ALIGN_TOP_RIGHT, -12, 6);     // two lines of title fit under it
-        lv_obj_align(page->title, LV_ALIGN_BOTTOM_RIGHT, -12, -4);
+        lv_obj_align(page->status, LV_ALIGN_TOP_RIGHT, -2, 6);
+        bool one_line = lv_obj_get_style_text_font(page->title, LV_PART_MAIN) == &lv_font_montserrat_28;
+        lv_obj_align(page->title, LV_ALIGN_TOP_RIGHT, -12, one_line ? 52 - m : 44 - m);
 
         // The rows run to the screen's right edge so the scroll bar sits in the margin
         int32_t top = m + SET_HEADER_PORTRAIT_PX + SET_GAP_PX;
         list_height = h - top - m;
         lv_obj_set_pos(page->list, m, top);
         lv_obj_set_size(page->list, w - m, list_height);
+        lv_obj_set_style_pad_right(page->list, 2 * m, LV_PART_MAIN);       // rows 256 wide, as the boards draw them
+        lv_obj_set_style_pad_right(page->list, 6, LV_PART_SCROLLBAR);      // the bar at 270 px
         lv_obj_set_pos(page->body, m, top);
         lv_obj_set_size(page->body, w - 2 * m, list_height);
     }
@@ -277,14 +288,16 @@ static void layout_page(settings_page_t * page) {
         lv_obj_set_width(page->status, SET_HEADER_LANDSCAPE_PX);
         fit_title(page->title, SET_HEADER_LANDSCAPE_PX, false);
         lv_obj_set_style_text_align(page->title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-        lv_obj_set_style_text_align(page->status, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-        lv_obj_align(page->status, LV_ALIGN_TOP_MID, 0, below + 16);
-        lv_obj_align(page->title, LV_ALIGN_TOP_MID, 0, below + 48);
+        lv_obj_set_style_text_align(page->status, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
+        lv_obj_align(page->status, LV_ALIGN_TOP_RIGHT, -2, below + 8);      // board 3.6: status at 112, title at 140
+        lv_obj_align(page->title, LV_ALIGN_TOP_MID, 0, below + 36);
 
         int32_t left = m + SET_HEADER_LANDSCAPE_PX + SET_GAP_PX;
         list_height = h - 2 * m;
         lv_obj_set_pos(page->list, left, m);
         lv_obj_set_size(page->list, w - left, list_height);
+        lv_obj_set_style_pad_right(page->list, 12, LV_PART_MAIN);          // rows 294 wide, as the boards draw them
+        lv_obj_set_style_pad_right(page->list, 2, LV_PART_SCROLLBAR);      // the bar at 450 px
         lv_obj_set_pos(page->body, left, m);
         lv_obj_set_size(page->body, w - left - m, list_height);
     }
@@ -300,32 +313,11 @@ static void layout_page(settings_page_t * page) {
 }
 
 
-static void layout_confirm(void) {
-    static const int32_t portrait_cols[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t portrait_rows[] = {LV_GRID_FR(1), UI_ACTION_PX, UI_ACTION_PX, LV_GRID_TEMPLATE_LAST};
-    static const int32_t landscape_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t landscape_rows[] = {LV_GRID_FR(1), UI_ACTION_PX, LV_GRID_TEMPLATE_LAST};
-
-    if (is_portrait()) {
-        lv_obj_set_grid_dsc_array(confirm_screen, portrait_cols, portrait_rows);
-        lv_obj_set_grid_cell(confirm_label, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-        lv_obj_set_grid_cell(confirm_action_button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-        lv_obj_set_grid_cell(confirm_cancel_button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-    }
-    else {
-        lv_obj_set_grid_dsc_array(confirm_screen, landscape_cols, landscape_rows);
-        lv_obj_set_grid_cell(confirm_label, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_CENTER, 0, 1);
-        lv_obj_set_grid_cell(confirm_cancel_button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-        lv_obj_set_grid_cell(confirm_action_button, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-    }
-}
-
-
 static void layout_all(void) {
     for (int i = 0; i < page_count; i++) {
         layout_page(pages[i]);
     }
-    layout_confirm();
+    ui_confirm_set_rotation(confirm, is_portrait());
     value_editor_set_rotation(editor, is_portrait() ? LV_DISPLAY_ROTATION_0 : LV_DISPLAY_ROTATION_90);
     lv_async_call(realign_lists_async, NULL);
 }
@@ -446,8 +438,10 @@ static void refresh_top(void) {
 }
 
 
+// Only while Settings is the tile on screen: a tile scrolled away is not hidden, and a page's rows may keep a sensor
+// reporting while they are read (the Compass page)
 static void refresh_timer_cb(lv_timer_t * timer) {
-    if (!lv_obj_is_hidden(root)) {
+    if (!lv_obj_is_hidden(root) && lv_tileview_get_tile_active(main_tileview) == lv_obj_get_parent(root)) {
         refresh_top();
     }
 }
@@ -497,12 +491,13 @@ static void back_clicked_cb(lv_event_t * e) {
 
 static void open_choice(row_t * source);
 static void open_confirm(row_t * row);
+static void change_value(row_t * row, int32_t value);
 
 
 static void number_editor_closed(int32_t value, void * ctx) {
     row_t * row = (row_t *) ctx;
     if (value != row->get_number(row->ctx)) {
-        row->set_number(value, row->ctx);   // stores it
+        change_value(row, value);           // stores it, or asks first
     }
     refresh_row(row);
 }
@@ -543,8 +538,7 @@ static void row_clicked_cb(lv_event_t * e) {
         open_choice(row);
         break;
     case ROW_TOGGLE:
-        row->set_bool(!row->get_bool(row->ctx), row->ctx);     // stores it
-        refresh_top();                                          // rows that follow the switch come or go
+        change_value(row, !row->get_bool(row->ctx));            // stores it, or asks first
         break;
     case ROW_NUMBER:
         open_number(row);
@@ -562,11 +556,11 @@ static void row_clicked_cb(lv_event_t * e) {
         open_confirm(row);
         break;
     case ROW_OPTION:
-        // Store only a change; either way back to the page, which shows the value
-        if (row->index != row->source->get_index(row->source->ctx)) {
-            row->source->set_index(row->index, row->source->ctx);
-        }
+        // Back to the page, which shows the value; store only a change (or ask first, over the page)
         go_back();
+        if (row->index != row->source->get_index(row->source->ctx)) {
+            change_value(row->source, row->index);
+        }
         break;
     case ROW_STATUS:
         break;
@@ -600,7 +594,8 @@ static row_t * add_row(settings_page_t * page, row_t * row, const char * symbol,
         lv_obj_set_style_pad_hor(row->button, SET_ROW_PAD_PX, LV_PART_MAIN);  // in line with the row labels
         lv_obj_set_flex_flow(row->button, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(row->button, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        row->label = ui_label_create(row->button, &lv_font_montserrat_20);
+        row->label = ui_label_create(row->button, &lv_font_montserrat_18);     // the boards' 19 px on 22 px lines
+        lv_obj_set_style_text_line_space(row->label, 2, LV_PART_MAIN);
         lv_obj_set_flex_grow(row->label, 1);
         lv_label_set_long_mode(row->label, LV_LABEL_LONG_MODE_WRAP);
         lv_label_set_text(row->label, "");
@@ -616,11 +611,12 @@ static row_t * add_row(settings_page_t * page, row_t * row, const char * symbol,
     lv_obj_set_style_pad_hor(row->button, SET_ROW_PAD_PX, LV_PART_MAIN);
     lv_obj_set_flex_flow(row->button, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row->button, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row->button, 16, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(row->button, SET_ROW_GAP_PX, LV_PART_MAIN);
     lv_obj_add_event_cb(row->button, row_clicked_cb, LV_EVENT_SHORT_CLICKED, row);
 
     if (symbol != NULL) {
-        lv_obj_t * icon = ui_label_create(row->button, &lv_font_montserrat_28);
+        lv_obj_set_style_pad_left(row->button, SET_ROW_PAD_EDGE_PX, LV_PART_MAIN);
+        lv_obj_t * icon = ui_label_create(row->button, &lv_font_montserrat_20);      // the boards' 20 px icon
         lv_obj_set_style_text_color(icon, UI_COLOUR_ACCENT, LV_PART_MAIN);
         lv_label_set_text(icon, symbol);
     }
@@ -642,7 +638,7 @@ static row_t * add_row(settings_page_t * page, row_t * row, const char * symbol,
 
     // A toggle's switch shows its state (its knob's side and colour), so its label gets the row's two lines
     if (row->kind != ROW_RESET && row->kind != ROW_OPTION && row->kind != ROW_TOGGLE) {
-        row->value_label = ui_label_create(column, &lv_font_montserrat_20);
+        row->value_label = ui_label_create(column, &lv_font_montserrat_18);     // the boards' 18 px value
         lv_obj_set_width(row->value_label, lv_pct(100));
         lv_label_set_long_mode(row->value_label, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_style_text_color(row->value_label, UI_COLOUR_ACCENT, LV_PART_MAIN);
@@ -722,6 +718,7 @@ void settings_row_toggle(settings_page_t * page, const char * label, bool (*get)
     add_row(page, row, NULL, label);
 
     // The switch only shows the state: the row takes the tap
+    lv_obj_set_style_pad_right(row->button, SET_ROW_PAD_EDGE_PX, LV_PART_MAIN);
     row->sw = lv_switch_create(row->button);
     lv_obj_set_clickable(row->sw, false);
     lv_obj_set_size(row->sw, SET_SWITCH_W_PX, SET_SWITCH_H_PX);
@@ -800,11 +797,11 @@ void settings_row_highlight(settings_page_t * page) {
     row_t * row = page->rows[page->row_count - 1];
     ui_button_set_look(row->button, UI_LOOK_ACTION);
     if (row->value_label != NULL) {
-        lv_obj_set_style_text_color(row->value_label, UI_COLOUR_TEXT, LV_PART_MAIN);
+        lv_obj_set_style_text_color(row->value_label, UI_COLOUR_ACTION_INK, LV_PART_MAIN);
     }
     uint32_t children = lv_obj_get_child_count(row->button);        // the icon
     for (uint32_t i = 0; i < children; i++) {
-        lv_obj_set_style_text_color(lv_obj_get_child(row->button, i), UI_COLOUR_TEXT, LV_PART_MAIN);
+        lv_obj_set_style_text_color(lv_obj_get_child(row->button, i), UI_COLOUR_ACTION_INK, LV_PART_MAIN);
     }
 }
 
@@ -818,6 +815,35 @@ void settings_row_shown_when(settings_page_t * page, bool (*shown)(void)) {
     if (!shown()) {
         lv_obj_set_hidden(row->button, true);
     }
+}
+
+
+void settings_row_asks(settings_page_t * page, const char * question, const char * action) {
+    if (page->row_count == 0) {
+        return;
+    }
+    row_t * row = page->rows[page->row_count - 1];
+    row->careful_question = question;
+    row->careful_action = action;
+    row->careful_default = INT32_MIN;   // no value is exempt
+    row->careful_harm = false;
+}
+
+
+void settings_row_careful(settings_page_t * page, const char * question, const char * action, int32_t default_value) {
+    if (page->row_count == 0) {
+        return;
+    }
+    row_t * row = page->rows[page->row_count - 1];
+    row->careful_question = question;
+    row->careful_action = action;
+    row->careful_default = default_value;
+    row->careful_harm = true;
+    lv_obj_set_style_pad_left(row->button, SET_ROW_PAD_EDGE_PX, LV_PART_MAIN);
+    lv_obj_t * mark = ui_label_create(row->button, &lv_font_montserrat_20);      // as a row's icon
+    lv_obj_set_style_text_color(mark, UI_COLOUR_WARN, LV_PART_MAIN);
+    lv_label_set_text(mark, LV_SYMBOL_WARNING);
+    lv_obj_move_to_index(mark, 0);      // before the label, where a row's icon goes
 }
 
 
@@ -842,7 +868,8 @@ static void open_choice(row_t * source) {
     lv_obj_clean(choice_page->list);
     lv_label_set_text(choice_page->title, source->label_text);
     int current = source->get_index(source->ctx);
-    for (int i = 0; i < source->count && i < SET_ROWS_MAX; i++) {
+    int count = source->count < SET_OPTIONS_MAX ? source->count : SET_OPTIONS_MAX;
+    for (int i = 0; i < count; i++) {
         row_t * row = &option_rows[i];
         memset(row, 0, sizeof(*row));
         row->kind = ROW_OPTION;
@@ -851,7 +878,7 @@ static void open_choice(row_t * source) {
         add_row(choice_page, row, i == current ? LV_SYMBOL_OK : NULL, source->options[i]);
         if (i == current) {
             lv_obj_add_state(row->button, LV_STATE_CHECKED);
-            lv_obj_set_style_text_color(lv_obj_get_child(row->button, 0), UI_COLOUR_TEXT, LV_PART_MAIN);  // the tick
+            lv_obj_set_style_text_color(lv_obj_get_child(row->button, 0), UI_COLOUR_ACTION_INK, LV_PART_MAIN);  // the tick
         }
         if (source->kind == ROW_COLOUR) {
             lv_obj_set_style_bg_color(create_swatch(row->button), source->colour(i), LV_PART_MAIN);
@@ -859,7 +886,7 @@ static void open_choice(row_t * source) {
     }
     // Open at the current option's screen
     settings_ui_open(choice_page);
-    if (current > 0 && current < source->count) {
+    if (current > 0 && current < count) {
         lv_obj_update_layout(choice_page->list);
         lv_obj_scroll_to_view(option_rows[current].button, LV_ANIM_OFF);
         lv_async_call(realign_lists_async, NULL);
@@ -868,61 +895,95 @@ static void open_choice(row_t * source) {
 
 
 static void close_confirm(void) {
-    lv_obj_set_hidden(confirm_screen, true);
+    ui_confirm_close(confirm);
     confirm_row = NULL;
+}
+
+
+static void set_value(row_t * row, int32_t value) {
+    switch (row->kind) {
+    case ROW_CHOICE:
+    case ROW_COLOUR:
+        row->set_index((int) value, row->ctx);
+        break;
+    case ROW_TOGGLE:
+        row->set_bool(value != 0, row->ctx);
+        break;
+    case ROW_NUMBER:
+        row->set_number(value, row->ctx);
+        break;
+    default:
+        break;
+    }
+}
+
+
+static void confirm_answered(bool confirmed, void * ctx) {
+    row_t * row = confirm_row;
+    confirm_row = NULL;
+    if (row == NULL) {
+        return;
+    }
+    if (confirmed) {
+        if (row->kind == ROW_ACTION || row->kind == ROW_RESET) {
+            row->action(row->ctx);      // a reset stores the defaults
+        }
+        else {
+            set_value(row, confirm_value);
+        }
+    }
+    refresh_top();      // Cancel shows the value kept; rows that follow the setting come or go
 }
 
 
 static void open_confirm(row_t * row) {
     confirm_row = row;
-    lv_label_set_text(confirm_label, row->question);
-    lv_label_set_text(confirm_action_label, row->confirm != NULL ? row->confirm : "OK");
-    ui_button_set_look(confirm_action_button, row->destructive ? UI_LOOK_DANGER : UI_LOOK_ACTION);
-    layout_confirm();
-    lv_obj_set_hidden(confirm_screen, false);
-    lv_obj_move_foreground(confirm_screen);
+    ui_confirm_open(confirm, row->question, row->confirm != NULL ? row->confirm : "OK",
+                    row->destructive ? UI_LOOK_DANGER : UI_LOOK_ACTION, confirm_answered, NULL);
 }
 
 
-static void confirm_action_cb(lv_event_t * e) {
-    row_t * row = confirm_row;
-    close_confirm();
-    if (row != NULL) {
-        row->action(row->ctx);  // a reset stores the defaults
-        refresh_page(stack[depth - 1]);
+// The question with the value asked about in place of its "%s"
+static void careful_question(char * buf, size_t size, const row_t * row, int32_t value) {
+    char text[48] = "";
+    switch (row->kind) {
+    case ROW_CHOICE:
+    case ROW_COLOUR:
+        snprintf(text, sizeof(text), "%s", value >= 0 && value < row->count ? row->options[value] : "");
+        break;
+    case ROW_TOGGLE:
+        snprintf(text, sizeof(text), "%s", value != 0 ? "on" : "off");
+        break;
+    case ROW_NUMBER:
+        row->number.format_value(text, sizeof(text), value);
+        break;
+    default:
+        break;
+    }
+    const char * question = row->careful_question;
+    const char * mark = strstr(question, "%s");
+    if (mark == NULL) {
+        snprintf(buf, size, "%s", question);
+    }
+    else {
+        snprintf(buf, size, "%.*s%s%s", (int) (mark - question), question, text, mark + 2);
     }
 }
 
 
-static void confirm_cancel_cb(lv_event_t * e) {
-    close_confirm();
-}
-
-
-static void create_confirm(void) {
-    confirm_screen = lv_obj_create(root);
-    lv_obj_remove_style_all(confirm_screen);
-    lv_obj_set_size(confirm_screen, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(confirm_screen, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(confirm_screen, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(confirm_screen, DISPLAY_MARGIN_PX, LV_PART_MAIN);
-    lv_obj_set_style_pad_row(confirm_screen, SET_GAP_PX, LV_PART_MAIN);
-    lv_obj_set_style_pad_column(confirm_screen, SET_GAP_PX, LV_PART_MAIN);
-    lv_obj_set_scrollable(confirm_screen, false);
-    lv_obj_set_clickable(confirm_screen, true);     // nothing behind it takes a tap
-    lv_obj_set_hidden(confirm_screen, true);
-
-    confirm_label = ui_label_create(confirm_screen, &lv_font_montserrat_24);
-    lv_label_set_long_mode(confirm_label, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_style_text_align(confirm_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-
-    confirm_action_button = ui_button_create(confirm_screen, UI_LOOK_DANGER);
-    confirm_action_label = ui_label_create(confirm_action_button, &lv_font_montserrat_32);
-    lv_obj_add_event_cb(confirm_action_button, confirm_action_cb, LV_EVENT_SHORT_CLICKED, NULL);
-
-    confirm_cancel_button = ui_button_create(confirm_screen, UI_LOOK_NEUTRAL);
-    lv_label_set_text(ui_label_create(confirm_cancel_button, &lv_font_montserrat_32), "Cancel");
-    lv_obj_add_event_cb(confirm_cancel_button, confirm_cancel_cb, LV_EVENT_SHORT_CLICKED, NULL);
+// A change from a row: stored at once, unless the row is careful and the change is not back to its default
+static void change_value(row_t * row, int32_t value) {
+    if (row->careful_question == NULL || value == row->careful_default) {
+        set_value(row, value);
+        refresh_top();      // rows that follow the setting come or go
+        return;
+    }
+    char question[160];
+    careful_question(question, sizeof(question), row, value);
+    confirm_row = row;
+    confirm_value = value;
+    ui_confirm_open(confirm, question, row->careful_action, row->careful_harm ? UI_LOOK_DANGER : UI_LOOK_ACTION,
+                    confirm_answered, NULL);
 }
 
 
@@ -961,8 +1022,7 @@ static settings_page_t * page_create(const char * title, bool with_back) {
         lv_obj_add_event_cb(page->back, back_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
     }
 
-    page->status = ui_label_create(page->header, &lv_font_montserrat_20);
-    lv_obj_set_style_text_color(page->status, UI_COLOUR_CAPTION, LV_PART_MAIN);
+    page->status = ui_label_create(page->header, &lv_font_montserrat_18);   // the boards' 17 px, in white
     char status[40];
     format_status(status, sizeof(status));
     lv_label_set_text(page->status, status);
@@ -975,16 +1035,14 @@ static settings_page_t * page_create(const char * title, bool with_back) {
     // The rows: a column that snaps to row edges; the scroll bar in the right margin shows there is more
     page->list = lv_obj_create(page->obj);
     lv_obj_remove_style_all(page->list);
-    lv_obj_set_style_pad_right(page->list, DISPLAY_MARGIN_PX, LV_PART_MAIN);
     lv_obj_set_style_pad_row(page->list, SET_GAP_PX, LV_PART_MAIN);
     lv_obj_set_flex_flow(page->list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(page->list, LV_DIR_VER);
     lv_obj_set_scroll_snap_y(page->list, LV_SCROLL_SNAP_START);
     lv_obj_set_scrollbar_mode(page->list, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_style_width(page->list, 4, LV_PART_SCROLLBAR);
-    lv_obj_set_style_pad_right(page->list, 1, LV_PART_SCROLLBAR);
     lv_obj_set_style_radius(page->list, 2, LV_PART_SCROLLBAR);
-    lv_obj_set_style_bg_color(page->list, UI_COLOUR_CAPTION, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_color(page->list, UI_COLOUR_SCROLLBAR, LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_opa(page->list, LV_OPA_COVER, LV_PART_SCROLLBAR);
 
     page->body = lv_obj_create(page->obj);
@@ -1019,7 +1077,7 @@ settings_page_t * settings_ui_create(lv_obj_t * tile) {
 
     settings_page_t * hub = page_create("Settings", false);
     choice_page = page_create("", true);
-    create_confirm();
+    confirm = ui_confirm_create(root);
     editor = value_editor_create(root);
 
     lv_subject_add_observer_obj(ui_wifi_state, status_observer_cb, root, NULL);
@@ -1120,7 +1178,7 @@ bool settings_ui_test_row(int index) {
 
 
 void settings_ui_test_back(void) {
-    if (!lv_obj_is_hidden(confirm_screen)) {
+    if (ui_confirm_is_open(confirm)) {
         close_confirm();
     }
     else if (value_editor_is_open(editor)) {
@@ -1140,7 +1198,7 @@ void settings_ui_test_scroll(int index) {
 
 
 const char * settings_ui_test_title(void) {
-    if (!lv_obj_is_hidden(confirm_screen)) {
+    if (ui_confirm_is_open(confirm)) {
         return "confirm";
     }
     if (value_editor_is_open(editor)) {

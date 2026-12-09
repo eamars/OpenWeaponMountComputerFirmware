@@ -81,7 +81,7 @@ void update_digital_level_view_type_2(float roll_rad, float pitch_rad) {
     ESP_UNUSED(pitch_rad);
     const float roll_deg = RAD_TO_DEG(roll_rad);
     const float threshold_deg = digital_level_view_config.delta_level_threshold;
-    lv_obj_set_style_bg_color(digital_level_view_type_2_context.container, lv_palette_main(digital_level_view_config.colour_foreground), 0);
+    lv_obj_set_style_bg_color(digital_level_view_type_2_context.container, digital_level_colour(digital_level_view_config.colour_foreground), 0);
 
     // Every angle sets all three blocks. Level within the threshold, as the other styles; beyond it the centre and
     // the side block show the tilt colour, and past three thresholds the side block alone. The same on both sides
@@ -107,7 +107,7 @@ void update_digital_level_view_type_2(float roll_rad, float pitch_rad) {
         }
     }
 
-    lv_obj_set_style_bg_color(left_tilt_led, lv_palette_main(left), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(center_tilt_led, lv_palette_main(center), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(right_tilt_led, lv_palette_main(right), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(left_tilt_led, digital_level_colour(left), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(center_tilt_led, digital_level_colour(center), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(right_tilt_led, digital_level_colour(right), LV_PART_MAIN);
 }

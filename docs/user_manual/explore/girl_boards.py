@@ -1,4 +1,5 @@
-"""Just for fun, not a design: boards 00 to 02 re-skinned for an AI's anime girl, one theme per girl.
+"""Just for fun, not a design: the manual's boards re-skinned for an AI's anime girl, one theme per girl (each board
+her theme has a speech bubble for).
 
 - claude: Claude娘, "ors scholar": very long orange hair, an orange flower and a black bow, a white scholar dress with
   a black corset, a white capelet and a gold chain. Her colours: orange, ivory, corset black, gold.
@@ -8,13 +9,13 @@
 The real boards are drawn by ../tools; this script takes their HTML and re-skins it: every colour mapped to the girl's,
 the buttons glossed, rounded fonts, a themed page, and the girl herself (stickers cut from art/, made by make_girls.py
 on the local image service). Nothing in ../tools changes. The four button meanings keep four distinct colours.
-On the level (board 02) the levelled screen shows her flat redraw (art/<girl>_flat.png, her key visual redrawn flat
+On the level (boards 02 to 04) the levelled screen shows her flat redraw (art/<girl>_flat.png, her key visual redrawn flat
 by the image service's edit model) on her field colour, and each lean turns the screen one of her colours.
 
     venv/Scripts/python docs/user_manual/explore/girl_boards.py claude|deepseek [--canvas DIR]
 
-Writes docs/user_manual/build/<girl>_00_buttons.png and <girl>_01_at_a_glance.png (and their HTML); with --canvas,
-also the design canvas's <Girl>Buttons.dc.html and <Girl>Glance.dc.html into DIR, for its "Editions (for fun)" page."""
+Writes docs/user_manual/build/<girl>_<board>.png for each board (and its HTML); with --canvas, also the design
+canvas's <Girl><Name>.dc.html (build.CANVAS_NAMES) into DIR, for its "Editions (for fun)" page."""
 import argparse
 import base64
 import io
@@ -36,8 +37,9 @@ import screens    # noqa: E402
 
 OUT = HERE.parent / "build"
 ART = HERE / "art"
-# The canvas's file for each board: <girl><name>.dc.html, on its own page beside the real boards
-CANVAS_NAMES = {"00_buttons": "Buttons", "01_at_a_glance": "Glance", "02_level": "Level"}
+# How much of each picture a sticker keeps, from the top (the rest, the default): the gesture must be in it
+KEEP = {"claude_focus.png": 0.8, "claude_worried.png": 0.8, "claude_cheer.png": 0.8, "claude_teach.png": 0.9,
+        "deepseek_focus.png": 0.8, "deepseek_worried.png": 0.9, "deepseek_cheer.png": 0.8, "deepseek_teach.png": 1.0}
 HEX = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])")
 
 # The boards' own colours, by what they are; each theme maps them
@@ -46,6 +48,7 @@ ON_UNIT = ["#000000", "#000", "#ffffff", "#fff", "#ff9800", "#212121", "#bdbdbd"
 BUTTONS = ["#f57c00", "#0288d1", "#c62828", "#424242"]     # action, confirm, danger, neutral
 MEANINGS = ["action", "confirm", "danger", "neutral"]
 LEFT, RIGHT, LEVEL = "#03a9f4", "#ffc107", "#8bc34a"      # the level's default colours, as screens.py draws them
+TIMER_RED = screens.TIMER_COLOURS["last"]                   # the timer's last 10 s: her red
 LEVEL_RECTS = {(w, h): f'<rect width="{w}" height="{h}" fill="#8bc34a"></rect>'   # a levelled screen's whole fill
                for w, h in ((280, 456), (456, 280))}
 PRESSED = "#212121"
@@ -101,7 +104,7 @@ def bubble(x, y, r, opacity=.6):
 
 def whale(x, y, w, flip=False, opacity=.55):
     """A small whale, as on her hair clip."""
-    t = f"translate({w} 0) scale(-1 1)" if flip else ""
+    t = "translate(100 0) scale(-1 1)" if flip else ""   # mirrored across its own 100-wide drawing
     return (f'<svg class="deco" style="left:{x}px;top:{y}px;opacity:{opacity}" width="{w}" height="{w * .6:.0f}" '
             f'viewBox="0 0 100 60"><g transform="{t}">'
             f'<path d="M8 34 Q10 12 40 12 Q70 12 80 30 Q86 22 96 16 Q94 30 90 36 Q96 44 98 52 Q86 48 80 42 '
@@ -121,7 +124,7 @@ def wave_rule(y):
 def deepseek_deco(height):
     d = [bubble(1270, 330, 22), bubble(1300, 300, 12), bubble(1250, 980, 16), bubble(2, 760, 18), bubble(12, 726, 8),
          bubble(640, height - 60, 14), bubble(1300, 1350, 20), bubble(560, 36, 12), bubble(600, 90, 7)]
-    d += [whale(372, 58, 110, False, .7), whale(440, 150, 56, True, .45)]
+    d += [whale(224, 116, 110, False, .7), whale(150, 168, 56, True, .45)]   # under the ribbon: no bubble reaches there
     d += [sparkle(520, 48, 22, "#8fd3ff"), sparkle(1320, 250, 18, "#4d6bfe"), sparkle(20, 1000, 18, "#8fd3ff")]
     return "".join(d) + wave_rule(228)
 
@@ -182,20 +185,58 @@ def layer(image, where=CORNER):
 THEMES = {
     "claude": dict(
         title="Claude-chan edition", canvas="Claude", icon="❀",
-        art={"00_buttons": "claude_explain_2.png", "01_at_a_glance": "claude_wink_0.png",
-             "02_level": "claude_explain_2.png"},
+        art={"00_buttons": "claude_explain_2.png", "0.1_at_a_glance": "claude_wink_0.png",
+             "1.1_setting_up": "claude_wink_0.png",
+             "2.1_compass": "claude_focus.png", "2.2_compass_start": "claude_focus.png",
+             "2.3_compass_moves": "claude_focus.png", "2.4_compass_end": "claude_cheer.png",
+             "2.5_on_the_rifle": "claude_focus.png",
+             "3.1_level": "claude_explain_2.png", "3.2_foregrounds": "claude_wink_0.png",
+             "3.3_kestrel_stream": "claude_explain_2.png", "3.4_dope_card": "claude_wink_0.png",
+             "3.5_timer": "claude_explain_2.png",
+             "3.6_settings": "claude_wink_0.png",
+             "4.1_when_something_goes_wrong": "claude_worried.png",
+             "5.1_updating": "claude_cheer.png",
+             "6.1_developers": "claude_teach.png"},
         say={"00_buttons": "One colour, one meaning! <b>Gold</b> does the thing, <b>orange</b> keeps your value, and "
-                           "<b>rose</b> cannot be undone, so I always ask first.",
-             "01_at_a_glance": "The level is home! Swipe to the timer, the dope card or settings, and swipe back the "
+                           "<b>rose</b> means I ask first: it can't be undone, or it could hurt.",
+             "0.1_at_a_glance": "The level is home! Swipe to the timer, the dope card or settings, and swipe back the "
                                "other way ♪",
-             "02_level": "Hold it level and I'm there! Lean left and you get <b>periwinkle</b>, lean right and it's "
-                         "<b>terracotta</b>. No me, no shot~"},
+             "1.1_setting_up": "Charge me and give me your Wi-Fi for updates ♪ Using a Kestrel? Pair me with it "
+                              "too.",
+             "2.1_compass": "Calibrate my compass off the rifle, in about a minute. I only show a bearing I can "
+                           "trust.",
+             "2.2_compass_start": "Unplug my charger and hold me upright, off the rifle, outdoors. I run this in "
+                                 "portrait, whatever my rotation.",
+             "2.3_compass_moves": "Three full turns: a steering wheel, a somersault, a revolving door. All the way "
+                                 "round each time, and I move on by myself ♪",
+             "2.4_compass_end": "A pass is saved at once! A strong field, and you choose; anything else, I say why "
+                               "and keep the calibration I had ♪",
+             "2.5_on_the_rifle": "Turn my screen to read upright from behind the rifle, then level the rifle and "
+                                "hold the angle box to set my zero.",
+             "3.1_level": "Hold it level and I'm there! Lean left and you get <b>periwinkle</b>, lean right and it's "
+                         "<b>terracotta</b>. No me, no shot~",
+             "3.2_foregrounds": "Pick what rides on my level: <b>Match</b> for the stage, <b>Dope</b> for the "
+                                     "whole card, <b>Stream</b> from the Kestrel, or <b>Off</b>, just me ♪",
+             "3.3_kestrel_stream": "I read the Kestrel about once a second ♪ When my numbers <b>fade</b>, it has "
+                                  "stopped answering, so don't shoot on them!",
+             "3.4_dope_card": "Pull the whole stage from the Kestrel, or tap a cell and nudge it by 0.1 ♪ <b>Rose</b> "
+                             "means I'll ask before anything is cleared!",
+             "3.5_timer": "Tap a preset and I'm armed; tap the bar and the clock runs! I count you down with "
+                         "beeps, and turn <b>rose</b> for the last 10 s ♪",
+             "3.6_settings": "Five rows, and every setting lives in just one of them! A <b>⚠</b> means I'll ask "
+                            "before a change that could hurt ♪",
+             "4.1_when_something_goes_wrong": "Something's not right? Find the words on my screen here: what "
+                                             "they mean, and what to do.",
+             "5.1_updating": "Tap <b>Check for update</b> and I answer right away ♪ <b>Install</b> when you're "
+                            "ready, and if it fails, nothing changes!",
+             "6.1_developers": "My Developer page and my sensor's factory calibration. In normal use you need "
+                              "neither ♪"},
         # The level: honey with her picture when level, Claude Code's periwinkle leaning left, Claude's terracotta
         # leaning right, her darkest brown below the edge
         level=dict(field="#f0c27a", left="#b1b9f9", right="#d77757", band="#2b1d18", art="claude_flat.png", crop=(20, 0, 380), land=(-230, 10, 190),
                    names=dict(left="Periwinkle", right="Terracotta", field="Honey", band="Dark brown")),
         # Her key visual and Claude Code's palette: gold (her chain) acts, Claude's terracotta confirms,
-        # Claude Code's error rose cannot be undone, her corset ink is neutral
+        # Claude Code's error rose asks first, her corset ink is neutral
         buttons=[("#f8d77e", "#dcaa3e"), ("#eb9f7f", "#c4603f"), ("#ff8b9c", "#e04d66"), ("#463b40", "#2c2529")],
         action_ink="#2a2024",
         neutral_edge="inset 0 0 0 2px #d8a947,inset 0 0 0 5px rgba(216,169,71,.18)",
@@ -212,7 +253,8 @@ THEMES = {
                   bezel="#1e181b", rim="0 0 0 10px #d8a947", shadow="rgba(120,70,20,.28)",
                   star1="rgba(255,220,170,.5)", star2="rgba(255,200,140,.45)",
                   ribbon="linear-gradient(90deg,#f08a3c,#e8a23c,#d8a947)", ribbon_ink="#fffaf2",
-                  ribbon_ring="#2a2024", bubble="#fffdf8", bubble_shadow="#f3c48c"),
+                  ribbon_ring="#2a2024", bubble="#fffdf8", bubble_shadow="#f3c48c",
+                  tree_line="#dcbf98", danger_ink="#d9465f", warn="#c98a12"),
         page={"#161618": "#fffaf2", "#f0f0f0": "#2a2024", "#d0d0d4": "#4a3a38", "#d8d8dc": "#4a3a38",
               "#c8c8cc": "#6e5a52", "#b8b8bc": "#6e5a52", "#a8a8ad": "#6e5a52", "#8e8e93": "#b4652c",
               "#2e2e32": "#f0dcc2"},
@@ -223,14 +265,52 @@ THEMES = {
     ),
     "deepseek": dict(
         title="DeepSeek whale girl edition", canvas="DeepSeek", icon="✦",
-        art={"00_buttons": "deepseek_explain_2.png", "01_at_a_glance": "deepseek_wink_2.png",
-             "02_level": "deepseek_wink_2.png"},
+        art={"00_buttons": "deepseek_explain_2.png", "0.1_at_a_glance": "deepseek_wink_2.png",
+             "1.1_setting_up": "deepseek_wink_2.png",
+             "2.1_compass": "deepseek_focus.png", "2.2_compass_start": "deepseek_focus.png",
+             "2.3_compass_moves": "deepseek_focus.png", "2.4_compass_end": "deepseek_cheer.png",
+             "2.5_on_the_rifle": "deepseek_focus.png",
+             "3.1_level": "deepseek_wink_2.png", "3.2_foregrounds": "deepseek_explain_2.png",
+             "3.3_kestrel_stream": "deepseek_wink_2.png", "3.4_dope_card": "deepseek_explain_2.png",
+             "3.5_timer": "deepseek_wink_2.png",
+             "3.6_settings": "deepseek_explain_2.png",
+             "4.1_when_something_goes_wrong": "deepseek_worried.png",
+             "5.1_updating": "deepseek_cheer.png",
+             "6.1_developers": "deepseek_teach.png"},
         say={"00_buttons": "One colour, one meaning! <b>Blue</b> does the thing, <b>mint</b> keeps your value, and "
-                           "<b>coral</b> cannot be undone, so I'll ask before I tidy it away~",
-             "01_at_a_glance": "Welcome home! The level is home too: swipe out to the timer, the dope card or "
+                           "<b>coral</b> means I'll ask first, before anything I can't undo or that could hurt~",
+             "0.1_at_a_glance": "Welcome home! The level is home too: swipe out to the timer, the dope card or "
                                "settings, and swipe back again ♡",
-             "02_level": "Level? Then I pop up to wave! Tip left and the sea turns <b>DeepSeek blue</b>, tip right "
-                         "and it goes <b>coral</b> ♡"},
+             "1.1_setting_up": "Charge me up and give me your Wi-Fi for my updates, then let's swim! Got a "
+                              "Kestrel? Pair me with it too ♡",
+             "2.1_compass": "Calibrate my compass off the rifle, about a minute~ I only point you somewhere I can "
+                           "trust ♡",
+             "2.2_compass_start": "Unplug my charger and hold me upright, off the rifle, outdoors. I do this in "
+                                 "portrait, whichever way I'm turned~",
+             "2.3_compass_moves": "Steering wheel, somersault, revolving door! All the way round each time, and I "
+                                 "swim on by myself ♡",
+             "2.4_compass_end": "A pass is saved right away! A strong field, and you choose~ Anything else, I tell "
+                               "you why and keep the calibration I had~",
+             "2.5_on_the_rifle": "Turn my screen upright from behind the rifle, level the rifle, then hold the "
+                                "angle box to set my zero ♡",
+             "3.1_level": "Level? Then I pop up to wave! Tip left and the sea turns <b>DeepSeek blue</b>, tip right "
+                         "and it goes <b>coral</b> ♡",
+             "3.2_foregrounds": "On Match, tap the band for the next target and hold it to go back! On "
+                                     "<b>Stream</b> I just listen to the Kestrel ♡",
+             "3.3_kestrel_stream": "Pair me once in the Kestrel's <b>HUD Connect</b>, then just pick Stream and "
+                                  "I'll swim right back to you ♡",
+             "3.4_dope_card": "Hold a row to clear one target, or swim to the end for <b>Clear all</b>. Don't "
+                             "worry, I always ask first ♡",
+             "3.5_timer": "Hold the bar and I'm armed again with my full time. When my bar goes <b>coral</b>, "
+                         "swim fast! ♡",
+             "3.6_settings": "Every setting has one home in my tree~ Follow the line down from its row and "
+                            "you'll find it ♡",
+             "4.1_when_something_goes_wrong": "Something's wrong? Find the words on my screen here, with what "
+                                             "they mean and what to do~",
+             "5.1_updating": "An <b>important</b> update swims straight to you~ Keep me near Wi-Fi while I "
+                            "install, then <b>Restart</b> ♡",
+             "6.1_developers": "Class is in session~ My Developer page and my sensor's factory calibration. A "
+                              "unit in use needs neither ♡"},
         level=dict(field="#c8ecff", left="#4d6bfe", right="#ff8f8f", band="#0f2a5c", art="deepseek_flat.png", crop=(156, 11, 400), land=(-108, 21, 200),
                    names=dict(left="DeepSeek blue", right="Coral", field="Pale aqua", band="Navy")),
         buttons=[("#7d96ff", "#4361f0"), ("#6fe8b4", "#1aa872"), ("#ff8f8f", "#e2506a"), ("#33407a", "#1e2752")],
@@ -248,7 +328,8 @@ THEMES = {
                   bezel="#141a3a", rim="0 0 0 10px #ffffff,0 0 0 12px #9fb4ff", shadow="rgba(40,60,150,.25)",
                   star1="rgba(170,220,255,.55)", star2="rgba(140,180,255,.45)",
                   ribbon="linear-gradient(90deg,#4d6bfe,#5a8cff,#4fc3e8)", ribbon_ink="#ffffff",
-                  ribbon_ring="#1b2550", bubble="#ffffff", bubble_shadow="#b9c8f5"),
+                  ribbon_ring="#1b2550", bubble="#ffffff", bubble_shadow="#b9c8f5",
+                  tree_line="#aebff0", danger_ink="#d9435f", warn="#c98a12"),
         page={"#161618": "#f3f8ff", "#f0f0f0": "#1b2550", "#d0d0d4": "#2f3a66", "#d8d8dc": "#2f3a66",
               "#c8c8cc": "#4f5d86", "#b8b8bc": "#4f5d86", "#a8a8ad": "#4f5d86", "#8e8e93": "#3651d6",
               "#2e2e32": "#d6e0fb"},
@@ -289,11 +370,62 @@ def reskin(html, t):
     html = re.sub(r"background:\s*(#[0-9a-fA-F]{6})(?![0-9a-fA-F])", gloss, html)
     html = level_screens(html, t)
     lv = t["level"]
-    colours = dict(zip(ON_UNIT, t["unit"]), **t["page"])
-    colours.update({LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"]})
-    html = HEX.sub(lambda m: colours.get(m.group(0).lower(), m.group(0)), html)
-    html = html.replace("Montserrat,sans-serif", "'M PLUS Rounded 1c',sans-serif")
+    unit = dict(zip(ON_UNIT, t["unit"]))
+    level = {LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"], TIMER_RED: unit["#ff5252"]}
+    html = map_colours(html, {**unit, **t["page"], **level}, {**unit, **level})
     return html.replace("Inter,sans-serif", "'Zen Maru Gothic',sans-serif")
+
+
+PAGE_TEXT = "#f0f0f0"          # the real boards' text colour, made for their dark page
+VOID = {"area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
+
+
+def luminance(colour):
+    """Relative luminance of #rgb, #rrggbb or rgb(r,g,b); None for anything else."""
+    if colour.startswith("rgb"):
+        r, g, b = (int(v) for v in re.findall(r"\d+", colour)[:3])
+    elif len(colour) == 4:
+        r, g, b = (int(c * 2, 16) for c in colour[1:])
+    else:
+        r, g, b = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
+    f = lambda v: v / 255 / 12.92 if v / 255 <= 0.03928 else ((v / 255 + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+
+def map_colours(html, on_page, on_dark):
+    """Each colour to hers by the surface it sits on. The real boards are drawn for a dark page; her page is light, so
+    a colour on the page takes her page colour (on_page), but one on a surface that stays dark (the unit's screens, a
+    dark box) keeps a colour made for dark (on_dark, or the board's own), so light text stays light there."""
+    out, stack = [], []          # stack: (tag, on a dark surface)
+    for part in re.split(r"(<[^>]+>)", html):
+        if not part.startswith("<") or part.startswith("<!"):
+            out.append(HEX.sub(lambda m: on_page.get(m.group(0).lower(), m.group(0)), part))
+            continue
+        name = re.match(r"</?\s*([a-zA-Z0-9-]+)", part)
+        name = name.group(1).lower() if name else ""
+        if part.startswith("</"):
+            if any(n == name for n, _ in stack):
+                while stack and stack.pop()[0] != name:
+                    pass
+            out.append(part)
+            continue
+        dark = stack[-1][1] if stack else False
+        table = on_dark if dark else on_page
+        mapped = HEX.sub(lambda m: table.get(m.group(0).lower(), m.group(0)), part)
+        surface = re.search(r"background(?:-color)?:\s*(?:url\([^)]*\)\s*[^,;]*,\s*)*"
+                            r"(?:linear-gradient\([^,]*,\s*)?(#[0-9a-fA-F]{3,6}|rgb\([^)]*\))", mapped)
+        if surface:
+            was_dark, dark = dark, luminance(surface.group(1)) < 0.2
+            if dark != (table is on_dark):     # its own surface decides its own colours
+                table = on_dark if dark else on_page
+                mapped = HEX.sub(lambda m: table.get(m.group(0).lower(), m.group(0)), part)
+            if dark and not was_dark and not re.search(r"[;\"]\s*color:", mapped):
+                # text that sets no colour inherits her page's dark ink: give it her light text instead
+                mapped = mapped.replace('style="', f'style="color:{on_dark.get("#ffffff", PAGE_TEXT)};', 1)
+        out.append(mapped)
+        if name not in VOID and not part.endswith("/>"):
+            stack.append((name, dark))
+    return "".join(out)
 
 
 def rgb(h):
@@ -348,13 +480,17 @@ def rename_colours(inner, t):
     """The words that name a colour, outside the tags. The level's colour names go through placeholders first, so the
     theme's own colour words (Blue to Mint...) don't catch them."""
     n = t["level"]["names"]
-    names = [("Light blue", "QQLEFT"), ("light blue", "QQleft"), ("Light green", "QQFIELD"),
+    # The timer's paused bar stays grey on every theme: its word stays too
+    inner = inner.replace('>Paused</td><td>Grey</td>', '>Paused</td><td>QQPAUSED</td>')
+    # Old numbers dim, not to her neutral's colour: said as fading before "grey" becomes that colour's name
+    names = [("Paused: grey", "Paused: QQpaused"), ("numbers go grey", "numbers fade"), ("numbers turn grey", "numbers fade"), ("Light blue", "QQLEFT"), ("light blue", "QQleft"), ("Light green", "QQFIELD"),
              ("light green", "QQfield"), ("Amber", "QQRIGHT"), ("amber", "QQright"), ("is green", "is QQfield"),
              ("screen green", "screen QQfield"), ("Black", "QQBAND"),
              ("fill the screen with the levelled colour", "show her picture on the levelled colour")]
     def mid_sentence(name):         # "Honey" to "honey", but a name stays a name
         return name if name.startswith("DeepSeek") else name[0].lower() + name[1:]
-    back = [(f"QQ{k.upper()}", v) for k, v in n.items()] + [(f"QQ{k}", mid_sentence(v)) for k, v in n.items()]
+    back = ([(f"QQ{k.upper()}", v) for k, v in n.items()] + [(f"QQ{k}", mid_sentence(v)) for k, v in n.items()]
+            + [("QQPAUSED", "Grey"), ("QQpaused", "grey")])
     parts = re.split(r"(<[^>]+>)", inner)
     for i, p in enumerate(parts):
         if not p.startswith("<"):
@@ -364,8 +500,9 @@ def rename_colours(inner, t):
     return "".join(parts)
 
 
-def sticker(name, height, keep=0.6):
-    """The girl with her white background taken away, a white sticker edge, cut at the waist with a fade."""
+def sticker(name, height, keep=None):
+    """The girl with her white background taken away, a white sticker edge, cut below her gesture with a fade."""
+    keep = keep or KEEP.get(name, 0.6)
     img = Image.open(ART / name).convert("RGB")
     w, h = img.size
     # The background: everything near white joined to the border (a white frame around the picture joins it all)
@@ -396,7 +533,8 @@ def sticker(name, height, keep=0.6):
 # ---- the page --------------------------------------------------------------------------------------------------------
 
 FONTS = ('<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700'
-         '&amp;family=Zen+Maru+Gothic:wght@400;500;700&amp;family=Mochiy+Pop+One&amp;display=swap" rel="stylesheet">')
+         '&amp;family=Zen+Maru+Gothic:wght@400;500;700&amp;family=Mochiy+Pop+One&amp;family=Montserrat:wght@400;500'
+         '&amp;display=swap" rel="stylesheet">')
 
 CSS = """
 body{margin:0;background:#fff}
@@ -424,19 +562,28 @@ body{margin:0;background:#fff}
                    radial-gradient(1.6px 1.6px at 120px 300px,{star1},transparent),
                    radial-gradient(1.2px 1.2px at 250px 410px,{star2},transparent),
                    radial-gradient(1.3px 1.3px at 400px 60px,{star1},transparent)!important}
-.girl .scr *{font-family:'M PLUS Rounded 1c',sans-serif!important}
 .girl .deco{position:absolute;pointer-events:none;z-index:0}
 .band{position:relative;height:230px}
 .ribbon{position:absolute;left:0;top:44px;display:inline-flex;align-items:center;gap:8px;font-family:'Mochiy Pop One',sans-serif;
   font-size:15px;color:{ribbon_ink};background:{ribbon};padding:7px 18px;border-radius:999px;
   box-shadow:0 0 0 2px {ribbon_ring},0 4px 0 2px rgba(0,0,0,.18)}
-.bubble{position:absolute;right:300px;top:46px;max-width:440px;background:{bubble};border:3px solid {ink};border-radius:26px;
+.speak{position:absolute;right:-10px;top:-14px;display:flex;align-items:flex-start;gap:16px}
+.bubble{position:relative;margin-top:60px;max-width:440px;background:{bubble};border:3px solid {ink};border-radius:26px;
   padding:14px 20px;font-family:'M PLUS Rounded 1c',sans-serif;font-weight:500;font-size:17px;line-height:25px;color:{ink};
   box-shadow:5px 5px 0 {bubble_shadow}}
 .bubble b{color:{strong}}
 .bubble::after{content:"";position:absolute;right:-22px;top:42px;border:12px solid transparent;border-left:20px solid {ink}}
 .bubble::before{content:"";position:absolute;right:-14px;top:45px;border:9px solid transparent;border-left:15px solid {bubble};z-index:1}
-.pic{position:absolute;right:-10px;top:-14px;z-index:3;filter:drop-shadow(0 8px 10px {shadow})}
+.pic{position:relative;z-index:3;filter:drop-shadow(0 8px 10px {shadow})}
+.girl .tr li{color:{ink}!important}
+.girl .tr li::before,.girl .tr li::after{border-color:{tree_line}!important}
+.girl .tr .c,.girl .tr .info,.girl .legend{color:{soft}!important}
+.girl .tr .c b,.girl .tr .root,.girl .tr .page,.girl .legend span[style]{color:{strong}!important}
+.girl .legend span b{color:{ink}!important}
+.girl .tr .reset,.girl .legend b[style*="ff6e6e"]{color:{danger_ink}!important}
+.girl .tr .warn::before,.girl .legend b[style*="ffb300"]{color:{warn}!important}
+.girl .tr .found{color:{strong}!important;border-color:{strong}!important}
+.girl .tr .top{background:{tag}!important;color:#fff!important;box-shadow:0 0 0 2px {tag_ring}}
 """
 
 
@@ -451,7 +598,7 @@ def page(t, file, inner, height):
     style = f"height:{height}px" if height else ""
     pic = sticker(t["art"][file], 270)
     band = (f'<div class="band"><div class="ribbon">{t["icon"]} {t["title"]}</div>'
-            f'<div class="bubble">{t["say"][file]}</div><img class="pic" src="{pic}" height="270"></div>')
+            f'<div class="speak"><div class="bubble">{t["say"][file]}</div><img class="pic" src="{pic}" height="270"></div></div>')
     return f'<div class="girl" style="{style}">{t["deco"](height or 1800)}<div class="content">{band}{inner}</div></div>'
 
 
@@ -479,7 +626,7 @@ def canvas_html(t, title, root, height):
 
 
 def with_landscape_level(inner):
-    """Board 02 shows landscape only leaning; here she shows in landscape too: a row of the Level background, level
+    """Board 3.1 shows landscape only leaning; here she shows in landscape too: a row of the Level background, level
     and leaning, before the row on the first reading."""
     def shot(bg, angle, caption):
         return f'<div>{screens.level("L", bg, "match", angle)}<div class="cap2">{caption}</div></div>'
@@ -489,8 +636,28 @@ def with_landscape_level(inner):
         layout.col(280, layout.note("<b>Landscape:</b> level, her face sits beside the angle box; leaning, the "
                                     "leaning side's colour fills the screen above an edge sloping with the cant.", 0)))
     anchor = layout.row(layout.col(280, layout.head("BEFORE THE FIRST READING")))[:-len("</div></div>")]
-    assert anchor in inner, "board 02 no longer has its first-reading row"
+    assert anchor in inner, "board 3.1 no longer has its first-reading row"
     return inner.replace(anchor, land + anchor)
+
+
+# Boards 3.2 and 3.3 draw their screens leaning 2 degrees right; here these are level, so she shows under them. Board
+# 3.2's Dope stays leaning, in her lean colour: its rows over her picture could not be read. Board 3.5 shows her on
+# the armed timer only; its running states stay leaning
+LEVELLED = {
+    "3.2_foregrounds": {"r2_layer_fg0": ("P", "match", {}), "r2_layer_fg1": ("P", None, {}),
+                             "r2_stream_live": ("P", "stream", {}), "r3_layer_fg0": ("L", "match", {})},
+    "3.3_kestrel_stream": {"r2_stream_live": ("P", "stream", {}), "r3_stream_live": ("L", "stream", {}),
+                          "r2_stream_lost": ("P", "stream", {"state": "waiting"})},
+    "3.5_timer": {"r2_timer_armed": ("P", "match", {"timer": True}), "r3_timer_armed": ("L", "match", {"timer": True})},
+}
+
+
+def with_level_screens(file, inner):
+    for name, (kind, fg, kw) in LEVELLED.get(file, {}).items():
+        leaning = screens.SCREENS[name]()
+        assert leaning in inner, f"board {file} no longer shows {name}"
+        inner = inner.replace(leaning, screens.level(kind, "level_level", fg, "0", **kw))
+    return inner
 
 
 def main():
@@ -501,11 +668,12 @@ def main():
     t = THEMES[args.girl]
     chrome = build.find_chrome()
     OUT.mkdir(exist_ok=True)
-    level = next(b for b in boards.BOARDS if b["file"] == "02_level")
-    for file, title, inner in [("00_buttons", guide00.TITLE, guide00.INNER),
-                               ("01_at_a_glance", boards.B1["title"], boards.B1["inner"]),
-                               ("02_level", level["title"], with_landscape_level(level["inner"]))]:
-        inner = reskin(rename_colours(inner, t), t)
+    for file, title, inner in build.all_boards():
+        if file not in t["say"]:
+            continue
+        if file == "3.1_level":
+            inner = with_landscape_level(inner)
+        inner = reskin(rename_colours(with_level_screens(file, inner), t), t)
         html = OUT / f"{args.girl}_{file}.html"
         png = OUT / f"{args.girl}_{file}.png"
         html.write_text(html_of(t, title, page(t, file, inner, None)), encoding="utf-8")
@@ -516,7 +684,7 @@ def main():
         build.shoot(chrome, html, png, height)
         if args.canvas:
             args.canvas.mkdir(parents=True, exist_ok=True)
-            (args.canvas / f"{t['canvas']}{CANVAS_NAMES[file]}.dc.html").write_text(
+            (args.canvas / f"{t['canvas']}{build.CANVAS_NAMES[file]}.dc.html").write_text(
                 canvas_html(t, title, root, height), encoding="utf-8")
         print(png, height)
 

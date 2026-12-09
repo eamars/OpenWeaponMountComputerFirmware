@@ -28,6 +28,7 @@ Firmware for the Open Weapon Mount Computer: an ESP32-S3 with an AMOLED touch sc
 | `ui/settings/` | The settings pages, one file each (`*_page.c`), the hub, and two settings records with their rows (`system_config`, `sensor_config`) |
 | `tools/` | Device tests and diagnostics: the remote control, its serial and Wi-Fi transports (`rc_serial`, `rc_net`), the crash report |
 | `fonts/` | Generated fonts (lv_font_conv); regenerate, do not edit |
+| `skins/` | The skins' pictures on the levelled screen (ADR-026), from `tools/skins/make_level_pictures.py`; regenerate, do not edit. The skins' colours are in `ui/core/ui_theme.c` (the screens) and `ui/views/digital_level_view.c` (the level) |
 
 Our own drivers live in `components/`: `bno08x`, `esp_lcd_touch_ft3168`, `kestrel_link`, and `esp_driver_usb_serial_jtag` (a patched copy of the ESP-IDF component; its README says why and how to re-apply it on an ESP-IDF upgrade).
 
@@ -63,7 +64,7 @@ Only those two older modules should print.
 
 ## Proving a change on a unit
 
-Changes are proven on a real unit, not only built. `tools/remote_control/rc_run.py` drives a unit over its USB console (remote control on: Settings, Advanced):
+Changes are proven on a real unit, not only built. `tools/remote_control/rc_run.py` drives a unit over its USB console (remote control on: Settings, Unit, Developer):
 - `send <command>`: one command and its reply. Examples:
   - `state`;
   - `grav` (the sensor's live gravity and cant);
@@ -78,9 +79,10 @@ Changes are proven on a real unit, not only built. `tools/remote_control/rc_run.
   - `kestrel stream` (ADR-020): the Stream foreground's link state, its count of readings and drops, the last reading's age and its range, elevation and wind holds;
   - `kestrel rifle` (ADR-023, a build with the resolver): read the gun selected on the Kestrel and one live solution, as a pull is run; `kestrel` shows how it went. `rifle`: the rifle in use and the last comparison, `k=` the Kestrel's holds and `u=` the unit's for the Kestrel's own shot (elevation/wind/gust, mil, signed as the Kestrel sends them); `rifle list` (the kept rifles, `*` on the one in use), `rifle use <i>`, `rifle delete <i>`; `stage`: the stage's wind (`from=` a bearing; `sent=`, where the dope card stands) and, for each target on the card, its range, bearing (ADR-025: the stage in one frame), wind direction on its line and holds; `weather`: the weather in use (source, how pressure is given, each value, the station pressure used and the density altitude, the Kestrel's age); `weather kestrel` reads the Kestrel once for its weather, `weather wind` for the stage's wind too; `solve <range_m> [inclination_deg [n]]`: how long the resolver takes on a unit, for one shot with the rifle and weather in use and the stage's wind, worked out n times (at most 50): `us=` the quickest and the mean of one, in microseconds, then its holds;
   - `aim <s>` (ADR-019): 25 times a second for s seconds, the game rotation vector and the gyro rotation vector as quaternions at full resolution, in the log; `aim cal <0|1>` switches the gyroscope's self-calibration (RAM only);
-  - `compass <s>` (ADR-023): for s seconds, the rotation vector (with the magnetometer, from magnetic north) and the calibrated magnetic field, with the magnetometer's self-calibration on, logged 25 times a second (quaternion, the sensor's heading accuracy and status, the field in uT); `compass` alone answers the newest values in one line; `compass save` writes the sensor's calibration data to its own flash (every sensor's, the accelerometer's included); `compass autosave <0|1>` switches the sensor's periodic saving;
+  - `compass <s>` (ADR-023): for s seconds, the rotation vector (with the magnetometer, from magnetic north) and the calibrated magnetic field, with the magnetometer's self-calibration on, logged 25 times a second (quaternion, the sensor's heading accuracy and status, the field in uT); `compass` alone answers the newest values in one line; `compass save` writes the sensor's calibration data to its own flash (every sensor's, the accelerometer's included); `compass autosave <0|1>` switches the sensor's periodic saving; `compass dcd` (ADR-026) reads that data as the flash holds it: its length and CRC-32, and its words in the log (every restart of the sensor rewrites the gyroscope's words);
   - `beep <on_ms> <off_ms> <count>` (ADR-025): sounds the beeper as the UI does.
-  - `ota`: where the update stands, without a snap: `state=` waiting (for the network), checking, none, offered, installing (with `step=` connecting, preparing, downloading or checking, and `read=` of `size=` bytes), installed or failed (`err=`), and `version=` offered.
+  - `ota`: where the update stands, without a snap: `state=` waiting (for the network), checking, none, no_answer (no source answered), offered, installing (with `step=` connecting, preparing, downloading or checking, and `read=` of `size=` bytes), installed or failed (`err=`), and `version=` offered.
+  - `ota check` (ADR-026): Check for update, as its row in Settings, Unit, Version and update does; `ota` then follows it, `check=` saying whether it asked (`asked`) or why not (`wifi_off`, `not_set_up`).
 - `scenario state_change`: a tour of tiles, idle and wake, rotation and Wi-Fi, with a PASS or FAIL verdict. Every scenario but `watchdog` (which restarts the unit on purpose) ends by asking `lastreset` and fails if the unit restarted during the run, a crash it came back from by itself included; over Wi-Fi this is the only sign of one. `--min-largest-dma 70000` also checks internal DMA memory.
 - `scenario rotation_sweep`: 2 minutes on the level in each rotation, about 8 minutes in all. Keep any one test under 10 minutes; no long soaks.
 - `scenario layer_tour`: every pair of the level tile's background and foreground, three times, about a minute. Fails when free internal RAM does not come back; run it with `--min-largest-dma 70000` after adding a background or a foreground.
@@ -89,7 +91,7 @@ Changes are proven on a real unit, not only built. `tools/remote_control/rc_run.
 - `trace <s> [now]` (ADR-014): every 50 ms for s seconds from the next wake (or now), the level's cant and pitch, the count of game rotation reports and whether the unit is idle, in the log. The unit keeps its log through an idle, so a wake's first readings can be read over Wi-Fi afterwards.
 
 **Over Wi-Fi** (ADR-013): the same commands, snaps and log, with `--host` in place of `--port`.
-- Turn it on with Settings, Advanced, "Wi-Fi remote control" (off by default; "USB remote control" is its own switch). Anyone on the network can then send commands, so leave it off when you're done.
+- Turn it on with Settings, Unit, Developer, "Wi-Fi remote control" (off by default; "USB remote control" is its own switch). Anyone on the network can then send commands, so leave it off when you're done.
 - **Finding a unit:** every name a unit goes by carries its 7-digit number (`unit_number()` in `common/`): `HUD-<n>` for the Kestrel, `OWMC_<n>` while it is set up, and `owmc-<n>` on the network, as both its DHCP and mDNS host name.
   - The unit's Wi-Fi page shows its network name and address while connected.
   - `rc_run.py find` lists the units with the switch on: name, address and firmware version.
@@ -107,7 +109,7 @@ Changes are proven on a real unit, not only built. `tools/remote_control/rc_run.
 
 `tools/remote_control/ui_snaps.py` checks that a change left the screens as they were. `capture` snaps every tile and settings page in two rotations; `compare` diffs two captures. Live values (angle, readings, version) differ by nature.
 
-**A unit that does not come back** (from an idle, after a restart, or at all; ADR-024): before anything else, `send lastreset` and read the log over Wi-Fi (the unit keeps the last 256 KB of it, across idles). Open an ADR from what they show. An overflow of a task's stack now stops at the write with a core dump (the stack watchpoint), and the log over Wi-Fi keeps its lines across the restart, marked `---- restart (<lastreset>)`. The freezes of 2026-12-06 most likely came from such an overflow (ADR-024); not proven.
+**A unit that does not come back** (from an idle, after a restart, or at all; ADR-024): before anything else, `send lastreset` and read the log over Wi-Fi (the unit keeps the last 256 KB of it, across idles). Open an ADR from what they show. An overflow of a task's stack now stops at the write with a core dump (the stack watchpoint), and the log over Wi-Fi keeps its lines across the restart, marked `---- restart (<lastreset>)`. The freezes of 2026-12-06 and 2026-12-09 both followed a light sleep with a PC on the USB line, which the unit no longer allows (ADR-026 step 8); that this was their cause is not proven.
 
 Session logs go to `logs/rc/`, which is not tracked.
 

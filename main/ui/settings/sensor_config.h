@@ -21,10 +21,16 @@ typedef struct {
 } sensor_config_t;
 
 
-/** @brief Advanced: the recoil trigger level, the sensor reports, the tare calibration; their part of
- * Advanced's Reset (ADR-008) */
-void sensor_settings_add_advanced_rows(settings_page_t * page);
-void sensor_settings_reset_advanced(void);
+/** @brief Settings › Stage: Shot sensitivity (the recoil trigger level); its part of Reset Stage */
+void sensor_settings_add_shot_row(settings_page_t * page);
+void sensor_settings_reset_shot(void);
+
+/** @brief Settings › Unit › Developer: the sensor's reports, then Factory calibration; their part of Reset Developer */
+void sensor_settings_add_developer_rows(settings_page_t * page);
+void sensor_settings_reset_developer(void);
+
+/** @brief A switch that acts on a shot was turned on: the report that notices shots goes on too, and is stored */
+void sensor_settings_need_shots(void);
 esp_err_t load_sensor_config();
 esp_err_t save_sensor_config();
 

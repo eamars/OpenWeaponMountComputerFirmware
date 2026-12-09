@@ -351,7 +351,8 @@ static uint32_t show_rifles(void) {
             lv_label_set_text(rifle_captions[i], name);
             lv_label_set_text(rifle_values[i], i == in_use ? LV_SYMBOL_OK " In use" : "");
             lv_obj_set_state(rifle_rows[i], LV_STATE_CHECKED, i == in_use);
-            lv_obj_set_style_text_color(rifle_values[i], i == in_use ? UI_COLOUR_TEXT : UI_COLOUR_ACCENT, LV_PART_MAIN);
+            lv_obj_set_style_text_color(rifle_values[i], i == in_use ? UI_COLOUR_ACTION_INK : UI_COLOUR_ACCENT,
+                                        LV_PART_MAIN);
             shown |= 1U << i;
         }
     }
@@ -531,7 +532,8 @@ static void open_choice(const char * title, const char * const labels[2], const 
         lv_label_set_text_fmt(choice_labels[i], "%s%s", i == current ? LV_SYMBOL_OK "  " : "", labels[i]);
         lv_label_set_text(choice_subs[i], subs[i]);
         lv_obj_set_state(choice_buttons[i], LV_STATE_CHECKED, i == current);
-        lv_obj_set_style_text_color(choice_subs[i], i == current ? UI_COLOUR_TEXT : UI_COLOUR_CAPTION, LV_PART_MAIN);
+        lv_obj_set_style_text_color(choice_subs[i], i == current ? UI_COLOUR_ACTION_INK : UI_COLOUR_CAPTION,
+                                    LV_PART_MAIN);
     }
     choice_cb = cb;
     lv_obj_set_hidden(choice_screen, false);
@@ -747,7 +749,9 @@ static lv_obj_t * create_row(lv_obj_t * parent, const char * caption, bool tappa
     lv_obj_set_width(c, lv_pct(100));
     lv_label_set_long_mode(c, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_font(c, &lv_font_montserrat_24, LV_PART_MAIN);
-    lv_obj_set_style_text_color(c, UI_COLOUR_TEXT, LV_PART_MAIN);
+    if (!tappable) {
+        lv_obj_set_style_text_color(c, UI_COLOUR_TEXT, LV_PART_MAIN);       // on a button: the look's ink
+    }
     lv_label_set_text(c, caption);
 
     lv_obj_t * v = lv_label_create(r);
@@ -893,8 +897,7 @@ static void create_choice_screen(void) {
         lv_obj_set_style_pad_hor(b, SETUP_ROW_INSET_PX, LV_PART_MAIN);
         lv_obj_add_event_cb(b, choice_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) i);
         choice_labels[i] = lv_label_create(b);
-        lv_obj_set_style_text_font(choice_labels[i], &lv_font_montserrat_28, LV_PART_MAIN);
-        lv_obj_set_style_text_color(choice_labels[i], UI_COLOUR_TEXT, LV_PART_MAIN);
+        lv_obj_set_style_text_font(choice_labels[i], &lv_font_montserrat_28, LV_PART_MAIN);     // the look's ink
         choice_subs[i] = lv_label_create(b);
         lv_obj_set_width(choice_subs[i], lv_pct(100));
         lv_label_set_long_mode(choice_subs[i], LV_LABEL_LONG_MODE_WRAP);

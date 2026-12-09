@@ -77,6 +77,7 @@ CONFIG_LV_DRAW_SW_DRAW_UNIT_CNT=2
 CONFIG_LV_OBJ_STYLE_CACHE=n
 CONFIG_LV_USE_THEME_MONO=n
 CONFIG_LV_TXT_BREAK_CHARS=" ,.;:-_"
+CONFIG_LV_FONT_MONTSERRAT_18=y
 CONFIG_LV_FONT_MONTSERRAT_24=y
 CONFIG_LV_FONT_MONTSERRAT_28=y
 CONFIG_LV_FONT_MONTSERRAT_32=y
@@ -97,17 +98,23 @@ CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
 CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
 CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y
 CONFIG_BT_NIMBLE_SVC_GAP_DEVICE_NAME="HUD"
+# The Kestrel's requests are answered as they come: held until the connection is reported, they are dropped when the
+# report carries an error, which a Kestrel's radio always gives (ADR-026)
+CONFIG_BT_NIMBLE_DEFER_CONN_EVENTS_UNTIL_CONNECT=n
 CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y
 # The BLE controller runs from flash (here, from PSRAM: XiP), not internal RAM: 19 KB more internal RAM, pulls
 # no slower (ADR-007)
 CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY=y
 
 # Automatic light sleep while idle (ADR-009 step 2.3): the wake lines are armed around each sleep from the PM's
-# light-sleep callbacks; the PM's own counters for the rc `sleep` command. No light sleep while USB power is in is
-# the firmware's own lock (low_power_mode.c), not CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION: that one let the chip sleep
-# with the cable in whenever the host paused its frame pulses, and the USB link did not come back
+# light-sleep callbacks; the PM's own counters for the rc `sleep` command.
 CONFIG_PM_LIGHT_SLEEP_CALLBACKS=y
 CONFIG_PM_PROFILING=y
+# No light sleep with a cable in: USB Serial/JTAG does not survive it, and the console stays dead until a replug.
+# Two locks, each enough: the firmware's while the PMIC reads USB power in (low_power_mode.c), and this one while
+# the host's 1 ms frame pulses arrive. Alone, each lets the chip sleep with the cable in: the PMIC's reading drops
+# for seconds on a weak PC port (ADR-026), the pulses pause when the PC leaves the port idle (ADR-009)
+CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION=y
 
 # A write to the last 32 bytes of a task's stack panics at that instruction, with a core dump, not at the next
 # task switch after the memory beside it is corrupted (ADR-024)

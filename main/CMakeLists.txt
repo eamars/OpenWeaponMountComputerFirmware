@@ -1,7 +1,7 @@
 # Sources by role (AGENTS.md): app wiring, board bring-up, shared helpers, services (no UI), the UI (its core,
-# the tiles, the settings pages), test and diagnostic tools, generated fonts
+# the tiles, the settings pages), test and diagnostic tools, generated fonts, the skins' pictures
 file(GLOB_RECURSE SRC_FILES "*.c" "*.cpp")  # a new file needs `idf.py reconfigure`
-set(MAIN_INCLUDE_DIRS app board common services ui/core ui/views ui/settings tools fonts)
+set(MAIN_INCLUDE_DIRS app board common services ui/core ui/views ui/settings tools fonts skins)
 
 set(ALL_DEPS
     # Base requirements
@@ -65,7 +65,16 @@ endif()
 
 
 
+# The skins' pictures on the levelled screen (ADR-026), from tools/skins/make_level_pictures.py
+set(SKIN_PICTURES skins/claude_level_portrait.bin skins/claude_level_landscape.bin
+                  skins/deepseek_level_portrait.bin skins/deepseek_level_landscape.bin)
+# Their button trims (ADR-026), from tools/skins/make_button_trims.py
+list(APPEND SKIN_PICTURES skins/claude_action.bin skins/claude_confirm.bin skins/claude_pressed.bin
+                          skins/deepseek_action.bin skins/deepseek_confirm.bin skins/deepseek_neutral.bin
+                          skins/deepseek_pressed.bin)
+
 idf_component_register(
     SRCS ${SRC_FILES}
     INCLUDE_DIRS ${MAIN_INCLUDE_DIRS}
-    REQUIRES ${ALL_DEPS})
+    REQUIRES ${ALL_DEPS}
+    EMBED_FILES ${SKIN_PICTURES})

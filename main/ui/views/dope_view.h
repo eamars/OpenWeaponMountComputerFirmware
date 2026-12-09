@@ -74,10 +74,10 @@ static inline int dope_target_count(void) {
 /** @brief "A" or "1" for target 0, as the Target Names setting says */
 void dope_target_name(char * buf, size_t size, int index);
 
-/** @brief The Dope page of the settings (ADR-008) */
-settings_page_t * create_dope_settings_page(void);
-/** @brief One line for the hub: the card size and the names */
-void dope_settings_summary(char * buf, size_t size, void * ctx);
+/** @brief Settings › Stage: the card's names and size, the next target on a shot; their part of Reset Stage (the
+ * targets stay) */
+void dope_settings_add_rows(settings_page_t * page);
+void dope_settings_reset(void);
 
 static inline bool dope_target_is_set(const dope_target_t * target) {
     return (target->flags & DOPE_TARGET_SET) != 0;

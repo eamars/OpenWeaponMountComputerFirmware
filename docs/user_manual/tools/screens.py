@@ -81,6 +81,9 @@ def icon(kind):
         "refresh": f'<path d="M19 8 A8 8 0 1 0 20 13" fill="none" stroke="{o}" stroke-width="2.6" '
                    f'stroke-linecap="round"></path><path d="M20 3 L20 9 L14 9" fill="none" stroke="{o}" '
                    f'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path>',
+        "warn": f'<path d="M12 3 L22 20 L2 20 Z" fill="none" stroke="#ffb300" stroke-width="2.4" '
+                f'stroke-linejoin="round"></path><path d="M12 9 L12 14" stroke="#ffb300" stroke-width="2.4" '
+                f'stroke-linecap="round"></path><circle cx="12" cy="17" r="1.4" fill="#ffb300"></circle>',
         "download": '<path d="M12 3 L12 15 M7 10 L12 15 L17 10 M4 20 L20 20" fill="none" stroke="#fff" '
                     'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path>',
     }
@@ -171,16 +174,26 @@ def choice_l(title, options, picked):
 
 # ---- the level -----------------------------------------------------------------------------------------------------
 
+def level_marks(w, h):
+    """The Level background's two white marks, 20 x 8 px at each edge at mid-height, level or not: the cue for pitch
+    (digital_level_view_type_1.c; they move with pitch, drawn here at none). White written as rgb() so no skin's
+    colour map changes it: the unit draws them white in every skin."""
+    y = h / 2 - 4
+    return (f'<rect x="0" y="{y}" width="20" height="8" fill="rgb(255,255,255)"></rect>'
+            f'<rect x="{w - 20}" y="{y}" width="20" height="8" fill="rgb(255,255,255)"></rect>')
+
+
 def background(kind, w, h, angle=0.0):
     mid = h / 2
     if kind == "off":
         return ""
     if kind == "level_level":
-        return _svg(w, h, f'<rect width="{w}" height="{h}" fill="{LEVEL}"></rect>')
+        return _svg(w, h, f'<rect width="{w}" height="{h}" fill="{LEVEL}"></rect>' + level_marks(w, h))
     if kind == "level_right":           # top leaning right: the tilt colour above, the edge rising to the right
         dy = min(math.tan(math.radians(abs(angle))) * w / 2, mid - 20)     # as the view: roll gain 1.0
         return _svg(w, h, f'<rect width="{w}" height="{h}" fill="{RIGHT}"></rect>'
-                          f'<polygon points="{w},{mid - dy} {w},{h} 0,{h} 0,{mid + dy}" fill="#000"></polygon>')
+                          f'<polygon points="{w},{mid - dy} {w},{h} 0,{h} 0,{mid + dy}" fill="#000"></polygon>' +
+                          level_marks(w, h))
     if kind.startswith("block"):
         cols = {"block_level": [None, LEVEL, None], "block_right": [None, RIGHT, RIGHT],
                 "block_far": [None, None, RIGHT], "block_left": [LEFT, LEFT, None]}[kind]
@@ -239,18 +252,31 @@ def fg_match(kind, timer=None):
     if kind == "P":
         bar = ""
         if timer:
-            track, time = timer_bar(12, 222, 210, timer)
-            bar = track + text(206, 238, 64, time, 22, "#fff", "right")
-        return bar + box(12, 238, 260, 210, band_line() + f'<div style="margin-top:8px">{holds()}</div>')
+            track, time = timer_bar(12, 260, 210, timer)
+            bar = track + text(206, 276, 64, time, 22, "#fff", "right")
+        return bar + band(kind, band_line())
     bar = ""
     if timer:
         track, time = timer_bar(16, 156, 424, timer)
         bar = track + text(360, 168, 80, time, 22, "#fff", "right")
-    line2 = (f'<div style="display:flex;align-items:baseline;gap:28px;margin-top:6px;line-height:1">'
-             f'<div><span style="font-size:60px">2.2</span><span style="font-size:18px;margin-left:4px">U</span></div>'
-             f'<div><span style="font-size:40px">R0.6</span><span style="font-size:24px;margin-left:4px">/ 0.9</span>'
-             f'</div></div>')
-    return bar + box(16, 168, 430, 108, band_line() + line2)
+    return bar + band(kind, band_line())
+
+
+def band(kind, header, values=("2.2", "U", "R0.6", "0.9"), colour="#fff", top=278):
+    """The band under the level (level_band.c: from 252 px in portrait, its bar at 260 and its header at 278), shared
+    by Match and Stream: a header line, then the elevation and
+    the wind, in two rows in portrait and one in landscape. The timer's bar sits above it, its place kept; Stream,
+    with no timer, starts its two-line header in the bar's place (top=260), its numbers where Match's are."""
+    elev, ud, wind, gust = values
+    if kind == "P":
+        return box(12, top, 260, 210, header + f'<div style="margin-top:8px">'
+                                               f'{holds(elev, ud, wind, gust, colour=colour)}</div>')
+    line2 = (f'<div style="display:flex;align-items:baseline;gap:28px;margin-top:6px;line-height:1;color:{colour}">'
+             f'<div><span style="font-size:60px">{elev}</span>'
+             f'<span style="font-size:18px;margin-left:4px">{ud}</span></div>'
+             f'<div><span style="font-size:40px">{wind}</span>'
+             f'<span style="font-size:24px;margin-left:4px">/ {gust}</span></div></div>')
+    return box(16, 168, 430, 108, header + line2)
 
 
 CARD = [("A", "440", "2.2", "R0.6", "0.9"), ("B", "520", "3.0", "R0.7", "1.1"), ("C", "600", "3.8", "R0.9", "1.3"),
@@ -296,28 +322,39 @@ def fg_dope(kind):
     return out + box(30, 269, round(396 * 4 / len(CARD)), 3, "", "background:#fff;border-radius:1px")
 
 
-def fg_stream(kind, state="live"):
-    if state == "waiting":
-        return text(16, 200, 248, "Waiting for the Kestrel<br>(HUD-8626470)", 17, "#fff", "center") if kind == "P" \
-            else text(16, 120, 300, "Waiting for the Kestrel (HUD-8626470)", 17, "#fff", "center")
-    c = "#757575" if state == "stale" else "#fff"
-    top = text(8, 120, 264, "Kestrel is not answering<br>12 s ago", 17, "#fff", "center") if state == "stale" else \
-        text(8, 132, 264, "6.5cm-140-24", 17, ORANGE, "center")
+STREAM_HOLDS = ("3.8", "U", "R0.9", "1.3")
+STREAM_DIM = "#9e9e9e"                  # UI_COLOUR_DIM: an old hold's numbers
+STREAM_STATE = "#e0e0e0"                # UI_COLOUR_TEXT_SOFT: the state while not live
+
+
+def stream_header(kind, first, second, first_colour=ORANGE):
+    """Live: the gun's name in orange (cut with an ellipsis where the line ends; the Kestrel sends at most 12
+    characters), then the range. Portrait: two lines, the range under the name. Landscape: one line."""
+    cut = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis"
     if kind == "P":
-        return top + box(8, 168, 264, 240,
-                         f'<div style="text-align:center;color:{c};line-height:1">'
-                         f'<div><span style="font-size:42px">603</span><span style="font-size:20px"> m</span></div>'
-                         f'<div style="margin-top:6px"><span style="font-size:76px">3.8</span>'
-                         f'<span style="font-size:22px"> U</span></div>'
-                         f'<div style="margin-top:8px"><span style="font-size:40px">R0.9</span>'
-                         f'<span style="font-size:24px"> / 1.3</span></div></div>')
-    return (text(150, 130, 160, "6.5cm-140-24", 17, ORANGE, "center") +
-            box(12, 150, 430, 110, f'<div style="display:flex;align-items:center;justify-content:space-between;'
-                                   f'line-height:1;color:{c}"><div><span style="font-size:40px">603</span>'
-                                   f'<span style="font-size:20px"> m</span></div><div><span style="font-size:80px">'
-                                   f'3.8</span><span style="font-size:22px"> U</span></div><div style="text-align:center">'
-                                   f'<div style="font-size:40px">R0.9</div><div style="font-size:22px">/ 1.3</div></div>'
-                                   f'</div>'))
+        return (f'<div style="width:248px;line-height:30px;font-size:26px;color:{first_colour};{cut}">{first}</div>'
+                f'<div style="line-height:20px;font-size:18px;color:{STREAM_STATE}">{second}</div>')
+    return (f'<div style="display:flex;align-items:baseline;white-space:nowrap;width:424px">'
+            f'<span style="color:{first_colour};font-size:26px;overflow:hidden;text-overflow:ellipsis;min-width:0">'
+            f'{first}</span><span style="color:{STREAM_STATE};font-size:18px;margin-left:10px;flex:none">{second}'
+            f'</span></div>')
+
+
+STREAM_TOP_P = 260      # portrait: the header starts in the timer bar's place, so the numbers sit where Match's do
+
+
+def fg_stream(kind, state="live"):
+    """Stream in Match's band (ADR-026): the gun's name, then the range, then the holds in Match's rows. An old hold:
+    the state in a word and its age in the header, the numbers grey. No hold: the state alone in the header's
+    place, on up to two lines."""
+    if state == "waiting":
+        words = "Waiting for the Kestrel<br>(HUD-8626470)" if kind == "P" else "Waiting for the Kestrel (HUD-8626470)"
+        x, y, w = (12, STREAM_TOP_P, 256) if kind == "P" else (16, 168, 424)
+        return text(x, y, w, words, 20, STREAM_STATE)
+    if state == "stale":
+        return band(kind, stream_header(kind, "Not answering", "12 s ago", STREAM_STATE), STREAM_HOLDS, STREAM_DIM,
+                    STREAM_TOP_P)
+    return band(kind, stream_header(kind, "6.5cm-140-24", "603 m"), STREAM_HOLDS, top=STREAM_TOP_P)
 
 
 def level(kind, bg, fg=None, angle="0", **kw):
@@ -344,11 +381,12 @@ def dope_top(status, pulling=False):
                   dope_target(238, "A", "440 m", "2.2", "R0.6", "0.9"))
 
 
-def dope_tile(kind):
+def dope_tile(kind, status="No pull yet", pulling=False):
     if kind == "P":
-        return dope_top("No pull yet")
-    return screen("L", text(20, 54, 260, "No pull yet", 18, "#e0e0e0") +
-                  button(298, 8, 150, 122, "Pull", "#f57c00", 34) +
+        return dope_top(status, pulling)
+    pull = button(298, 8, 150, 122, "Pulling…", GREY, 26, ORANGE) if pulling else \
+        button(298, 8, 150, 122, "Pull", "#f57c00", 34)
+    return screen("L", text(20, 54, 260, status, 18, "#e0e0e0") + pull +
                   box(8, 176, 90, 90, f'<div style="text-align:center"><div style="color:{ORANGE};font-size:32px">A'
                                       f'</div><div style="font-size:18px">440 m</div></div>') +
                   cell(104, 148, 166, 124, "Elevation", "2.2") + cell(282, 148, 166, 124, "Wind / 0.9", "R0.6"))
@@ -361,9 +399,16 @@ def cell(x, y, w, h, label, value):
                f"justify-content:center")
 
 
-def value_editor():
-    return screen("P", text(8, 18, 264, f'<span style="color:{ORANGE}">A</span>&nbsp; Elevation', 18, "#fff",
-                            "center") +
+def value_editor(kind="P"):
+    """value_editor.c: portrait, the value over minus and plus over Done; landscape, the value over Done in two thirds
+    of the width, plus over minus in the last third."""
+    title = f'<span style="color:{ORANGE}">A</span>&nbsp; Elevation'
+    if kind == "L":
+        return screen("L", text(8, 34, 280, title, 18, "#fff", "center") +
+                      text(8, 58, 280, "2.2 U", 40, "#fff", "center") +
+                      button(8, 150, 280, 122, "Done", "#0288d1", 30) +
+                      button(308, 8, 140, 122, "+0.1", GREY, 30) + button(308, 150, 140, 122, "-0.1", GREY, 30))
+    return screen("P", text(8, 18, 264, title, 18, "#fff", "center") +
                   text(8, 42, 264, "2.2 U", 40, "#fff", "center") +
                   button(8, 112, 122, 194, "-0.1", GREY, 30) + button(150, 112, 122, 194, "+0.1", GREY, 30) +
                   button(8, 326, 264, 122, "Done", "#0288d1", 30))
@@ -390,7 +435,7 @@ def power_menu(kind):
 def ota_offer():
     return screen("P", text(20, 16, 240, "Important<br>update", 26, ORANGE, "left", 28) +
                   text(20, 84, 244, "Firmware v1.4.2", 17, "#fff") +
-                  text(20, 124, 244, "Local build v1.4.1", 17, "#fff") +
+                  text(20, 124, 244, "The release's note.", 17, "#bdbdbd") +
                   button(8, 184, 264, 122, "Install", "#f57c00", 30) + button(8, 326, 264, 122, "Cancel", GREY, 30))
 
 
@@ -546,37 +591,27 @@ def factory_cal(step):
     return screen("P", out)
 
 
-def level_hint():
-    base = level("P", "level_right", "match", "2")
-    hint = box(40, 208, 200, 44, "Hold to set zero", "background:rgba(0,0,0,.8);border-radius:8px;display:flex;"
+def level_hint(say="Hold to set zero", bg="level_right", angle="2"):
+    base = level("P", bg, "match", angle)
+    hint = box(40, 208, 200, 44, say, "background:rgba(0,0,0,.8);border-radius:8px;display:flex;"
                                                      "align-items:center;justify-content:center;font-size:22px")
     return base[:-len("</div>")] + hint + "</div>"
 
 
 # ---- the pages, in the settings' defaults --------------------------------------------------------------------------
 
-HUB = [dict(label="Timer", value="5 s step, first shot on", icon="bell"),
-       dict(label="Dope", value="12 targets, A, B, C", icon="list"),
+HUB = [dict(label="Screen", value="Match, 100%", icon="image"),
+       dict(label="Stage", value="Timer 5 s, 12 targets", icon="bell"),
        dict(label="Kestrel", value="HUD-8626470", icon="bluetooth"),
-       dict(label="Level", value="Level, within 1.0°", icon="level"),
-       dict(label="Compass", value="Not calibrated", icon="compass"),
-       dict(label="Display", value="Rotation 180°, 100%", icon="image"),
-       dict(label="Wi-Fi", value="connected", icon="wifi"),
-       dict(label="Power", value="Idle 5 min, sleep 5 h", icon="battery"),
-       dict(label="Advanced", value="Log, sensor, charging", icon="gear"),
-       dict(label="About", value="v1.4.1", icon="file")]
+       dict(label="Calibrate", value="Compass not done", icon="compass"),
+       dict(label="Unit", value="Connected, v1.4.1", icon="gear")]
 
-ADVANCED = [("Log level", "Info"), dict(label="USB remote control", toggle=True),
-            dict(label="Wi-Fi remote control", toggle=False), ("Recoil trigger level", "10 m/s²"),
-            dict(label="Game rotation", toggle=True), dict(label="Linear accel", toggle=True),
-            dict(label="Rotation vector", toggle=True), ("Sensor calibration",), ("USB current limit", "1000 mA"),
-            ("Charge current", "500 mA"), ("Charge voltage", "4.2 V"), dict(label="Reset Advanced", reset=True)]
+def update_page(check):
+    """Unit › Version and update, its Check for update row saying where the check stands."""
+    return page_p("Version and<br>update", [dict(label="Check for update", value=check, icon="refresh"),
+                                            dict(info="Version v1.4.1"),
+                                            dict(info="Built Dec  7 2026<br>ESP-IDF v6.1.1")])
 
-LEVEL_PAGE = [("Background", "Level"), ("Foreground", "Match"), ("Roll display gain", "1.0 x"),
-              ("Pitch display gain", "0.1 x"), ("Level threshold", "1.0°"),
-              dict(label="Left tilt colour", value="Light blue", swatch=LEFT),
-              dict(label="Right tilt colour", value="Amber", swatch=RIGHT),
-              dict(label="Levelled colour", value="Light green", swatch=LEVEL)]
 
 SCREENS = {
     # the level and its layers
@@ -606,6 +641,9 @@ SCREENS = {
     "r2_tile_dope": lambda: dope_tile("P"),
     "r3_tile_dope": lambda: dope_tile("L"),
     "r2_value_editor": value_editor,
+    "r3_value_editor": lambda: value_editor("L"),
+    "r3_dope_pulling": lambda: dope_tile("L", "Reading target 3/5", pulling=True),
+    "r3_confirm_clear": lambda: confirm("L", "Clear target A?", "Clear"),
     # power and updates
     "r2_power_menu": lambda: power_menu("P"),
     "r3_power_menu": lambda: power_menu("L"),
@@ -613,32 +651,6 @@ SCREENS = {
     "r2_ota_installed": ota_installed,
     # settings
     "r2_tile_settings": lambda: page_p("Settings", HUB[0:3], back=False),
-    "r2_page_Settings_00": lambda: page_p("Settings", HUB[0:3], back=False),
-    "r2_page_Settings_03": lambda: page_p("Settings", HUB[3:6], back=False, scroll=0.3),
-    "r2_page_Settings_06": lambda: page_p("Settings", HUB[6:9], back=False, scroll=0.6),
-    "r2_page_Settings_09": lambda: page_p("Settings", HUB[7:10], back=False, scroll=1.0),
-    "r3_page_Settings_00": lambda: page_l("Settings", HUB[0:2], back=False),
-    "r2_choice_rotation": lambda: choice_p("Screen<br>rotation", ["90°", "180°", "270°"], "180°"),
-    "r3_choice_rotation": lambda: choice_l("Screen rotation", ["180°", "270°"], "270°"),
-    "r2_page_Level_00": lambda: page_p("Level", LEVEL_PAGE[0:3]),
-    "r2_page_Level_03": lambda: page_p("Level", LEVEL_PAGE[3:6], scroll=0.45),
-    "r2_page_Dope_00": lambda: page_p("Dope", [("Target names", "A, B, C"), ("Card size", "12 targets"),
-                                               dict(label="Next target on recoil", toggle=False)]),
-    "r2_page_Timer_00": lambda: page_p("Timer", [("Editor step", "5 s"), dict(label="Start on first shot", toggle=True),
-                                                 dict(label="Reset Timer", reset=True)]),
-    "r2_page_Display_00": lambda: page_p("Display", [("Screen rotation", "180°"), ("Screen brightness", "100%"),
-                                                     dict(label="Reset Display", reset=True)]),
-    "r2_page_WiFi_00": lambda: page_p("Wi-Fi", [dict(label="Wi-Fi", toggle=True), dict(info="Status: connected"),
-                                                dict(info="Network name<br>owmc-8626470.local")]),
-    "r2_page_Kestrel_00": lambda: page_p("Kestrel", [("Kestrel", "HUD (Device mode)"), ("How to pair",),
-                                                     dict(info="This unit's HUD name<br>HUD-8626470")]),
-    "r2_page_Power_00": lambda: page_p("Power", [dict(info="Battery 96%, 4104 mV<br>USB 0 mV<br>System 4566 mV<br>"
-                                                           "Board 38.2°C"),
-                                                 ("Idle timeout", "5 min"), ("Sleep timeout", "5 h")]),
-    "r2_page_Advanced_00": lambda: page_p("Advanced", ADVANCED[0:3]),
-    "r2_page_Advanced_03": lambda: page_p("Advanced", ADVANCED[3:6], scroll=0.3),
-    "r2_page_Advanced_06": lambda: page_p("Advanced", ADVANCED[6:9], scroll=0.6),
-    "r2_page_Advanced_09": lambda: page_p("Advanced", ADVANCED[9:12], scroll=1.0),
     # added: the everyday states
     "r2_timer_running": lambda: level("P", "level_right", "match", "2", timer=("running", 0.69, "1:02")),
     "r2_timer_paused": lambda: level("P", "level_right", "match", "2", timer=("paused", 0.52, "0:47")),
@@ -649,16 +661,23 @@ SCREENS = {
     "r2_dope_pulling": dope_pulling,
     "r2_dope_end": dope_card_end,
     "r2_confirm_clear": lambda: confirm("P", "Clear target A?", "Clear"),
-    "r2_confirm_reset": lambda: confirm("P", "Reset the rotation and brightness?", "Reset"),
-    "r3_confirm_reset": lambda: confirm("L", "Reset the rotation and brightness?", "Reset"),
     "r2_hub_update": hub_update,
     "r2_ota_offer_normal": ota_offer_normal,
     "r2_ota_progress": ota_progress,
     "r2_ota_failed": ota_failed,
-    # added: the rest
+    # the rest
     "r2_level_first": lambda: level("P", "level_level", "match", "--"),
     "r2_level_levelled": lambda: level("P", "level_level", "match", "0"),
     "r2_level_hint": level_hint,
+    "r2_level_zero_set": lambda: level_hint("Zero set", "level_level", "0"),
+    "r2_rotation": lambda: choice_p("Rotation", ["0°", "90°", "180°", "270°"], "180°"),
+    "r2_calibrate_zero": lambda: page_p("Calibrate", [dict(info="Level zero +0.4°<br>Hold the angle box on the "
+                                                                "level to set it"), ("Compass", "Calibrated, 52 uT")]),
+    "r2_developer": lambda: page_p("Developer", [("Log level", "Info"), dict(label="USB remote control", toggle=True),
+                                                dict(label="Wi-Fi remote control", toggle=False, icon="warn")]),
+    "r2_developer_more": lambda: page_p("Developer", [dict(label="Rotation vector", toggle=True, icon="warn"),
+                                                     ("Factory calibration", "Calibrated"),
+                                                     dict(label="Reset Developer", reset=True)], scroll=1.0),
     "r2_wifi_setup": lambda: page_p("Wi-Fi", [dict(label="Wi-Fi", toggle=True), ("Set-up QR code",),
                                               dict(info="Status: provisioning")]),
     "r2_wifi_qr": wifi_qr,
@@ -670,10 +689,20 @@ SCREENS = {
                                                                ("[Kestrel name]", "Picked, -61 dBm"),
                                                                ("[Kestrel name]", "-78 dBm")]),
     "r2_how_to_pair": how_to_pair,
-    "r2_about": lambda: page_p("About", [dict(info="Version v1.4.1"), dict(info="Built Dec  7 2026<br>ESP-IDF v6.1.1"),
-                                         dict(info="Running ota_0<br>ota_1: v1.4.0")]),
     "r2_cal_intro": lambda: factory_cal("intro"),
     "r2_cal_place": lambda: factory_cal("place"),
     "r2_cal_turn": lambda: factory_cal("turn"),
     "r2_cal_pass": lambda: factory_cal("pass"),
+    # Check for update, and a careful row's question
+    "r2_check_none": lambda: update_page("Up to date"),
+    "r2_check_running": lambda: update_page("Checking… 12 s"),
+    "r2_check_failed": lambda: update_page("No answer: try again"),
+    "r2_power_careful": lambda: page_p("Power", [("Sleep timeout", "5 h"),
+                                                 dict(label="USB current limit", value="1000 mA", icon="warn"),
+                                                 dict(label="Charge current", value="500 mA", icon="warn")],
+                                       scroll=0.55),
+    "r2_careful_voltage": lambda: confirm("P", "Charge to 4.35 V? Only for a cell made for it: more can damage it.",
+                                          "Change"),
+    "r2_careful_remote": lambda: confirm("P", "Wi-Fi remote control on? Anyone on the network can then control "
+                                              "the unit.", "Turn on"),
 }

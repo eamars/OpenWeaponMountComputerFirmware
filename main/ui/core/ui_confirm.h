@@ -33,6 +33,11 @@ void ui_confirm_open(ui_confirm_t * confirm, const char * question, const char *
  */
 void ui_confirm_close(ui_confirm_t * confirm);
 
+/**
+ * @brief Whether the question is showing.
+ */
+bool ui_confirm_is_open(const ui_confirm_t * confirm);
+
 void ui_confirm_set_rotation(ui_confirm_t * confirm, bool portrait);
 
 #ifdef __cplusplus

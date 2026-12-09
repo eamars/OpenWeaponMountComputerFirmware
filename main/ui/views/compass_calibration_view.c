@@ -16,6 +16,7 @@
 #include "display_shape.h"
 #include "low_power_mode.h"
 #include "main_tileview.h"
+#include "pmic_axp2101.h"
 #include "sensor_config.h"
 #include "system_config.h"
 #include "value_editor.h"
@@ -25,29 +26,33 @@
 #define TAG "CompassCalibration"
 
 // The compass's calibration by the user (ADR-025; the boards in its mockups folder). On the bare unit, held in the
-// hand: set down still for 3 s (the gyroscope's zero), then turned about 180 degrees and back about each of its three
-// axes, as the BNO085's maker asks for the magnetometer (datasheet 1000-3927, figure 3-2). Held upright in rotation 0,
+// hand: set down on a table or the ground for 3 s (the gyroscope's zero), judged by the sensor's own stability
+// classifier, not by our threshold; then turned about 180 degrees and back about each of its three axes, as the BNO085's maker asks for the magnetometer (datasheet 1000-3927, figure 3-2). Held upright in rotation 0,
 // screen towards you, the three turns are a steering wheel (about the screen's normal, the sensor's Z), tipping it
-// over (about the screen's left-right axis, X) and a door (about its long axis, Y). The game rotation vector counts
-// each turn; the routine moves on by itself with a beep between moves, never during one: the beeper adds about
-// 0.85 uT while it sounds (ADR-025 progress), so its field is not read either.
+// over (about the screen's left-right axis, X) and a door (about its long axis, Y). Each is a full turn (ADR-026 step
+// 9), so the screen faces the user again when it is done: the game rotation vector's turn about the move's axis is
+// added up from one report to the next, either way round. The routine moves on by itself with a beep between moves,
+// never during one: the beeper adds about 0.85 uT while it sounds (ADR-025 progress), so its field is not read either.
 //
-// After the three moves (a round) the field is judged: the sensor's status 2 or more, its strength near the Earth's,
-// and steady while it turned. Up to three rounds, then a failure that says why. A pass saves the sensor's calibration
-// data (Save DCD) and keeps a record; a failure or Cancel saves nothing. The thresholds are placeholders until
-// ADR-025 step 1 measures them; every judgement is logged.
+// After the three moves the field is judged once: the sensor's status 2 or more, its strength near the Earth's, and
+// steady while it turned. A pass saves the sensor's calibration data (Save DCD) and keeps a record. A strong field
+// warns and lets the user save it anyway; any other failure says why. A failure or Cancel saves nothing. The
+// thresholds are placeholders until ADR-025 step 1 measures them; every judgement is logged.
 
 #define CC_TIMER_MS 50
-#define CC_STILL_S 3                    // the still step: how long, hands off
-#define CC_STILL_DEG 1.0f               // moved: turned this far from where the still step began
-#define CC_FAR_DEG 150.0f               // a move reaches the far side
-#define CC_BACK_DEG 30.0f               // and comes back: within this of where it began
-#define CC_ROUNDS 3
+#define CC_STILL_S 3                    // the still step: how long on the table, hands off
+#define CC_STABILITY_MS 100             // the sensor's stability classifier, while the routine runs
+#define CC_TURN_DONE_DEG 330.0f         // a move is done this far round about its own axis (the other axes are the
+                                        // hand's); the ring is full at 360
 #define CC_SETTLED_STATUS 2             // the sensor's own accuracy, medium or better
-#define CC_SETTLED_MIN_S 2              // the field judged over at least this long at that accuracy, per round
-#define CC_SPREAD_UT 10.0f              // steady: max - min of the strength over the round (placeholder, step 1)
-#define CC_EARTH_MIN_UT 20.0f           // the Earth's field is 25 to 65 uT; outside this it is not settled
+#define CC_SETTLED_MIN_S 2              // the field judged over at least this long at that accuracy
+#define CC_STEADY_SD_UT 5.0f            // steady: the strength's standard deviation over the moves (placeholder,
+                                        // step 1; a good pass measured 2 to 3)
+#define CC_EARTH_MIN_UT 20.0f           // the Earth's field is 25 to 65 uT; under this it is not settled
+#define CC_CLEAR_MAX_UT 65.0f           // the gauge: Clear up to this (and from CC_EARTH_MIN_UT), Some to the next
 #define CC_EARTH_MAX_UT 80.0f           // above this, with the sensor sure of itself: something magnetic is near
+#define CC_GAUGE_MAX_UT 120.0f          // the gauge's bar ends here
+#define CC_WATCH_MS 1000                // the first screen keeps the field reported this often
 #define CC_BEEP_ON_MS 80
 #define CC_BEEP_QUIET_MS 300            // the field is not read for this long after a beep starts
 #define CC_LOG_EVERY 4                  // one log line every 4 ticks: 5 a second
@@ -62,11 +67,25 @@
 #define CC_RING_PX 150
 #define CC_BODY_Y 254
 #define CC_BODY_TOP_Y 84                // the body on a screen with no ring, over two buttons
+#define CC_GAUGE_Y 88                   // the gauge under the caption, the body under it
+#define CC_GAUGE_BODY_Y 146
+#define CC_GAUGE_W 248
+#define CC_GAUGE_X ((CC_SCREEN_W - CC_GAUGE_W) / 2)
+#define CC_GAUGE_ROW_H 29
+#define CC_GAUGE_BAR_Y 39
+#define CC_GAUGE_BAR_H 8
+#define CC_GAUGE_MARK_W 6
+#define CC_GAUGE_MARK_H 16
+#define CC_GAUGE_H 51
+#define CC_RESULT_Y 110                 // Pass: the accuracy, then the gauge, then how steady
+#define CC_PASS_GAUGE_Y 210
+#define CC_SQUARE_PX UI_ACTION_PX       // Cancel and Save side by side
 #define CC_BUTTON_H UI_ACTION_PX
 #define CC_GAP UI_GAP_PX
 #define CC_PILL_W 40
 #define CC_PILL_H 8
-#define CC_ARC_POINTS 40
+#define CC_ARC_POINTS 24                // one of a pictogram's two arrows: 23 steps of 6 degrees
+#define CC_ARC_STEP_DEG 6.0f
 
 typedef enum {
     CC_INTRO = 0,
@@ -75,8 +94,10 @@ typedef enum {
     CC_MOVE_TIP,
     CC_MOVE_TURN,
     CC_PASS,
-    CC_FAIL_STRONG,
+    CC_WARN_STRONG,         // the field far stronger than the Earth's: Save anyway, Try again or Cancel
     CC_FAIL_SETTLE,
+    CC_FAIL_UNSTEADY,
+    CC_FAIL_RESTART,        // the sensor restarted during the turns: what it learnt is not saved
 } cc_step_t;
 
 typedef enum {
@@ -88,7 +109,8 @@ typedef enum {
     PICTO_COUNT,
 } picto_t;
 
-static const char * const step_names[] = {"intro", "still", "roll", "tip", "turn", "pass", "strong", "settle"};
+static const char * const step_names[] = {"intro", "still", "roll", "tip", "turn", "pass", "strong", "settle",
+                                          "unsteady", "restart"};
 
 lv_obj_t * last_tile_before_enter_compass_calibration = NULL;
 
@@ -101,8 +123,13 @@ static lv_obj_t * ring = NULL;
 static lv_obj_t * pictos[PICTO_COUNT];
 static lv_obj_t * result_box = NULL;
 static lv_obj_t * accuracy_value = NULL;
-static lv_obj_t * field_value = NULL;
 static lv_obj_t * spread_label = NULL;
+static lv_obj_t * gauge = NULL;
+static lv_obj_t * gauge_label = NULL;
+static lv_obj_t * gauge_number = NULL;
+static lv_obj_t * gauge_word = NULL;
+static lv_obj_t * gauge_mark = NULL;
+static lv_obj_t * save_button = NULL;
 static lv_obj_t * primary_button = NULL;
 static lv_obj_t * primary_label = NULL;
 static lv_obj_t * secondary_button = NULL;
@@ -115,21 +142,28 @@ static cc_step_t cc_step = CC_INTRO;
 static bool routine_running = false;
 static uint32_t last_report_count = 0;
 static uint32_t tick = 0;
-static int round_number = 1;
-static float q_start[4];                // where the still step or the move began
-static int64_t still_since_us = 0;
+static float q_prev[4];                 // the last report's pose during a move
+static bool have_prev = false;
+static float turned_deg = 0;            // the move's turn about its axis so far, signed
+static int64_t still_since_us = 0;    // on the table since; 0 while it is not
+static uint8_t stability = STABILITY_CLASSIFIER_UNKNOWN;
 static bool moved = false;
-static bool far_reached = false;
 static int64_t quiet_until_us = 0;
+static int64_t watched_at_us = 0;
+static bool intro_on_charger = false;  // the first screen asks to unplug the charger
 static int64_t routine_start_us = 0;
-// The round's field, read at the sensor's status CC_SETTLED_STATUS or better and not during a beep
+// The moves' field, read at the sensor's status CC_SETTLED_STATUS or better and not during a beep
 static int field_count = 0;
 static float field_sum = 0;
+static float field_sq_sum = 0;
+// Every reading, however sure the sensor is: near steel it never becomes sure, and the strength is what says why
+static int all_count = 0;
+static float all_sum = 0;
 static float field_min = 0;
 static float field_max = 0;
 static uint8_t last_status = 0;
 static float result_mean = 0;
-static float result_spread = 0;
+static float result_sd = 0;
 
 
 /*
@@ -145,13 +179,6 @@ static void relative_turn(const float a[4], const float b[4], float r[4]) {
     r[1] = aw * b[1] + ax * b[0] + ay * b[3] - az * b[2];
     r[2] = aw * b[2] - ax * b[3] + ay * b[0] + az * b[1];
     r[3] = aw * b[3] + ax * b[2] - ay * b[1] + az * b[0];
-}
-
-
-// The whole angle of a turn, degrees
-static float turn_angle_deg(const float r[4]) {
-    const float w = fminf(1.0f, fabsf(r[0]));
-    return 2.0f * acosf(w) * 180.0f / (float) M_PI;
 }
 
 
@@ -172,6 +199,17 @@ static float twist_deg(const float r[4], int axis) {
 The screen
 ----------------------------------------------------
 */
+
+// On USB power: the current charging the unit bends the field near the compass several times over the Earth's
+// (ADR-026 step 9), so the first screen asks to unplug it
+static bool on_charger(void) {
+#if USE_PMIC
+    return pmic_get_status().is_usb_connected;
+#else
+    return false;
+#endif
+}
+
 
 static void beep(void) {
     buzzer_run(CC_BEEP_ON_MS, 0, 1, false);
@@ -203,18 +241,53 @@ static void set_ring(int32_t value, lv_color_t colour) {
 }
 
 
-// One button: the lower slot. Two: primary above, secondary below
-static void set_buttons(const char * primary, const char * secondary) {
+// One button: the lower slot. Two: primary above, secondary below. With Save, the secondary (Cancel) and Save share
+// the lower slot side by side, as a question's two answers
+static void set_buttons(const char * primary, const char * secondary, bool save) {
     const int32_t lower_y = CC_SCREEN_H - DISPLAY_MARGIN_PX - CC_BUTTON_H;
     lv_obj_set_hidden(primary_button, primary == NULL);
     lv_obj_set_hidden(secondary_button, secondary == NULL);
+    lv_obj_set_hidden(save_button, !save);
     if (primary != NULL) {
         lv_label_set_text(primary_label, primary);
         lv_obj_set_y(primary_button, secondary != NULL ? lower_y - CC_GAP - CC_BUTTON_H : lower_y);
     }
     if (secondary != NULL) {
         lv_label_set_text(secondary_label, secondary);
+        lv_obj_set_width(secondary_button, save ? CC_SQUARE_PX : CC_SCREEN_W - 2 * DISPLAY_MARGIN_PX);
+        lv_obj_set_style_text_font(secondary_label, save ? &lv_font_montserrat_28 : &lv_font_montserrat_32,
+                                   LV_PART_MAIN);
     }
+}
+
+
+// The gauge's reading: its number, its word in its colour, the mark on the bar
+static void set_gauge(float ut) {
+    const bool clear = ut >= CC_EARTH_MIN_UT && ut <= CC_CLEAR_MAX_UT;
+    const bool strong = ut > CC_EARTH_MAX_UT;
+    lv_label_set_text_fmt(gauge_number, "%d uT", (int) lroundf(ut));
+    lv_label_set_text(gauge_word, strong ? "Strong" : clear ? "Clear" : "Some");
+    lv_obj_set_style_text_color(gauge_word, strong ? UI_COLOUR_FAIL : clear ? UI_COLOUR_PASS : UI_COLOUR_WARN,
+                                LV_PART_MAIN);
+    const float at = fminf(fmaxf(ut, 0.0f), CC_GAUGE_MAX_UT - 2.0f) / CC_GAUGE_MAX_UT;
+    lv_obj_set_x(gauge_mark, (int32_t) lroundf(at * CC_GAUGE_W) - CC_GAUGE_MARK_W / 2);
+}
+
+
+// The gauge at `y`, or hidden (y < 0)
+static void show_gauge(int32_t y, const char * label, float ut) {
+    lv_obj_set_hidden(gauge, y < 0);
+    if (y >= 0) {
+        lv_obj_set_y(gauge, y);
+        lv_label_set_text(gauge_label, label);
+        set_gauge(ut);
+    }
+}
+
+
+// The body with its first words in the text colour, the rest grey, as boards 2.2 and 2.3 draw them
+static void set_body_lead(const char * lead, const char * rest) {
+    lv_label_set_text_fmt(body_label, "#%06lx %s# %s", (unsigned long) ui_palette->text, lead, rest);
 }
 
 
@@ -232,83 +305,124 @@ static void show_step(cc_step_t step) {
     cc_step = step;
     lv_obj_set_style_text_color(title_label, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_obj_set_hidden(result_box, true);
+    show_gauge(-1, NULL, 0);
     lv_obj_set_y(body_label, CC_BODY_Y);
 
     switch (step) {
     case CC_INTRO: {
         const compass_record_t rec = compass_record();
-        char caption[40];
-        if (rec.calibrated) {
-            snprintf(caption, sizeof(caption), "Calibrated, %d uT", (int) lroundf(rec.field_ut));
-        }
         lv_label_set_text(title_label, "Compass");
-        set_caption(rec.calibrated ? caption : "Not calibrated", !rec.calibrated);
-        lv_label_set_text(body_label, "Off the rifle, outdoors, away from steel. Phone and keys in another pocket.");
-        lv_obj_set_y(body_label, CC_BODY_TOP_Y);
+        intro_on_charger = on_charger();
+        if (intro_on_charger) {
+            set_caption("On the charger", true);
+            set_body_lead("Unplug the charger.", "Its current bends the field.");
+            lv_obj_set_y(body_label, CC_BODY_TOP_Y);
+        }
+        else if (rec.calibrated) {
+            // Calibrated before: the field where it stands, live (the timer). Before a calibration it would read the
+            // unit's own magnet, about three times the Earth's (ADR-025), so no gauge then
+            char caption[40];
+            snprintf(caption, sizeof(caption), "Calibrated, %d uT", (int) lroundf(rec.field_ut));
+            set_caption(caption, false);
+            float field[3];
+            float strength = 0;
+            uint8_t status = 0;
+            compass_watch();
+            watched_at_us = esp_timer_get_time();
+            compass_field(field, &strength, &status);
+            show_gauge(CC_GAUGE_Y, "Field here", strength);
+            set_body_lead("Outdoors,", "off the rifle.");
+            lv_obj_set_y(body_label, CC_GAUGE_BODY_Y);
+        }
+        else {
+            set_caption("Not calibrated", true);
+            set_body_lead("Off the rifle, outdoors,", "away from steel. Phone and keys in another pocket.");
+            lv_obj_set_y(body_label, CC_BODY_TOP_Y);
+        }
         show_pills(-1);
         show_picto(PICTO_NONE);
-        set_buttons("Start", "Cancel");
+        set_buttons("Start", "Cancel", false);
         break;
     }
     case CC_STILL:
         lv_label_set_text(title_label, "Set it down");
         set_caption("Still", false);
-        lv_label_set_text(body_label, moved ? "It moved. Hands off until it beeps." :
-                                      "On a table or the ground. Hands off until it beeps.");
+        if (moved) {
+            set_body_lead("It moved.", "Hands off until it beeps.");
+        }
+        else {
+            lv_label_set_text(body_label, "On a table or the ground. Hands off until it beeps.");
+        }
         show_pills(-1);
         show_picto(PICTO_STILL);
         set_ring(0, UI_COLOUR_ACCENT);
-        set_buttons(NULL, "Cancel");
+        set_buttons(NULL, "Cancel", false);
         break;
     case CC_MOVE_ROLL:
     case CC_MOVE_TIP:
     case CC_MOVE_TURN: {
-        static const char * const titles[] = {"Upside down", "Tip it over", "Turn it away"};
+        static const char * const titles[] = {"Steering wheel", "Somersault", "Revolving door"};
         static const char * const bodies[] = {
-            "Like a steering wheel, and back. It beeps when done.",
-            "Top away from you, over, and back. It beeps when done.",
-            "Like a door, to face away, and back. It beeps when done.",
+            "All the way round, like a steering wheel. It beeps when done.",
+            "Top away, all the way over and round. It beeps when done.",
+            "All the way round, like a revolving door. It beeps when done.",
         };
         static const char * const counts[] = {"1 of 3", "2 of 3", "3 of 3"};
         const int move = step - CC_MOVE_ROLL;
         lv_label_set_text(title_label, titles[move]);
-        set_caption(round_number > 1 ? "Again, slower" : counts[move], round_number > 1);
+        set_caption(counts[move], false);
         lv_label_set_text(body_label, bodies[move]);
         show_pills(move);
         show_picto((picto_t) (PICTO_ROLL + move));
-        set_ring(0, UI_COLOUR_CAPTION);
-        set_buttons(NULL, "Cancel");
+        set_ring(0, UI_COLOUR_ACCENT);
+        set_buttons(NULL, "Cancel", false);
         break;
     }
-    case CC_PASS: {
-        char text[48];
+    case CC_PASS:
         lv_label_set_text(title_label, "Pass");
         lv_obj_set_style_text_color(title_label, UI_COLOUR_PASS, LV_PART_MAIN);
         set_caption("Saved", false);
         lv_label_set_text(accuracy_value, compass_accuracy_name(last_status));
-        snprintf(text, sizeof(text), "%d uT", (int) lroundf(result_mean));
-        lv_label_set_text(field_value, text);
-        snprintf(text, sizeof(text), "steady within %.1f uT", (double) result_spread);
-        lv_label_set_text(spread_label, text);
+        lv_label_set_text_fmt(spread_label, "steady to %.1f uT", (double) result_sd);
         lv_obj_set_hidden(result_box, false);
+        show_gauge(CC_PASS_GAUGE_Y, "Field", result_mean);
         lv_label_set_text(body_label, "");
         show_pills(-1);
         show_picto(PICTO_NONE);
-        set_buttons("Done", NULL);
+        set_buttons("Done", NULL, false);
         break;
-    }
-    case CC_FAIL_STRONG:
+    case CC_WARN_STRONG:
+        lv_label_set_text(title_label, "Strong field");
+        lv_obj_set_style_text_color(title_label, UI_COLOUR_WARN, LV_PART_MAIN);
+        set_caption("Not saved yet", false);
+        show_gauge(CC_GAUGE_Y, "Field", result_mean);
+        set_body_lead("Move away", "from metal.");
+        lv_obj_set_y(body_label, CC_GAUGE_BODY_Y);
+        show_pills(-1);
+        show_picto(PICTO_NONE);
+        set_buttons("Try again", "Cancel", true);
+        break;
     case CC_FAIL_SETTLE:
-        lv_label_set_text(title_label, step == CC_FAIL_STRONG ? "Field too strong" : "Did not settle");
+    case CC_FAIL_UNSTEADY:
+    case CC_FAIL_RESTART:
+        lv_label_set_text(title_label, step == CC_FAIL_UNSTEADY ? "Not steady" :
+                                       step == CC_FAIL_RESTART ? "Sensor restarted" : "Did not settle");
         lv_obj_set_style_text_color(title_label, UI_COLOUR_FAIL, LV_PART_MAIN);
-        set_caption("Old calibration kept", false);
-        lv_label_set_text(body_label, step == CC_FAIL_STRONG ?
-                          "Something magnetic is close. Move away from steel and your phone." :
-                          "Turn it more slowly, all the way over each time.");
+        // A restart may cut the sensor's save in half, so what it holds then is not known
+        set_caption(step == CC_FAIL_RESTART ? "Not saved" : "Old calibration kept", false);
+        if (step == CC_FAIL_UNSTEADY) {
+            set_body_lead("The field changed", "as it turned. Move away from metal.");
+        }
+        else if (step == CC_FAIL_RESTART) {
+            lv_label_set_text(body_label, "It restarted before the pass was saved. Try again.");
+        }
+        else {
+            set_body_lead("Turn it all the way round", "each time, a little slower.");
+        }
         lv_obj_set_y(body_label, CC_BODY_TOP_Y);
         show_pills(-1);
         show_picto(PICTO_NONE);
-        set_buttons("Try again", "Cancel");
+        set_buttons("Try again", "Cancel", false);
         break;
     }
 }
@@ -320,9 +434,12 @@ The steps, one game rotation vector report at a time
 ----------------------------------------------------
 */
 
-static void round_reset(void) {
+static void field_reset(void) {
     field_count = 0;
     field_sum = 0;
+    field_sq_sum = 0;
+    all_count = 0;
+    all_sum = 0;
     field_min = 0;
     field_max = 0;
 }
@@ -330,9 +447,9 @@ static void round_reset(void) {
 
 static void start_still(void) {
     moved = false;
+    still_since_us = 0;
     last_report_count = 0;
-    round_number = 1;
-    round_reset();
+    field_reset();
     show_step(CC_STILL);
 }
 
@@ -347,14 +464,14 @@ static void begin_routine(void) {
 }
 
 
-// False when a pass could not be saved (the sensor restarted during the routine)
+// False when a pass could not be saved: the sensor restarted during the routine, or while it saved
 static bool end_routine(bool save) {
     esp_err_t ret = ESP_OK;
     if (routine_running) {
         ret = compass_routine_end(save, result_mean);
         routine_running = false;
     }
-    return !(save && ret == ESP_ERR_INVALID_STATE);
+    return !(save && ret != ESP_OK);
 }
 
 
@@ -367,7 +484,12 @@ static void sample_field(float * strength, uint8_t * status) {
         return;
     }
     last_status = *status;
-    if (*status < CC_SETTLED_STATUS || esp_timer_get_time() < quiet_until_us) {
+    if (esp_timer_get_time() < quiet_until_us) {
+        return;
+    }
+    all_sum += *strength;
+    all_count++;
+    if (*status < CC_SETTLED_STATUS) {
         return;
     }
     if (field_count == 0) {
@@ -377,45 +499,76 @@ static void sample_field(float * strength, uint8_t * status) {
     field_min = fminf(field_min, *strength);
     field_max = fmaxf(field_max, *strength);
     field_sum += *strength;
+    field_sq_sum += *strength * *strength;
     field_count++;
 }
 
 
-// After the third move: pass, another round, or a failure that says why
-static void judge_round(void) {
+// After the third move, once: a pass, a strong field (the user may save it anyway), or a failure that says why
+static void judge(void) {
     const int min_count = CC_SETTLED_MIN_S * 1000 / CC_TIMER_MS;
     result_mean = field_count > 0 ? field_sum / (float) field_count : 0;
-    result_spread = field_count > 0 ? field_max - field_min : 0;
-    const bool settled = last_status >= CC_SETTLED_STATUS && field_count >= min_count;
-    const bool strong = settled && result_mean > CC_EARTH_MAX_UT;
-    const bool pass = settled && !strong && result_mean >= CC_EARTH_MIN_UT && result_spread <= CC_SPREAD_UT;
-    const char * verdict = pass ? "pass" : strong ? "strong" : round_number < CC_ROUNDS ? "again" : "settle";
-    ESP_LOGI(TAG, "round=%d status=%u n=%d mean=%.1f min=%.1f max=%.1f spread=%.1f t=%" PRId64 " -> %s",
-             round_number, last_status, field_count, (double) result_mean, (double) field_min, (double) field_max,
-             (double) result_spread, (esp_timer_get_time() - routine_start_us) / 1000, verdict);
+    const float variance = field_count > 0 ? field_sq_sum / (float) field_count - result_mean * result_mean : 0;
+    result_sd = sqrtf(fmaxf(0.0f, variance));
+    const bool settled = last_status >= CC_SETTLED_STATUS && field_count >= min_count &&
+                         result_mean >= CC_EARTH_MIN_UT;
+    // The strength first, from every reading: a strong field keeps the sensor unsure, so judged on the sure readings
+    // alone it would read as not settled and blame the turning (ADR-026 step 9, the owner's run near steel)
+    const float all_mean = all_count > 0 ? all_sum / (float) all_count : 0;
+    const bool strong = all_count >= min_count && all_mean > CC_EARTH_MAX_UT;
+    const bool steady = result_sd < CC_STEADY_SD_UT;
+    const cc_step_t verdict = strong ? CC_WARN_STRONG : !settled ? CC_FAIL_SETTLE :
+                              !steady ? CC_FAIL_UNSTEADY : CC_PASS;
+    ESP_LOGI(TAG, "judged status=%u n=%d mean=%.1f min=%.1f max=%.1f sd=%.1f all_n=%d all_mean=%.1f t=%" PRId64
+             " -> %s", last_status, field_count, (double) result_mean, (double) field_min, (double) field_max,
+             (double) result_sd, all_count, (double) all_mean, (esp_timer_get_time() - routine_start_us) / 1000,
+             step_names[verdict]);
+    if (strong) {
+        result_mean = all_mean;     // shown on the gauge, and kept in the record if the user saves it
+    }
 
-    if (pass) {
-        show_step(end_routine(true) ? CC_PASS : CC_FAIL_SETTLE);
+    if (verdict == CC_PASS) {
+        show_step(end_routine(true) ? CC_PASS : CC_FAIL_RESTART);
     }
-    else if (strong) {
-        end_routine(false);
-        show_step(CC_FAIL_STRONG);
-    }
-    else if (round_number < CC_ROUNDS) {
-        round_number++;
-        round_reset();
-        memset(q_start, 0, sizeof(q_start));
-        far_reached = false;
-        show_step(CC_MOVE_ROLL);
+    else if (verdict == CC_WARN_STRONG) {
+        show_step(CC_WARN_STRONG);      // the routine runs on until the user answers: Save, Try again or Cancel
     }
     else {
         end_routine(false);
-        show_step(CC_FAIL_SETTLE);
+        show_step(verdict);
+    }
+}
+
+
+// The first screen follows the charger, plugged or not; on a unit calibrated before, its gauge follows the field
+// where it stands
+static void update_intro(void) {
+    if (on_charger() != intro_on_charger) {
+        show_step(CC_INTRO);
+        return;
+    }
+    if (lv_obj_is_hidden(gauge)) {
+        return;
+    }
+    const int64_t now_us = esp_timer_get_time();
+    if (now_us - watched_at_us >= CC_WATCH_MS * 1000LL) {
+        compass_watch();
+        watched_at_us = now_us;
+    }
+    float field[3];
+    float strength = 0;
+    uint8_t status = 0;
+    if (compass_field(field, &strength, &status)) {
+        set_gauge(strength);
     }
 }
 
 
 static void cc_timer_cb(lv_timer_t * timer) {
+    if (cc_step == CC_INTRO) {
+        update_intro();
+        return;
+    }
     if (cc_step < CC_STILL || cc_step > CC_MOVE_TURN) {
         return;
     }
@@ -424,22 +577,31 @@ static void cc_timer_cb(lv_timer_t * timer) {
     if (count == last_report_count) {
         return;  // no new report
     }
-    const bool first = last_report_count == 0;
     last_report_count = count;
     float strength = 0;
     uint8_t status = 0;
     sample_field(&strength, &status);
     const int64_t now_us = esp_timer_get_time();
 
+    uint8_t classification;
+    if (bno085_wait_for_stability_classification_report(bno085_dev, &classification, false) == ESP_OK &&
+        classification != stability) {
+        ESP_LOGI(TAG, "stability=%u t=%" PRId64, classification, (now_us - routine_start_us) / 1000);
+        stability = classification;
+    }
+
     if (cc_step == CC_STILL) {
-        float r[4];
-        relative_turn(q_start, q, r);
-        if (first || turn_angle_deg(r) > CC_STILL_DEG) {
-            if (!first && now_us - still_since_us > 300 * 1000 && !moved) {
+        if (stability != STABILITY_CLASSIFIER_ON_TABLE) {
+            // Not on a table (in a hand, however steady, should not be): the count waits
+            if (still_since_us != 0 && now_us - still_since_us > 300 * 1000 && !moved) {
                 moved = true;
                 show_step(CC_STILL);
             }
-            memcpy(q_start, q, sizeof(q_start));
+            still_since_us = 0;
+            set_ring(0, UI_COLOUR_ACCENT);
+            return;
+        }
+        if (still_since_us == 0) {
             still_since_us = now_us;
         }
         const int64_t still_us = now_us - still_since_us;
@@ -447,45 +609,41 @@ static void cc_timer_cb(lv_timer_t * timer) {
         if (still_us >= CC_STILL_S * 1000000LL) {
             ESP_LOGI(TAG, "still t=%" PRId64, (now_us - routine_start_us) / 1000);
             beep();
-            memcpy(q_start, q, sizeof(q_start));
-            far_reached = false;
+            have_prev = false;
+            turned_deg = 0;
             show_step(CC_MOVE_ROLL);
         }
         return;
     }
 
-    // A move: about the screen's normal (Z), its left-right axis (X), its long axis (Y)
+    // A move: about the screen's normal (Z), its left-right axis (X), its long axis (Y). Its turn about that axis is
+    // added up report by report, so a pause or a change of grip keeps the count and turning back takes it off
     static const int axes[] = {2, 0, 1};
     const int move = cc_step - CC_MOVE_ROLL;
-    if (q_start[0] == 0 && q_start[1] == 0 && q_start[2] == 0 && q_start[3] == 0) {
-        memcpy(q_start, q, sizeof(q_start));  // a new round starts where the unit is
-    }
-    float r[4];
-    relative_turn(q_start, q, r);
-    const float twist = fabsf(twist_deg(r, axes[move]));
-    const float angle = turn_angle_deg(r);
-    if ((tick++ % CC_LOG_EVERY) == 0) {
-        ESP_LOGI(TAG, "cc t=%" PRId64 " step=%s round=%d twist=%.0f angle=%.0f far=%d m=%.1f mst=%u",
-                 (now_us - routine_start_us) / 1000, step_names[cc_step], round_number, (double) twist,
-                 (double) angle, far_reached, (double) strength, status);
-    }
-    if (!far_reached) {
-        set_ring((int32_t) fminf(100.0f, twist * 100.0f / 180.0f), UI_COLOUR_CAPTION);
-        if (twist >= CC_FAR_DEG) {
-            far_reached = true;
-            set_ring(100, UI_COLOUR_ACCENT);
-        }
+    if (!have_prev) {
+        memcpy(q_prev, q, sizeof(q_prev));
+        have_prev = true;
         return;
     }
-    if (angle > CC_BACK_DEG) {
+    float r[4];
+    relative_turn(q_prev, q, r);
+    turned_deg += twist_deg(r, axes[move]);
+    memcpy(q_prev, q, sizeof(q_prev));
+    const float turned = fabsf(turned_deg);
+    if ((tick++ % CC_LOG_EVERY) == 0) {
+        ESP_LOGI(TAG, "cc t=%" PRId64 " step=%s turned=%.0f m=%.1f mst=%u", (now_us - routine_start_us) / 1000,
+                 step_names[cc_step], (double) turned_deg, (double) strength, status);
+    }
+    set_ring((int32_t) fminf(100.0f, turned * 100.0f / 360.0f), UI_COLOUR_ACCENT);
+    if (turned < CC_TURN_DONE_DEG) {
         return;
     }
     ESP_LOGI(TAG, "move=%s done t=%" PRId64, step_names[cc_step], (now_us - routine_start_us) / 1000);
     beep();
-    memcpy(q_start, q, sizeof(q_start));
-    far_reached = false;
+    have_prev = false;
+    turned_deg = 0;
     if (cc_step == CC_MOVE_TURN) {
-        judge_round();
+        judge();
     }
     else {
         show_step((cc_step_t) (cc_step + 1));
@@ -506,7 +664,7 @@ static void leave_compass_calibration(void) {
 }
 
 
-// Start; Try again; Done
+// Start; Try again (after a strong field the routine is still running: it starts again at the still step); Done
 static void primary_clicked_cb(lv_event_t * e) {
     if (cc_step == CC_PASS) {
         leave_compass_calibration();
@@ -524,6 +682,18 @@ static void secondary_clicked_cb(lv_event_t * e) {
 }
 
 
+// Save on a strong field: kept anyway, with the field it read. The Compass page then shows it
+static void save_clicked_cb(lv_event_t * e) {
+    ESP_LOGI(TAG, "Saved anyway: %.1f uT", (double) result_mean);
+    if (end_routine(true)) {
+        leave_compass_calibration();
+    }
+    else {
+        show_step(CC_FAIL_RESTART);
+    }
+}
+
+
 void enter_compass_calibration_mode(bool enable) {
     ESP_LOGI(TAG, "Compass calibration %s", enable ? "entered" : "left");
 
@@ -532,6 +702,8 @@ void enter_compass_calibration_mode(bool enable) {
         rotation_before = system_config.rotation;
         system_config_set_rotation(LV_DISPLAY_ROTATION_0);  // RAM only: the moves are told for the unit held upright
         bno085_enable_game_rotation_vector_report(bno085_dev, SENSOR_GAME_ROTATION_VECTOR_REPORT_PERIOD_MS);
+        bno085_enable_stability_classification_report(bno085_dev, CC_STABILITY_MS);
+        stability = STABILITY_CLASSIFIER_UNKNOWN;
         last_report_count = 0;
         show_step(CC_INTRO);
         if (cc_timer == NULL) {
@@ -544,6 +716,7 @@ void enter_compass_calibration_mode(bool enable) {
             cc_timer = NULL;
         }
         end_routine(false);  // left in the middle (Cancel, or anything else): nothing saved
+        bno085_enable_stability_classification_report(bno085_dev, 0);
         if (!sensor_config.enable_game_rotation_vector_report) {
             bno085_enable_game_rotation_vector_report(bno085_dev, 0);
         }
@@ -581,7 +754,7 @@ static lv_obj_t * create_text(lv_obj_t * parent, int32_t y, const lv_font_t * fo
 
 
 // The pictograms' lines: the points stay for the line's life
-static lv_point_precise_t arc_points[3][CC_ARC_POINTS];
+static lv_point_precise_t arc_points[3][2][CC_ARC_POINTS];
 static lv_point_precise_t head_points[3][2][3];
 static lv_point_precise_t axis_points[2][2];
 static lv_point_precise_t still_points[3][5];
@@ -600,7 +773,8 @@ static lv_obj_t * create_line(lv_obj_t * parent, const lv_point_precise_t * poin
 }
 
 
-static void create_unit(lv_obj_t * parent) {
+// The unit, `dx`, `dy` from the pictogram's centre: the unit and its arrows together are centred
+static void create_unit(lv_obj_t * parent, int32_t dx, int32_t dy) {
     lv_obj_t * unit = lv_obj_create(parent);
     lv_obj_remove_style_all(unit);
     lv_obj_set_size(unit, 28, 46);
@@ -609,7 +783,7 @@ static void create_unit(lv_obj_t * parent) {
     lv_obj_set_style_bg_opa(unit, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_border_color(unit, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_obj_set_style_border_width(unit, 2, LV_PART_MAIN);
-    lv_obj_center(unit);
+    lv_obj_align(unit, LV_ALIGN_CENTER, dx, dy);
     lv_obj_t * mark = lv_obj_create(unit);
     lv_obj_remove_style_all(mark);
     lv_obj_set_size(mark, 14, 4);
@@ -620,20 +794,22 @@ static void create_unit(lv_obj_t * parent) {
 }
 
 
-// An arrow along an ellipse about the pictogram's centre, from `from_deg` to `to_deg` (screen angles, y down), with a
-// head at each end: there and back
-static void create_arrow(lv_obj_t * parent, int index, float rx, float ry, float from_deg, float to_deg) {
+// Two arrows chasing each other round an ellipse centred `cx`, `cy` from the pictogram's centre (screen angles, y
+// down), each starting half a turn from the other: keep turning, one way, all the way round (board 2.3)
+static void create_cycle(lv_obj_t * parent, int index, float cx, float cy, float rx, float ry, float start_deg,
+                         int32_t width) {
     const lv_color_t orange = UI_COLOUR_ACCENT;
-    for (int i = 0; i < CC_ARC_POINTS; i++) {
-        const float t = (from_deg + (to_deg - from_deg) * (float) i / (CC_ARC_POINTS - 1)) * (float) M_PI / 180.0f;
-        arc_points[index][i].x = PICTO_C + rx * cosf(t);
-        arc_points[index][i].y = PICTO_C + ry * sinf(t);
-    }
-    create_line(parent, arc_points[index], CC_ARC_POINTS, 4, orange);
-    for (int end = 0; end < 2; end++) {
+    for (int half = 0; half < 2; half++) {
+        lv_point_precise_t * arc = arc_points[index][half];
+        for (int i = 0; i < CC_ARC_POINTS; i++) {
+            const float t = (start_deg + 180.0f * (float) half + CC_ARC_STEP_DEG * (float) i) * (float) M_PI / 180.0f;
+            arc[i].x = PICTO_C + cx + rx * cosf(t);
+            arc[i].y = PICTO_C + cy + ry * sinf(t);
+        }
+        create_line(parent, arc, CC_ARC_POINTS, width, orange);
         // The head points back along the arc, from its tip
-        const lv_point_precise_t tip = arc_points[index][end == 0 ? 0 : CC_ARC_POINTS - 1];
-        const lv_point_precise_t prev = arc_points[index][end == 0 ? 2 : CC_ARC_POINTS - 3];
+        const lv_point_precise_t tip = arc[CC_ARC_POINTS - 1];
+        const lv_point_precise_t prev = arc[CC_ARC_POINTS - 3];
         const float bx = (float) (prev.x - tip.x);
         const float by = (float) (prev.y - tip.y);
         const float n = sqrtf(bx * bx + by * by);
@@ -641,22 +817,24 @@ static void create_arrow(lv_obj_t * parent, int index, float rx, float ry, float
         const float uy = by / n;
         const float c = cosf(0.6f);
         const float s = sinf(0.6f);
-        const float len = 9.0f;
-        head_points[index][end][0].x = tip.x + len * (ux * c - uy * s);
-        head_points[index][end][0].y = tip.y + len * (ux * s + uy * c);
-        head_points[index][end][1] = tip;
-        head_points[index][end][2].x = tip.x + len * (ux * c + uy * s);
-        head_points[index][end][2].y = tip.y + len * (-ux * s + uy * c);
-        create_line(parent, head_points[index][end], 3, 4, orange);
+        const float len = 2.0f * (float) width;
+        lv_point_precise_t * head = head_points[index][half];
+        head[0].x = tip.x + len * (ux * c - uy * s);
+        head[0].y = tip.y + len * (ux * s + uy * c);
+        head[1] = tip;
+        head[2].x = tip.x + len * (ux * c + uy * s);
+        head[2].y = tip.y + len * (-ux * s + uy * c);
+        create_line(parent, head, 3, width, orange);
     }
 }
 
 
-static lv_obj_t * create_axis(lv_obj_t * parent, int index, bool vertical) {
-    axis_points[index][0].x = vertical ? PICTO_C : PICTO_C - 54;
-    axis_points[index][0].y = vertical ? PICTO_C - 54 : PICTO_C;
-    axis_points[index][1].x = vertical ? PICTO_C : PICTO_C + 54;
-    axis_points[index][1].y = vertical ? PICTO_C + 54 : PICTO_C;
+// The move's axis, dashed: from `from` to `to` along it, from the pictogram's centre
+static lv_obj_t * create_axis(lv_obj_t * parent, int index, bool vertical, int32_t from, int32_t to) {
+    axis_points[index][0].x = vertical ? PICTO_C : PICTO_C + from;
+    axis_points[index][0].y = vertical ? PICTO_C + from : PICTO_C;
+    axis_points[index][1].x = vertical ? PICTO_C : PICTO_C + to;
+    axis_points[index][1].y = vertical ? PICTO_C + to : PICTO_C;
     lv_obj_t * line = create_line(parent, axis_points[index], 2, 2, UI_COLOUR_DIM);
     lv_obj_set_style_line_dash_width(line, 4, LV_PART_MAIN);
     lv_obj_set_style_line_dash_gap(line, 5, LV_PART_MAIN);
@@ -697,22 +875,80 @@ static void create_pictos(lv_obj_t * screen) {
     create_line(pictos[PICTO_STILL], still_points[1], 5, 3, UI_COLOUR_TEXT);
     create_line(pictos[PICTO_STILL], still_points[2], 2, 4, UI_COLOUR_ACCENT);
 
-    // Upside down: a steering wheel, about the screen's normal
+    // A steering wheel, about the screen's normal, which points at the user: the arrows round the unit
     pictos[PICTO_ROLL] = create_picto_layer(screen);
-    create_unit(pictos[PICTO_ROLL]);
-    create_arrow(pictos[PICTO_ROLL], 0, 40, 40, -30, 210);
+    create_unit(pictos[PICTO_ROLL], 0, 0);
+    create_cycle(pictos[PICTO_ROLL], 0, 0, 0, 37, 37, -60, 4);
 
-    // Tip it over: about the left-right axis
+    // A somersault, about the left-right axis: the arrows on the axis, beside the unit
     pictos[PICTO_TIP] = create_picto_layer(screen);
-    create_axis(pictos[PICTO_TIP], 0, false);
-    create_unit(pictos[PICTO_TIP]);
-    create_arrow(pictos[PICTO_TIP], 1, 22, 46, -70, 250);
+    create_axis(pictos[PICTO_TIP], 0, false, -53, 44);
+    create_unit(pictos[PICTO_TIP], -15, 0);
+    create_cycle(pictos[PICTO_TIP], 1, 22, 0, 10, 22, -110, 3);
 
-    // Turn it away: a door, about the long axis
+    // A revolving door, about the long axis: the arrows on the axis, under the unit
     pictos[PICTO_TURN] = create_picto_layer(screen);
-    create_axis(pictos[PICTO_TURN], 1, true);
-    create_unit(pictos[PICTO_TURN]);
-    create_arrow(pictos[PICTO_TURN], 2, 46, 17, -160, 160);
+    create_axis(pictos[PICTO_TURN], 1, true, -53, 44);
+    create_unit(pictos[PICTO_TURN], 0, -11);
+    create_cycle(pictos[PICTO_TURN], 2, 0, 26, 26, 8, 160, 3);
+}
+
+
+// The field gauge (boards 2.2 and 2.4): a label and the number in uT, the word (Clear, Some, Strong) at the right, a
+// bar of the Earth's range under them, a white mark where the field reads
+static void create_gauge(lv_obj_t * screen) {
+    gauge = lv_obj_create(screen);
+    lv_obj_remove_style_all(gauge);
+    lv_obj_set_size(gauge, CC_GAUGE_W, CC_GAUGE_H);
+    lv_obj_set_pos(gauge, CC_GAUGE_X, CC_GAUGE_Y);
+    lv_obj_set_scrollable(gauge, false);
+    lv_obj_set_clickable(gauge, false);
+
+    lv_obj_t * row = lv_obj_create(gauge);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, LV_SIZE_CONTENT, CC_GAUGE_ROW_H);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
+    lv_obj_set_style_pad_column(row, 6, LV_PART_MAIN);
+    lv_obj_set_style_pad_bottom(row, 2, LV_PART_MAIN);
+    gauge_label = ui_label_create(row, &lv_font_montserrat_20);
+    lv_obj_set_style_text_color(gauge_label, UI_COLOUR_CAPTION, LV_PART_MAIN);
+    gauge_number = ui_label_create(row, &lv_font_montserrat_18);
+    lv_obj_set_style_text_color(gauge_number, UI_COLOUR_CAPTION, LV_PART_MAIN);
+    gauge_word = ui_label_create(gauge, &lv_font_montserrat_24);
+    lv_obj_align(gauge_word, LV_ALIGN_TOP_RIGHT, 0, 0);
+
+    // The bar: amber under the Earth's range, green across it, amber to the strong field, red beyond
+    lv_obj_t * bar = lv_obj_create(gauge);
+    lv_obj_remove_style_all(bar);
+    lv_obj_set_size(bar, CC_GAUGE_W, CC_GAUGE_BAR_H);
+    lv_obj_set_pos(bar, 0, CC_GAUGE_BAR_Y);
+    lv_obj_set_style_radius(bar, CC_GAUGE_BAR_H / 2, LV_PART_MAIN);
+    lv_obj_set_style_clip_corner(bar, true, LV_PART_MAIN);
+    const float edges[] = {0, CC_EARTH_MIN_UT, CC_CLEAR_MAX_UT, CC_EARTH_MAX_UT, CC_GAUGE_MAX_UT};
+    const lv_color_t colours[] = {UI_COLOUR_WARN, UI_COLOUR_PASS, UI_COLOUR_WARN, UI_COLOUR_FAIL};
+    for (int i = 0; i < 4; i++) {
+        const int32_t x0 = (int32_t) lroundf(edges[i] / CC_GAUGE_MAX_UT * CC_GAUGE_W);
+        const int32_t x1 = (int32_t) lroundf(edges[i + 1] / CC_GAUGE_MAX_UT * CC_GAUGE_W);
+        lv_obj_t * zone = lv_obj_create(bar);
+        lv_obj_remove_style_all(zone);
+        lv_obj_set_size(zone, x1 - x0, CC_GAUGE_BAR_H);
+        lv_obj_set_pos(zone, x0, 0);
+        lv_obj_set_style_bg_color(zone, colours[i], LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(zone, LV_OPA_80, LV_PART_MAIN);
+    }
+
+    gauge_mark = lv_obj_create(gauge);
+    lv_obj_remove_style_all(gauge_mark);
+    lv_obj_set_size(gauge_mark, CC_GAUGE_MARK_W, CC_GAUGE_MARK_H);
+    lv_obj_set_y(gauge_mark, CC_GAUGE_BAR_Y - (CC_GAUGE_MARK_H - CC_GAUGE_BAR_H) / 2);
+    lv_obj_set_style_radius(gauge_mark, CC_GAUGE_MARK_W / 2, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(gauge_mark, UI_COLOUR_TEXT, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(gauge_mark, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_outline_color(gauge_mark, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
+    lv_obj_set_style_outline_width(gauge_mark, 2, LV_PART_MAIN);
+    lv_obj_set_style_outline_opa(gauge_mark, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_hidden(gauge, true);
 }
 
 
@@ -728,6 +964,7 @@ void create_compass_calibration_view(lv_obj_t * parent) {
     title_label = create_text(screen, CC_TITLE_Y, &lv_font_montserrat_28, UI_COLOUR_TEXT);
     caption_label = create_text(screen, CC_CAPTION_Y, &lv_font_montserrat_20, grey);
     body_label = create_text(screen, CC_BODY_Y, &lv_font_montserrat_20, grey);
+    lv_label_set_recolor(body_label, true);     // set_body_lead's white words
 
     // The moves: one pill each, orange when done, white for the one now
     const int32_t pills_x = (CC_SCREEN_W - 3 * CC_PILL_W - 2 * 8) / 2;
@@ -740,7 +977,7 @@ void create_compass_calibration_view(lv_obj_t * parent) {
         lv_obj_set_style_bg_opa(pills[i], LV_OPA_COVER, LV_PART_MAIN);
     }
 
-    // The ring, as the factory routine's: orange while still, grey as it turns (full at 180 degrees)
+    // The ring, as the factory routine's: orange, filling while still and as it turns (full at a whole turn)
     ring = lv_arc_create(screen);
     lv_obj_set_size(ring, CC_RING_PX, CC_RING_PX);
     lv_obj_set_pos(ring, (CC_SCREEN_W - CC_RING_PX) / 2, CC_RING_Y);
@@ -754,18 +991,20 @@ void create_compass_calibration_view(lv_obj_t * parent) {
     lv_obj_set_style_opa(ring, LV_OPA_TRANSP, LV_PART_KNOB);
     create_pictos(screen);
 
-    // The pass: the accuracy reached and the field it settled on
+    // The pass: the accuracy reached; the field is the gauge, then how steady it was
     result_box = lv_obj_create(screen);
     lv_obj_remove_style_all(result_box);
-    lv_obj_set_size(result_box, CC_SCREEN_W, 250);
-    lv_obj_set_pos(result_box, 0, 96);
+    lv_obj_set_size(result_box, CC_SCREEN_W, 190);
+    lv_obj_set_pos(result_box, 0, CC_RESULT_Y);
     lv_obj_t * accuracy_caption = create_text(result_box, 0, &lv_font_montserrat_20, grey);
     lv_label_set_text(accuracy_caption, "Accuracy");
     accuracy_value = create_text(result_box, 26, &lv_font_montserrat_40, UI_COLOUR_TEXT);
-    lv_obj_t * field_caption = create_text(result_box, 90, &lv_font_montserrat_20, grey);
-    lv_label_set_text(field_caption, "Field");
-    field_value = create_text(result_box, 116, &lv_font_montserrat_40, UI_COLOUR_TEXT);
-    spread_label = create_text(result_box, 166, &lv_font_montserrat_20, grey);
+    spread_label = create_text(result_box, CC_PASS_GAUGE_Y - CC_RESULT_Y + CC_GAUGE_H + 6, &lv_font_montserrat_20,
+                               grey);
+    lv_obj_set_width(spread_label, CC_GAUGE_W);
+    lv_obj_set_x(spread_label, CC_GAUGE_X);
+    lv_obj_set_style_text_align(spread_label, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
+    create_gauge(screen);
 
     const int32_t lower_y = CC_SCREEN_H - DISPLAY_MARGIN_PX - CC_BUTTON_H;
     primary_button = create_button(screen, UI_LOOK_ACTION, &primary_label,
@@ -774,6 +1013,12 @@ void create_compass_calibration_view(lv_obj_t * parent) {
     secondary_button = create_button(screen, UI_LOOK_NEUTRAL, &secondary_label,
                                      secondary_clicked_cb);
     lv_obj_set_pos(secondary_button, DISPLAY_MARGIN_PX, lower_y);
+    lv_obj_t * save_label = NULL;
+    save_button = create_button(screen, UI_LOOK_DANGER, &save_label, save_clicked_cb);
+    lv_obj_set_size(save_button, CC_SQUARE_PX, CC_BUTTON_H);
+    lv_obj_set_pos(save_button, CC_SCREEN_W - DISPLAY_MARGIN_PX - CC_SQUARE_PX, lower_y);
+    lv_obj_set_style_text_font(save_label, &lv_font_montserrat_28, LV_PART_MAIN);
+    lv_label_set_text(save_label, "Save");
 
     show_step(CC_INTRO);
 }

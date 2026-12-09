@@ -2,6 +2,7 @@
 #define UI_THEME_H_
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "lvgl.h"
 
@@ -12,27 +13,80 @@ extern "C" {
 // The unit's colours and buttons, one name per meaning, as the user manual's board 00 draws them
 // (docs/user_manual/tools/guide00.py). A view names what a colour means and never picks one itself; the level's
 // own colours (its backgrounds and the colours the owner picks in its settings) are the level's.
+//
+// Each meaning's colour comes from the skin the unit wears (ADR-026): Standard, Claude or DeepSeek, one palette each,
+// chosen in Settings › Screen and read once at start, before any screen is built.
 
-// Buttons: one look per meaning
-#define UI_COLOUR_ACTION        lv_color_hex(0xf57c00)  // the main action, and the one selected
-#define UI_COLOUR_CONFIRM       lv_color_hex(0x0288d1)  // keeps the value just set
-#define UI_COLOUR_DANGER        lv_color_hex(0xc62828)  // cannot be undone; it always asks first
-#define UI_COLOUR_NEUTRAL       lv_color_hex(0x424242)  // every other button and row
-#define UI_COLOUR_PRESSED       lv_color_hex(0x212121)  // any button while a finger is on it
+// A button's colours: its fill from top to bottom (the same twice for a flat one) and the words on it
+typedef struct {
+    uint32_t top;
+    uint32_t bottom;
+    uint32_t ink;
+} ui_button_colours_t;
 
-// Everything else on screen
-#define UI_COLOUR_BACKGROUND    lv_color_hex(0x000000)  // pure black: the AMOLED's pixels off
-#define UI_COLOUR_TEXT          lv_color_hex(0xffffff)
-#define UI_COLOUR_TEXT_SOFT     lv_color_hex(0xe0e0e0)  // a unit or a second line beside a value
-#define UI_COLOUR_CAPTION       lv_color_hex(0xbdbdbd)  // a status line, a caption, a hint
-#define UI_COLOUR_DIM           lv_color_hex(0x9e9e9e)  // paused, stale, or a drawing's outline
-#define UI_COLOUR_ACCENT        lv_color_hex(0xff9800)  // a value, an icon, a title, a switch on, work under way
-#define UI_COLOUR_ALERT         lv_color_hex(0xf44336)  // time running out, a failure
-#define UI_COLOUR_PASS          lv_color_hex(0x8bc34a)  // a routine passed
-#define UI_COLOUR_FAIL          lv_color_hex(0xff5722)  // a routine failed
-#define UI_COLOUR_TRACK         lv_color_hex(0x424242)  // the empty part of a ring or a bar
-#define UI_COLOUR_SWITCH_OFF    lv_color_hex(0x616161)  // a switch's track when off, on a neutral row
-#define UI_COLOUR_SURFACE       lv_color_hex(0x1a1a1a)  // a panel that is not a button
+typedef struct {
+    // Buttons: one look per meaning
+    ui_button_colours_t action;     // the main action, and the one selected
+    ui_button_colours_t confirm;    // keeps the value just set
+    ui_button_colours_t danger;     // cannot be undone or can do harm; it always asks first
+    ui_button_colours_t neutral;    // every other button and row
+    uint32_t neutral_edge;          // a ring just inside a neutral button's edge
+    uint8_t neutral_edge_opa;       // LV_OPA_TRANSP: none
+    uint8_t neutral_glow_opa;       // a wider, fainter ring of the same colour inside it; LV_OPA_TRANSP: none
+    bool glossed;                   // a light lip along the top and a shade along the bottom, and her trims
+    uint32_t pressed;               // any button while a finger is on it
+    // Everything else on screen
+    uint32_t background;    // near black: the AMOLED's pixels off, or nearly
+    uint32_t text;
+    uint32_t text_soft;     // a unit or a second line beside a value
+    uint32_t caption;       // a status line, a caption, a hint
+    uint32_t dim;           // paused, stale, or a drawing's outline
+    uint32_t accent;        // a value, an icon, a title, a switch on, work under way
+    uint32_t alert;         // time running out, a failure
+    uint32_t warn;          // the mark of a careful row: a change can do harm, so it asks
+    uint32_t pass;          // a routine passed
+    uint32_t fail;          // a routine failed
+    uint32_t track;         // the empty part of a ring or a bar
+    uint32_t switch_off;    // a switch's track when off, on a neutral row
+    uint32_t surface;       // a panel that is not a button
+    uint32_t scrollbar;     // a list's scroll bar
+} ui_palette_t;
+
+typedef enum {
+    UI_SKIN_STANDARD,
+    UI_SKIN_CLAUDE,
+    UI_SKIN_DEEPSEEK,
+    UI_SKIN_COUNT,
+} ui_skin_t;
+
+/** @brief The palette of the skin worn; set by ui_theme_use_skin() */
+extern const ui_palette_t * ui_palette;
+
+/** @brief Wear a skin (an unknown one wears Standard). At start, before any screen or button is built */
+void ui_theme_use_skin(int skin);
+
+/** @brief The skin worn (ui_skin_t) */
+int ui_theme_skin(void);
+
+/** @brief The skins' names, as Settings › Screen lists them */
+extern const char * const ui_skin_names[UI_SKIN_COUNT];
+
+#define UI_COLOUR_ACTION_INK    lv_color_hex(ui_palette->action.ink)  // words on the action's look, and the one selected
+#define UI_COLOUR_PRESSED       lv_color_hex(ui_palette->pressed)
+#define UI_COLOUR_BACKGROUND    lv_color_hex(ui_palette->background)
+#define UI_COLOUR_TEXT          lv_color_hex(ui_palette->text)
+#define UI_COLOUR_TEXT_SOFT     lv_color_hex(ui_palette->text_soft)
+#define UI_COLOUR_CAPTION       lv_color_hex(ui_palette->caption)
+#define UI_COLOUR_DIM           lv_color_hex(ui_palette->dim)
+#define UI_COLOUR_ACCENT        lv_color_hex(ui_palette->accent)
+#define UI_COLOUR_ALERT         lv_color_hex(ui_palette->alert)
+#define UI_COLOUR_WARN          lv_color_hex(ui_palette->warn)
+#define UI_COLOUR_PASS          lv_color_hex(ui_palette->pass)
+#define UI_COLOUR_FAIL          lv_color_hex(ui_palette->fail)
+#define UI_COLOUR_TRACK         lv_color_hex(ui_palette->track)
+#define UI_COLOUR_SWITCH_OFF    lv_color_hex(ui_palette->switch_off)
+#define UI_COLOUR_SURFACE       lv_color_hex(ui_palette->surface)
+#define UI_COLOUR_SCROLLBAR     lv_color_hex(ui_palette->scrollbar)
 
 // Sizes: the same job has the same size on every screen
 #define UI_ACTION_PX            (122)   // an action's height (its width in landscape, side by side)
@@ -42,7 +96,7 @@ extern "C" {
 typedef enum {
     UI_LOOK_ACTION,     // orange: what the screen is for
     UI_LOOK_CONFIRM,    // blue: keeps the value just set and goes back
-    UI_LOOK_DANGER,     // red: cannot be undone
+    UI_LOOK_DANGER,     // red: cannot be undone or can do harm; it always asks first
     UI_LOOK_NEUTRAL,    // grey: everything else; orange with LV_STATE_CHECKED (the one selected)
     UI_LOOK_COUNT,
 } ui_look_t;

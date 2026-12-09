@@ -687,9 +687,10 @@ static bool rc_cmd_ota_status(char *reply, size_t reply_size) {
     ota_status_t status;
     char version[32];
     ota_mode_get_status(&status, version, sizeof(version));
-    return rc_reply(reply, reply_size, true, "@ok ota state=%s step=%s read=%d size=%d version=%s err=%s",
-                    ota_status_state_name(status.state), status.step[0] ? status.step : "-", status.read,
-                    status.size, version[0] ? version : "-", status.err == ESP_OK ? "-" : esp_err_to_name(status.err));
+    return rc_reply(reply, reply_size, true, "@ok ota state=%s check=%s step=%s read=%d size=%d version=%s err=%s",
+                    ota_status_state_name(status.state), ota_check_name(status.check),
+                    status.step[0] ? status.step : "-", status.read, status.size, version[0] ? version : "-",
+                    status.err == ESP_OK ? "-" : esp_err_to_name(status.err));
 }
 
 
@@ -885,7 +886,7 @@ static bool rc_cmd_solve(int argc, char **argv, char *reply, size_t reply_size) 
     int64_t total_us = 0;
     for (long i = 0; i < n; i++) {
         const int64_t start = esp_timer_get_time();
-        const esp_err_t ret = resolver_solve(&air, &shot, &holds);
+        const esp_err_t ret = ballistics_resolver_solve(&air, &shot, &holds);
         const int64_t took_us = esp_timer_get_time() - start;
         if (ret != ESP_OK) {
             return rc_reply(reply, reply_size, false, "@err solve %s", esp_err_to_name(ret));
@@ -1635,8 +1636,7 @@ static void rc_compass_timer_cb(void *arg) {
     if (since_us >= rc_compass_length_us) {
         esp_timer_stop(rc_compass_timer);
         bno085_enable_rotation_vector_report(bno085_dev, 0);
-        bno085_enable_magnetic_field_report(bno085_dev, 0);
-        bno085_set_dynamic_calibration(bno085_dev, 0);    // as in use (ADR-025); a restart clears what was switched
+        compass_resume();
         ESP_LOGI(TAG, "compass end");
     }
 #endif  // USE_BNO085
@@ -1689,6 +1689,14 @@ static bool rc_cmd_compass(int argc, char **argv, char *reply, size_t reply_size
     if (argc == 2 && strcmp(argv[1], "save") == 0) {
         esp_err_t ret = bno085_save_calibration(bno085_dev);
         return rc_reply(reply, reply_size, ret == ESP_OK, ret == ESP_OK ? "@ok compass save" : "@err compass save");
+    }
+    // `compass dcd`: the calibration data as the hub's flash holds it, its length and CRC-32, to see what changes it
+    if (argc == 2 && strcmp(argv[1], "dcd") == 0) {
+        uint16_t words = 0;
+        uint32_t crc = 0;
+        esp_err_t ret = bno085_read_calibration_record(bno085_dev, &words, &crc);
+        return rc_reply(reply, reply_size, ret == ESP_OK,
+                        ret == ESP_OK ? "@ok compass dcd words=%u crc=%08" PRIx32 : "@err compass dcd", words, crc);
     }
     long autosave = 0;
     if (argc == 3 && strcmp(argv[1], "autosave") == 0 && rc_parse_long(argv[2], &autosave) &&
@@ -1998,6 +2006,10 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     if (strcmp(cmd, "ota") == 0) {
         if (argc == 1) {
             return rc_cmd_ota_status(reply, reply_size);
+        }
+        if (argc == 2 && strcmp(argv[1], "check") == 0) {
+            // Check for update, as its row does (ADR-026); `ota` then follows it
+            return rc_reply(reply, reply_size, true, "@ok ota check=%s", ota_check_name(ota_mode_check_now()));
         }
         return rc_run_in_lvgl(rc_cmd_ota, argc, argv, reply, reply_size);
     }

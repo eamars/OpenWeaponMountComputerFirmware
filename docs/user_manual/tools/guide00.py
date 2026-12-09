@@ -7,7 +7,7 @@ FILE = "00_buttons"
 
 ORANGE = "#f57c00"          # the main action: LV_PALETTE_ORANGE darken 2
 BLUE = "#0288d1"            # confirm a value: LV_PALETTE_LIGHT_BLUE darken 2
-DANGER = "#c62828"          # cannot be undone: LV_PALETTE_RED darken 2
+DANGER = "#c62828"          # asks first: cannot be undone, or can do harm. LV_PALETTE_RED darken 2
 GREY = "#424242"            # every other button: LV_PALETTE_GREY darken 3
 PRESSED = "#212121"         # any button while a finger is on it: LV_PALETTE_GREY darken 4
 VALUE = "#ff9800"           # a row's value and icon, and work in progress
@@ -62,12 +62,14 @@ INNER = (title(TITLE, "The colour of a button says what a tap does, the same on 
               state("PRESSED", sample("Done", PRESSED)),
               empty("No other state.")) +
 
-         look("Cannot be undone", "Red: only for what cannot be undone, and it always asks first. The row or "
-                                  "button that starts it is smaller (a 96 px row, last in its list); the button on the "
-                                  "question that does it is an action (122 px).",
+         look("Asks first", "Red: for what cannot be undone, or can do harm, and it always asks first. The row or "
+                            "button that starts it is smaller (a 96 px row, last in its list); the button on the "
+                            "question that does it is an action (122 px). A setting that can do harm stays a grey "
+                            "row, marked ⚠: it asks before a change away from its default (board 3.6).",
               state("STARTS IT", sample("Clear all", DANGER, h=96, size=30),
                     "<b>Clear all, Reset…, Forget network, Power off</b> (the power menu is its own question)."),
-              state("DOES IT", sample("Clear", DANGER), "On the question, beside Cancel."),
+              state("DOES IT", sample("Clear", DANGER), "On the question, beside Cancel, named for what it does: "
+                                                        "Clear, Reset, Change, Turn on."),
               state("PRESSED", sample("Clear", PRESSED))) +
 
          look("Neutral", "Grey: everything else. <b>Cancel, Redo, minus and plus,</b> a cell that opens an editor.",
@@ -79,7 +81,7 @@ INNER = (title(TITLE, "The colour of a button says what a tap does, the same on 
          look("Setting row", "Grey, 96 px: a label in white, its value in orange, an orange icon on the hub.",
               state("NORMAL", setting("Card size", "12 targets")),
               state("PRESSED", setting("Card size", "12 targets", PRESSED)),
-              state("SWITCH", setting("Next target<br>on recoil", "", right=toggle(True)),
+              state("SWITCH", setting("Next target<br>on a shot", "", right=toggle(True)),
                     "A switch: orange when on, grey when off. It changes at once.")) +
 
          look("Back", "Grey with an orange chevron, top left on every page.",
@@ -90,7 +92,7 @@ INNER = (title(TITLE, "The colour of a button says what a tap does, the same on 
          row(col(614, head("SIZES"),
                  table(["", "Portrait", "Landscape"], [
                      ["An action (every look but the row)", "264 × 122, or 122 × 122 side by side", "122 high"],
-                     ["A row, and what starts something that cannot be undone", "264 × 96", "122 high"],
+                     ["A row, and what starts something that asks first", "264 × 96", "122 high"],
                      ["Between two buttons", "20 px", "20 px"],
                      ["From the screen's edge", "8 px", "8 px"],
                      ["Corners", "22 px", "22 px"],
@@ -99,7 +101,7 @@ INNER = (title(TITLE, "The colour of a button says what a tap does, the same on 
              col(614, head("NEVER ON A BUTTON"),
                  row(sample("Reset Timer", GREY, "#ef5350", h=96, size=26, cross=True),
                      sample("Install", GREY, "#757575", h=96, size=26, cross=True), gap=20, top=0),
-                 note("<b>Red words on grey:</b> red means cannot be undone, which only the red button says; and red "
+                 note("<b>Red words on grey:</b> red means it asks first, which only the red button says; and red "
                       "text on grey hardly shows on the AMOLED. <b>A greyed-out button:</b> a button that cannot act "
                       "now is not shown, or shows the work under way. <b>Orange words on grey</b> only for work under "
                       "way (and a row's value). <b>No second shade</b> of a colour, and no colour beyond these."))))

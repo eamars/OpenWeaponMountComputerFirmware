@@ -63,7 +63,6 @@ static lv_obj_t * ota_description_label;
 static lv_obj_t * ota_prompt_view;
 static lv_obj_t * ota_title_label;
 static lv_obj_t * reboot_button;
-static lv_obj_t * menu_ota_upgrade_button;
 static bool update_found = false;               // a newer firmware was found; set and read with the LVGL lock held
 
 HEAPS_CAPS_ATTR ota_manifest_t ota_manifest;
@@ -74,7 +73,11 @@ static ota_status_t status = {.state = OTA_STATUS_WAITING, .step = ""};
 
 
 static void status_set(ota_status_state_e state, const char * step) {
+    int64_t now_us = esp_timer_get_time();
     taskENTER_CRITICAL(&status_lock);
+    if (status.state != state) {
+        status.since_us = now_us;
+    }
     status.state = state;
     status.step = step;
     taskEXIT_CRITICAL(&status_lock);
@@ -109,8 +112,15 @@ void ota_mode_get_status(ota_status_t * out, char * version, size_t version_size
 
 
 const char * ota_status_state_name(ota_status_state_e state) {
-    static const char * const names[] = {"waiting", "checking", "none", "offered", "installing", "installed", "failed"};
+    static const char * const names[] = {"waiting", "checking", "none", "no_answer", "offered", "installing",
+                                         "installed", "failed"};
     return (unsigned) state < sizeof(names) / sizeof(names[0]) ? names[state] : "?";
+}
+
+
+const char * ota_check_name(ota_check_e check) {
+    static const char * const names[] = {"-", "asked", "wifi_off", "not_set_up"};
+    return (unsigned) check < sizeof(names) / sizeof(names[0]) ? names[check] : "?";
 }
 
 
@@ -282,8 +292,11 @@ static void offer_update(void) {
     lv_label_set_text(offer_title_label, critical ? "Important update" : "Update available");
     lv_label_set_text_fmt(ota_description_label, "Firmware %s\n\n%s", ota_manifest.version, ota_manifest.note);
     update_found = true;        // the hub's row shows from its next refresh, the hub laid out again with it
+    taskENTER_CRITICAL(&status_lock);
+    bool asked = status.check == OTA_CHECK_ASKED;
+    taskEXIT_CRITICAL(&status_lock);
     status_set(OTA_STATUS_OFFERED, "");
-    if (critical) {
+    if (critical || asked) {    // asked for by Check for update: the offer is the answer
         set_ota_prompt_view_visibility(true);
     }
 }
@@ -618,9 +631,9 @@ esp_err_t fetch_manifest_from_source(const ota_source_t * source) {
         }
     }
 
-    // Waits for the lock: a busy screen must not lose the offer
-    status_set(OTA_STATUS_OFFERED, "");
-    if (lvgl_port_lock(OTA_UI_LOCK_WAIT_MS)) {
+    // Waits for the lock however long: a busy screen must not lose the offer. offer_update() sets the state, so it
+    // never says offered before the offer exists
+    if (lvgl_port_lock(0)) {
         offer_update();
         lvgl_port_unlock();
     }
@@ -643,6 +656,8 @@ finally:
     return ret;
 }
 
+// The update's own checks: once when Wi-Fi joins at start, then each time Check for update asks (a notification).
+// It stays for the unit's life, waiting on the notification between checks
 void ota_poller_task(void *p) {
     // Create OTA event group
     ESP_ERROR_CHECK(create_ota_event_group());
@@ -651,36 +666,70 @@ void ota_poller_task(void *p) {
     memset(&ota_manifest, 0x0, sizeof(ota_manifest));
     ota_manifest.initialized = false;
 
-    // Wait for wifi to be connected
     while (true) {
-        esp_err_t ret = wifi_wait_for_sta_connected(1000);
-        if (ret == ESP_OK) {
-            // Manifest download ready
-            xEventGroupSetBits(ota_event_group, OTA_EVENT_MANIFEST_READY);
-            break;
+        // Wait for wifi to be connected
+        while (wifi_wait_for_sta_connected(1000) != ESP_OK) {
         }
-    }
+        xEventGroupSetBits(ota_event_group, OTA_EVENT_MANIFEST_READY);   // the update task may go on
+        ESP_LOGI(TAG, "Network connected, will poll OTA source");
 
-    ESP_LOGI(TAG, "Network connected, will poll OTA source");
-    status_set(OTA_STATUS_CHECKING, "");
-
-    for (size_t idx = 0; idx < sizeof(ota_sources) / sizeof(ota_sources[0]); idx += 1) {
-        esp_err_t ret = fetch_manifest_from_source(&ota_sources[idx]);
-        if (ret == ESP_OK) {
-            break;
+        // Nothing is checked once an update is offered or under way: the offer stands
+        taskENTER_CRITICAL(&status_lock);
+        bool check = status.state < OTA_STATUS_OFFERED;
+        taskEXIT_CRITICAL(&status_lock);
+        if (check) {
+            status_set(OTA_STATUS_CHECKING, "");
+            bool answered = false;      // a source's manifest was read
+            for (size_t idx = 0; idx < sizeof(ota_sources) / sizeof(ota_sources[0]); idx += 1) {
+                if (fetch_manifest_from_source(&ota_sources[idx]) == ESP_OK) {
+                    answered = true;
+                    break;
+                }
+            }
+            taskENTER_CRITICAL(&status_lock);
+            if (status.state == OTA_STATUS_CHECKING) {
+                status.state = answered ? OTA_STATUS_NONE : OTA_STATUS_NO_ANSWER;   // nothing newer was offered
+            }
+            taskEXIT_CRITICAL(&status_lock);
+            ESP_LOGI(TAG, "Check done: %s", answered ? "a source answered" : "no source answered");
         }
+        ESP_LOGI(TAG, "ota_poller stack: %u of %u bytes never used", (unsigned) uxTaskGetStackHighWaterMark(NULL),
+                 (unsigned) OTA_POLLER_TASK_STACK);
+
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);    // the next Check for update
     }
+}
+
+
+ota_check_e ota_mode_check_now(void) {
+    ota_check_e check = OTA_CHECK_ASKED;
+    if (!wifi_user_config.wifi_enable) {
+        check = OTA_CHECK_WIFI_OFF;
+    }
+    else if (!wifi_is_provisioned()) {
+        check = OTA_CHECK_NOT_SET_UP;
+    }
+    if (check == OTA_CHECK_ASKED && wifi_is_expired()) {
+        wifi_request_enable(true);      // the radio stopped when its time ran out: a new window, for the check
+    }
+    bool connected = wifi_is_sta_connected();
+    int64_t now_us = esp_timer_get_time();
+
+    // The row answers at once: Checking (or Waiting for Wi-Fi) from the tap, before the task wakes
     taskENTER_CRITICAL(&status_lock);
-    if (status.state == OTA_STATUS_CHECKING) {
-        status.state = OTA_STATUS_NONE;     // no source offered a newer firmware
+    status.check = check;
+    bool ask = check == OTA_CHECK_ASKED && status.state < OTA_STATUS_OFFERED;
+    if (ask) {
+        status.state = connected ? OTA_STATUS_CHECKING : OTA_STATUS_WAITING;
+        status.since_us = now_us;
     }
     taskEXIT_CRITICAL(&status_lock);
 
-    ESP_LOGI(TAG, "Manifest downloaded, waiting for OTA update");
-    ESP_LOGI(TAG, "ota_poller stack: %u of %u bytes never used", (unsigned) uxTaskGetStackHighWaterMark(NULL),
-             (unsigned) OTA_POLLER_TASK_STACK);
-
-    vTaskDeleteWithCaps(NULL);   // safely remove this task
+    ESP_LOGI(TAG, "Check for update: %s", ota_check_name(check));
+    if (ask && ota_poller_task_handle != NULL) {
+        xTaskNotifyGive(ota_poller_task_handle);
+    }
+    return check;
 }
 
 
@@ -1155,17 +1204,77 @@ static void open_update_prompt(void * ctx) {
 }
 
 
+// Where the check stands, in the row's second line
+static void check_text(char * buf, size_t size, void * ctx) {
+    ota_status_t s;
+    char version[32];
+    ota_mode_get_status(&s, version, sizeof(version));
+    if (s.check == OTA_CHECK_WIFI_OFF && !wifi_user_config.wifi_enable) {
+        snprintf(buf, size, "Wi-Fi is off");
+        return;
+    }
+    if (s.check == OTA_CHECK_NOT_SET_UP && !wifi_is_provisioned()) {
+        snprintf(buf, size, "Wi-Fi not set up");
+        return;
+    }
+    switch (s.state) {
+    case OTA_STATUS_WAITING:
+        snprintf(buf, size, "%s", s.check == OTA_CHECK_ASKED ? "Waiting for Wi-Fi..." : "");
+        break;
+    case OTA_STATUS_CHECKING:
+        snprintf(buf, size, "Checking... %d s", (int) ((esp_timer_get_time() - s.since_us) / 1000000));
+        break;
+    case OTA_STATUS_NONE:
+        snprintf(buf, size, "Up to date");
+        break;
+    case OTA_STATUS_NO_ANSWER:
+        snprintf(buf, size, "No answer: try again");
+        break;
+    case OTA_STATUS_OFFERED:
+        snprintf(buf, size, "%s found", version);
+        break;
+    case OTA_STATUS_INSTALLING:
+        snprintf(buf, size, "Installing");
+        break;
+    case OTA_STATUS_INSTALLED:
+        snprintf(buf, size, "Installed: restart to run it");
+        break;
+    case OTA_STATUS_FAILED:
+        snprintf(buf, size, "Update failed");
+        break;
+    }
+}
+
+
+static void check_tapped(void * ctx) {
+    ota_status_t s;
+    char version[32];
+    ota_mode_get_status(&s, version, sizeof(version));
+    if (s.state == OTA_STATUS_OFFERED) {
+        set_ota_prompt_view_visibility(true);   // the version found: its offer
+        return;
+    }
+    ota_mode_check_now();
+}
+
+
+void ota_mode_add_check_row(settings_page_t * page) {
+    settings_row_action(page, LV_SYMBOL_REFRESH, "Check for update", check_text, NULL, check_tapped, NULL, NULL, false);
+}
+
+
 static bool update_row_shown(void) {
     return update_found;
 }
 
 
-// "Update available" at the top of the settings hub, in orange, shown once a newer firmware is found (ADR-008). No
-// version under it: in portrait the label takes two lines of the row (the offer shows the version)
-lv_obj_t * create_settings_update_row(settings_page_t * hub) {
-    menu_ota_upgrade_button = settings_row_action(hub, LV_SYMBOL_DOWNLOAD, "Update available", NULL, NULL,
-                                                  open_update_prompt, NULL, NULL, false);
-    settings_row_highlight(hub);
-    settings_row_shown_when(hub, update_row_shown);
-    return menu_ota_upgrade_button;
+// "Update available" in orange, shown once a newer firmware is found (ADR-008): the first row of Settings, and of
+// Version and update (ADR-026). No version under it: in portrait the label takes two lines of the row (the offer
+// shows the version)
+lv_obj_t * create_settings_update_row(settings_page_t * page) {
+    lv_obj_t * row = settings_row_action(page, LV_SYMBOL_DOWNLOAD, "Update available", NULL, NULL, open_update_prompt,
+                                         NULL, NULL, false);
+    settings_row_highlight(page);
+    settings_row_shown_when(page, update_row_shown);
+    return row;
 }

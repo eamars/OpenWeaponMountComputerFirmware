@@ -188,6 +188,12 @@ esp_err_t bno085_set_calibration_autosave(bno085_ctx_t *ctx, bool enabled);
 esp_err_t bno085_clear_persisted_tare(bno085_ctx_t *ctx, bool *cleared);
 
 /**
+ * @brief Read the calibration data as the hub's flash holds it (FRS record 0x1F1F, the DCD): its length in words and a
+ * CRC-32 of it, to tell whether it changed (ADR-026)
+ */
+esp_err_t bno085_read_calibration_record(bno085_ctx_t *ctx, uint16_t *words, uint32_t *crc);
+
+/**
  * @brief Which sensors' dynamic calibration runs (SH2_CAL_ACCEL | SH2_CAL_GYRO | SH2_CAL_MAG). Sent now and again
  * after every reset of the hub (ADR-011)
  */

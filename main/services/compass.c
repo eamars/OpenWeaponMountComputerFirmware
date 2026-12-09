@@ -49,7 +49,7 @@ esp_err_t compass_init(bno085_ctx_t * dev) {
              (double) record.field_ut, record.passes);
 
     // What the routine saved is what is used: the sensor's own periodic saving would keep whatever it learns in use
-    // (ADR-025). Its magnetometer calibration is already off: sensor_frame_init sets the gyroscope's alone
+    // (ADR-025). Its magnetometer calibration is already off: sensor_frame_init switches the dynamic calibration off
     esp_err_t save_ret = bno085_set_calibration_autosave(dev, false);
 
     const esp_timer_create_args_t args = {
@@ -123,6 +123,14 @@ void compass_watch(void) {
     }
     esp_timer_stop(watch_timer);
     esp_timer_start_once(watch_timer, COMPASS_WATCH_US);
+}
+
+
+void compass_resume(void) {
+    const bool routine = atomic_load(&routine_running);
+    bno085_set_dynamic_calibration(sensor, routine ? SH2_CAL_GYRO | SH2_CAL_MAG : 0);
+    bno085_enable_magnetic_field_report(sensor, routine ? COMPASS_ROUTINE_REPORT_MS :
+                                        atomic_load(&watching) ? COMPASS_WATCH_REPORT_MS : 0);
 }
 
 

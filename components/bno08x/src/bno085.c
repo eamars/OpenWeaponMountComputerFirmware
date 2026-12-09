@@ -6,6 +6,7 @@
 #include "esp_err.h"
 #include "esp_task.h"
 #include "esp_timer.h"
+#include "esp_rom_crc.h"
 #include "driver/gpio.h"
 
 #include "bno085.h"
@@ -577,6 +578,30 @@ esp_err_t bno085_clear_persisted_tare(bno085_ctx_t *ctx, bool *cleared) {
     if (ret != SH2_OK) {
         ESP_LOGE(TAG, "Failed to read or clear the persisted tare: %d", ret);
         return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+
+esp_err_t bno085_read_calibration_record(bno085_ctx_t *ctx, uint16_t *words, uint32_t *crc) {
+    uint32_t record[128];
+    uint16_t count = sizeof(record) / sizeof(record[0]);
+    sh2_lock(ctx);
+    int ret = sh2_getFrs(DYNAMIC_CALIBRATION, record, &count);
+    sh2_unlock(ctx);
+    if (ret != SH2_OK) {
+        ESP_LOGE(TAG, "Failed to read the calibration data's record: %d", ret);
+        return ESP_FAIL;
+    }
+    *words = count;
+    *crc = esp_rom_crc32_le(0, (const uint8_t *) record, count * sizeof(record[0]));
+    for (uint16_t i = 0; i < count; i += 8) {
+        char line[8 * 9 + 1];
+        size_t used = 0;
+        for (uint16_t j = i; j < count && j < i + 8; j++) {
+            used += snprintf(line + used, sizeof(line) - used, "%08" PRIx32 " ", record[j]);
+        }
+        ESP_LOGI(TAG, "dcd %02u: %s", i, line);
     }
     return ESP_OK;
 }

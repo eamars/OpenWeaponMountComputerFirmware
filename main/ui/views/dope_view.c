@@ -1,4 +1,5 @@
 #include "dope_view.h"
+#include "sensor_config.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,7 +26,8 @@
 // The tile (ADR-007): an 8 px margin, 20 px between targets, cells at least 122 px (9.5 mm) on the short side
 #define DOPE_TILE_GAP_PX UI_GAP_PX
 #define DOPE_CELL_PX UI_ACTION_PX
-#define DOPE_HEADER_LANDSCAPE_PX 64     // landscape: the column with the letter and the range
+#define DOPE_HEADER_LANDSCAPE_PX 84     // landscape: the column with the letter and the range
+#define DOPE_LANDSCAPE_GAP_PX 12        // landscape: between the letter's column and the cells, as board 00 draws it
 #define DOPE_HEADER_INSET_PX 12         // portrait: the letter clears the panel's top corner
 #define DOPE_HEADER_PORTRAIT_PX 40      // portrait: the letter and range line over the cells
 #define DOPE_ROW_INNER_GAP_PX 8         // between a row's header (or status) and its cells
@@ -75,7 +77,7 @@ static lv_obj_t * target_list = NULL;
 static lv_obj_t * clear_all_slot = NULL;     // a whole row, so the list still stops on row edges
 static lv_obj_t * clear_all_button = NULL;   // at the slot's top: a row's height, as every reset
 static value_editor_t * editor = NULL;
-static char editor_title[24];
+static char editor_title[32];
 
 // The confirmation for clearing a target (index) or the card (-1)
 static lv_obj_t * confirm_screen = NULL;
@@ -389,7 +391,8 @@ static void open_editor(int index, dope_field_t field) {
     dope_target_name(name, sizeof(name), index);
 
     if (field == DOPE_FIELD_ELEVATION) {
-        snprintf(editor_title, sizeof(editor_title), "%s  Elevation", name);
+        // The target's name in the accent colour, as on its card
+        snprintf(editor_title, sizeof(editor_title), "#%06lx %s#  Elevation", (unsigned long) ui_palette->accent, name);
         params.value = dope_target_is_set(target) ? target->elevation_x10
                      : previous != NULL ? previous->elevation_x10 : 0;
         params.min = DOPE_ELEVATION_MIN_X10;
@@ -399,7 +402,7 @@ static void open_editor(int index, dope_field_t field) {
         params.closed = elevation_editor_closed;
     }
     else {
-        snprintf(editor_title, sizeof(editor_title), "%s  Wind", name);
+        snprintf(editor_title, sizeof(editor_title), "#%06lx %s#  Wind", (unsigned long) ui_palette->accent, name);
         params.value = target->wind_x10;
         params.min = -DOPE_WIND_MAX_X10;
         params.max = DOPE_WIND_MAX_X10;
@@ -745,7 +748,7 @@ static lv_obj_t * create_cell(lv_obj_t * parent, int index, dope_field_t field, 
     lv_obj_add_event_cb(cell, cell_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) field);
     lv_obj_add_event_cb(cell, target_long_pressed_cb, LV_EVENT_LONG_PRESSED, NULL);
 
-    *caption_label = ui_label_create(cell, &lv_font_montserrat_20);
+    *caption_label = ui_label_create(cell, &lv_font_montserrat_18);   // the boards' 18 px caption
     lv_obj_set_style_text_color(*caption_label, UI_COLOUR_CAPTION, LV_PART_MAIN);
     lv_label_set_text(*caption_label, caption);
 
@@ -776,8 +779,7 @@ static void create_target_row(lv_obj_t * parent, int index) {
     w->letter_label = ui_label_create(w->header, &lv_font_montserrat_32);
     lv_obj_set_style_text_color(w->letter_label, UI_COLOUR_ACCENT, LV_PART_MAIN);
 
-    w->range_label = ui_label_create(w->header, &lv_font_montserrat_20);
-    lv_obj_set_style_text_color(w->range_label, UI_COLOUR_CAPTION, LV_PART_MAIN);
+    w->range_label = ui_label_create(w->header, &lv_font_montserrat_20);  // in the text colour, as the boards draw it
 
     w->cell[DOPE_FIELD_ELEVATION] = create_cell(w->row, index, DOPE_FIELD_ELEVATION, "Elevation",
                                                 &w->cell_caption[DOPE_FIELD_ELEVATION],
@@ -807,6 +809,7 @@ void set_rotation_dope_card_config_view(lv_display_rotation_t rotation) {
             lv_obj_set_flex_align(w->header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
             lv_obj_set_height(w->header, LV_SIZE_CONTENT);
             lv_obj_set_style_pad_left(w->header, DOPE_HEADER_INSET_PX, LV_PART_MAIN);
+            lv_obj_set_style_pad_column(w->row, DOPE_TILE_GAP_PX, LV_PART_MAIN);
         }
         else {
             lv_obj_set_grid_dsc_array(w->row, landscape_cols, landscape_rows);
@@ -816,6 +819,7 @@ void set_rotation_dope_card_config_view(lv_display_rotation_t rotation) {
             lv_obj_set_flex_flow(w->header, LV_FLEX_FLOW_COLUMN);
             lv_obj_set_flex_align(w->header, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
             lv_obj_set_style_pad_left(w->header, 0, LV_PART_MAIN);
+            lv_obj_set_style_pad_column(w->row, DOPE_LANDSCAPE_GAP_PX, LV_PART_MAIN);
         }
     }
 
@@ -983,29 +987,22 @@ static bool get_next_on_recoil(void * ctx) {
 static void set_next_on_recoil(bool on, void * ctx) {
     dope_settings.next_target_on_recoil = on;
     ESP_ERROR_CHECK_WITHOUT_ABORT(save_dope_settings());
+    if (on) {
+        sensor_settings_need_shots();
+    }
 }
 
 
 // The settings, not the card: Clear all on the tile clears the targets
-static void reset_dope_settings(void * ctx) {
+void dope_settings_reset(void) {
     memcpy(&dope_settings, &dope_settings_default, sizeof(dope_settings));
     ESP_ERROR_CHECK_WITHOUT_ABORT(save_dope_settings());
     refresh_card();
 }
 
 
-void dope_settings_summary(char * buf, size_t size, void * ctx) {
-    snprintf(buf, size, "%d targets, %s", dope_target_count(),
-             dope_settings.target_names == DOPE_TARGET_NAMES_NUMBERS ? "1, 2, 3" : "A, B, C");
-}
-
-
-settings_page_t * create_dope_settings_page(void) {
-    settings_page_t * page = settings_page_create("Dope");
+void dope_settings_add_rows(settings_page_t * page) {
     settings_row_choice(page, "Target names", target_names_option_names, 2, get_target_names, set_target_names, NULL);
     settings_row_choice(page, "Card size", target_count_option_names, 3, get_target_count, set_target_count, NULL);
-    settings_row_toggle(page, "Next target on recoil", get_next_on_recoil, set_next_on_recoil, NULL);
-    settings_row_reset(page, "Reset Dope settings", "Reset the Dope settings? The targets stay.", reset_dope_settings,
-                       NULL);
-    return page;
+    settings_row_toggle(page, "Next target on a shot", get_next_on_recoil, set_next_on_recoil, NULL);
 }

@@ -5,6 +5,8 @@
 #include "digital_level_view.h"
 #include "app_cfg.h"
 #include "bno085.h"  // RAD_TO_DEG
+#include "skin_pictures.h"
+#include "ui_theme.h"
 
 #include "misc/cache/instance/lv_image_cache.h"  // lv_image_cache_drop (not in lvgl.h)
 
@@ -167,8 +169,8 @@ static bool chevron_build_tiles(int32_t view_h) {
         return false;
     }
     const int32_t period = (int32_t) (view_h * CHEVRON_PERIOD_PER_HEIGHT);
-    const lv_color_t right_tilt = lv_palette_main(digital_level_view_config.colour_right_tilt_indicator);
-    const lv_color_t left_tilt = lv_palette_main(digital_level_view_config.colour_left_tilt_indicator);
+    const lv_color_t right_tilt = digital_level_colour(digital_level_view_config.colour_right_tilt_indicator);
+    const lv_color_t left_tilt = digital_level_colour(digital_level_view_config.colour_left_tilt_indicator);
     const int64_t start_us = esp_timer_get_time();
     if (!chevron_render_tile(&chevron_tiles[TILE_POINTS_LEFT], period, view_h, false, right_tilt) ||
         !chevron_render_tile(&chevron_tiles[TILE_POINTS_RIGHT], period, view_h, true, left_tilt)) {
@@ -183,14 +185,27 @@ static bool chevron_build_tiles(int32_t view_h) {
 }
 
 
-// Show a state: the levelled colour over the whole view, or black with the strip pointing the way to turn
+// Show a state: the levelled colour over the whole view, or black with the strip pointing the way to turn. Level, a
+// skin's levelled screen (her picture on the levelled colour, the foreground below her; ADR-026) is the strip's image
+// instead: an opaque image over the whole view, so the view's own colour is not drawn under her
 static void chevron_show_state(chevron_state_t state) {
     chevron_state = state;
     if (state == CHEVRON_STATE_LEVEL) {
-        lv_obj_set_style_bg_color(chevron_view,
-                                  lv_palette_main(digital_level_view_config.colour_horizontal_level_indicator),
-                                  LV_PART_MAIN);
-        lv_obj_set_hidden(chevron_strip, true);
+        const lv_color_t field = digital_level_colour(digital_level_view_config.colour_horizontal_level_indicator);
+        lv_obj_set_style_bg_color(chevron_view, field, LV_PART_MAIN);
+        const int32_t w = lv_obj_get_width(chevron_view);
+        const int32_t h = lv_obj_get_height(chevron_view);
+        const lv_image_dsc_t * screen = skin_levelled_screen(
+            ui_theme_skin(), h > w, field, digital_level_colour(digital_level_view_config.colour_foreground));
+        if (screen != NULL && screen->header.w == w && screen->header.h == h) {
+            lv_image_set_src(chevron_strip, screen);
+            lv_image_set_offset_x(chevron_strip, 0);
+            lv_obj_invalidate(chevron_strip);   // the same image may have been laid on another colour
+            lv_obj_set_hidden(chevron_strip, false);
+        }
+        else {
+            lv_obj_set_hidden(chevron_strip, true);
+        }
         return;
     }
     lv_obj_set_style_bg_color(chevron_view, lv_color_black(), LV_PART_MAIN);
