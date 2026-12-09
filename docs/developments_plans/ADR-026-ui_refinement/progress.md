@@ -139,3 +139,13 @@ The owner asked for every screen to be checked against its board, in layout and 
   - "…": Montserrat has no such glyph, so the unit writes "...".
   - The value editor is drawn twice on the boards: board 3.4's (a white 18 px title, the value 40 px) and the timer's and the pull's (a grey 20 px title, 46 px). The unit has one editor: grey 20 px and 48 px.
   - Not yet snapped against their boards: the landscape power menu, Wi-Fi before set-up and its QR page, the Kestrel pairing pages, the compass routine past its start, Rotation, Hold to set zero, the tilted level screens, the Dope, Stream and Off foregrounds, the timer running and ending, the charge rows, the failures of board 4.1, an update offered and installing.
+
+## Step 9: the compass routine's full turns, one try, the field gauge (2026-12-09)
+
+- **Built:** each move a full turn, its twist about the move's axis added up report by report, done at 330°; one round, ending in Pass, Strong field (Try again, Cancel, Save), Did not settle or Not steady, steadiness by the strength's standard deviation (under 5 µT); the field gauge on the first screen of a unit calibrated before, and on Pass and Strong field. The moves' arrows are two arrows chasing each other on the move's axis, off the unit (owner), the unit off the centre so the two sit together. Boards 2.2 to 2.4 and 4.1 were redrawn and approved first.
+- **The high field was the charger** (owner, by trying it): the second unit's 130 to 176 µT came from charging over USB. On USB power the first screen now asks to unplug it ("On the charger").
+- **On the unit** (the second unit, by USB):
+  - `v1.4.1-167+resolver`: the first screen and the still step snapped as board 2.2 draws them. The owner's hand run passed: record 55.8 µT, pass 1.
+  - `v1.4.1-169+resolver`: the charger screen and move 1's arrows snapped as boards 2.2 and 2.3 draw them. The owner's hand run passed: record 53.8 µT, pass 2.
+  - Neither run's log was kept: the replug restarts the unit, and the kept log records only while Wi-Fi remote control is on.
+- **Not yet seen on the unit:** the field gauge unplugged, Strong field and its Save, Did not settle, Not steady.
