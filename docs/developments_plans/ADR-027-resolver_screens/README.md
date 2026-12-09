@@ -19,6 +19,11 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
 - Words on screen carry no internals (2026-12-10): no "ref."; the aim screen says "Direction", not "Direction from A". A's direction reads 0°.
 - On the Rifles tile, one colour per kind of thing (2026-12-10): a rifle is a grey row; the rifle in use is outlined in white with a tick, as the target card's current target; the ways to add one are orange actions, as Pull on the dope tile, each saying on itself where it reads from ("Read from Kestrel 5700", "Receive from Kestrel app"). The rifle in use thereby differs from a picked option in Settings lists (orange with a tick).
 - Range (2026-12-10): 1 m a press, 10 m a step while held, as a Kestrel's keys do (feet once imperial units exist).
+- After using the build (2026-12-10):
+  - **Directions from north:** "despite the coordinate is relative to target A, the target A itself should be shown as the absolute coordinate, so does the rest of the target. Internally you can use gyro or whatever the mechanism, but to the user, it should show as the absolute angle." Every target, A included, shows its compass bearing, live on the aim screen; this replaces "A's direction reads 0°" above.
+  - The aim screen's dial must not move with the length of the words beside it.
+  - Range: "when the step becomes 10 m a step I want you to update UI too", so the button says the step it takes.
+  - **Fetch gun data:** the two ways to add a rifle side by side in the list is not good; the list ends in one action, "Fetch gun data", which opens a page of the ways, redesigned to be easier to use. Mockup first. Board 27.4 redrawn so, approved by the owner on 2026-12-10 ("Yes, build it").
 - First finding from using it without the manual (2026-12-09): "where do I get, and inspect my gun data". The owner's idea: rifles, the stage's targets and the weather each get their own tile, the rifles kept as a list in the way the dope card keeps targets, with importing at one end of the list.
 
 ## What we know (checked in the code, 2026-12-09)
@@ -43,10 +48,11 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
 3. **The firmware brought to the approved boards:** each screen built as drawn, measured against its board in both rotations; anything the boards cannot do on the unit is raised, not substituted. What changes:
    - **The tiles:** the level's column moves two to the right (timer, level and dope card in column 4, Settings in 5), so Weather, Rifles and the target card take columns 1 to 3 of the level's row, moved between by sideways swipes only. Column 0 keeps the unit's own screens (the update, the factory's and the compass's calibration). The set-up tile below the resolver goes. One layout for every build: a build without the resolver has the same columns, empty left of the level. The test tools (`rc_run.py`, `ui_snaps.py`) follow the new columns.
    - **Weather:** the Weather page becomes the tile, its title on top and no Back; its rows as they are.
-   - **Rifles:** the rifles kept, the one in use outlined in white with a tick, each with its velocity and zero; then **Read from Kestrel 5700**, an orange action as the dope tile's Pull. A rifle's page: In use, or Use this rifle; its velocity, zero, sight height, twist and drag; its bullet's weight and diameter; where it came from; Delete this rifle. Each kept rifle's numbers are worked out once at start and on each read, kept in RAM; nothing stored changes. **Receive from Kestrel app** is drawn but not shown until 6b builds it (a button that cannot act is not shown).
+   - **Rifles:** the rifles kept, the one in use outlined in white with a tick, each with its velocity and zero; then **Fetch gun data**, an orange action as the dope tile's Pull, which opens its page (board 27.4, redrawn after the owner's first use): each way to add a rifle an orange action, its name over what it needs as the unit is set up (the Kestrel 5700 "In HUD Connect", "With the phone app closed" in Phone mode, "Off in Settings, Kestrel"); while it reads, grey, "Reading..." over the step under way in orange; a read that ended well shows "Read and in use", the rifle's name, speed and zero, and Done, back to the list with the rifle outlined. A rifle's page: In use, or Use this rifle; its velocity, zero, sight height, twist and drag; its bullet's weight and diameter; where it came from; Delete this rifle. Each kept rifle's numbers are worked out once at start and on each read, kept in RAM; nothing stored changes. **Receive from Kestrel app** is drawn but not shown until 6b builds it (a button that cannot act is not shown).
    - **The target card:** what the holds are worked out with (the rifle in use, the weather and its source), the Wind, a row per target, Add target, where the dope card stands, Send, then Clear all (which asks first). Every holds block, on a row or a target's page, in two columns, each its caption over its value. Target A's direction reads 0°.
    - **The aim screen:** the dial of the direction, Direction and Inclination, live.
-   - **Range:** 1 m a press, 10 m a step while held.
+   - **Range:** 1 m a press, 10 m a step while held; while it steps 10 m the held button reads "+10 m" or "-10 m" (every value editor's held button says the step it takes).
+   - **Directions from north** (the owner, after using the build): the stage keeps one more number, the frame's 0 as a magnetic bearing (`north_x10`), taken from the compass (the sensor's rotation vector, with the magnetometer) when the first target is set on a stage with none aimed; that Set starts the frame at 0, as before. The turns between targets still come from the gyroscope (ADR-025). Every direction shown is the frame turned by that north: a target's row, its page and the aim screen, where it is live (from the compass's own bearing before the heading is lined up). The dial has north at its top. A wind given before any target is aimed stays on the first target's line, as before. **Stored:** the stage struct grows by `north_x10`, in a new NVS namespace `STAGE3`; `STAGE2` is erased at the first start, as its frame had no north and its directions would read as if its 0 were north, so units start with an empty stage (only builds with the resolver have one). The bearing is magnetic: no declination, and the holds do not use it (the resolver's direction of fire, for Coriolis, is left as it was).
    - **Card size 1** in Settings › Stage, shared with the dope card. Card size is stored as the count, so nothing stored changes. It reaches every build, not only the resolver's: the hub says "1 target"; Pull reads the one target without asking how many; "Next target on a shot" is hidden and no longer keeps the shot detection running; a pull replaces only the card's shown targets, so targets kept hidden past a smaller size stay.
    - **Swipes:** while a page, the aim screen, an editor or a question is open on a resolver tile, the tile takes no sideways swipe, so an aim or an edit is not left by a slip of the finger.
    - **The test tools** read where the level is from the unit (`state` says `home=`), and fall back to the old columns for a unit on older firmware.
@@ -57,15 +63,18 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
 
    | Where | When | What shows |
    |---|---|---|
-   | Aim screen, a target | the sensor restarted since the stage's directions were set | Direction reads "Aim A first" (A: the reference's name); Set reads "Aim A" and opens A's aim, then comes back |
+   | Aim screen, a target | the sensor restarted since the stage's directions were set | Direction reads "Aim A first" (A: the reference's name, at 24 px to fit beside the dial), a line under it: "Directions count from A"; Set reads "Aim A" and opens A's aim, then comes back |
    | Aim screen, a target | no heading (the unit held too steep) | Direction "--", a line under it: "Hold the rifle level" |
+   | Aim screen, a target | the compass has no recorded pass (Settings, Compass) | the bearing as the sensor gives it, a line under it: "Compass not calibrated" |
+   | Aim screen, a target | the heading started afresh and this target was aimed before | Direction the compass's bearing, live; "Aim B as before, tap Set" |
    | Aim screen, a target | the target not yet aimed | no Clear |
    | Aim screen, the wind | set with -0:30 or +0:30 | a line: "at A, set by hand" |
    | Aim screen, the wind | no target aimed yet | a line: "Aim a target first, or -0:30 / +0:30" |
    | Target card, a target | out of the resolver's reach | its wind caption reads "Out of reach", its holds "-" |
    | Target card, first row | no rifle in use | "No rifle yet", "Swipe right for Rifles" (board 27.1) |
-   | Rifles, the read | the Kestrel busy with another read | the button grey, "The Kestrel is busy" |
-   | Rifles, the read | the read failed | the button as before, with why under its words until the next tap |
+   | Fetch gun data, the Kestrel 5700 | the Kestrel busy with another job | the button grey, "The Kestrel is busy" under its name |
+   | Fetch gun data, the Kestrel 5700 | the read failed | the button as before, why in place of what it needs (up to three lines) until the next tap |
+   | Fetch gun data | Back during a read | the list; the read goes on, and "Read and in use" shows when it ends, also after leaving the tile and coming back |
 
    **The reference:** directions are kept from the first target aimed on the card, normally A. Every screen names that target ("from 3:00 at A", "Aim A first"), and it reads 0°; the boards show A, as a stage is entered from A.
 4. **One test session on a unit with the resolver:** a stage walked from an empty unit to Send by the owner, the holds still agreeing with the Kestrel's (ADR-023's check), `ui_snaps.py` across every resolver screen in both rotations, `scenario state_change`.
@@ -82,7 +91,6 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
 - The screens 7b will need (the direction of fire, the declination), which step 2 meant to draw: the approved boards do not draw them. They are drawn with 7b.
 - The bullet's maker and model on a rifle's page: the resolver's interface does not give them; the page shows the bullet's weight and diameter (the boards draw it so).
 - Where a rifle came from: every kept rifle comes from a Kestrel 5700 today, so the page says so; 6b, which adds the app, keeps the source with the rifle.
-- On A's aim screen the dial and Direction stay at 0° while the rifle swings, as A is the 0; the review suggested a dial without the bore for it, a special case the owner ruled out, so it is not built.
 - Range at 1 m a press: Off is one press below 25 m; holding steps 1 m for a second, then 10 m a step from wherever the value stands (not rounded to tens).
 
 ## Not in this ADR

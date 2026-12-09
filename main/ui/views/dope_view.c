@@ -317,12 +317,12 @@ static void format_editor_elevation(char * buf, size_t size, int32_t value) {
 
 
 static void format_editor_elevation_step(char * buf, size_t size, int direction, int32_t step) {
-    snprintf(buf, size, "%c0.%ld", direction < 0 ? '-' : '+', step);
+    snprintf(buf, size, "%c%ld.%ld", direction < 0 ? '-' : '+', (long) (step / 10), (long) (step % 10));
 }
 
 
 static void format_editor_wind_step(char * buf, size_t size, int direction, int32_t step) {
-    snprintf(buf, size, "%c 0.%ld", direction < 0 ? 'L' : 'R', step);
+    snprintf(buf, size, "%c %ld.%ld", direction < 0 ? 'L' : 'R', (long) (step / 10), (long) (step % 10));
 }
 
 

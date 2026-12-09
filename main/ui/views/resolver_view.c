@@ -26,7 +26,8 @@
 // rifle in use and the weather), the one wind, then one row per target with its holds, then Add target, Send to the
 // dope card (where the dope card stands inside it) and Clear all. A row opens the target's page (Back, the holds,
 // Range, Aimed, Next); the wind row opens the wind's page (Wind, Gust, From at the reference, Read from Kestrel, Done).
-// Angles and the wind are shown from the reference, the first target aimed on the card (ADR-025), which reads 0°.
+// Each target's direction is shown as its magnetic bearing (ADR-027); the wind as a clock on the reference's line, the
+// first target aimed on the card (ADR-025).
 // Every holds block is two columns, each its caption over its value. Rows are locked to the grid: two to a screen in
 // landscape, three in portrait. The holds are worked out again whenever the stage, the weather or the rifle changed
 // (ballistics_change_count), or the dope card's size or names did.
@@ -109,7 +110,7 @@ static lv_obj_t * page_wind_group = NULL;
 static lv_obj_t * page_wind_caption = NULL;
 static lv_obj_t * page_wind = NULL;
 static lv_obj_t * page_gust = NULL;
-static lv_obj_t * page_where = NULL;    // portrait: "410 m • 15° R • 3° up" over the holds
+static lv_obj_t * page_where = NULL;    // portrait: "410 m • 247° • 3° up" over the holds
 HEAPS_CAPS_ATTR static cell_t page_range;
 HEAPS_CAPS_ATTR static cell_t page_aimed;
 HEAPS_CAPS_ATTR static cell_t page_next;
@@ -175,19 +176,14 @@ static void format_speed(char * buf, size_t size, int32_t x10) {
 }
 
 
-// How far a target lies from the reference: 0° for the reference itself, "not aimed" before it is aimed (on the
-// reference's line), "15° R"
-static void format_angle(char * buf, size_t size, int index, const ballistics_target_t * t) {
+// A target's direction: its magnetic bearing in whole degrees, "247°"; "not aimed" before it is aimed (on the
+// reference's line)
+static void format_angle(char * buf, size_t size, const ballistics_target_t * t) {
     if (t->angle_x10 == BALLISTICS_NOT_AIMED) {
         snprintf(buf, size, "not aimed");
     }
-    else if (index == ballistics_reference(&stage)) {
-        snprintf(buf, size, "0°");
-    }
     else {
-        const float from = t->angle_x10 / 10.0f - ballistics_reference_deg(&stage);
-        const long turn = lroundf(fmodf(fmodf(from + 180.0f, 360.0f) + 360.0f, 360.0f) - 180.0f);
-        snprintf(buf, size, "%ld°%s", labs(turn), turn == 0 ? "" : turn > 0 ? " R" : " L");
+        snprintf(buf, size, "%ld°", (long) ((ballistics_magnetic_x10(&stage, t->angle_x10) + 5) / 10 % 360));
     }
 }
 
@@ -328,7 +324,7 @@ static void show_target_row(int i) {
 
     dope_target_name(text, sizeof(text), i);
     lv_label_set_text(r->letter, text);
-    format_angle(angle, sizeof(angle), i, t);
+    format_angle(angle, sizeof(angle), t);
     lv_label_set_text_fmt(r->where, portrait ? "%u m • %s" : "%u m\n%s", t->range_m, angle);
 
     char elevation[24];
@@ -484,10 +480,10 @@ static void show_target_page(void) {
         lv_label_set_text_fmt(page_wind_caption, "Wind • %s", text);
     }
 
-    // Portrait: where the target lies over its holds, "410 m • 15° R • 3° up"
+    // Portrait: where the target lies over its holds, "410 m • 247° • 3° up"
     char angle[16];
     char up[24];
-    format_angle(angle, sizeof(angle), page_index, t);
+    format_angle(angle, sizeof(angle), t);
     format_up(up, sizeof(up), t->inclination_x10);
     if (t->range_m == 0) {
         lv_label_set_text(page_where, "");

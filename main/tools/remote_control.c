@@ -62,7 +62,9 @@
 #define RC_GESTURE_MARGIN_MS 1000
 #define RC_GESTURE_POLL_MS 10
 #define RC_TAP_PRESS_MS 100
-#define RC_TAP_HOLD_MAX_MS 1500     // `tap x y hold_ms`: a long press, within the serial stop timeout
+#define RC_TAP_HOLD_MAX_MS 3000     // `tap x y hold_ms`: a long press
+#define RC_TAP_WAIT_MAX_MS 1500     // held longer, it answers at once (the serial stop timeout), so a snap can be taken
+                                    // while it is held
 #define RC_SWIPE_STEPS 6
 #define RC_SWIPE_STEP_MS 25         // 6 steps over 150 ms
 #define RC_SWIPE_DISTANCE_PCT 60
@@ -488,6 +490,10 @@ static bool rc_cmd_tap(int argc, char **argv, char *reply, size_t reply_size) {
     rc_pointer_start(points, sizeof(points) / sizeof(points[0]));
     lvgl_port_unlock();
 
+    if (hold_ms > RC_TAP_WAIT_MAX_MS) {
+        lvgl_port_task_wake(LVGL_PORT_EVENT_USER, NULL);    // the gesture plays out without us
+        return rc_reply(reply, reply_size, true, "@ok tap held");
+    }
     if (!rc_pointer_wait((uint32_t) hold_ms)) {
         return rc_reply(reply, reply_size, false, "@err busy");
     }
@@ -824,8 +830,9 @@ static bool rc_cmd_stage(int argc, char **argv, char *reply, size_t reply_size) 
     const long took_ms = (long) ((esp_timer_get_time() - start) / 1000);
 
     static const char * const sent_names[] = {"no", "yes", "changed"};
-    int used = snprintf(reply, reply_size, "@ok stage wind=%u.%u/%u.%u from=%u sent=%s ms=%ld", stage.wind_x10 / 10,
-                        stage.wind_x10 % 10, stage.gust_x10 / 10, stage.gust_x10 % 10, stage.wind_from_x10 / 10U,
+    int used = snprintf(reply, reply_size, "@ok stage wind=%u.%u/%u.%u from=%u north=%u.%u sent=%s ms=%ld",
+                        stage.wind_x10 / 10, stage.wind_x10 % 10, stage.gust_x10 / 10, stage.gust_x10 % 10,
+                        stage.wind_from_x10 / 10U, stage.north_x10 / 10U, stage.north_x10 % 10U,
                         stage.sent < 3 ? sent_names[stage.sent] : "?", took_ms);
     for (int i = 0; i < BALLISTICS_STAGE_MAX && used > 0 && (size_t) used < reply_size; i++) {
         const ballistics_target_t * t = &stage.target[i];

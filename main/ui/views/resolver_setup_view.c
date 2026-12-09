@@ -23,8 +23,9 @@
 // The resolver's set-up, two tiles in the row left of the level (ADR-027 boards 27.1, 27.4, 27.5). Each is a page as
 // Settings' are, its title in the header with the Wi-Fi and battery status, and no Back: a sideways swipe leaves it.
 // - Rifles: the rifles kept on the unit, the one in use outlined in white with a tick, each with its velocity and
-//   zero; then Read from Kestrel 5700, the action that adds one. A rifle opens its page: In use or Use this rifle, its
-//   numbers as received, Delete this rifle.
+//   zero; then Fetch gun data, the action that opens the ways to add one (board 27.4): the Kestrel 5700, saying what it
+//   needs as the unit is set up, and how the read goes; a rifle read ends on "Read and in use". A rifle opens its
+//   page: In use or Use this rifle, its numbers as received, Delete this rifle.
 // - Weather: Update (Kestrel or Hand), Read now, the values, Pressure given as, and the density altitude worked out.
 // Rows are locked to the grid (96 px in portrait, 122 px in landscape); a row is shown only while it does something.
 
@@ -38,6 +39,7 @@
 #define SETUP_OUTLINE_PX 3              // the rifle in use's white outline, as the target card's current target
 #define SETUP_INFO_LINE_PX 40           // a line of a rifle's numbers
 #define SETUP_REFRESH_MS 300
+#define SOURCE_INSET_PX (SETUP_ROW_INSET_PX + 4)    // a source's words from its button's edges (board 27.4)
 
 #define TAG "ResolverSetup"
 
@@ -55,10 +57,16 @@ typedef enum {
     W_COUNT,
 } weather_row_t;
 
-// The rifles list: the kept rifles, "No rifles yet" when there are none, and the read
+// The rifles list: the kept rifles, "No rifles yet" when there are none, and Fetch gun data
 #define RIFLE_ROW_NONE BALLISTICS_RIFLE_MAX
-#define RIFLE_ROW_READ (BALLISTICS_RIFLE_MAX + 1)
+#define RIFLE_ROW_FETCH (BALLISTICS_RIFLE_MAX + 1)
 #define RIFLE_ROW_COUNT (BALLISTICS_RIFLE_MAX + 2)
+
+// The ways to fetch gun data, on the Fetch page (the Kestrel app's comes with ADR-023 step 6b)
+typedef enum {
+    SOURCE_KESTREL_5700,
+    SOURCE_COUNT,
+} source_t;
 
 // A rifle's numbers on its page
 typedef enum {
@@ -117,10 +125,8 @@ HEAPS_CAPS_ATTR static lv_obj_t * rifle_rows[RIFLE_ROW_COUNT];
 HEAPS_CAPS_ATTR static lv_obj_t * rifle_marks[BALLISTICS_RIFLE_MAX];
 HEAPS_CAPS_ATTR static lv_obj_t * rifle_names[BALLISTICS_RIFLE_MAX];
 HEAPS_CAPS_ATTR static lv_obj_t * rifle_values[BALLISTICS_RIFLE_MAX];
-static lv_obj_t * read_label = NULL;
-static lv_obj_t * read_note = NULL;             // under the read's words: why the last read failed
-static bool read_started = false;               // the read was started here, so the button follows it
-static uint32_t read_sequence = 0;              // the Kestrel's status when Read was tapped
+static bool read_started = false;               // the read was started here, so its button follows it
+static uint32_t read_sequence = 0;              // the Kestrel's status when the read was tapped
 static uint32_t rifles_shown_visible = UINT32_MAX;
 static uint32_t rifles_shown_id = UINT32_MAX;
 static uint32_t rifles_shown_kestrel = UINT32_MAX;
@@ -134,6 +140,18 @@ static lv_obj_t * rifle_use = NULL;             // Use this rifle, the action, f
 HEAPS_CAPS_ATTR static lv_obj_t * info_values[INFO_COUNT];
 static lv_obj_t * rifle_delete = NULL;
 static ui_confirm_t * confirm = NULL;           // Delete this rifle asks first
+
+// The Fetch page, and the screen a read ends on
+HEAPS_CAPS_ATTR static page_t fetch_page;
+HEAPS_CAPS_ATTR static lv_obj_t * source_rows[SOURCE_COUNT];
+HEAPS_CAPS_ATTR static lv_obj_t * source_names[SOURCE_COUNT];
+HEAPS_CAPS_ATTR static lv_obj_t * source_needs[SOURCE_COUNT];   // what it needs; while it reads, the step; why it failed
+static lv_obj_t * done_screen = NULL;
+static lv_obj_t * done_text = NULL;             // "Read and in use", the rifle's name, its speed and zero
+static lv_obj_t * done_caption = NULL;
+static lv_obj_t * done_name = NULL;
+static lv_obj_t * done_line = NULL;
+static lv_obj_t * done_button = NULL;
 
 
 /*
@@ -250,23 +268,30 @@ static void layout_page(page_t * page) {
         const int32_t text_w = w - 2 * m - (has_back ? SETUP_HEADER_PORTRAIT_PX : 0) - 12;
         lv_obj_set_width(page->status, text_w);
         lv_obj_set_width(page->title, text_w);
-        // The largest size at which it fits on one line: 28, 24 or 20 px (a rifle's name has no spaces to break at)
+        // The largest size at which it fits on one line: 28, 24 or 20 px (a rifle's name has no spaces to break at).
+        // Words that do not fit on one line of 28 take two lines of 24, as Settings' pages
         static const lv_font_t * const sizes[] = {&lv_font_montserrat_28, &lv_font_montserrat_24,
                                                   &lv_font_montserrat_20};
+        const char * text = lv_label_get_text(page->title);
         const lv_font_t * font = sizes[2];
         for (int i = 0; i < 2; i++) {
             lv_point_t size;
-            lv_text_get_size(&size, lv_label_get_text(page->title), sizes[i], 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            lv_text_get_size(&size, text, sizes[i], 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             if (size.x <= text_w) {
                 font = sizes[i];
                 break;
             }
         }
+        const bool two_lines = font != sizes[0] && strchr(text, ' ') != NULL;
+        if (two_lines) {
+            font = sizes[1];
+        }
+        lv_label_set_long_mode(page->title, two_lines ? LV_LABEL_LONG_MODE_WRAP : LV_LABEL_LONG_MODE_DOTS);
         lv_obj_set_style_text_font(page->title, font, LV_PART_MAIN);
         lv_obj_set_style_text_align(page->status, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
         lv_obj_set_style_text_align(page->title, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
         lv_obj_align(page->status, LV_ALIGN_TOP_RIGHT, -(m + 2), m + 6);
-        lv_obj_align(page->title, LV_ALIGN_TOP_RIGHT, -(m + 12), 52);
+        lv_obj_align(page->title, LV_ALIGN_TOP_RIGHT, -(m + 12), two_lines ? 44 : 52);
 
         const int32_t top = m + SETUP_HEADER_PORTRAIT_PX + SETUP_GAP_PX;
         list_height = h - top - m;
@@ -283,6 +308,7 @@ static void layout_page(page_t * page) {
         lv_obj_set_width(page->status, SETUP_SIDE_LANDSCAPE_PX);
         lv_obj_set_width(page->title, SETUP_SIDE_LANDSCAPE_PX);
         lv_obj_set_style_text_font(page->title, &lv_font_montserrat_24, LV_PART_MAIN);  // as Settings' column
+        lv_label_set_long_mode(page->title, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_style_text_align(page->status, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
         lv_obj_set_style_text_align(page->title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
         lv_obj_align(page->status, LV_ALIGN_TOP_LEFT, m, has_back ? m + UI_ROW_PX + 8 : m + 6);
@@ -546,7 +572,7 @@ static void format_humidity_step(char * buf, size_t size, int direction, int32_t
 
 
 static void format_latitude_step(char * buf, size_t size, int direction, int32_t step) {
-    snprintf(buf, size, "%c0.%ld°", direction < 0 ? '-' : '+', (long) step);
+    snprintf(buf, size, "%c%ld.%ld°", direction < 0 ? '-' : '+', (long) (step / 10), (long) (step % 10));
 }
 
 
@@ -832,34 +858,68 @@ The Rifles tile
 ----------------------------------------------------
 */
 
-// The read's button: orange with its words; while the read runs, grey with orange words, as Pull on the dope tile;
-// while another of the Kestrel's jobs runs, grey, "The Kestrel is busy". A read that failed says why under the words
-// until the next tap; one that ended well lets the button go
-static void show_read(void) {
+// What the Kestrel 5700 needs, as the unit is set up (Settings, Kestrel)
+static const char * kestrel_needs(void) {
+    switch (kestrel_settings.mode) {
+        case KESTREL_MODE_HUD:
+            return "In HUD Connect";
+        case KESTREL_MODE_PHONE:
+            return "With the phone app closed";
+        default:
+            return "Off in Settings, Kestrel";
+    }
+}
+
+
+static void show_done(void);
+
+// The width of a source's words: its row (as layout_page sizes the list) less its insets
+static int32_t source_text_width(void) {
+    const int32_t m = DISPLAY_MARGIN_PX;
+    const int32_t row_w = portrait ? screen_width() - 3 * m :
+                                     screen_width() - (m + SETUP_SIDE_LANDSCAPE_PX + SETUP_GAP_PX) - 12;
+    return row_w - 2 * SOURCE_INSET_PX;
+}
+
+// The Kestrel 5700's button on the Fetch page: orange, its name over what it needs; while its read runs, grey, the
+// name "Reading..." and the step under way in orange, as Pull on the dope tile; while another of the Kestrel's jobs
+// runs, grey, "The Kestrel is busy". A read that failed says why in place of what it needs until the next tap; one
+// that ended well opens "Read and in use"
+static void show_fetch(void) {
     const kestrel_status_t k = kestrel_get_status();
     rifles_shown_kestrel = k.sequence;
     const bool running = k.state == KESTREL_PULL_RUNNING;
     const bool ended = read_started && k.sequence != read_sequence && !running;
+    const bool failed = ended && k.state == KESTREL_PULL_FAILED;
     if (ended && k.state == KESTREL_PULL_DONE) {
         read_started = false;
+        show_done();
     }
-    lv_obj_t * read = rifle_rows[RIFLE_ROW_READ];
-    ui_button_set_look(read, running ? UI_LOOK_NEUTRAL : UI_LOOK_ACTION);
-    lv_obj_set_style_text_color(read_label, running ? UI_COLOUR_ACCENT : UI_COLOUR_ACTION_INK, LV_PART_MAIN);
-    if (running) {
-        lv_label_set_text(read_label, read_started ? "Reading the\nKestrel 5700" LV_SYMBOL_DUMMY "..." :
-                                                     "The Kestrel\nis busy");
+    lv_obj_t * row = source_rows[SOURCE_KESTREL_5700];
+    lv_obj_t * name = source_names[SOURCE_KESTREL_5700];
+    lv_obj_t * needs = source_needs[SOURCE_KESTREL_5700];
+    ui_button_set_look(row, running ? UI_LOOK_NEUTRAL : UI_LOOK_ACTION);
+    const lv_color_t ink = running ? UI_COLOUR_ACCENT : UI_COLOUR_ACTION_INK;
+    lv_obj_set_style_text_color(name, ink, LV_PART_MAIN);
+    lv_obj_set_style_text_color(needs, ink, LV_PART_MAIN);
+    if (running && read_started) {
+        lv_label_set_text(name, "Reading" LV_SYMBOL_DUMMY "...");
+        lv_label_set_text(needs, k.message);
+    }
+    else if (running) {
+        lv_label_set_text(name, "Kestrel 5700");
+        lv_label_set_text(needs, "The Kestrel is busy");
     }
     else {
-        lv_label_set_text(read_label, "Read from\nKestrel 5700");
+        lv_label_set_text(name, "Kestrel 5700");
+        lv_label_set_text(needs, failed ? k.message : kestrel_needs());
     }
-    const bool failed = read_started && ended && k.state == KESTREL_PULL_FAILED;
-    lv_obj_set_hidden(read_note, !failed);
-    // With why under them, the words are smaller, so both fit in the row
-    lv_obj_set_style_text_font(read_label, failed ? &lv_font_montserrat_24 : &lv_font_montserrat_28, LV_PART_MAIN);
-    if (failed) {
-        lv_label_set_text(read_note, k.message);
-    }
+    // As many lines as the words need, up to three (what fits in a row), cut with dots past them
+    const int32_t line_px = lv_font_get_line_height(&lv_font_montserrat_18);
+    lv_point_t size;
+    lv_text_get_size(&size, lv_label_get_text(needs), &lv_font_montserrat_18, 0, 0, source_text_width(),
+                     LV_TEXT_FLAG_NONE);
+    lv_obj_set_height(needs, LV_CLAMP(1, (size.y + line_px - 1) / line_px, 3) * line_px);
 }
 
 
@@ -957,14 +1017,15 @@ static void rifles_refresh(void) {
         rifles_shown_visible = visible;
         layout_page(&rifles_page);
     }
-    show_read();
+    show_fetch();
     show_rifle_page();
 }
 
 
-// While a rifle's page or the question is open, a sideways swipe does not leave the tile
+// While a page, the end of a read or the question is open, a sideways swipe does not leave the tile
 static void rifles_update_swipes(void) {
-    const bool open = !lv_obj_is_hidden(rifle_page.root) || ui_confirm_is_open(confirm);
+    const bool open = !lv_obj_is_hidden(rifle_page.root) || !lv_obj_is_hidden(fetch_page.root) ||
+                      !lv_obj_is_hidden(done_screen) || ui_confirm_is_open(confirm);
     main_tileview_set_tile_dir(rifles_tile, open ? LV_DIR_NONE : LV_DIR_HOR);
 }
 
@@ -994,13 +1055,65 @@ static void rifle_row_clicked_cb(lv_event_t * e) {
     if (index < BALLISTICS_RIFLE_MAX) {
         open_rifle_page(index);
     }
-    else if (index == RIFLE_ROW_READ && kestrel_get_status().state != KESTREL_PULL_RUNNING) {
-        // The gun selected on the Kestrel; the button shows how it goes, a refusal says why
-        read_started = true;
-        read_sequence = kestrel_get_status().sequence;
-        kestrel_request_rifle();
-        show_read();
+    else if (index == RIFLE_ROW_FETCH) {
+        lv_obj_scroll_to_y(fetch_page.list, 0, LV_ANIM_OFF);
+        lv_obj_set_hidden(fetch_page.root, false);
+        show_fetch();
+        rifles_update_swipes();
     }
+}
+
+
+// The gun selected on the Kestrel; its button shows how it goes, a refusal says why
+static void source_clicked_cb(lv_event_t * e) {
+    if (kestrel_get_status().state == KESTREL_PULL_RUNNING) {
+        return;
+    }
+    read_started = true;
+    read_sequence = kestrel_get_status().sequence;
+    kestrel_request_rifle();
+    show_fetch();
+}
+
+
+// Back to the list; a read under way goes on, and its end still shows
+static void fetch_back_cb(lv_event_t * e) {
+    lv_obj_set_hidden(fetch_page.root, true);
+    rifles_update_swipes();
+}
+
+
+// The rifle read, now in use: its name, speed and zero, over the Fetch page
+static void show_done(void) {
+    const int in_use = ballistics_rifle_in_use();
+    char name[RESOLVER_NAME_SIZE] = "";
+    char line[48] = "";
+    resolver_rifle_info_t info;
+    if (in_use >= 0) {
+        ballistics_rifle_name(in_use, name, sizeof(name));
+        if (ballistics_rifle_info(in_use, &info)) {
+            format_rifle_line(line, sizeof(line), &info);
+        }
+    }
+    lv_label_set_text(done_name, name);
+    lv_label_set_text(done_line, line);
+    lv_obj_set_hidden(done_screen, false);
+    lv_obj_move_foreground(done_screen);
+    rifles_update_swipes();
+}
+
+
+// Done: back to the list, the rifle read outlined in it
+static void done_clicked_cb(lv_event_t * e) {
+    lv_obj_set_hidden(done_screen, true);
+    lv_obj_set_hidden(fetch_page.root, true);
+    const int in_use = ballistics_rifle_in_use();
+    if (in_use >= 0 && in_use < BALLISTICS_RIFLE_MAX) {
+        lv_obj_update_layout(rifles_page.list);
+        lv_obj_scroll_to_view(rifle_rows[in_use], LV_ANIM_OFF);
+        lv_obj_update_snap(rifles_page.list, LV_ANIM_OFF);
+    }
+    rifles_update_swipes();
 }
 
 
@@ -1090,26 +1203,15 @@ static void create_rifles_list(void) {
     lv_obj_t * none_value;
     rifle_rows[RIFLE_ROW_NONE] = create_row(rifles_page.list, "No rifles yet", false, NULL, RIFLE_ROW_NONE,
                                             &none_value);
-    lv_label_set_text(none_value, "Read one from the Kestrel, below");
+    lv_label_set_text(none_value, "Fetch one, below");
 
-    // The action that adds a rifle, orange as the dope tile's Pull
-    lv_obj_t * read = ui_button_create(rifles_page.list, UI_LOOK_ACTION);
-    lv_obj_set_size(read, lv_pct(100), SETUP_ROW_PORTRAIT_PX);
-    lv_obj_set_flex_flow(read, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(read, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_hor(read, SETUP_ROW_INSET_PX, LV_PART_MAIN);
-    lv_obj_add_event_cb(read, rifle_row_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) RIFLE_ROW_READ);
-    read_label = lv_label_create(read);
-    lv_obj_set_style_text_font(read_label, &lv_font_montserrat_28, LV_PART_MAIN);
-    lv_obj_set_style_text_align(read_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    read_note = lv_label_create(read);
-    lv_obj_set_width(read_note, lv_pct(100));
-    lv_label_set_long_mode(read_note, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_style_text_font(read_note, &lv_font_montserrat_18, LV_PART_MAIN);
-    lv_obj_set_height(read_note, lv_font_get_line_height(&lv_font_montserrat_18));     // one line, cut with dots
-    lv_obj_set_style_text_align(read_note, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_obj_set_hidden(read_note, true);
-    rifle_rows[RIFLE_ROW_READ] = read;
+    // The action that opens the ways to add a rifle, orange as the dope tile's Pull
+    lv_obj_t * fetch = ui_button_create(rifles_page.list, UI_LOOK_ACTION);
+    lv_obj_set_size(fetch, lv_pct(100), SETUP_ROW_PORTRAIT_PX);
+    lv_obj_add_event_cb(fetch, rifle_row_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) RIFLE_ROW_FETCH);
+    lv_obj_t * label = ui_label_create(fetch, &lv_font_montserrat_28);
+    lv_label_set_text(label, "Fetch gun data");
+    rifle_rows[RIFLE_ROW_FETCH] = fetch;
 
     rifles_page.rows = rifle_rows;
     rifles_page.count = RIFLE_ROW_COUNT;
@@ -1177,11 +1279,81 @@ static void create_rifle_page(lv_obj_t * tile) {
 }
 
 
+// A way to fetch gun data: an orange action, its name over what it needs (board 27.4)
+static void create_source_row(source_t source) {
+    lv_obj_t * r = ui_button_create(fetch_page.list, UI_LOOK_ACTION);
+    lv_obj_set_size(r, lv_pct(100), SETUP_ROW_PORTRAIT_PX);     // the lock sets the height
+    lv_obj_add_event_cb(r, source_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) source);
+    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_hor(r, SOURCE_INSET_PX, LV_PART_MAIN);
+    lv_obj_set_style_pad_row(r, 2, LV_PART_MAIN);
+    source_names[source] = lv_label_create(r);
+    lv_obj_set_style_text_font(source_names[source], &lv_font_montserrat_24, LV_PART_MAIN);
+    source_needs[source] = lv_label_create(r);
+    lv_obj_set_width(source_needs[source], lv_pct(100));
+    lv_label_set_long_mode(source_needs[source], LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_font(source_needs[source], &lv_font_montserrat_18, LV_PART_MAIN);
+    lv_obj_set_height(source_needs[source], lv_font_get_line_height(&lv_font_montserrat_18));
+    source_rows[source] = r;
+}
+
+
+static void create_fetch_page(lv_obj_t * tile) {
+    create_page(&fetch_page, tile, "Fetch gun data", fetch_back_cb, true);
+    lv_obj_set_hidden(fetch_page.root, true);
+    for (int i = 0; i < SOURCE_COUNT; i++) {
+        create_source_row((source_t) i);
+    }
+    fetch_page.rows = source_rows;
+    fetch_page.count = SOURCE_COUNT;
+
+    // The end of a read: "Read and in use", the rifle, Done (board 27.4)
+    done_screen = lv_obj_create(tile);
+    lv_obj_remove_style_all(done_screen);
+    lv_obj_set_size(done_screen, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(done_screen, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(done_screen, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_scrollable(done_screen, false);
+    lv_obj_set_clickable(done_screen, true);
+    lv_obj_set_hidden(done_screen, true);
+    done_text = lv_obj_create(done_screen);
+    lv_obj_remove_style_all(done_text);
+    lv_obj_set_scrollable(done_text, false);
+    lv_obj_set_flex_flow(done_text, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(done_text, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(done_text, 10, LV_PART_MAIN);
+    done_caption = ui_label_create(done_text, &lv_font_montserrat_20);
+    lv_obj_set_style_text_color(done_caption, UI_COLOUR_CAPTION, LV_PART_MAIN);
+    lv_label_set_text(done_caption, "Read and in use");
+    done_name = ui_label_create(done_text, &lv_font_montserrat_32);
+    done_line = ui_label_create(done_text, &lv_font_montserrat_20);
+    lv_obj_set_style_text_color(done_line, UI_COLOUR_TEXT_SOFT, LV_PART_MAIN);
+    done_button = ui_button_create(done_screen, UI_LOOK_NEUTRAL);
+    lv_obj_add_event_cb(done_button, done_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
+    lv_obj_t * label = ui_label_create(done_button, &lv_font_montserrat_32);
+    lv_label_set_text(label, "Done");
+}
+
+
+// The end of a read: its words from the top, Done a full action at the bottom
+static void layout_done(void) {
+    const int32_t m = DISPLAY_MARGIN_PX;
+    const int32_t w = screen_width();
+    const int32_t h = screen_height();
+    lv_obj_set_pos(done_text, m, portrait ? 52 : 20);
+    lv_obj_set_size(done_text, w - 2 * m, LV_SIZE_CONTENT);
+    lv_obj_set_pos(done_button, m, h - m - UI_ACTION_PX);
+    lv_obj_set_size(done_button, w - 2 * m, UI_ACTION_PX);
+}
+
+
 void create_resolver_rifles_view(lv_obj_t * parent) {
     rifles_tile = parent;
     create_page(&rifles_page, parent, "Rifles", NULL, true);
     create_rifles_list();
     create_rifle_page(parent);
+    create_fetch_page(parent);
     confirm = ui_confirm_create(parent);    // last: over the rest
     ESP_ERROR_CHECK(confirm == NULL ? ESP_ERR_NO_MEM : ESP_OK);
 
@@ -1194,6 +1366,9 @@ void resolver_rifles_view_rotation_event_callback(lv_event_t * e) {
     portrait = system_config.rotation == LV_DISPLAY_ROTATION_0 || system_config.rotation == LV_DISPLAY_ROTATION_180;
     layout_page(&rifles_page);
     layout_page(&rifle_page);
+    layout_page(&fetch_page);
+    layout_done();
+    show_fetch();       // its words' lines follow the row's width
     // Delete this rifle: a row of the list's height
     lv_obj_set_height(rifle_delete, portrait ? SETUP_ROW_PORTRAIT_PX : SETUP_ROW_LANDSCAPE_PX);
     ui_confirm_set_rotation(confirm, portrait);
@@ -1208,9 +1383,11 @@ void enable_resolver_rifles_view(bool enable) {
         }
     }
     else {
-        // Leaving comes back to the list; a read under way goes on, and its button follows it on return
+        // Leaving comes back to the list; a read under way goes on, and its end shows on return
         rifle_page_index = -1;
         lv_obj_set_hidden(rifle_page.root, true);
+        lv_obj_set_hidden(fetch_page.root, true);
+        lv_obj_set_hidden(done_screen, true);
         ui_confirm_close(confirm);
         rifles_update_swipes();
         if (rifles_timer != NULL) {

@@ -45,6 +45,16 @@ void compass_resume(void);
 /** @brief The newest calibrated field (uT, sensor axes), its strength and its status (0..3); false before any report */
 bool compass_field(float field_ut[3], float * strength_ut, uint8_t * status);
 
+/** @brief Keep the rotation vector reported for the next few seconds: the aim screen calls it while it shows */
+void compass_bearing_watch(void);
+
+/**
+ * @brief The bore's magnetic bearing, degrees clockwise from magnetic north, 0 to 360, from the rotation vector (the
+ * magnetometer with the gyroscope). False while it is not watched, before its first report, or with the unit too
+ * steep to have one
+ */
+bool compass_bearing(float * bearing_deg);
+
 /** @brief The sensor's status in the user's words: Low, Medium, High */
 const char * compass_accuracy_name(uint8_t status);
 

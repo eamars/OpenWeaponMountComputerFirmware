@@ -10,6 +10,7 @@
 #include "app.h"
 #include "ballistics.h"
 #include "bno085.h"
+#include "compass.h"
 #include "display_shape.h"
 #include "dope_view.h"
 #include "sensor_frame.h"
@@ -20,15 +21,20 @@
 // One tap a target: aim and tap Set. Each target keeps its bearing in the stage's frame (ballistics.h), read from the
 // gyroscope's heading, which holds over a stage with the sensor's self-calibration off (ADR-025). The heading counts
 // once lined up with the frame: by the first target set since the sensor last restarted (a restart starts the heading
-// afresh). That target keeps its bearing, or starts the frame at 0 when none is aimed; a target not yet aimed waits
-// for one that is. The inclination is the pitch at Set. The wind: its bearing follows the rifle until ±0:30 is
-// touched, after which it is set by hand; it is shown on the reference's line.
+// afresh). That target keeps its bearing; a target not yet aimed waits for one that is. The first target set on a stage
+// with none aimed starts the frame: its 0, with the compass's bearing then as the frame's north (ADR-027). Every
+// direction shown is magnetic: the frame turned by that north while the heading counts, the compass's own before.
+// The inclination is the pitch at Set. The wind: its bearing follows the rifle until ±0:30 is touched, after which it
+// is set by hand; it is shown on the reference's line.
 
 #define AIM_GAP_PX UI_GAP_PX
 #define AIM_CELL_PX UI_ACTION_PX        // every button a full target (board 27.2)
-#define AIM_DIAL_PX 76                  // the dial: the reference's line at the top, the bore's direction
-#define AIM_NEEDLE_PX 22                // the bore's needle, from the dial's centre: short of the mark
-#define AIM_SIDE_PX 130                 // landscape: the column of the title and the dial
+#define AIM_DIAL_PORTRAIT_PX 100        // the dial: north at the top, the bore's direction (board 27.2)
+#define AIM_DIAL_LANDSCAPE_PX 88
+#define AIM_NEEDLE_SHARE 0.58f          // the bore's needle, of the dial's radius: short of the north mark
+#define AIM_DIAL_INSET_PX 8             // the dial from the screen's margin (board 27.2)
+#define AIM_VALUES_GAP_PX 16            // the values from the dial (board 27.2)
+#define AIM_HINT_CLEAR_PX 8             // landscape: a hint in the dial's place, kept this far from the values
 #define AIM_REFRESH_MS 100
 
 #define TAG "ResolverAim"
@@ -43,6 +49,7 @@ static lv_obj_t * side = NULL;           // landscape: the title over the dial, 
 static lv_obj_t * dial = NULL;
 static lv_obj_t * needle = NULL;
 static lv_point_precise_t needle_points[2];
+static int32_t dial_px = AIM_DIAL_PORTRAIT_PX;
 static lv_obj_t * direction = NULL;
 static lv_obj_t * inclination_value = NULL;
 static lv_obj_t * value = NULL;          // the wind: its clock
@@ -102,6 +109,21 @@ static bool read_bearing(float * bearing) {
 }
 
 
+// The bore's magnetic bearing now: the stage's frame turned by its north while the heading counts (the gyroscope),
+// else the compass's own
+static bool read_magnetic(const ballistics_stage_t * stage, float * bearing) {
+    if (!heading_counts()) {
+        return compass_bearing(bearing);
+    }
+    float frame;
+    if (!read_bearing(&frame)) {
+        return false;
+    }
+    *bearing = ballistics_magnetic_x10(stage, lroundf(frame * 10.0f)) / 10.0f;
+    return true;
+}
+
+
 // From the newest game rotation vector, as the level works it out: the level's own reading stops with its tile
 static float read_inclination(void) {
     float quat[4];
@@ -123,9 +145,9 @@ Text
 ----------------------------------------------------
 */
 
-static void format_turn(char * buf, size_t size, float deg) {
-    const long whole = lroundf(deg);
-    snprintf(buf, size, "%ld°%s", labs(whole), whole == 0 ? "" : whole > 0 ? " R" : " L");
+// "247°": a magnetic bearing in whole degrees, 0 to 359
+static void format_bearing(char * buf, size_t size, float deg) {
+    snprintf(buf, size, "%ld°", (lroundf(deg) % 360 + 360) % 360);
 }
 
 
@@ -164,30 +186,31 @@ Showing
 ----------------------------------------------------
 */
 
-// The bore's needle on the dial, degrees from the reference's line, > 0 right; hidden when there is no direction
+// The bore's needle on the dial, its magnetic bearing; hidden when there is no direction
 static void show_needle(bool shown, float deg) {
     lv_obj_set_hidden(needle, !shown);
     if (!shown) {
         return;
     }
     const float rad = deg * (float) M_PI / 180.0f;
-    const float centre = AIM_DIAL_PX / 2.0f;
+    const float centre = dial_px / 2.0f;
+    const float length = centre * AIM_NEEDLE_SHARE;
     needle_points[0].x = (lv_value_precise_t) centre;
     needle_points[0].y = (lv_value_precise_t) centre;
-    needle_points[1].x = (lv_value_precise_t) (centre + AIM_NEEDLE_PX * sinf(rad));
-    needle_points[1].y = (lv_value_precise_t) (centre - AIM_NEEDLE_PX * cosf(rad));
+    needle_points[1].x = (lv_value_precise_t) (centre + length * sinf(rad));
+    needle_points[1].y = (lv_value_precise_t) (centre - length * cosf(rad));
     lv_line_set_points(needle, needle_points, 2);
 }
 
 
-// In landscape a target's hint, when there is one, takes the dial's place: the row has no height for both
+// In landscape a target's hint, when there is one, takes the dial's place: the row has no height for both. Elsewhere
+// the hint keeps its line while empty, so nothing above it moves as it comes and goes
 static void show_hint(const char * text, bool accent) {
-    lv_obj_set_hidden(hint, text == NULL);
-    lv_obj_set_hidden(dial, !portrait && target_index >= 0 && text != NULL);
-    if (text != NULL) {
-        lv_label_set_text(hint, text);
-        lv_obj_set_style_text_color(hint, accent ? UI_COLOUR_ACCENT : UI_COLOUR_CAPTION, LV_PART_MAIN);
-    }
+    const bool beside = !portrait && target_index >= 0;
+    lv_obj_set_hidden(hint, beside && text == NULL);
+    lv_obj_set_hidden(dial, beside && text != NULL);
+    lv_label_set_text(hint, text != NULL ? text : "");
+    lv_obj_set_style_text_color(hint, accent ? UI_COLOUR_ACCENT : UI_COLOUR_CAPTION, LV_PART_MAIN);
 }
 
 
@@ -236,6 +259,18 @@ static void show_wind(const ballistics_stage_t * stage) {
 }
 
 
+// Direction's size: as Inclination's (32 px, 28 beside the dial in landscape), or 24 px for words ("Aim A first"),
+// which must fit the column beside the dial. Set only when it changes: a style set lays the screen out again
+static void show_direction_size(bool words) {
+    const bool beside = !portrait && target_index >= 0;
+    const lv_font_t * font = words ? &lv_font_montserrat_24 :
+                             beside ? &lv_font_montserrat_28 : &lv_font_montserrat_32;
+    if (lv_obj_get_style_text_font(direction, LV_PART_MAIN) != font) {
+        lv_obj_set_style_text_font(direction, font, LV_PART_MAIN);
+    }
+}
+
+
 static void layout(void);
 
 static void show(void) {
@@ -269,50 +304,43 @@ static void show(void) {
     }
     lv_label_set_text(set_label, "Set");
 
-    if (heading_counts() && ref >= 0 && ref != target_index) {
-        // The turn from the reference, live
-        float bearing;
-        if (read_bearing(&bearing)) {
-            const float turn = wrap_180(bearing - ballistics_reference_deg(&stage));
-            format_turn(text, sizeof(text), turn);
-            lv_label_set_text(direction, text);
-            show_needle(true, turn);
-            show_hint(NULL, false);
-        }
-        else {
-            lv_label_set_text(direction, "--");
-            show_needle(false, 0.0f);
-            show_hint("Hold the rifle level", false);
-        }
-        return;
-    }
     if (!heading_counts() && !aimed && ref >= 0) {
         // The heading has started afresh: a target already aimed lines it up again
         snprintf(line, sizeof(line), "Aim %s first", reference);
+        show_direction_size(true);
         lv_label_set_text(direction, line);
         show_needle(false, 0.0f);
-        show_hint("The directions count from a target already set", false);
+        snprintf(line, sizeof(line), "Directions count from %s", reference);
+        show_hint(line, false);
         snprintf(line, sizeof(line), "Aim %s", reference);
         lv_label_set_text(set_label, line);
         return;
     }
-    // The reference, the first target, or a target set before the heading started afresh
-    if (aimed && ref >= 0 && ref != target_index) {
-        const float turn = t->angle_x10 / 10.0f - ballistics_reference_deg(&stage);
-        format_turn(text, sizeof(text), wrap_180(turn));
+    // The bore's bearing, live, whichever target this is
+    show_direction_size(false);
+    float bearing = 0.0f;
+    const bool live = read_magnetic(&stage, &bearing);
+    if (live) {
+        format_bearing(text, sizeof(text), bearing);
         lv_label_set_text(direction, text);
-        show_needle(true, wrap_180(turn));
     }
     else {
-        lv_label_set_text(direction, "0°");     // the reference is the 0 the others count from
-        show_needle(true, 0.0f);
+        lv_label_set_text(direction, "--");
     }
+    show_needle(live, bearing);
+    float heading;
     if (lost_heading) {
         show_hint("Hold the rifle level, tap again", false);
+    }
+    else if (!read_heading(&heading)) {
+        show_hint("Hold the rifle level", false);
     }
     else if (!heading_counts() && aimed) {
         snprintf(line, sizeof(line), "Aim %s as before, tap Set", name);
         show_hint(line, false);
+    }
+    else if (!compass_record().calibrated) {
+        show_hint("Compass not calibrated", false);
     }
     else {
         show_hint(NULL, false);
@@ -321,6 +349,7 @@ static void show(void) {
 
 
 static void timer_cb(lv_timer_t * t) {
+    compass_bearing_watch();
     show();
 }
 
@@ -367,22 +396,28 @@ static void set_clicked_cb(lv_event_t * e) {
     }
     const float inclination = read_inclination();
     float heading;
-    if (!read_heading(&heading)) {
+    float north = 0.0f;
+    const bool starts = ref < 0;    // no target aimed on the stage: this one starts the frame
+    if (!read_heading(&heading) || (starts && !compass_bearing(&north))) {
         lost_heading = true;
         show();
         return;
     }
     int16_t bearing_x10;
-    if (heading_counts()) {
+    if (heading_counts() && !starts) {
         bearing_x10 = (int16_t) lroundf(wrap_180(zero_heading - heading) * 10.0f);
     }
     else {
-        // Lined up by this target: it keeps its bearing, or starts the frame
-        bearing_x10 = aimed ? t->angle_x10 : 0;
+        // Lined up by this target: it keeps its bearing, or starts the frame at 0 with the compass's north
+        bearing_x10 = starts ? 0 : t->angle_x10;
         zero_heading = heading + bearing_x10 / 10.0f;
         lined_up_resets = bno085_get_reset_count(bno085_dev);
         lined_up = true;
-        ESP_LOGI(TAG, "heading lined up by target %d, at %.1f deg", target_index, bearing_x10 / 10.0);
+        if (starts) {
+            ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_north((uint16_t) (lroundf(north * 10.0f) % 3600)));
+        }
+        ESP_LOGI(TAG, "heading lined up by target %d, at %.1f deg%s, north %.1f deg", target_index,
+                 bearing_x10 / 10.0, starts ? " (the frame starts)" : "", starts ? north : stage.north_x10 / 10.0);
     }
     ESP_LOGI(TAG, "target %d: bearing %.1f deg, inclination %.1f deg", target_index, bearing_x10 / 10.0,
              inclination);
@@ -460,6 +495,7 @@ static void open_screen(int index) {
     layout();
     lv_obj_set_hidden(screen, false);
     lv_obj_move_foreground(screen);
+    compass_bearing_watch();
     show();
     if (timer == NULL) {
         timer = lv_timer_create(timer_cb, AIM_REFRESH_MS, NULL);
@@ -538,18 +574,19 @@ void resolver_aim_create(lv_obj_t * parent) {
     lv_obj_set_scrollable(readout, false);
     lv_obj_set_flex_flow(readout, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(readout, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    title = ui_label_create(readout, &lv_font_montserrat_24);
+    title = ui_label_create(readout, &lv_font_montserrat_20);   // boards 27.2 and 27.3
     lv_obj_set_style_text_color(title, UI_COLOUR_TEXT_SOFT, LV_PART_MAIN);
 
-    // A target: the dial, the reference's line at its top in orange, the bore's needle in white; beside it, the
-    // direction over the inclination, each under its grey caption
+    // A target: the dial, north at its top in orange, the bore's needle in white; beside it, the direction over the
+    // inclination, each under its grey caption. The dial and the values keep their places whatever the values read:
+    // the row starts at the left and the values take the rest of it
     target_box = lv_obj_create(readout);
     lv_obj_remove_style_all(target_box);
     lv_obj_set_size(target_box, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_scrollable(target_box, false);
     lv_obj_set_flex_flow(target_box, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(target_box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(target_box, 16, LV_PART_MAIN);
+    lv_obj_set_flex_align(target_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
     side = lv_obj_create(target_box);
     lv_obj_remove_style_all(side);
     lv_obj_set_size(side, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
@@ -559,7 +596,7 @@ void resolver_aim_create(lv_obj_t * parent) {
     lv_obj_set_style_pad_row(side, 4, LV_PART_MAIN);
     dial = lv_obj_create(side);
     lv_obj_remove_style_all(dial);
-    lv_obj_set_size(dial, AIM_DIAL_PX, AIM_DIAL_PX);
+    lv_obj_set_size(dial, dial_px, dial_px);
     lv_obj_set_scrollable(dial, false);
     lv_obj_set_style_radius(dial, LV_RADIUS_CIRCLE, LV_PART_MAIN);
     lv_obj_set_style_border_width(dial, 3, LV_PART_MAIN);
@@ -577,7 +614,9 @@ void resolver_aim_create(lv_obj_t * parent) {
     lv_obj_set_style_line_color(needle, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_obj_t * values = lv_obj_create(target_box);
     lv_obj_remove_style_all(values);
-    lv_obj_set_size(values, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_height(values, LV_SIZE_CONTENT);
+    lv_obj_set_flex_grow(values, 1);
+    lv_obj_set_scrollable(values, false);
     lv_obj_set_flex_flow(values, LV_FLEX_FLOW_COLUMN);
     lv_obj_t * caption = ui_label_create(values, &lv_font_montserrat_18);
     lv_obj_set_style_text_color(caption, UI_COLOUR_CAPTION, LV_PART_MAIN);
@@ -618,8 +657,17 @@ static void layout(void) {
     lv_obj_move_to_index(title, 0);
     lv_obj_set_parent(hint, beside ? side : readout);
     lv_obj_move_to_index(hint, -1);
-    lv_obj_set_width(hint, beside ? AIM_SIDE_PX : lv_pct(100));
-    lv_obj_set_style_text_font(direction, beside ? &lv_font_montserrat_28 : &lv_font_montserrat_32, LV_PART_MAIN);
+    // The dial as board 27.2 draws it, 8 px in from the margin, the values 16 px right of it. In landscape the
+    // dial's column takes that gap too, so the title over the dial and a hint in its place have its whole width
+    dial_px = portrait ? AIM_DIAL_PORTRAIT_PX : AIM_DIAL_LANDSCAPE_PX;
+    lv_obj_set_size(dial, dial_px, dial_px);
+    lv_obj_set_width(side, beside ? dial_px + AIM_VALUES_GAP_PX : LV_SIZE_CONTENT);
+    lv_obj_set_width(hint, lv_pct(100));
+    lv_obj_set_style_pad_right(hint, beside ? AIM_HINT_CLEAR_PX : 0, LV_PART_MAIN);   // clear of the values
+    lv_obj_set_flex_align(side, LV_FLEX_ALIGN_START, beside ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_left(target_box, AIM_DIAL_INSET_PX, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(target_box, beside ? 0 : AIM_VALUES_GAP_PX, LV_PART_MAIN);
     lv_obj_set_style_text_font(inclination_value, beside ? &lv_font_montserrat_28 : &lv_font_montserrat_32,
                                LV_PART_MAIN);
 

@@ -20,8 +20,10 @@
 #define RIFLES_NAMESPACE "RIFLES"
 #define RIFLE_SLOT_NAMESPACE "RIFLE%d"      // one kept rifle each, so a change writes one
 #define WEATHER_NAMESPACE "WEATHER"
-#define STAGE_NAMESPACE "STAGE2"            // the wind a bearing in degrees (ADR-025)
-#define OLD_STAGE_NAMESPACE "STAGE"         // before: the wind in half hours at A; dropped at start
+#define STAGE_NAMESPACE "STAGE3"            // with the frame's magnetic bearing (ADR-027)
+// Stages kept before, dropped at start: the wind in half hours at A; then the frame with no north (ADR-025), whose
+// directions would read as if its 0 were north
+static const char * const old_stage_namespaces[] = {"STAGE", "STAGE2"};
 
 // Step 1's rifle in use, as the Kestrel sent it: read at the start into the kept rifles, then left unused
 typedef struct {
@@ -478,6 +480,22 @@ float ballistics_reference_deg(const ballistics_stage_t * stage) {
 }
 
 
+int32_t ballistics_magnetic_x10(const ballistics_stage_t * stage, int32_t frame_x10) {
+    return ((frame_x10 + stage->north_x10) % 3600 + 3600) % 3600;
+}
+
+
+// The holds do not depend on it, so the dope card stays as it stands
+esp_err_t ballistics_set_north(uint16_t north_x10) {
+    north_x10 %= 3600;
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    const bool changed = stage.north_x10 != north_x10;
+    stage.north_x10 = north_x10;
+    xSemaphoreGive(status_mutex);
+    return save_stage(changed);
+}
+
+
 esp_err_t ballistics_set_stage_wind(uint16_t wind_x10, uint16_t gust_x10, uint16_t wind_from_x10) {
     wind_from_x10 %= 3600;
     xSemaphoreTake(status_mutex, portMAX_DELAY);
@@ -636,15 +654,18 @@ esp_err_t ballistics_init(void) {
 
     ESP_ERROR_CHECK_WITHOUT_ABORT(load_config(WEATHER_NAMESPACE, &weather, &weather_default, sizeof(weather)));
     ESP_ERROR_CHECK_WITHOUT_ABORT(load_config(STAGE_NAMESPACE, &stage, &stage_default, sizeof(stage)));
-    nvs_iterator_t old_entry = NULL;
-    if (nvs_entry_find(NVS_DEFAULT_PART_NAME, OLD_STAGE_NAMESPACE, NVS_TYPE_ANY, &old_entry) == ESP_OK) {
+    for (size_t i = 0; i < sizeof(old_stage_namespaces) / sizeof(old_stage_namespaces[0]); i++) {
+        nvs_iterator_t old_entry = NULL;
+        if (nvs_entry_find(NVS_DEFAULT_PART_NAME, old_stage_namespaces[i], NVS_TYPE_ANY, &old_entry) != ESP_OK) {
+            continue;
+        }
         nvs_release_iterator(old_entry);
         nvs_handle_t old_stage;
-        if (nvs_open(OLD_STAGE_NAMESPACE, NVS_READWRITE, &old_stage) == ESP_OK) {
+        if (nvs_open(old_stage_namespaces[i], NVS_READWRITE, &old_stage) == ESP_OK) {
             ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_erase_all(old_stage));
             ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_commit(old_stage));
             nvs_close(old_stage);
-            ESP_LOGI(TAG, "The stage as kept before (its wind in half hours) dropped");
+            ESP_LOGI(TAG, "The stage kept as %s dropped", old_stage_namespaces[i]);
         }
     }
 
