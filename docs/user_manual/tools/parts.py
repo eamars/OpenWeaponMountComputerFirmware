@@ -63,12 +63,13 @@ def move_glyph(kind, colour="#ff9800"):
 
     if kind == "roll":      # about the screen's normal, which points at you: a steering wheel, round the unit
         return defs + UNIT + cycle(0, 0, 50, 50, -60)
+    # The unit and its arrows together are centred, the unit off the centre
     if kind == "tip":       # about the left-right axis: the arrows on the axis, beside the unit
-        return (defs + f'<line x1="-68" y1="0" x2="72" y2="0" {axis}></line>' + UNIT +
-                cycle(50, 0, 13, 30, -110, 4))
+        return (defs + f'<line x1="-72" y1="0" x2="60" y2="0" {axis}></line>' +
+                f'<g transform="translate(-20 0)">{UNIT}</g>' + cycle(30, 0, 13, 30, -110, 4))
     if kind == "turn":      # about the long axis: the arrows on the axis, under the unit
-        return (defs + f'<line x1="0" y1="-68" x2="0" y2="72" {axis}></line>' + UNIT +
-                cycle(0, 50, 36, 11, 160, 4))
+        return (defs + f'<line x1="0" y1="-72" x2="0" y2="60" {axis}></line>' +
+                f'<g transform="translate(0 -15)">{UNIT}</g>' + cycle(0, 35, 36, 11, 160, 4))
     raise ValueError(kind)
 
 

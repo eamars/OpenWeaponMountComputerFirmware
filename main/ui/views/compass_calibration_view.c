@@ -16,6 +16,7 @@
 #include "display_shape.h"
 #include "low_power_mode.h"
 #include "main_tileview.h"
+#include "pmic_axp2101.h"
 #include "sensor_config.h"
 #include "system_config.h"
 #include "value_editor.h"
@@ -83,7 +84,8 @@
 #define CC_GAP UI_GAP_PX
 #define CC_PILL_W 40
 #define CC_PILL_H 8
-#define CC_ARC_POINTS 40
+#define CC_ARC_POINTS 24                // one of a pictogram's two arrows: 23 steps of 6 degrees
+#define CC_ARC_STEP_DEG 6.0f
 
 typedef enum {
     CC_INTRO = 0,
@@ -148,6 +150,7 @@ static uint8_t stability = STABILITY_CLASSIFIER_UNKNOWN;
 static bool moved = false;
 static int64_t quiet_until_us = 0;
 static int64_t watched_at_us = 0;
+static bool intro_on_charger = false;  // the first screen asks to unplug the charger
 static int64_t routine_start_us = 0;
 // The moves' field, read at the sensor's status CC_SETTLED_STATUS or better and not during a beep
 static int field_count = 0;
@@ -193,6 +196,17 @@ static float twist_deg(const float r[4], int axis) {
 The screen
 ----------------------------------------------------
 */
+
+// On USB power: the current charging the unit bends the field near the compass several times over the Earth's
+// (ADR-026 step 9), so the first screen asks to unplug it
+static bool on_charger(void) {
+#if USE_PMIC
+    return pmic_get_status().is_usb_connected;
+#else
+    return false;
+#endif
+}
+
 
 static void beep(void) {
     buzzer_run(CC_BEEP_ON_MS, 0, 1, false);
@@ -295,7 +309,13 @@ static void show_step(cc_step_t step) {
     case CC_INTRO: {
         const compass_record_t rec = compass_record();
         lv_label_set_text(title_label, "Compass");
-        if (rec.calibrated) {
+        intro_on_charger = on_charger();
+        if (intro_on_charger) {
+            set_caption("On the charger", true);
+            set_body_lead("Unplug the charger.", "Its current bends the field.");
+            lv_obj_set_y(body_label, CC_BODY_TOP_Y);
+        }
+        else if (rec.calibrated) {
             // Calibrated before: the field where it stands, live (the timer). Before a calibration it would read the
             // unit's own magnet, about three times the Earth's (ADR-025), so no gauge then
             char caption[40];
@@ -502,8 +522,13 @@ static void judge(void) {
 }
 
 
-// The first screen of a unit calibrated before: the gauge follows the field where it stands
-static void update_intro_gauge(void) {
+// The first screen follows the charger, plugged or not; on a unit calibrated before, its gauge follows the field
+// where it stands
+static void update_intro(void) {
+    if (on_charger() != intro_on_charger) {
+        show_step(CC_INTRO);
+        return;
+    }
     if (lv_obj_is_hidden(gauge)) {
         return;
     }
@@ -523,7 +548,7 @@ static void update_intro_gauge(void) {
 
 static void cc_timer_cb(lv_timer_t * timer) {
     if (cc_step == CC_INTRO) {
-        update_intro_gauge();
+        update_intro();
         return;
     }
     if (cc_step < CC_STILL || cc_step > CC_MOVE_TURN) {
@@ -711,8 +736,8 @@ static lv_obj_t * create_text(lv_obj_t * parent, int32_t y, const lv_font_t * fo
 
 
 // The pictograms' lines: the points stay for the line's life
-static lv_point_precise_t arc_points[3][CC_ARC_POINTS];
-static lv_point_precise_t head_points[3][3];
+static lv_point_precise_t arc_points[3][2][CC_ARC_POINTS];
+static lv_point_precise_t head_points[3][2][3];
 static lv_point_precise_t axis_points[2][2];
 static lv_point_precise_t still_points[3][5];
 
@@ -730,7 +755,8 @@ static lv_obj_t * create_line(lv_obj_t * parent, const lv_point_precise_t * poin
 }
 
 
-static void create_unit(lv_obj_t * parent) {
+// The unit, `dx`, `dy` from the pictogram's centre: the unit and its arrows together are centred
+static void create_unit(lv_obj_t * parent, int32_t dx, int32_t dy) {
     lv_obj_t * unit = lv_obj_create(parent);
     lv_obj_remove_style_all(unit);
     lv_obj_set_size(unit, 28, 46);
@@ -739,7 +765,7 @@ static void create_unit(lv_obj_t * parent) {
     lv_obj_set_style_bg_opa(unit, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_border_color(unit, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_obj_set_style_border_width(unit, 2, LV_PART_MAIN);
-    lv_obj_center(unit);
+    lv_obj_align(unit, LV_ALIGN_CENTER, dx, dy);
     lv_obj_t * mark = lv_obj_create(unit);
     lv_obj_remove_style_all(mark);
     lv_obj_set_size(mark, 14, 4);
@@ -750,41 +776,47 @@ static void create_unit(lv_obj_t * parent) {
 }
 
 
-// An arrow along an ellipse about the pictogram's centre, from `from_deg` to `to_deg` (screen angles, y down), with a
-// head at its end: one way round
-static void create_arrow(lv_obj_t * parent, int index, float rx, float ry, float from_deg, float to_deg) {
+// Two arrows chasing each other round an ellipse centred `cx`, `cy` from the pictogram's centre (screen angles, y
+// down), each starting half a turn from the other: keep turning, one way, all the way round (board 2.3)
+static void create_cycle(lv_obj_t * parent, int index, float cx, float cy, float rx, float ry, float start_deg,
+                         int32_t width) {
     const lv_color_t orange = UI_COLOUR_ACCENT;
-    for (int i = 0; i < CC_ARC_POINTS; i++) {
-        const float t = (from_deg + (to_deg - from_deg) * (float) i / (CC_ARC_POINTS - 1)) * (float) M_PI / 180.0f;
-        arc_points[index][i].x = PICTO_C + rx * cosf(t);
-        arc_points[index][i].y = PICTO_C + ry * sinf(t);
+    for (int half = 0; half < 2; half++) {
+        lv_point_precise_t * arc = arc_points[index][half];
+        for (int i = 0; i < CC_ARC_POINTS; i++) {
+            const float t = (start_deg + 180.0f * (float) half + CC_ARC_STEP_DEG * (float) i) * (float) M_PI / 180.0f;
+            arc[i].x = PICTO_C + cx + rx * cosf(t);
+            arc[i].y = PICTO_C + cy + ry * sinf(t);
+        }
+        create_line(parent, arc, CC_ARC_POINTS, width, orange);
+        // The head points back along the arc, from its tip
+        const lv_point_precise_t tip = arc[CC_ARC_POINTS - 1];
+        const lv_point_precise_t prev = arc[CC_ARC_POINTS - 3];
+        const float bx = (float) (prev.x - tip.x);
+        const float by = (float) (prev.y - tip.y);
+        const float n = sqrtf(bx * bx + by * by);
+        const float ux = bx / n;
+        const float uy = by / n;
+        const float c = cosf(0.6f);
+        const float s = sinf(0.6f);
+        const float len = 2.0f * (float) width;
+        lv_point_precise_t * head = head_points[index][half];
+        head[0].x = tip.x + len * (ux * c - uy * s);
+        head[0].y = tip.y + len * (ux * s + uy * c);
+        head[1] = tip;
+        head[2].x = tip.x + len * (ux * c + uy * s);
+        head[2].y = tip.y + len * (-ux * s + uy * c);
+        create_line(parent, head, 3, width, orange);
     }
-    create_line(parent, arc_points[index], CC_ARC_POINTS, 4, orange);
-    // The head points back along the arc, from its tip
-    const lv_point_precise_t tip = arc_points[index][CC_ARC_POINTS - 1];
-    const lv_point_precise_t prev = arc_points[index][CC_ARC_POINTS - 3];
-    const float bx = (float) (prev.x - tip.x);
-    const float by = (float) (prev.y - tip.y);
-    const float n = sqrtf(bx * bx + by * by);
-    const float ux = bx / n;
-    const float uy = by / n;
-    const float c = cosf(0.6f);
-    const float s = sinf(0.6f);
-    const float len = 9.0f;
-    head_points[index][0].x = tip.x + len * (ux * c - uy * s);
-    head_points[index][0].y = tip.y + len * (ux * s + uy * c);
-    head_points[index][1] = tip;
-    head_points[index][2].x = tip.x + len * (ux * c + uy * s);
-    head_points[index][2].y = tip.y + len * (-ux * s + uy * c);
-    create_line(parent, head_points[index], 3, 4, orange);
 }
 
 
-static lv_obj_t * create_axis(lv_obj_t * parent, int index, bool vertical) {
-    axis_points[index][0].x = vertical ? PICTO_C : PICTO_C - 54;
-    axis_points[index][0].y = vertical ? PICTO_C - 54 : PICTO_C;
-    axis_points[index][1].x = vertical ? PICTO_C : PICTO_C + 54;
-    axis_points[index][1].y = vertical ? PICTO_C + 54 : PICTO_C;
+// The move's axis, dashed: from `from` to `to` along it, from the pictogram's centre
+static lv_obj_t * create_axis(lv_obj_t * parent, int index, bool vertical, int32_t from, int32_t to) {
+    axis_points[index][0].x = vertical ? PICTO_C : PICTO_C + from;
+    axis_points[index][0].y = vertical ? PICTO_C + from : PICTO_C;
+    axis_points[index][1].x = vertical ? PICTO_C : PICTO_C + to;
+    axis_points[index][1].y = vertical ? PICTO_C + to : PICTO_C;
     lv_obj_t * line = create_line(parent, axis_points[index], 2, 2, UI_COLOUR_DIM);
     lv_obj_set_style_line_dash_width(line, 4, LV_PART_MAIN);
     lv_obj_set_style_line_dash_gap(line, 5, LV_PART_MAIN);
@@ -825,22 +857,22 @@ static void create_pictos(lv_obj_t * screen) {
     create_line(pictos[PICTO_STILL], still_points[1], 5, 3, UI_COLOUR_TEXT);
     create_line(pictos[PICTO_STILL], still_points[2], 2, 4, UI_COLOUR_ACCENT);
 
-    // A steering wheel, about the screen's normal
+    // A steering wheel, about the screen's normal, which points at the user: the arrows round the unit
     pictos[PICTO_ROLL] = create_picto_layer(screen);
-    create_unit(pictos[PICTO_ROLL]);
-    create_arrow(pictos[PICTO_ROLL], 0, 40, 40, -30, 210);
+    create_unit(pictos[PICTO_ROLL], 0, 0);
+    create_cycle(pictos[PICTO_ROLL], 0, 0, 0, 37, 37, -60, 4);
 
-    // A somersault: about the left-right axis
+    // A somersault, about the left-right axis: the arrows on the axis, beside the unit
     pictos[PICTO_TIP] = create_picto_layer(screen);
-    create_axis(pictos[PICTO_TIP], 0, false);
-    create_unit(pictos[PICTO_TIP]);
-    create_arrow(pictos[PICTO_TIP], 1, 22, 46, -70, 250);
+    create_axis(pictos[PICTO_TIP], 0, false, -53, 44);
+    create_unit(pictos[PICTO_TIP], -15, 0);
+    create_cycle(pictos[PICTO_TIP], 1, 22, 0, 10, 22, -110, 3);
 
-    // A revolving door, about the long axis
+    // A revolving door, about the long axis: the arrows on the axis, under the unit
     pictos[PICTO_TURN] = create_picto_layer(screen);
-    create_axis(pictos[PICTO_TURN], 1, true);
-    create_unit(pictos[PICTO_TURN]);
-    create_arrow(pictos[PICTO_TURN], 2, 46, 17, -160, 160);
+    create_axis(pictos[PICTO_TURN], 1, true, -53, 44);
+    create_unit(pictos[PICTO_TURN], 0, -11);
+    create_cycle(pictos[PICTO_TURN], 2, 0, 26, 26, 8, 160, 3);
 }
 
 
