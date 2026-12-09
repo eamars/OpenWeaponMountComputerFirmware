@@ -35,12 +35,13 @@ def rows_at(x, y, w, h, items, gap=20):
     return "".join(box(x, y + i * (h + gap), w, h, f(w, h)) for i, f in enumerate(items))
 
 
-def row_look(label, value=None, bg=GREY, left="", value_colour=ORANGE, label_size=23):
+def row_look(label, value=None, bg=GREY, left="", value_colour=ORANGE, label_size=23, frame=False):
     """A settings row's look (screens.setting_row), with the picked look of board 00: orange with a tick."""
     def draw(w, h):
         lead = f'<div style="flex:none;margin-right:12px">{left}</div>' if left else ""
         val = (f'<div style="font-size:18px;line-height:21px;color:{value_colour}">{value}</div>' if value else "")
-        return (f'<div style="width:{w}px;height:{h}px;background:{bg};border-radius:22px;display:flex;'
+        ring = "box-shadow:inset 0 0 0 3px #fff;" if frame else ""
+        return (f'<div style="width:{w}px;height:{h}px;background:{bg};border-radius:22px;display:flex;{ring}'
                 f'align-items:center;padding:0 16px 0 {16 if lead else 20}px;box-sizing:border-box">{lead}'
                 f'<div style="flex:1;min-width:0"><div style="font-size:{label_size}px;line-height:26px">{label}</div>'
                 f'{val}</div></div>')
@@ -49,6 +50,11 @@ def row_look(label, value=None, bg=GREY, left="", value_colour=ORANGE, label_siz
 
 def picked(label, value):
     return row_look(label, value, MAIN, CHECK, "#fff")
+
+
+def in_use(label, value):
+    """The rifle in use: grey, outlined in white, with a tick, as the target card's current target."""
+    return row_look(label, value, GREY, CHECK, ORANGE, frame=True)
 
 
 def danger(label):
@@ -143,7 +149,7 @@ def action(label, bg=MAIN, size=30):
 def stage_p(first=IN_USE):
     """Portrait: three rows to a screen, 133 px each."""
     return screen("P", rows_at(8, 8, 264, 133, [solved_with(first), stage_wind(),
-                                                target("A", "520 m • ref.", "3.5", "R0.9", "1.3", True)]))
+                                                target("A", "520 m • 0°", "3.5", "R0.9", "1.3", True)]))
 
 
 def stage_l():
@@ -152,7 +158,7 @@ def stage_l():
 
 
 def stage_l_targets():
-    return screen("L", rows_at(8, 8, 440, 122, [target("A", "520 m<br>ref.", "3.5", "R0.9", "1.3", True, "L"),
+    return screen("L", rows_at(8, 8, 440, 122, [target("A", "520 m<br>0°", "3.5", "R0.9", "1.3", True, "L"),
                                                 target("B", "410 m<br>15° R", "2.5", "R0.6", "0.9", False, "L", "2:30")]))
 
 
@@ -170,10 +176,28 @@ def stage_end():
 
 # ---- rifles and weather ----------------------------------------------------------------------------------------------
 
-BT = icon("bluetooth")
-RIFLES = [picked(RIFLE, RIFLE_LINE), row_look("TAC22-16", "319 m/s • zero 50 m"),
-          row_look("Kestrel 5700", "Its selected gun", left=BT),
-          row_look("Kestrel app", "Sent from the phone", left=BT)]
+RIFLES = [in_use(RIFLE, RIFLE_LINE), row_look("TAC22-16", "319 m/s • zero 50 m")]
+READ_5700 = ("From a Kestrel 5700", "Read the rifle")
+RECEIVE = ("From the Kestrel app", "Receive")
+
+
+def fetch_block(x, y, w, caption, label, working=False):
+    """A way to add a rifle, as the dope tile's Pull: a line saying what it reads, over an action. While it runs the
+    action shows the work under way: grey, its words in orange."""
+    button_ = (action(f'<span style="color:{ORANGE}">{label}</span>', GREY, 28) if working else
+               action(label, MAIN, 28))
+    return text(x + 12, y + 4, w - 24, caption, 18, CARD_GREY) + box(x, y + 32, w, 122, button_(w, 122))
+
+
+def rifles_p(rows, fetches, y=120, header=True, scroll=0.0):
+    """The Rifles tile in portrait: the title, the rifles kept, then the ways to add one."""
+    out = (status(150, 14) + text(20, 52, 240, "Rifles", 27, ORANGE, "right", 32)) if header else ""
+    out += rows_at(8, y, 256, 96, rows)
+    y += len(rows) * 116
+    for f in fetches:
+        out += fetch_block(8, y, 256, *f)
+        y += 174
+    return screen("P", out + box(270, 120 + int(scroll * 260), 4, 70, "", "background:#757575;border-radius:2px"))
 WEATHER = [row_look("Update", "Kestrel"), row_look("Read now", "read 2 min ago", left=icon("refresh")),
            row_look("Temperature", "18 °C • Kestrel"), row_look("Station pressure", "1009 hPa • Kestrel"),
            row_look("Humidity", "52 % • Kestrel")]
@@ -190,7 +214,7 @@ def rifle_page():
     """A rifle's page: Back, its name, whether it is in use, its numbers as the Kestrel sent them; Delete last."""
     head_ = button(8, 8, 92, 92, CHEVRON) + status(150, 14) + text(60, 56, 200, RIFLE, 22, ORANGE,
                                                                   "right", 26)
-    return screen("P", head_ + box(8, 120, 256, 96, picked("In use", None)(256, 96)) +
+    return screen("P", head_ + box(8, 120, 256, 96, in_use("In use", None)(256, 96)) +
                   info_lines([("Velocity", "863 m/s"), ("Zero", "97 m"), ("Sight height", "65 mm"),
                               ("Twist", "1:8 in, right"), ("Drag", "Custom curve")], 236) +
                   box(270, 120, 4, 70, "", "background:#757575;border-radius:2px"))
@@ -243,14 +267,15 @@ R1 = (title(R1_TITLE, "Works out the holds for every target of a stage, for the 
               note("<b>How many targets</b> the card holds is the dope card's own setting, Settings › Stage › Card "
                    "size: 1, 10, 12 or 15. With 1 the card has one target's row; it works the same (board 27.2)."))) +
       row(col(280, head("WEATHER"), shot(tile_page("P", "Weather", WEATHER[:3]))),
-          col(280, head("RIFLES"), shot(tile_page("P", "Rifles", RIFLES[:3]))),
+          col(280, head("RIFLES"), shot(rifles_p(RIFLES, [READ_5700]))),
           col(280, head("TARGET CARD"), shot(stage_p())),
           col(316, head("&nbsp;"),
               note("<b>Weather:</b> one set for the whole resolver. <b>Update</b> says where it comes from: the "
                    "Kestrel, read whenever the unit reads it, or typed here by hand.", 0),
-              note("<b>Rifles:</b> the rifles kept on the unit, up to six. The one in use is orange with a tick. Tap a "
-                   "rifle to see its numbers. The last rows add one: <b>Kestrel 5700</b> reads the gun selected on "
-                   "the Kestrel; <b>Kestrel app</b> receives one sent from the phone."),
+              note("<b>Rifles:</b> the rifles kept on the unit, up to six. The one in use is outlined in white, "
+                   "with a tick. Tap a rifle to see its numbers. Below them, in orange, the ways to add one: "
+                   "<b>Read the rifle</b> reads the gun selected on a Kestrel 5700; <b>Receive</b> takes one sent "
+                   "from the Kestrel app."),
               note("<b>Target card:</b> its first row says what the holds are worked out with: the rifle in use and "
                    "the weather. Then the wind, then a row per target, the current one outlined in white."))) +
       row(col(456, head("LANDSCAPE: TWO ROWS TO A SCREEN"), shot(tile_page("L", "Weather", WEATHER[:2]))),
@@ -265,8 +290,8 @@ R1 = (title(R1_TITLE, "Works out the holds for every target of a stage, for the 
           col(280, head("&nbsp;"), shot(rifle_page_end(), "Its page, at the end")),
           col(280, head("THE END OF THE CARD"), shot(stage_end())),
           col(316, head("&nbsp;"),
-              note("<b>A rifle's page</b> shows its numbers as the Kestrel sent them; <b>Drag</b> reads G1 or G7 with its ballistic coefficient, or Custom curve for a bullet from the Kestrel's library. <b>In use</b> is orange with a "
-                   "tick; on another rifle the same row reads <b>Use this rifle</b>. <b>Delete this rifle</b> is last "
+              note("<b>A rifle's page</b> shows its numbers as the Kestrel sent them; <b>Drag</b> reads G1 or G7 with its ballistic coefficient, or Custom curve for a bullet from the Kestrel's library. <b>In use</b> is outlined "
+                   "in white, with a tick; on another rifle the same place holds <b>Use this rifle</b>, in orange. <b>Delete this rifle</b> is last "
                    "and asks first.", 0),
               note("<b>The end of the card:</b> <b>Add target</b> adds the next one. <b>Send to the dope card</b> "
                    "puts every target's holds on the dope card, target to target; the line above it says where the "
@@ -308,15 +333,6 @@ def from_cell(caption="From", value="3:00", size=40):
     return value_cell(caption, value, "", "", size)
 
 
-def working_row(label, value, left=""):
-    """A row while what it started is under way: grey, its words in orange (board 00)."""
-    return row_look(label, value, GREY, left, ORANGE)
-
-
-def dim_row(label, value, left=""):
-    return row_look(label, value, GREY, left, SOFT)
-
-
 def editor_screen(title_text, value, minus, plus):
     from screens import editor
     return editor(title_text, value, minus, plus)
@@ -332,7 +348,7 @@ def confirm_screen(question, action_label):
 def card_one_p():
     """Card size 1: the same card, with one target's row; Add target is gone, as on any full card."""
     return screen("P", rows_at(8, 8, 264, 133, [solved_with(IN_USE), stage_wind("4.0", "from 3:00 at A"),
-                                                target("A", "520 m • ref.", "3.5", "R0.9", None, True)]))
+                                                target("A", "520 m • 0°", "3.5", "R0.9", None, True)]))
 
 
 def target_a_page_p():
@@ -340,9 +356,9 @@ def target_a_page_p():
     back = action(f'<span style="color:{ORANGE};font-size:40px">‹ A</span>', GREY)
     return screen("P", at(8, 8, 122, 96, back) +
                   at(8, 116, 264, 172, holds_cols("3.5", "R0.9", None, "Wind • 3:00",
-                                                  holds_top("520 m • ref. • 3° up"), 56, 42)) +
+                                                  holds_top("520 m • 0° • 3° up"), 56, 42)) +
                   at(8, 306, 122, 142, value_cell("Range", "520", "m", size=36)) +
-                  at(150, 306, 122, 142, value_cell("Aimed", "ref.", "", size=30, sub="3° up")))
+                  at(150, 306, 122, 142, value_cell("Aimed", "0°", "", size=30, sub="3° up")))
 
 
 def target_page_p():
@@ -382,7 +398,7 @@ def aim_dial(size, turn):
 
 
 def aim_values(x, y, w, cap=16, size=36, gap=52, direction="15° R"):
-    return (text(x, y, w, "Direction from A", cap, CAPTION) +
+    return (text(x, y, w, "Direction", cap, CAPTION) +
             text(x, y + 18, w, direction, size, "#fff", "left", size + 4) +
             text(x, y + gap + 18, w, "Inclination", cap, CAPTION) +
             text(x, y + gap + 36, w, "3° up", size, "#fff", "left", size + 4))
@@ -452,8 +468,8 @@ R2 = (title(R2_TITLE, "How many targets the card holds is the dope card's Card s
                    "Once the card is full, Add target is gone; the last target's page has no Next.", 0),
               note("<b>The holds</b>, read only: elevation and wind in mil, signed as the dope card writes them, "
                    "each in its column under its grey caption."),
-              note("<b>Aimed</b> keeps the target's inclination, and its direction from A. A is the card's "
-                   "reference: its own direction is 0°."))) +
+              note("<b>Aimed</b> keeps the target's direction and inclination. Directions are measured from "
+                   "target A, so A's is 0°."))) +
       row(col(280, head("A STAGE: A TARGET'S PAGE"), shot(target_page_p(), "Tap a target's row")),
           col(456, head("&nbsp;"), shot(target_page_l(), "Landscape")),
           col(456, head("&nbsp;"),
@@ -552,9 +568,10 @@ R3 = (title(R3_TITLE, "The wind is one on the ground for every target: its speed
 
 # ---- 27.4 rifles ------------------------------------------------------------------------------------------------------
 
-def rifles_end(kestrel_row):
-    return tile_page("P", "Rifles", [row_look("TAC22-16", "319 m/s • zero 50 m"), kestrel_row,
-                                     row_look("Kestrel app", "Sent from the phone", left=BT)], scroll=1.0)
+def rifles_end(read=READ_5700, working=False):
+    """The end of the list, scrolled: the last rifle, then the two ways to add one."""
+    return rifles_p([row_look("TAC22-16", "319 m/s • zero 50 m")], [read + (working,), RECEIVE + (False,)],
+                    y=8, header=False, scroll=1.0)
 
 
 def receive_waiting():
@@ -582,23 +599,21 @@ def rifle_other_page():
 R4_TITLE = "Rifles: the ones kept, and adding one"
 R4 = (title(R4_TITLE, "Up to six rifles are kept on the unit; one is in use for every hold. A new one comes from "
                       "the Kestrel: the gun selected on a Kestrel 5700, or one sent from the Kestrel app.") +
-      row(col(280, head("THE END OF THE LIST"), shot(rifles_end(row_look("Kestrel 5700", "Its selected gun",
-                                                                          left=BT)))),
-          col(280, head("READING THE KESTREL 5700"), shot(rifles_end(working_row("Kestrel 5700", "Reading the rifle…",
-                                                                                  left=BT)))),
-          col(280, head("&nbsp;"), shot(rifles_end(row_look("Kestrel 5700", "Read in 14.9 s",
-                                                            left=BT)))),
+      row(col(280, head("THE END OF THE LIST"), shot(rifles_end())),
+          col(280, head("READING THE KESTREL 5700"), shot(rifles_end(("From a Kestrel 5700", "Reading…"), True))),
+          col(280, head("&nbsp;"), shot(rifles_end(("Read: 6.5cm-140-24", "Read the rifle")))),
           col(316, head("&nbsp;"),
-              note("<b>Kestrel 5700</b> reads the gun selected on the Kestrel, about 15 s. While it reads, the row "
-                   "is grey with orange words and says how it goes; a tap does nothing then.", 0),
+              note("<b>Read the rifle</b> reads the gun selected on the Kestrel 5700, about 15 s. While it reads, "
+                   "the button is grey with orange words, as Pull on the dope tile; a tap does nothing then. The "
+                   "line above it then says which rifle was read.", 0),
               note("The rifle read becomes the one in use. One with the same name replaces the one kept; with six "
                    "kept, it replaces the one read longest ago."),
               note("The Kestrel must be on: in HUD mode, in HUD Connect; in Phone mode, in its normal Bluetooth "
                    "mode with the phone app closed (Settings › Kestrel)."))) +
-      row(col(280, head("FROM THE KESTREL APP"), shot(receive_waiting(), "Tap Kestrel app")),
+      row(col(280, head("FROM THE KESTREL APP"), shot(receive_waiting(), "Tap Receive")),
           col(280, head("&nbsp;"), shot(receive_done(), "A rifle arrived")),
           col(632, head("&nbsp;"),
-              note("<b>Kestrel app</b> shows the unit to the phone as a Kestrel. In the app, connect to the name "
+              note("<b>Receive</b> shows the unit to the phone as a Kestrel. In the app, connect to the name "
                    "shown and send the gun; the line follows: <b>Waiting for the phone</b>, <b>Connected</b>, "
                    "<b>Receiving</b>. The rifle received becomes the one in use; <b>Done</b> returns to the list.",
                    0),
