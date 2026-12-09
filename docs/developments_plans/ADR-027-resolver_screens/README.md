@@ -1,6 +1,6 @@
 # ADR-027: the resolver's screens, designed on boards first
 
-Status: **Draft**, not approved.
+Status: **Open**. Boards 27.1 to 27.5 approved by the owner on 2026-12-10 ("Update the ADR with my approval"); steps 1 and 2 done, step 3 under way.
 
 ## What we want
 
@@ -40,7 +40,14 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
 
 1. **The screens as they are, walked by the owner:** every resolver screen snapped on a unit with the resolver, in both rotations, set beside ADR-023's boards. The owner walks a stage from an empty unit to Send, and says where it confuses; each point is recorded in the owner's words, with the screen it is on.
 2. **The boards, redrawn with the owner:** with the manual's tools (`docs/user_manual/tools`, the same parts, sizes and colours as the other boards) and published to the boards' canvas, in default settings. They answer step 1's points, and they draw the screens 7b will need (the direction of fire on the aim screen and target A's page, the declination on the Weather page) so the new layout has room for them, built later. The boards are kept in this ADR's folder, not in the manual, as published builds have no resolver. Iterated with the owner until approved.
-3. **The firmware brought to the approved boards:** each screen built as drawn, measured against its board in both rotations; anything the boards cannot do on the unit is raised, not substituted.
+3. **The firmware brought to the approved boards:** each screen built as drawn, measured against its board in both rotations; anything the boards cannot do on the unit is raised, not substituted. What changes:
+   - **The tiles:** the level's column moves two to the right (timer, level and dope card in column 4, Settings in 5), so Weather, Rifles and the target card take columns 1 to 3 of the level's row, moved between by sideways swipes only. Column 0 keeps the unit's own screens (the update, the factory's and the compass's calibration). The set-up tile below the resolver goes. One layout for every build: a build without the resolver has the same columns, empty left of the level. The test tools (`rc_run.py`, `ui_snaps.py`) follow the new columns.
+   - **Weather:** the Weather page becomes the tile, its title on top and no Back; its rows as they are.
+   - **Rifles:** the rifles kept, the one in use outlined in white with a tick, each with its velocity and zero; then **Read from Kestrel 5700**, an orange action as the dope tile's Pull. A rifle's page: In use, or Use this rifle; its velocity, zero, sight height, twist and drag; its bullet's weight and diameter; where it came from; Delete this rifle. Each kept rifle's numbers are worked out once at start and on each read, kept in RAM; nothing stored changes. **Receive from Kestrel app** is drawn but not shown until 6b builds it (a button that cannot act is not shown).
+   - **The target card:** what the holds are worked out with (the rifle in use, the weather and its source), the Wind, a row per target, Add target, where the dope card stands, Send, then Clear all (which asks first). Every holds block, on a row or a target's page, in two columns, each its caption over its value. Target A's direction reads 0°.
+   - **The aim screen:** the dial of the direction, Direction and Inclination, live.
+   - **Range:** 1 m a press, 10 m a step while held.
+   - **Card size 1** in Settings › Stage, shared with the dope card. Card size is stored as the count, so nothing stored changes.
 4. **One test session on a unit with the resolver:** a stage walked from an empty unit to Send by the owner, the holds still agreeing with the Kestrel's (ADR-023's check), `ui_snaps.py` across every resolver screen in both rotations, `scenario state_change`.
 
 ## How the unit shows it works
@@ -49,6 +56,11 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
 - Every resolver screen matches its approved board, in both rotations, no text cut.
 - The holds on a 12-target stage agree with the Kestrel's to 0.1 mil, as in ADR-023.
 - A build without the resolver is unchanged: no stage card, no left swipe on the level.
+
+## Left out of the approved boards
+
+- The screens 7b will need (the direction of fire, the declination), which step 2 meant to draw: the approved boards do not draw them. They are drawn with 7b.
+- The bullet's maker and model on a rifle's page (board 27.1): the resolver's interface does not give them today; the page shows the bullet's weight and diameter until it does.
 
 ## Not in this ADR
 
