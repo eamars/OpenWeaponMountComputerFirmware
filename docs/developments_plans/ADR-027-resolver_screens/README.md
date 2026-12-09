@@ -11,6 +11,8 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
 - "The next would be re-opening the Ballistic resolver. The current UI is a bit confusing."
 - Mockup first: the boards are designed before any code changes.
 - The resolver's computing part stays as ADR-023 set it: not distributed, not in this repository, and not built by CI, so no published binary carries it.
+- Where the resolver is going (2026-12-09): later it runs on a dedicated device, a hub that takes in the Kestrel, a wind meter or a phone app and streams to other units as a Kestrel does. A Kestrel set up as a weather station that streams its weather is one more source. Until that device exists the resolver lives on this unit, so it can be tested. Its settings, set-up and screens are therefore designed apart from the rest of the unit's, in the same style.
+- First finding from using it without the manual (2026-12-09): "where do I get, and inspect my gun data". The owner's idea: rifles, the stage's targets and the weather each get their own tile, the rifles kept as a list in the way the dope card keeps targets, with importing at one end of the list.
 
 ## What we know (checked in the code, 2026-12-09)
 
