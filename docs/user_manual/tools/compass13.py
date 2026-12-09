@@ -61,12 +61,12 @@ INNER = f"""
 <div>
 <div class="h">STRONG FIELD</div>
 {STRONG}
-<p class="note"><b>The compass has learnt, but the field is far stronger than the Earth's:</b> something magnetic is close, and bearings may be off. Best: move away and Try again. <b>Save</b> keeps this calibration anyway, where no better spot can be had.</p>
+<p class="note"><b>The field read far stronger than the Earth's as it turned:</b> something magnetic is close, and bearings may be off. Best: move away and Try again. <b>Save</b> keeps this calibration anyway, where no better spot can be had. Judged first, however sure the compass is.</p>
 </div>
 <div>
 <div class="h">DID NOT SETTLE</div>
 {SETTLE}
-<p class="note">After the three moves the compass is still unsure of itself (its accuracy under medium): most often a turn that did not go all the way round. Try again starts at the still step.</p>
+<p class="note">After the three moves, in a field of normal strength, the compass is still unsure of itself (its accuracy under medium): most often a turn that did not go all the way round. Try again starts at the still step.</p>
 </div>
 <div>
 <div class="h">NOT STEADY</div>

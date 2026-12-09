@@ -156,6 +156,9 @@ static int64_t routine_start_us = 0;
 static int field_count = 0;
 static float field_sum = 0;
 static float field_sq_sum = 0;
+// Every reading, however sure the sensor is: near steel it never becomes sure, and the strength is what says why
+static int all_count = 0;
+static float all_sum = 0;
 static float field_min = 0;
 static float field_max = 0;
 static uint8_t last_status = 0;
@@ -434,6 +437,8 @@ static void field_reset(void) {
     field_count = 0;
     field_sum = 0;
     field_sq_sum = 0;
+    all_count = 0;
+    all_sum = 0;
     field_min = 0;
     field_max = 0;
 }
@@ -478,7 +483,12 @@ static void sample_field(float * strength, uint8_t * status) {
         return;
     }
     last_status = *status;
-    if (*status < CC_SETTLED_STATUS || esp_timer_get_time() < quiet_until_us) {
+    if (esp_timer_get_time() < quiet_until_us) {
+        return;
+    }
+    all_sum += *strength;
+    all_count++;
+    if (*status < CC_SETTLED_STATUS) {
         return;
     }
     if (field_count == 0) {
@@ -501,13 +511,20 @@ static void judge(void) {
     result_sd = sqrtf(fmaxf(0.0f, variance));
     const bool settled = last_status >= CC_SETTLED_STATUS && field_count >= min_count &&
                          result_mean >= CC_EARTH_MIN_UT;
-    const bool strong = settled && result_mean > CC_EARTH_MAX_UT;
+    // The strength first, from every reading: a strong field keeps the sensor unsure, so judged on the sure readings
+    // alone it would read as not settled and blame the turning (ADR-026 step 9, the owner's run near steel)
+    const float all_mean = all_count > 0 ? all_sum / (float) all_count : 0;
+    const bool strong = all_count >= min_count && all_mean > CC_EARTH_MAX_UT;
     const bool steady = result_sd < CC_STEADY_SD_UT;
-    const cc_step_t verdict = !settled ? CC_FAIL_SETTLE : strong ? CC_WARN_STRONG :
+    const cc_step_t verdict = strong ? CC_WARN_STRONG : !settled ? CC_FAIL_SETTLE :
                               !steady ? CC_FAIL_UNSTEADY : CC_PASS;
-    ESP_LOGI(TAG, "judged status=%u n=%d mean=%.1f min=%.1f max=%.1f sd=%.1f t=%" PRId64 " -> %s", last_status,
-             field_count, (double) result_mean, (double) field_min, (double) field_max, (double) result_sd,
-             (esp_timer_get_time() - routine_start_us) / 1000, step_names[verdict]);
+    ESP_LOGI(TAG, "judged status=%u n=%d mean=%.1f min=%.1f max=%.1f sd=%.1f all_n=%d all_mean=%.1f t=%" PRId64
+             " -> %s", last_status, field_count, (double) result_mean, (double) field_min, (double) field_max,
+             (double) result_sd, all_count, (double) all_mean, (esp_timer_get_time() - routine_start_us) / 1000,
+             step_names[verdict]);
+    if (strong) {
+        result_mean = all_mean;     // shown on the gauge, and kept in the record if the user saves it
+    }
 
     if (verdict == CC_PASS) {
         show_step(end_routine(true) ? CC_PASS : CC_FAIL_RESTART);
