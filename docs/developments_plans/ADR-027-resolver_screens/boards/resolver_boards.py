@@ -23,8 +23,9 @@ MAIN = "#f57c00"            # the main action, and the one picked in a list (boa
 CAPTION = "#bdbdbd"
 SOFT = "#e0e0e0"
 
-RIFLE = "6.5CM ELD-M"       # a Kestrel sends at most 12 characters
-RIFLE_LINE = "826 m/s • G7 0.301"
+# As the Kestrel sends them (the emulator's guns): a name of at most 12 characters, its muzzle velocity, its zero
+RIFLE = "6.5cm-140-24"
+RIFLE_LINE = "863 m/s • zero 97 m"
 
 
 # ---- parts -----------------------------------------------------------------------------------------------------------
@@ -177,7 +178,7 @@ def stage_end():
 # ---- rifles and weather ----------------------------------------------------------------------------------------------
 
 BT = icon("bluetooth")
-RIFLES = [picked(RIFLE, RIFLE_LINE), row_look("22LR SK 40", "327 m/s • G1 0.135"),
+RIFLES = [picked(RIFLE, RIFLE_LINE), row_look("TAC22-16", "319 m/s • zero 50 m"),
           row_look("Kestrel 5700", "Its selected gun", left=BT),
           row_look("Kestrel app", "Receive a rifle from it", left=BT)]
 WEATHER = [row_look("Update", "Kestrel"), row_look("Read now", "read 2 min ago", left=icon("refresh")),
@@ -194,17 +195,20 @@ def info_lines(pairs, y, w=256):
 
 def rifle_page():
     """A rifle's page: Back, its name, whether it is in use, its numbers as the Kestrel sent them; Delete last."""
-    head_ = button(8, 8, 92, 92, CHEVRON) + status(150, 14) + text(100, 44, 160, "6.5CM<br>ELD-M", 22, ORANGE,
+    head_ = button(8, 8, 92, 92, CHEVRON) + status(150, 14) + text(60, 56, 200, RIFLE, 22, ORANGE,
                                                                   "right", 26)
     return screen("P", head_ + box(8, 120, 256, 96, picked("In use", None)(256, 96)) +
-                  info_lines([("Velocity", "826 m/s"), ("Drag", "G7 0.301"), ("Zero", "100 m"),
-                              ("Sight height", "45 mm"), ("Twist", "1:8 in, right")], 236) +
+                  info_lines([("Velocity", "863 m/s"), ("Zero", "97 m"), ("Sight height", "65 mm"),
+                              ("Twist", "1:8 in, right"), ("Drag", "Custom curve")], 236) +
                   box(270, 120, 4, 70, "", "background:#757575;border-radius:2px"))
 
 
 def rifle_page_end():
-    return screen("P", info_lines([("Bullet", "9.5 g • 6.7 mm"), ("From", "Kestrel 5700")], 16) +
-                  box(8, 112, 264, 96, danger("Delete this rifle")(264, 96)) +
+    bullet = (f'<div style="font-size:19px;line-height:24px;color:{CAPTION}">Bullet</div>'
+              f'<div style="font-size:23px;line-height:30px">Hornady ELD Match</div>'
+              f'<div style="font-size:23px;line-height:30px">9.07 g • 6.71 mm</div>')
+    return screen("P", box(20, 16, 232, 90, bullet) + info_lines([("From", "Kestrel 5700")], 112) +
+                  box(8, 172, 264, 96, danger("Delete this rifle")(264, 96)) +
                   box(270, 300, 4, 70, "", "background:#757575;border-radius:2px"))
 
 
@@ -266,7 +270,7 @@ R1 = (title(R1_TITLE, "Works out the holds for every target of a stage, for the 
           col(280, head("&nbsp;"), shot(rifle_page_end(), "Its page, at the end")),
           col(280, head("THE END OF THE CARD"), shot(stage_end())),
           col(316, head("&nbsp;"),
-              note("<b>A rifle's page</b> shows its numbers as the Kestrel sent them. <b>In use</b> is orange with a "
+              note("<b>A rifle's page</b> shows its numbers as the Kestrel sent them; <b>Drag</b> reads G1 or G7 with its ballistic coefficient, or Custom curve for a bullet from the Kestrel's library. <b>In use</b> is orange with a "
                    "tick; on another rifle the same row reads <b>Use this rifle</b>. <b>Delete this rifle</b> is last "
                    "and asks first.", 0),
               note("<b>The end of the card:</b> <b>Add target</b> adds the next one. <b>Send to the dope card</b> "
