@@ -49,7 +49,7 @@ static const dope_settings_t dope_settings_default = {
     .pull_count = 5,
     .target_count = 12,
 };
-static const uint8_t target_count_values[] = {10, 12, 15};
+static const uint8_t target_count_values[] = {1, 10, 12, 15};     // 1: a single target, as a Kestrel's front screen
 
 // The target the level shows (ADR-018), and who shows it there (the level's foreground)
 static int current_target = -1;
@@ -567,7 +567,9 @@ void dope_target_from_kestrel(dope_target_t * target, float elevation_mil, float
 // past 10 are entered by hand and stay (owner, 2026-11-07). The names follow the Kestrel's, which can differ
 // between Target Cards (owner, 2026-11-07). Saved once each
 static void apply_pull(const kestrel_status_t * s) {
-    for (int i = 0; i < KL_TARGET_COUNT; i++) {
+    // Only the card's shown targets: on a card of one, the targets kept hidden past it stay
+    const int replaced = dope_target_count() < KL_TARGET_COUNT ? dope_target_count() : KL_TARGET_COUNT;
+    for (int i = 0; i < replaced; i++) {
         dope_target_t * target = &dope_card.target[i];
         memset(target, 0, sizeof(*target));
         if (i < s->target_count) {
@@ -589,7 +591,7 @@ static void apply_pull(const kestrel_status_t * s) {
         ESP_LOGI(TAG, "target names now %s, as the Kestrel's", s->numbered ? "1, 2, 3" : "A, B, C");
     }
     refresh_card();
-    ESP_LOGI(TAG, "first %d targets replaced by %d from the Kestrel", KL_TARGET_COUNT, s->target_count);
+    ESP_LOGI(TAG, "first %d targets replaced by %d from the Kestrel", replaced, s->target_count);
 }
 
 
@@ -670,6 +672,10 @@ static void pull_clicked_cb(lv_event_t * e) {
     // The Kestrel fills unused targets with defaults, so the card cannot tell which are set up: the shooter says
     // how many, from the first (owner, 2026-11-07). At most its 10, or fewer on a smaller card
     int max = dope_target_count() < KL_TARGET_COUNT ? dope_target_count() : KL_TARGET_COUNT;
+    if (max == 1) {
+        kestrel_request_pull(1);    // a card of one target: nothing to ask
+        return;
+    }
     const value_editor_params_t params = {
         .title = "Targets to pull",
         .value = dope_settings.pull_count > max ? max : dope_settings.pull_count,
@@ -945,7 +951,7 @@ Settings page: Dope (ADR-008: each change stored when made)
 */
 
 static const char * const target_names_option_names[] = {"A, B, C", "1, 2, 3"};
-static const char * const target_count_option_names[] = {"10 targets", "12 targets", "15 targets"};
+static const char * const target_count_option_names[] = {"1 target", "10 targets", "12 targets", "15 targets"};
 
 
 static int get_target_names(void * ctx) {
@@ -979,6 +985,12 @@ static void set_target_count(int index, void * ctx) {
 }
 
 
+// A card of one target has no next one: the setting is not shown
+static bool card_has_more_targets(void) {
+    return dope_target_count() > 1;
+}
+
+
 static bool get_next_on_recoil(void * ctx) {
     return dope_settings.next_target_on_recoil;
 }
@@ -1003,6 +1015,7 @@ void dope_settings_reset(void) {
 
 void dope_settings_add_rows(settings_page_t * page) {
     settings_row_choice(page, "Target names", target_names_option_names, 2, get_target_names, set_target_names, NULL);
-    settings_row_choice(page, "Card size", target_count_option_names, 3, get_target_count, set_target_count, NULL);
+    settings_row_choice(page, "Card size", target_count_option_names, 4, get_target_count, set_target_count, NULL);
     settings_row_toggle(page, "Next target on a shot", get_next_on_recoil, set_next_on_recoil, NULL);
+    settings_row_shown_when(page, card_has_more_targets);
 }

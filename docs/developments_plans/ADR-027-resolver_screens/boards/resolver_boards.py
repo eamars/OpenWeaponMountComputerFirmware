@@ -392,7 +392,7 @@ def target_page_p():
     nxt = action(f'<span style="font-size:22px;color:{CAPTION}">Next</span>&nbsp;'
                  f'<span style="color:{ORANGE};font-size:40px">C</span>', GREY)
     return screen("P", at(8, 8, 122, 96, back) + at(150, 8, 122, 96, nxt) +
-                  at(8, 116, 264, 172, holds_cols("2.5", "R0.6", "0.9", "Wind • 2:30", holds_top("410 m • 15° R • 3° up"), 56, 42)) +
+                  at(8, 116, 264, 172, holds_cols("2.5", "R0.6", "0.9", "Wind • 2:30", holds_top("410 m • 15° R • 3° up"), 56, 32)) +
                   at(8, 306, 122, 142, value_cell("Range", "410", "m", size=36)) +
                   at(150, 306, 122, 142, value_cell("Aimed", "15° R", "", size=30, sub="3° up")))
 
@@ -400,7 +400,7 @@ def target_page_p():
 def target_page_l():
     back = action(f'<span style="color:{ORANGE};font-size:40px">‹ B</span>', GREY)
     return screen("L", at(8, 8, 133, 122, back) +
-                  at(150, 8, 298, 122, holds_cols("2.5", "R0.6", "0.9", "Wind • 2:30", "", 50, 38)) +
+                  at(150, 8, 298, 122, holds_cols("2.5", "R0.6", "0.9", "Wind • 2:30", "", 50, 32)) +
                   at(8, 150, 133, 122, value_cell("Range", "410", "m", size=34)) +
                   at(161, 150, 134, 122, value_cell("Aimed", "15° R", "", size=28, sub="3° up")) +
                   at(315, 150, 133, 122, action(f'<span style="font-size:20px;color:{CAPTION}">Next</span>&nbsp;'

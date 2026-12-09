@@ -6,48 +6,40 @@
 #include <string.h>
 
 #include "esp_err.h"
+#include "esp_log.h"
 
 #include "app_cfg.h"
 #include "ballistics.h"
 #include "display_shape.h"
 #include "kestrel_service.h"
+#include "main_tileview.h"
+#include "settings_ui.h"
 #include "system_config.h"
+#include "ui_bridge.h"
 #include "value_editor.h"
 #include "ui_confirm.h"
 #include "ui_theme.h"
 
-// The resolver's set-up tile, below the stage card (ADR-023 board 6's list): the rifle in use and how to get one, the
-// weather's summary, the rifle's numbers, Delete this rifle and Clear the stage. Rifle opens the list of the rifles
-// kept on the unit (board 2), to pick the one in use. Weather opens the Weather page (board 5): Update
-// (Kestrel or Hand), Read now, the values, Pressure given as, and the density altitude worked out. Rows are locked to
-// the grid (96 px or more in portrait, 122 px in landscape); a row is shown only while it does something.
+// The resolver's set-up, two tiles in the row left of the level (ADR-027 boards 27.1, 27.4, 27.5). Each is a page as
+// Settings' are, its title in the header with the Wi-Fi and battery status, and no Back: a sideways swipe leaves it.
+// - Rifles: the rifles kept on the unit, the one in use outlined in white with a tick, each with its velocity and
+//   zero; then Read from Kestrel 5700, the action that adds one. A rifle opens its page: In use or Use this rifle, its
+//   numbers as received, Delete this rifle.
+// - Weather: Update (Kestrel or Hand), Read now, the values, Pressure given as, and the density altitude worked out.
+// Rows are locked to the grid (96 px in portrait, 122 px in landscape); a row is shown only while it does something.
 
 #define SETUP_GAP_PX UI_GAP_PX
 #define SETUP_ROW_PORTRAIT_PX UI_ROW_PX
 #define SETUP_ROW_LANDSCAPE_PX UI_ACTION_PX
 #define SETUP_ROW_INSET_PX 16
-#define SETUP_HEADER_PORTRAIT_PX 92     // the Weather page's Back and title, as the settings pages
-#define SETUP_SIDE_LANDSCAPE_PX UI_ACTION_PX    // the Weather page's Back and title, left
+#define SETUP_HEADER_PORTRAIT_PX 92     // Back and the title across the top, as the settings pages
+#define SETUP_SIDE_LANDSCAPE_PX UI_ACTION_PX    // Back and the title in a column on the left
+#define SETUP_TITLE_LANDSCAPE_Y 132     // the title's top in landscape, under Back's place (board 27.1)
+#define SETUP_OUTLINE_PX 3              // the rifle in use's white outline, as the target card's current target
+#define SETUP_INFO_LINE_PX 40           // a line of a rifle's numbers
 #define SETUP_REFRESH_MS 300
 
-typedef enum {
-    ROW_RIFLE,
-    ROW_READ,
-    ROW_WEATHER,
-    ROW_THIS_RIFLE,
-    ROW_DELETE,
-    ROW_CLEAR,
-    ROW_COUNT,
-} setup_row_t;
-
-// What the question before a red button is about
-typedef enum {
-    CONFIRM_CLEAR_STAGE,
-    CONFIRM_DELETE_RIFLE,
-} confirm_t;
-
-#define RIFLE_ROW_NONE BALLISTICS_RIFLE_MAX     // the rifle list's last row: "No rifles yet"
-#define RIFLE_ROW_COUNT (BALLISTICS_RIFLE_MAX + 1)
+#define TAG "ResolverSetup"
 
 typedef enum {
     W_UPDATE,
@@ -63,49 +55,52 @@ typedef enum {
     W_COUNT,
 } weather_row_t;
 
-// A list of rows locked to the grid
+// The rifles list: the kept rifles, "No rifles yet" when there are none, and the read
+#define RIFLE_ROW_NONE BALLISTICS_RIFLE_MAX
+#define RIFLE_ROW_READ (BALLISTICS_RIFLE_MAX + 1)
+#define RIFLE_ROW_COUNT (BALLISTICS_RIFLE_MAX + 2)
+
+// A rifle's numbers on its page
+typedef enum {
+    INFO_VELOCITY,
+    INFO_ZERO,
+    INFO_SIGHT,
+    INFO_TWIST,
+    INFO_DRAG,
+    INFO_BULLET,
+    INFO_FROM,
+    INFO_COUNT,
+} info_line_t;
+
+// A page on a tile: its header (Back, when it has one; the status; the title) and its list
 typedef struct {
+    lv_obj_t * root;
+    lv_obj_t * back;
+    lv_obj_t * status;
+    lv_obj_t * title;
     lv_obj_t * list;
-    lv_obj_t ** rows;
+    lv_obj_t ** rows;           // locked to the grid; NULL for a page that scrolls freely
     int count;
-} row_list_t;
+} page_t;
 
 // A full-screen choice of two (embedded-ui-design rule 4): the current one marked
 typedef void (*choice_cb_t)(int index);
 
-static lv_obj_t * tile = NULL;
-static value_editor_t * editor = NULL;
-static lv_timer_t * refresh_timer = NULL;
 static bool portrait = false;
 
-// The set-up list
-static lv_obj_t * list = NULL;
-HEAPS_CAPS_ATTR static lv_obj_t * rows[ROW_COUNT];
-HEAPS_CAPS_ATTR static lv_obj_t * captions[ROW_COUNT];
-HEAPS_CAPS_ATTR static lv_obj_t * values[ROW_COUNT];
-HEAPS_CAPS_ATTR static row_list_t setup_list;
-
-// The Weather page
-static lv_obj_t * weather_page = NULL;
-static lv_obj_t * weather_back = NULL;
-static lv_obj_t * weather_title = NULL;
-static lv_obj_t * weather_list = NULL;
+// The Weather tile
+static lv_obj_t * weather_tile = NULL;
+static value_editor_t * weather_editor = NULL;
+static lv_timer_t * weather_timer = NULL;
+HEAPS_CAPS_ATTR static page_t weather_page;
 HEAPS_CAPS_ATTR static lv_obj_t * weather_rows[W_COUNT];
-HEAPS_CAPS_ATTR static lv_obj_t * weather_captions[W_COUNT];
 HEAPS_CAPS_ATTR static lv_obj_t * weather_values[W_COUNT];
-HEAPS_CAPS_ATTR static row_list_t weather_row_list;
+static uint32_t weather_shown_visible = UINT32_MAX;
+static uint32_t weather_shown_change = UINT32_MAX;
+static uint32_t weather_shown_kestrel = UINT32_MAX;
+static int32_t weather_shown_age_min = INT32_MIN;
 
-// The rifle list
-static lv_obj_t * rifle_page = NULL;
-static lv_obj_t * rifle_back = NULL;
-static lv_obj_t * rifle_title = NULL;
-static lv_obj_t * rifle_list = NULL;
-HEAPS_CAPS_ATTR static lv_obj_t * rifle_rows[RIFLE_ROW_COUNT];
-HEAPS_CAPS_ATTR static lv_obj_t * rifle_captions[RIFLE_ROW_COUNT];
-HEAPS_CAPS_ATTR static lv_obj_t * rifle_values[RIFLE_ROW_COUNT];
-HEAPS_CAPS_ATTR static row_list_t rifle_row_list;
-
-// The choice screen
+// The choice screen, on the Weather tile
 static lv_obj_t * choice_screen = NULL;
 static lv_obj_t * choice_back = NULL;
 static lv_obj_t * choice_title = NULL;
@@ -114,15 +109,29 @@ HEAPS_CAPS_ATTR static lv_obj_t * choice_labels[2];
 HEAPS_CAPS_ATTR static lv_obj_t * choice_subs[2];
 static choice_cb_t choice_cb = NULL;
 
-// The question before Clear the stage or Delete this rifle
-static ui_confirm_t * confirm = NULL;
-static confirm_t confirm_action = CONFIRM_CLEAR_STAGE;
+// The Rifles tile
+static lv_obj_t * rifles_tile = NULL;
+static lv_timer_t * rifles_timer = NULL;
+HEAPS_CAPS_ATTR static page_t rifles_page;
+HEAPS_CAPS_ATTR static lv_obj_t * rifle_rows[RIFLE_ROW_COUNT];
+HEAPS_CAPS_ATTR static lv_obj_t * rifle_marks[BALLISTICS_RIFLE_MAX];
+HEAPS_CAPS_ATTR static lv_obj_t * rifle_names[BALLISTICS_RIFLE_MAX];
+HEAPS_CAPS_ATTR static lv_obj_t * rifle_values[BALLISTICS_RIFLE_MAX];
+static lv_obj_t * read_label = NULL;
+static lv_obj_t * read_note = NULL;             // under the read's words: why the last read failed
+static bool read_started = false;               // the read was started here, so the button follows it
+static uint32_t rifles_shown_visible = UINT32_MAX;
+static uint32_t rifles_shown_id = UINT32_MAX;
+static uint32_t rifles_shown_kestrel = UINT32_MAX;
 
-static uint32_t shown_rifle_id = UINT32_MAX;
-static uint32_t shown_kestrel_sequence = UINT32_MAX;
-static uint32_t shown_change_count = UINT32_MAX;
-static int32_t shown_age_min = INT32_MIN;
-static uint32_t shown_visible = UINT32_MAX;     // which rows of both lists are shown, so they are locked again
+// A rifle's page, on the Rifles tile
+HEAPS_CAPS_ATTR static page_t rifle_page;
+static int rifle_page_index = -1;               // the kept rifle shown; -1 when the page is closed
+static lv_obj_t * rifle_in_use = NULL;          // the line "In use", for the rifle in use
+static lv_obj_t * rifle_use = NULL;             // Use this rifle, the action, for any other
+HEAPS_CAPS_ATTR static lv_obj_t * info_values[INFO_COUNT];
+static lv_obj_t * rifle_delete = NULL;
+static ui_confirm_t * confirm = NULL;           // Delete this rifle asks first
 
 
 /*
@@ -168,7 +177,7 @@ static void format_latitude(char * buf, size_t size, int32_t x10) {
 }
 
 
-// How old the Kestrel's values are, to follow "Kestrel": ", 2 min"; nothing when not read since the unit started
+// How long ago the Kestrel's values were read: "2 min ago", "just now"; empty before any read since the unit started
 // (the unit has no clock, so a read before a restart has no age)
 static void format_age(char * buf, size_t size) {
     const int32_t age_s = ballistics_kestrel_weather_age_s();
@@ -176,40 +185,33 @@ static void format_age(char * buf, size_t size) {
         buf[0] = '\0';
     }
     else if (age_s < 60) {
-        snprintf(buf, size, ", now");
+        snprintf(buf, size, "just now");
     }
     else if (age_s < 3600) {
-        snprintf(buf, size, ", %ld min", (long) (age_s / 60));
+        snprintf(buf, size, "%ld min ago", (long) (age_s / 60));
     }
     else {
-        snprintf(buf, size, ", %ld h", (long) (age_s / 3600));
+        snprintf(buf, size, "%ld h ago", (long) (age_s / 3600));
     }
+}
+
+
+// A rifle's line in the list: "863 m/s • zero 97 m"
+static void format_rifle_line(char * buf, size_t size, const resolver_rifle_info_t * r) {
+    snprintf(buf, size, "%ld m/s • zero %ld m", lroundf(r->muzzle_velocity_ms), lroundf(r->zero_range_m));
 }
 
 
 /*
 ----------------------------------------------------
-Rows locked to the grid
+Pages: the header and rows locked to the grid
 ----------------------------------------------------
 */
 
-static void realign_async(void * p) {
-    row_list_t * l = p;
-    lv_obj_update_layout(l->list);
-    lv_obj_update_snap(l->list, LV_ANIM_OFF);   // back onto a row edge
-}
-
-
-// One height for every shown row, as many as fit, stretched to fill (embedded-ui-design rule 12). The height comes
-// from the screen, so the rows are sized before LVGL lays them out
-static void lock_rows(row_list_t * l, int32_t height) {
-    const int32_t min_row = portrait ? SETUP_ROW_PORTRAIT_PX : SETUP_ROW_LANDSCAPE_PX;
-    const int32_t row_height = display_locked_row_height(height, min_row, SETUP_GAP_PX);
-    for (int i = 0; i < l->count; i++) {
-        lv_obj_set_height(l->rows[i], row_height);
-    }
-    display_locked_list_snap(l->list, (height + SETUP_GAP_PX) / (row_height + SETUP_GAP_PX));
-    lv_async_call(realign_async, l);
+static int32_t screen_width(void) {
+    const int32_t hor = lv_display_get_horizontal_resolution(NULL);
+    const int32_t ver = lv_display_get_vertical_resolution(NULL);
+    return portrait ? LV_MIN(hor, ver) : LV_MAX(hor, ver);
 }
 
 
@@ -220,71 +222,195 @@ static int32_t screen_height(void) {
 }
 
 
-static void lock_all_rows(void) {
-    const int32_t page_height = screen_height() - 2 * DISPLAY_MARGIN_PX -
-                                (portrait ? SETUP_HEADER_PORTRAIT_PX + SETUP_GAP_PX : 0);
-    lock_rows(&setup_list, screen_height() - 2 * DISPLAY_MARGIN_PX);
-    lock_rows(&weather_row_list, page_height);
-    lock_rows(&rifle_row_list, page_height);
+static void realign_async(void * p) {
+    page_t * page = p;
+    lv_obj_update_layout(page->list);
+    lv_obj_update_snap(page->list, LV_ANIM_OFF);   // back onto a row edge
+}
+
+
+// As the settings pages: portrait, the header across the top (Back left, the status over the title right) and the
+// list under it; landscape, a column on the left (Back, the status, the title) and the list right of it. One height
+// for every shown row, as many as fit, stretched to fill (embedded-ui-design rule 12); the height comes from the
+// screen, so the rows are sized before LVGL lays them out
+static void layout_page(page_t * page) {
+    const int32_t m = DISPLAY_MARGIN_PX;
+    const int32_t w = screen_width();
+    const int32_t h = screen_height();
+    const bool has_back = page->back != NULL;
+    int32_t list_height;
+
+    if (portrait) {
+        if (has_back) {
+            lv_obj_set_pos(page->back, m, m);
+            lv_obj_set_size(page->back, SETUP_HEADER_PORTRAIT_PX, SETUP_HEADER_PORTRAIT_PX);
+        }
+        const int32_t text_w = w - 2 * m - (has_back ? SETUP_HEADER_PORTRAIT_PX : 0) - 12;
+        lv_obj_set_width(page->status, text_w);
+        lv_obj_set_width(page->title, text_w);
+        // The largest size at which it fits on one line: 28, 24 or 20 px (a rifle's name has no spaces to break at)
+        static const lv_font_t * const sizes[] = {&lv_font_montserrat_28, &lv_font_montserrat_24,
+                                                  &lv_font_montserrat_20};
+        const lv_font_t * font = sizes[2];
+        for (int i = 0; i < 2; i++) {
+            lv_point_t size;
+            lv_text_get_size(&size, lv_label_get_text(page->title), sizes[i], 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            if (size.x <= text_w) {
+                font = sizes[i];
+                break;
+            }
+        }
+        lv_obj_set_style_text_font(page->title, font, LV_PART_MAIN);
+        lv_obj_set_style_text_align(page->status, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
+        lv_obj_set_style_text_align(page->title, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
+        lv_obj_align(page->status, LV_ALIGN_TOP_RIGHT, -(m + 2), m + 6);
+        lv_obj_align(page->title, LV_ALIGN_TOP_RIGHT, -(m + 12), 52);
+
+        const int32_t top = m + SETUP_HEADER_PORTRAIT_PX + SETUP_GAP_PX;
+        list_height = h - top - m;
+        lv_obj_set_pos(page->list, m, top);
+        lv_obj_set_size(page->list, w - m, list_height);
+        lv_obj_set_style_pad_right(page->list, 2 * m, LV_PART_MAIN);       // rows 256 wide, as the boards draw them
+        lv_obj_set_style_pad_right(page->list, 6, LV_PART_SCROLLBAR);
+    }
+    else {
+        if (has_back) {
+            lv_obj_set_pos(page->back, m, m);
+            lv_obj_set_size(page->back, SETUP_SIDE_LANDSCAPE_PX, UI_ROW_PX);
+        }
+        lv_obj_set_width(page->status, SETUP_SIDE_LANDSCAPE_PX);
+        lv_obj_set_width(page->title, SETUP_SIDE_LANDSCAPE_PX);
+        lv_obj_set_style_text_font(page->title, &lv_font_montserrat_24, LV_PART_MAIN);  // as Settings' column
+        lv_obj_set_style_text_align(page->status, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
+        lv_obj_set_style_text_align(page->title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+        lv_obj_align(page->status, LV_ALIGN_TOP_LEFT, m, has_back ? m + UI_ROW_PX + 8 : m + 6);
+        lv_obj_align(page->title, LV_ALIGN_TOP_LEFT, m, SETUP_TITLE_LANDSCAPE_Y);
+
+        const int32_t left = m + SETUP_SIDE_LANDSCAPE_PX + SETUP_GAP_PX;
+        list_height = h - 2 * m;
+        lv_obj_set_pos(page->list, left, m);
+        lv_obj_set_size(page->list, w - left, list_height);
+        lv_obj_set_style_pad_right(page->list, 12, LV_PART_MAIN);          // rows 294 wide, as the boards draw them
+        lv_obj_set_style_pad_right(page->list, 2, LV_PART_SCROLLBAR);
+    }
+
+    if (page->rows != NULL) {
+        const int32_t min_row = portrait ? SETUP_ROW_PORTRAIT_PX : SETUP_ROW_LANDSCAPE_PX;
+        const int32_t row_height = display_locked_row_height(list_height, min_row, SETUP_GAP_PX);
+        for (int i = 0; i < page->count; i++) {
+            lv_obj_set_height(page->rows[i], row_height);
+        }
+        display_locked_list_snap(page->list, (list_height + SETUP_GAP_PX) / (row_height + SETUP_GAP_PX));
+        lv_async_call(realign_async, page);
+    }
+}
+
+
+static void status_observer_cb(lv_observer_t * observer, lv_subject_t * subject) {
+    char text[40];
+    settings_ui_format_status(text, sizeof(text));
+    lv_label_set_text(lv_observer_get_target_obj(observer), text);
+}
+
+
+static lv_obj_t * create_back(lv_obj_t * parent, lv_event_cb_t cb) {
+    lv_obj_t * back = ui_button_create(parent, UI_LOOK_NEUTRAL);
+    lv_obj_t * label = ui_label_create(back, &lv_font_montserrat_48);
+    lv_obj_set_style_text_color(label, UI_COLOUR_ACCENT, LV_PART_MAIN);
+    lv_label_set_text(label, LV_SYMBOL_LEFT);
+    lv_obj_add_event_cb(back, cb, LV_EVENT_SHORT_CLICKED, NULL);
+    return back;
+}
+
+
+// A page filling the tile, over what is under it; `back` NULL for a tile's own page. `snap`: rows locked to the grid
+static void create_page(page_t * page, lv_obj_t * tile, const char * title, lv_event_cb_t back, bool snap) {
+    lv_obj_t * root = lv_obj_create(tile);
+    lv_obj_remove_style_all(root);
+    lv_obj_set_size(root, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(root, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_scrollable(root, false);
+    lv_obj_set_clickable(root, true);       // a tap between its buttons stays on it
+    page->root = root;
+    page->back = back != NULL ? create_back(root, back) : NULL;
+
+    page->status = lv_label_create(root);
+    lv_obj_set_style_text_font(page->status, &lv_font_montserrat_20, LV_PART_MAIN);
+    lv_obj_set_style_text_color(page->status, UI_COLOUR_TEXT, LV_PART_MAIN);
+    lv_label_set_text(page->status, "");
+    lv_subject_add_observer_obj(ui_wifi_state, status_observer_cb, page->status, NULL);
+    lv_subject_add_observer_obj(ui_battery_level, status_observer_cb, page->status, NULL);
+
+    page->title = lv_label_create(root);
+    lv_obj_set_style_text_font(page->title, &lv_font_montserrat_28, LV_PART_MAIN);
+    lv_obj_set_style_text_color(page->title, UI_COLOUR_ACCENT, LV_PART_MAIN);
+    lv_label_set_long_mode(page->title, LV_LABEL_LONG_MODE_DOTS);
+    lv_label_set_text(page->title, title);
+
+    page->list = lv_obj_create(root);
+    lv_obj_remove_style_all(page->list);
+    lv_obj_set_style_pad_row(page->list, snap ? SETUP_GAP_PX : 0, LV_PART_MAIN);
+    lv_obj_set_flex_flow(page->list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scroll_dir(page->list, LV_DIR_VER);
+    if (snap) {
+        lv_obj_set_scroll_snap_y(page->list, LV_SCROLL_SNAP_START);
+    }
+    page->rows = NULL;
+    page->count = 0;
+}
+
+
+// A row: its caption over its value, left aligned. A row that does something is a grey button; one to read is text,
+// on black
+static lv_obj_t * create_row(lv_obj_t * parent, const char * caption, bool tappable, lv_event_cb_t cb, int id,
+                             lv_obj_t ** value_out) {
+    lv_obj_t * r;
+    if (tappable) {
+        r = ui_button_create(parent, UI_LOOK_NEUTRAL);
+        lv_obj_add_event_cb(r, cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) id);
+    }
+    else {
+        r = lv_obj_create(parent);
+        lv_obj_remove_style_all(r);
+        lv_obj_set_scrollable(r, false);
+    }
+    lv_obj_set_size(r, lv_pct(100), SETUP_ROW_PORTRAIT_PX);     // the lock sets the height
+    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_hor(r, SETUP_ROW_INSET_PX, LV_PART_MAIN);
+    lv_obj_set_style_pad_row(r, 2, LV_PART_MAIN);
+
+    lv_obj_t * c = lv_label_create(r);
+    lv_obj_set_width(c, lv_pct(100));
+    lv_label_set_long_mode(c, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_font(c, &lv_font_montserrat_24, LV_PART_MAIN);
+    if (!tappable) {
+        lv_obj_set_style_text_color(c, UI_COLOUR_TEXT, LV_PART_MAIN);       // on a button: the look's ink
+    }
+    lv_label_set_text(c, caption);
+
+    lv_obj_t * v = lv_label_create(r);
+    lv_obj_set_width(v, lv_pct(100));
+    lv_label_set_long_mode(v, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_font(v, &lv_font_montserrat_20, LV_PART_MAIN);
+    lv_obj_set_style_text_color(v, tappable ? UI_COLOUR_ACCENT : UI_COLOUR_TEXT, LV_PART_MAIN);
+    lv_label_set_text(v, "");
+    *value_out = v;
+    return r;
 }
 
 
 /*
 ----------------------------------------------------
-What the rows show
+The Weather tile
 ----------------------------------------------------
 */
 
-static void show_setup(void) {
-    const ballistics_status_t s = ballistics_get_status();
-    shown_rifle_id = s.rifle_id;
-    if (!s.have_rifle) {
-        bool any_kept = false;
-        char name[RESOLVER_NAME_SIZE];
-        for (int i = 0; i < BALLISTICS_RIFLE_MAX; i++) {
-            any_kept |= ballistics_rifle_name(i, name, sizeof(name));
-        }
-        lv_label_set_text(values[ROW_RIFLE], any_kept ? "None in use: pick one" : "No rifle yet");
-    }
-    else {
-        lv_label_set_text(values[ROW_RIFLE], s.rifle.name);
-        // Its numbers as received, so a wrong one is seen
-        if (s.rifle.bc > 0.0f) {
-            lv_label_set_text_fmt(values[ROW_THIS_RIFLE], "%.0f m/s • %s %.3f • zero %.0f m",
-                                  (double) s.rifle.muzzle_velocity_ms, s.rifle.drag_model, (double) s.rifle.bc,
-                                  (double) s.rifle.zero_range_m);
-        }
-        else {
-            lv_label_set_text_fmt(values[ROW_THIS_RIFLE], "%.0f m/s • %s • zero %.0f m",
-                                  (double) s.rifle.muzzle_velocity_ms, s.rifle.drag_model,
-                                  (double) s.rifle.zero_range_m);
-        }
-    }
-
-    const kestrel_status_t k = kestrel_get_status();
-    shown_kestrel_sequence = k.sequence;
-    // Before any read, what the row does; after one, how the last read went
-    lv_label_set_text(values[ROW_READ], k.sequence == 0 ? "The gun selected on the Kestrel" : k.message);
-
-    const ballistics_weather_t w = ballistics_get_weather();
-    char age[16];
-    format_age(age, sizeof(age));
-    const long pressure = lroundf(ballistics_station_pressure_hpa(&w));
-    if (w.source == BALLISTICS_WEATHER_KESTREL) {
-        lv_label_set_text_fmt(values[ROW_WEATHER], "%ld °C • %ld hPa • Kestrel%s", lroundf(w.temperature_x10 / 10.0f),
-                              pressure, age);
-    }
-    else {
-        lv_label_set_text_fmt(values[ROW_WEATHER], "%ld °C • %ld hPa • Hand", lroundf(w.temperature_x10 / 10.0f),
-                              pressure);
-    }
-}
-
-
-// A row of the Weather page: its value, and for the Kestrel's its age (the row looks as every other row)
-static void show_weather_value(weather_row_t row, const char * text, bool from_kestrel, const char * age) {
+// A row of the Weather page: its value, and for the Kestrel's where it came from
+static void show_weather_value(weather_row_t row, const char * text, bool from_kestrel) {
     if (from_kestrel) {
-        lv_label_set_text_fmt(weather_values[row], "%s • Kestrel%s", text, age);
+        lv_label_set_text_fmt(weather_values[row], "%s • Kestrel", text);
     }
     else {
         lv_label_set_text(weather_values[row], text);
@@ -297,35 +423,36 @@ static void show_weather(void) {
     const bool kestrel = w.source == BALLISTICS_WEATHER_KESTREL;
     const bool altitude = !kestrel && w.pressure_given == BALLISTICS_PRESSURE_ALTITUDE;
     char text[48];
-    char age[16];
+    char age[24];
     format_age(age, sizeof(age));
 
     lv_label_set_text(weather_values[W_UPDATE], kestrel ? "Kestrel" : "Hand");
 
     const kestrel_status_t k = kestrel_get_status();
+    weather_shown_kestrel = k.sequence;
     if (k.state == KESTREL_PULL_RUNNING || k.state == KESTREL_PULL_FAILED) {
         lv_label_set_text(weather_values[W_READ_NOW], k.message);
     }
-    else if (ballistics_kestrel_weather_age_s() < 0) {
-        lv_label_set_text(weather_values[W_READ_NOW], "not read since the unit started");
+    else if (age[0] == '\0') {
+        lv_label_set_text(weather_values[W_READ_NOW], "not read yet");
     }
     else {
-        lv_label_set_text_fmt(weather_values[W_READ_NOW], "read %s%s", &age[2], strcmp(age, ", now") == 0 ? "" : " ago");
+        lv_label_set_text_fmt(weather_values[W_READ_NOW], "read %s", age);
     }
 
     format_temperature(text, sizeof(text), w.temperature_x10);
-    show_weather_value(W_TEMPERATURE, text, kestrel, age);
+    show_weather_value(W_TEMPERATURE, text, kestrel);
     lv_label_set_text(weather_values[W_PRESSURE_GIVEN], altitude ? "Altitude, sea level" : "Station pressure");
     format_pressure(text, sizeof(text), w.station_x10);
-    show_weather_value(W_STATION, text, kestrel, age);
+    show_weather_value(W_STATION, text, kestrel);
     format_altitude(text, sizeof(text), w.altitude_m);
-    show_weather_value(W_ALTITUDE, text, false, age);
+    show_weather_value(W_ALTITUDE, text, false);
     format_pressure(text, sizeof(text), w.sea_level_x10);
-    show_weather_value(W_SEA_LEVEL, text, false, age);
+    show_weather_value(W_SEA_LEVEL, text, false);
     format_humidity(text, sizeof(text), w.humidity_pct);
-    show_weather_value(W_HUMIDITY, text, kestrel, age);
+    show_weather_value(W_HUMIDITY, text, kestrel);
     format_latitude(text, sizeof(text), w.latitude_x10);
-    show_weather_value(W_LATITUDE, text, kestrel, age);
+    show_weather_value(W_LATITUDE, text, kestrel);
 
     // Information last: the density altitude the holds are worked out with, and the station pressure worked out
     const long da = lroundf(ballistics_density_altitude_m(&w));
@@ -339,91 +466,57 @@ static void show_weather(void) {
 }
 
 
-// The kept rifles, the one in use marked; "No rifles yet" alone when there are none. Returns which rows are shown
-static uint32_t show_rifles(void) {
-    const int in_use = ballistics_rifle_in_use();
-    uint32_t shown = 0;
-    for (int i = 0; i < BALLISTICS_RIFLE_MAX; i++) {
-        char name[RESOLVER_NAME_SIZE];
-        const bool kept = ballistics_rifle_name(i, name, sizeof(name));
-        lv_obj_set_hidden(rifle_rows[i], !kept);
-        if (kept) {
-            lv_label_set_text(rifle_captions[i], name);
-            lv_label_set_text(rifle_values[i], i == in_use ? LV_SYMBOL_OK " In use" : "");
-            lv_obj_set_state(rifle_rows[i], LV_STATE_CHECKED, i == in_use);
-            lv_obj_set_style_text_color(rifle_values[i], i == in_use ? UI_COLOUR_ACTION_INK : UI_COLOUR_ACCENT,
-                                        LV_PART_MAIN);
-            shown |= 1U << i;
-        }
-    }
-    lv_obj_set_hidden(rifle_rows[RIFLE_ROW_NONE], shown != 0);
-    return shown == 0 ? 1U << RIFLE_ROW_NONE : shown;
-}
-
-
-// Rows shown only while they do something (rule 13); the lists are locked again when that changes
-static void show_rows(void) {
+// Rows shown only while they do something (rule 13); the list is locked again when that changes
+static void show_weather_rows(void) {
     const ballistics_weather_t w = ballistics_get_weather();
     const bool kestrel = w.source == BALLISTICS_WEATHER_KESTREL;
     const bool altitude = !kestrel && w.pressure_given == BALLISTICS_PRESSURE_ALTITUDE;
-    ballistics_stage_t stage;
-    ballistics_get_stage(&stage);
-    bool any_target = false;
-    for (int i = 0; i < BALLISTICS_STAGE_MAX; i++) {
-        any_target |= stage.target[i].range_m != 0;
-    }
-
-    const bool shown[] = {
-        [W_READ_NOW] = kestrel,
-        [W_PRESSURE_GIVEN] = !kestrel,
-        [W_STATION] = !altitude,
-        [W_ALTITUDE] = altitude,
-        [W_SEA_LEVEL] = altitude,
-    };
     uint32_t visible = 0;
     for (int i = 0; i < W_COUNT; i++) {
-        const bool row_shown = (i == W_READ_NOW || i == W_PRESSURE_GIVEN || i == W_STATION || i == W_ALTITUDE ||
-                                i == W_SEA_LEVEL) ? shown[i] : true;
-        lv_obj_set_hidden(weather_rows[i], !row_shown);
-        visible |= (uint32_t) row_shown << i;
+        bool shown = true;
+        switch (i) {
+            case W_READ_NOW: shown = kestrel; break;
+            case W_PRESSURE_GIVEN: shown = !kestrel; break;
+            case W_STATION: shown = !altitude; break;
+            case W_ALTITUDE:
+            case W_SEA_LEVEL: shown = altitude; break;
+            default: break;
+        }
+        lv_obj_set_hidden(weather_rows[i], !shown);
+        visible |= (uint32_t) shown << i;
     }
-    const bool this_rifle = ballistics_get_status().have_rifle;
-    lv_obj_set_hidden(rows[ROW_THIS_RIFLE], !this_rifle);
-    lv_obj_set_hidden(rows[ROW_DELETE], ballistics_rifle_in_use() < 0);
-    lv_obj_set_hidden(rows[ROW_CLEAR], !any_target);
-    visible |= (uint32_t) this_rifle << 16 | (uint32_t) any_target << 17 | (uint32_t) (ballistics_rifle_in_use() >= 0)
-               << 18 | show_rifles() << 20;
-    if (visible != shown_visible) {
-        shown_visible = visible;
-        lock_all_rows();
+    if (visible != weather_shown_visible) {
+        weather_shown_visible = visible;
+        layout_page(&weather_page);
     }
 }
 
 
-static void refresh(void) {
-    shown_change_count = ballistics_change_count();
+static void weather_refresh(void) {
+    weather_shown_change = ballistics_change_count();
     const int32_t age_s = ballistics_kestrel_weather_age_s();
-    shown_age_min = age_s < 0 ? -1 : age_s / 60;
-    show_rows();
-    show_setup();
+    weather_shown_age_min = age_s < 0 ? -1 : age_s / 60;
+    show_weather_rows();
     show_weather();
 }
 
 
-static void refresh_timer_cb(lv_timer_t * timer) {
-    const int32_t age_s = ballistics_kestrel_weather_age_s();
-    if (ballistics_get_status().rifle_id != shown_rifle_id || kestrel_get_status().sequence != shown_kestrel_sequence ||
-        ballistics_change_count() != shown_change_count || (age_s < 0 ? -1 : age_s / 60) != shown_age_min) {
-        refresh();
-    }
+// While the choice or the editor is open, a sideways swipe does not leave the tile (it would close them)
+static void weather_update_swipes(void) {
+    const bool open = !lv_obj_is_hidden(choice_screen) || value_editor_is_open(weather_editor);
+    main_tileview_set_tile_dir(weather_tile, open ? LV_DIR_NONE : LV_DIR_RIGHT);
 }
 
 
-/*
-----------------------------------------------------
-Editing the weather
-----------------------------------------------------
-*/
+static void weather_timer_cb(lv_timer_t * timer) {
+    weather_update_swipes();
+    const int32_t age_s = ballistics_kestrel_weather_age_s();
+    if (kestrel_get_status().sequence != weather_shown_kestrel || ballistics_change_count() != weather_shown_change ||
+        (age_s < 0 ? -1 : age_s / 60) != weather_shown_age_min) {
+        weather_refresh();
+    }
+}
+
 
 static void format_step(char * buf, size_t size, int direction, int32_t step, const char * unit) {
     snprintf(buf, size, "%c%ld%s", direction < 0 ? '-' : '+', (long) step, unit);
@@ -468,7 +561,7 @@ static void weather_editor_closed(int32_t value, void * ctx) {
         default: return;
     }
     ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_weather(&w));
-    refresh();
+    weather_refresh();
 }
 
 
@@ -514,15 +607,10 @@ static void open_weather_editor(weather_row_t row) {
     }
     params.closed = weather_editor_closed;
     params.ctx = (void *) (intptr_t) row;
-    value_editor_open(editor, &params);
+    value_editor_open(weather_editor, &params);
+    weather_update_swipes();
 }
 
-
-/*
-----------------------------------------------------
-The choice screen
-----------------------------------------------------
-*/
 
 static void open_choice(const char * title, const char * const labels[2], const char * const subs[2], int current,
                         choice_cb_t cb) {
@@ -537,6 +625,7 @@ static void open_choice(const char * title, const char * const labels[2], const 
     }
     choice_cb = cb;
     lv_obj_set_hidden(choice_screen, false);
+    weather_update_swipes();
 }
 
 
@@ -554,12 +643,12 @@ static void choice_back_cb(lv_event_t * e) {
 
 
 // Switching keeps the values shown: to Hand they become editable, as the Kestrel's Lock; back to Kestrel the old ones
-// stay, greyed with their age, until the next read
+// stay until the next read
 static void update_chosen(int index) {
     ballistics_weather_t w = ballistics_get_weather();
     w.source = index == 0 ? BALLISTICS_WEATHER_KESTREL : BALLISTICS_WEATHER_HAND;
     ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_weather(&w));
-    refresh();
+    weather_refresh();
 }
 
 
@@ -567,105 +656,13 @@ static void pressure_given_chosen(int index) {
     ballistics_weather_t w = ballistics_get_weather();
     w.pressure_given = index == 0 ? BALLISTICS_PRESSURE_STATION : BALLISTICS_PRESSURE_ALTITUDE;
     ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_weather(&w));
-    refresh();
-}
-
-
-/*
-----------------------------------------------------
-Taps
-----------------------------------------------------
-*/
-
-static void confirm_answered(bool confirmed, void * ctx);
-
-
-static void open_confirm(confirm_t action) {
-    confirm_action = action;
-    char question[RESOLVER_NAME_SIZE + 64];
-    if (action == CONFIRM_DELETE_RIFLE) {
-        char name[RESOLVER_NAME_SIZE];
-        if (!ballistics_rifle_name(ballistics_rifle_in_use(), name, sizeof(name))) {
-            return;
-        }
-        snprintf(question, sizeof(question), "Delete %s?\nThe stage keeps its targets; their holds need a rifle", name);
-        ui_confirm_open(confirm, question, "Delete", UI_LOOK_DANGER, confirm_answered, NULL);
-    }
-    else {
-        ballistics_stage_t stage;
-        ballistics_get_stage(&stage);
-        int count = 0;
-        for (int i = 0; i < BALLISTICS_STAGE_MAX; i++) {
-            count += stage.target[i].range_m != 0;
-        }
-        snprintf(question, sizeof(question), "Clear the stage?\n%d target%s, their aims and the stage wind", count,
-                 count == 1 ? "" : "s");
-        ui_confirm_open(confirm, question, "Clear", UI_LOOK_DANGER, confirm_answered, NULL);
-    }
-}
-
-
-static void confirm_answered(bool confirmed, void * ctx) {
-    if (!confirmed) {
-        return;
-    }
-    if (confirm_action == CONFIRM_DELETE_RIFLE) {
-        ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_delete_rifle(ballistics_rifle_in_use()));
-    }
-    else {
-        ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_clear_stage());    // the dope card keeps what was sent
-    }
-    refresh();
-}
-
-
-static void rifle_row_clicked_cb(lv_event_t * e) {
-    const int index = (int) (intptr_t) lv_event_get_user_data(e);
-    if (index < BALLISTICS_RIFLE_MAX) {
-        ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_use_rifle(index));
-        lv_obj_set_hidden(rifle_page, true);
-        refresh();
-    }
-}
-
-
-static void rifle_back_cb(lv_event_t * e) {
-    lv_obj_set_hidden(rifle_page, true);
-}
-
-
-static void row_clicked_cb(lv_event_t * e) {
-    switch ((setup_row_t) (intptr_t) lv_event_get_user_data(e)) {
-        case ROW_RIFLE:
-            lv_obj_set_hidden(rifle_page, false);
-            lv_obj_scroll_to_y(rifle_list, 0, LV_ANIM_OFF);
-            refresh();
-            break;
-        case ROW_DELETE:
-            open_confirm(CONFIRM_DELETE_RIFLE);
-            break;
-        case ROW_READ:
-            kestrel_request_rifle();    // the row shows how it goes; a refusal says why
-            show_setup();
-            break;
-        case ROW_WEATHER:
-            lv_obj_set_hidden(weather_page, false);
-            lv_obj_scroll_to_y(weather_list, 0, LV_ANIM_OFF);
-            refresh();
-            break;
-        case ROW_CLEAR:
-            open_confirm(CONFIRM_CLEAR_STAGE);
-            break;
-        default:
-            break;
-    }
+    weather_refresh();
 }
 
 
 static void weather_row_clicked_cb(lv_event_t * e) {
     static const char * const update_labels[] = {"Kestrel", "Hand"};
-    static const char * const update_subs[] = {"Its values, whenever the unit reads it", "Typed here; a read of the "
-                                               "Kestrel changes nothing"};
+    static const char * const update_subs[] = {"Its values, whenever the unit reads it", "Typed here"};
     static const char * const pressure_labels[] = {"Station pressure", "Altitude, sea level"};
     static const char * const pressure_subs[] = {"a Kestrel, a phone's barometer", "a weather report"};
 
@@ -701,135 +698,73 @@ static void weather_row_clicked_cb(lv_event_t * e) {
 }
 
 
-static void weather_back_cb(lv_event_t * e) {
-    value_editor_close(editor);
-    lv_obj_set_hidden(weather_page, true);
-    refresh();
+static void create_choice_screen(lv_obj_t * tile) {
+    choice_screen = lv_obj_create(tile);
+    lv_obj_remove_style_all(choice_screen);
+    lv_obj_set_size(choice_screen, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(choice_screen, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(choice_screen, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(choice_screen, DISPLAY_MARGIN_PX, LV_PART_MAIN);
+    lv_obj_set_style_pad_row(choice_screen, SETUP_GAP_PX, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(choice_screen, SETUP_GAP_PX, LV_PART_MAIN);
+    lv_obj_set_scrollable(choice_screen, false);
+    lv_obj_set_clickable(choice_screen, true);
+    lv_obj_set_hidden(choice_screen, true);
+
+    choice_back = create_back(choice_screen, choice_back_cb);
+    choice_title = ui_label_create(choice_screen, &lv_font_montserrat_24);
+    lv_obj_set_style_text_color(choice_title, UI_COLOUR_ACCENT, LV_PART_MAIN);
+    lv_label_set_long_mode(choice_title, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_align(choice_title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t * b = ui_button_create(choice_screen, UI_LOOK_NEUTRAL);
+        lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        lv_obj_set_style_pad_hor(b, SETUP_ROW_INSET_PX, LV_PART_MAIN);
+        lv_obj_add_event_cb(b, choice_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) i);
+        choice_labels[i] = lv_label_create(b);
+        lv_obj_set_style_text_font(choice_labels[i], &lv_font_montserrat_24, LV_PART_MAIN);     // the look's ink
+        choice_subs[i] = lv_label_create(b);
+        lv_obj_set_width(choice_subs[i], lv_pct(100));
+        lv_label_set_long_mode(choice_subs[i], LV_LABEL_LONG_MODE_WRAP);
+        lv_obj_set_style_text_font(choice_subs[i], &lv_font_montserrat_18, LV_PART_MAIN);
+        lv_obj_set_style_text_color(choice_subs[i], UI_COLOUR_CAPTION, LV_PART_MAIN);
+        choice_buttons[i] = b;
+    }
 }
 
 
-/*
-----------------------------------------------------
-Building
-----------------------------------------------------
-*/
-
-static lv_obj_t * create_list(lv_obj_t * parent) {
-    lv_obj_t * l = lv_obj_create(parent);
-    lv_obj_remove_style_all(l);
-    lv_obj_set_style_pad_row(l, SETUP_GAP_PX, LV_PART_MAIN);
-    lv_obj_set_flex_flow(l, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_scroll_dir(l, LV_DIR_VER);
-    lv_obj_set_scroll_snap_y(l, LV_SCROLL_SNAP_START);
-    return l;
-}
-
-
-// A row: its caption over its value, left aligned. A row that does something is a grey button; one to read is text,
-// on black
-static lv_obj_t * create_row(lv_obj_t * parent, const char * caption, bool tappable, lv_event_cb_t cb, int id,
-                             lv_obj_t ** caption_out, lv_obj_t ** value_out, const lv_font_t * value_font) {
-    lv_obj_t * r;
-    if (tappable) {
-        r = ui_button_create(parent, UI_LOOK_NEUTRAL);
-        lv_obj_add_event_cb(r, cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) id);
+// The choice, as Settings' choices: portrait, Back and its title across the top, the two options as rows under them;
+// landscape, Back and the title in a column on the left, the options as rows right of it (board 27.5)
+static void set_rotation_choice(void) {
+    static const int32_t landscape_cols[] = {SETUP_SIDE_LANDSCAPE_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t landscape_rows[] = {SETUP_ROW_LANDSCAPE_PX, SETUP_ROW_LANDSCAPE_PX, LV_GRID_TEMPLATE_LAST};
+    static const int32_t portrait_cols[] = {SETUP_HEADER_PORTRAIT_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t portrait_rows[] = {SETUP_HEADER_PORTRAIT_PX, SETUP_ROW_PORTRAIT_PX, SETUP_ROW_PORTRAIT_PX,
+                                            LV_GRID_TEMPLATE_LAST};
+    if (portrait) {
+        lv_obj_set_grid_dsc_array(choice_screen, portrait_cols, portrait_rows);
+        lv_obj_set_grid_cell(choice_back, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+        lv_obj_set_grid_cell(choice_title, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_CENTER, 0, 1);
+        lv_obj_set_style_text_align(choice_title, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
+        lv_obj_set_grid_cell(choice_buttons[0], LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
+        lv_obj_set_grid_cell(choice_buttons[1], LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 2, 1);
     }
     else {
-        r = lv_obj_create(parent);
-        lv_obj_remove_style_all(r);
-        lv_obj_set_scrollable(r, false);
+        lv_obj_set_grid_dsc_array(choice_screen, landscape_cols, landscape_rows);
+        lv_obj_set_grid_cell(choice_back, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_START, 0, 1);
+        lv_obj_set_height(choice_back, UI_ROW_PX);
+        lv_obj_set_grid_cell(choice_title, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_START, 1, 1);
+        lv_obj_set_style_text_align(choice_title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+        lv_obj_set_grid_cell(choice_buttons[0], LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+        lv_obj_set_grid_cell(choice_buttons[1], LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
     }
-    lv_obj_set_size(r, lv_pct(100), SETUP_ROW_PORTRAIT_PX);     // the lock sets the height
-    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_set_style_pad_hor(r, SETUP_ROW_INSET_PX, LV_PART_MAIN);
-    lv_obj_set_style_pad_row(r, 2, LV_PART_MAIN);
-
-    lv_obj_t * c = lv_label_create(r);
-    lv_obj_set_width(c, lv_pct(100));
-    lv_label_set_long_mode(c, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_style_text_font(c, &lv_font_montserrat_24, LV_PART_MAIN);
-    if (!tappable) {
-        lv_obj_set_style_text_color(c, UI_COLOUR_TEXT, LV_PART_MAIN);       // on a button: the look's ink
-    }
-    lv_label_set_text(c, caption);
-
-    lv_obj_t * v = lv_label_create(r);
-    lv_obj_set_width(v, lv_pct(100));
-    lv_label_set_long_mode(v, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_style_text_font(v, value_font, LV_PART_MAIN);
-    lv_obj_set_style_text_color(v, tappable ? UI_COLOUR_ACCENT : UI_COLOUR_CAPTION,
-                                LV_PART_MAIN);
-    lv_label_set_text(v, "");
-    *caption_out = c;
-    *value_out = v;
-    return r;
 }
 
 
-static lv_obj_t * create_overlay(void) {
-    lv_obj_t * o = lv_obj_create(tile);
-    lv_obj_remove_style_all(o);
-    lv_obj_set_size(o, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(o, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(o, DISPLAY_MARGIN_PX, LV_PART_MAIN);
-    lv_obj_set_style_pad_row(o, SETUP_GAP_PX, LV_PART_MAIN);
-    lv_obj_set_style_pad_column(o, SETUP_GAP_PX, LV_PART_MAIN);
-    lv_obj_set_scrollable(o, false);
-    lv_obj_set_scroll_chain_hor(o, false);
-    lv_obj_set_scroll_chain_ver(o, false);
-    lv_obj_set_clickable(o, true);      // a tap between its buttons stays on it
-    lv_obj_set_hidden(o, true);
-    return o;
-}
-
-
-static void create_setup_list(void) {
-    list = create_list(tile);
-    lv_obj_set_size(list, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(list, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(list, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(list, DISPLAY_MARGIN_PX, LV_PART_MAIN);
-
-    // What you tap, what you read, what you cannot undo (rule 14)
-    static const struct {
-        const char * caption;
-        bool tappable;
-        const lv_font_t * font;
-    } spec[ROW_COUNT] = {
-        [ROW_RIFLE] = {"Rifle", true, &lv_font_montserrat_32},
-        [ROW_READ] = {"Read the Kestrel's rifle", true, &lv_font_montserrat_20},
-        [ROW_WEATHER] = {"Weather", true, &lv_font_montserrat_20},
-        [ROW_THIS_RIFLE] = {"This rifle", false, &lv_font_montserrat_20},
-        [ROW_DELETE] = {"Delete this rifle", true, &lv_font_montserrat_20},
-        [ROW_CLEAR] = {"Clear the stage", true, &lv_font_montserrat_20},
-    };
-    for (int i = 0; i < ROW_COUNT; i++) {
-        rows[i] = create_row(list, spec[i].caption, spec[i].tappable, row_clicked_cb, i, &captions[i], &values[i],
-                             spec[i].font);
-    }
-    for (int i = ROW_DELETE; i <= ROW_CLEAR; i++) {
-        ui_button_set_look(rows[i], UI_LOOK_DANGER);
-        lv_obj_set_hidden(values[i], true);
-    }
-    setup_list = (row_list_t) {.list = list, .rows = rows, .count = ROW_COUNT};
-}
-
-
-static void create_weather_page(void) {
-    weather_page = create_overlay();
-
-    weather_back = ui_button_create(weather_page, UI_LOOK_NEUTRAL);
-    lv_obj_t * back_label = ui_label_create(weather_back, &lv_font_montserrat_48);
-    lv_obj_set_style_text_color(back_label, UI_COLOUR_ACCENT, LV_PART_MAIN);
-    lv_label_set_text(back_label, LV_SYMBOL_LEFT);
-    lv_obj_add_event_cb(weather_back, weather_back_cb, LV_EVENT_SHORT_CLICKED, NULL);
-    weather_title = ui_label_create(weather_page, &lv_font_montserrat_32);
-    lv_obj_set_style_text_color(weather_title, UI_COLOUR_ACCENT, LV_PART_MAIN);
-    lv_label_set_text(weather_title, "Weather");
-
-    weather_list = create_list(weather_page);
+void create_resolver_weather_view(lv_obj_t * parent) {
+    weather_tile = parent;
+    create_page(&weather_page, parent, "Weather", NULL, true);
     static const struct {
         const char * caption;
         bool tappable;
@@ -846,170 +781,415 @@ static void create_weather_page(void) {
         [W_DENSITY] = {"Density altitude", false},
     };
     for (int i = 0; i < W_COUNT; i++) {
-        weather_rows[i] = create_row(weather_list, spec[i].caption, spec[i].tappable, weather_row_clicked_cb, i,
-                                     &weather_captions[i], &weather_values[i], &lv_font_montserrat_24);
+        weather_rows[i] = create_row(weather_page.list, spec[i].caption, spec[i].tappable, weather_row_clicked_cb, i,
+                                     &weather_values[i]);
     }
-    lv_obj_set_style_text_color(weather_values[W_DENSITY], UI_COLOUR_TEXT, LV_PART_MAIN);
-    weather_row_list = (row_list_t) {.list = weather_list, .rows = weather_rows, .count = W_COUNT};
+    weather_page.rows = weather_rows;
+    weather_page.count = W_COUNT;
+
+    create_choice_screen(parent);
+    weather_editor = value_editor_create(parent);     // last: over the rest
+    ESP_ERROR_CHECK(weather_editor == NULL ? ESP_ERR_NO_MEM : ESP_OK);
+
+    resolver_weather_view_rotation_event_callback(NULL);
+    weather_refresh();
 }
 
 
-static void create_rifle_page(void) {
-    rifle_page = create_overlay();
-
-    rifle_back = ui_button_create(rifle_page, UI_LOOK_NEUTRAL);
-    lv_obj_t * back_label = ui_label_create(rifle_back, &lv_font_montserrat_48);
-    lv_obj_set_style_text_color(back_label, UI_COLOUR_ACCENT, LV_PART_MAIN);
-    lv_label_set_text(back_label, LV_SYMBOL_LEFT);
-    lv_obj_add_event_cb(rifle_back, rifle_back_cb, LV_EVENT_SHORT_CLICKED, NULL);
-    rifle_title = ui_label_create(rifle_page, &lv_font_montserrat_32);
-    lv_obj_set_style_text_color(rifle_title, UI_COLOUR_ACCENT, LV_PART_MAIN);
-    lv_label_set_text(rifle_title, "Rifles");
-
-    rifle_list = create_list(rifle_page);
-    for (int i = 0; i < BALLISTICS_RIFLE_MAX; i++) {
-        rifle_rows[i] = create_row(rifle_list, "", true, rifle_row_clicked_cb, i, &rifle_captions[i],
-                                   &rifle_values[i], &lv_font_montserrat_20);
-    }
-    rifle_rows[RIFLE_ROW_NONE] = create_row(rifle_list, "No rifles yet", false, NULL, RIFLE_ROW_NONE,
-                                            &rifle_captions[RIFLE_ROW_NONE], &rifle_values[RIFLE_ROW_NONE],
-                                            &lv_font_montserrat_20);
-    lv_label_set_text(rifle_values[RIFLE_ROW_NONE], "Read one from the Kestrel");
-    rifle_row_list = (row_list_t) {.list = rifle_list, .rows = rifle_rows, .count = RIFLE_ROW_COUNT};
+void resolver_weather_view_rotation_event_callback(lv_event_t * e) {
+    portrait = system_config.rotation == LV_DISPLAY_ROTATION_0 || system_config.rotation == LV_DISPLAY_ROTATION_180;
+    layout_page(&weather_page);
+    set_rotation_choice();
+    value_editor_set_rotation(weather_editor, system_config.rotation);
 }
 
 
-static void create_choice_screen(void) {
-    choice_screen = create_overlay();
-    choice_back = ui_button_create(choice_screen, UI_LOOK_NEUTRAL);
-    lv_obj_t * back_label = ui_label_create(choice_back, &lv_font_montserrat_48);
-    lv_obj_set_style_text_color(back_label, UI_COLOUR_ACCENT, LV_PART_MAIN);
-    lv_label_set_text(back_label, LV_SYMBOL_LEFT);
-    lv_obj_add_event_cb(choice_back, choice_back_cb, LV_EVENT_SHORT_CLICKED, NULL);
-    choice_title = ui_label_create(choice_screen, &lv_font_montserrat_28);
-    lv_obj_set_style_text_color(choice_title, UI_COLOUR_ACCENT, LV_PART_MAIN);
-    lv_label_set_long_mode(choice_title, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_style_text_align(choice_title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    for (int i = 0; i < 2; i++) {
-        lv_obj_t * b = ui_button_create(choice_screen, UI_LOOK_NEUTRAL);
-        lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-        lv_obj_set_style_pad_hor(b, SETUP_ROW_INSET_PX, LV_PART_MAIN);
-        lv_obj_add_event_cb(b, choice_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) i);
-        choice_labels[i] = lv_label_create(b);
-        lv_obj_set_style_text_font(choice_labels[i], &lv_font_montserrat_28, LV_PART_MAIN);     // the look's ink
-        choice_subs[i] = lv_label_create(b);
-        lv_obj_set_width(choice_subs[i], lv_pct(100));
-        lv_label_set_long_mode(choice_subs[i], LV_LABEL_LONG_MODE_WRAP);
-        lv_obj_set_style_text_font(choice_subs[i], &lv_font_montserrat_20, LV_PART_MAIN);
-        lv_obj_set_style_text_color(choice_subs[i], UI_COLOUR_CAPTION, LV_PART_MAIN);
-        choice_buttons[i] = b;
+void enable_resolver_weather_view(bool enable) {
+    if (enable) {
+        weather_refresh();
+        if (weather_timer == NULL) {
+            weather_timer = lv_timer_create(weather_timer_cb, SETUP_REFRESH_MS, NULL);
+        }
+    }
+    else {
+        // Leaving keeps an edit in progress, as Done does, and comes back to the list
+        value_editor_close(weather_editor);
+        lv_obj_set_hidden(choice_screen, true);
+        weather_update_swipes();
+        if (weather_timer != NULL) {
+            lv_timer_delete(weather_timer);
+            weather_timer = NULL;
+        }
     }
 }
 
 
 /*
 ----------------------------------------------------
-Rotation
+The Rifles tile
 ----------------------------------------------------
 */
 
-static void set_rotation_setup(lv_display_rotation_t rotation) {
-    portrait = rotation == LV_DISPLAY_ROTATION_0 || rotation == LV_DISPLAY_ROTATION_180;
+// The read's button: orange with its words; while the read runs, grey with orange words, as Pull on the dope tile; a
+// read that failed says why under the words until the next tap
+static void show_read(void) {
+    const kestrel_status_t k = kestrel_get_status();
+    rifles_shown_kestrel = k.sequence;
+    const bool running = k.state == KESTREL_PULL_RUNNING;
+    lv_obj_t * read = rifle_rows[RIFLE_ROW_READ];
+    ui_button_set_look(read, running ? UI_LOOK_NEUTRAL : UI_LOOK_ACTION);
+    lv_obj_set_style_text_color(read_label, running ? UI_COLOUR_ACCENT : UI_COLOUR_ACTION_INK, LV_PART_MAIN);
+    if (running) {
+        lv_label_set_text(read_label, read_started ? "Reading the\nKestrel 5700" LV_SYMBOL_DUMMY "..." :
+                                                     "The Kestrel\nis busy");
+    }
+    else {
+        lv_label_set_text(read_label, "Read from\nKestrel 5700");
+    }
+    const bool failed = read_started && k.state == KESTREL_PULL_FAILED;
+    lv_obj_set_hidden(read_note, !failed);
+    if (failed) {
+        lv_label_set_text(read_note, k.message);
+    }
+}
 
-    // The Weather page: landscape, Back and the title in a column left of the list; portrait, a square Back and the
-    // title right of it across the top, as the settings pages
-    static const int32_t landscape_cols[] = {SETUP_SIDE_LANDSCAPE_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t landscape_rows[] = {UI_ROW_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t portrait_cols[] = {SETUP_HEADER_PORTRAIT_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t portrait_rows[] = {SETUP_HEADER_PORTRAIT_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    // The rifle list is laid out the same
-    lv_obj_t * const pages[][4] = {
-        {weather_page, weather_back, weather_title, weather_list},
-        {rifle_page, rifle_back, rifle_title, rifle_list},
+
+// The kept rifles, the one in use outlined with a tick; "No rifles yet" alone when there are none. Returns which rows
+// are shown
+static uint32_t show_rifles(void) {
+    const int in_use = ballistics_rifle_in_use();
+    uint32_t shown = 0;
+    for (int i = 0; i < BALLISTICS_RIFLE_MAX; i++) {
+        char name[RESOLVER_NAME_SIZE];
+        const bool kept = ballistics_rifle_name(i, name, sizeof(name));
+        lv_obj_set_hidden(rifle_rows[i], !kept);
+        if (!kept) {
+            continue;
+        }
+        shown |= 1U << i;
+        lv_label_set_text(rifle_names[i], name);
+        resolver_rifle_info_t info;
+        char line[48] = "";
+        if (ballistics_rifle_info(i, &info)) {
+            format_rifle_line(line, sizeof(line), &info);
+        }
+        lv_label_set_text(rifle_values[i], line);
+        lv_obj_set_hidden(rifle_marks[i], i != in_use);
+        lv_obj_set_style_border_width(rifle_rows[i], i == in_use ? SETUP_OUTLINE_PX : 0, LV_PART_MAIN);
+    }
+    lv_obj_set_hidden(rifle_rows[RIFLE_ROW_NONE], shown != 0);
+    return shown == 0 ? 1U << RIFLE_ROW_NONE : shown;
+}
+
+
+static void show_rifle_page(void) {
+    if (rifle_page_index < 0) {
+        return;
+    }
+    char name[RESOLVER_NAME_SIZE];
+    resolver_rifle_info_t r;
+    if (!ballistics_rifle_name(rifle_page_index, name, sizeof(name)) || !ballistics_rifle_info(rifle_page_index, &r)) {
+        // Gone (deleted, or replaced by a read): back to the list
+        rifle_page_index = -1;
+        lv_obj_set_hidden(rifle_page.root, true);
+        return;
+    }
+    if (strcmp(lv_label_get_text(rifle_page.title), name) != 0) {
+        lv_label_set_text(rifle_page.title, name);
+        layout_page(&rifle_page);   // the title's size follows its length
+    }
+
+    // The rifle in use says so; another rifle has Use this rifle, the action, in the same place
+    const bool in_use = rifle_page_index == ballistics_rifle_in_use();
+    lv_obj_set_hidden(rifle_in_use, !in_use);
+    lv_obj_set_hidden(rifle_use, in_use);
+
+    lv_label_set_text_fmt(info_values[INFO_VELOCITY], "%ld m/s", lroundf(r.muzzle_velocity_ms));
+    lv_label_set_text_fmt(info_values[INFO_ZERO], "%ld m", lroundf(r.zero_range_m));
+    lv_label_set_text_fmt(info_values[INFO_SIGHT], "%ld mm", lroundf(r.sight_height_mm));
+    // A turn's length in inches, as rifles are sold; its hand
+    const float twist_in = fabsf(r.twist_mm) / 25.4f;
+    if (r.twist_mm == 0.0f) {
+        lv_label_set_text(info_values[INFO_TWIST], "-");
+    }
+    else if (fabsf(twist_in - roundf(twist_in)) < 0.05f) {
+        lv_label_set_text_fmt(info_values[INFO_TWIST], "1:%ld in, %s", lroundf(twist_in),
+                              r.twist_mm > 0.0f ? "right" : "left");
+    }
+    else {
+        lv_label_set_text_fmt(info_values[INFO_TWIST], "1:%.1f in, %s", (double) twist_in,
+                              r.twist_mm > 0.0f ? "right" : "left");
+    }
+    if (r.bc > 0.0f) {
+        lv_label_set_text_fmt(info_values[INFO_DRAG], "%s %.3f", r.drag_model, (double) r.bc);
+    }
+    else {
+        lv_label_set_text(info_values[INFO_DRAG], "Custom curve");
+    }
+    lv_label_set_text_fmt(info_values[INFO_BULLET], "%.1f g • %.1f mm", (double) r.bullet_mass_g,
+                          (double) r.bullet_diameter_mm);
+    lv_label_set_text(info_values[INFO_FROM], "Kestrel 5700");
+}
+
+
+static void rifles_refresh(void) {
+    rifles_shown_id = ballistics_get_status().rifle_id;
+    const uint32_t visible = show_rifles();
+    if (visible != rifles_shown_visible) {
+        rifles_shown_visible = visible;
+        layout_page(&rifles_page);
+    }
+    show_read();
+    show_rifle_page();
+}
+
+
+// While a rifle's page or the question is open, a sideways swipe does not leave the tile
+static void rifles_update_swipes(void) {
+    const bool open = !lv_obj_is_hidden(rifle_page.root) || ui_confirm_is_open(confirm);
+    main_tileview_set_tile_dir(rifles_tile, open ? LV_DIR_NONE : LV_DIR_HOR);
+}
+
+
+static void rifles_timer_cb(lv_timer_t * timer) {
+    rifles_update_swipes();
+    if (ballistics_get_status().rifle_id != rifles_shown_id || kestrel_get_status().sequence != rifles_shown_kestrel) {
+        rifles_refresh();
+    }
+}
+
+
+static void open_rifle_page(int index) {
+    rifle_page_index = index;
+    lv_obj_scroll_to_y(rifle_page.list, 0, LV_ANIM_OFF);
+    lv_obj_set_hidden(rifle_page.root, false);
+    show_rifle_page();
+    rifles_update_swipes();
+}
+
+
+static void rifle_row_clicked_cb(lv_event_t * e) {
+    const int index = (int) (intptr_t) lv_event_get_user_data(e);
+    if (index < BALLISTICS_RIFLE_MAX) {
+        open_rifle_page(index);
+    }
+    else if (index == RIFLE_ROW_READ && kestrel_get_status().state != KESTREL_PULL_RUNNING) {
+        // The gun selected on the Kestrel; the button shows how it goes, a refusal says why
+        read_started = true;
+        kestrel_request_rifle();
+        show_read();
+    }
+}
+
+
+static void rifle_back_cb(lv_event_t * e) {
+    rifle_page_index = -1;
+    lv_obj_set_hidden(rifle_page.root, true);
+    ui_confirm_close(confirm);
+    rifles_update_swipes();
+}
+
+
+static void use_clicked_cb(lv_event_t * e) {
+    if (rifle_page_index >= 0 && rifle_page_index != ballistics_rifle_in_use()) {
+        ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_use_rifle(rifle_page_index));
+        rifles_refresh();
+    }
+}
+
+
+static void delete_answered(bool confirmed, void * ctx) {
+    if (!confirmed || rifle_page_index < 0) {
+        return;
+    }
+    ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_delete_rifle(rifle_page_index));
+    rifle_page_index = -1;
+    lv_obj_set_hidden(rifle_page.root, true);
+    rifles_refresh();
+}
+
+
+static void delete_clicked_cb(lv_event_t * e) {
+    char name[RESOLVER_NAME_SIZE];
+    char question[RESOLVER_NAME_SIZE + 16];
+    if (rifle_page_index < 0 || !ballistics_rifle_name(rifle_page_index, name, sizeof(name))) {
+        return;
+    }
+    snprintf(question, sizeof(question), "Delete %s?", name);
+    ui_confirm_open(confirm, question, "Delete", UI_LOOK_DANGER, delete_answered, NULL);
+}
+
+
+// A rifle's row: the tick when it is in use, then its name over its velocity and zero
+static lv_obj_t * create_rifle_row(int i) {
+    lv_obj_t * r = ui_button_create(rifles_page.list, UI_LOOK_NEUTRAL);
+    lv_obj_add_event_cb(r, rifle_row_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) i);
+    lv_obj_set_size(r, lv_pct(100), SETUP_ROW_PORTRAIT_PX);     // the lock sets the height
+    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_hor(r, SETUP_ROW_INSET_PX, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(r, 12, LV_PART_MAIN);
+    lv_obj_set_style_border_color(r, UI_COLOUR_TEXT, LV_PART_MAIN);
+
+    rifle_marks[i] = lv_label_create(r);
+    lv_obj_set_style_text_font(rifle_marks[i], &lv_font_montserrat_28, LV_PART_MAIN);
+    lv_label_set_text(rifle_marks[i], LV_SYMBOL_OK);
+
+    lv_obj_t * text = lv_obj_create(r);
+    lv_obj_remove_style_all(text);
+    lv_obj_set_flex_grow(text, 1);
+    lv_obj_set_height(text, LV_SIZE_CONTENT);
+    lv_obj_set_scrollable(text, false);
+    lv_obj_set_clickable(text, false);
+    lv_obj_set_flex_flow(text, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(text, 2, LV_PART_MAIN);
+    rifle_names[i] = lv_label_create(text);
+    lv_obj_set_width(rifle_names[i], lv_pct(100));
+    lv_label_set_long_mode(rifle_names[i], LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_font(rifle_names[i], &lv_font_montserrat_24, LV_PART_MAIN);
+    lv_obj_set_height(rifle_names[i], lv_font_get_line_height(&lv_font_montserrat_24));     // one line, cut with dots
+    rifle_values[i] = lv_label_create(text);
+    lv_obj_set_width(rifle_values[i], lv_pct(100));
+    lv_label_set_long_mode(rifle_values[i], LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_font(rifle_values[i], &lv_font_montserrat_18, LV_PART_MAIN);
+    lv_obj_set_height(rifle_values[i], lv_font_get_line_height(&lv_font_montserrat_18));
+    lv_obj_set_style_text_color(rifle_values[i], UI_COLOUR_ACCENT, LV_PART_MAIN);
+    return r;
+}
+
+
+static void create_rifles_list(void) {
+    for (int i = 0; i < BALLISTICS_RIFLE_MAX; i++) {
+        rifle_rows[i] = create_rifle_row(i);
+    }
+    lv_obj_t * none_value;
+    rifle_rows[RIFLE_ROW_NONE] = create_row(rifles_page.list, "No rifles yet", false, NULL, RIFLE_ROW_NONE,
+                                            &none_value);
+    lv_label_set_text(none_value, "Read one from the Kestrel, below");
+
+    // The action that adds a rifle, orange as the dope tile's Pull
+    lv_obj_t * read = ui_button_create(rifles_page.list, UI_LOOK_ACTION);
+    lv_obj_set_size(read, lv_pct(100), SETUP_ROW_PORTRAIT_PX);
+    lv_obj_set_flex_flow(read, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(read, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_hor(read, SETUP_ROW_INSET_PX, LV_PART_MAIN);
+    lv_obj_add_event_cb(read, rifle_row_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) RIFLE_ROW_READ);
+    read_label = lv_label_create(read);
+    lv_obj_set_style_text_font(read_label, &lv_font_montserrat_28, LV_PART_MAIN);
+    lv_obj_set_style_text_align(read_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    read_note = lv_label_create(read);
+    lv_obj_set_width(read_note, lv_pct(100));
+    lv_label_set_long_mode(read_note, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_font(read_note, &lv_font_montserrat_20, LV_PART_MAIN);
+    lv_obj_set_style_text_align(read_note, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_obj_set_hidden(read_note, true);
+    rifle_rows[RIFLE_ROW_READ] = read;
+
+    rifles_page.rows = rifle_rows;
+    rifles_page.count = RIFLE_ROW_COUNT;
+}
+
+
+// A line of a rifle's numbers: its caption left, its value right
+static void create_info_line(lv_obj_t * parent, info_line_t line, const char * caption) {
+    lv_obj_t * l = lv_obj_create(parent);
+    lv_obj_remove_style_all(l);
+    lv_obj_set_size(l, lv_pct(100), SETUP_INFO_LINE_PX);
+    lv_obj_set_scrollable(l, false);
+    lv_obj_set_style_pad_hor(l, 12, LV_PART_MAIN);
+    lv_obj_set_flex_flow(l, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(l, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_t * c = lv_label_create(l);
+    lv_obj_set_style_text_font(c, &lv_font_montserrat_20, LV_PART_MAIN);
+    lv_obj_set_style_text_color(c, UI_COLOUR_CAPTION, LV_PART_MAIN);
+    lv_label_set_text(c, caption);
+    info_values[line] = lv_label_create(l);
+    lv_obj_set_style_text_font(info_values[line], &lv_font_montserrat_24, LV_PART_MAIN);
+    lv_obj_set_style_text_color(info_values[line], UI_COLOUR_TEXT, LV_PART_MAIN);
+    lv_label_set_text(info_values[line], "");
+}
+
+
+static void create_rifle_page(lv_obj_t * tile) {
+    create_page(&rifle_page, tile, "", rifle_back_cb, false);
+    lv_obj_set_hidden(rifle_page.root, true);
+    lv_obj_t * list = rifle_page.list;
+
+    rifle_in_use = lv_label_create(list);
+    lv_obj_set_height(rifle_in_use, SETUP_INFO_LINE_PX);
+    lv_obj_set_style_pad_left(rifle_in_use, 12, LV_PART_MAIN);
+    lv_obj_set_style_text_font(rifle_in_use, &lv_font_montserrat_24, LV_PART_MAIN);
+    lv_obj_set_style_text_color(rifle_in_use, UI_COLOUR_TEXT, LV_PART_MAIN);
+    lv_label_set_text(rifle_in_use, LV_SYMBOL_OK "  In use");
+
+    rifle_use = ui_button_create(list, UI_LOOK_ACTION);
+    lv_obj_set_size(rifle_use, lv_pct(100), UI_ACTION_PX);
+    lv_obj_set_style_margin_bottom(rifle_use, SETUP_GAP_PX, LV_PART_MAIN);
+    lv_obj_add_event_cb(rifle_use, use_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
+    lv_obj_t * use_label = ui_label_create(rifle_use, &lv_font_montserrat_28);
+    lv_label_set_text(use_label, "Use this rifle");
+
+    static const char * const captions[INFO_COUNT] = {
+        [INFO_VELOCITY] = "Velocity",
+        [INFO_ZERO] = "Zero",
+        [INFO_SIGHT] = "Sight height",
+        [INFO_TWIST] = "Twist",
+        [INFO_DRAG] = "Drag",
+        [INFO_BULLET] = "Bullet",
+        [INFO_FROM] = "From",
     };
-    for (size_t i = 0; i < sizeof(pages) / sizeof(pages[0]); i++) {
-        if (portrait) {
-            lv_obj_set_grid_dsc_array(pages[i][0], portrait_cols, portrait_rows);
-            lv_obj_set_grid_cell(pages[i][1], LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-            lv_obj_set_grid_cell(pages[i][2], LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-            lv_obj_set_style_text_align(pages[i][2], LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
-            lv_obj_set_grid_cell(pages[i][3], LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
-        }
-        else {
-            lv_obj_set_grid_dsc_array(pages[i][0], landscape_cols, landscape_rows);
-            lv_obj_set_grid_cell(pages[i][1], LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-            lv_obj_set_grid_cell(pages[i][2], LV_GRID_ALIGN_CENTER, 0, 1, LV_GRID_ALIGN_START, 1, 1);
-            lv_obj_set_style_text_align(pages[i][2], LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-            lv_obj_set_grid_cell(pages[i][3], LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 2);
-        }
+    for (int i = 0; i < INFO_COUNT; i++) {
+        create_info_line(list, (info_line_t) i, captions[i]);
     }
 
-    // The choice: Back and its title, then the two options; landscape, Back and the title left of them
-    static const int32_t choice_landscape_cols[] = {SETUP_SIDE_LANDSCAPE_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t choice_landscape_rows[] = {UI_ROW_PX, LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t choice_portrait_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t choice_portrait_rows[] = {SETUP_HEADER_PORTRAIT_PX, LV_GRID_FR(1), LV_GRID_FR(1),
-                                                   LV_GRID_TEMPLATE_LAST};
-    if (portrait) {
-        lv_obj_set_grid_dsc_array(choice_screen, choice_portrait_cols, choice_portrait_rows);
-        lv_obj_set_grid_cell(choice_back, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-        lv_obj_set_grid_cell(choice_title, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-        lv_obj_set_grid_cell(choice_buttons[0], LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
-        lv_obj_set_grid_cell(choice_buttons[1], LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 2, 1);
-    }
-    else {
-        lv_obj_set_grid_dsc_array(choice_screen, choice_landscape_cols, choice_landscape_rows);
-        lv_obj_set_grid_cell(choice_back, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-        lv_obj_set_grid_cell(choice_title, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_START, 1, 2);
-        lv_obj_set_grid_cell(choice_buttons[0], LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 2);
-        lv_obj_set_grid_cell(choice_buttons[1], LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-    }
-
-    ui_confirm_set_rotation(confirm, portrait);
-    value_editor_set_rotation(editor, rotation);
-    lock_all_rows();
+    rifle_delete = ui_button_create(list, UI_LOOK_DANGER);
+    lv_obj_set_size(rifle_delete, lv_pct(100), SETUP_ROW_PORTRAIT_PX);
+    lv_obj_set_style_margin_top(rifle_delete, SETUP_GAP_PX, LV_PART_MAIN);
+    lv_obj_add_event_cb(rifle_delete, delete_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
+    lv_obj_t * label = ui_label_create(rifle_delete, &lv_font_montserrat_28);
+    lv_label_set_text(label, "Delete this rifle");
 }
 
 
-void create_resolver_setup_view(lv_obj_t * parent) {
-    tile = parent;
-    create_setup_list();
-    create_weather_page();
-    create_rifle_page();
-    create_choice_screen();
-    confirm = ui_confirm_create(parent);
+void create_resolver_rifles_view(lv_obj_t * parent) {
+    rifles_tile = parent;
+    create_page(&rifles_page, parent, "Rifles", NULL, true);
+    create_rifles_list();
+    create_rifle_page(parent);
+    confirm = ui_confirm_create(parent);    // last: over the rest
     ESP_ERROR_CHECK(confirm == NULL ? ESP_ERR_NO_MEM : ESP_OK);
-    editor = value_editor_create(parent);     // last: over the pages
-    ESP_ERROR_CHECK(editor == NULL ? ESP_ERR_NO_MEM : ESP_OK);
 
-    set_rotation_setup(system_config.rotation);
-    refresh();
+    resolver_rifles_view_rotation_event_callback(NULL);
+    rifles_refresh();
 }
 
 
-void resolver_setup_view_rotation_event_callback(lv_event_t * e) {
-    set_rotation_setup(system_config.rotation);
+void resolver_rifles_view_rotation_event_callback(lv_event_t * e) {
+    portrait = system_config.rotation == LV_DISPLAY_ROTATION_0 || system_config.rotation == LV_DISPLAY_ROTATION_180;
+    layout_page(&rifles_page);
+    layout_page(&rifle_page);
+    // Delete this rifle: a row of the list's height
+    lv_obj_set_height(rifle_delete, portrait ? SETUP_ROW_PORTRAIT_PX : SETUP_ROW_LANDSCAPE_PX);
+    ui_confirm_set_rotation(confirm, portrait);
 }
 
 
-void enable_resolver_setup_view(bool enable) {
+void enable_resolver_rifles_view(bool enable) {
     if (enable) {
-        refresh();
-        if (refresh_timer == NULL) {
-            refresh_timer = lv_timer_create(refresh_timer_cb, SETUP_REFRESH_MS, NULL);
+        rifles_refresh();
+        if (rifles_timer == NULL) {
+            rifles_timer = lv_timer_create(rifles_timer_cb, SETUP_REFRESH_MS, NULL);
         }
     }
     else {
-        // Leaving keeps an edit in progress, as Done does, and comes back to the list
-        value_editor_close(editor);
-        lv_obj_set_hidden(weather_page, true);
-        lv_obj_set_hidden(rifle_page, true);
-        lv_obj_set_hidden(choice_screen, true);
+        // Leaving comes back to the list; a read under way goes on, and its button follows it on return
+        rifle_page_index = -1;
+        lv_obj_set_hidden(rifle_page.root, true);
         ui_confirm_close(confirm);
-        if (refresh_timer != NULL) {
-            lv_timer_delete(refresh_timer);
-            refresh_timer = NULL;
+        rifles_update_swipes();
+        if (rifles_timer != NULL) {
+            lv_timer_delete(rifles_timer);
+            rifles_timer = NULL;
         }
     }
 }

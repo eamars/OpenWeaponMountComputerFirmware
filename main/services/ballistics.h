@@ -99,6 +99,8 @@ typedef struct {
 
 /** @brief Kept rifle `index`'s name; false when that place is empty */
 bool ballistics_rifle_name(int index, char * buf, size_t size);
+/** @brief Kept rifle `index`'s numbers as received; false when that place is empty or its rifle does not decode */
+bool ballistics_rifle_info(int index, resolver_rifle_info_t * info);
 /** @brief The kept rifle in use; -1 when none is */
 int ballistics_rifle_in_use(void);
 /** @brief Use kept rifle `index` from now on; stored */

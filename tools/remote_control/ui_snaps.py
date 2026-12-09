@@ -23,7 +23,8 @@ import time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import rc_run  # noqa: E402
 
-TILES = {"timer": "2 0", "level": "2 1", "dope": "2 2", "settings": "3 1"}
+TILE_NAMES = ("timer", "level", "dope", "settings")
+RESOLVER_TILE_NAMES = ("resolver_card", "resolver_rifles", "resolver_weather")   # right to left from the level
 PAGES = ["Screen", "Colours", "Stage", "Kestrel", "Calibrate", "Compass", "Unit", "Wi-Fi", "Power", "Version and update",
          "Developer"]
 
@@ -37,16 +38,20 @@ def capture(port: str, host, out: pathlib.Path) -> int:
             print("unit not ready")
             return 1
         own = int(re.search(r"rot=(\d)", session.command("state")).group(1))
+        rc_run.learn_tiles(session)
+        tiles = dict(zip(TILE_NAMES, (rc_run.ENTERABLE_TILES[i] for i in range(4))))
+        tiles.update(zip(RESOLVER_TILE_NAMES, rc_run.RESOLVER_TILES))
+        tiles = {name: f"{col} {row}" for name, (col, row) in tiles.items()}
         for rot in (own, (own + 1) % 4):
             session.command(f"rot {rot}")
             time.sleep(1.0)
-            for name, tile in TILES.items():
+            for name, tile in tiles.items():
                 session.command("settings home")
                 session.command(f"tile {tile}")
                 time.sleep(0.8)
                 if not session.snap(out / f"r{rot}_tile_{name}.png"):
                     failures.append(f"r{rot} tile {name}")
-            session.command("tile 3 1")
+            session.command(f"tile {tiles['settings']}")
             for page in PAGES:
                 session.command("settings home")
                 reply = session.command(f"settings open {page}")
@@ -56,7 +61,7 @@ def capture(port: str, host, out: pathlib.Path) -> int:
                     failures.append(f"r{rot} page {page}: {reply}")
         session.command("settings home")
         session.command(f"rot {own}")
-        session.command("tile 2 1")
+        session.command(f"tile {tiles['level']}")
     finally:
         session.close()
     print("failures:", failures or "none")

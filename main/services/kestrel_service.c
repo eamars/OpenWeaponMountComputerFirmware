@@ -1223,7 +1223,7 @@ stop:
     xSemaphoreGive(status_mutex);
 
     if (failure == NULL) {
-        set_status(KESTREL_PULL_DONE, "Read %d targets in %.1f s", count, total / 1000.0);
+        set_status(KESTREL_PULL_DONE, "Read %d target%s in %.1f s", count, count == 1 ? "" : "s", total / 1000.0);
     }
     else {
         set_status(KESTREL_PULL_FAILED, "%s", failure);

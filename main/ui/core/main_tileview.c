@@ -126,8 +126,11 @@ void create_main_tileview(lv_obj_t *parent)
     lv_obj_add_event_cb(main_tileview, tile_change_callback, LV_EVENT_VALUE_CHANGED, NULL);
 
 #if USE_BNO085
+    // The level's column (main_tileview.h): every build has the same columns
+
     // Timer config view (swiped up from digital level view)
-    lv_obj_t * tile_countdown_timer_config_view = lv_tileview_add_tile(main_tileview, 2, 0, LV_DIR_BOTTOM);
+    lv_obj_t * tile_countdown_timer_config_view = lv_tileview_add_tile(main_tileview, MAIN_TILEVIEW_LEVEL_COL, 0,
+                                                                       LV_DIR_BOTTOM);
     lv_obj_set_user_data(tile_countdown_timer_config_view, enable_countdown_timer_config_view);
     create_countdown_timer_config_view(tile_countdown_timer_config_view);
     boot_yield();
@@ -135,33 +138,45 @@ void create_main_tileview(lv_obj_t *parent)
 
     // Digital level view (main tile). The view takes away the swipes its foreground has no use for (ADR-017), and
     // keeps the one left to the resolver in a build with it (ADR-023)
-    lv_obj_t * tile_digital_level_view = lv_tileview_add_tile(main_tileview, 2, 1, LV_DIR_VER | LV_DIR_RIGHT |
+    lv_obj_t * tile_digital_level_view = lv_tileview_add_tile(main_tileview, MAIN_TILEVIEW_LEVEL_COL,
+                                                              MAIN_TILEVIEW_LEVEL_ROW, LV_DIR_VER | LV_DIR_RIGHT |
                                                               (resolver_present() ? LV_DIR_LEFT : LV_DIR_NONE));
     lv_obj_set_user_data(tile_digital_level_view, enable_digital_level_view_controller);
     create_digital_level_view(tile_digital_level_view);
     boot_yield();
 
     // Dope view (swiped down from digital level view)
-    lv_obj_t * tile_dope_config_view = lv_tileview_add_tile(main_tileview, 2, 2, LV_DIR_TOP);
+    lv_obj_t * tile_dope_config_view = lv_tileview_add_tile(main_tileview, MAIN_TILEVIEW_LEVEL_COL, 2, LV_DIR_TOP);
     lv_obj_set_user_data(tile_dope_config_view, enable_dope_config_view);
     create_dope_config_view(tile_dope_config_view);
     boot_yield();
     lv_obj_add_event_cb(tile_dope_config_view, dope_config_view_rotation_event_callback, LV_EVENT_SIZE_CHANGED, NULL);
 
-    // The resolver left of the level, its set-up below it (ADR-023); only in a build with the resolver. Column 0 stays
-    // the unit's own screens: the resolver's only ways are back to the level and down to its set-up
+    // The resolver, left of the level in a row of three (ADR-027): the target card nearest the level, then the rifles,
+    // then the weather; only in a build with the resolver. Sideways swipes only: up and down scroll each tile's list.
+    // Column 0 stays the unit's own screens, so the weather's only way is back right
     if (resolver_present()) {
-        lv_obj_t * tile_resolver_view = lv_tileview_add_tile(main_tileview, 1, 1, LV_DIR_RIGHT | LV_DIR_BOTTOM);
+        lv_obj_t * tile_resolver_view = lv_tileview_add_tile(main_tileview, MAIN_TILEVIEW_LEVEL_COL - 1,
+                                                               MAIN_TILEVIEW_LEVEL_ROW, LV_DIR_HOR);
         lv_obj_set_user_data(tile_resolver_view, enable_resolver_view);
         create_resolver_view(tile_resolver_view);
         boot_yield();
         lv_obj_add_event_cb(tile_resolver_view, resolver_view_rotation_event_callback, LV_EVENT_SIZE_CHANGED, NULL);
 
-        lv_obj_t * tile_resolver_setup_view = lv_tileview_add_tile(main_tileview, 1, 2, LV_DIR_TOP);
-        lv_obj_set_user_data(tile_resolver_setup_view, enable_resolver_setup_view);
-        create_resolver_setup_view(tile_resolver_setup_view);
+        lv_obj_t * tile_resolver_rifles_view = lv_tileview_add_tile(main_tileview, MAIN_TILEVIEW_LEVEL_COL - 2,
+                                                                      MAIN_TILEVIEW_LEVEL_ROW, LV_DIR_HOR);
+        lv_obj_set_user_data(tile_resolver_rifles_view, enable_resolver_rifles_view);
+        create_resolver_rifles_view(tile_resolver_rifles_view);
         boot_yield();
-        lv_obj_add_event_cb(tile_resolver_setup_view, resolver_setup_view_rotation_event_callback,
+        lv_obj_add_event_cb(tile_resolver_rifles_view, resolver_rifles_view_rotation_event_callback,
+                            LV_EVENT_SIZE_CHANGED, NULL);
+
+        lv_obj_t * tile_resolver_weather_view = lv_tileview_add_tile(main_tileview, MAIN_TILEVIEW_LEVEL_COL - 3,
+                                                                       MAIN_TILEVIEW_LEVEL_ROW, LV_DIR_RIGHT);
+        lv_obj_set_user_data(tile_resolver_weather_view, enable_resolver_weather_view);
+        create_resolver_weather_view(tile_resolver_weather_view);
+        boot_yield();
+        lv_obj_add_event_cb(tile_resolver_weather_view, resolver_weather_view_rotation_event_callback,
                             LV_EVENT_SIZE_CHANGED, NULL);
     }
 
@@ -205,7 +220,8 @@ void create_main_tileview(lv_obj_t *parent)
 
     // Configuration view (Swiped right from digital level view). Every setting it shows is read at start-up, so it
     // does not depend on the other views being created first. The last column: the only swipe is back to the level
-    lv_obj_t * tile_config_view = lv_tileview_add_tile(main_tileview, 3, 1, LV_DIR_LEFT);
+    lv_obj_t * tile_config_view = lv_tileview_add_tile(main_tileview, MAIN_TILEVIEW_LEVEL_COL + 1,
+                                                       MAIN_TILEVIEW_LEVEL_ROW, LV_DIR_LEFT);
     create_config_view(tile_config_view);
     boot_yield();
 

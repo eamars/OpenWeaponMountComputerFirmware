@@ -116,6 +116,9 @@ void settings_row_asks(settings_page_t * page, const char * question, const char
 /** @brief The row just added in orange, its icon and value in white: the one row that asks for attention (an update) */
 void settings_row_highlight(settings_page_t * page);
 
+/** @brief The Wi-Fi and battery status every page's header shows, for another screen's header in the same look */
+void settings_ui_format_status(char * buf, size_t size);
+
 /** @brief Whether the page is open (anywhere on the stack), and whether it is the one showing */
 bool settings_ui_is_open(settings_page_t * page);
 bool settings_ui_is_top(settings_page_t * page);

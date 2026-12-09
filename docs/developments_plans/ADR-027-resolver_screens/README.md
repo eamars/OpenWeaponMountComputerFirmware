@@ -60,8 +60,8 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
    | Aim screen, a target | the sensor restarted since the stage's directions were set | Direction reads "Aim A first" (A: the reference's name); Set reads "Aim A" and opens A's aim, then comes back |
    | Aim screen, a target | no heading (the unit held too steep) | Direction "--", a line under it: "Hold the rifle level" |
    | Aim screen, a target | the target not yet aimed | no Clear |
-   | Aim screen, the wind | set with ±0:30 | a line: "Set by hand" |
-   | Aim screen, the wind | no target aimed yet | a line: "Aim a target first, or ±0:30" |
+   | Aim screen, the wind | set with -0:30 or +0:30 | a line: "at A, set by hand" |
+   | Aim screen, the wind | no target aimed yet | a line: "Aim a target first, or -0:30 / +0:30" |
    | Target card, a target | out of the resolver's reach | its wind caption reads "Out of reach", its holds "-" |
    | Target card, first row | no rifle in use | "No rifle yet", "Swipe right for Rifles" (board 27.1) |
    | Rifles, the read | the Kestrel busy with another read | the button grey, "The Kestrel is busy" |

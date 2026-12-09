@@ -125,7 +125,7 @@ Status: Wi-Fi and battery, on every page's header
 ----------------------------------------------------
 */
 
-static void format_status(char * buf, size_t size) {
+void settings_ui_format_status(char * buf, size_t size) {
     int32_t wifi_state = lv_subject_get_int(ui_wifi_state);
     int32_t level = lv_subject_get_int(ui_battery_level);
 
@@ -154,7 +154,7 @@ static void format_status(char * buf, size_t size) {
 
 static void status_observer_cb(lv_observer_t * observer, lv_subject_t * subject) {
     char text[40];
-    format_status(text, sizeof(text));
+    settings_ui_format_status(text, sizeof(text));
     for (int i = 0; i < page_count; i++) {
         lv_label_set_text(pages[i]->status, text);
     }
@@ -1024,7 +1024,7 @@ static settings_page_t * page_create(const char * title, bool with_back) {
 
     page->status = ui_label_create(page->header, &lv_font_montserrat_18);   // the boards' 17 px, in white
     char status[40];
-    format_status(status, sizeof(status));
+    settings_ui_format_status(status, sizeof(status));
     lv_label_set_text(page->status, status);
 
     page->title = ui_label_create(page->header, &lv_font_montserrat_28);

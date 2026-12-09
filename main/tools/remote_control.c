@@ -307,11 +307,13 @@ static bool rc_cmd_state(char *reply, size_t reply_size) {
     int rotation = lv_display_get_rotation(lv_display_get_default());
     lvgl_port_unlock();
 
-    return rc_reply(reply, reply_size, true, "@ok tile=%d,%d rot=%d wifi=%s ip=%d idle=%d rc=1",
+    // home=: where the level is, so the tools need not know the tile grid (ADR-027 moved it)
+    return rc_reply(reply, reply_size, true, "@ok tile=%d,%d rot=%d wifi=%s ip=%d idle=%d rc=1 home=%d,%d resolver=%d",
                     col, row, rotation,
                     wifi_user_config.wifi_enable ? "on" : "off",
                     wifi_is_sta_connected() ? 1 : 0,
-                    is_idle_mode_activated() ? 1 : 0);
+                    is_idle_mode_activated() ? 1 : 0,
+                    MAIN_TILEVIEW_LEVEL_COL, MAIN_TILEVIEW_LEVEL_ROW, resolver_present() ? 1 : 0);
 }
 
 

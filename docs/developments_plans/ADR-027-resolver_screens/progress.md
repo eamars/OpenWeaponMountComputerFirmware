@@ -1,0 +1,46 @@
+# ADR-027 progress
+
+## Step 3: the firmware brought to the boards (2026-12-10)
+
+Built as the step lists it: the tiles moved (the level in column 4, Weather, Rifles and the target card in columns 1 to 3), the Weather and Rifles tiles and a rifle's page, the target card with its first row, two-column holds, Add target, Send with where the dope card stands, and Clear all; the aim screen with its dial; Range at 1 m a press; Card size 1; no sideways swipe while a page, the aim screen, an editor or a question is open; `state` says `home=` and `resolver=`, and the test tools read them.
+
+Put right while walking the screens on a unit, each against its board:
+
+- The wind on a target's page was drawn at 40 px; with a gust it runs past half the screen. The page uses 32 px in both rotations, and board 27.2 now draws it so.
+- The landscape aim screen had no height for the title, the dial, the values and a hint: the title sits over the dial, left of the values, as the board draws it, and a hint, when there is one, takes the dial's place.
+- At 0° the needle covered the dial's orange mark: it is shorter.
+- The wind page's Kestrel cell broke "Authenticating" mid-word and kept the read's last message after the values came: it reads "Reading the Kestrel..." in orange while it reads, then "Read from Kestrel" again; a failed read says why until the next tap.
+- The unit's font has no "±": the wind aim's hints read "-0:30 / +0:30".
+- A rifle's speed line wrapped and a long rifle name broke on its page: the line is one line at 18 px, the title the largest size at which it fits on one line (28, 24 or 20 px); "Weather" broke in the landscape column: 24 px there, as Settings' column.
+- A pull's message read "Read 1 targets".
+
+## Step 4: the test session (2026-12-10, without the owner)
+
+Unit `owmc-8626470` over Wi-Fi, firmware v1.4.1-195 with the resolver; the Kestrel emulator (5700 Elite, firmware 2.29) in HUD Connect for the session, put back after.
+
+**Walked on the unit:** Weather, Read now from the Kestrel; Rifles, Read from Kestrel 5700 (15 s, the rifle read in use), a rifle's page, Delete this rifle with its question; the target card from empty: the wind read from the Kestrel (10 and 15 mph from 2:00 became 4.5 / 6.7 m/s from 2:00), Add target, Range (a 1.5 s hold added 11 m: still the first second's 1 m steps), Aim and Set for A and B, Send ("Sent just now"; the level showed A 310 m 1.1 U R0.4 / 0.6, next B; the dope card held it), Clear all's question (cancelled). Aiming was walked with the unit at rest: it was not on the turret (a 4.8° turret step moved the unit under 1°), so no direction other than 0° was measured.
+
+**The holds against the Kestrel's** (`rifle`: the Kestrel's live solution for its own shot, and the unit's for the same shot; elevation / wind / gust, mil):
+
+| Gun | Range | Kestrel | Unit |
+|---|---|---|---|
+| 6.5cm-140-24, custom curve | 1530 m | -22.74 / -3.11 / -5.00 | -22.74 / -3.11 / -5.00 |
+| 6.5cm-140-24, custom curve | 127 m | 0.04 / -0.17 / -0.25 | 0.04 / -0.17 / -0.25 |
+| TAC22-16, G1 0.132 | 1530 m | -406.60 / -18.34 / -30.76 | -406.43 / -18.33 / -30.76 |
+| TAC22-16, G1 0.132 | 127 m | -3.62 / -1.20 / -1.84 | -3.42 / -1.20 / -1.84 |
+| TAC22-16, G1 0.132 | 85 m | -1.37 / -0.84 / -1.28 | -1.18 / -0.84 / -1.28 |
+| TAC22-16, G1 0.132, no wind | 127 m | -3.70 / 0.08 / -1.83 | -3.50 / 0.08 / -1.83 |
+
+The custom curve agrees exactly. The G1 gun's elevation is 0.17 to 0.20 mil apart at every range, its wind and gust agree: not the drag (the wind drift, which follows the time of flight, agrees to 0.01 mil at 1530 m) and not the crosswind's jump (the gap stays with no wind). A gap of one angle at every range is what a different zero gives. It fails "agree to 0.1 mil" for that gun; the cause is in the computing part, outside this ADR, and this check is run again once it is found.
+
+**Builds and scenarios:**
+
+- Without the resolver: a clean build with no warnings and none of the resolver in the image; on the unit, no resolver tiles, `tile 3 1` answers `no_tile`, a right swipe stays on the level; Card size 1: the hub reads "1 target", "Next target on a shot" is hidden, the level shows A with no next, Pull read one target without asking (9.3 s). `scenario state_change`: PASS.
+- With the resolver: a clean build with no warnings. `scenario state_change`: FAIL, `save system: @err busy` right after a rotation. A rotation now takes 2.0 s to settle (from the new rotation to the tile view's next frame), against 0.7 s without the resolver and 1.2 to 1.4 s before this ADR; the remote control waits 2 s for the screen. LVGL lays out every object of every tile on a rotation, hidden or not: the target card's rotation handler takes 186 ms, Rifles' 25 ms, Weather's 29 ms, and the rest is LVGL's layout of their objects.
+
+**Open:**
+
+- The G1 gap above.
+- The rotation's time with the resolver: a decision for the owner.
+- `ui_snaps.py` across the screens in both rotations, and the owner's walk from an empty unit to Send (step 4's first check).
+- A vertical swipe at the top of the target card, where the list cannot scroll, opened the row under the finger (seen once, with the remote control's swipe).

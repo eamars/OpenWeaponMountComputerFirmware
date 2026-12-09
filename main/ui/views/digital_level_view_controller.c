@@ -233,7 +233,7 @@ static void shot_timer_cb(lv_timer_t * timer) {
         }
 
         // The Dope page's setting: the level shows the next target (ADR-007). It stops at the last one
-        if (dope_settings.next_target_on_recoil) {
+        if (dope_next_target_on_shot()) {
             dope_step_target(1, false);
         }
     }

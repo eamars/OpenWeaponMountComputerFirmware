@@ -47,6 +47,10 @@ typedef struct {
 
 HEAPS_CAPS_ATTR static rifle_slot_t slots[BALLISTICS_RIFLE_MAX];
 static const rifle_slot_t slot_default = {0};
+// Each kept rifle's numbers, for the list (ADR-027): worked out at start and when the rifle is received or used,
+// kept in RAM only. Under the status lock
+HEAPS_CAPS_ATTR static resolver_rifle_info_t slot_info[BALLISTICS_RIFLE_MAX];
+static bool slot_info_known[BALLISTICS_RIFLE_MAX];
 static rifles_t rifles;
 static const rifles_t rifles_default = {.in_use = -1};
 static SemaphoreHandle_t status_mutex = NULL;
@@ -162,6 +166,17 @@ static esp_err_t set_resolver_rifle(const uint8_t * record, size_t len, resolver
 }
 
 
+// Kept rifle `index`'s numbers, NULL when it has none
+static void note_slot_info(int index, const resolver_rifle_info_t * info) {
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    slot_info_known[index] = info != NULL;
+    if (info != NULL) {
+        slot_info[index] = *info;
+    }
+    xSemaphoreGive(status_mutex);
+}
+
+
 // The rifle in use is now kept rifle `index` (-1: none), with these numbers; stored. `changed`: the holds may differ
 // (another rifle, or the same one with a new record), so the card is no longer as sent
 static void set_in_use(int index, const resolver_rifle_info_t * info, bool changed) {
@@ -171,6 +186,8 @@ static void set_in_use(int index, const resolver_rifle_info_t * info, bool chang
     status.rifle_id++;
     if (info != NULL) {
         status.rifle = *info;
+        slot_info[index] = *info;
+        slot_info_known[index] = true;
     }
     const bool save_sent = note_change(changed);
     xSemaphoreGive(status_mutex);
@@ -233,6 +250,20 @@ bool ballistics_rifle_name(int index, char * buf, size_t size) {
 }
 
 
+bool ballistics_rifle_info(int index, resolver_rifle_info_t * info) {
+    if (index < 0 || index >= BALLISTICS_RIFLE_MAX) {
+        return false;
+    }
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    const bool known = slots[index].have && slot_info_known[index];
+    if (known) {
+        *info = slot_info[index];
+    }
+    xSemaphoreGive(status_mutex);
+    return known;
+}
+
+
 int ballistics_rifle_in_use(void) {
     xSemaphoreTake(status_mutex, portMAX_DELAY);
     const int index = rifles.in_use;
@@ -263,6 +294,7 @@ esp_err_t ballistics_delete_rifle(int index) {
     }
     ESP_LOGI(TAG, "rifle %s, kept as %d, deleted", slots[index].name, index);
     slots[index] = slot_default;
+    note_slot_info(index, NULL);
     const esp_err_t ret = save_slot(index);
     if (ballistics_rifle_in_use() == index) {
         set_in_use(-1, NULL, true);
@@ -635,7 +667,17 @@ esp_err_t ballistics_init(void) {
         }
         heap_caps_free(old);
     }
-    else if (rifles.in_use >= 0 && rifles.in_use < BALLISTICS_RIFLE_MAX && slots[rifles.in_use].have) {
+    else {
+        // Each kept rifle's numbers for the list, the one in use last, so it is the resolver's
+        for (int i = 0; i < BALLISTICS_RIFLE_MAX; i++) {
+            resolver_rifle_info_t info;
+            if (slots[i].have && i != rifles.in_use &&
+                set_resolver_rifle(slots[i].record, sizeof(slots[i].record), &info) == ESP_OK) {
+                note_slot_info(i, &info);
+            }
+        }
+    }
+    if (any_kept && rifles.in_use >= 0 && rifles.in_use < BALLISTICS_RIFLE_MAX && slots[rifles.in_use].have) {
         resolver_rifle_info_t info;
         const esp_err_t ret = set_resolver_rifle(slots[rifles.in_use].record, sizeof(slots[rifles.in_use].record),
                                                  &info);
@@ -643,6 +685,7 @@ esp_err_t ballistics_init(void) {
             status.have_rifle = true;
             status.rifle_id++;
             status.rifle = info;
+            note_slot_info(rifles.in_use, &info);
             ESP_LOGI(TAG, "rifle %s in use, kept as %d", info.name, rifles.in_use);
         }
         else {

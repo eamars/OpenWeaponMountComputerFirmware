@@ -71,6 +71,11 @@ static inline int dope_target_count(void) {
     return dope_settings.target_count;
 }
 
+/** @brief Whether a shot moves the level to the next target: the setting, on a card of more than one */
+static inline bool dope_next_target_on_shot(void) {
+    return dope_settings.next_target_on_recoil && dope_settings.target_count > 1;
+}
+
 /** @brief "A" or "1" for target 0, as the Target Names setting says */
 void dope_target_name(char * buf, size_t size, int index);
 
