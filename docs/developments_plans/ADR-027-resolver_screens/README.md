@@ -1,6 +1,6 @@
 # ADR-027: the resolver's screens, designed on boards first
 
-Status: **Open**. Boards 27.1 to 27.5 approved by the owner on 2026-12-10 ("Update the ADR with my approval"); steps 1 and 2 done, step 3 under way. Step 5, a rifle from the Kestrel app, brought into this ADR by the owner on 2026-12-12; step 6, picking the Kestrel 5700's guns on the unit, the same day.
+Status: **Open**. Boards 27.1 to 27.5 approved by the owner on 2026-12-10 ("Update the ADR with my approval"); steps 1 and 2 done, step 3 under way. Step 5, a rifle from the Kestrel app, brought into this ADR by the owner on 2026-12-12; step 6, picking the Kestrel 5700's guns on the unit, the same day; step 7, the wind as a compass bearing and its aim screen as a target's, after the owner's walk the same day.
 
 ## What we want
 
@@ -26,6 +26,7 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
   - **Fetch gun data:** the two ways to add a rifle side by side in the list is not good; the list ends in one action, "Fetch gun data", which opens a page of the ways, redesigned to be easier to use. Mockup first. Board 27.4 redrawn so, approved by the owner on 2026-12-10 ("Yes, build it").
 - A rifle from the Kestrel app is built here (2026-12-12): "given we plotted the path in the mockup, then it should be in the ADR that we are working on." Board 27.4 draws Receive from Kestrel app, so this ADR builds it (step 5) rather than leaving it to a later one. The direction of fire (7b) stays out: the approved boards do not draw it.
 - Reading from a Kestrel 5700 works like the Kestrel LiNK app (2026-12-12): after using both, "the get gun profile workflow reading from Kestrel is strange and doesn't look, and work like the reading from LiNK app. It does not prompt me to do anything, and not allowing me to pick rifles to copy." Of picking on the unit or only saying what the button does, the owner chose picking, built here as step 6 rather than in the next ADR. Not needed: a count of guns not kept when a send passes six.
+- Degrees and clock (2026-12-12, after the owner's walk): "The target uses deg, while the wind uses clock, that's the discrepancy here?" and "Can the wind view be made similar to the target view?" Talked through with a drawing of the owner's stage, the owner agreed ("this is what I have in mind"): where something is, a target or where the wind comes from, is a compass bearing in degrees; the wind on a target's line is a clock on that target's row, as a shooter reads its value and as the Kestrel's own front screen shows ("Tgt… 058°", "Wind… 2:00"). One fixed way, no setting for units. Built as step 7.
 - First finding from using it without the manual (2026-12-09): "where do I get, and inspect my gun data". The owner's idea: rifles, the stage's targets and the weather each get their own tile, the rifles kept as a list in the way the dope card keeps targets, with importing at one end of the list.
 
 ## What we know (checked in the code, 2026-12-09)
@@ -108,6 +109,12 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
    - The records are held in RAM until Keep or Back; nothing stored changes layout.
    - What the board does not draw: a Kestrel with no guns ("No guns found", "Nothing to keep"); nothing ticked (no Keep); a seventh tick does nothing, the guns not ticked are greyed and the page says "Six ticked: the most"; a gun the unit cannot work out is greyed, "Cannot be used here", and cannot be ticked, and when it is the selected one nothing is ticked at first; a read that fails before any gun goes back to Fetch gun data, its button saying why. A Kestrel holds 30 guns at most, the list's size; should one ever answer a 31st, the page says "The first 30 guns".
    - A gun is read in three parts; the time allowed for an answer now runs again from each part, so a slow Kestrel that keeps sending is not cut off mid-gun.
+7. **The wind as a compass bearing; its aim screen as a target's** (boards 27.2 and 27.3, redrawn first and approved before building):
+   - The stage's wind reads as a compass bearing, as the targets do: "from 337°" on the card's Wind row and "From 337°" on the wind's page. It was "from 3:00 at A", a clock on A's line, left over from before directions were taken from north. Each target's row keeps its clock ("Wind • 3:00"): the wind on that target's line.
+   - Aiming into the wind uses the aim screen of a target: the dial, then **From** (the bearing, live) and **At A** (the clock that gives on A's line, live); Set across the screen; then **By hand** where a target has Clear, and Cancel. The -0:30 and +0:30 buttons leave the aim screen.
+   - **By hand** opens the value editor, as a clock on A's line, half an hour a press, for a wind the rifle cannot point into (from behind). The Kestrel's wind arrives as it does now, its clock taken on A's line.
+   - What the boards do not draw: until a target is aimed the stage has no bearing, so a wind set by hand or from the Kestrel then reads "from 3:00 at A", and as a bearing once A is aimed; the wind's aim screen then says "Aim a target first, or By hand", as it says now with -0:30 / +0:30. Nothing stored changes layout: the stage keeps the wind's direction as it does now and works the bearing out from it.
+   - The aim screen's inclination fits its column at any value ("86° down" was cut at the right edge).
 
 ## How the unit shows it works
 

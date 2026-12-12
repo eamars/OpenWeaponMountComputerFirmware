@@ -110,7 +110,7 @@ IN_USE = [(RIFLE, 24, "#fff"), ("18 °C • 1009 hPa", 20, SOFT), ("Kestrel, 2 m
 NO_RIFLE = [("No rifle yet", 24, "#fff"), ("Swipe right for Rifles", 20, ORANGE)]
 
 
-def stage_wind(speed="4.0 / 6.0", where="from 3:00 at A"):
+def stage_wind(speed="4.0 / 6.0", where="from 337°"):
     def draw(w, h):
         return (f'<div style="width:{w}px;height:{h}px;background:{GREY};border-radius:22px;display:flex;'
                 f'align-items:center;padding:0 16px;box-sizing:border-box">'
@@ -178,7 +178,7 @@ def stage_l_targets():
 
 
 def stage_empty():
-    return screen("P", rows_at(8, 8, 264, 133, [solved_with(NO_RIFLE), stage_wind("0.0", "from 12:00 at A")]) +
+    return screen("P", rows_at(8, 8, 264, 133, [solved_with(NO_RIFLE), stage_wind("0.0", "")]) +
                   box(8, 314, 264, 96, row_look("Add target")(264, 96)))
 
 
@@ -368,7 +368,7 @@ def confirm_screen(question, action_label):
 
 def card_one_p():
     """Card size 1: the same card, with one target's row; Add target is gone, as on any full card."""
-    return screen("P", rows_at(8, 8, 264, 133, [solved_with(IN_USE), stage_wind("4.0", "from 3:00 at A"),
+    return screen("P", rows_at(8, 8, 264, 133, [solved_with(IN_USE), stage_wind("4.0", "from 337°"),
                                                 target("A", "520 m • 247°", "3.5", "R0.9", None, True)]))
 
 
@@ -486,7 +486,8 @@ R2 = (title(R2_TITLE, "How many targets the card holds is the dope card's Card s
               note("<b>One target is the same card with one row:</b> the rifle and weather, the wind, target A. "
                    "Once the card is full, Add target is gone; the last target's page has no Next.", 0),
               note("<b>The holds</b>, read only: elevation and wind in mil, signed as the dope card writes them, "
-                   "each in its column under its grey caption."),
+                   "each in its column under its grey caption. <b>Wind • 3:00</b> is the wind on this target's "
+                   "line as a clock: where it comes from as you face the target."),
               note("<b>Aimed</b> keeps the target's direction and inclination. A direction is a compass "
                    "bearing, from magnetic north."))) +
       row(col(280, head("A STAGE: A TARGET'S PAGE"), shot(target_page_p(), "Tap a target's row")),
@@ -536,7 +537,7 @@ R2 = (title(R2_TITLE, "How many targets the card holds is the dope card's Card s
 def wind_page_p():
     return screen("P", at(8, 8, 122, 133, value_cell("Wind", "4.0", "m/s", size=36)) +
                   at(150, 8, 122, 133, value_cell("Gust", "6.0", "m/s", size=36)) +
-                  at(8, 161, 122, 133, from_cell("From, at A", "3:00", 36)) +
+                  at(8, 161, 122, 133, from_cell("From", "337°", 36)) +
                   at(150, 161, 122, 133, value_cell("Read from", "Kestrel", "", size=28)) +
                   at(8, 314, 264, 133, action("Done", GREY, 32)))
 
@@ -544,24 +545,40 @@ def wind_page_p():
 def wind_page_l():
     return screen("L", at(8, 8, 133, 122, value_cell("Wind", "4.0", "m/s", size=34)) +
                   at(161, 8, 134, 122, value_cell("Gust", "6.0", "m/s", size=34)) +
-                  at(315, 8, 133, 122, from_cell("From, at A", "3:00", 34)) +
+                  at(315, 8, 133, 122, from_cell("From", "337°", 34)) +
                   at(8, 150, 287, 122, action("Done", GREY, 32)) +
                   at(315, 150, 133, 122, value_cell("Read from", "Kestrel", "", size=24)))
 
 
+def wind_values(x, y, w, cap=16, size=36, gap=52):
+    """Beside the dial: where the wind comes from as a compass bearing, and the clock that is on A's line."""
+    return (text(x, y, w, "From", cap, CAPTION) +
+            text(x, y + 18, w, "337°", size, "#fff", "left", size + 4) +
+            text(x, y + gap + 18, w, "At A", cap, CAPTION) +
+            text(x, y + gap + 36, w, "3:00", size, "#fff", "left", size + 4))
+
+
 def wind_aim_p():
-    return screen("P", text(8, 12, 264, "Aim into the wind", 22, CAPTION, "center") +
-                  text(8, 46, 264, "3:00", 56, "#fff", "center", 64) +
-                  text(8, 118, 264, "at A, tap Set", 18, ORANGE, "center") +
-                  at(8, 184, 122, 122, action("-0:30", GREY, 28)) + at(150, 184, 122, 122, action("+0:30", GREY, 28)) +
-                  at(8, 326, 122, 122, action("Cancel", GREY, 28)) +
-                  at(150, 326, 122, 122, action("Set", BLUE, 32)))
+    """Aim into the wind: the aim screen of a target, the wind's bearing and its clock on A's line, live."""
+    return screen("P", text(8, 10, 264, "Aim into the wind", 22, CAPTION, "center") +
+                  box(16, 52, 100, 100, aim_dial(100, 337)) + wind_values(132, 44, 136) +
+                  at(8, 184, 264, 122, action("Set", BLUE, 32)) +
+                  at(8, 326, 122, 122, action("By hand", GREY, 24)) +
+                  at(150, 326, 122, 122, action("Cancel", GREY, 28)))
+
+
+def wind_aim_l():
+    return screen("L", text(28, 12, 280, "Aim into the wind", 20, CAPTION) +
+                  box(16, 38, 88, 88, aim_dial(88, 337)) + wind_values(120, 44, 180, 15, 28, 38) +
+                  at(318, 8, 130, 122, action("By hand", GREY, 24)) +
+                  at(8, 150, 290, 122, action("Set", BLUE, 32)) +
+                  at(318, 150, 130, 122, action("Cancel", GREY, 28)))
 
 
 def wind_reading_p():
     return screen("P", at(8, 8, 122, 133, value_cell("Wind", "4.0", "m/s", size=36)) +
                   at(150, 8, 122, 133, value_cell("Gust", "6.0", "m/s", size=36)) +
-                  at(8, 161, 122, 133, from_cell("From, at A", "3:00", 36)) +
+                  at(8, 161, 122, 133, from_cell("From", "337°", 36)) +
                   box(150, 161, 122, 133, f'<div style="width:122px;height:133px;background:{GREY};border-radius:22px;'
                                           f'display:flex;align-items:center;justify-content:center;text-align:center;'
                                           f'font-size:20px;line-height:24px;color:{ORANGE};padding:0 8px;'
@@ -571,19 +588,28 @@ def wind_reading_p():
 
 R3_TITLE = "The wind: one for the whole card"
 R3 = (title(R3_TITLE, "The wind is one on the ground for every target: its speed, its gust and where it comes "
-                      "from, given at target A. Each target's own wind direction is worked out from its turn from A.") +
+                      "from, a compass bearing as the targets' are. Each target's row gives the wind on its own line "
+                      "as a clock, the way a shooter reads its value (board 27.2).") +
       row(col(280, head("THE WIND'S PAGE"), shot(wind_page_p(), "Tap the card's Wind row")),
           col(456, head("&nbsp;"), shot(wind_page_l(), "Landscape")),
           col(456, head("&nbsp;"),
               note("<b>Wind</b> and <b>Gust</b> open the editor, 0.5 m/s a press; Gust 0 means none, and the "
-                   "holds show one wind. <b>From, at A</b> opens the aim into the wind. <b>Read from Kestrel</b> "
+                   "holds show one wind. <b>From</b> opens the aim into the wind. <b>Read from Kestrel</b> "
                    "reads the Kestrel's wind and its direction. <b>Done</b> returns to the card.", 0))) +
       row(col(280, head("AIMING INTO THE WIND"), shot(wind_aim_p())),
+          col(456, head("&nbsp;"), shot(wind_aim_l(), "Landscape")),
+          col(456, head("&nbsp;"),
+              note("<b>Aim into the wind and tap Set:</b> the same screen as aiming at a target. The dial and "
+                   "<b>From</b> follow the rifle as a compass bearing; <b>At A</b> is the clock that gives on "
+                   "target A's line.", 0),
+              note("<b>By hand</b>, for a wind the rifle cannot point into (from behind): the editor, as a clock "
+                   "on A's line, half an hour a press. <b>Cancel</b> leaves the wind as it was."))) +
+      row(col(280, head("BY HAND"), shot(editor_screen("From, at A", "3:00", "-0:30", "+0:30"))),
           col(280, head("FROM THE KESTREL"), shot(wind_reading_p())),
           col(280, head("WIND SPEED"), shot(editor_screen("Wind", "4.0 m/s", "-0.5", "+0.5"))),
           col(316, head("&nbsp;"),
-              note("<b>Aim into the wind</b> from target A's line, and tap Set: the clock follows the rifle. "
-                   "<b>-0:30</b> and <b>+0:30</b> set it by hand instead.", 0),
+              note("<b>By hand:</b> the clock on A's line; Done keeps it, and the wind's page shows the bearing "
+                   "it makes.", 0),
               note("<b>Read from Kestrel:</b> while it reads, the cell says how it goes; the values arrive in Wind, "
                    "Gust and From."))))
 
