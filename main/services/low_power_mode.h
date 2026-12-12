@@ -26,6 +26,8 @@ void update_low_power_mode_last_activity_event();
 bool is_idle_mode_activated();
 
 void prevent_idle_mode_enter(bool prevent);
+/** @brief Keeps the unit from idling while a new firmware proves itself (ADR-029); its own reason, apart from the above */
+void prevent_idle_for_firmware_check(bool prevent);
 void prevent_sleep_mode_enter(bool prevent);
 
 /**

@@ -39,6 +39,7 @@
 #include "ui_bridge.h"
 #include "system_config.h"
 #include "ui_theme.h"                  // the skin worn (skin)
+#include "firmware_check.h"             // the fallback (ota, lastreset)
 #include "wifi.h"
 #include "wifi_page.h"
 #include "app.h"
@@ -345,8 +346,11 @@ static bool rc_cmd_sleep(char *reply, size_t reply_size) {
 
 // Why this boot began (ADR-024), as logged at boot to the USB console only, and how long ago
 static bool rc_cmd_lastreset(char *reply, size_t reply_size) {
-    return rc_reply(reply, reply_size, true, "@ok lastreset %s uptime_s=%lld",
-                    crash_report_last_reset(), (long long) (esp_timer_get_time() / 1000000));
+    char failed[32];
+    const bool fell_back = firmware_check_fell_back(failed, sizeof(failed));
+    return rc_reply(reply, reply_size, true, "@ok lastreset %s uptime_s=%lld fellback=%s",
+                    crash_report_last_reset(), (long long) (esp_timer_get_time() / 1000000),
+                    fell_back ? failed : "-");
 }
 
 
@@ -698,10 +702,18 @@ static bool rc_cmd_ota_status(char *reply, size_t reply_size) {
     ota_status_t status;
     char version[32];
     ota_mode_get_status(&status, version, sizeof(version));
-    return rc_reply(reply, reply_size, true, "@ok ota state=%s check=%s step=%s read=%d size=%d version=%s err=%s",
+    // fallback= whether a firmware that fails goes back (ADR-029); pending=1 while this one proves itself;
+    // fellback= the version that did not start, since the last update
+    char failed[32];
+    const bool fell_back = firmware_check_fell_back(failed, sizeof(failed));
+    return rc_reply(reply, reply_size, true,
+                    "@ok ota state=%s check=%s step=%s read=%d size=%d version=%s err=%s fallback=%s pending=%d "
+                    "fellback=%s",
                     ota_status_state_name(status.state), ota_check_name(status.check),
                     status.step[0] ? status.step : "-", status.read, status.size, version[0] ? version : "-",
-                    status.err == ESP_OK ? "-" : esp_err_to_name(status.err));
+                    status.err == ESP_OK ? "-" : esp_err_to_name(status.err),
+                    firmware_fallback_name(firmware_check_fallback()), firmware_check_pending() ? 1 : 0,
+                    fell_back ? failed : "-");
 }
 
 

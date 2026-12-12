@@ -1,6 +1,6 @@
 # ADR-029: a new firmware that fails falls back to the one before
 
-Status: **Proposed**, for the owner's approval.
+Status: **Open**. Approved by the owner on 2026-12-13 ("Approve ADR-029").
 
 ## What we want
 
@@ -9,6 +9,7 @@ An update can never leave a unit dead or out of reach. If the firmware just inst
 ## Owner's direction (2026-12-13)
 
 - "A follow up request, perhaps after the current research, is to enable the fallback of the firmware if any firmware failed to boot."
+- On the ADR as written: "Approve ADR-029".
 
 ## What we know (checked in the repo and ESP-IDF v6.1.1, 2026-12-13)
 
