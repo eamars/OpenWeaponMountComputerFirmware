@@ -62,7 +62,6 @@ The fifth is a decision: with Card size 1, the targets kept past the card still 
 **Open:**
 
 - The owner's walk from an empty unit to Send (step 4's first check), with a rifle. The screens with holds and Send were seen with the Kestrel emulator on 2026-12-12 (below).
-- Step 5, a rifle from the Kestrel app, brought into this ADR by the owner on 2026-12-12: built, proven with the PC acting as the app and with the owner's phone, its check passed (below).
 
 ## The owner's first use (2026-12-10)
 
