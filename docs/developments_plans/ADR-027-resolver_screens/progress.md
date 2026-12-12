@@ -61,9 +61,9 @@ The fifth is a decision: with Card size 1, the targets kept past the card still 
 
 **Open:**
 
-- What targets hidden past the card size do on the target card (the review's fifth point): a decision for the owner.
 - `ui_snaps.py` across the screens in both rotations, and the owner's walk from an empty unit to Send (step 4's first check).
 - A vertical swipe at the top of the target card, where the list cannot scroll, opened the row under the finger (seen once, with the remote control's swipe).
+- A target cleared before the last one on the card cannot be added again (2026-12-12, below).
 
 ## The owner's first use (2026-12-10)
 
@@ -82,3 +82,18 @@ Five points from the owner's look at the built screens and the boards:
 ## The rotation's time decided (2026-12-12)
 
 The owner accepts the 2.0 s a rotation takes to settle with the resolver: Rotation is chosen once in Settings, when the unit is mounted, and nothing else turns the screen. What failed was the remote control, which waited 2 s for the screen before answering `@err busy`. It now waits up to 4 s (under the host's 5 s for a reply), for every command, so `ui_snaps.py` after its `rot` gets through as well. On the unit on USB (`v1.4.1-199+resolver`, 12 targets on the card): `save system` after each rotation answered in 1.8 s, and `scenario state_change` **passes**.
+
+## Targets past the Card size decided (2026-12-12)
+
+The owner: the target card works on the targets it shows. The targets past the Card size are kept for when it grows, as a pull keeps them:
+
+- **Clear all** counts and clears the shown targets and the wind ("1 target, its aim and the wind" at Card size 1). The frame ends with them, so a hidden target keeps its range and loses its aim.
+- **Send** writes the shown targets onto the dope card; the dope card's targets past the Card size stay.
+- **The reference** is the first shown target aimed. Aiming a shown target with none of them aimed starts a new frame, and the hidden targets lose their aims, which were in the frame before. No screen names a hidden target, and none asks to aim one first.
+- The remote control's `stage` lists the shown targets, as the card does.
+
+The resolver's interface takes the shown count where it needs it (`ballistics_reference`, `ballistics_clear_stage`, `ballistics_read_kestrel`, and `ballistics_start_frame`, which replaces `ballistics_set_north`): a service does not read the UI's settings. Nothing stored changes.
+
+Seen on the unit on USB (`v1.4.1-200+resolver`, no rifle, targets named 1, 2, 3): at Card size 12, 1 at 300 m not aimed and 2 at 300 m aimed (the frame started on 2, north 78.3°). At Card size 1 the wind read "from 3:00 at 1", not 2; 1's aim screen did not ask for 2 first, and Set started a new frame on 1 (north 77.7°) while 2's aim went; Clear all asked about "1 target" and cleared 1 and the wind. Back at Card size 12, 2 was there at 300 m, not aimed. Not seen: Send, which shows only with holds, and this unit has no rifle. Both builds clean, no warnings.
+
+Seen on the way, as it was before: Add target adds after the last target listed, so a target cleared before it (1 above) cannot be added again while a later one is on the card.

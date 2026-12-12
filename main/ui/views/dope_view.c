@@ -596,10 +596,11 @@ static void apply_pull(const kestrel_status_t * s) {
 
 
 void dope_card_replace(const dope_target_t * targets) {
-    memcpy(dope_card.target, targets, sizeof(dope_card.target));
+    const int count = dope_target_count() < DOPE_TARGET_MAX ? dope_target_count() : DOPE_TARGET_MAX;
+    memcpy(dope_card.target, targets, (size_t) count * sizeof(dope_card.target[0]));
     save_card();
     refresh_card();
-    ESP_LOGI(TAG, "card replaced by the stage card's holds");
+    ESP_LOGI(TAG, "first %d targets replaced by the target card's holds", count);
 }
 
 

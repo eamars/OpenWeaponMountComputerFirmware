@@ -794,7 +794,7 @@ static bool rc_cmd_weather(int argc, char **argv, char *reply, size_t reply_size
         return rc_reply(reply, reply_size, false, "@err weather no resolver in this build");
     }
     if (argc == 2 && (strcmp(argv[1], "kestrel") == 0 || strcmp(argv[1], "wind") == 0)) {
-        esp_err_t ret = ballistics_read_kestrel(strcmp(argv[1], "wind") == 0);
+        esp_err_t ret = ballistics_read_kestrel(strcmp(argv[1], "wind") == 0, dope_target_count());
         return rc_reply(reply, reply_size, ret == ESP_OK, ret == ESP_OK ? "@ok weather %s" : "@err weather %s",
                         ret == ESP_OK ? "reading" : esp_err_to_name(ret));
     }
@@ -827,7 +827,8 @@ static bool rc_cmd_stage(int argc, char **argv, char *reply, size_t reply_size) 
     HEAPS_CAPS_ATTR static ballistics_answer_t answers[BALLISTICS_STAGE_MAX];
     ballistics_get_stage(&stage);
     const int64_t start = esp_timer_get_time();
-    ballistics_solve_stage(BALLISTICS_STAGE_MAX, answers);
+    const int count = dope_target_count();     // the targets the card shows
+    ballistics_solve_stage(count, answers);
     const long took_ms = (long) ((esp_timer_get_time() - start) / 1000);
 
     static const char * const sent_names[] = {"no", "yes", "changed"};
@@ -835,7 +836,7 @@ static bool rc_cmd_stage(int argc, char **argv, char *reply, size_t reply_size) 
                         stage.wind_x10 / 10, stage.wind_x10 % 10, stage.gust_x10 / 10, stage.gust_x10 % 10,
                         stage.wind_from_x10 / 10U, stage.north_x10 / 10U, stage.north_x10 % 10U,
                         stage.sent < 3 ? sent_names[stage.sent] : "?", took_ms);
-    for (int i = 0; i < BALLISTICS_STAGE_MAX && used > 0 && (size_t) used < reply_size; i++) {
+    for (int i = 0; i < count && i < BALLISTICS_STAGE_MAX && used > 0 && (size_t) used < reply_size; i++) {
         const ballistics_target_t * t = &stage.target[i];
         if (t->range_m == 0) {
             continue;
@@ -888,7 +889,8 @@ static bool rc_cmd_solve(int argc, char **argv, char *reply, size_t reply_size) 
         .direction_of_fire_deg = 0.0f,
         .wind1_ms = stage.wind_x10 / 10.0f,
         .wind2_ms = stage.gust_x10 / 10.0f,
-        .wind_from_deg = fmodf(stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage) + 360.0f, 360.0f),
+        .wind_from_deg = fmodf(stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage, dope_target_count()) +
+                               360.0f, 360.0f),
     };
 
     resolver_holds_t holds = {0};

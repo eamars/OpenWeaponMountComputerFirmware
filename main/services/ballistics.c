@@ -72,6 +72,7 @@ static const ballistics_weather_t weather_default = {
 HEAPS_CAPS_ATTR static ballistics_weather_t weather;
 static int64_t kestrel_weather_us = -1;     // when the Kestrel's weather last arrived
 static bool kestrel_wind_wanted = false;    // the live read asked for gives the stage's wind
+static int kestrel_wind_count = 0;          // on the line of the reference among this many targets
 
 // An empty stage, no target aimed, the wind from 3:00
 static const ballistics_stage_t stage_default = {
@@ -397,7 +398,7 @@ static void on_live(const kl_live_t * live, kestrel_live_source_t source) {
         const long wind = isfinite(live->wind_speed1_ms) ? lroundf(live->wind_speed1_ms * 10.0f) : 0;
         const long gust = isfinite(live->wind_speed2_ms) ? lroundf(live->wind_speed2_ms * 10.0f) : 0;
         const float relative = isfinite(live->wind_direction_deg) ? live->wind_direction_deg : 90.0f;
-        const long from = lroundf((relative + ballistics_reference_deg(&stage)) * 10.0f);
+        const long from = lroundf((relative + ballistics_reference_deg(&stage, kestrel_wind_count)) * 10.0f);
         stage.wind_x10 = (uint16_t) (wind < 0 ? 0 : wind > 200 ? 200 : wind);
         stage.gust_x10 = (uint16_t) (gust == wind || gust < 0 ? 0 : gust > 200 ? 200 : gust);
         stage.wind_from_x10 = (uint16_t) (((from % 3600) + 3600) % 3600);
@@ -418,9 +419,10 @@ static void on_live(const kl_live_t * live, kestrel_live_source_t source) {
 }
 
 
-esp_err_t ballistics_read_kestrel(bool stage_wind) {
+esp_err_t ballistics_read_kestrel(bool stage_wind, int count) {
     xSemaphoreTake(status_mutex, portMAX_DELAY);
     kestrel_wind_wanted = stage_wind;
+    kestrel_wind_count = count;
     xSemaphoreGive(status_mutex);
     const esp_err_t ret = kestrel_request_live();
     if (ret != ESP_OK) {
@@ -464,8 +466,26 @@ static esp_err_t save_stage(bool changed) {
 }
 
 
-int ballistics_reference(const ballistics_stage_t * stage) {
-    for (int i = 0; i < BALLISTICS_STAGE_MAX; i++) {
+static int shown_count(int count) {
+    return count < 0 ? 0 : count > BALLISTICS_STAGE_MAX ? BALLISTICS_STAGE_MAX : count;
+}
+
+
+// Past the card: each target keeps its range and loses its aim. Call with status_mutex held; true when one changed
+static bool drop_hidden_aims(int count) {
+    bool changed = false;
+    for (int i = shown_count(count); i < BALLISTICS_STAGE_MAX; i++) {
+        ballistics_target_t * t = &stage.target[i];
+        changed |= t->angle_x10 != BALLISTICS_NOT_AIMED;
+        t->angle_x10 = BALLISTICS_NOT_AIMED;
+        t->inclination_x10 = 0;
+    }
+    return changed;
+}
+
+
+int ballistics_reference(const ballistics_stage_t * stage, int count) {
+    for (int i = 0; i < shown_count(count); i++) {
         if (stage->target[i].range_m != 0 && stage->target[i].angle_x10 != BALLISTICS_NOT_AIMED) {
             return i;
         }
@@ -474,8 +494,8 @@ int ballistics_reference(const ballistics_stage_t * stage) {
 }
 
 
-float ballistics_reference_deg(const ballistics_stage_t * stage) {
-    const int i = ballistics_reference(stage);
+float ballistics_reference_deg(const ballistics_stage_t * stage, int count) {
+    const int i = ballistics_reference(stage, count);
     return i < 0 ? 0.0f : stage->target[i].angle_x10 / 10.0f;
 }
 
@@ -485,12 +505,13 @@ int32_t ballistics_magnetic_x10(const ballistics_stage_t * stage, int32_t frame_
 }
 
 
-// The holds do not depend on it, so the dope card stays as it stands
-esp_err_t ballistics_set_north(uint16_t north_x10) {
+// The holds of the card's targets do not depend on it, so the dope card stays as it stands
+esp_err_t ballistics_start_frame(uint16_t north_x10, int count) {
     north_x10 %= 3600;
     xSemaphoreTake(status_mutex, portMAX_DELAY);
-    const bool changed = stage.north_x10 != north_x10;
+    bool changed = stage.north_x10 != north_x10;
     stage.north_x10 = north_x10;
+    changed |= drop_hidden_aims(count);
     xSemaphoreGive(status_mutex);
     return save_stage(changed);
 }
@@ -510,11 +531,17 @@ esp_err_t ballistics_set_stage_wind(uint16_t wind_x10, uint16_t gust_x10, uint16
 }
 
 
-esp_err_t ballistics_clear_stage(void) {
+esp_err_t ballistics_clear_stage(int count) {
     xSemaphoreTake(status_mutex, portMAX_DELAY);
     const uint16_t sent = stage.sent;       // the dope card keeps what was sent
+    drop_hidden_aims(count);
+    ballistics_target_t hidden[BALLISTICS_STAGE_MAX];
+    memcpy(hidden, stage.target, sizeof(hidden));
     stage = stage_default;
     stage.sent = sent;
+    for (int i = shown_count(count); i < BALLISTICS_STAGE_MAX; i++) {
+        stage.target[i] = hidden[i];
+    }
     note_change(true);
     xSemaphoreGive(status_mutex);
     return save_stage(true);
@@ -595,7 +622,7 @@ void ballistics_solve_stage(int count, ballistics_answer_t * answers) {
     const ballistics_weather_t w = weather;
     *s = stage;
     xSemaphoreGive(status_mutex);
-    const float reference_deg = ballistics_reference_deg(s);
+    const float reference_deg = ballistics_reference_deg(s, count);
 
     const resolver_weather_t air = {
         .temperature_c = w.temperature_x10 / 10.0f,

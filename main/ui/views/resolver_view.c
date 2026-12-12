@@ -155,14 +155,16 @@ static void format_clock_deg(char * buf, size_t size, int32_t deg) {
 
 // The stage wind's clock on the reference's line
 static void format_clock(char * buf, size_t size) {
-    format_clock_deg(buf, size, lroundf(stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage)));
+    format_clock_deg(buf, size,
+                     lroundf(stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage, dope_target_count())));
 }
 
 
 // The reference's name ("A"): the first target on the card that is aimed, else the first on the card
 static void reference_name(char * buf, size_t size) {
-    int index = ballistics_reference(&stage);
-    for (int i = 0; index < 0 && i < BALLISTICS_STAGE_MAX; i++) {
+    const int count = dope_target_count();
+    int index = ballistics_reference(&stage, count);
+    for (int i = 0; index < 0 && i < count && i < BALLISTICS_STAGE_MAX; i++) {
         if (stage.target[i].range_m != 0) {
             index = i;
         }
@@ -784,14 +786,16 @@ static void wind_row_clicked_cb(lv_event_t * e) {
 // The Kestrel's current wind becomes the stage's: its two speeds and where it comes from (ADR-023)
 static void kestrel_clicked_cb(lv_event_t * e) {
     kestrel_read_sequence = kestrel_get_status().sequence;
-    const bool refused = ballistics_read_kestrel(true) != ESP_OK && kestrel_get_status().state == KESTREL_PULL_RUNNING;
+    const bool refused = ballistics_read_kestrel(true, dope_target_count()) != ESP_OK &&
+                         kestrel_get_status().state == KESTREL_PULL_RUNNING;
     kestrel_read_started = !refused;    // the other job's outcome is not this read's
     kestrel_busy_shown = refused;
     show_kestrel_cell();
 }
 
 
-// Send: every target's holds onto the dope card, worked out again now; the card's other targets are cleared
+// Send: every shown target's holds onto the dope card, worked out again now; the card's other shown targets are cleared,
+// and those past the Card size are kept as they are, as a pull keeps them
 static void send_clicked_cb(lv_event_t * e) {
     refresh();
     const uint32_t solved = shown_change_count;
@@ -815,22 +819,23 @@ static void send_clicked_cb(lv_event_t * e) {
 
 static void clear_answered(bool confirmed, void * ctx) {
     if (confirmed) {
-        ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_clear_stage());    // the dope card keeps what was sent
+        // The dope card keeps what was sent; the targets past the Card size keep their ranges
+        ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_clear_stage(dope_target_count()));
         refresh();
     }
     update_swipes();
 }
 
 
-// Clear all: every target, their aims and the wind, after asking
+// Clear all: every shown target, their aims and the wind, after asking
 static void clear_clicked_cb(lv_event_t * e) {
     int count = 0;
-    for (int i = 0; i < BALLISTICS_STAGE_MAX; i++) {
+    for (int i = 0; i < dope_target_count() && i < BALLISTICS_STAGE_MAX; i++) {
         count += stage.target[i].range_m != 0;
     }
     char question[64];
-    snprintf(question, sizeof(question), "Clear all?\n%d target%s, their aims and the wind", count,
-             count == 1 ? "" : "s");
+    snprintf(question, sizeof(question), "Clear all?\n%d target%s, %s and the wind", count,
+             count == 1 ? "" : "s", count == 1 ? "its aim" : "their aims");
     ui_confirm_open(confirm, question, "Clear", UI_LOOK_DANGER, clear_answered, NULL);
     update_swipes();
 }

@@ -45,7 +45,8 @@ int32_t ballistics_kestrel_weather_age_s(void);
 
 // The stage (ADR-023 step 3): one wind for the stage and up to 15 targets, as many as the dope card uses. The targets'
 // directions and the wind's are bearings in one frame (ADR-025): its 0 is the first target aimed, until a compass gives
-// north. Its layout is the stored format
+// north. Its layout is the stored format. The card shows the first `count` targets (the Card size); the others are
+// kept for when it grows, and the card works on the shown ones alone (ADR-027): every `count` below is that size
 #define BALLISTICS_RANGE_MIN_M 25   // below it the range reads Off: the target is not on the card
 #define BALLISTICS_RANGE_MAX_M 1500
 #define BALLISTICS_STAGE_MAX 15     // the dope card's largest size
@@ -124,27 +125,34 @@ esp_err_t ballistics_set_weather(const ballistics_weather_t * weather);
 /**
  * @brief Read the Kestrel's current solution once (kestrel_request_live): its weather is taken when the weather's
  * source is the Kestrel, and with `stage_wind` its two wind speeds and its wind's direction become the stage's wind
- * (ADR-023: From the Kestrel). Returns as kestrel_request_live(); kestrel_get_status() says how the read goes
+ * (ADR-023: From the Kestrel), on the line of the reference among the first `count` targets. Returns as
+ * kestrel_request_live(); kestrel_get_status() says how the read goes
  */
-esp_err_t ballistics_read_kestrel(bool stage_wind);
+esp_err_t ballistics_read_kestrel(bool stage_wind, int count);
 
-/** @brief Clear the stage: every target, its aim, and the stage's wind. The dope card keeps what was sent */
-esp_err_t ballistics_clear_stage(void);
+/**
+ * @brief Clear the stage's first `count` targets, their aims, and the stage's wind. The frame ends with them, so the
+ * targets past `count` keep their ranges and lose their aims. The dope card keeps what was sent
+ */
+esp_err_t ballistics_clear_stage(int count);
 
 /** @brief A copy of the stage */
 void ballistics_get_stage(ballistics_stage_t * stage);
 /**
- * @brief The reference: the first target on the card that is aimed, -1 when none is. The angles and the stage's wind
- * are shown from it, and a target not aimed is taken on its line
+ * @brief The reference: the first of the first `count` targets that is aimed, -1 when none is. The angles and the
+ * stage's wind are shown from it, and a target not aimed is taken on its line
  */
-int ballistics_reference(const ballistics_stage_t * stage);
+int ballistics_reference(const ballistics_stage_t * stage, int count);
 /** @brief The reference's bearing, degrees; 0 when there is none */
-float ballistics_reference_deg(const ballistics_stage_t * stage);
-/** @brief The stage's wind, `wind_from_x10` a bearing in tenths of a degree; used and stored at once, only when it changed */
+float ballistics_reference_deg(const ballistics_stage_t * stage, int count);
 /** @brief The magnetic bearing, in tenths, of a bearing in the stage's frame (also in tenths): 0 to 3599 */
 int32_t ballistics_magnetic_x10(const ballistics_stage_t * stage, int32_t frame_x10);
-/** @brief The frame's 0 as a magnetic bearing, in tenths: set when the frame starts. Stored, only when it changed */
-esp_err_t ballistics_set_north(uint16_t north_x10);
+/**
+ * @brief A new frame, set as its first target is aimed with none of the first `count` aimed: its 0 as a magnetic
+ * bearing, in tenths. The targets past `count` lose their aims, which were in the frame before. Stored when it changed
+ */
+esp_err_t ballistics_start_frame(uint16_t north_x10, int count);
+/** @brief The stage's wind, `wind_from_x10` a bearing in tenths of a degree; used and stored at once, only when it changed */
 esp_err_t ballistics_set_stage_wind(uint16_t wind_x10, uint16_t gust_x10, uint16_t wind_from_x10);
 /** @brief A target's range (below BALLISTICS_RANGE_MIN_M: off the card); used and stored at once, only when changed */
 esp_err_t ballistics_set_target_range(int index, uint16_t range_m);

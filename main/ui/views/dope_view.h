@@ -117,8 +117,9 @@ void dope_set_card_listener(void (*listener)(void));
 void dope_target_from_kestrel(dope_target_t * target, float elevation_mil, float wind1_mil, float wind2_mil);
 
 /**
- * @brief Replace the whole card (all DOPE_TARGET_MAX targets) at once, as Send from the stage card does (ADR-023):
- * saved once, and the level shows it. The names and the size stay
+ * @brief Replace the targets the card shows (the first dope_target_count() of `targets`, DOPE_TARGET_MAX long) at
+ * once, as Send from the target card does (ADR-023): saved once, and the level shows it. The targets past the Card
+ * size, the names and the size stay, as a pull keeps them (ADR-027)
  */
 void dope_card_replace(const dope_target_t * targets);
 

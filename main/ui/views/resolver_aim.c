@@ -170,8 +170,9 @@ static void format_clock(char * buf, size_t size, int32_t half_hours) {
 
 // The reference (the first target aimed on the card), or the first on the card while none is aimed
 static int shown_reference(const ballistics_stage_t * stage) {
-    int index = ballistics_reference(stage);
-    for (int i = 0; index < 0 && i < BALLISTICS_STAGE_MAX; i++) {
+    const int count = dope_target_count();
+    int index = ballistics_reference(stage, count);
+    for (int i = 0; index < 0 && i < count && i < BALLISTICS_STAGE_MAX; i++) {
         if (stage->target[i].range_m != 0) {
             index = i;
         }
@@ -219,14 +220,15 @@ static void show_wind(const ballistics_stage_t * stage) {
     char line[48];
     char reference[DOPE_TARGET_NAME_SIZE];
     const bool counts = heading_counts();
-    const int aimed_reference = ballistics_reference(stage);
+    const int aimed_reference = ballistics_reference(stage, dope_target_count());
     dope_target_name(reference, sizeof(reference), shown_reference(stage));
 
     lv_label_set_text(title, "Aim into the wind");
     float bearing;
     const bool following = counts && !clock_by_hand && read_bearing(&bearing);
     if (following) {
-        clock_value = ((lroundf((bearing - ballistics_reference_deg(stage)) / 15.0f) % 24) + 24) % 24;
+        const float on_line = bearing - ballistics_reference_deg(stage, dope_target_count());
+        clock_value = ((lroundf(on_line / 15.0f) % 24) + 24) % 24;
     }
     format_clock(text, sizeof(text), clock_value);
     lv_label_set_text(value, text);
@@ -294,7 +296,7 @@ static void show(void) {
     lv_label_set_text(inclination_value, text);
     const ballistics_target_t * t = &stage.target[target_index];
     const bool aimed = t->angle_x10 != BALLISTICS_NOT_AIMED;
-    const int ref = ballistics_reference(&stage);
+    const int ref = ballistics_reference(&stage, dope_target_count());
     if (ref >= 0) {
         dope_target_name(reference, sizeof(reference), ref);
     }
@@ -372,14 +374,15 @@ static void open_reference_for(int from, int reference) {
 static void set_clicked_cb(lv_event_t * e) {
     ballistics_stage_t stage;
     ballistics_get_stage(&stage);
-    const int ref = ballistics_reference(&stage);
+    const int count = dope_target_count();
+    const int ref = ballistics_reference(&stage, count);
 
     if (target_index < 0) {
         if (!heading_counts() && !clock_by_hand && ref >= 0) {
             open_reference_for(-1, ref);
             return;
         }
-        const int32_t from_x10 = clock_value * 150 + lroundf(ballistics_reference_deg(&stage) * 10.0f);
+        const int32_t from_x10 = clock_value * 150 + lroundf(ballistics_reference_deg(&stage, count) * 10.0f);
         ESP_LOGI(TAG, "wind from %ld half hours on the reference's line (%s)", (long) clock_value,
                  clock_by_hand ? "by hand" : "aimed");
         ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_stage_wind(stage.wind_x10, stage.gust_x10,
@@ -397,7 +400,7 @@ static void set_clicked_cb(lv_event_t * e) {
     const float inclination = read_inclination();
     float heading;
     float north = 0.0f;
-    const bool starts = ref < 0;    // no target aimed on the stage: this one starts the frame
+    const bool starts = ref < 0;    // no target aimed on the card: this one starts the frame
     if (!read_heading(&heading) || (starts && !compass_bearing(&north))) {
         lost_heading = true;
         show();
@@ -414,7 +417,7 @@ static void set_clicked_cb(lv_event_t * e) {
         lined_up_resets = bno085_get_reset_count(bno085_dev);
         lined_up = true;
         if (starts) {
-            ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_north((uint16_t) (lroundf(north * 10.0f) % 3600)));
+            ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_start_frame((uint16_t) (lroundf(north * 10.0f) % 3600), count));
         }
         ESP_LOGI(TAG, "heading lined up by target %d, at %.1f deg%s, north %.1f deg", target_index,
                  bearing_x10 / 10.0, starts ? " (the frame starts)" : "", starts ? north : stage.north_x10 / 10.0);
@@ -483,7 +486,7 @@ static void open_screen(int index) {
     if (index < 0) {
         ballistics_stage_t stage;
         ballistics_get_stage(&stage);
-        const float on_line = stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage);
+        const float on_line = stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage, dope_target_count());
         clock_value = ((lroundf(on_line / 15.0f) % 24) + 24) % 24;
     }
     const bool wind = index < 0;

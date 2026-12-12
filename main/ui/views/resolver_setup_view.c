@@ -702,7 +702,7 @@ static void weather_row_clicked_cb(lv_event_t * e) {
             open_choice("Update", update_labels, update_subs, kestrel ? 0 : 1, update_chosen);
             break;
         case W_READ_NOW:
-            if (ballistics_read_kestrel(false) != ESP_OK) {
+            if (ballistics_read_kestrel(false, 0) != ESP_OK) {     // the weather alone: no stage wind, no line
                 lv_label_set_text(weather_values[W_READ_NOW], "Kestrel is off or busy");
             }
             break;
