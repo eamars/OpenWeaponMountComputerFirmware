@@ -1,6 +1,6 @@
 # ADR-027: the resolver's screens, designed on boards first
 
-Status: **Open**. Boards 27.1 to 27.5 approved by the owner on 2026-12-10 ("Update the ADR with my approval"); steps 1 and 2 done, step 3 under way. Step 5, a rifle from the Kestrel app, brought into this ADR by the owner on 2026-12-12; step 6, picking the Kestrel 5700's guns on the unit, the same day; step 7, the wind as a compass bearing and its aim screen as a target's, after the owner's walk the same day (boards approved: "Approve"); step 8, the overview, the same day (downrange up, chosen by the owner).
+Status: **Built**, closed by the owner on 2026-12-12 ("Then I'm happy to close this ADR"), after the boards and both editions were brought to what was built. Boards 27.1 to 27.5 approved by the owner on 2026-12-10 ("Update the ADR with my approval"). Step 5, a rifle from the Kestrel app, brought into this ADR by the owner on 2026-12-12; step 6, picking the Kestrel 5700's guns on the unit, the same day; step 7, the wind as a compass bearing and its aim screen as a target's, after the owner's walk the same day (boards approved: "Approve"); step 8, the overview, the same day (downrange up, chosen by the owner).
 
 ## What we want
 
@@ -124,8 +124,8 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
 
 - [x] The owner walks a stage from an empty unit to Send without asking where something is. Passed 2026-12-12: from no rifle, through their Kestrel's guns, targets and wind, to Send ("tried the targeting and wind, it works"); their two findings, degrees against clock and the wind's aim screen, became step 7.
 - [x] From the Kestrel 5700, the owner picks guns on the unit without being told how, keeps them, and the Kestrel is left on the gun it had. Passed 2026-12-12 with the owner's own Kestrel: 11 guns read in 39.5 s, four kept, the holds of the one in use equal to the Kestrel's (progress).
-- A gun sent from the owner's phone with the Kestrel app arrives on the unit, is in use, and its holds agree with the Kestrel's for the same gun to 0.1 mil.
-- Every resolver screen matches its approved board, in both rotations, no text cut.
+- [x] A gun sent from the owner's phone with the Kestrel app arrives on the unit, is in use, and its holds agree with the Kestrel's for the same gun to 0.1 mil. Passed 2026-12-12: the phone's record and the Kestrel's are the same byte for byte, holds equal (progress, step 5).
+- [x] Every resolver screen matches its approved board, in both rotations, no text cut. Walked against the boards on 2026-12-12 and again for steps 6 to 8 (progress); where the unit found a board wrong (the overview's placement), the board was brought to the unit at the owner's request.
 - [x] The holds on a 12-target stage agree with the Kestrel's to 0.1 mil, as in ADR-023. Passed 2026-12-10: equal to 0.01 mil for the G1 and the custom-curve gun, 82 to 1530 m (progress).
 - [x] A build without the resolver: no resolver tiles and no left swipe on the level; the dope card at Card size 1 works (one target, Pull without asking, no shot setting). Passed 2026-12-10 (progress, step 4).
 

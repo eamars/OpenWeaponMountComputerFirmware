@@ -485,9 +485,18 @@ def overview_svg(w, h, up=0, by_range=False):
     up: the bearing drawn at the top (0, north up; or the stage's middle, downrange up). by_range: a target's distance
     from you is its range, to the farthest; otherwise every target on one circle."""
     import math
-    cx, cy = w / 2, (h * 0.80 if by_range else h / 2)
-    r = (cy - 22) if by_range else min(w, h) / 2 - 22
     far = max(rng for _, rng, _ in STAGE)
+    if by_range:
+        # As the unit: scaled to hold you, every target and the wind's arrow (its tail at 0.45 of the farthest
+        # range), centred in the picture
+        pts = [(rng / far, brg) for _, rng, brg in STAGE] + [(0.45, WIND_FROM)]
+        xs = [0] + [d * math.sin(math.radians(b - up)) for d, b in pts]
+        ys = [0] + [d * math.cos(math.radians(b - up)) for d, b in pts]
+        r = min((w - 44) / max(max(xs) - min(xs), 1e-3), (h - 44) / max(max(ys) - min(ys), 1e-3))
+        cx, cy = w / 2 - r * (min(xs) + max(xs)) / 2, h / 2 + r * (min(ys) + max(ys)) / 2
+    else:
+        cx, cy = w / 2, h / 2
+        r = min(w, h) / 2 - 22
     def at_(bearing, dist):
         a = math.radians(bearing - up)
         return cx + dist * math.sin(a), cy - dist * math.cos(a)
@@ -514,8 +523,8 @@ def overview_svg(w, h, up=0, by_range=False):
                    f'<circle cx="{x:.1f}" cy="{y:.1f}" r="15" fill="{GREY}"></circle>'
                    f'<text x="{x:.1f}" y="{y + 7:.1f}" fill="{ORANGE}" font-size="20" text-anchor="middle">{name}'
                    f'</text>')
-    tx, ty = at_(WIND_FROM, 110 if by_range else r + 8)
-    hx, hy = at_(WIND_FROM, 30)
+    tx, ty = at_(WIND_FROM, r * 0.45 if by_range else r + 8)
+    hx, hy = at_(WIND_FROM, max(24, r * 0.45 * 0.25) if by_range else 30)
     out.append(f'<line x1="{tx:.1f}" y1="{ty:.1f}" x2="{hx:.1f}" y2="{hy:.1f}" stroke="#fff" stroke-width="4" '
                f'stroke-linecap="round"></line>')
     a = math.atan2(hy - ty, hx - tx)
@@ -609,8 +618,9 @@ R2 = (title(R2_TITLE, "How many targets the card holds is the dope card's Card s
                    "at its bearing, and the wind's arrow coming in from where it blows. It is drawn from what the "
                    "card holds and changes nothing; Back returns to the card.", 0),
               note("<b>Downrange up</b> (the owner, 2026-12-12): the middle of the targets aimed at the top, each "
-                   "target as far from you as its range, the farthest at the picture's edge; north is the small "
-                   "orange arrow. A target not aimed is listed under the picture."))) +
+                   "target as far from you as its range; north is the small orange arrow. The picture is scaled to "
+                   "hold you, every target and the wind's arrow: a narrow stage puts you near the bottom, a wide one "
+                   "or the wind from behind moves you up. A target not aimed is listed under the picture."))) +
       row(col(456, head("&nbsp;"), shot(overview_l(), "Landscape"))) +
       row(col(280, head("CHANGED SINCE SENT"), shot(sent_end("changed"))),
           col(280, head("CLEARING"), shot(confirm_screen("Clear all?<br>5 targets, their aims and the wind",

@@ -59,10 +59,10 @@ Every hold equal to the Kestrel's as it shows them (to 0.01 mil), both guns, sho
 
 The fifth is a decision: with Card size 1, the targets kept past the card still take part on the target card. A hidden target that is aimed can be the reference ("from 3:00 at B", "Aim B first" on a card that shows only A), Clear all counts and clears them, and Send overwrites them on the dope card, while a pull keeps them.
 
-**Open:**
+**Not seen on a unit at the close** (the owner closed the ADR knowing these; candidates for a later check, not open work):
 
-- The wind's aim with the unit held level: its bearing follows the rifle, and Set keeps it (step 7; the owner's check, the unit on the desk has no heading).
-- The overview with no target aimed ("No target aimed yet") was not seen on a unit: the owner's stage has two aimed.
+- The wind's aim with the unit held level: its bearing follows the rifle, and Set keeps it (step 7; the unit on the desk has no heading).
+- The overview with no target aimed ("No target aimed yet"): the owner's stage has two aimed.
 
 The owner's walk from an empty unit to Send (step 4's first check) passed on 2026-12-12: from no rifle, through their Kestrel's guns, targets and wind, to Send.
 
@@ -223,3 +223,11 @@ Built to board 27.2 (downrange up), on the unit on COM13 with the owner's stage.
 **Found on the unit:** drawn as the board places it (you at 80% of the height, the farthest target at the top edge), the owner's stage, its targets 144° apart, put 2 off the picture and cut 1 and the wind's arrow. The picture is now scaled to hold you, every target and the wind's arrow. Checked by the same sums on the host: the board's narrow stage keeps you near the bottom; one target with the wind from behind moves you up to make room for the arrow.
 
 Both builds clean.
+
+## The boards brought to what was built; closed (2026-12-12)
+
+- Board 27.2's overview places you, the targets and the wind's arrow as the unit does (scaled to hold them all); its note says so.
+- Both editions (Claude-chan, the DeepSeek whale girl) drawn again from the boards: their lines for 27.2 (Overview), 27.3 (the wind from a compass bearing, each target's clock) and 27.4 (up to six guns from the Kestrel 5700, or sent from Kestrel LiNK) say what the unit does now. Their 27.2 had grown past the 4200 px the first render measured and was cut; the render now measures up to 6000 px, as the plain boards'.
+- Published to the canvas (the resolver27 and Editions pages).
+
+Closed by the owner the same day.

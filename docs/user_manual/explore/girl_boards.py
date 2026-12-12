@@ -203,11 +203,11 @@ THEMES = {
         say={"27.1_resolver_tiles": "Swipe right from the level for my target card, then rifles, then the weather "
                                     "♪ Set a rifle and the weather once; each stage is only the card.",
              "27.2_target_card": "One target or a whole stage, the same card! A range, an aim and Set for each, "
-                                 "then <b>Send</b> it all to the dope card ♪",
-             "27.3_wind": "One wind for the whole card, given at A. Aim into it and tap Set, and I work out each "
-                          "target's own direction ♪",
-             "27.4_rifles": "Tap <b>Read from Kestrel 5700</b> and I take the gun it has selected, in about "
-                            "15 s. The rifle in use wears a white ring ♪",
+                                 "then <b>Send</b> it all to the dope card. <b>Overview</b> shows it from above ♪",
+             "27.3_wind": "One wind for the whole card, from a compass bearing. Aim into it and tap Set, and each "
+                          "target's row gives it on its own line as a clock ♪",
+             "27.4_rifles": "Pick up to six guns from your Kestrel 5700, or send them from Kestrel LiNK. The "
+                            "rifle in use wears a white ring ♪",
              "27.5_weather": "The Kestrel keeps my weather fresh, or you type it in by hand. I show the density "
                              "altitude I work with ♪",
              "00_buttons": "One colour, one meaning! <b>Gold</b> does the thing, <b>orange</b> keeps your value, and "
@@ -296,10 +296,10 @@ THEMES = {
         say={"27.1_resolver_tiles": "Swipe right from the level and swim to my target card, then rifles, then "
                                     "the weather~ Set the rifle and the weather just once ♡",
              "27.2_target_card": "One target or a whole stage, it's the same card~ A range, an aim and Set, then "
-                                 "<b>Send</b> it to the dope card ♡",
-             "27.3_wind": "One wind for everyone, given at A! Aim into it and tap Set, and I work out each "
-                          "target's own direction~",
-             "27.4_rifles": "Tap <b>Read from Kestrel 5700</b> and I fetch its selected gun in about 15 s~ The "
+                                 "<b>Send</b> it to the dope card. <b>Overview</b> shows it all from above ♡",
+             "27.3_wind": "One wind for everyone, from a compass bearing! Aim into it and tap Set, and each "
+                          "target's row tells you its own clock~",
+             "27.4_rifles": "Pick up to six guns from your Kestrel 5700, or send them from Kestrel LiNK~ The "
                             "rifle in use wears a white ring ♡",
              "27.5_weather": "The Kestrel keeps my weather fresh, or you type it in yourself~ I show the density "
                              "altitude I'm using ♡",
@@ -716,7 +716,7 @@ def main():
         html = OUT / f"{args.girl}_{file}.html"
         png = OUT / f"{args.girl}_{file}.png"
         html.write_text(html_of(t, title, page(t, file, inner, None)), encoding="utf-8")
-        build.shoot(chrome, html, png, 4200)
+        build.shoot(chrome, html, png, 6000)
         height = measure(png)
         root = page(t, file, inner, height)
         html.write_text(html_of(t, title, root), encoding="utf-8")
