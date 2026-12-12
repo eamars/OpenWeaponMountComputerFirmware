@@ -61,9 +61,7 @@ The fifth is a decision: with Card size 1, the targets kept past the card still 
 
 **Open:**
 
-- The G1 gap above.
 - What targets hidden past the card size do on the target card (the review's fifth point): a decision for the owner.
-- The rotation's time with the resolver: a decision for the owner.
 - `ui_snaps.py` across the screens in both rotations, and the owner's walk from an empty unit to Send (step 4's first check).
 - A vertical swipe at the top of the target card, where the list cannot scroll, opened the row under the finger (seen once, with the remote control's swipe).
 
@@ -80,3 +78,7 @@ Five points from the owner's look at the built screens and the boards:
 **The boards against the firmware after these changes** (2026-12-10; the unit's snaps paired with the boards at the same scale): the bearings, the Fetch page, its states and the end of a read match. Redrawn and published: the held range step ("+10 m", board 27.2); the read's step and its failure in the unit's words, on up to three lines; the Fetch page's two-line title at 24 px, as the unit and Settings' pages draw it (board 27.4); the dial's needle short of the north mark, as step 3 made it on the unit. The Kestrel app's button stays drawn and is not shown until 6b. Not matching: on the aim screen the unit's dial was 76 px where board 27.2 draws 100 (88 in landscape), so the values sat 24 px further left; this dated from step 3 and was not recorded there. And the readout in portrait sits about 12 px higher than the board, as the hint's line is now kept while empty so nothing moves when it shows (still so).
 
 **The aim screen brought to board 27.2** (the owner: "Yes, enlarge it"): the dial 100 px in portrait and 88 in landscape, 8 px in from the margin, the values 16 px right of it (x 132 and 120, as drawn), the needle 0.58 of the radius; the title at 20 px, as boards 27.2 and 27.3 draw it (it was 24, and in landscape's narrower column "Aim at A" was cut). In landscape the dial's column takes the 16 px gap, so the title and a hint in the dial's place have 104 px, the hint kept 8 px clear of the values. With the values' column 140 px wide, "Aim A first" is drawn at 24 px; its line under it read "The directions count from a target already set", two lines in portrait and cut mid-word in landscape, and now reads "Directions count from A". Paired with the board on the turret unit in both rotations: dial, values and title in place; "Aim A first" and "Aim A as before, tap Set" whole in both.
+
+## The rotation's time decided (2026-12-12)
+
+The owner accepts the 2.0 s a rotation takes to settle with the resolver: Rotation is chosen once in Settings, when the unit is mounted, and nothing else turns the screen. What failed was the remote control, which waited 2 s for the screen before answering `@err busy`. It now waits up to 4 s (under the host's 5 s for a reply), for every command, so `ui_snaps.py` after its `rot` gets through as well. On the unit on USB (`v1.4.1-199+resolver`, 12 targets on the card): `save system` after each rotation answered in 1.8 s, and `scenario state_change` **passes**.

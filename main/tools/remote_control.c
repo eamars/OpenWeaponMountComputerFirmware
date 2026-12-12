@@ -55,8 +55,9 @@
 #define TAG "RemoteControl"
 #define NVS_NAMESPACE "RC"
 
-// Every LVGL call from a command waits at most this long for the lock, then replies `@err busy`
-#define RC_LVGL_LOCK_TIMEOUT_MS 2000
+// Every LVGL call from a command waits at most this long for the lock, then replies `@err busy`. Longer than the
+// slowest screen work (a rotation, about 2 s in a build with the resolver), shorter than the host's 5 s for a reply
+#define RC_LVGL_LOCK_TIMEOUT_MS 4000
 
 // Gestures: a gesture not consumed by LVGL within its duration plus this margin is dropped
 #define RC_GESTURE_MARGIN_MS 1000
