@@ -475,6 +475,72 @@ def sent_end(state="sent"):
                                                 danger("Clear all")]))
 
 
+# The stage from above: the targets aimed and the wind, around the shooter
+STAGE = [("A", 520, 247), ("B", 410, 262), ("D", 300, 237)]     # aimed: letter, range m, bearing; C is not aimed
+WIND_FROM = 337
+
+
+def overview_svg(w, h, up=0, by_range=False):
+    """You in the middle, a dot per target aimed at its bearing, the wind's arrow coming in from where it blows.
+    up: the bearing drawn at the top (0, north up; or the stage's middle, downrange up). by_range: a target's distance
+    from you is its range, to the farthest; otherwise every target on one circle."""
+    import math
+    cx, cy = w / 2, (h * 0.80 if by_range else h / 2)
+    r = (cy - 22) if by_range else min(w, h) / 2 - 22
+    far = max(rng for _, rng, _ in STAGE)
+    def at_(bearing, dist):
+        a = math.radians(bearing - up)
+        return cx + dist * math.sin(a), cy - dist * math.cos(a)
+    out = [f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" aria-hidden="true" style="display:block">']
+    if not by_range:
+        out.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="#616161" stroke-width="2" '
+                   f'stroke-dasharray="4 6"></circle>')
+    nx, ny = at_(0, r + 10 if not by_range else 0)
+    if by_range:            # north as a small arrow in the corner
+        a = math.radians(-up)
+        bx, by = w - 30, 30
+        out.append(f'<line x1="{bx - 14 * math.sin(a):.1f}" y1="{by + 14 * math.cos(a):.1f}" '
+                   f'x2="{bx + 14 * math.sin(a):.1f}" y2="{by - 14 * math.cos(a):.1f}" stroke="{ORANGE}" '
+                   f'stroke-width="4" stroke-linecap="round"></line>'
+                   f'<text x="{bx + 26 * math.sin(a):.1f}" y="{by - 26 * math.cos(a) + 6:.1f}" fill="{ORANGE}" '
+                   f'font-size="18" text-anchor="middle">N</text>')
+    else:
+        out.append(f'<line x1="{nx:.1f}" y1="{ny - 2:.1f}" x2="{nx:.1f}" y2="{ny + 14:.1f}" stroke="{ORANGE}" '
+                   f'stroke-width="5" stroke-linecap="round"></line>')
+    for name, rng, brg in STAGE:
+        x, y = at_(brg, r * rng / far if by_range else r)
+        out.append(f'<line x1="{cx}" y1="{cy}" x2="{x:.1f}" y2="{y:.1f}" stroke="#9e9e9e" stroke-width="2" '
+                   f'stroke-dasharray="5 5"></line>'
+                   f'<circle cx="{x:.1f}" cy="{y:.1f}" r="15" fill="{GREY}"></circle>'
+                   f'<text x="{x:.1f}" y="{y + 7:.1f}" fill="{ORANGE}" font-size="20" text-anchor="middle">{name}'
+                   f'</text>')
+    tx, ty = at_(WIND_FROM, 110 if by_range else r + 8)
+    hx, hy = at_(WIND_FROM, 30)
+    out.append(f'<line x1="{tx:.1f}" y1="{ty:.1f}" x2="{hx:.1f}" y2="{hy:.1f}" stroke="#fff" stroke-width="4" '
+               f'stroke-linecap="round"></line>')
+    a = math.atan2(hy - ty, hx - tx)
+    for s in (-1, 1):
+        out.append(f'<line x1="{hx:.1f}" y1="{hy:.1f}" x2="{hx - 14 * math.cos(a + s * 0.5):.1f}" '
+                   f'y2="{hy - 14 * math.sin(a + s * 0.5):.1f}" stroke="#fff" stroke-width="4" '
+                   f'stroke-linecap="round"></line>')
+    out.append(f'<circle cx="{cx}" cy="{cy}" r="6" fill="#fff"></circle></svg>')
+    return "".join(out)
+
+
+def overview_p(up=0, by_range=False):
+    """Overview, from the card's end: the stage from above; what it is drawn with, under it."""
+    return screen("P", button(8, 8, 92, 92, CHEVRON) + status(150, 14) +
+                  text(20, 52, 240, "Overview", 27, ORANGE, "right", 32) +
+                  box(8, 112, 264, 264, overview_svg(264, 264, up, by_range)) +
+                  text(8, 384, 264, "Wind 4.0 m/s from 337°", 20, "#fff", "center", 24) +
+                  text(8, 412, 264, "C not aimed", 18, CAPTION, "center", 22))
+
+
+def card_end_overview():
+    return screen("P", rows_at(8, 8, 264, 133, [send_row("Sent just now"), row_look("Overview", "From above"),
+                                                danger("Clear all")]))
+
+
 R2_TITLE = "The target card: one target or a whole stage"
 R2 = (title(R2_TITLE, "How many targets the card holds is the dope card's Card size (Settings › Stage): 1 for a "
                       "single target, as on a Kestrel's front screen; 10, 12 or 15 for a match stage, named A, B, "
@@ -523,6 +589,16 @@ R2 = (title(R2_TITLE, "How many targets the card holds is the dope card's Card s
                    "below the level holds them as a pull from the Kestrel would.", 0),
               note("Under Send's words, where the dope card stands: <b>not sent yet</b>, <b>sent</b> (and how "
                    "long ago), or <b>changed since sent</b>."))) +
+      row(col(280, head("THE OVERVIEW"), shot(card_end_overview(), "The card's end")),
+          col(280, head("&nbsp;"), shot(overview_p(), "North up, as the bearings")),
+          col(280, head("&nbsp;"), shot(overview_p(249, True), "Or: downrange up, by range")),
+          col(316, head("&nbsp;"),
+              note("<b>Overview</b>, under Send, draws the stage from above: you in the middle, each target aimed "
+                   "as its letter at its bearing, and the wind's arrow coming in from where it blows. It is "
+                   "drawn from what the card holds and changes nothing; Back returns to the card.", 0),
+              note("<b>Two ways to draw it</b>, the same stage: north up with every target on one circle, as the "
+                   "card's bearings read; or the stage's middle up (downrange) with each target as far from you "
+                   "as its range, north a small arrow. A target not aimed is listed under the picture."))) +
       row(col(280, head("CHANGED SINCE SENT"), shot(sent_end("changed"))),
           col(280, head("CLEARING"), shot(confirm_screen("Clear all?<br>5 targets, their aims and the wind",
                                                          "Clear"))),
