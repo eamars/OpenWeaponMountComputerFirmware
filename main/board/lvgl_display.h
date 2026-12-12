@@ -21,6 +21,11 @@ void lvgl_watchdog_pause(bool pause);
 // Called every second by the low-power task; feeds only while paused
 void lvgl_watchdog_feed_while_paused();
 
+// A pointer's press that travels further than LVGL's drag limit is a drag, never a tap: LVGL counts a release as a
+// click whenever nothing scrolled, so a swipe on a list that fits the screen opened the row it started on. Call once
+// per pointer input, with the LVGL lock held
+void lvgl_display_drags_are_not_taps(lv_indev_t * pointer);
+
 // Shared state, defined in lvgl_display.c
 extern esp_lcd_panel_io_handle_t io_handle;
 extern esp_lcd_panel_handle_t panel_handle;

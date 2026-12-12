@@ -373,6 +373,42 @@ void lvgl_watchdog_feed_while_paused() {
 }
 
 
+// Where a pointer's press began, to tell a tap from a drag
+typedef struct {
+    lv_indev_t * pointer;
+    lv_point_t pressed_at;
+} drag_filter_t;
+
+// The pointer's own events come before the widget's: a click whose press travelled past the drag limit stops there
+static void drag_filter_cb(lv_event_t * e) {
+    drag_filter_t * filter = lv_event_get_user_data(e);
+    const lv_event_code_t code = lv_event_get_code(e);
+    lv_point_t point;
+    lv_indev_get_point(filter->pointer, &point);
+    if (code == LV_EVENT_PRESSED) {
+        filter->pressed_at = point;
+    }
+    else if (code == LV_EVENT_SHORT_CLICKED || code == LV_EVENT_CLICKED) {
+        const int32_t dx = point.x - filter->pressed_at.x;
+        const int32_t dy = point.y - filter->pressed_at.y;
+        if (dx * dx + dy * dy > LV_INDEV_DEF_SCROLL_LIMIT * LV_INDEV_DEF_SCROLL_LIMIT) {
+            lv_indev_stop_processing(filter->pointer);
+        }
+    }
+}
+
+
+void lvgl_display_drags_are_not_taps(lv_indev_t * pointer) {
+    drag_filter_t * filter = heap_caps_calloc(1, sizeof(drag_filter_t), MALLOC_CAP_INTERNAL);   // for the unit's life
+    if (filter == NULL) {
+        ESP_LOGE(TAG, "no memory for the drag filter");
+        return;
+    }
+    filter->pointer = pointer;
+    lv_indev_add_event_cb(pointer, drag_filter_cb, LV_EVENT_ALL, filter);
+}
+
+
 esp_err_t lvgl_display_init(i2c_master_bus_handle_t tp_i2c_handle) {
     esp_err_t ret;
 
@@ -407,6 +443,10 @@ esp_err_t lvgl_display_init(i2c_master_bus_handle_t tp_i2c_handle) {
         .handle = touch_handle
     };
     lvgl_touch_handle = lvgl_port_add_touch(&touch_cfg);
+    if (lvgl_touch_handle != NULL && lvgl_port_lock(0)) {
+        lvgl_display_drags_are_not_taps(lvgl_touch_handle);
+        lvgl_port_unlock();
+    }
 
     // Create the button input group to allow widget to stay focus
     button_input_group = lv_group_create();

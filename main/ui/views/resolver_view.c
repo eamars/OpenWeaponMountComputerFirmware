@@ -350,6 +350,11 @@ static void show_target_row(int i) {
 
 static void realign_list_async(void * p) {
     lv_obj_update_layout(list);
+    // Rows gone (Clear all, a smaller card) leave the list scrolled past its end, empty below: back to its end
+    const int32_t past_end = lv_obj_get_scroll_bottom(list);
+    if (past_end < 0) {
+        lv_obj_scroll_by(list, 0, -past_end, LV_ANIM_OFF);
+    }
     lv_obj_update_snap(list, LV_ANIM_OFF);  // back onto a row edge
 }
 
@@ -407,6 +412,7 @@ static void show_card(void) {
     const int count = dope_target_count();
     uint32_t mask = 0;
     int last = -1;
+    int first_free = -1;
     for (int i = 0; i < BALLISTICS_STAGE_MAX; i++) {
         // Targets with no range are not listed
         const bool shown = i < count && stage.target[i].range_m != 0;
@@ -416,12 +422,16 @@ static void show_card(void) {
             last = i;
             show_target_row(i);
         }
+        else if (i < count && first_free < 0) {
+            first_free = i;
+        }
     }
     show_info_row();
     show_wind_row();
 
-    // Add opens the target after the last one listed, while the card has room, at the range it will start from
-    add_index = last + 1 < count ? last + 1 : -1;
+    // Add opens the first target not on the card (the next one, or one taken off with Range Off), while the card has
+    // room, at the range it will start from
+    add_index = first_free;
     lv_obj_set_hidden(add_row, add_index < 0);
     if (add_index >= 0) {
         char name[DOPE_TARGET_NAME_SIZE];
@@ -1094,8 +1104,14 @@ static void create_target_page(void) {
     lv_obj_set_flex_flow(lv_obj_get_parent(page_aimed.value), LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(lv_obj_get_parent(page_aimed.value), LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
+    // Next: "Next C" on one line, its caption beside the letter (board 27.2)
     create_cell(&page_next, page, "Next", next_clicked_cb, NULL);
     lv_obj_set_style_text_color(page_next.value, UI_COLOUR_ACCENT, LV_PART_MAIN);
+    lv_obj_set_flex_flow(page_next.button, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(page_next.button, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(page_next.button, 8, LV_PART_MAIN);
+    lv_obj_set_width(page_next.caption, LV_SIZE_CONTENT);
+    lv_label_set_long_mode(page_next.caption, LV_LABEL_LONG_MODE_CLIP);
 }
 
 
@@ -1190,7 +1206,7 @@ static void set_rotation_target_page(void) {
         lv_obj_set_grid_cell(page_aimed.button, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
         lv_obj_set_style_text_font(page_elevation, &lv_font_montserrat_48, LV_PART_MAIN);
         lv_obj_set_style_text_font(page_wind, &lv_font_montserrat_32, LV_PART_MAIN);
-        lv_obj_set_style_text_font(page_next.caption, &lv_font_montserrat_24, LV_PART_MAIN);
+        lv_obj_set_style_text_font(page_next.value, &lv_font_montserrat_40, LV_PART_MAIN);
         lv_obj_set_hidden(page_where, false);
     }
     else {
@@ -1202,35 +1218,35 @@ static void set_rotation_target_page(void) {
         lv_obj_set_grid_cell(page_next.button, LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
         lv_obj_set_style_text_font(page_elevation, &lv_font_montserrat_48, LV_PART_MAIN);
         lv_obj_set_style_text_font(page_wind, &lv_font_montserrat_32, LV_PART_MAIN);
-        lv_obj_set_style_text_font(page_next.caption, &lv_font_montserrat_20, LV_PART_MAIN);
+        lv_obj_set_style_text_font(page_next.value, &lv_font_montserrat_32, LV_PART_MAIN);
         lv_obj_set_hidden(page_where, true);
     }
 }
 
 
 static void set_rotation_wind_page(void) {
-    // Landscape: Wind, Gust and From over Read from Kestrel and Done; portrait: Wind and Gust, From across, then Read from
-    // Kestrel and Done
+    // Board 27.3. Landscape: Wind, Gust and From over Done (two thirds) and Read from Kestrel; portrait: Wind and Gust,
+    // From and Read from Kestrel, then Done across, three rows of one height
     static const int32_t landscape_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t landscape_rows[] = {LV_GRID_FR(1), CARD_CELL_PX, LV_GRID_TEMPLATE_LAST};
     static const int32_t portrait_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t portrait_rows[] = {LV_GRID_FR(1), LV_GRID_FR(1), UI_ACTION_PX, LV_GRID_TEMPLATE_LAST};
+    static const int32_t portrait_rows[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
 
     if (portrait) {
         lv_obj_set_grid_dsc_array(wind_page, portrait_cols, portrait_rows);
         lv_obj_set_grid_cell(wind_cell.button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
         lv_obj_set_grid_cell(gust_cell.button, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-        lv_obj_set_grid_cell(from_cell.button, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
-        lv_obj_set_grid_cell(kestrel_cell.button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-        lv_obj_set_grid_cell(wind_done, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
+        lv_obj_set_grid_cell(from_cell.button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+        lv_obj_set_grid_cell(kestrel_cell.button, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+        lv_obj_set_grid_cell(wind_done, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 2, 1);
     }
     else {
         lv_obj_set_grid_dsc_array(wind_page, landscape_cols, landscape_rows);
         lv_obj_set_grid_cell(wind_cell.button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
         lv_obj_set_grid_cell(gust_cell.button, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
         lv_obj_set_grid_cell(from_cell.button, LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-        lv_obj_set_grid_cell(kestrel_cell.button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-        lv_obj_set_grid_cell(wind_done, LV_GRID_ALIGN_STRETCH, 1, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
+        lv_obj_set_grid_cell(wind_done, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
+        lv_obj_set_grid_cell(kestrel_cell.button, LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
     }
 }
 

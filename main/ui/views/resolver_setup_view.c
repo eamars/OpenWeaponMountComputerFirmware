@@ -109,9 +109,7 @@ static uint32_t weather_shown_kestrel = UINT32_MAX;
 static int32_t weather_shown_age_min = INT32_MIN;
 
 // The choice screen, on the Weather tile
-static lv_obj_t * choice_screen = NULL;
-static lv_obj_t * choice_back = NULL;
-static lv_obj_t * choice_title = NULL;
+HEAPS_CAPS_ATTR static page_t choice_page;      // a page as the others: Back, the status, the title, two rows
 HEAPS_CAPS_ATTR static lv_obj_t * choice_buttons[2];
 HEAPS_CAPS_ATTR static lv_obj_t * choice_labels[2];
 HEAPS_CAPS_ATTR static lv_obj_t * choice_subs[2];
@@ -531,7 +529,7 @@ static void weather_refresh(void) {
 
 // While the choice or the editor is open, a sideways swipe does not leave the tile (it would close them)
 static void weather_update_swipes(void) {
-    const bool open = !lv_obj_is_hidden(choice_screen) || value_editor_is_open(weather_editor);
+    const bool open = !lv_obj_is_hidden(choice_page.root) || value_editor_is_open(weather_editor);
     main_tileview_set_tile_dir(weather_tile, open ? LV_DIR_NONE : LV_DIR_RIGHT);
 }
 
@@ -642,7 +640,10 @@ static void open_weather_editor(weather_row_t row) {
 
 static void open_choice(const char * title, const char * const labels[2], const char * const subs[2], int current,
                         choice_cb_t cb) {
-    lv_label_set_text(choice_title, title);
+    if (strcmp(lv_label_get_text(choice_page.title), title) != 0) {
+        lv_label_set_text(choice_page.title, title);
+        layout_page(&choice_page);  // the title's size follows its length
+    }
     for (int i = 0; i < 2; i++) {
         // The one picked: the action's orange, with a tick
         lv_label_set_text_fmt(choice_labels[i], "%s%s", i == current ? LV_SYMBOL_OK "  " : "", labels[i]);
@@ -652,13 +653,13 @@ static void open_choice(const char * title, const char * const labels[2], const 
                                     LV_PART_MAIN);
     }
     choice_cb = cb;
-    lv_obj_set_hidden(choice_screen, false);
+    lv_obj_set_hidden(choice_page.root, false);
     weather_update_swipes();
 }
 
 
 static void choice_clicked_cb(lv_event_t * e) {
-    lv_obj_set_hidden(choice_screen, true);
+    lv_obj_set_hidden(choice_page.root, true);
     if (choice_cb != NULL) {
         choice_cb((int) (intptr_t) lv_event_get_user_data(e));
     }
@@ -666,7 +667,7 @@ static void choice_clicked_cb(lv_event_t * e) {
 
 
 static void choice_back_cb(lv_event_t * e) {
-    lv_obj_set_hidden(choice_screen, true);
+    lv_obj_set_hidden(choice_page.root, true);
 }
 
 
@@ -726,67 +727,37 @@ static void weather_row_clicked_cb(lv_event_t * e) {
 }
 
 
-static void create_choice_screen(lv_obj_t * tile) {
-    choice_screen = lv_obj_create(tile);
-    lv_obj_remove_style_all(choice_screen);
-    lv_obj_set_size(choice_screen, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(choice_screen, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(choice_screen, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(choice_screen, DISPLAY_MARGIN_PX, LV_PART_MAIN);
-    lv_obj_set_style_pad_row(choice_screen, SETUP_GAP_PX, LV_PART_MAIN);
-    lv_obj_set_style_pad_column(choice_screen, SETUP_GAP_PX, LV_PART_MAIN);
-    lv_obj_set_scrollable(choice_screen, false);
-    lv_obj_set_clickable(choice_screen, true);
-    lv_obj_set_hidden(choice_screen, true);
-
-    choice_back = create_back(choice_screen, choice_back_cb);
-    choice_title = ui_label_create(choice_screen, &lv_font_montserrat_24);
-    lv_obj_set_style_text_color(choice_title, UI_COLOUR_ACCENT, LV_PART_MAIN);
-    lv_label_set_long_mode(choice_title, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_style_text_align(choice_title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+// The choice, a page as Settings' choices: Back, the status and the title, the two options as rows (board 27.5)
+static void create_choice_page(lv_obj_t * tile) {
+    create_page(&choice_page, tile, "", choice_back_cb, true);
+    lv_obj_set_hidden(choice_page.root, true);
     for (int i = 0; i < 2; i++) {
-        lv_obj_t * b = ui_button_create(choice_screen, UI_LOOK_NEUTRAL);
+        lv_obj_t * b = ui_button_create(choice_page.list, UI_LOOK_NEUTRAL);
+        lv_obj_set_size(b, lv_pct(100), SETUP_ROW_PORTRAIT_PX);     // the lock sets the height
         lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
         lv_obj_set_style_pad_hor(b, SETUP_ROW_INSET_PX, LV_PART_MAIN);
+        lv_obj_set_style_pad_ver(b, 0, LV_PART_MAIN);
+        lv_obj_set_style_pad_row(b, 0, LV_PART_MAIN);
         lv_obj_add_event_cb(b, choice_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) i);
         choice_labels[i] = lv_label_create(b);
+        lv_obj_set_width(choice_labels[i], lv_pct(100));
+        lv_label_set_long_mode(choice_labels[i], LV_LABEL_LONG_MODE_WRAP);  // "Station pressure" on two (board 27.5)
         lv_obj_set_style_text_font(choice_labels[i], &lv_font_montserrat_24, LV_PART_MAIN);     // the look's ink
+        // Lines of 25 and 21 px, as the board draws them: two lines of each fit a row of 96
+        lv_obj_set_style_text_line_space(choice_labels[i], 25 - lv_font_get_line_height(&lv_font_montserrat_24),
+                                         LV_PART_MAIN);
         choice_subs[i] = lv_label_create(b);
         lv_obj_set_width(choice_subs[i], lv_pct(100));
         lv_label_set_long_mode(choice_subs[i], LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_style_text_font(choice_subs[i], &lv_font_montserrat_18, LV_PART_MAIN);
+        lv_obj_set_style_text_line_space(choice_subs[i], 21 - lv_font_get_line_height(&lv_font_montserrat_18),
+                                         LV_PART_MAIN);
         lv_obj_set_style_text_color(choice_subs[i], UI_COLOUR_CAPTION, LV_PART_MAIN);
         choice_buttons[i] = b;
     }
-}
-
-
-// The choice, as Settings' choices: portrait, Back and its title across the top, the two options as rows under them;
-// landscape, Back and the title in a column on the left, the options as rows right of it (board 27.5)
-static void set_rotation_choice(void) {
-    static const int32_t landscape_cols[] = {SETUP_SIDE_LANDSCAPE_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t landscape_rows[] = {SETUP_ROW_LANDSCAPE_PX, SETUP_ROW_LANDSCAPE_PX, LV_GRID_TEMPLATE_LAST};
-    static const int32_t portrait_cols[] = {SETUP_HEADER_PORTRAIT_PX, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    static const int32_t portrait_rows[] = {SETUP_HEADER_PORTRAIT_PX, SETUP_ROW_PORTRAIT_PX, SETUP_ROW_PORTRAIT_PX,
-                                            LV_GRID_TEMPLATE_LAST};
-    if (portrait) {
-        lv_obj_set_grid_dsc_array(choice_screen, portrait_cols, portrait_rows);
-        lv_obj_set_grid_cell(choice_back, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-        lv_obj_set_grid_cell(choice_title, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_CENTER, 0, 1);
-        lv_obj_set_style_text_align(choice_title, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
-        lv_obj_set_grid_cell(choice_buttons[0], LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
-        lv_obj_set_grid_cell(choice_buttons[1], LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 2, 1);
-    }
-    else {
-        lv_obj_set_grid_dsc_array(choice_screen, landscape_cols, landscape_rows);
-        lv_obj_set_grid_cell(choice_back, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_START, 0, 1);
-        lv_obj_set_height(choice_back, UI_ROW_PX);
-        lv_obj_set_grid_cell(choice_title, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_START, 1, 1);
-        lv_obj_set_style_text_align(choice_title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-        lv_obj_set_grid_cell(choice_buttons[0], LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-        lv_obj_set_grid_cell(choice_buttons[1], LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-    }
+    choice_page.rows = choice_buttons;
+    choice_page.count = 2;
 }
 
 
@@ -815,7 +786,7 @@ void create_resolver_weather_view(lv_obj_t * parent) {
     weather_page.rows = weather_rows;
     weather_page.count = W_COUNT;
 
-    create_choice_screen(parent);
+    create_choice_page(parent);
     weather_editor = value_editor_create(parent);     // last: over the rest
     ESP_ERROR_CHECK(weather_editor == NULL ? ESP_ERR_NO_MEM : ESP_OK);
 
@@ -827,7 +798,7 @@ void create_resolver_weather_view(lv_obj_t * parent) {
 void resolver_weather_view_rotation_event_callback(lv_event_t * e) {
     portrait = system_config.rotation == LV_DISPLAY_ROTATION_0 || system_config.rotation == LV_DISPLAY_ROTATION_180;
     layout_page(&weather_page);
-    set_rotation_choice();
+    layout_page(&choice_page);
     value_editor_set_rotation(weather_editor, system_config.rotation);
 }
 
@@ -842,7 +813,7 @@ void enable_resolver_weather_view(bool enable) {
     else {
         // Leaving keeps an edit in progress, as Done does, and comes back to the list
         value_editor_close(weather_editor);
-        lv_obj_set_hidden(choice_screen, true);
+        lv_obj_set_hidden(choice_page.root, true);
         weather_update_swipes();
         if (weather_timer != NULL) {
             lv_timer_delete(weather_timer);

@@ -61,9 +61,8 @@ The fifth is a decision: with Card size 1, the targets kept past the card still 
 
 **Open:**
 
-- `ui_snaps.py` across the screens in both rotations, and the owner's walk from an empty unit to Send (step 4's first check).
-- A vertical swipe at the top of the target card, where the list cannot scroll, opened the row under the finger (seen once, with the remote control's swipe).
-- A target cleared before the last one on the card cannot be added again (2026-12-12, below).
+- The owner's walk from an empty unit to Send (step 4's first check), with a rifle: it also shows the screens with holds and Send, which the captures of 2026-12-12 could not (below).
+- The temperature editor's buttons read "-1 °C" and "+1 °C" where board 27.5 draws "-1" and "+1": a decision for the owner (below).
 
 ## The owner's first use (2026-12-10)
 
@@ -97,3 +96,26 @@ The resolver's interface takes the shown count where it needs it (`ballistics_re
 Seen on the unit on USB (`v1.4.1-200+resolver`, no rifle, targets named 1, 2, 3): at Card size 12, 1 at 300 m not aimed and 2 at 300 m aimed (the frame started on 2, north 78.3°). At Card size 1 the wind read "from 3:00 at 1", not 2; 1's aim screen did not ask for 2 first, and Set started a new frame on 1 (north 77.7°) while 2's aim went; Clear all asked about "1 target" and cleared 1 and the wind. Back at Card size 12, 2 was there at 300 m, not aimed. Not seen: Send, which shows only with holds, and this unit has no rifle. Both builds clean, no warnings.
 
 Seen on the way, as it was before: Add target adds after the last target listed, so a target cleared before it (1 above) cannot be added again while a later one is on the card.
+
+## The screens against the boards (2026-12-12)
+
+On a second unit on USB (`v1.4.1-201+resolver`), wearing a skin, so its buttons take the skin's colours where the boards draw the default ones. It had no rifle and the Kestrel emulator was not running, so every hold reads "-" and Send does not show: those screens are left to the owner's walk. A stage of three targets (411, 572 and 733 m, two aimed) and a wind of 4.5 / 6.5 m/s was entered on the screen. `ui_snaps.py capture` took every tile and Settings page in both rotations (no failures), and the resolver's own screens were snapped in both rotations: the card scrolled through, a target's page, the range editor, the aim screen, Clear all's question, the wind page and the wind's aim, Rifles and Fetch gun data, Weather, its editor and its two choices. Each was set beside boards 27.1 to 27.5, rendered from their script.
+
+**As drawn:** the three tiles, the card and its rows in both rotations, the range editor, the aim screen, Clear all's question, the wind's aim, Rifles, Fetch gun data, Weather and its editor.
+
+**Put right, as the boards draw them** (none was recorded as a choice):
+
+- A target's Next read "Next" over a large letter; the boards draw "Next C" on one line ("Next C ›" in landscape): the caption at 20 px beside the letter at 40 (32 in landscape).
+- The wind page: in portrait From ran across the screen with Read from Kestrel and Done under it; the board puts From and Read from Kestrel side by side over Done across, three rows of one height. In landscape Read from Kestrel and Done were swapped: Done takes the two thirds on the left.
+- Weather's choices (Update, Pressure given as) had no Wi-Fi and battery status, unlike the board and every other resolver page: the choice is now built as one of those pages, so it has their header in both rotations.
+- "✓ Station pressure" ran past its row's edge, under the skin's badge: it wraps on two lines as the board draws it, with the board's line heights (25 and 21 px) so its four lines fit the row.
+
+**Put right, found on the way:**
+
+- After Clear all from the end of the card, the card stayed scrolled past its new end: "Add target" alone at the top, empty below. Whenever rows go, the card now comes back to its end; after Clear all it shows the rifle row, the wind and Add target.
+- A swipe on a list that fits the screen opened the row it started on (the open item of 2026-12-10, seen again on the empty card: a downward swipe from the wind row opened the wind page). LVGL counts any release as a click when nothing scrolled. A press that travels further than LVGL's drag limit (10 px) is now never a tap, on the touch screen and on the remote control's pointer alike (`lvgl_display_drags_are_not_taps`). Seen on the unit: swipes up and down on the empty card open nothing; a tap opens the wind page; sideways swipes still change tiles; held editor buttons still repeat.
+- Add target added after the last target listed, so a target taken off with Range Off before a later one could not come back. Add now opens the first target not on the card: with 1 off and 2 and 3 on, it read "1, 300 m".
+
+**For the owner:** the temperature editor's buttons read "-1 °C" and "+1 °C" where board 27.5 draws "-1" and "+1". The unit's editor writes the unit on every step, and the board's own range editor draws "-1 m", so the unit was left as it is.
+
+`scenario state_change`: PASS. Both builds clean, no warnings. The unit was left as found: an empty stage, 15 °C by hand, portrait, on the level.

@@ -50,6 +50,7 @@
 #include "resolver.h"
 #include "dope_view.h"
 #include "display_flush.h"
+#include "lvgl_display.h"
 #include "crash_report.h"
 
 #define TAG "RemoteControl"
@@ -2111,6 +2112,7 @@ esp_err_t remote_control_init(void) {
         lv_indev_set_type(rc_pointer, LV_INDEV_TYPE_POINTER);
         lv_indev_set_read_cb(rc_pointer, rc_pointer_read_cb);
         lv_timer_pause(lv_indev_get_read_timer(rc_pointer));
+        lvgl_display_drags_are_not_taps(rc_pointer);    // a swipe is no tap, as on the touch screen
     }
     lvgl_port_unlock();
 
