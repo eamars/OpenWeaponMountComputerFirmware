@@ -61,7 +61,7 @@ The fifth is a decision: with Card size 1, the targets kept past the card still 
 
 **Open:**
 
-- The owner's walk from an empty unit to Send (step 4's first check), with a rifle: it also shows the screens with holds and Send, which the captures of 2026-12-12 could not (below).
+- The owner's walk from an empty unit to Send (step 4's first check), with a rifle. The screens with holds and Send were seen with the Kestrel emulator on 2026-12-12 (below).
 
 ## The owner's first use (2026-12-10)
 
@@ -118,3 +118,13 @@ On a second unit on USB (`v1.4.1-201+resolver`), wearing a skin, so its buttons 
 **The temperature editor's buttons** read "-1 °C" and "+1 °C" where board 27.5 draws "-1" and "+1". The owner (2026-12-12): keep 1 °C a press, and a press by hand lands on a whole degree, whatever the Kestrel reported. The unit already does so: the Kestrel's temperature is kept in tenths and shown with them ("15.3 °C", also after Update is switched to Hand, which keeps the Kestrel's values), and the editor takes a value off its step to the step on the first press (`value_editor.c`, since ADR-006): +1 gives 16 °C, -1 gives 15 °C, then whole degrees. Not seen on a unit: only a Kestrel read gives a temperature in tenths, and none was at hand.
 
 `scenario state_change`: PASS. Both builds clean, no warnings. The unit was left as found: an empty stage, 15 °C by hand, portrait, on the level.
+
+## The screens with holds and Send (2026-12-12)
+
+The same unit, linked to the Kestrel emulator (firmware 2.29) in HUD Connect through the radio bridge. Fetch gun data read the meter's gun 6.5cm-140-24 in 39.8 s the first time (the meter was still searching for the unit) and in 15.6 s from the Rifles tile. Its holds for the meter's own shot agreed with the meter's to the hundredth (`k=-22.74/-3.11/-5.00 u=-22.74/-3.11/-5.00`). A second gun, TAC22-16, was read too; the first was put back in use.
+
+**As drawn, in both rotations:** the rifle row (name, temperature and pressure, Hand); the wind read from the Kestrel ("Reading the Kestrel..." in the cell, then 4.5 / 6.7 m/s from 2:00 in 6.6 s); three targets (411, 562, 884 m, the first two aimed) with their holds on the card (2.0 R0.6/0.9, 3.5 R0.9/1.3, 7.7 R1.5/2.4); a target's page with holds; Send ("Not sent yet", then "Sent just now", then "Sent 2 min ago"); after Send the level's Dope foreground and the dope card below it held target 1's holds. Rifles with two rifles, the one in use outlined with a tick; Fetch gun data's "Reading..." over each step, then "Read and in use" with Done; a read of a rifle already kept replaced it and added no second one. With no rifle the holds read "-" and Send is not shown.
+
+**The temperature decision, seen:** with Update on Kestrel the unit read 18.5 °C (the emulator set to 18.4 °C); with Update back on Hand the value stayed; +1 gave 19 °C, then -1 gave 18 °C.
+
+Nothing was off the boards. The unit was put back as found: no rifle, an empty stage, the weather by hand (15 °C, 50 %, latitude 0.0, changed by the Kestrel read), Kestrel in Phone mode, portrait, on the level. The dope card keeps the three sent targets.
