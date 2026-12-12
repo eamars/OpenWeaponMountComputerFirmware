@@ -120,7 +120,7 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
 
 ## How the unit shows it works
 
-- The owner walks a stage from an empty unit to Send without asking where something is.
+- [x] The owner walks a stage from an empty unit to Send without asking where something is. Passed 2026-12-12: from no rifle, through their Kestrel's guns, targets and wind, to Send ("tried the targeting and wind, it works"); their two findings, degrees against clock and the wind's aim screen, became step 7.
 - [x] From the Kestrel 5700, the owner picks guns on the unit without being told how, keeps them, and the Kestrel is left on the gun it had. Passed 2026-12-12 with the owner's own Kestrel: 11 guns read in 39.5 s, four kept, the holds of the one in use equal to the Kestrel's (progress).
 - A gun sent from the owner's phone with the Kestrel app arrives on the unit, is in use, and its holds agree with the Kestrel's for the same gun to 0.1 mil.
 - Every resolver screen matches its approved board, in both rotations, no text cut.

@@ -61,7 +61,10 @@ The fifth is a decision: with Card size 1, the targets kept past the card still 
 
 **Open:**
 
-- The owner's walk from an empty unit to Send (step 4's first check). Its first part, from no rifle to a rifle in use, the owner did on 2026-12-12 with their own Kestrel (below); targets, weather and Send are left. The screens with holds and Send were seen with the Kestrel emulator on 2026-12-12 (below).
+- The wind's aim with the unit held level: its bearing follows the rifle, and Set keeps it (step 7; the owner's check, the unit on the desk has no heading).
+- Step 8, the overview: board 27.2 draws it two ways; the owner picks one, then it is built.
+
+The owner's walk from an empty unit to Send (step 4's first check) passed on 2026-12-12: from no rifle, through their Kestrel's guns, targets and wind, to Send.
 
 ## The owner's first use (2026-12-10)
 
