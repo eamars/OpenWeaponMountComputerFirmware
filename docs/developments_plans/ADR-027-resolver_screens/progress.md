@@ -62,7 +62,7 @@ The fifth is a decision: with Card size 1, the targets kept past the card still 
 **Open:**
 
 - The wind's aim with the unit held level: its bearing follows the rifle, and Set keeps it (step 7; the owner's check, the unit on the desk has no heading).
-- Step 8, the overview, downrange up (board 27.2): being built.
+- The overview with no target aimed ("No target aimed yet") was not seen on a unit: the owner's stage has two aimed.
 
 The owner's walk from an empty unit to Send (step 4's first check) passed on 2026-12-12: from no rifle, through their Kestrel's guns, targets and wind, to Send.
 
@@ -210,3 +210,16 @@ Built to boards 27.2 and 27.3 as approved, on the unit on COM13 with the owner's
 **Not seen here:** the wind's bearing following the rifle and Set, which need the unit held level; on the desk it lies flat and has no heading. The owner's check.
 
 Both builds clean. The owner's stage is as it was, but the dope card now reads "changed since sent": the wind was changed and put back.
+
+## Step 8: the overview (2026-12-12)
+
+Built to board 27.2 (downrange up), on the unit on COM13 with the owner's stage.
+
+**Seen on the unit:**
+- The card's end: Send, Overview ("From above"), Clear all.
+- Overview, both rotations: 1 to the left, 2 farther to the right, the wind coming in from the lower left, north tilted 30° left: up is 30° magnetic, the middle of 1 (318°) and 2 (103°); the wind from 243°. Under the picture "Wind 1.5 m/s from 243°" and "3 not aimed".
+- Back returns to the card; the stage did not change.
+
+**Found on the unit:** drawn as the board places it (you at 80% of the height, the farthest target at the top edge), the owner's stage, its targets 144° apart, put 2 off the picture and cut 1 and the wind's arrow. The picture is now scaled to hold you, every target and the wind's arrow. Checked by the same sums on the host: the board's narrow stage keeps you near the bottom; one target with the wind from behind moves you up to make room for the arrow.
+
+Both builds clean.

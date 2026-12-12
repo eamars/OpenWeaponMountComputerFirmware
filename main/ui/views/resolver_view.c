@@ -17,6 +17,7 @@
 #include "kestrel_service.h"
 #include "main_tileview.h"
 #include "resolver_aim.h"
+#include "resolver_overview.h"
 #include "system_config.h"
 #include "value_editor.h"
 #include "ui_confirm.h"
@@ -24,7 +25,7 @@
 
 // The target card (ADR-027 boards 27.1 to 27.3), the tile left of the level: what the holds are worked out with (the
 // rifle in use and the weather), the one wind, then one row per target with its holds, then Add target, Send to the
-// dope card (where the dope card stands inside it) and Clear all. A row opens the target's page (Back, the holds,
+// dope card (where the dope card stands inside it), Overview (the stage from above; ADR-027 step 8) and Clear all. A row opens the target's page (Back, the holds,
 // Range, Aimed, Next); the wind row opens the wind's page (Wind, Gust, From, Read from Kestrel, Done).
 // Where something is, a target or where the wind comes from, is shown as a magnetic bearing (ADR-027 step 7); the wind
 // on a target's line as a clock on its row. Until a target is aimed the stage has no bearing, and the wind reads as a
@@ -97,6 +98,7 @@ static int add_index = -1;              // the target Add opens; -1 when the car
 static lv_obj_t * send_row = NULL;
 static lv_obj_t * send_status = NULL;   // where the dope card stands
 HEAPS_CAPS_ATTR static dope_target_t send_card[DOPE_TARGET_MAX];
+static lv_obj_t * overview_row = NULL;
 static lv_obj_t * clear_row = NULL;
 static ui_confirm_t * confirm = NULL;   // Clear all asks first
 
@@ -391,6 +393,7 @@ static void lock_rows_to_list(void) {
     }
     lv_obj_set_height(add_row, row_height);
     lv_obj_set_height(send_row, row_height);
+    lv_obj_set_height(overview_row, row_height);
     lv_obj_set_height(clear_row, row_height);
     display_locked_list_snap(list, (height + CARD_GAP_PX) / (row_height + CARD_GAP_PX));
     lv_async_call(realign_list_async, NULL);    // once laid out
@@ -468,11 +471,12 @@ static void show_card(void) {
     }
     show_send_status();
 
-    // Clear all, last, while there is something on the card
+    // Overview, then Clear all, last, while there is something on the card
     const bool any_target = last >= 0;
+    lv_obj_set_hidden(overview_row, !any_target);
     lv_obj_set_hidden(clear_row, !any_target);
     if (any_target) {
-        mask |= 1U << 29;
+        mask |= 3U << 28;
     }
 
     if (mask != shown_rows_mask) {
@@ -611,6 +615,18 @@ static void show_wind_page(void) {
 }
 
 
+// The overview, while it is open: the stage as the card holds it, the wind's line as the wind row reads
+static void show_overview(void) {
+    if (!resolver_overview_is_open()) {
+        return;
+    }
+    char wind[48];
+    snprintf(wind, sizeof(wind), "%s %s %s", lv_label_get_text(wind_row_value), lv_label_get_text(wind_row_unit),
+             lv_label_get_text(wind_row_from));
+    resolver_overview_show(&stage, dope_target_count(), wind);
+}
+
+
 // Work the card out again and draw it, with the page open over it
 static void update_swipes(void);
 
@@ -628,6 +644,7 @@ static void refresh(void) {
     show_card();
     show_target_page();
     show_wind_page();
+    show_overview();
     ESP_LOGI(TAG, "card: %d targets worked out in %ld ms, drawn in %ld ms", shown_count,
              (long) ((solved - start) / 1000), (long) ((esp_timer_get_time() - solved) / 1000));
 }
@@ -803,7 +820,7 @@ Pages
 // close them)
 static void update_swipes(void) {
     const bool open = !lv_obj_is_hidden(page) || !lv_obj_is_hidden(wind_page) || value_editor_is_open(editor) ||
-                      resolver_aim_is_open() || ui_confirm_is_open(confirm);
+                      resolver_aim_is_open() || resolver_overview_is_open() || ui_confirm_is_open(confirm);
     main_tileview_set_tile_dir(tile, open ? LV_DIR_NONE : LV_DIR_HOR);
 }
 
@@ -822,6 +839,7 @@ static void open_target_page(int index) {
 
 static void close_pages(void) {
     resolver_aim_close();
+    resolver_overview_close();
     page_index = -1;
     kestrel_read_started = false;
     kestrel_busy_shown = false;
@@ -840,6 +858,13 @@ static void add_row_clicked_cb(lv_event_t * e) {
     if (add_index >= 0) {
         open_target_page(add_index);
     }
+}
+
+
+static void overview_clicked_cb(lv_event_t * e) {
+    resolver_overview_open();
+    show_overview();
+    update_swipes();
 }
 
 
@@ -1099,6 +1124,16 @@ static void create_card(void) {
     lv_obj_set_style_text_align(send_caption, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     send_status = create_label(send_row, &lv_font_montserrat_20, UI_COLOUR_ACTION_INK);
 
+    // Overview: the stage from above, a row as Add target's
+    overview_row = create_list_row(overview_clicked_cb, NULL);
+    lv_obj_set_flex_flow(overview_row, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(overview_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_row(overview_row, 2, LV_PART_MAIN);
+    lv_obj_t * overview_caption = create_label(overview_row, &lv_font_montserrat_24, UI_COLOUR_TEXT);
+    lv_label_set_text(overview_caption, "Overview");
+    lv_obj_t * overview_value = create_label(overview_row, &lv_font_montserrat_18, UI_COLOUR_ACCENT);
+    lv_label_set_text(overview_value, "From above");
+
     // Clear all, last: it asks first
     clear_row = create_list_row(clear_clicked_cb, NULL);
     ui_button_set_look(clear_row, UI_LOOK_DANGER);
@@ -1323,6 +1358,7 @@ static void set_rotation_resolver_view(lv_display_rotation_t rotation) {
     set_rotation_wind_page();
     value_editor_set_rotation(editor, rotation);
     resolver_aim_set_rotation(portrait);
+    resolver_overview_set_rotation(portrait);
     ui_confirm_set_rotation(confirm, portrait);
     lock_rows_to_list();
 }
@@ -1333,6 +1369,7 @@ void create_resolver_view(lv_obj_t * parent) {
     create_card();
     create_target_page();
     create_wind_page();
+    resolver_overview_create(parent, update_swipes);
     editor = value_editor_create(parent);     // over the pages
     ESP_ERROR_CHECK(editor == NULL ? ESP_ERR_NO_MEM : ESP_OK);
     resolver_aim_create(parent, wind_by_hand);

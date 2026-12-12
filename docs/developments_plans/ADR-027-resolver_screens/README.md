@@ -118,7 +118,7 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
    - The aim screen's inclination fits its column at any value ("86° down" was cut at the right edge).
 8. **The overview** (board 27.2; the owner chose downrange up on 2026-12-12, "Downrange up"): **Overview**, a row under Send, opens the stage from above, drawn from what the card holds and changing nothing: you, each target aimed as its letter at its bearing, the wind's arrow coming in from where it blows, and under the picture the wind and the targets not aimed. Back returns to the card.
    - Downrange up: the middle of the targets aimed at the top, each target as far from you as its range, the farthest at the picture's edge, north a small orange arrow. North up with every target on one circle was drawn too and set aside: targets a few degrees apart covered each other.
-   - What the board does not draw: targets spread more than a right angle from the middle put you in the picture's centre, so those behind have room; with no target aimed there is nothing to place, and the picture says "No target aimed yet".
+   - What the board does not draw: the picture is scaled to hold you, every target aimed and the wind's arrow, so nothing leaves it. On a narrow stage you sit near its bottom, as drawn; targets spread wide (the owner's test stage, 144° apart) or the wind from behind move you up. With no target aimed there is nothing to place, and the picture says "No target aimed yet".
 
 ## How the unit shows it works
 
