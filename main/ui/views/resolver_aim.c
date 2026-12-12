@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "esp_err.h"
 #include "esp_log.h"
@@ -24,8 +25,9 @@
 // afresh). That target keeps its bearing; a target not yet aimed waits for one that is. The first target set on a stage
 // with none aimed starts the frame: its 0, with the compass's bearing then as the frame's north (ADR-027). Every
 // direction shown is magnetic: the frame turned by that north while the heading counts, the compass's own before.
-// The inclination is the pitch at Set. The wind: its bearing follows the rifle until ±0:30 is touched, after which it
-// is set by hand; it is shown on the reference's line.
+// The inclination is the pitch at Set. The wind has the same screen (ADR-027 step 7): where it comes from as the bore's
+// bearing, live, and the clock that gives on the reference's line; Set keeps the bearing. By hand hands over to the
+// card's editor, a clock on the reference's line, for a wind the rifle cannot point into.
 
 #define AIM_GAP_PX UI_GAP_PX
 #define AIM_CELL_PX UI_ACTION_PX        // every button a full target (board 27.2)
@@ -50,12 +52,13 @@ static lv_obj_t * dial = NULL;
 static lv_obj_t * needle = NULL;
 static lv_point_precise_t needle_points[2];
 static int32_t dial_px = AIM_DIAL_PORTRAIT_PX;
+static lv_obj_t * direction_caption = NULL;     // "Direction" (a target), "From" (the wind)
 static lv_obj_t * direction = NULL;
-static lv_obj_t * inclination_value = NULL;
-static lv_obj_t * value = NULL;          // the wind: its clock
+static lv_obj_t * second_caption = NULL;        // "Inclination" (a target), "At A" (the wind)
+static lv_obj_t * inclination_value = NULL;     // a target's inclination, or the wind's clock on the reference's line
 static lv_obj_t * hint = NULL;           // what to do, when it is not plain (ADR-027's table)
-static lv_obj_t * minus_button = NULL;
-static lv_obj_t * plus_button = NULL;
+static lv_obj_t * by_hand_button = NULL; // the wind, in Clear's place
+static void (*by_hand_cb)(void) = NULL;
 static lv_obj_t * set_button = NULL;
 static lv_obj_t * set_label = NULL;
 static ui_confirm_t * confirm = NULL;    // clearing a target's aim asks first
@@ -67,8 +70,6 @@ static int return_index = -2;           // opened from this target (or -1, the w
 static bool lined_up = false;           // the heading has been lined up with the stage's frame
 static float zero_heading = 0.0f;       // the heading at the frame's 0
 static uint32_t lined_up_resets = 0;    // the sensor's reset count then
-static int32_t clock_value = 0;         // the wind: half hours from 12:00 on the reference's line
-static bool clock_by_hand = false;      // ±0:30 touched: the clock no longer follows the rifle
 static bool lost_heading = false;       // the last tap found no heading (the unit held too steep)
 
 
@@ -162,7 +163,9 @@ static void format_inclination(char * buf, size_t size, float deg) {
 }
 
 
-static void format_clock(char * buf, size_t size, int32_t half_hours) {
+// A clock on a line from degrees off it, to the nearest half hour: 90 is 3:00, 100 is 3:30
+static void format_clock_deg(char * buf, size_t size, float deg) {
+    const int32_t half_hours = ((lroundf(deg / 15.0f) % 24) + 24) % 24;
     const int32_t hour = half_hours / 2;
     snprintf(buf, size, "%ld:%s", hour == 0 ? 12L : (long) hour, half_hours % 2 ? "30" : "00");
 }
@@ -207,7 +210,7 @@ static void show_needle(bool shown, float deg) {
 // In landscape a target's hint, when there is one, takes the dial's place: the row has no height for both. Elsewhere
 // the hint keeps its line while empty, so nothing above it moves as it comes and goes
 static void show_hint(const char * text, bool accent) {
-    const bool beside = !portrait && target_index >= 0;
+    const bool beside = !portrait;
     lv_obj_set_hidden(hint, beside && text == NULL);
     lv_obj_set_hidden(dial, beside && text != NULL);
     lv_label_set_text(hint, text != NULL ? text : "");
@@ -215,60 +218,97 @@ static void show_hint(const char * text, bool accent) {
 }
 
 
-static void show_wind(const ballistics_stage_t * stage) {
-    char text[32];
-    char line[48];
-    char reference[DOPE_TARGET_NAME_SIZE];
-    const bool counts = heading_counts();
-    const int aimed_reference = ballistics_reference(stage, dope_target_count());
-    dope_target_name(reference, sizeof(reference), shown_reference(stage));
-
-    lv_label_set_text(title, "Aim into the wind");
-    float bearing;
-    const bool following = counts && !clock_by_hand && read_bearing(&bearing);
-    if (following) {
-        const float on_line = bearing - ballistics_reference_deg(stage, dope_target_count());
-        clock_value = ((lroundf(on_line / 15.0f) % 24) + 24) % 24;
+// A value beside the dial at the largest size that fits its column: 32 px (28 in landscape), 28 or 24, so a long one
+// ("86° down", "Aim A first") is never cut. The font is set only when it changes: a style set lays the screen out again
+static void show_value(lv_obj_t * label, const char * text) {
+    static const lv_font_t * const fonts[] = {&lv_font_montserrat_32, &lv_font_montserrat_28, &lv_font_montserrat_24};
+    const int32_t room = lv_obj_get_content_width(lv_obj_get_parent(label));
+    const lv_font_t * font = fonts[2];
+    for (int i = portrait ? 0 : 1; i < 3; i++) {
+        lv_point_t size;
+        lv_text_get_size(&size, text, fonts[i], 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        if (room <= 0 || size.x <= room) {
+            font = fonts[i];
+            break;
+        }
     }
-    format_clock(text, sizeof(text), clock_value);
-    lv_label_set_text(value, text);
-    const bool aim_first = !counts && !clock_by_hand && aimed_reference >= 0;
-    if (clock_by_hand) {
-        snprintf(line, sizeof(line), "at %s, set by hand", reference);
-        show_hint(line, false);
+    if (lv_obj_get_style_text_font(label, LV_PART_MAIN) != font) {
+        lv_obj_set_style_text_font(label, font, LV_PART_MAIN);
     }
-    else if (aim_first) {
-        snprintf(line, sizeof(line), "Aim %s first, or -0:30 / +0:30", reference);
-        show_hint(line, false);
-    }
-    else if (!counts) {
-        show_hint("Aim a target first, or -0:30 / +0:30", false);
-    }
-    else if (!following) {
-        show_hint("Hold the rifle level", false);
-    }
-    else {
-        snprintf(line, sizeof(line), "at %s, tap Set", reference);
-        show_hint(line, true);
-    }
-    if (aim_first) {
-        snprintf(line, sizeof(line), "Aim %s", reference);
-        lv_label_set_text(set_label, line);
-    }
-    else {
-        lv_label_set_text(set_label, "Set");
+    if (strcmp(lv_label_get_text(label), text) != 0) {
+        lv_label_set_text(label, text);
     }
 }
 
 
-// Direction's size: as Inclination's (32 px, 28 beside the dial in landscape), or 24 px for words ("Aim A first"),
-// which must fit the column beside the dial. Set only when it changes: a style set lays the screen out again
-static void show_direction_size(bool words) {
-    const bool beside = !portrait && target_index >= 0;
-    const lv_font_t * font = words ? &lv_font_montserrat_24 :
-                             beside ? &lv_font_montserrat_28 : &lv_font_montserrat_32;
-    if (lv_obj_get_style_text_font(direction, LV_PART_MAIN) != font) {
-        lv_obj_set_style_text_font(direction, font, LV_PART_MAIN);
+static void set_text(lv_obj_t * label, const char * text) {
+    if (strcmp(lv_label_get_text(label), text) != 0) {
+        lv_label_set_text(label, text);
+    }
+}
+
+
+// The wind: the bore's bearing and the clock it gives on the reference's line, live, while the heading counts. Before,
+// a target already aimed lines the heading up first; with none aimed the stage has no bearing, and By hand sets it
+static void show_wind(const ballistics_stage_t * stage) {
+    char text[32];
+    char line[48];
+    char reference[DOPE_TARGET_NAME_SIZE];
+    const int count = dope_target_count();
+    const int aimed_reference = ballistics_reference(stage, count);
+    dope_target_name(reference, sizeof(reference), shown_reference(stage));
+
+    set_text(title, "Aim into the wind");
+    set_text(direction_caption, "From");
+    snprintf(line, sizeof(line), "At %s", reference);
+    set_text(second_caption, line);
+    set_text(set_label, "Set");
+
+    if (!heading_counts()) {
+        show_needle(false, 0.0f);
+        format_clock_deg(text, sizeof(text), stage->wind_from_x10 / 10.0f - ballistics_reference_deg(stage, count));
+        show_value(inclination_value, text);
+        if (aimed_reference >= 0) {
+            // The heading has started afresh: a target already aimed lines it up again
+            snprintf(line, sizeof(line), "Aim %s first", reference);
+            show_value(direction, line);
+            snprintf(line, sizeof(line), "Directions count from %s", reference);
+            show_hint(line, false);
+            snprintf(line, sizeof(line), "Aim %s", reference);
+            set_text(set_label, line);
+        }
+        else {
+            show_value(direction, "--");
+            show_hint("Aim a target first, or By hand", false);
+        }
+        return;
+    }
+    float frame;
+    const bool live = read_bearing(&frame);
+    if (live) {
+        const float magnetic = ballistics_magnetic_x10(stage, lroundf(frame * 10.0f)) / 10.0f;
+        format_bearing(text, sizeof(text), magnetic);
+        show_value(direction, text);
+        show_needle(true, magnetic);
+        format_clock_deg(text, sizeof(text), frame - ballistics_reference_deg(stage, count));
+        show_value(inclination_value, text);
+    }
+    else {
+        show_value(direction, "--");
+        show_value(inclination_value, "--");
+        show_needle(false, 0.0f);
+    }
+    if (lost_heading) {
+        show_hint("Hold the rifle level, tap again", false);
+    }
+    else if (!live) {
+        show_hint("Hold the rifle level", false);
+    }
+    else if (!compass_record().calibrated) {
+        show_hint("Compass not calibrated", false);
+    }
+    else {
+        show_hint(NULL, false);
     }
 }
 
@@ -291,9 +331,11 @@ static void show(void) {
 
     dope_target_name(name, sizeof(name), target_index);
     snprintf(line, sizeof(line), "Aim at %s", name);
-    lv_label_set_text(title, line);
+    set_text(title, line);
+    set_text(direction_caption, "Direction");
+    set_text(second_caption, "Inclination");
     format_inclination(text, sizeof(text), read_inclination());
-    lv_label_set_text(inclination_value, text);
+    show_value(inclination_value, text);
     const ballistics_target_t * t = &stage.target[target_index];
     const bool aimed = t->angle_x10 != BALLISTICS_NOT_AIMED;
     const int ref = ballistics_reference(&stage, dope_target_count());
@@ -309,8 +351,7 @@ static void show(void) {
     if (!heading_counts() && !aimed && ref >= 0) {
         // The heading has started afresh: a target already aimed lines it up again
         snprintf(line, sizeof(line), "Aim %s first", reference);
-        show_direction_size(true);
-        lv_label_set_text(direction, line);
+        show_value(direction, line);
         show_needle(false, 0.0f);
         snprintf(line, sizeof(line), "Directions count from %s", reference);
         show_hint(line, false);
@@ -319,15 +360,14 @@ static void show(void) {
         return;
     }
     // The bore's bearing, live, whichever target this is
-    show_direction_size(false);
     float bearing = 0.0f;
     const bool live = read_magnetic(&stage, &bearing);
     if (live) {
         format_bearing(text, sizeof(text), bearing);
-        lv_label_set_text(direction, text);
+        show_value(direction, text);
     }
     else {
-        lv_label_set_text(direction, "--");
+        show_value(direction, "--");
     }
     show_needle(live, bearing);
     float heading;
@@ -378,15 +418,25 @@ static void set_clicked_cb(lv_event_t * e) {
     const int ref = ballistics_reference(&stage, count);
 
     if (target_index < 0) {
-        if (!heading_counts() && !clock_by_hand && ref >= 0) {
-            open_reference_for(-1, ref);
+        // The wind: the bore's bearing as it stands; with no heading lined up, a target aimed first lines it up, and
+        // with none aimed there is no bearing to keep (the hint says By hand)
+        if (!heading_counts()) {
+            if (ref >= 0) {
+                open_reference_for(-1, ref);
+            }
             return;
         }
-        const int32_t from_x10 = clock_value * 150 + lroundf(ballistics_reference_deg(&stage, count) * 10.0f);
-        ESP_LOGI(TAG, "wind from %ld half hours on the reference's line (%s)", (long) clock_value,
-                 clock_by_hand ? "by hand" : "aimed");
+        float frame;
+        if (!read_bearing(&frame)) {
+            lost_heading = true;
+            show();
+            return;
+        }
+        const int32_t from_x10 = lroundf(frame * 10.0f);
+        ESP_LOGI(TAG, "wind from %.1f deg in the frame, %.1f deg magnetic", from_x10 / 10.0,
+                 ballistics_magnetic_x10(&stage, from_x10) / 10.0);
         ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_stage_wind(stage.wind_x10, stage.gust_x10,
-                                                                (uint16_t) (((from_x10 % 3600) + 3600) % 3600)));
+                                                                (uint16_t) ((from_x10 % 3600 + 3600) % 3600)));
         resolver_aim_close();
         return;
     }
@@ -464,11 +514,12 @@ static void cancel_clicked_cb(lv_event_t * e) {
 }
 
 
-static void step_clicked_cb(lv_event_t * e) {
-    const int32_t step = (int32_t) (intptr_t) lv_event_get_user_data(e);
-    clock_value = ((clock_value + step) % 24 + 24) % 24;
-    clock_by_hand = true;
-    show();
+// The wind by hand: the card's editor takes over, as a clock on the reference's line
+static void by_hand_clicked_cb(lv_event_t * e) {
+    resolver_aim_close();
+    if (by_hand_cb != NULL) {
+        by_hand_cb();
+    }
 }
 
 
@@ -481,19 +532,9 @@ Opening and closing
 static void open_screen(int index) {
     target_index = index;
     return_index = -2;
-    clock_by_hand = false;
     lost_heading = false;
-    if (index < 0) {
-        ballistics_stage_t stage;
-        ballistics_get_stage(&stage);
-        const float on_line = stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage, dope_target_count());
-        clock_value = ((lroundf(on_line / 15.0f) % 24) + 24) % 24;
-    }
     const bool wind = index < 0;
-    lv_obj_set_hidden(minus_button, !wind);
-    lv_obj_set_hidden(plus_button, !wind);
-    lv_obj_set_hidden(target_box, wind);
-    lv_obj_set_hidden(value, !wind);
+    lv_obj_set_hidden(by_hand_button, !wind);
     lv_obj_set_hidden(clear_button, wind);
     layout();
     lv_obj_set_hidden(screen, false);
@@ -550,7 +591,8 @@ static lv_obj_t * create_button(const char * text, const lv_font_t * font, lv_ev
 }
 
 
-void resolver_aim_create(lv_obj_t * parent) {
+void resolver_aim_create(lv_obj_t * parent, void (*by_hand)(void)) {
+    by_hand_cb = by_hand;
     screen = lv_obj_create(parent);
     lv_obj_remove_style_all(screen);
     lv_obj_set_size(screen, lv_pct(100), lv_pct(100));
@@ -566,8 +608,7 @@ void resolver_aim_create(lv_obj_t * parent) {
     cancel_button = create_button("Cancel", &lv_font_montserrat_28, cancel_clicked_cb, NULL);
     clear_button = create_button("Clear", &lv_font_montserrat_28, clear_clicked_cb, NULL);
     ui_button_set_look(clear_button, UI_LOOK_DANGER);
-    minus_button = create_button("-0:30", &lv_font_montserrat_28, step_clicked_cb, (void *) (intptr_t) -1);
-    plus_button = create_button("+0:30", &lv_font_montserrat_28, step_clicked_cb, (void *) (intptr_t) 1);
+    by_hand_button = create_button("By hand", &lv_font_montserrat_24, by_hand_clicked_cb, NULL);
     set_button = create_button("Set", &lv_font_montserrat_32, set_clicked_cb, NULL);
     set_label = lv_obj_get_child(set_button, 0);
     ui_button_set_look(set_button, UI_LOOK_CONFIRM);
@@ -621,17 +662,15 @@ void resolver_aim_create(lv_obj_t * parent) {
     lv_obj_set_flex_grow(values, 1);
     lv_obj_set_scrollable(values, false);
     lv_obj_set_flex_flow(values, LV_FLEX_FLOW_COLUMN);
-    lv_obj_t * caption = ui_label_create(values, &lv_font_montserrat_18);
-    lv_obj_set_style_text_color(caption, UI_COLOUR_CAPTION, LV_PART_MAIN);
-    lv_label_set_text(caption, "Direction");
+    direction_caption = ui_label_create(values, &lv_font_montserrat_18);
+    lv_obj_set_style_text_color(direction_caption, UI_COLOUR_CAPTION, LV_PART_MAIN);
+    lv_label_set_text(direction_caption, "Direction");
     direction = ui_label_create(values, &lv_font_montserrat_32);
-    caption = ui_label_create(values, &lv_font_montserrat_18);
-    lv_obj_set_style_text_color(caption, UI_COLOUR_CAPTION, LV_PART_MAIN);
-    lv_label_set_text(caption, "Inclination");
+    second_caption = ui_label_create(values, &lv_font_montserrat_18);
+    lv_obj_set_style_text_color(second_caption, UI_COLOUR_CAPTION, LV_PART_MAIN);
+    lv_label_set_text(second_caption, "Inclination");
     inclination_value = ui_label_create(values, &lv_font_montserrat_32);
 
-    // The wind: its clock
-    value = ui_label_create(readout, &lv_font_montserrat_48);
     hint = ui_label_create(readout, &lv_font_montserrat_18);
     lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_long_mode(hint, LV_LABEL_LONG_MODE_WRAP);
@@ -642,21 +681,22 @@ void resolver_aim_create(lv_obj_t * parent) {
 }
 
 
-// The grid for what is aimed and the rotation (board 27.2). Portrait: the readout, then Set, then Clear and Cancel
-// (a target); the readout, then -0:30 and +0:30, then Cancel and Set (the wind). Landscape: the readout and Clear over
-// Set and Cancel (a target); Cancel and the readout over -0:30, +0:30 and Set (the wind). With no aim to clear, Cancel
-// takes Clear's place
+// The grid for the rotation (boards 27.2 and 27.3), the same for a target and the wind. Portrait: the readout, then Set,
+// then Clear (By hand for the wind) and Cancel. Landscape: the readout and Clear (By hand) over Set and Cancel. With no
+// aim to clear, Cancel takes Clear's place
 static void layout(void) {
     static const int32_t landscape_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t landscape_rows[] = {LV_GRID_FR(1), AIM_CELL_PX, LV_GRID_TEMPLATE_LAST};
     static const int32_t portrait_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
     static const int32_t portrait_rows[] = {LV_GRID_FR(1), AIM_CELL_PX, AIM_CELL_PX, LV_GRID_TEMPLATE_LAST};
     const bool wind = target_index < 0;
-    const bool clear = !wind && !lv_obj_is_hidden(clear_button);
+    lv_obj_t * left = wind ? by_hand_button : clear_button;     // Clear's place
+    const bool clear = wind || !lv_obj_is_hidden(clear_button);
 
-    // A target in landscape: the title and the hint in the column of the dial, left of the values
-    const bool beside = !portrait && !wind;
-    lv_obj_set_parent(title, beside ? side : readout);
+    // In landscape: the hint in the column of the dial, left of the values, and a target's title over the dial; the
+    // wind's title is too long for that column and runs across the top (board 27.3)
+    const bool beside = !portrait;
+    lv_obj_set_parent(title, beside && !wind ? side : readout);
     lv_obj_move_to_index(title, 0);
     lv_obj_set_parent(hint, beside ? side : readout);
     lv_obj_move_to_index(hint, -1);
@@ -671,40 +711,21 @@ static void layout(void) {
                           LV_FLEX_ALIGN_START);
     lv_obj_set_style_pad_left(target_box, AIM_DIAL_INSET_PX, LV_PART_MAIN);
     lv_obj_set_style_pad_column(target_box, beside ? 0 : AIM_VALUES_GAP_PX, LV_PART_MAIN);
-    lv_obj_set_style_text_font(inclination_value, beside ? &lv_font_montserrat_28 : &lv_font_montserrat_32,
-                               LV_PART_MAIN);
 
     if (portrait) {
         lv_obj_set_grid_dsc_array(screen, portrait_cols, portrait_rows);
         lv_obj_set_grid_cell(readout, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 0, 1);
-        if (wind) {
-            lv_obj_set_grid_cell(minus_button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-            lv_obj_set_grid_cell(plus_button, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-            lv_obj_set_grid_cell(cancel_button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-            lv_obj_set_grid_cell(set_button, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-        }
-        else {
-            lv_obj_set_grid_cell(set_button, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
-            lv_obj_set_grid_cell(clear_button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-            lv_obj_set_grid_cell(cancel_button, LV_GRID_ALIGN_STRETCH, clear ? 1 : 0, clear ? 1 : 2,
-                                 LV_GRID_ALIGN_STRETCH, 2, 1);
-        }
+        lv_obj_set_grid_cell(set_button, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
+        lv_obj_set_grid_cell(left, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
+        lv_obj_set_grid_cell(cancel_button, LV_GRID_ALIGN_STRETCH, clear ? 1 : 0, clear ? 1 : 2,
+                             LV_GRID_ALIGN_STRETCH, 2, 1);
     }
     else {
         lv_obj_set_grid_dsc_array(screen, landscape_cols, landscape_rows);
-        if (wind) {
-            lv_obj_set_grid_cell(cancel_button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-            lv_obj_set_grid_cell(readout, LV_GRID_ALIGN_STRETCH, 1, 2, LV_GRID_ALIGN_STRETCH, 0, 1);
-            lv_obj_set_grid_cell(minus_button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-            lv_obj_set_grid_cell(plus_button, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-            lv_obj_set_grid_cell(set_button, LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-        }
-        else {
-            lv_obj_set_grid_cell(readout, LV_GRID_ALIGN_STRETCH, 0, clear ? 2 : 3, LV_GRID_ALIGN_STRETCH, 0, 1);
-            lv_obj_set_grid_cell(clear_button, LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-            lv_obj_set_grid_cell(set_button, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
-            lv_obj_set_grid_cell(cancel_button, LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-        }
+        lv_obj_set_grid_cell(readout, LV_GRID_ALIGN_STRETCH, 0, clear ? 2 : 3, LV_GRID_ALIGN_STRETCH, 0, 1);
+        lv_obj_set_grid_cell(left, LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+        lv_obj_set_grid_cell(set_button, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
+        lv_obj_set_grid_cell(cancel_button, LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
     }
 }
 

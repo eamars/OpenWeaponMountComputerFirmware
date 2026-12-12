@@ -25,9 +25,10 @@
 // The target card (ADR-027 boards 27.1 to 27.3), the tile left of the level: what the holds are worked out with (the
 // rifle in use and the weather), the one wind, then one row per target with its holds, then Add target, Send to the
 // dope card (where the dope card stands inside it) and Clear all. A row opens the target's page (Back, the holds,
-// Range, Aimed, Next); the wind row opens the wind's page (Wind, Gust, From at the reference, Read from Kestrel, Done).
-// Each target's direction is shown as its magnetic bearing (ADR-027); the wind as a clock on the reference's line, the
-// first target aimed on the card (ADR-025).
+// Range, Aimed, Next); the wind row opens the wind's page (Wind, Gust, From, Read from Kestrel, Done).
+// Where something is, a target or where the wind comes from, is shown as a magnetic bearing (ADR-027 step 7); the wind
+// on a target's line as a clock on its row. Until a target is aimed the stage has no bearing, and the wind reads as a
+// clock on the reference's line, the first target on the card (ADR-025).
 // Every holds block is two columns, each its caption over its value. Rows are locked to the grid: two to a screen in
 // landscape, three in portrait. The holds are worked out again whenever the stage, the weather or the rifle changed
 // (ballistics_change_count), or the dope card's size or names did.
@@ -71,6 +72,7 @@ typedef enum {
     EDIT_RANGE,
     EDIT_WIND,
     EDIT_GUST,
+    EDIT_FROM,          // the wind's direction by hand: half hours on the reference's line
 } edit_t;
 
 static lv_obj_t * tile = NULL;
@@ -157,6 +159,16 @@ static void format_clock_deg(char * buf, size_t size, int32_t deg) {
 static void format_clock(char * buf, size_t size) {
     format_clock_deg(buf, size,
                      lroundf(stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage, dope_target_count())));
+}
+
+
+// Where the wind comes from as a magnetic bearing ("243°"); false while no target is aimed, so the stage has none
+static bool format_wind_bearing(char * buf, size_t size) {
+    if (ballistics_reference(&stage, dope_target_count()) < 0) {
+        return false;
+    }
+    snprintf(buf, size, "%ld°", (long) lroundf(ballistics_magnetic_x10(&stage, stage.wind_from_x10) / 10.0f) % 360);
+    return true;
 }
 
 
@@ -306,7 +318,6 @@ static void show_wind_row(void) {
     char reference[DOPE_TARGET_NAME_SIZE];
     format_speed(wind, sizeof(wind), stage.wind_x10);
     format_speed(gust, sizeof(gust), stage.gust_x10);
-    format_clock(from, sizeof(from));
     reference_name(reference, sizeof(reference));
     if (stage.gust_x10 == 0) {
         lv_label_set_text(wind_row_value, wind);
@@ -314,7 +325,13 @@ static void show_wind_row(void) {
     else {
         lv_label_set_text_fmt(wind_row_value, "%s / %s", wind, gust);
     }
-    lv_label_set_text_fmt(wind_row_from, "from %s at %s", from, reference);
+    if (format_wind_bearing(from, sizeof(from))) {
+        lv_label_set_text_fmt(wind_row_from, "from %s", from);
+    }
+    else {
+        format_clock(from, sizeof(from));
+        lv_label_set_text_fmt(wind_row_from, "from %s at %s", from, reference);
+    }
 }
 
 
@@ -579,11 +596,17 @@ static void show_wind_page(void) {
         lv_label_set_text(gust_cell.value, text);
         lv_label_set_text(gust_cell.unit, "m/s");
     }
-    format_clock(text, sizeof(text));
-    lv_label_set_text(from_cell.value, text);
-    char reference[DOPE_TARGET_NAME_SIZE];
-    reference_name(reference, sizeof(reference));
-    lv_label_set_text_fmt(from_cell.caption, "From, at %s", reference);
+    if (format_wind_bearing(text, sizeof(text))) {
+        lv_label_set_text(from_cell.value, text);
+        lv_label_set_text(from_cell.caption, "From");
+    }
+    else {
+        format_clock(text, sizeof(text));
+        lv_label_set_text(from_cell.value, text);
+        char reference[DOPE_TARGET_NAME_SIZE];
+        reference_name(reference, sizeof(reference));
+        lv_label_set_text_fmt(from_cell.caption, "From, at %s", reference);
+    }
     show_kestrel_cell();
 }
 
@@ -672,6 +695,17 @@ static void format_speed_step(char * buf, size_t size, int direction, int32_t st
 
 
 // Done (or leaving the tile): used and stored at once, only when it changed; the holds follow
+// Half hours on the reference's line, shown as a clock whichever way round the editor has gone
+static void format_half_hours(char * buf, size_t size, int32_t value) {
+    format_clock_deg(buf, size, value * 15);
+}
+
+
+static void format_half_hours_step(char * buf, size_t size, int direction, int32_t step) {
+    snprintf(buf, size, "%c%ld:%s", direction < 0 ? '-' : '+', (long) (step / 2), step % 2 ? "30" : "00");
+}
+
+
 static void editor_closed(int32_t value, void * ctx) {
     switch ((edit_t) (intptr_t) ctx) {
         case EDIT_RANGE:
@@ -685,6 +719,12 @@ static void editor_closed(int32_t value, void * ctx) {
             ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_stage_wind(stage.wind_x10, (uint16_t) value,
                                                                     stage.wind_from_x10));
             break;
+        case EDIT_FROM: {
+            const int32_t from_x10 = value * 150 + lroundf(ballistics_reference_deg(&stage, dope_target_count()) * 10);
+            ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_stage_wind(stage.wind_x10, stage.gust_x10,
+                                                                    (uint16_t) ((from_x10 % 3600 + 3600) % 3600)));
+            break;
+        }
         default:
             return;
     }
@@ -728,6 +768,23 @@ static void open_editor(edit_t edit) {
             params.format_value = edit == EDIT_WIND ? format_speed_value : format_gust_value;
             params.format_step = format_speed_step;
             break;
+        case EDIT_FROM: {
+            // Half an hour a press on the reference's line, an hour a step held; round the clock both ways (two turns
+            // of room each way, shown modulo twelve hours)
+            char reference[DOPE_TARGET_NAME_SIZE];
+            reference_name(reference, sizeof(reference));
+            snprintf(title, sizeof(title), "From, at %s", reference);
+            const float on_line = stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage, dope_target_count());
+            params.title = title;
+            params.value = ((lroundf(on_line / 15.0f) % 24) + 24) % 24;
+            params.min = -48;
+            params.max = 72;
+            params.step = 1;
+            params.fast_steps = 2;
+            params.format_value = format_half_hours;
+            params.format_step = format_half_hours_step;
+            break;
+        }
         default:
             return;
     }
@@ -863,7 +920,7 @@ static void next_clicked_cb(lv_event_t * e) {
 }
 
 
-// Aimed: the aim screen for the page's target; From: for the wind's direction (aimed, or set by hand)
+// Aimed: the aim screen for the page's target; From: for the wind's direction, whose By hand opens the editor
 static void aimed_clicked_cb(lv_event_t * e) {
     if (page_index >= 0) {
         resolver_aim_open_target(page_index);
@@ -875,6 +932,12 @@ static void aimed_clicked_cb(lv_event_t * e) {
 static void from_clicked_cb(lv_event_t * e) {
     resolver_aim_open_wind();
     update_swipes();
+}
+
+
+// By hand on the wind's aim screen, which has closed: the clock in the editor
+static void wind_by_hand(void) {
+    open_editor(EDIT_FROM);
 }
 
 
@@ -1272,7 +1335,7 @@ void create_resolver_view(lv_obj_t * parent) {
     create_wind_page();
     editor = value_editor_create(parent);     // over the pages
     ESP_ERROR_CHECK(editor == NULL ? ESP_ERR_NO_MEM : ESP_OK);
-    resolver_aim_create(parent);
+    resolver_aim_create(parent, wind_by_hand);
     confirm = ui_confirm_create(parent);      // last: over the rest
     ESP_ERROR_CHECK(confirm == NULL ? ESP_ERR_NO_MEM : ESP_OK);
 

@@ -190,3 +190,20 @@ Both builds clean. The unit keeps 6.5cm-147-24 (read from the emulator), in Phon
 ## Step 6 with the owner's Kestrel (2026-12-12)
 
 The owner, on their own, with their Kestrel 5700 in Phone mode ("Looks good"), starting from a unit with no rifle: they deleted the only one kept first. The unit first connected to the Kestrel last saved for Phone mode, the emulated meter; the owner went back, searched, and picked theirs. It read its 11 guns in 39.5 s (about 2.7 s a gun), the selected one (slot 9) first, and left the Kestrel on it. The owner kept four (223-55-FMJ, 6.5cm-140-24, 6.5cm-147-30, 223-73-ELDM); 223-73-ELDM, the selected gun, in use. Its holds and the Kestrel's: `k=u=-37.06/3.57/7.13`.
+
+## Step 7: the wind as a compass bearing (2026-12-12)
+
+Built to boards 27.2 and 27.3 as approved, on the unit on COM13 with the owner's stage (targets 1 at 318° and 2 at 103°, the wind 1.5 m/s from 9:30 on 1's line).
+
+**Seen on the unit:**
+- The card's Wind row: "from 243°" (was "from 9:30 at 1"). The targets' rows keep "Wind • 9:30" and "Wind • 4:30".
+- The wind's page: "From 243°".
+- The wind's aim screen in the target's layout, both rotations: the dial, From and At 1, Set across, By hand and Cancel. After a restart the heading does not count yet: From "Aim 1 first", "Directions count from 1", Set "Aim 1", as a target's screen.
+- By hand: the editor "From, at 1", 9:30; +0:30 and Done made the wind page "From 258°" (the stage 300 in its frame); -0:30 and Done put it back (285). The holds came back to what they were.
+- A target's aim screen with the unit lying flat: "85° down" fits its column in portrait (28 px) and landscape; it was cut before.
+
+**Changed on purpose:** Set on the wind's aim screen keeps the bearing as aimed, to the degree, where it kept the nearest half hour; the clocks shown still round to the half hour. By hand keeps the half hour.
+
+**Not seen here:** the wind's bearing following the rifle and Set, which need the unit held level; on the desk it lies flat and has no heading. The owner's check.
+
+Both builds clean. The owner's stage is as it was, but the dope card now reads "changed since sent": the wind was changed and put back.

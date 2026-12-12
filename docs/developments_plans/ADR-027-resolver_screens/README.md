@@ -75,8 +75,8 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
    | Aim screen, a target | the compass has no recorded pass (Settings, Compass) | the bearing as the sensor gives it, a line under it: "Compass not calibrated" |
    | Aim screen, a target | the heading started afresh and this target was aimed before | Direction the compass's bearing, live; "Aim B as before, tap Set" |
    | Aim screen, a target | the target not yet aimed | no Clear |
-   | Aim screen, the wind | set with -0:30 or +0:30 | a line: "at A, set by hand" |
-   | Aim screen, the wind | no target aimed yet | a line: "Aim a target first, or -0:30 / +0:30" |
+   | Aim screen, the wind | no target aimed yet | From "--", a line: "Aim a target first, or By hand" (step 7) |
+   | Aim screen, the wind | the heading started afresh | From "Aim A first", a line: "Directions count from A", Set reads "Aim A" (step 7) |
    | Target card, a target | out of the resolver's reach | its wind caption reads "Out of reach", its holds "-" |
    | Target card, first row | no rifle in use | "No rifle yet", "Swipe right for Rifles" (board 27.1) |
    | Fetch gun data, the Kestrel 5700 | the Kestrel busy with another job | the button grey, "The Kestrel is busy" under its name |
