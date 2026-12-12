@@ -50,19 +50,23 @@
 #include "resolver.h"
 #include "dope_view.h"
 #include "display_flush.h"
+#include "lvgl_display.h"
 #include "crash_report.h"
 
 #define TAG "RemoteControl"
 #define NVS_NAMESPACE "RC"
 
-// Every LVGL call from a command waits at most this long for the lock, then replies `@err busy`
-#define RC_LVGL_LOCK_TIMEOUT_MS 2000
+// Every LVGL call from a command waits at most this long for the lock, then replies `@err busy`. Longer than the
+// slowest screen work (a rotation, about 2 s in a build with the resolver), shorter than the host's 5 s for a reply
+#define RC_LVGL_LOCK_TIMEOUT_MS 4000
 
 // Gestures: a gesture not consumed by LVGL within its duration plus this margin is dropped
 #define RC_GESTURE_MARGIN_MS 1000
 #define RC_GESTURE_POLL_MS 10
 #define RC_TAP_PRESS_MS 100
-#define RC_TAP_HOLD_MAX_MS 1500     // `tap x y hold_ms`: a long press, within the serial stop timeout
+#define RC_TAP_HOLD_MAX_MS 3000     // `tap x y hold_ms`: a long press
+#define RC_TAP_WAIT_MAX_MS 1500     // held longer, it answers at once (the serial stop timeout), so a snap can be taken
+                                    // while it is held
 #define RC_SWIPE_STEPS 6
 #define RC_SWIPE_STEP_MS 25         // 6 steps over 150 ms
 #define RC_SWIPE_DISTANCE_PCT 60
@@ -71,7 +75,7 @@
 #define RC_REBOOT_DELAY_US (100 * 1000)
 #define RC_IDLE_WAKE_MAX_S 3600     // `idle <s>`: the longest timed idle
 
-#define RC_MAX_ARGS 6   // "settings open How to pair"
+#define RC_MAX_ARGS 10  // "settings open How to pair"; "kestrel keep" and its slots
 
 #define RC_BT_DEPTH 24
 #define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass beep rifle stage weather solve"
@@ -307,11 +311,13 @@ static bool rc_cmd_state(char *reply, size_t reply_size) {
     int rotation = lv_display_get_rotation(lv_display_get_default());
     lvgl_port_unlock();
 
-    return rc_reply(reply, reply_size, true, "@ok tile=%d,%d rot=%d wifi=%s ip=%d idle=%d rc=1",
+    // home=: where the level is, so the tools need not know the tile grid (ADR-027 moved it)
+    return rc_reply(reply, reply_size, true, "@ok tile=%d,%d rot=%d wifi=%s ip=%d idle=%d rc=1 home=%d,%d resolver=%d",
                     col, row, rotation,
                     wifi_user_config.wifi_enable ? "on" : "off",
                     wifi_is_sta_connected() ? 1 : 0,
-                    is_idle_mode_activated() ? 1 : 0);
+                    is_idle_mode_activated() ? 1 : 0,
+                    MAIN_TILEVIEW_LEVEL_COL, MAIN_TILEVIEW_LEVEL_ROW, resolver_present() ? 1 : 0);
 }
 
 
@@ -486,6 +492,10 @@ static bool rc_cmd_tap(int argc, char **argv, char *reply, size_t reply_size) {
     rc_pointer_start(points, sizeof(points) / sizeof(points[0]));
     lvgl_port_unlock();
 
+    if (hold_ms > RC_TAP_WAIT_MAX_MS) {
+        lvgl_port_task_wake(LVGL_PORT_EVENT_USER, NULL);    // the gesture plays out without us
+        return rc_reply(reply, reply_size, true, "@ok tap held");
+    }
     if (!rc_pointer_wait((uint32_t) hold_ms)) {
         return rc_reply(reply, reply_size, false, "@err busy");
     }
@@ -785,7 +795,7 @@ static bool rc_cmd_weather(int argc, char **argv, char *reply, size_t reply_size
         return rc_reply(reply, reply_size, false, "@err weather no resolver in this build");
     }
     if (argc == 2 && (strcmp(argv[1], "kestrel") == 0 || strcmp(argv[1], "wind") == 0)) {
-        esp_err_t ret = ballistics_read_kestrel(strcmp(argv[1], "wind") == 0);
+        esp_err_t ret = ballistics_read_kestrel(strcmp(argv[1], "wind") == 0, dope_target_count());
         return rc_reply(reply, reply_size, ret == ESP_OK, ret == ESP_OK ? "@ok weather %s" : "@err weather %s",
                         ret == ESP_OK ? "reading" : esp_err_to_name(ret));
     }
@@ -818,14 +828,16 @@ static bool rc_cmd_stage(int argc, char **argv, char *reply, size_t reply_size) 
     HEAPS_CAPS_ATTR static ballistics_answer_t answers[BALLISTICS_STAGE_MAX];
     ballistics_get_stage(&stage);
     const int64_t start = esp_timer_get_time();
-    ballistics_solve_stage(BALLISTICS_STAGE_MAX, answers);
+    const int count = dope_target_count();     // the targets the card shows
+    ballistics_solve_stage(count, answers);
     const long took_ms = (long) ((esp_timer_get_time() - start) / 1000);
 
     static const char * const sent_names[] = {"no", "yes", "changed"};
-    int used = snprintf(reply, reply_size, "@ok stage wind=%u.%u/%u.%u from=%u sent=%s ms=%ld", stage.wind_x10 / 10,
-                        stage.wind_x10 % 10, stage.gust_x10 / 10, stage.gust_x10 % 10, stage.wind_from_x10 / 10U,
+    int used = snprintf(reply, reply_size, "@ok stage wind=%u.%u/%u.%u from=%u north=%u.%u sent=%s ms=%ld",
+                        stage.wind_x10 / 10, stage.wind_x10 % 10, stage.gust_x10 / 10, stage.gust_x10 % 10,
+                        stage.wind_from_x10 / 10U, stage.north_x10 / 10U, stage.north_x10 % 10U,
                         stage.sent < 3 ? sent_names[stage.sent] : "?", took_ms);
-    for (int i = 0; i < BALLISTICS_STAGE_MAX && used > 0 && (size_t) used < reply_size; i++) {
+    for (int i = 0; i < count && i < BALLISTICS_STAGE_MAX && used > 0 && (size_t) used < reply_size; i++) {
         const ballistics_target_t * t = &stage.target[i];
         if (t->range_m == 0) {
             continue;
@@ -878,7 +890,8 @@ static bool rc_cmd_solve(int argc, char **argv, char *reply, size_t reply_size) 
         .direction_of_fire_deg = 0.0f,
         .wind1_ms = stage.wind_x10 / 10.0f,
         .wind2_ms = stage.gust_x10 / 10.0f,
-        .wind_from_deg = fmodf(stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage) + 360.0f, 360.0f),
+        .wind_from_deg = fmodf(stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage, dope_target_count()) +
+                               360.0f, 360.0f),
     };
 
     resolver_holds_t holds = {0};
@@ -938,6 +951,61 @@ static bool rc_cmd_kestrel(int argc, char **argv, char *reply, size_t reply_size
         }
         return rc_reply(reply, reply_size, true, "@ok kestrel rifle");
     }
+    if (argc >= 2 && strcmp(argv[1], "guns") == 0) {
+        // kestrel guns: read every gun on the Kestrel for picking (ADR-027 step 6); kestrel guns stop stops it;
+        // kestrel guns list: what was read (n= slots known, read= a bit each, sel= the Kestrel's, all, more, back=
+        // the Kestrel left on its gun) and each gun read, slot=name, '!' when it cannot be used
+        if (argc == 3 && strcmp(argv[2], "stop") == 0) {
+            kestrel_stop_guns();
+            return rc_reply(reply, reply_size, true, "@ok kestrel guns stop");
+        }
+        if (argc == 3 && strcmp(argv[2], "list") == 0) {
+            const kestrel_status_t s = kestrel_get_status();
+            char names[400] = "";
+            size_t used = 0;
+            for (int slot = 0; slot < KESTREL_GUN_LIST_MAX && used < sizeof(names) - 20; slot++) {
+                resolver_rifle_info_t info;
+                if (!(s.guns_read & (1U << slot))) {
+                    continue;
+                }
+                const bool known = ballistics_gun_list_info(slot, &info);
+                used += snprintf(&names[used], sizeof(names) - used, " %d=%s%s", slot, known ? info.name : "?",
+                                 known ? "" : "!");
+            }
+            return rc_reply(reply, reply_size, true,
+                            "@ok kestrel guns n=%d read=%08lx sel=%d all=%d more=%d back=%d kept=%d%s",
+                            s.guns_count, (unsigned long) s.guns_read, s.guns_selected, s.guns_all, s.guns_more,
+                            s.guns_restored, s.kept_count, names);
+        }
+        esp_err_t ret = kestrel_request_guns();
+        if (ret != ESP_OK) {
+            return rc_reply(reply, reply_size, false, "@err kestrel %s", kestrel_get_status().message);
+        }
+        return rc_reply(reply, reply_size, true, "@ok kestrel guns");
+    }
+    if (argc >= 3 && strcmp(argv[1], "keep") == 0) {
+        // kestrel keep <in_use> [slot ...]: keep the guns read in those slots, <in_use> in use (ADR-027 step 6)
+        const int in_use = atoi(argv[2]);
+        uint32_t slots = in_use >= 0 && in_use < 32 ? 1U << in_use : 0;
+        for (int i = 3; i < argc; i++) {
+            const int slot = atoi(argv[i]);
+            slots |= slot >= 0 && slot < 32 ? 1U << slot : 0;
+        }
+        esp_err_t ret = kestrel_keep_guns(slots, in_use);
+        return rc_reply(reply, reply_size, ret == ESP_OK, ret == ESP_OK ? "@ok kestrel keep" : "@err kestrel keep %s",
+                        esp_err_to_name(ret));
+    }
+    if (argc >= 2 && strcmp(argv[1], "receive") == 0) {
+        // kestrel receive: wait for a gun from the Kestrel app (ADR-027 step 5); kestrel receive stop ends it;
+        // `kestrel` shows how it goes (rcv= the guns received since start-up)
+        if (argc == 3 && strcmp(argv[2], "stop") == 0) {
+            kestrel_stop_receive();
+            return rc_reply(reply, reply_size, true, "@ok kestrel receive stop");
+        }
+        esp_err_t ret = kestrel_request_receive();
+        return rc_reply(reply, reply_size, ret == ESP_OK, ret == ESP_OK ? "@ok kestrel receive" : "@err kestrel %s",
+                        esp_err_to_name(ret));
+    }
     if (argc == 2 && strcmp(argv[1], "find") == 0) {
         // Phone mode: search for Kestrels; `kestrel` then lists them (found=)
         esp_err_t ret = kestrel_request_search();
@@ -969,9 +1037,10 @@ static bool rc_cmd_kestrel(int argc, char **argv, char *reply, size_t reply_size
                         (unsigned long) (s.have_result ? s.result_id : 0), s.target_count, s.found_count,
                         s.found[0].name, s.found[0].rssi, s.message);
     }
-    return rc_reply(reply, reply_size, true, "@ok kestrel state=%d seq=%lu total_ms=%lu result=%lu n=%d msg=%s",
+    return rc_reply(reply, reply_size, true, "@ok kestrel state=%d seq=%lu total_ms=%lu result=%lu n=%d rcv=%lu msg=%s",
                     (int) s.state, (unsigned long) s.sequence, (unsigned long) s.total_ms,
-                    (unsigned long) (s.have_result ? s.result_id : 0), s.target_count, s.message);
+                    (unsigned long) (s.have_result ? s.result_id : 0), s.target_count,
+                    (unsigned long) s.received_id, s.message);
 #else
     return rc_reply(reply, reply_size, false, "@err unsupported");
 #endif
@@ -2099,6 +2168,7 @@ esp_err_t remote_control_init(void) {
         lv_indev_set_type(rc_pointer, LV_INDEV_TYPE_POINTER);
         lv_indev_set_read_cb(rc_pointer, rc_pointer_read_cb);
         lv_timer_pause(lv_indev_get_read_timer(rc_pointer));
+        lvgl_display_drags_are_not_taps(rc_pointer);    // a swipe is no tap, as on the touch screen
     }
     lvgl_port_unlock();
 

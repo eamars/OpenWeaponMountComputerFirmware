@@ -9,7 +9,8 @@
 
 // One full-screen editor for a number: the value, minus, plus and Done (ADR-006 timer editor, shared in ADR-007).
 // A press steps once; holding repeats every long-press repeat (100 ms) and, after a second, moves several steps per
-// repeat. A value off the step snaps to it on the first press. Done, or the owner closing it (leaving the tile),
+// repeat, and the held button then says the step it takes ("+10 m") until it is let go. A value off the step snaps
+// to it on the first press. Done, or the owner closing it (leaving the tile),
 // keeps the edit and reports the value; the owner decides whether to save. Portrait: the value across the top,
 // minus and plus side by side, Done across the bottom; landscape: the value over Done on the left, plus over minus
 // on the right. All calls with the LVGL lock held.

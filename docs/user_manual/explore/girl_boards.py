@@ -12,10 +12,11 @@ on the local image service). Nothing in ../tools changes. The four button meanin
 On the level (boards 02 to 04) the levelled screen shows her flat redraw (art/<girl>_flat.png, her key visual redrawn flat
 by the image service's edit model) on her field colour, and each lean turns the screen one of her colours.
 
-    venv/Scripts/python docs/user_manual/explore/girl_boards.py claude|deepseek [--canvas DIR]
+    venv/Scripts/python docs/user_manual/explore/girl_boards.py claude|deepseek [--resolver] [--canvas DIR]
 
 Writes docs/user_manual/build/<girl>_<board>.png for each board (and its HTML); with --canvas, also the design
-canvas's <Girl><Name>.dc.html (build.CANVAS_NAMES) into DIR, for its "Editions (for fun)" page."""
+canvas's <Girl><Name>.dc.html (build.CANVAS_NAMES) into DIR, for its "Editions (for fun)" page. With --resolver, the
+resolver's boards (ADR-027's folder) instead."""
 import argparse
 import base64
 import io
@@ -196,8 +197,20 @@ THEMES = {
              "3.6_settings": "claude_wink_0.png",
              "4.1_when_something_goes_wrong": "claude_worried.png",
              "5.1_updating": "claude_cheer.png",
-             "6.1_developers": "claude_teach.png"},
-        say={"00_buttons": "One colour, one meaning! <b>Gold</b> does the thing, <b>orange</b> keeps your value, and "
+             "6.1_developers": "claude_teach.png",
+             "27.1_resolver_tiles": "claude_explain_2.png", "27.2_target_card": "claude_focus.png",
+             "27.3_wind": "claude_wink_0.png", "27.4_rifles": "claude_teach.png", "27.5_weather": "claude_cheer.png"},
+        say={"27.1_resolver_tiles": "Swipe right from the level for my target card, then rifles, then the weather "
+                                    "♪ Set a rifle and the weather once; each stage is only the card.",
+             "27.2_target_card": "One target or a whole stage, the same card! A range, an aim and Set for each, "
+                                 "then <b>Send</b> it all to the dope card. <b>Overview</b> shows it from above ♪",
+             "27.3_wind": "One wind for the whole card, from a compass bearing. Aim into it and tap Set, and each "
+                          "target's row gives it on its own line as a clock ♪",
+             "27.4_rifles": "Pick up to six guns from your Kestrel 5700, or send them from Kestrel LiNK. The "
+                            "rifle in use wears a white ring ♪",
+             "27.5_weather": "The Kestrel keeps my weather fresh, or you type it in by hand. I show the density "
+                             "altitude I work with ♪",
+             "00_buttons": "One colour, one meaning! <b>Gold</b> does the thing, <b>orange</b> keeps your value, and "
                            "<b>rose</b> means I ask first: it can't be undone, or it could hurt.",
              "0.1_at_a_glance": "The level is home! Swipe to the timer, the dope card or settings, and swipe back the "
                                "other way ♪",
@@ -276,8 +289,21 @@ THEMES = {
              "3.6_settings": "deepseek_explain_2.png",
              "4.1_when_something_goes_wrong": "deepseek_worried.png",
              "5.1_updating": "deepseek_cheer.png",
-             "6.1_developers": "deepseek_teach.png"},
-        say={"00_buttons": "One colour, one meaning! <b>Blue</b> does the thing, <b>mint</b> keeps your value, and "
+             "6.1_developers": "deepseek_teach.png",
+             "27.1_resolver_tiles": "deepseek_explain_2.png", "27.2_target_card": "deepseek_focus.png",
+             "27.3_wind": "deepseek_wink_2.png", "27.4_rifles": "deepseek_teach.png",
+             "27.5_weather": "deepseek_cheer.png"},
+        say={"27.1_resolver_tiles": "Swipe right from the level and swim to my target card, then rifles, then "
+                                    "the weather~ Set the rifle and the weather just once ♡",
+             "27.2_target_card": "One target or a whole stage, it's the same card~ A range, an aim and Set, then "
+                                 "<b>Send</b> it to the dope card. <b>Overview</b> shows it all from above ♡",
+             "27.3_wind": "One wind for everyone, from a compass bearing! Aim into it and tap Set, and each "
+                          "target's row tells you its own clock~",
+             "27.4_rifles": "Pick up to six guns from your Kestrel 5700, or send them from Kestrel LiNK~ The "
+                            "rifle in use wears a white ring ♡",
+             "27.5_weather": "The Kestrel keeps my weather fresh, or you type it in yourself~ I show the density "
+                             "altitude I'm using ♡",
+             "00_buttons": "One colour, one meaning! <b>Blue</b> does the thing, <b>mint</b> keeps your value, and "
                            "<b>coral</b> means I'll ask first, before anything I can't undo or that could hurt~",
              "0.1_at_a_glance": "Welcome home! The level is home too: swipe out to the timer, the dope card or "
                                "settings, and swipe back again ♡",
@@ -660,15 +686,28 @@ def with_level_screens(file, inner):
     return inner
 
 
+def manual_boards():
+    return [(file, build.CANVAS_NAMES[file], title, inner) for file, title, inner in build.all_boards()]
+
+
+def resolver_boards():
+    """ADR-027's boards: file, canvas name, title and HTML, from the script in that ADR's folder."""
+    folder = HERE.parents[2] / "docs" / "developments_plans" / "ADR-027-resolver_screens" / "boards"
+    sys.path.insert(0, str(folder))
+    import resolver_boards as rb     # noqa: E402
+    return [(file, canvas_name, title, inner) for file, canvas_name, title, inner in rb.BOARDS]
+
+
 def main():
     ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("girl", choices=sorted(THEMES))
     ap.add_argument("--canvas", type=pathlib.Path, help="also write the canvas's .dc.html files here")
+    ap.add_argument("--resolver", action="store_true", help="the resolver's boards (ADR-027) instead of the manual's")
     args = ap.parse_args()
     t = THEMES[args.girl]
     chrome = build.find_chrome()
     OUT.mkdir(exist_ok=True)
-    for file, title, inner in build.all_boards():
+    for file, canvas_name, title, inner in (resolver_boards() if args.resolver else manual_boards()):
         if file not in t["say"]:
             continue
         if file == "3.1_level":
@@ -677,14 +716,14 @@ def main():
         html = OUT / f"{args.girl}_{file}.html"
         png = OUT / f"{args.girl}_{file}.png"
         html.write_text(html_of(t, title, page(t, file, inner, None)), encoding="utf-8")
-        build.shoot(chrome, html, png, 4200)
+        build.shoot(chrome, html, png, 6000)
         height = measure(png)
         root = page(t, file, inner, height)
         html.write_text(html_of(t, title, root), encoding="utf-8")
         build.shoot(chrome, html, png, height)
         if args.canvas:
             args.canvas.mkdir(parents=True, exist_ok=True)
-            (args.canvas / f"{t['canvas']}{build.CANVAS_NAMES[file]}.dc.html").write_text(
+            (args.canvas / f"{t['canvas']}{canvas_name}.dc.html").write_text(
                 canvas_html(t, title, root, height), encoding="utf-8")
         print(png, height)
 

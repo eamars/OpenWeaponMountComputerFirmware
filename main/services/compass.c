@@ -7,6 +7,7 @@
 
 #include "common.h"
 #include "compass.h"
+#include "sensor_frame.h"
 
 
 #define TAG "Compass"
@@ -15,6 +16,7 @@
 #define COMPASS_ROUTINE_REPORT_MS 20    // the field during the routine
 #define COMPASS_WATCH_REPORT_MS 100     // the field while the Compass page shows
 #define COMPASS_WATCH_US (3 * 1000000)  // how long one compass_watch() keeps it reported
+#define COMPASS_BEARING_REPORT_MS 50    // the rotation vector while a bearing is watched
 
 static const compass_record_t compass_record_default = {
     .calibrated = false,
@@ -28,6 +30,9 @@ static esp_timer_handle_t watch_timer = NULL;
 static atomic_bool routine_running = false;
 static atomic_bool watching = false;
 static uint32_t routine_resets = 0;     // the sensor's reset count when the routine began
+static esp_timer_handle_t bearing_timer = NULL;
+static atomic_bool bearing_watched = false;
+static atomic_uint_fast32_t bearing_first = 0;    // the rotation vector's count when the watch began
 
 
 // The watch ran out: the field report stops, unless the routine has it
@@ -36,6 +41,13 @@ static void watch_timer_cb(void * arg) {
     if (!atomic_load(&routine_running)) {
         bno085_enable_magnetic_field_report(sensor, 0);
     }
+}
+
+
+// The bearing's watch ran out: the rotation vector stops
+static void bearing_timer_cb(void * arg) {
+    atomic_store(&bearing_watched, false);
+    bno085_enable_rotation_vector_report(sensor, 0);
 }
 
 
@@ -57,6 +69,13 @@ esp_err_t compass_init(bno085_ctx_t * dev) {
         .name = "compass_watch",
     };
     ret = esp_timer_create(&args, &watch_timer);
+    if (ret == ESP_OK) {
+        const esp_timer_create_args_t bearing_args = {
+            .callback = bearing_timer_cb,
+            .name = "compass_bearing",
+        };
+        ret = esp_timer_create(&bearing_args, &bearing_timer);
+    }
     return ret != ESP_OK ? ret : save_ret;
 }
 
@@ -131,6 +150,44 @@ void compass_resume(void) {
     bno085_set_dynamic_calibration(sensor, routine ? SH2_CAL_GYRO | SH2_CAL_MAG : 0);
     bno085_enable_magnetic_field_report(sensor, routine ? COMPASS_ROUTINE_REPORT_MS :
                                         atomic_load(&watching) ? COMPASS_WATCH_REPORT_MS : 0);
+    bno085_enable_rotation_vector_report(sensor, atomic_load(&bearing_watched) ? COMPASS_BEARING_REPORT_MS : 0);
+}
+
+
+void compass_bearing_watch(void) {
+    if (bearing_timer == NULL) {
+        return;
+    }
+    if (!atomic_exchange(&bearing_watched, true)) {
+        float quat[4];
+        float accuracy_rad;
+        uint8_t status;
+        atomic_store(&bearing_first, bno085_get_rotation_vector(sensor, quat, &accuracy_rad, &status));
+        bno085_enable_rotation_vector_report(sensor, COMPASS_BEARING_REPORT_MS);
+    }
+    esp_timer_stop(bearing_timer);
+    esp_timer_start_once(bearing_timer, COMPASS_WATCH_US);
+}
+
+
+bool compass_bearing(float * bearing_deg) {
+    if (sensor == NULL || !atomic_load(&bearing_watched)) {
+        return false;
+    }
+    float quat[4];
+    float accuracy_rad;
+    uint8_t status;
+    if (bno085_get_rotation_vector(sensor, quat, &accuracy_rad, &status) == atomic_load(&bearing_first)) {
+        return false;   // nothing reported since the watch began: what is kept may be from long ago
+    }
+    float heading;
+    if (!sensor_frame_heading_deg(quat, &heading)) {
+        return false;
+    }
+    // The rotation vector's world is east, north, up (checked on a unit against the field, 2026-12-10): the heading
+    // is the bore's angle from east, counter-clockwise; a bearing counts clockwise from north
+    *bearing_deg = fmodf(fmodf(90.0f - heading, 360.0f) + 360.0f, 360.0f);
+    return true;
 }
 
 

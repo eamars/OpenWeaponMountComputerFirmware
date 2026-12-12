@@ -73,6 +73,14 @@ static void step(value_editor_t * editor, int direction, int32_t steps) {
 }
 
 
+// Each button says the step it takes: one step, or `fast_steps` steps while it is held past a second
+static void show_steps(value_editor_t * editor, int direction, int32_t steps) {
+    char text[16];
+    editor->params.format_step(text, sizeof(text), direction, editor->params.step * steps);
+    lv_label_set_text(direction > 0 ? editor->plus_label : editor->minus_label, text);
+}
+
+
 static void step_event_cb(lv_event_t * e) {
     lv_obj_t * button = lv_event_get_current_target_obj(e);
     value_editor_t * editor = lv_obj_get_user_data(button);
@@ -85,7 +93,14 @@ static void step_event_cb(lv_event_t * e) {
     }
     else if (code == LV_EVENT_LONG_PRESSED_REPEAT) {
         editor->repeats++;
-        step(editor, direction, editor->repeats > VALUE_EDITOR_FAST_AFTER_REPEATS ? editor->params.fast_steps : 1);
+        const bool fast = editor->repeats > VALUE_EDITOR_FAST_AFTER_REPEATS;
+        if (fast && editor->repeats == VALUE_EDITOR_FAST_AFTER_REPEATS + 1) {
+            show_steps(editor, direction, editor->params.fast_steps);
+        }
+        step(editor, direction, fast ? editor->params.fast_steps : 1);
+    }
+    else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+        show_steps(editor, direction, 1);
     }
 }
 
@@ -134,12 +149,16 @@ value_editor_t * value_editor_create(lv_obj_t * parent) {
     lv_obj_set_user_data(editor->minus_button, editor);
     lv_obj_add_event_cb(editor->minus_button, step_event_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(editor->minus_button, step_event_cb, LV_EVENT_LONG_PRESSED_REPEAT, NULL);
+    lv_obj_add_event_cb(editor->minus_button, step_event_cb, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(editor->minus_button, step_event_cb, LV_EVENT_PRESS_LOST, NULL);
 
     editor->plus_button = ui_button_create(screen, UI_LOOK_NEUTRAL);
     editor->plus_label = ui_label_create(editor->plus_button, &lv_font_montserrat_32);
     lv_obj_set_user_data(editor->plus_button, editor);
     lv_obj_add_event_cb(editor->plus_button, step_event_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(editor->plus_button, step_event_cb, LV_EVENT_LONG_PRESSED_REPEAT, NULL);
+    lv_obj_add_event_cb(editor->plus_button, step_event_cb, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(editor->plus_button, step_event_cb, LV_EVENT_PRESS_LOST, NULL);
 
     editor->done_button = ui_button_create(screen, UI_LOOK_CONFIRM);
     lv_obj_t * done_label = ui_label_create(editor->done_button, &lv_font_montserrat_32);

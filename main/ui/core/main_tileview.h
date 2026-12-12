@@ -5,6 +5,11 @@
 
 typedef void (*tile_update_enable_cb_t) (bool);
 
+// Where the level is in the tile grid: the timer above it, the dope card below, Settings right of it. Columns 1 to 3
+// of its row are the resolver's in a build with it (ADR-027); column 0 holds the unit's own screens
+#define MAIN_TILEVIEW_LEVEL_COL 4
+#define MAIN_TILEVIEW_LEVEL_ROW 1
+
 void create_main_tileview(lv_obj_t *parent);
 
 /**

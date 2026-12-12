@@ -6,6 +6,7 @@
 
 #include "esp_err.h"
 #include "kestrel_link.h"
+#include "kestrel_service.h"
 #include "resolver.h"
 
 // The ballistic resolver's state on the unit (ADR-023): the rifle in use, kept in NVS and given to the resolver, the
@@ -45,7 +46,8 @@ int32_t ballistics_kestrel_weather_age_s(void);
 
 // The stage (ADR-023 step 3): one wind for the stage and up to 15 targets, as many as the dope card uses. The targets'
 // directions and the wind's are bearings in one frame (ADR-025): its 0 is the first target aimed, until a compass gives
-// north. Its layout is the stored format
+// north. Its layout is the stored format. The card shows the first `count` targets (the Card size); the others are
+// kept for when it grows, and the card works on the shown ones alone (ADR-027): every `count` below is that size
 #define BALLISTICS_RANGE_MIN_M 25   // below it the range reads Off: the target is not on the card
 #define BALLISTICS_RANGE_MAX_M 1500
 #define BALLISTICS_STAGE_MAX 15     // the dope card's largest size
@@ -59,8 +61,8 @@ typedef enum {
 } ballistics_sent_t;
 typedef struct {
     uint16_t range_m;               // 0: not on the card
-    int16_t angle_x10;              // bearing, degrees in tenths, -180 to 180, > 0 right; BALLISTICS_NOT_AIMED: not
-                                    // aimed, taken on the reference's line
+    int16_t angle_x10;              // bearing in the stage's frame, degrees in tenths, -180 to 180, > 0 right;
+                                    // BALLISTICS_NOT_AIMED: not aimed, taken on the reference's line
     int16_t inclination_x10;        // degrees, > 0 up, kept with the angle; 0 until aimed
     uint16_t reserved;
 } ballistics_target_t;
@@ -68,9 +70,11 @@ typedef struct {
 typedef struct {
     uint16_t wind_x10;              // m/s, tenths
     uint16_t gust_x10;              // m/s, tenths; 0: no second hold
-    uint16_t wind_from_x10;         // the bearing the wind comes from, degrees in tenths, 0 to 3599
+    uint16_t wind_from_x10;         // the bearing the wind comes from in the stage's frame, degrees in tenths, 0 to 3599
     uint16_t sent;                  // ballistics_sent_t: where the dope card stands
     ballistics_target_t target[BALLISTICS_STAGE_MAX];
+    uint16_t north_x10;             // the frame's 0 as a magnetic bearing, degrees in tenths, 0 to 3599: taken from the
+                                    // compass when the first target is set; what is shown is the frame turned by it
 } ballistics_stage_t;
 
 // One target's answer
@@ -83,7 +87,8 @@ typedef struct {
 
 typedef struct {
     bool have_rifle;
-    uint32_t rifle_id;              // counts rifles taken, so a reader redraws only on a change
+    uint32_t rifle_id;              // counts changes to the rifle in use and the rifles kept, so a reader
+                                    // redraws only on a change
     resolver_rifle_info_t rifle;
     // The last rifle read's comparison: the Kestrel's live solution, and the unit's holds for the same shot
     bool have_check;
@@ -99,12 +104,22 @@ typedef struct {
 
 /** @brief Kept rifle `index`'s name; false when that place is empty */
 bool ballistics_rifle_name(int index, char * buf, size_t size);
+/** @brief Kept rifle `index`'s numbers as received; false when that place is empty or its rifle does not decode */
+bool ballistics_rifle_info(int index, resolver_rifle_info_t * info);
 /** @brief The kept rifle in use; -1 when none is */
 int ballistics_rifle_in_use(void);
 /** @brief Use kept rifle `index` from now on; stored */
 esp_err_t ballistics_use_rifle(int index);
 /** @brief Forget kept rifle `index`; when it was in use, no rifle is */
 esp_err_t ballistics_delete_rifle(int index);
+/**
+ * @brief The numbers of the gun read for picking in slot `slot` (kestrel_request_guns, ADR-027 step 6); false when
+ * it was not read or does not decode, so cannot be kept
+ */
+bool ballistics_gun_list_info(int slot, resolver_rifle_info_t * info);
+
+/** @brief Where kept rifle `index` came from (kestrel_gun_source_t): a Kestrel 5700, or the Kestrel app */
+kestrel_gun_source_t ballistics_rifle_source(int index);
 
 /** @brief Load the rifle in use and take the Kestrel's rifle reads from now on. Needs NVS and the Kestrel service */
 esp_err_t ballistics_init(void);
@@ -119,22 +134,33 @@ esp_err_t ballistics_set_weather(const ballistics_weather_t * weather);
 /**
  * @brief Read the Kestrel's current solution once (kestrel_request_live): its weather is taken when the weather's
  * source is the Kestrel, and with `stage_wind` its two wind speeds and its wind's direction become the stage's wind
- * (ADR-023: From the Kestrel). Returns as kestrel_request_live(); kestrel_get_status() says how the read goes
+ * (ADR-023: From the Kestrel), on the line of the reference among the first `count` targets. Returns as
+ * kestrel_request_live(); kestrel_get_status() says how the read goes
  */
-esp_err_t ballistics_read_kestrel(bool stage_wind);
+esp_err_t ballistics_read_kestrel(bool stage_wind, int count);
 
-/** @brief Clear the stage: every target, its aim, and the stage's wind. The dope card keeps what was sent */
-esp_err_t ballistics_clear_stage(void);
+/**
+ * @brief Clear the stage's first `count` targets, their aims, and the stage's wind. The frame ends with them, so the
+ * targets past `count` keep their ranges and lose their aims. The dope card keeps what was sent
+ */
+esp_err_t ballistics_clear_stage(int count);
 
 /** @brief A copy of the stage */
 void ballistics_get_stage(ballistics_stage_t * stage);
 /**
- * @brief The reference: the first target on the card that is aimed, -1 when none is. The angles and the stage's wind
- * are shown from it, and a target not aimed is taken on its line
+ * @brief The reference: the first of the first `count` targets that is aimed, -1 when none is. The angles and the
+ * stage's wind are shown from it, and a target not aimed is taken on its line
  */
-int ballistics_reference(const ballistics_stage_t * stage);
+int ballistics_reference(const ballistics_stage_t * stage, int count);
 /** @brief The reference's bearing, degrees; 0 when there is none */
-float ballistics_reference_deg(const ballistics_stage_t * stage);
+float ballistics_reference_deg(const ballistics_stage_t * stage, int count);
+/** @brief The magnetic bearing, in tenths, of a bearing in the stage's frame (also in tenths): 0 to 3599 */
+int32_t ballistics_magnetic_x10(const ballistics_stage_t * stage, int32_t frame_x10);
+/**
+ * @brief A new frame, set as its first target is aimed with none of the first `count` aimed: its 0 as a magnetic
+ * bearing, in tenths. The targets past `count` lose their aims, which were in the frame before. Stored when it changed
+ */
+esp_err_t ballistics_start_frame(uint16_t north_x10, int count);
 /** @brief The stage's wind, `wind_from_x10` a bearing in tenths of a degree; used and stored at once, only when it changed */
 esp_err_t ballistics_set_stage_wind(uint16_t wind_x10, uint16_t gust_x10, uint16_t wind_from_x10);
 /** @brief A target's range (below BALLISTICS_RANGE_MIN_M: off the card); used and stored at once, only when changed */

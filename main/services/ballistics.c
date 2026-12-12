@@ -20,8 +20,10 @@
 #define RIFLES_NAMESPACE "RIFLES"
 #define RIFLE_SLOT_NAMESPACE "RIFLE%d"      // one kept rifle each, so a change writes one
 #define WEATHER_NAMESPACE "WEATHER"
-#define STAGE_NAMESPACE "STAGE2"            // the wind a bearing in degrees (ADR-025)
-#define OLD_STAGE_NAMESPACE "STAGE"         // before: the wind in half hours at A; dropped at start
+#define STAGE_NAMESPACE "STAGE3"            // with the frame's magnetic bearing (ADR-027)
+// Stages kept before, dropped at start: the wind in half hours at A; then the frame with no north (ADR-025), whose
+// directions would read as if its 0 were north
+static const char * const old_stage_namespaces[] = {"STAGE", "STAGE2"};
 
 // Step 1's rifle in use, as the Kestrel sent it: read at the start into the kept rifles, then left unused
 typedef struct {
@@ -32,7 +34,8 @@ typedef struct {
 // A kept rifle, as received, with its name so the list needs no decode. The layout is the stored format
 typedef struct {
     uint8_t have;
-    uint8_t reserved[3];
+    uint8_t source;                         // kestrel_gun_source_t; a spare byte, zero (the 5700) before ADR-027
+    uint8_t reserved[2];
     uint32_t taken;                         // counts rifles received: the lowest was received longest ago
     char name[RESOLVER_NAME_SIZE];
     uint8_t record[RESOLVER_RECORD_SIZE];
@@ -47,6 +50,10 @@ typedef struct {
 
 HEAPS_CAPS_ATTR static rifle_slot_t slots[BALLISTICS_RIFLE_MAX];
 static const rifle_slot_t slot_default = {0};
+// Each kept rifle's numbers, for the list (ADR-027): worked out at start and when the rifle is received or used,
+// kept in RAM only. Under the status lock
+HEAPS_CAPS_ATTR static resolver_rifle_info_t slot_info[BALLISTICS_RIFLE_MAX];
+static bool slot_info_known[BALLISTICS_RIFLE_MAX];
 static rifles_t rifles;
 static const rifles_t rifles_default = {.in_use = -1};
 static SemaphoreHandle_t status_mutex = NULL;
@@ -66,6 +73,7 @@ static const ballistics_weather_t weather_default = {
 HEAPS_CAPS_ATTR static ballistics_weather_t weather;
 static int64_t kestrel_weather_us = -1;     // when the Kestrel's weather last arrived
 static bool kestrel_wind_wanted = false;    // the live read asked for gives the stage's wind
+static int kestrel_wind_count = 0;          // on the line of the reference among this many targets
 
 // An empty stage, no target aimed, the wind from 3:00
 static const ballistics_stage_t stage_default = {
@@ -162,6 +170,18 @@ static esp_err_t set_resolver_rifle(const uint8_t * record, size_t len, resolver
 }
 
 
+// Kept rifle `index`'s numbers, NULL when it has none
+static void note_slot_info(int index, const resolver_rifle_info_t * info) {
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    slot_info_known[index] = info != NULL;
+    if (info != NULL) {
+        slot_info[index] = *info;
+    }
+    status.rifle_id++;      // the list shows the kept rifles' numbers
+    xSemaphoreGive(status_mutex);
+}
+
+
 // The rifle in use is now kept rifle `index` (-1: none), with these numbers; stored. `changed`: the holds may differ
 // (another rifle, or the same one with a new record), so the card is no longer as sent
 static void set_in_use(int index, const resolver_rifle_info_t * info, bool changed) {
@@ -171,6 +191,8 @@ static void set_in_use(int index, const resolver_rifle_info_t * info, bool chang
     status.rifle_id++;
     if (info != NULL) {
         status.rifle = *info;
+        slot_info[index] = *info;
+        slot_info_known[index] = true;
     }
     const bool save_sent = note_change(changed);
     xSemaphoreGive(status_mutex);
@@ -181,11 +203,20 @@ static void set_in_use(int index, const resolver_rifle_info_t * info, bool chang
 
 // A rifle received (read from the Kestrel, or sent by the app): kept, and in use. Its name's place, else an empty
 // one, else the one received longest ago
-static esp_err_t take_rifle(const uint8_t * record, size_t len) {
+static esp_err_t take_rifle(const uint8_t * record, size_t len, kestrel_gun_source_t source, bool replace_kept) {
     resolver_rifle_info_t info;
     esp_err_t ret = set_resolver_rifle(record, len, &info);
     if (ret != ESP_OK) {
         return ret;
+    }
+    // The app's Override: the kept rifles go once this one is known to be good
+    for (int i = 0; i < BALLISTICS_RIFLE_MAX && replace_kept; i++) {
+        if (slots[i].have) {
+            ESP_LOGI(TAG, "rifle %s, kept as %d, replaced by the app's guns", slots[i].name, i);
+            slots[i] = slot_default;
+            note_slot_info(i, NULL);
+            ESP_ERROR_CHECK_WITHOUT_ABORT(save_slot(i));
+        }
     }
     int index = -1;
     for (int i = 0; i < BALLISTICS_RIFLE_MAX && index < 0; i++) {
@@ -211,6 +242,7 @@ static esp_err_t take_rifle(const uint8_t * record, size_t len) {
     const bool changed = !s->have || index != ballistics_rifle_in_use() ||
                          memcmp(s->record, record, sizeof(s->record)) != 0;
     s->have = 1;
+    s->source = (uint8_t) source;
     s->taken = ++rifles.taken;
     strlcpy(s->name, info.name, sizeof(s->name));
     memcpy(s->record, record, sizeof(s->record));
@@ -230,6 +262,20 @@ bool ballistics_rifle_name(int index, char * buf, size_t size) {
     }
     strlcpy(buf, slots[index].name, size);
     return true;
+}
+
+
+bool ballistics_rifle_info(int index, resolver_rifle_info_t * info) {
+    if (index < 0 || index >= BALLISTICS_RIFLE_MAX) {
+        return false;
+    }
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    const bool known = slots[index].have && slot_info_known[index];
+    if (known) {
+        *info = slot_info[index];
+    }
+    xSemaphoreGive(status_mutex);
+    return known;
 }
 
 
@@ -263,6 +309,7 @@ esp_err_t ballistics_delete_rifle(int index) {
     }
     ESP_LOGI(TAG, "rifle %s, kept as %d, deleted", slots[index].name, index);
     slots[index] = slot_default;
+    note_slot_info(index, NULL);
     const esp_err_t ret = save_slot(index);
     if (ballistics_rifle_in_use() == index) {
         set_in_use(-1, NULL, true);
@@ -271,9 +318,80 @@ esp_err_t ballistics_delete_rifle(int index) {
 }
 
 
-// On the Kestrel service's task, after a rifle read
-static void on_rifle_read(const uint8_t * record, size_t len, const kl_live_t * live) {
-    const esp_err_t ret = take_rifle(record, len);
+kestrel_gun_source_t ballistics_rifle_source(int index) {
+    if (index < 0 || index >= BALLISTICS_RIFLE_MAX || !slots[index].have) {
+        return KESTREL_GUN_FROM_5700;
+    }
+    return slots[index].source == KESTREL_GUN_FROM_APP ? KESTREL_GUN_FROM_APP : KESTREL_GUN_FROM_5700;
+}
+
+
+// On the Kestrel service's task: the kept rifles as a meter's guns for the Kestrel app, in the list's order
+static bool gun_lookup(int position, uint8_t record[KL_GUN_RECORD_SIZE], bool * in_use) {
+    _Static_assert(RESOLVER_RECORD_SIZE == KL_GUN_RECORD_SIZE, "a kept rifle is a gun record");
+    const int using = ballistics_rifle_in_use();
+    for (int i = 0, n = 0; i < BALLISTICS_RIFLE_MAX; i++) {
+        if (!slots[i].have) {
+            continue;
+        }
+        if (n++ == position) {
+            memcpy(record, slots[i].record, KL_GUN_RECORD_SIZE);
+            *in_use = i == using;
+            return true;
+        }
+    }
+    return false;
+}
+
+
+// The guns read for picking: each one's numbers, worked out as it arrives (ADR-027 step 6)
+HEAPS_CAPS_ATTR static resolver_rifle_info_t list_info[KESTREL_GUN_LIST_MAX];
+static bool list_known[KESTREL_GUN_LIST_MAX];
+
+
+// On the Kestrel service's task, as each gun is read for picking. Working one out makes it the resolver's rifle, so
+// the one in use is put back under the same lock: no solve in between sees the listed gun
+static void on_gun_listed(int slot, const uint8_t * record) {
+    resolver_rifle_info_t info;
+    resolver_rifle_info_t in_use_info;
+    const int using = ballistics_rifle_in_use();
+    xSemaphoreTake(scratch_mutex, portMAX_DELAY);
+    const esp_err_t ret = resolver_set_rifle(record, KL_GUN_RECORD_SIZE, &info);
+    if (using >= 0 && slots[using].have) {
+        ESP_ERROR_CHECK_WITHOUT_ABORT(resolver_set_rifle(slots[using].record, sizeof(slots[using].record),
+                                                         &in_use_info));
+    }
+    xSemaphoreGive(scratch_mutex);
+    if (ret != ESP_OK) {
+        ESP_LOGW(TAG, "listed gun in slot %d does not decode: %s", slot, esp_err_to_name(ret));
+    }
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    list_known[slot] = ret == ESP_OK;
+    if (ret == ESP_OK) {
+        list_info[slot] = info;
+    }
+    xSemaphoreGive(status_mutex);
+}
+
+
+bool ballistics_gun_list_info(int slot, resolver_rifle_info_t * info) {
+    if (slot < 0 || slot >= KESTREL_GUN_LIST_MAX || !(kestrel_get_status().guns_read & (1U << slot))) {
+        return false;
+    }
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    const bool known = list_known[slot];
+    if (known) {
+        *info = list_info[slot];
+    }
+    xSemaphoreGive(status_mutex);
+    return known;
+}
+
+
+// On the Kestrel service's task, after a rifle read or a gun sent from the app
+static void on_rifle_read(const uint8_t * record, size_t len, const kl_live_t * live, kestrel_gun_source_t source,
+                          bool replace_kept) {
+    const esp_err_t ret = take_rifle(record, len, source, replace_kept);
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "the Kestrel's rifle was not taken: %s", esp_err_to_name(ret));
         return;
@@ -362,7 +480,7 @@ static void on_live(const kl_live_t * live, kestrel_live_source_t source) {
         const long wind = isfinite(live->wind_speed1_ms) ? lroundf(live->wind_speed1_ms * 10.0f) : 0;
         const long gust = isfinite(live->wind_speed2_ms) ? lroundf(live->wind_speed2_ms * 10.0f) : 0;
         const float relative = isfinite(live->wind_direction_deg) ? live->wind_direction_deg : 90.0f;
-        const long from = lroundf((relative + ballistics_reference_deg(&stage)) * 10.0f);
+        const long from = lroundf((relative + ballistics_reference_deg(&stage, kestrel_wind_count)) * 10.0f);
         stage.wind_x10 = (uint16_t) (wind < 0 ? 0 : wind > 200 ? 200 : wind);
         stage.gust_x10 = (uint16_t) (gust == wind || gust < 0 ? 0 : gust > 200 ? 200 : gust);
         stage.wind_from_x10 = (uint16_t) (((from % 3600) + 3600) % 3600);
@@ -383,9 +501,10 @@ static void on_live(const kl_live_t * live, kestrel_live_source_t source) {
 }
 
 
-esp_err_t ballistics_read_kestrel(bool stage_wind) {
+esp_err_t ballistics_read_kestrel(bool stage_wind, int count) {
     xSemaphoreTake(status_mutex, portMAX_DELAY);
     kestrel_wind_wanted = stage_wind;
+    kestrel_wind_count = count;
     xSemaphoreGive(status_mutex);
     const esp_err_t ret = kestrel_request_live();
     if (ret != ESP_OK) {
@@ -429,8 +548,26 @@ static esp_err_t save_stage(bool changed) {
 }
 
 
-int ballistics_reference(const ballistics_stage_t * stage) {
-    for (int i = 0; i < BALLISTICS_STAGE_MAX; i++) {
+static int shown_count(int count) {
+    return count < 0 ? 0 : count > BALLISTICS_STAGE_MAX ? BALLISTICS_STAGE_MAX : count;
+}
+
+
+// Past the card: each target keeps its range and loses its aim. Call with status_mutex held; true when one changed
+static bool drop_hidden_aims(int count) {
+    bool changed = false;
+    for (int i = shown_count(count); i < BALLISTICS_STAGE_MAX; i++) {
+        ballistics_target_t * t = &stage.target[i];
+        changed |= t->angle_x10 != BALLISTICS_NOT_AIMED;
+        t->angle_x10 = BALLISTICS_NOT_AIMED;
+        t->inclination_x10 = 0;
+    }
+    return changed;
+}
+
+
+int ballistics_reference(const ballistics_stage_t * stage, int count) {
+    for (int i = 0; i < shown_count(count); i++) {
         if (stage->target[i].range_m != 0 && stage->target[i].angle_x10 != BALLISTICS_NOT_AIMED) {
             return i;
         }
@@ -439,9 +576,26 @@ int ballistics_reference(const ballistics_stage_t * stage) {
 }
 
 
-float ballistics_reference_deg(const ballistics_stage_t * stage) {
-    const int i = ballistics_reference(stage);
+float ballistics_reference_deg(const ballistics_stage_t * stage, int count) {
+    const int i = ballistics_reference(stage, count);
     return i < 0 ? 0.0f : stage->target[i].angle_x10 / 10.0f;
+}
+
+
+int32_t ballistics_magnetic_x10(const ballistics_stage_t * stage, int32_t frame_x10) {
+    return ((frame_x10 + stage->north_x10) % 3600 + 3600) % 3600;
+}
+
+
+// The holds of the card's targets do not depend on it, so the dope card stays as it stands
+esp_err_t ballistics_start_frame(uint16_t north_x10, int count) {
+    north_x10 %= 3600;
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    bool changed = stage.north_x10 != north_x10;
+    stage.north_x10 = north_x10;
+    changed |= drop_hidden_aims(count);
+    xSemaphoreGive(status_mutex);
+    return save_stage(changed);
 }
 
 
@@ -459,11 +613,17 @@ esp_err_t ballistics_set_stage_wind(uint16_t wind_x10, uint16_t gust_x10, uint16
 }
 
 
-esp_err_t ballistics_clear_stage(void) {
+esp_err_t ballistics_clear_stage(int count) {
     xSemaphoreTake(status_mutex, portMAX_DELAY);
     const uint16_t sent = stage.sent;       // the dope card keeps what was sent
+    drop_hidden_aims(count);
+    ballistics_target_t hidden[BALLISTICS_STAGE_MAX];
+    memcpy(hidden, stage.target, sizeof(hidden));
     stage = stage_default;
     stage.sent = sent;
+    for (int i = shown_count(count); i < BALLISTICS_STAGE_MAX; i++) {
+        stage.target[i] = hidden[i];
+    }
     note_change(true);
     xSemaphoreGive(status_mutex);
     return save_stage(true);
@@ -544,7 +704,7 @@ void ballistics_solve_stage(int count, ballistics_answer_t * answers) {
     const ballistics_weather_t w = weather;
     *s = stage;
     xSemaphoreGive(status_mutex);
-    const float reference_deg = ballistics_reference_deg(s);
+    const float reference_deg = ballistics_reference_deg(s, count);
 
     const resolver_weather_t air = {
         .temperature_c = w.temperature_x10 / 10.0f,
@@ -603,15 +763,18 @@ esp_err_t ballistics_init(void) {
 
     ESP_ERROR_CHECK_WITHOUT_ABORT(load_config(WEATHER_NAMESPACE, &weather, &weather_default, sizeof(weather)));
     ESP_ERROR_CHECK_WITHOUT_ABORT(load_config(STAGE_NAMESPACE, &stage, &stage_default, sizeof(stage)));
-    nvs_iterator_t old_entry = NULL;
-    if (nvs_entry_find(NVS_DEFAULT_PART_NAME, OLD_STAGE_NAMESPACE, NVS_TYPE_ANY, &old_entry) == ESP_OK) {
+    for (size_t i = 0; i < sizeof(old_stage_namespaces) / sizeof(old_stage_namespaces[0]); i++) {
+        nvs_iterator_t old_entry = NULL;
+        if (nvs_entry_find(NVS_DEFAULT_PART_NAME, old_stage_namespaces[i], NVS_TYPE_ANY, &old_entry) != ESP_OK) {
+            continue;
+        }
         nvs_release_iterator(old_entry);
         nvs_handle_t old_stage;
-        if (nvs_open(OLD_STAGE_NAMESPACE, NVS_READWRITE, &old_stage) == ESP_OK) {
+        if (nvs_open(old_stage_namespaces[i], NVS_READWRITE, &old_stage) == ESP_OK) {
             ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_erase_all(old_stage));
             ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_commit(old_stage));
             nvs_close(old_stage);
-            ESP_LOGI(TAG, "The stage as kept before (its wind in half hours) dropped");
+            ESP_LOGI(TAG, "The stage kept as %s dropped", old_stage_namespaces[i]);
         }
     }
 
@@ -629,13 +792,23 @@ esp_err_t ballistics_init(void) {
         rifle_store_t * old = heap_caps_calloc(1, sizeof(rifle_store_t), MALLOC_CAP_SPIRAM);
         static const rifle_store_t old_default = {0};
         if (old != NULL && load_config(RIFLE_NAMESPACE, old, &old_default, sizeof(*old)) == ESP_OK && old->have) {
-            ESP_ERROR_CHECK_WITHOUT_ABORT(take_rifle(old->record, sizeof(old->record)));
+            ESP_ERROR_CHECK_WITHOUT_ABORT(take_rifle(old->record, sizeof(old->record), KESTREL_GUN_FROM_5700, false));
             old->have = 0;
             ESP_ERROR_CHECK_WITHOUT_ABORT(save_config(RIFLE_NAMESPACE, old, sizeof(*old)));
         }
         heap_caps_free(old);
     }
-    else if (rifles.in_use >= 0 && rifles.in_use < BALLISTICS_RIFLE_MAX && slots[rifles.in_use].have) {
+    else {
+        // Each kept rifle's numbers for the list, the one in use last, so it is the resolver's
+        for (int i = 0; i < BALLISTICS_RIFLE_MAX; i++) {
+            resolver_rifle_info_t info;
+            if (slots[i].have && i != rifles.in_use &&
+                set_resolver_rifle(slots[i].record, sizeof(slots[i].record), &info) == ESP_OK) {
+                note_slot_info(i, &info);
+            }
+        }
+    }
+    if (any_kept && rifles.in_use >= 0 && rifles.in_use < BALLISTICS_RIFLE_MAX && slots[rifles.in_use].have) {
         resolver_rifle_info_t info;
         const esp_err_t ret = set_resolver_rifle(slots[rifles.in_use].record, sizeof(slots[rifles.in_use].record),
                                                  &info);
@@ -643,6 +816,7 @@ esp_err_t ballistics_init(void) {
             status.have_rifle = true;
             status.rifle_id++;
             status.rifle = info;
+            note_slot_info(rifles.in_use, &info);
             ESP_LOGI(TAG, "rifle %s in use, kept as %d", info.name, rifles.in_use);
         }
         else {
@@ -651,6 +825,8 @@ esp_err_t ballistics_init(void) {
     }
 
     kestrel_set_rifle_listener(on_rifle_read);
+    kestrel_set_gun_lookup(gun_lookup);
+    kestrel_set_gun_listed_listener(on_gun_listed);
     kestrel_set_live_listener(on_live);
     return ESP_OK;
 }

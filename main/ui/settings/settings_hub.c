@@ -58,7 +58,8 @@ static settings_page_t * create_screen_page(void) {
 
 #if USE_BNO085
 static void stage_summary(char * buf, size_t size, void * ctx) {
-    snprintf(buf, size, "Timer %u s, %d targets", (unsigned) countdown_timer_config.step_s, dope_target_count());
+    snprintf(buf, size, "Timer %u s, %d target%s", (unsigned) countdown_timer_config.step_s, dope_target_count(),
+             dope_target_count() == 1 ? "" : "s");
 }
 
 
@@ -66,7 +67,7 @@ static void reset_stage(void * ctx) {
     countdown_timer_settings_reset();
     dope_settings_reset();
     sensor_settings_reset_shot();
-    if (countdown_timer_config.start_on_first_shot || dope_settings.next_target_on_recoil) {
+    if (countdown_timer_config.start_on_first_shot || dope_next_target_on_shot()) {
         sensor_settings_need_shots();
     }
 }

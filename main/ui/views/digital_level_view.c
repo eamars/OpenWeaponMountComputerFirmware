@@ -602,7 +602,7 @@ static void format_degrees(char * buf, size_t size, int32_t tenths) {
 
 
 static void format_tenth_step(char * buf, size_t size, int direction, int32_t step) {
-    snprintf(buf, size, "%c0.%ld", direction < 0 ? '-' : '+', (long) step);
+    snprintf(buf, size, "%c%ld.%ld", direction < 0 ? '-' : '+', (long) (step / 10), (long) (step % 10));
 }
 
 

@@ -119,9 +119,11 @@ FAILURE_MARKERS = (
 
 LVGL_TASK_NAME = "taskLVGL"
 
-# Tiles a user can enter (main_tileview.c); (0,0) low power and (0,1) OTA are entered automatically only
-ENTERABLE_TILES = ((2, 0), (2, 1), (2, 2), (3, 1), (0, 2))
+# Where the level is: the unit's `state` says (home=); firmware from before ADR-027 had it here and does not say.
+# learn_tiles() sets these from the unit at the start of a session
 HOME_TILE = (2, 1)
+ENTERABLE_TILES = ()
+RESOLVER_TILES = ()
 TILE_DWELL_S = 3.0
 IDLE_CYCLES = 3
 IDLE_DURATION_S = 20.0
@@ -612,6 +614,24 @@ def wait_for_ip_address(session: Session, start_index: int, accept_connected: bo
     session.failures.append(f"no '{IP_ADDRESS_MARKER}' within {IP_TIMEOUT_S:.0f} s")
 
 
+def tiles_around(home, resolver):
+    """The tiles a user can enter, from the level's: the timer above it, the dope card below, Settings right of it,
+    and the factory's calibration at (0, 2) (main_tileview.c). (0, 0) and (0, 1) are entered by the unit only. With
+    the resolver, its three tiles left of the level (ADR-027)."""
+    col, row = home
+    around = ((col, row - 1), (col, row), (col, row + 1), (col + 1, row), (0, 2))
+    return around, tuple((col - i, row) for i in (1, 2, 3)) if resolver else ()
+
+
+def learn_tiles(session: "Session"):
+    """Set HOME_TILE, ENTERABLE_TILES and RESOLVER_TILES from the unit's state."""
+    global HOME_TILE, ENTERABLE_TILES, RESOLVER_TILES
+    reply = session.command("state")
+    home = re.search(r"home=(\d+),(\d+)", reply)
+    HOME_TILE = (int(home.group(1)), int(home.group(2))) if home else (2, 1)
+    ENTERABLE_TILES, RESOLVER_TILES = tiles_around(HOME_TILE, "resolver=1" in reply)
+
+
 def scenario_state_change(session: Session):
     """State-change routine: Wi-Fi on and save, tile tour, idle/wake, rotation, Wi-Fi off/on."""
     session.stats()
@@ -621,7 +641,7 @@ def scenario_state_change(session: Session):
     session.command("save wifi")
     wait_for_ip_address(session, start_index, accept_connected=True)
 
-    for col, row in ENTERABLE_TILES + (HOME_TILE,):
+    for col, row in ENTERABLE_TILES + RESOLVER_TILES + (HOME_TILE,):
         session.command(f"tile {col} {row}")
         session.dwell(TILE_DWELL_S)
 
@@ -1080,7 +1100,7 @@ def parse_args(argv):
     commands = parser.add_subparsers(dest="action", required=True)
     send_parser = commands.add_parser("send", parents=[options],
                                       help="send one command line and print the reply")
-    send_parser.add_argument("line", help='command line, e.g. "tile 2 1"')
+    send_parser.add_argument("line", help='command line, e.g. "tile 4 1"')
     scenario_parser = commands.add_parser("scenario", parents=[options], help="run a named scenario")
     scenario_parser.add_argument("name", choices=sorted(SCENARIOS))
     commands.add_parser("find", help="list the units announcing the remote control over Wi-Fi")
@@ -1131,6 +1151,7 @@ def main(argv) -> int:
                     session.command(args.line)
             else:
                 started = time.monotonic()
+                learn_tiles(session)
                 SCENARIOS[args.name](session)
                 session.pump(FINAL_PUMP_S)  # a crash right after the last command still counts
                 if args.name not in RESTARTING_SCENARIOS:
