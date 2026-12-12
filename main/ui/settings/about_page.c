@@ -11,6 +11,7 @@
 #include "esp_partition.h"
 
 #include "app_cfg.h"
+#include "firmware_check.h"
 #include "ota_mode.h"
 
 #define TAG "AboutConfig"
@@ -51,6 +52,29 @@ static void slots_text(char * buf, size_t size, void * ctx) {
 }
 
 
+// After a firmware that did not start (ADR-029): which, and that this one runs again, until the next update
+static void fallback_text(char * buf, size_t size, void * ctx) {
+    char failed[32];
+    char running[32];
+    if (!firmware_check_fell_back(failed, sizeof(failed))) {
+        buf[0] = '\0';
+        return;
+    }
+    about_short_version(running, sizeof(running));
+    size_t len = strcspn(failed, "-");      // its short form, as the running version's
+    if (failed[len] == '-') {
+        len += 1 + strcspn(failed + len + 1, "-+");
+    }
+    snprintf(buf, size, "The update to %.*s did not start: back on %s", (int) len, failed, running);
+}
+
+
+static bool fallback_shown(void) {
+    char failed[32];
+    return firmware_check_fell_back(failed, sizeof(failed));
+}
+
+
 // The version without its commit: v1.4.1 for a release, v1.4.1-158 for a build 158 commits after it
 void about_short_version(char * buf, size_t size) {
     const char * version = esp_app_get_description()->version;
@@ -71,6 +95,8 @@ settings_page_t * create_about_settings_page(void) {
     settings_page_t * page = settings_page_create("Version and update");
     create_settings_update_row(page);   // hidden until a newer firmware is found
     ota_mode_add_check_row(page);
+    settings_row_status(page, fallback_text, NULL);
+    settings_row_shown_when(page, fallback_shown);
     settings_row_status(page, version_text, NULL);
     settings_row_status(page, build_text, NULL);
     settings_row_status(page, slots_text, NULL);
