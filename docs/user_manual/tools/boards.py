@@ -516,9 +516,12 @@ B_TROUBLE = dict(file="4.1_when_something_goes_wrong", title="When something goe
          "Make sure the network reaches the internet; tap it again"],
         ["Update failed", "The download or the check stopped; the unit keeps its firmware",
          "Tap Restart: the unit finds the update again"],
+        ["The update to … did not start: back on …", "The new firmware stopped, or could not get online, "
+                                                     "in its first minutes: the unit went back to the one before",
+         "Nothing: that update is not offered again; a later one is"],
     ]))) +
     row(snap("r2_stream_stale", "Stream: not answering"), snap("r2_check_failed", "The check: nothing answered"),
-        snap("r2_ota_failed", "The update failed")) 
+        snap("r2_ota_failed", "The update failed"), snap("r2_fell_back", "Back on the firmware before")) 
 )
 
 B_DEV = dict(file="6.1_developers", title="For developers", inner=title(

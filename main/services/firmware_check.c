@@ -1,0 +1,166 @@
+#include "firmware_check.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "esp_app_desc.h"
+#include "esp_log.h"
+#include "esp_ota_ops.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+#include "low_power_mode.h"
+#include "ota_mode.h"
+#include "wifi.h"
+
+#define TAG "FirmwareCheck"
+
+#define CHECK_RUN_S 60          // it has started: a minute without a restart
+#define CHECK_DEADLINE_S 180    // with Wi-Fi set up, an update source answers within this, or it falls back
+#define CHECK_RETRY_S 30        // a check no source answered is asked again
+#define CHECK_TASK_STACK 3072   // internal RAM: it writes the flash's slot table
+#define CHECK_TASK_PRIORITY 2
+
+static portMUX_TYPE pending_lock = portMUX_INITIALIZER_UNLOCKED;
+static bool pending = false;
+static firmware_fallback_e fallback = FIRMWARE_FALLBACK_UNKNOWN;
+static char failed_version[32] = "";
+
+
+static int64_t uptime_s(void) {
+    return esp_timer_get_time() / 1000000;
+}
+
+
+// An update source answered this start: nothing newer, an offer, or what followed it
+static bool source_answered(void) {
+    ota_status_t s;
+    char version[32];
+    ota_mode_get_status(&s, version, sizeof(version));
+    return s.state >= OTA_STATUS_NONE && s.state != OTA_STATUS_NO_ANSWER;
+}
+
+
+// Once: the check's task and an install may both get here
+static void keep(const char * why) {
+    taskENTER_CRITICAL(&pending_lock);
+    const bool was_pending = pending;
+    pending = false;
+    taskEXIT_CRITICAL(&pending_lock);
+    if (!was_pending) {
+        return;
+    }
+    prevent_idle_for_firmware_check(false);
+    ESP_LOGI(TAG, "Firmware %s kept: %s", esp_app_get_description()->version, why);
+    esp_err_t err = esp_ota_mark_app_valid_cancel_rollback();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Could not mark it kept: %s", esp_err_to_name(err));
+    }
+}
+
+
+static void check_task(void * arg) {
+    int64_t last_ask_s = 0;
+    while (firmware_check_pending()) {
+        const int64_t now_s = uptime_s();
+        const bool needs_network = wifi_user_config.wifi_enable && wifi_is_provisioned();
+        const bool answered = needs_network && source_answered();
+        if (now_s >= CHECK_RUN_S && (!needs_network || answered)) {
+            keep(needs_network ? "it ran a minute and an update source answered" : "it ran a minute (Wi-Fi not in use)");
+            break;
+        }
+        if (needs_network && now_s >= CHECK_DEADLINE_S) {
+            if (!esp_ota_check_rollback_is_possible()) {
+                keep("no update source answered, but there is no firmware to go back to");
+                break;
+            }
+            ESP_LOGE(TAG, "No update source answered in %d s: back to the firmware before", CHECK_DEADLINE_S);
+            esp_ota_mark_app_invalid_rollback_and_reboot();     // returns only if it could not
+            keep("going back failed");
+            break;
+        }
+        // A check that no source answered is asked again, so a moment without the internet does not undo it
+        if (needs_network && wifi_is_sta_connected() && !answered && now_s - last_ask_s >= CHECK_RETRY_S) {
+            ota_status_t s;
+            char version[32];
+            ota_mode_get_status(&s, version, sizeof(version));
+            if (s.state == OTA_STATUS_NO_ANSWER) {
+                ota_mode_check_now();
+            }
+            last_ask_s = now_s;
+        }
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+    vTaskDelete(NULL);
+}
+
+
+void firmware_check_start(void) {
+    const esp_partition_t * running = esp_ota_get_running_partition();
+    esp_ota_img_states_t state = ESP_OTA_IMG_UNDEFINED;
+    if (running == NULL || esp_ota_get_state_partition(running, &state) != ESP_OK) {
+        state = ESP_OTA_IMG_UNDEFINED;
+    }
+    // A bootloader with the fallback turns a new firmware pending at its first start; an older one leaves it new
+    fallback = state == ESP_OTA_IMG_PENDING_VERIFY || state == ESP_OTA_IMG_VALID ? FIRMWARE_FALLBACK_YES
+             : state == ESP_OTA_IMG_NEW ? FIRMWARE_FALLBACK_NO : FIRMWARE_FALLBACK_UNKNOWN;
+
+    // The slot a firmware failed in keeps that firmware until the next update writes over it
+    const esp_partition_t * invalid = esp_ota_get_last_invalid_partition();
+    esp_app_desc_t desc;
+    if (invalid != NULL && esp_ota_get_partition_description(invalid, &desc) == ESP_OK) {
+        snprintf(failed_version, sizeof(failed_version), "%s", desc.version);
+        fallback = FIRMWARE_FALLBACK_YES;
+        ESP_LOGW(TAG, "Firmware %s did not start: back on %s", failed_version, esp_app_get_description()->version);
+    }
+    ESP_LOGI(TAG, "Running %s, state %d, fallback %s", esp_app_get_description()->version, (int) state,
+             firmware_fallback_name(fallback));
+
+    if (state != ESP_OTA_IMG_PENDING_VERIFY) {
+        return;
+    }
+    pending = true;
+    prevent_idle_for_firmware_check(true);      // idle stops the radio, and the check needs it
+    if (xTaskCreate(check_task, "fw_check", CHECK_TASK_STACK, NULL, CHECK_TASK_PRIORITY, NULL) != pdPASS) {
+        keep("its check could not start");     // without its check it cannot prove itself, so it is not undone either
+    }
+}
+
+
+void firmware_check_keep_now(void) {
+    keep("an update is being installed over it");
+}
+
+
+bool firmware_check_pending(void) {
+    taskENTER_CRITICAL(&pending_lock);
+    const bool value = pending;
+    taskEXIT_CRITICAL(&pending_lock);
+    return value;
+}
+
+
+firmware_fallback_e firmware_check_fallback(void) {
+    return fallback;
+}
+
+
+const char * firmware_fallback_name(firmware_fallback_e value) {
+    static const char * const names[] = {"-", "no", "yes"};
+    return value <= FIRMWARE_FALLBACK_YES ? names[value] : "?";
+}
+
+
+bool firmware_check_fell_back(char * version, size_t size) {
+    if (failed_version[0] == '\0') {
+        return false;
+    }
+    snprintf(version, size, "%s", failed_version);
+    return true;
+}
+
+
+bool firmware_check_is_failed_version(const char * version) {
+    return failed_version[0] != '\0' && strcmp(version, failed_version) == 0;
+}

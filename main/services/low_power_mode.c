@@ -33,7 +33,11 @@ typedef enum {
     PREVENT_ENTER_SLEEP_MODE = (1 << 3),
     REQUEST_IDLE = (1 << 4),
     REQUEST_WAKE = (1 << 5),
+    PREVENT_IDLE_FIRMWARE_CHECK = (1 << 6),   // a new firmware proving itself (ADR-029): its own reason, so the
+                                              // others' prevent_idle_mode_enter(false) does not end it
 } low_power_mode_control_event_e;
+
+#define PREVENT_IDLE_ANY (PREVENT_ENTER_IDLE_MODE | PREVENT_IDLE_FIRMWARE_CHECK)
 
 
 
@@ -556,7 +560,7 @@ void low_power_monitor_task(void *p) {
         wake_profile_report_if_due();
 #endif  // WAKE_PROFILING_ENABLED
 
-        if (xEventGroupGetBits(low_power_control_event) & PREVENT_ENTER_IDLE_MODE) {
+        if (xEventGroupGetBits(low_power_control_event) & PREVENT_IDLE_ANY) {
             // Update sleep mode tick
             update_low_power_mode_last_activity_event();
             last_idle_tick = current_tick;
@@ -571,7 +575,7 @@ void low_power_monitor_task(void *p) {
         // Can enter idle mode
         if (power_management_config.idle_timeout != IDLE_TIMEOUT_NEVER &&                                     // Low power mode enabled
             !(xEventGroupGetBits(low_power_control_event) & IN_IDLE_MODE) &&                        // Not already in idle mode
-            !(xEventGroupGetBits(low_power_control_event) & PREVENT_ENTER_IDLE_MODE))               // Idle mode is not temporarily blocked
+            !(xEventGroupGetBits(low_power_control_event) & PREVENT_IDLE_ANY))                      // Idle mode is not temporarily blocked
         {
             uint32_t idle_timeout_ms = idle_timeout_to_secs(power_management_config.idle_timeout) * 1000;
             
@@ -704,6 +708,16 @@ void prevent_idle_mode_enter(bool prevent) {
     }
     else {
         xEventGroupClearBits(low_power_control_event, PREVENT_ENTER_IDLE_MODE);
+    }
+}
+
+void prevent_idle_for_firmware_check(bool prevent) {
+    update_low_power_mode_last_activity_event();
+    if (prevent) {
+        xEventGroupSetBits(low_power_control_event, PREVENT_IDLE_FIRMWARE_CHECK);
+    }
+    else {
+        xEventGroupClearBits(low_power_control_event, PREVENT_IDLE_FIRMWARE_CHECK);
     }
 }
 

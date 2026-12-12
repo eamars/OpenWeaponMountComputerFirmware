@@ -31,6 +31,7 @@
 #include "freertos/task.h"
 #include "freertos/event_groups.h"
 #include "ui_theme.h"
+#include "firmware_check.h"
 
 
 #define TAG "OTAMode"
@@ -608,6 +609,12 @@ esp_err_t fetch_manifest_from_source(const ota_source_t * source) {
 
     // if ignore_version is false then we can compare the version, populate update only if the OTA server has newer version
     if (!ota_manifest.ignore_version) {
+        // The version that did not start here is not offered again (ADR-029): one tap would install it once more
+        if (firmware_check_is_failed_version(ota_manifest.version)) {
+            ESP_LOGW(TAG, "%s did not start on this unit: not offered", ota_manifest.version);
+            ret = ESP_OK;
+            goto finally;
+        }
         // Check the current version
         const esp_app_desc_t * app_desc = esp_app_get_description();
         ESP_LOGI(TAG, "Running version: %s", app_desc->version);
@@ -783,6 +790,10 @@ void ota_update_task(void *p) {
         // took half the update's time (42 s, now 22 s, for 2.4 MB). The erase runs at the first read
         .bulk_flash_erase = true,
     };
+
+    // ESP-IDF writes no update while the running firmware is still to prove itself (ADR-029). An offer taken shows it
+    // reached an update source, so it is kept now rather than the install failing
+    firmware_check_keep_now();
 
     status_set(OTA_STATUS_INSTALLING, "connecting");
     ota_ui_step("Connecting");

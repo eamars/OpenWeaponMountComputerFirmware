@@ -43,6 +43,7 @@
 #include "rc_net.h"
 #include "ballistics.h"
 #include "resolver.h"
+#include "firmware_check.h"
 
 #define TAG "App"
 
@@ -247,6 +248,9 @@ void app_main(void)
 
     // Beep the buzzer to indicate the success of initialization
     buzzer_run(100, 50, 2, false);
+
+    // Started: a firmware installed over the air now proves itself (ADR-029)
+    firmware_check_start();
 
     // The start-up builds the whole UI on this task's stack, which is freed when this returns (ADR-024)
     ESP_LOGI(TAG, "main stack: %u of %u bytes never used", (unsigned) uxTaskGetStackHighWaterMark(NULL),
