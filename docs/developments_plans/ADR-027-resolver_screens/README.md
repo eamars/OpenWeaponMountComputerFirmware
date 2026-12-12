@@ -1,6 +1,6 @@
 # ADR-027: the resolver's screens, designed on boards first
 
-Status: **Open**. Boards 27.1 to 27.5 approved by the owner on 2026-12-10 ("Update the ADR with my approval"); steps 1 and 2 done, step 3 under way. Step 5, a rifle from the Kestrel app, brought into this ADR by the owner on 2026-12-12; step 6, picking the Kestrel 5700's guns on the unit, the same day; step 7, the wind as a compass bearing and its aim screen as a target's, after the owner's walk the same day (boards approved: "Approve"); step 8, the overview, proposed the same day.
+Status: **Open**. Boards 27.1 to 27.5 approved by the owner on 2026-12-10 ("Update the ADR with my approval"); steps 1 and 2 done, step 3 under way. Step 5, a rifle from the Kestrel app, brought into this ADR by the owner on 2026-12-12; step 6, picking the Kestrel 5700's guns on the unit, the same day; step 7, the wind as a compass bearing and its aim screen as a target's, after the owner's walk the same day (boards approved: "Approve"); step 8, the overview, the same day (downrange up, chosen by the owner).
 
 ## What we want
 
@@ -116,7 +116,9 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
    - **By hand** opens the value editor, as a clock on A's line, half an hour a press, for a wind the rifle cannot point into (from behind). The Kestrel's wind arrives as it does now, its clock taken on A's line.
    - What the boards do not draw: until a target is aimed the stage has no bearing, so a wind set by hand or from the Kestrel then reads "from 3:00 at A", and as a bearing once A is aimed; the wind's aim screen then says "Aim a target first, or By hand", as it says now with -0:30 / +0:30. Nothing stored changes layout: the stage keeps the wind's direction as it does now and works the bearing out from it.
    - The aim screen's inclination fits its column at any value ("86° down" was cut at the right edge).
-8. **The overview** (board 27.2, proposed; built once approved, after step 7): **Overview**, a row under Send, opens the stage from above, drawn from what the card holds and changing nothing: you, each target aimed as its letter at its bearing, the wind's arrow coming in from where it blows, and under the picture the wind and the targets not aimed. Back returns to the card. The board draws it two ways for the owner to choose: north up with every target on one circle, as the card's bearings read (targets a few degrees apart overlap); or the stage's middle up, downrange, each target as far from you as its range, north a small arrow.
+8. **The overview** (board 27.2; the owner chose downrange up on 2026-12-12, "Downrange up"): **Overview**, a row under Send, opens the stage from above, drawn from what the card holds and changing nothing: you, each target aimed as its letter at its bearing, the wind's arrow coming in from where it blows, and under the picture the wind and the targets not aimed. Back returns to the card.
+   - Downrange up: the middle of the targets aimed at the top, each target as far from you as its range, the farthest at the picture's edge, north a small orange arrow. North up with every target on one circle was drawn too and set aside: targets a few degrees apart covered each other.
+   - What the board does not draw: targets spread more than a right angle from the middle put you in the picture's centre, so those behind have room; with no target aimed there is nothing to place, and the picture says "No target aimed yet".
 
 ## How the unit shows it works
 

@@ -527,13 +527,26 @@ def overview_svg(w, h, up=0, by_range=False):
     return "".join(out)
 
 
-def overview_p(up=0, by_range=False):
-    """Overview, from the card's end: the stage from above; what it is drawn with, under it."""
+STAGE_UP = 249     # the middle of the targets aimed, drawn at the top: downrange
+
+
+def overview_p():
+    """Overview, from the card's end: the stage from above, downrange up; what it is drawn with, under it."""
     return screen("P", button(8, 8, 92, 92, CHEVRON) + status(150, 14) +
                   text(20, 52, 240, "Overview", 27, ORANGE, "right", 32) +
-                  box(8, 112, 264, 264, overview_svg(264, 264, up, by_range)) +
+                  box(8, 112, 264, 264, overview_svg(264, 264, STAGE_UP, True)) +
                   text(8, 384, 264, "Wind 4.0 m/s from 337°", 20, "#fff", "center", 24) +
                   text(8, 412, 264, "C not aimed", 18, CAPTION, "center", 22))
+
+
+def overview_l():
+    """Landscape: Back, the status and the title in the column on the left, the wind and the targets not aimed under
+    them; the picture on the right."""
+    return screen("L", button(8, 8, 122, 96, CHEVRON) + status(8, 112) +
+                  text(4, 140, 136, "Overview", 24, ORANGE, "center", 28) +
+                  text(4, 180, 136, "Wind 4.0 m/s<br>from 337°", 18, "#fff", "center", 22) +
+                  text(4, 230, 136, "C not aimed", 18, CAPTION, "center", 22) +
+                  box(162, 8, 286, 264, overview_svg(286, 264, STAGE_UP, True)))
 
 
 def card_end_overview():
@@ -590,15 +603,15 @@ R2 = (title(R2_TITLE, "How many targets the card holds is the dope card's Card s
               note("Under Send's words, where the dope card stands: <b>not sent yet</b>, <b>sent</b> (and how "
                    "long ago), or <b>changed since sent</b>."))) +
       row(col(280, head("THE OVERVIEW"), shot(card_end_overview(), "The card's end")),
-          col(280, head("&nbsp;"), shot(overview_p(), "North up, as the bearings")),
-          col(280, head("&nbsp;"), shot(overview_p(249, True), "Or: downrange up, by range")),
-          col(316, head("&nbsp;"),
-              note("<b>Overview</b>, under Send, draws the stage from above: you in the middle, each target aimed "
-                   "as its letter at its bearing, and the wind's arrow coming in from where it blows. It is "
-                   "drawn from what the card holds and changes nothing; Back returns to the card.", 0),
-              note("<b>Two ways to draw it</b>, the same stage: north up with every target on one circle, as the "
-                   "card's bearings read; or the stage's middle up (downrange) with each target as far from you "
-                   "as its range, north a small arrow. A target not aimed is listed under the picture."))) +
+          col(280, head("&nbsp;"), shot(overview_p(), "Tap Overview")),
+          col(632, head("&nbsp;"),
+              note("<b>Overview</b>, under Send, draws the stage from above: you, each target aimed as its letter "
+                   "at its bearing, and the wind's arrow coming in from where it blows. It is drawn from what the "
+                   "card holds and changes nothing; Back returns to the card.", 0),
+              note("<b>Downrange up</b> (the owner, 2026-12-12): the middle of the targets aimed at the top, each "
+                   "target as far from you as its range, the farthest at the picture's edge; north is the small "
+                   "orange arrow. A target not aimed is listed under the picture."))) +
+      row(col(456, head("&nbsp;"), shot(overview_l(), "Landscape"))) +
       row(col(280, head("CHANGED SINCE SENT"), shot(sent_end("changed"))),
           col(280, head("CLEARING"), shot(confirm_screen("Clear all?<br>5 targets, their aims and the wind",
                                                          "Clear"))),
@@ -898,7 +911,7 @@ def main():
         html = build.OUT / f"{file}.html"
         png = build.OUT / f"{file}.png"
         html.write_text(build.page_html(title_text, parts.page(title_text, "auto", inner)), encoding="utf-8")
-        build.shoot(chrome, html, png, 4200)
+        build.shoot(chrome, html, png, 6000)
         height = build.measure(png)
         root = parts.page(title_text, f"{height}px", inner)
         html.write_text(build.page_html(title_text, root), encoding="utf-8")
