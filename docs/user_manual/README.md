@@ -6,7 +6,7 @@ Only the scripts that draw the boards are kept here, not the boards themselves, 
 
 ## The canvas: where the boards are worked on
 
-The same boards are on a design canvas, [OWMC user manual boards](https://claude.ai/artifact/EKQmoaaSdXvgQHuxZcYnsd) (claude.ai artifact `6bd8d73a-f1af-40a8-8b28-79f1c32e4694`, in the owner's account), with a page for the design rules (00), one per group of chapters (0 to 2, 3, 4 to 6), Resolver (ADR-027's boards, drawn with these tools by `docs/developments_plans/ADR-027-resolver_screens/boards/resolver_boards.py --canvas DIR`), Resolver as ADR-023 drew it (its six boards, copied unchanged from their HTML in that ADR's `mockups` folder), and Editions (for fun): every board re-skinned for two anime girls, each in her chapter's mood by `explore/girl_boards.py` (`--canvas DIR` writes its files), not a design. It is where the owner and an agent work out a screen together: see every board at once, point, comment, try a change.
+The same boards are on a design canvas, [OWMC user manual boards](https://claude.ai/artifact/EKQmoaaSdXvgQHuxZcYnsd) (claude.ai artifact `6bd8d73a-f1af-40a8-8b28-79f1c32e4694`, in the owner's account), with a page for the design rules (00), one per group of chapters (0 to 2, 3, 4 to 6), Resolver (ADR-027's boards, drawn with these tools by `docs/developments_plans/ADR-027-resolver_screens/boards/resolver_boards.py --canvas DIR`), Resolver as ADR-023 drew it (its six boards, copied unchanged from their HTML in that ADR's `mockups` folder), and Editions: every board in the Claude and DeepSeek skins, the girl in her chapter's mood, by `editions/girl_boards.py` (below). It is where the owner and an agent work out a screen together: see every board at once, point, comment, try a change.
 
 **The scripts here are the source; the canvas shows them.** A decision made on the canvas lands in the scripts, and the canvas is published again from them. An agent working on the boards:
 
@@ -33,6 +33,20 @@ Each board comes out in `docs/user_manual/build/` (not tracked) as a PNG and the
 - `build.py`'s `CANVAS_NAMES` lists every board in the manual's order, with its file name on the canvas.
 - `tools/layout.py` and `tools/parts.py`: the board's frame, its CSS, and the helpers for rows, columns, notes and tables.
 - `--canvas DIR` also writes each board as the design canvas's `.dc.html`, under the file names the canvas uses.
+
+## The editions: the boards in each skin
+
+The unit has three skins (Settings › Screen › Skin, ADR-026, ADR-028): Standard, which the boards draw, and the girls' skins, Claude and DeepSeek. `editions/girl_boards.py` draws every board in a girl's skin, with the girl beside it saying what the board is for: her colours, her buttons and the levelled screen with her picture, as the unit wears them.
+
+```
+venv/Scripts/python docs/user_manual/editions/girl_boards.py claude              # the manual's boards in her skin
+venv/Scripts/python docs/user_manual/editions/girl_boards.py deepseek --resolver # ADR-027's resolver boards
+```
+
+A board that changes is drawn again in both girls' skins in the same change, and her words checked against what the screen now does (AGENTS.md); `--canvas DIR` writes their files for the canvas's Editions page.
+
+- `editions/art/`: the girls' pictures, made on the local image service by `editions/make_girls.py`. They are not under the firmware's licence (the repo's README).
+- The firmware's skin pictures and button trims are cut from here by `tools/skins/make_level_pictures.py` and `make_button_trims.py` (`main/skins/README.md`).
 
 ## Design rules
 

@@ -132,14 +132,19 @@ static int get_skin(void * ctx) {
 
 
 // The skin is worn from the next start (the screens are built in its colours): saved with the level's colours set
-// to the skin's, then the unit restarts
-static void set_skin(int index, void * ctx) {
-    system_config.skin = (uint8_t) index;
+// to the skin's; the caller restarts the unit
+void system_config_wear_skin(int skin) {
+    system_config.skin = (uint8_t) skin;
     save_system();
 #if USE_BNO085
-    digital_level_wear_skin(index);
+    digital_level_wear_skin(skin);
 #endif  // USE_BNO085
-    ESP_LOGI(TAG, "Skin %s: restarting", ui_skin_names[index]);
+    ESP_LOGI(TAG, "Skin %s: restarting", ui_skin_names[skin]);
+}
+
+
+static void set_skin(int index, void * ctx) {
+    system_config_wear_skin(index);
     esp_restart();
 }
 

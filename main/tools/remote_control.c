@@ -38,6 +38,7 @@
 #include "pmic_axp2101.h"
 #include "ui_bridge.h"
 #include "system_config.h"
+#include "ui_theme.h"                  // the skin worn (skin)
 #include "wifi.h"
 #include "wifi_page.h"
 #include "app.h"
@@ -78,7 +79,7 @@
 #define RC_MAX_ARGS 10  // "settings open How to pair"; "kestrel keep" and its slots
 
 #define RC_BT_DEPTH 24
-#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass beep rifle stage weather solve"
+#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass beep skin rifle stage weather solve"
 
 
 typedef struct {
@@ -1182,6 +1183,51 @@ static bool rc_cmd_reboot(char *reply, size_t reply_size) {
 }
 
 
+// Skins (ADR-028): `skin` answers the skin worn and the level's four colours (left, right, level, foreground, as
+// picks of the colour list); `skin <n>` wears skin n as Settings' row does (the level takes its colours) and restarts;
+// `skin colours <l> <r> <v> <f>` saves the level's four colours, to put a unit back as it was found
+static bool rc_cmd_skin(int argc, char **argv, char *reply, size_t reply_size) {
+    digital_level_view_config_t * c = &digital_level_view_config;
+    if (argc == 1) {
+        return rc_reply(reply, reply_size, true, "@ok skin worn=%d name=%s colours=%d,%d,%d,%d", ui_theme_skin(),
+                        ui_skin_names[ui_theme_skin()], (int) c->colour_left_tilt_indicator,
+                        (int) c->colour_right_tilt_indicator, (int) c->colour_horizontal_level_indicator,
+                        (int) c->colour_foreground);
+    }
+    if (argc == 2) {
+        char *end = NULL;
+        const long skin = strtol(argv[1], &end, 10);
+        if (end == argv[1] || *end != '\0' || skin < 0 || skin >= UI_SKIN_COUNT) {
+            return rc_reply(reply, reply_size, false, "@err skin 0..%d", UI_SKIN_COUNT - 1);
+        }
+        system_config_wear_skin((int) skin);
+        if (esp_timer_start_once(rc_reboot_timer, RC_REBOOT_DELAY_US) != ESP_OK) {
+            return rc_reply(reply, reply_size, false, "@err busy");
+        }
+        return rc_reply(reply, reply_size, true, "@ok skin worn=%ld name=%s restarting", skin, ui_skin_names[skin]);
+    }
+    if (argc == 6 && strcmp(argv[1], "colours") == 0) {
+        long v[4];
+        for (int i = 0; i < 4; i++) {
+            char *end = NULL;
+            v[i] = strtol(argv[2 + i], &end, 10);
+            if (end == argv[2 + i] || *end != '\0' || v[i] < 0 || v[i] > UINT8_MAX) {
+                return rc_reply(reply, reply_size, false, "@err colours");
+            }
+        }
+        c->colour_left_tilt_indicator = (lv_palette_t) v[0];
+        c->colour_right_tilt_indicator = (lv_palette_t) v[1];
+        c->colour_horizontal_level_indicator = (lv_palette_t) v[2];
+        c->colour_foreground = (lv_palette_t) v[3];
+        if (save_digital_level_view_config() != ESP_OK) {
+            return rc_reply(reply, reply_size, false, "@err save");
+        }
+        return rc_reply(reply, reply_size, true, "@ok skin colours=%ld,%ld,%ld,%ld", v[0], v[1], v[2], v[3]);
+    }
+    return rc_reply(reply, reply_size, false, "@err args");
+}
+
+
 // The PMIC service's newest reading, and the battery level the UI bridge holds for the status bar icon
 // (101 = USB icon), so a script can see a reading reach the UI (ADR-005 step 3)
 static bool rc_cmd_pmic(char *reply, size_t reply_size) {
@@ -1910,7 +1956,7 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
                     strcmp(cmd, "settings") == 0 || strcmp(cmd, "ota") == 0 ||
                     strcmp(cmd, "top") == 0 || strcmp(cmd, "tear") == 0 || strcmp(cmd, "grav") == 0 ||
                     strcmp(cmd, "trace") == 0 || strcmp(cmd, "layer") == 0 || strcmp(cmd, "aim") == 0 ||
-                    strcmp(cmd, "compass") == 0 || strcmp(cmd, "beep") == 0;
+                    strcmp(cmd, "compass") == 0 || strcmp(cmd, "beep") == 0 || strcmp(cmd, "skin") == 0;
 
     if (!is_known) {
         return rc_reply(reply, reply_size, false, "@err unknown %s", cmd);
@@ -2071,6 +2117,9 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     }
     if (strcmp(cmd, "beep") == 0) {
         return rc_cmd_beep(argc, argv, reply, reply_size);
+    }
+    if (strcmp(cmd, "skin") == 0) {
+        return rc_cmd_skin(argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "ota") == 0) {
         if (argc == 1) {

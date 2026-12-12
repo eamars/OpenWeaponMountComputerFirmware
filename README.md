@@ -36,6 +36,14 @@ This repository holds its firmware.
 **Updates**
 - New firmware installs over Wi-Fi from a computer on the same network, or over USB.
 
+**Skins**
+- Three looks for the whole unit, chosen in Settings › Screen › Skin:
+  - Standard;
+  - Claude: a fan-made girl in warm gold and rose;
+  - DeepSeek: a whale girl in blue and coral.
+- A skin changes the screens' colours, the buttons' looks, the level's four colours and, on the girls' skins, her picture on the levelled screen. Everything else works the same.
+- The unit restarts to wear a skin. The level's colours can still be changed afterwards.
+
 ## Getting the firmware
 
 Each release on the [releases page](https://github.com/eamars/OpenWeaponMountComputerFirmware/releases) has:
@@ -64,4 +72,10 @@ Tools:
 
 ## License
 
-GPLv3. See [LICENSE](LICENSE).
+The firmware is GPLv3. See [LICENSE](LICENSE).
+
+The girls' pictures in the Claude and DeepSeek skins (`main/skins/*_level_*`, and their art in `docs/user_manual/editions/art`) are not under the GPL:
+- The DeepSeek whale girl is a design by 上善无形 (ZipZipPipe), under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); her pictures here are redrawn from it and shared on the same terms.
+- The Claude girl is fan art, for non-commercial use only.
+
+Both girls are fan-made. This project is not affiliated with or endorsed by Anthropic or DeepSeek. A release's firmware holds these pictures, so the non-commercial terms apply to it too.

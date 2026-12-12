@@ -1,6 +1,6 @@
 # ADR-028: the skins officially supported
 
-Status: **Proposed**, for the owner's approval.
+Status: **Open**. Approved by the owner on 2026-12-12 ("Approve ADR-028").
 
 ## What we want
 
@@ -9,7 +9,7 @@ The two girls' skins, Claude and DeepSeek, are a supported part of the firmware,
 ## Owner's direction (2026-12-12)
 
 - "I want the both girls skin to be officially supported now."
-- On the proposal (the README, a real home for the sources, the editions redrawn with every board change, one test session in each skin): "Yes, write it".
+- On the proposal (the README, a real home for the sources, the editions redrawn with every board change, one test session in each skin): "Yes, write it". On the ADR as written: "Approve ADR-028".
 
 ## What we know (checked in the repo, 2026-12-12)
 

@@ -1,5 +1,5 @@
-"""Just for fun, not a design: the manual's boards re-skinned for an AI's anime girl, one theme per girl (each board
-her theme has a speech bubble for).
+"""The boards in the girls' skins (ADR-026, ADR-028): the manual's boards drawn in a girl's skin, one theme per girl
+(each board her theme has a speech bubble for), as the unit wears it.
 
 - claude: Claude娘, "ors scholar": very long orange hair, an orange flower and a black bow, a white scholar dress with
   a black corset, a white capelet and a gold chain. Her colours: orange, ivory, corset black, gold.
@@ -12,10 +12,10 @@ on the local image service). Nothing in ../tools changes. The four button meanin
 On the level (boards 02 to 04) the levelled screen shows her flat redraw (art/<girl>_flat.png, her key visual redrawn flat
 by the image service's edit model) on her field colour, and each lean turns the screen one of her colours.
 
-    venv/Scripts/python docs/user_manual/explore/girl_boards.py claude|deepseek [--resolver] [--canvas DIR]
+    venv/Scripts/python docs/user_manual/editions/girl_boards.py claude|deepseek [--resolver] [--canvas DIR]
 
 Writes docs/user_manual/build/<girl>_<board>.png for each board (and its HTML); with --canvas, also the design
-canvas's <Girl><Name>.dc.html (build.CANVAS_NAMES) into DIR, for its "Editions (for fun)" page. With --resolver, the
+canvas's <Girl><Name>.dc.html (build.CANVAS_NAMES) into DIR, for its "Editions" page. With --resolver, the
 resolver's boards (ADR-027's folder) instead."""
 import argparse
 import base64

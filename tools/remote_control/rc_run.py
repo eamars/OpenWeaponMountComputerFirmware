@@ -102,6 +102,7 @@ REPLY_PREFIXES = {
     "aim": "@ok aim",
     "compass": "@ok compass",
     "beep": "@ok beep",
+    "skin": "@ok skin",
     "rifle": "@ok rifle",
     "stage": "@ok stage",
     "weather": "@ok weather",

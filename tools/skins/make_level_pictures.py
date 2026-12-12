@@ -2,7 +2,7 @@
 
     venv/Scripts/python.exe tools/skins/make_level_pictures.py
 
-For each girl, her flat picture (docs/user_manual/explore/art/<girl>_flat.png) cut as her edition's boards cut it
+For each girl, her flat picture (docs/user_manual/editions/art/<girl>_flat.png) cut as her edition's boards cut it
 (girl_boards.THEMES: `crop` in portrait, `land` in landscape) to the top half of the screen: 280 x 228 in portrait,
 456 x 140 in landscape. Written as LVGL RGB565A8 data (the colours, then one alpha byte a pixel), her white paper
 made clear so she sits on whatever levelled colour the user picks: main/skins/<girl>_level_<portrait|landscape>.bin,
@@ -14,7 +14,7 @@ import sys
 from PIL import Image, ImageChops, ImageFilter
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "docs" / "user_manual" / "explore"))
+sys.path.insert(0, str(ROOT / "docs" / "user_manual" / "editions"))
 import girl_boards  # noqa: E402
 
 OUT = ROOT / "main" / "skins"

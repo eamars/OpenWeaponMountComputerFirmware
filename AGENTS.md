@@ -56,6 +56,11 @@ Only those two older modules should print.
 
 **Warnings:** CI fails on any compiler warning from `main/` or `components/` (ESP-IDF's and managed components' own warnings do not count). Keep the build clean locally too: a clean build prints none from our code.
 
+**Skins** (ADR-026, ADR-028): Standard, Claude and DeepSeek are all supported; a screen must work in each.
+- The boards (`docs/user_manual/tools`, and an ADR's own board scripts) draw Standard. The editions draw the same boards in the girls' skins: `docs/user_manual/editions/girl_boards.py claude|deepseek` (`--resolver` for ADR-027's boards).
+- A change to a board draws both editions again in the same change, and checks her words beside it against what the screen now does.
+- A change to a skin's colours, trims or pictures is looked at in that skin on a unit; the girls' pictures are not under the firmware's licence (`main/skins/README.md`).
+
 **Style:** the skills in `.agents/skills`:
 - `c-style` for all C and C++;
 - `embedded-ui-design`, `lvgl-layout` and `lvgl-widget` for anything on screen;
@@ -81,6 +86,7 @@ Changes are proven on a real unit, not only built. `tools/remote_control/rc_run.
   - `aim <s>` (ADR-019): 25 times a second for s seconds, the game rotation vector and the gyro rotation vector as quaternions at full resolution, in the log; `aim cal <0|1>` switches the gyroscope's self-calibration (RAM only);
   - `compass <s>` (ADR-023): for s seconds, the rotation vector (with the magnetometer, from magnetic north) and the calibrated magnetic field, with the magnetometer's self-calibration on, logged 25 times a second (quaternion, the sensor's heading accuracy and status, the field in uT); `compass` alone answers the newest values in one line; `compass save` writes the sensor's calibration data to its own flash (every sensor's, the accelerometer's included); `compass autosave <0|1>` switches the sensor's periodic saving; `compass dcd` (ADR-026) reads that data as the flash holds it: its length and CRC-32, and its words in the log (every restart of the sensor rewrites the gyroscope's words);
   - `beep <on_ms> <off_ms> <count>` (ADR-025): sounds the beeper as the UI does.
+  - `skin` (ADR-028): the skin worn and the level's four colours; `skin <n>` wears skin n (0 Standard, 1 Claude, 2 DeepSeek) as Settings' row does, the level taking its colours, and restarts; `skin colours <l> <r> <v> <f>` saves the level's four colours, to put a unit back as found.
   - `ota`: where the update stands, without a snap: `state=` waiting (for the network), checking, none, no_answer (no source answered), offered, installing (with `step=` connecting, preparing, downloading or checking, and `read=` of `size=` bytes), installed or failed (`err=`), and `version=` offered.
   - `ota check` (ADR-026): Check for update, as its row in Settings, Unit, Version and update does; `ota` then follows it, `check=` saying whether it asked (`asked`) or why not (`wifi_off`, `not_set_up`).
 - `scenario state_change`: a tour of tiles, idle and wake, rotation and Wi-Fi, with a PASS or FAIL verdict. Every scenario but `watchdog` (which restarts the unit on purpose) ends by asking `lastreset` and fails if the unit restarted during the run, a crash it came back from by itself included; over Wi-Fi this is the only sign of one. `--min-largest-dma 70000` also checks internal DMA memory.
