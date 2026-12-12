@@ -1,6 +1,6 @@
 # ADR-027: the resolver's screens, designed on boards first
 
-Status: **Open**. Boards 27.1 to 27.5 approved by the owner on 2026-12-10 ("Update the ADR with my approval"); steps 1 and 2 done, step 3 under way. Step 5, a rifle from the Kestrel app, brought into this ADR by the owner on 2026-12-12.
+Status: **Open**. Boards 27.1 to 27.5 approved by the owner on 2026-12-10 ("Update the ADR with my approval"); steps 1 and 2 done, step 3 under way. Step 5, a rifle from the Kestrel app, brought into this ADR by the owner on 2026-12-12; step 6, picking the Kestrel 5700's guns on the unit, the same day.
 
 ## What we want
 
@@ -25,6 +25,7 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
   - Range: "when the step becomes 10 m a step I want you to update UI too", so the button says the step it takes.
   - **Fetch gun data:** the two ways to add a rifle side by side in the list is not good; the list ends in one action, "Fetch gun data", which opens a page of the ways, redesigned to be easier to use. Mockup first. Board 27.4 redrawn so, approved by the owner on 2026-12-10 ("Yes, build it").
 - A rifle from the Kestrel app is built here (2026-12-12): "given we plotted the path in the mockup, then it should be in the ADR that we are working on." Board 27.4 draws Receive from Kestrel app, so this ADR builds it (step 5) rather than leaving it to a later one. The direction of fire (7b) stays out: the approved boards do not draw it.
+- Reading from a Kestrel 5700 works like the Kestrel LiNK app (2026-12-12): after using both, "the get gun profile workflow reading from Kestrel is strange and doesn't look, and work like the reading from LiNK app. It does not prompt me to do anything, and not allowing me to pick rifles to copy." Of picking on the unit or only saying what the button does, the owner chose picking, built here as step 6 rather than in the next ADR. Not needed: a count of guns not kept when a send passes six.
 - First finding from using it without the manual (2026-12-09): "where do I get, and inspect my gun data". The owner's idea: rifles, the stage's targets and the weather each get their own tile, the rifles kept as a list in the way the dope card keeps targets, with importing at one end of the list.
 
 ## What we know (checked in the code, 2026-12-09)
@@ -42,6 +43,7 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
 - **A rifle read in Phone mode** from the emulator timed out twice on the gun record (`slot 2 not read: ESP_ERR_TIMEOUT`, after the unit's 10 s wait), where the emulator's radio bridge sends 0.3 to 1 s per 20-byte packet; in HUD mode it read in 14 to 16 s (ADR-023). A real Kestrel sends the record in about 3 s. A rifle read in Phone mode from a real Kestrel has not been seen.
 - **What the Kestrel app does when it sends a gun** (recorded in the Kestrel library's notes, 2026-12-03, not yet seen against this unit): the owner sent one gun from the phone app to the emulated meter (2.28) through the radio bridge. After the authentication the app sent 0x84 [00], 0x86 [ff ff], then SetGun 0x88 [ff ff 01 00 00 00], three packets of the gun record (219, 219 and 28 bytes, each led by its index and ACKed), and End of data 0x12. The meter then held that one gun, its bullet's maker and model inside the record (no separate transfer). What the app needs to see before it lists a meter and offers to send it a gun (its advertising, the identity it reads) is not recorded.
 - **A kept rifle has three spare bytes** (`rifle_slot_t.reserved`, written as zero): one of them can say where the rifle came from, 0 for the Kestrel 5700, so kept rifles keep their meaning and the stored layout does not change.
+- **Reading every gun from a Kestrel 5700** (the library's ICD): GetGun (`0x0087`) of each slot from 0 until NACK `0x0b`, the limit the guns stored (the owner's meter held 11; room for 30); about 3 s a gun (B-4), so 11 guns about 33 s after connecting. A GetGun also selects that gun on the Kestrel (B-1), a disabled one included, which then shows no solution; `0x0094` gives the selected slot without changing it (B-2). The HUD link answers both as the phone link does (H-10). The gun's name is inside the record, so a list of names costs the whole records.
 - **What confuses** is not yet written down: step 1 records it from the owner's walk through the screens.
 
 ## What we do
@@ -99,10 +101,16 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
      - Each SetGun (`0x0088`) is taken whole, its checksum checked (NACK `0x06` if wrong), and kept as a rifle read from a Kestrel is: the same 430 bytes behind the same header, its record checksum worked out again. It comes in one of two forms: the 430 bytes, 28 more and a checksum over both in three parts (the 2026-12-03 session), or the 430 bytes and their checksum in two parts (the owner's phone, 2026-12-12). After each gun the app sends SetWez (`0x00d0`, the gun's hit-probability setting), ACKed and not kept: the unit has no WEZ. The last gun received is in use; the end page follows each gun of a send.
      - The page follows the session: "Waiting for the phone...", "Connected", "Receiving"; a gun received opens "Received and in use", and Done ends the session; Stop ends it at any time. An app that leaves before sending is waited for again. Five minutes with no phone connected ends it, the button saying so.
      - The unit's name on the page and in the app is the board's, "ELITE - <unit number>". The way to add a rifle and a rifle's origin are named as the app, **Kestrel LiNK** (the owner, 2026-12-12, in place of the board's "Kestrel app").
+6. **Picking the Kestrel 5700's guns on the unit** (board 27.4, redrawn first and approved before building):
+   - Kestrel 5700 opens its own page, as Kestrel LiNK does: what to do on the Kestrel for the unit's mode and how the read goes, then the Kestrel's guns as a list in the Kestrel's order, each with its velocity and zero, the one selected on the Kestrel ticked. The list fills as the guns arrive, about 3 s each.
+   - Tap a gun to tick or untick it, up to six; **Keep** keeps the ticked ones, as the app's Append: one with a kept rifle's name replaces it, and past six the one kept longest ago goes. The one in use afterwards is the gun selected on the Kestrel if it is ticked, otherwise the first ticked. Its holds are checked against the Kestrel's live solution, as a read does now.
+   - The read asks the selected slot (`0x0094`), reads that gun first so it shows ticked at once, then every other slot in order, then the selected one again last, so the Kestrel is left on the gun it had (about 3 s more than one pass). Stop, or a link that drops, before the last read can leave the Kestrel on another gun: the page then says so ("Check the gun selected on the Kestrel"). A Stop with the link up reads the selected gun again before it ends, putting the selection back.
+   - The records are held in RAM until Keep or Back; nothing stored changes layout.
 
 ## How the unit shows it works
 
 - The owner walks a stage from an empty unit to Send without asking where something is.
+- From the Kestrel 5700, the owner picks guns on the unit without being told how, keeps them, and the Kestrel is left on the gun it had.
 - A gun sent from the owner's phone with the Kestrel app arrives on the unit, is in use, and its holds agree with the Kestrel's for the same gun to 0.1 mil.
 - Every resolver screen matches its approved board, in both rotations, no text cut.
 - [x] The holds on a 12-target stage agree with the Kestrel's to 0.1 mil, as in ADR-023. Passed 2026-12-10: equal to 0.01 mil for the G1 and the custom-curve gun, 82 to 1530 m (progress).

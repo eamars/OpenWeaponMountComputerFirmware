@@ -296,7 +296,7 @@ R1 = (title(R1_TITLE, "Works out the holds for every target of a stage, for the 
                    "Kestrel, read whenever the unit reads it, or typed here by hand.", 0),
               note("<b>Rifles:</b> the rifles kept on the unit, up to six. The one in use is outlined in white, "
                    "with a tick. Tap a rifle to see its numbers. Below them, in orange, <b>Fetch gun data</b>: "
-                   "from a Kestrel 5700 or the Kestrel app (board 27.4)."),
+                   "from a Kestrel 5700 or the Kestrel LiNK app (board 27.4)."),
               note("<b>Target card:</b> its first row says what the holds are worked out with: the rifle in use and "
                    "the weather. Then the wind, then a row per target, the current one outlined in white."))) +
       row(col(456, head("LANDSCAPE: TWO ROWS TO A SCREEN"), shot(tile_page("L", "Weather", WEATHER[:2]))),
@@ -615,18 +615,44 @@ APP_NEEDS = "Sent from the phone"
 
 def fetch_page(state=None):
     """Fetch gun data: Back to the list, the two sources, each saying what it needs."""
-    if state == "reading":
-        rows = [source("Reading...", "Reading the rifle", "reading"), source("Kestrel app", APP_NEEDS, "waiting")]
-    elif state == "failed":
+    if state == "failed":
         rows = [source("Kestrel 5700", "Kestrel not found: on, in HUD Connect, this unit paired?", "failed"),
-                source("Kestrel app", APP_NEEDS)]
+                source("Kestrel LiNK", APP_NEEDS)]
     else:
-        rows = [source("Kestrel 5700", K5700_NEEDS), source("Kestrel app", APP_NEEDS)]
+        rows = [source("Kestrel 5700", K5700_NEEDS), source("Kestrel LiNK", APP_NEEDS)]
     return tile_page("P", "Fetch gun<br>data", rows, back=True)
 
 
+# The guns on the Kestrel 5700, as it lists them; the first is the one selected on it
+GUNS = [(RIFLE, RIFLE_LINE), ("TAC22-16", "319 m/s • zero 50 m"), ("6br-108-hnd", "861 m/s • zero 97 m"),
+        ("223-55-FMJ", "924 m/s • zero 97 m")]
+
+
+def pick_line(lines):
+    """The Kestrel 5700 page's first row: what to do, and how the read goes. Information, not a button."""
+    return solved_with(lines)
+
+
+def pick_page(state):
+    """Kestrel 5700: what to do on the Kestrel, then its guns as they arrive; tap to tick, up to six, then Keep."""
+    gun = lambda i, ticked: (picked if ticked else row_look)(*GUNS[i])
+    if state == "waiting":
+        rows = [pick_line([("In HUD Connect, pick", 18, CAPTION), ("HUD-8626470", 22, "#fff"),
+                           ("Waiting for the Kestrel...", 18, ORANGE)])]
+        return tile_page("P", "Kestrel<br>5700", rows, back=True)
+    if state == "reading":
+        rows = [pick_line([("Reading the guns...", 20, ORANGE), ("2 read", 18, CAPTION)]), gun(0, True), gun(1, False)]
+        return tile_page("P", "Kestrel<br>5700", rows, back=True)
+    if state == "read":
+        rows = [pick_line([("Tap the guns to keep", 22, "#fff"), ("4 guns • up to six", 18, CAPTION)]),
+                gun(0, True), gun(1, False)]
+        return tile_page("P", "Kestrel<br>5700", rows, back=True)
+    rows = [gun(2, False), gun(3, True), action("Keep 2", MAIN, 30)]
+    return tile_page("P", "Kestrel<br>5700", rows, back=True, scroll=1.0)
+
+
 def receive_waiting():
-    return screen("P", text(8, 60, 264, "In the Kestrel app,<br>connect to", 22, CAPTION, "center", 28) +
+    return screen("P", text(8, 60, 264, "In Kestrel LiNK,<br>connect to", 22, CAPTION, "center", 28) +
                   text(8, 128, 264, "ELITE - 8626470", 30, "#fff", "center", 36) +
                   text(8, 176, 264, "Waiting for the phone...", 20, ORANGE, "center") +
                   at(8, 326, 264, 122, action("Stop", GREY, 32)))
@@ -647,35 +673,45 @@ def rifle_other_page():
                   box(270, 120, 4, 70, "", "background:#757575;border-radius:2px"))
 
 
-R4_TITLE = "Rifles: the ones kept, and adding one"
-R4 = (title(R4_TITLE, "Up to six rifles are kept on the unit; one is in use for every hold. A new one comes from "
-                      "the Kestrel: the gun selected on a Kestrel 5700, or one sent from the Kestrel app.") +
+R4_TITLE = "Rifles: the ones kept, and adding them"
+R4 = (title(R4_TITLE, "Up to six rifles are kept on the unit; one is in use for every hold. New ones come from "
+                      "the Kestrel: picked from a Kestrel 5700's guns, or sent from the Kestrel LiNK app.") +
       row(col(280, head("THE END OF THE LIST"), shot(rifles_end())),
           col(280, head("FETCH GUN DATA"), shot(fetch_page(), "Tap Fetch gun data")),
-          col(280, head("&nbsp;"), shot(fetch_page("reading"), "Tap Kestrel 5700")),
+          col(280, head("KESTREL 5700"), shot(pick_page("waiting"), "Tap Kestrel 5700")),
           col(316, head("&nbsp;"),
-              note("<b>Fetch gun data</b>, last in the list, opens the ways to get a rifle. Each says what it "
+              note("<b>Fetch gun data</b>, last in the list, opens the ways to get rifles. Each says what it "
                    "needs, as the unit is set up (Settings › Kestrel): the Kestrel 5700 <b>in HUD Connect</b> in "
                    "HUD mode, <b>with the phone app closed</b> in Phone mode.", 0),
-              note("<b>Kestrel 5700</b> reads the gun selected on the Kestrel, about 15 s. While it reads, its "
-                   "button is grey with the step under way in orange: waiting for the Kestrel, connected, "
-                   "authenticating, reading the rifle; the other "
-                   "way waits, greyed."))) +
-      row(col(280, head("READ"), shot(receive_done("Read and in use", RIFLE, RIFLE_LINE), "The gun arrived")),
+              note("<b>Kestrel 5700</b> opens its page: what to do on the Kestrel, then how the read goes. In HUD "
+                   "mode the Kestrel connects by itself once it is in HUD Connect with this unit's name; in Phone "
+                   "mode the unit finds it."))) +
+      row(col(280, head("READING"), shot(pick_page("reading"), "The guns arrive")),
+          col(280, head("THE KESTREL'S GUNS"), shot(pick_page("read"), "All read")),
+          col(280, head("&nbsp;"), shot(pick_page("end"), "Tap the guns, then Keep")),
+          col(316, head("&nbsp;"),
+              note("<b>The guns arrive</b> one by one, about 3 s each, in the Kestrel's order. The one selected on "
+                   "the Kestrel comes first, ticked.", 0),
+              note("<b>Tap a gun</b> to tick it or untick it, up to six. <b>Keep</b>, after the last gun, keeps "
+                   "the ticked ones. One with the name of a rifle kept replaces it; with six kept, the one kept "
+                   "longest ago goes."),
+              note("The Kestrel is left on the gun it had."))) +
+      row(col(280, head("KEPT"), shot(receive_done("2 kept, in use", RIFLE, RIFLE_LINE), "Keep")),
           col(280, head("IT FAILED"), shot(fetch_page("failed"))),
           col(280, head("&nbsp;"), shot(rifles_p(RIFLES, [fetch_button(FETCH)]), "Done: the rifle in use")),
           col(316, head("&nbsp;"),
-              note("<b>Read and in use:</b> the rifle's name, speed and zero. One with the same name replaces "
-                   "the one kept; with six kept, it replaces the one read longest ago. <b>Done</b> goes back to "
-                   "the list, the new rifle outlined.", 0),
-              note("<b>It failed:</b> the button says why in place of what it needs, on up to three lines, "
-                   "until the next tap."))) +
-      row(col(280, head("FROM THE KESTREL APP"), shot(receive_waiting(), "Tap Kestrel app")),
+              note("<b>Kept and in use:</b> how many were kept, and the one in use with its speed and zero: the "
+                   "gun selected on the Kestrel, if it was ticked. <b>Done</b> goes back to the list, the rifle "
+                   "in use outlined.", 0),
+              note("<b>It failed:</b> back on Fetch gun data, the button says why in place of what it needs, on "
+                   "up to three lines, until the next tap."))) +
+      row(col(280, head("FROM KESTREL LINK"), shot(receive_waiting(), "Tap Kestrel LiNK")),
           col(280, head("&nbsp;"), shot(receive_done(), "A rifle arrived")),
           col(632, head("&nbsp;"),
-              note("<b>Kestrel app</b> shows the unit to the phone as a Kestrel. In the app, connect to the name "
-                   "shown and send the gun; the line follows: <b>Waiting for the phone</b>, <b>Connected</b>, "
-                   "<b>Receiving</b>. Then as a read: <b>Received and in use</b>, and Done.", 0),
+              note("<b>Kestrel LiNK</b> shows the unit to the phone as a Kestrel. In the app, connect to the name "
+                   "shown and send guns, adding to the rifles kept (Append) or in their place (Override); the "
+                   "line follows: <b>Waiting for the phone</b>, <b>Connected</b>, <b>Receiving</b>. Each gun "
+                   "shows as it arrives: <b>Received and in use</b>, and Done.", 0),
               note("<b>Stop</b> ends the wait; the unit then no longer shows itself as a Kestrel."))) +
       row(col(280, head("ANOTHER RIFLE'S PAGE"), shot(rifle_other_page())),
           col(280, head("DELETING"), shot(confirm_screen("Delete TAC22-16?", "Delete"))),
