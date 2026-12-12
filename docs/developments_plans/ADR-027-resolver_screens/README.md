@@ -1,6 +1,6 @@
 # ADR-027: the resolver's screens, designed on boards first
 
-Status: **Open**. Boards 27.1 to 27.5 approved by the owner on 2026-12-10 ("Update the ADR with my approval"); steps 1 and 2 done, step 3 under way.
+Status: **Open**. Boards 27.1 to 27.5 approved by the owner on 2026-12-10 ("Update the ADR with my approval"); steps 1 and 2 done, step 3 under way. Step 5, a rifle from the Kestrel app, brought into this ADR by the owner on 2026-12-12.
 
 ## What we want
 
@@ -24,6 +24,7 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
   - The aim screen's dial must not move with the length of the words beside it.
   - Range: "when the step becomes 10 m a step I want you to update UI too", so the button says the step it takes.
   - **Fetch gun data:** the two ways to add a rifle side by side in the list is not good; the list ends in one action, "Fetch gun data", which opens a page of the ways, redesigned to be easier to use. Mockup first. Board 27.4 redrawn so, approved by the owner on 2026-12-10 ("Yes, build it").
+- A rifle from the Kestrel app is built here (2026-12-12): "given we plotted the path in the mockup, then it should be in the ADR that we are working on." Board 27.4 draws Receive from Kestrel app, so this ADR builds it (step 5) rather than leaving it to a later one. The direction of fire (7b) stays out: the approved boards do not draw it.
 - First finding from using it without the manual (2026-12-09): "where do I get, and inspect my gun data". The owner's idea: rifles, the stage's targets and the weather each get their own tile, the rifles kept as a list in the way the dope card keeps targets, with importing at one end of the list.
 
 ## What we know (checked in the code, 2026-12-09)
@@ -39,6 +40,8 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
 - **The custom drag curve works end to end** (2026-12-10, turret unit `v1.4.1-176`, the emulator in HUD Connect): two custom-curve guns read from the Kestrel, each giving the Kestrel's own holds to 0.01 mil at 1530 m with wind: `6.5cm-140-24` (Hornady ELD Match) −22.74 / −3.11 / −5.00 mil, `223-55-FMJ` (Sierra FMJ, subsonic at that range) −51.33 / −6.56 / −10.60 mil, each read in about 15 s. The Custom Drag Factor is not in the gun record, so the unit always solves with 1; a rifle trued with it on the Kestrel would differ, and the rifle read's comparison is what shows it.
 - **Card size is stored as the count itself** (10, 12 or 15, checked against that list on load), so a choice of 1 adds a value to the list and changes no stored layout.
 - **A rifle read in Phone mode** from the emulator timed out twice on the gun record (`slot 2 not read: ESP_ERR_TIMEOUT`, after the unit's 10 s wait), where the emulator's radio bridge sends 0.3 to 1 s per 20-byte packet; in HUD mode it read in 14 to 16 s (ADR-023). A real Kestrel sends the record in about 3 s. A rifle read in Phone mode from a real Kestrel has not been seen.
+- **What the Kestrel app does when it sends a gun** (recorded in the Kestrel library's notes, 2026-12-03, not yet seen against this unit): the owner sent one gun from the phone app to the emulated meter (2.28) through the radio bridge. After the authentication the app sent 0x84 [00], 0x86 [ff ff], then SetGun 0x88 [ff ff 01 00 00 00], three packets of the gun record (219, 219 and 28 bytes, each led by its index and ACKed), and End of data 0x12. The meter then held that one gun, its bullet's maker and model inside the record (no separate transfer). What the app needs to see before it lists a meter and offers to send it a gun (its advertising, the identity it reads) is not recorded.
+- **A kept rifle has three spare bytes** (`rifle_slot_t.reserved`, written as zero): one of them can say where the rifle came from, 0 for the Kestrel 5700, so kept rifles keep their meaning and the stored layout does not change.
 - **What confuses** is not yet written down: step 1 records it from the owner's walk through the screens.
 
 ## What we do
@@ -79,9 +82,16 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
    **The reference:** directions are kept from the first target aimed on the card, normally A. Every screen names that target ("from 3:00 at A", "Aim A first"), and it reads 0°; the boards show A, as a stage is entered from A.
 4. **One test session on a unit with the resolver:** a stage walked from an empty unit to Send by the owner, the holds still agreeing with the Kestrel's (ADR-023's check), `ui_snaps.py` across every resolver screen in both rotations, `scenario state_change`.
 
+5. **A rifle from the Kestrel app** (ADR-023's 6b, board 27.4):
+   - Measured before building: what the app needs to see to list the unit and send it a gun, from the library's ESP32 Kestrel stand-in and the recorded session; anything only the owner's phone can show is asked of the owner in one session.
+   - Fetch gun data shows **Receive from Kestrel app**, "Sent from the phone" under its name. Tapped, the unit offers itself to the app as a meter until a gun arrives or Back; it answers the authentication, the reads the app makes first, and SetGun. The gun is kept as one read from the Kestrel is, becomes the one in use, and the page ends on "Received and in use", the rifle and Done. While it waits, the Kestrel 5700's button waits greyed, as board 27.4 draws.
+   - The rifle's page says where it came from (the Kestrel 5700 or the Kestrel app), kept in a spare byte of the kept rifle; nothing stored changes layout.
+   - Tried first from the PC acting as the app (the library's client, its SetGun probe), then once with the owner's phone.
+
 ## How the unit shows it works
 
 - The owner walks a stage from an empty unit to Send without asking where something is.
+- A gun sent from the owner's phone with the Kestrel app arrives on the unit, is in use, and its holds agree with the Kestrel's for the same gun to 0.1 mil.
 - Every resolver screen matches its approved board, in both rotations, no text cut.
 - [x] The holds on a 12-target stage agree with the Kestrel's to 0.1 mil, as in ADR-023. Passed 2026-12-10: equal to 0.01 mil for the G1 and the custom-curve gun, 82 to 1530 m (progress).
 - [x] A build without the resolver: no resolver tiles and no left swipe on the level; the dope card at Card size 1 works (one target, Pull without asking, no shot setting). Passed 2026-12-10 (progress, step 4).
@@ -96,5 +106,5 @@ The ballistic resolver (ADR-023) is easy to follow on the unit: a shooter who pi
 ## Not in this ADR
 
 - The computing part, and anything of how it works.
-- A rifle from the Kestrel app (ADR-023's 6b) and the direction of fire built (7b): their screens are drawn here, their work is later ADRs.
+- The direction of fire built (7b): its screens are not drawn in the approved boards; its work is a later ADR.
 - ADR-026's other open items (its progress, "Closed").
