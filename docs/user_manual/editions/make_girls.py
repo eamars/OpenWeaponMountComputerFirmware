@@ -1,8 +1,8 @@
 """The girls for the themed boards, from the local image service (ComfyUI on :8191).
 
-    venv/Scripts/python docs/user_manual/explore/make_girls.py claude|deepseek [pose ...]
-    venv/Scripts/python docs/user_manual/explore/make_girls.py claude|deepseek --mood focus|worried|cheer|teach
-    venv/Scripts/python docs/user_manual/explore/make_girls.py --extend art/<name>.png [left top right]
+    venv/Scripts/python docs/user_manual/editions/make_girls.py claude|deepseek [pose ...]
+    venv/Scripts/python docs/user_manual/editions/make_girls.py claude|deepseek --mood focus|worried|cheer|teach
+    venv/Scripts/python docs/user_manual/editions/make_girls.py --extend art/<name>.png [left top right]
 
 A pose is drawn new by her character route (Anima Turbo with her LoRA): art/<girl>_<pose>_<n>.png. A mood is her
 explaining picture (art/<girl>_explain_2.png) edited by Qwen-Image's edit route, so her face, outfit and style stay

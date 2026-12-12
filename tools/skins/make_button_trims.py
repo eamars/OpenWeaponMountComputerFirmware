@@ -17,7 +17,7 @@ import urllib.parse
 from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "docs" / "user_manual" / "explore"))
+sys.path.insert(0, str(ROOT / "docs" / "user_manual" / "editions"))
 sys.path.insert(0, str(ROOT / "docs" / "user_manual" / "tools"))
 import girl_boards  # noqa: E402
 from build import find_chrome  # noqa: E402

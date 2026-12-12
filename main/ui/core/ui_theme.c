@@ -4,7 +4,7 @@
 #include "skin_trims.h"
 
 // The skins' palettes (ADR-026). Standard is board 00's; Claude and DeepSeek are the user manual's editions
-// (docs/user_manual/explore/girl_boards.py): their buttons as the editions draw them, the screens kept dark on the
+// (docs/user_manual/editions/girl_boards.py): their buttons as the editions draw them, the screens kept dark on the
 // AMOLED
 static const ui_palette_t palettes[UI_SKIN_COUNT] = {
     [UI_SKIN_STANDARD] = {

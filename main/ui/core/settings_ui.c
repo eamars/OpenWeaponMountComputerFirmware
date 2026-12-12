@@ -238,6 +238,8 @@ static void fit_title(lv_obj_t * title, int32_t width, bool portrait) {
 }
 
 
+static void fit_row_words(row_t * row);
+
 static void layout_page(settings_page_t * page) {
     int32_t w = lv_obj_get_width(root);
     int32_t h = lv_obj_get_height(root);
@@ -307,6 +309,12 @@ static void layout_page(settings_page_t * page) {
     for (uint32_t i = 0; i < children; i++) {
         lv_obj_set_height(lv_obj_get_child(page->list, i), row_h);
     }
+    // Their words for the new height; a new width refits them again once laid out (fit_row_words)
+    for (int i = 0; i < page->row_count; i++) {
+        if (page->rows[i]->kind != ROW_STATUS) {
+            fit_row_words(page->rows[i]);
+        }
+    }
     display_locked_list_snap(page->list, (list_height + SET_GAP_PX) / (row_h + SET_GAP_PX));
     page->row_h = row_h;
     page->list_h = list_height;
@@ -340,10 +348,50 @@ Rows
 ----------------------------------------------------
 */
 
-static void set_label_if_changed(lv_obj_t * label, const char * text) {
+static bool set_label_if_changed(lv_obj_t * label, const char * text) {
     if (strcmp(lv_label_get_text(label), text) != 0) {
         lv_label_set_text(label, text);
+        return true;
     }
+    return false;
+}
+
+
+// A row's words keep out of the band a skin's trim may take along the button's top and bottom, the same in every
+// skin (ADR-028): the label at the largest of 24, 20 and 18 px at which it and its value fit between the bands (18
+// when none does). Run when the row's width or its value changes
+static void fit_row_words(row_t * row) {
+    lv_obj_t * column = lv_obj_get_parent(row->label);
+    const int32_t width = lv_obj_get_content_width(column);
+    // The height the row is set to: its laid-out height lags a rotation, when the width has already changed
+    const int32_t room = lv_obj_get_style_height(row->button, LV_PART_MAIN) - 2 * UI_TRIM_INSET_PX;
+    if (width <= 0 || room <= 0) {
+        return;
+    }
+    lv_point_t size;
+    int32_t value_height = 0;
+    if (row->value_label != NULL && !lv_obj_is_hidden(row->value_label)) {
+        lv_text_get_size(&size, lv_label_get_text(row->value_label), &lv_font_montserrat_18, 0, 0, width,
+                         LV_TEXT_FLAG_NONE);
+        value_height = lv_obj_get_style_pad_row(column, LV_PART_MAIN) + size.y;
+    }
+    static const lv_font_t * const sizes[] = {&lv_font_montserrat_24, &lv_font_montserrat_20, &lv_font_montserrat_18};
+    const lv_font_t * font = sizes[2];
+    for (int i = 0; i < 2; i++) {
+        lv_text_get_size(&size, lv_label_get_text(row->label), sizes[i], 0, 0, width, LV_TEXT_FLAG_NONE);
+        if (size.y + value_height <= room) {
+            font = sizes[i];
+            break;
+        }
+    }
+    if (lv_obj_get_style_text_font(row->label, LV_PART_MAIN) != font) {
+        lv_obj_set_style_text_font(row->label, font, LV_PART_MAIN);
+    }
+}
+
+
+static void row_words_size_cb(lv_event_t * e) {
+    fit_row_words(lv_event_get_user_data(e));
 }
 
 
@@ -384,13 +432,16 @@ static void refresh_row(row_t * row) {
 
     lv_obj_t * target = row->kind == ROW_STATUS ? row->label : row->value_label;
     if (target != NULL) {
-        set_label_if_changed(target, text);
+        const bool changed = set_label_if_changed(target, text);
         if (row->kind != ROW_STATUS) {
             if (text[0] == '\0') {
                 lv_obj_set_hidden(target, true);
             }
             else {
                 lv_obj_set_hidden(target, false);
+            }
+            if (changed) {
+                fit_row_words(row);
             }
         }
     }
@@ -635,6 +686,7 @@ static row_t * add_row(settings_page_t * page, row_t * row, const char * symbol,
     lv_label_set_long_mode(row->label, LV_LABEL_LONG_MODE_WRAP);
     lv_label_set_text(row->label, label);
     row->label_text = label;
+    lv_obj_add_event_cb(column, row_words_size_cb, LV_EVENT_SIZE_CHANGED, row);
 
     // A toggle's switch shows its state (its knob's side and colour), so its label gets the row's two lines
     if (row->kind != ROW_RESET && row->kind != ROW_OPTION && row->kind != ROW_TOGGLE) {

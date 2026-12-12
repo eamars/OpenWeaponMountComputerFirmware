@@ -36,6 +36,9 @@ esp_err_t save_system_config();
  */
 void system_config_set_rotation(lv_display_rotation_t rotation);
 
+/** @brief Save `skin` (ui_skin_t) to be worn from the next start, with the level's colours set to its own; restart after */
+void system_config_wear_skin(int skin);
+
 /** @brief Settings › Screen: the brightness and the rotation; their part of Reset Screen */
 void system_screen_settings_add_rows(settings_page_t * page);
 void system_screen_settings_reset(void);

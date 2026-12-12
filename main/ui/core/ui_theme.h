@@ -92,6 +92,8 @@ extern const char * const ui_skin_names[UI_SKIN_COUNT];
 #define UI_ACTION_PX            (122)   // an action's height (its width in landscape, side by side)
 #define UI_ROW_PX               (96)    // a row, and what starts something that cannot be undone (portrait)
 #define UI_GAP_PX               (20)    // between two buttons
+#define UI_TRIM_INSET_PX        (14)    // the farthest a skin's trim reaches into a button from its top or bottom (the
+                                        // DeepSeek lace, 5 to 14 px up): words keep out of it in every skin (ADR-028)
 
 typedef enum {
     UI_LOOK_ACTION,     // orange: what the screen is for
