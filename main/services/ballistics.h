@@ -112,6 +112,12 @@ int ballistics_rifle_in_use(void);
 esp_err_t ballistics_use_rifle(int index);
 /** @brief Forget kept rifle `index`; when it was in use, no rifle is */
 esp_err_t ballistics_delete_rifle(int index);
+/**
+ * @brief The numbers of the gun read for picking in slot `slot` (kestrel_request_guns, ADR-027 step 6); false when
+ * it was not read or does not decode, so cannot be kept
+ */
+bool ballistics_gun_list_info(int slot, resolver_rifle_info_t * info);
+
 /** @brief Where kept rifle `index` came from (kestrel_gun_source_t): a Kestrel 5700, or the Kestrel app */
 kestrel_gun_source_t ballistics_rifle_source(int index);
 

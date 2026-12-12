@@ -161,6 +161,27 @@ static lv_obj_t * receive_text = NULL;
 static lv_obj_t * receive_line = NULL;          // "Waiting for the phone...", "Connected", "Receiving"
 static lv_obj_t * receive_button = NULL;
 
+// Picking the Kestrel 5700's guns (ADR-027 step 6, board 27.4): what to do and how the read goes, the guns as they
+// arrive, Keep. Rows locked to the grid: the first row, one per slot, Keep
+#define PICK_ROW_INFO 0
+#define PICK_ROW_GUN(slot) (1 + (slot))
+#define PICK_ROW_KEEP (KESTREL_GUN_LIST_MAX + 1)
+#define PICK_ROW_COUNT (KESTREL_GUN_LIST_MAX + 2)
+_Static_assert(PICK_ROW_COUNT <= 32, "a bit for each row in the visible mask");
+HEAPS_CAPS_ATTR static page_t pick_page;
+HEAPS_CAPS_ATTR static lv_obj_t * pick_rows[PICK_ROW_COUNT];
+HEAPS_CAPS_ATTR static lv_obj_t * pick_marks[KESTREL_GUN_LIST_MAX];
+HEAPS_CAPS_ATTR static lv_obj_t * pick_names[KESTREL_GUN_LIST_MAX];
+HEAPS_CAPS_ATTR static lv_obj_t * pick_values[KESTREL_GUN_LIST_MAX];
+static lv_obj_t * pick_lines[3];                // the first row's lines
+static lv_obj_t * pick_keep_label = NULL;
+static uint32_t pick_ticked = 0;                // a bit for each slot ticked
+static bool pick_preticked = false;             // the gun selected on the Kestrel was ticked as it arrived
+static uint32_t pick_shown_visible = UINT32_MAX;
+static uint32_t pick_shown_guns = UINT32_MAX;
+static bool keep_started = false;               // Keep was tapped; its end opens the end page
+static uint32_t keep_kept_id = 0;
+
 
 /*
 ----------------------------------------------------
@@ -277,7 +298,8 @@ static void layout_page(page_t * page) {
         lv_obj_set_width(page->status, text_w);
         lv_obj_set_width(page->title, text_w);
         // The largest size at which it fits on one line: 28, 24 or 20 px (a rifle's name has no spaces to break at).
-        // Words that do not fit on one line of 28 take two lines of 24, as Settings' pages
+        // Words that do not fit on one line of 28 take two lines of 24, as Settings' pages, as does a title with its
+        // own line break
         static const lv_font_t * const sizes[] = {&lv_font_montserrat_28, &lv_font_montserrat_24,
                                                   &lv_font_montserrat_20};
         const char * text = lv_label_get_text(page->title);
@@ -290,7 +312,7 @@ static void layout_page(page_t * page) {
                 break;
             }
         }
-        const bool two_lines = font != sizes[0] && strchr(text, ' ') != NULL;
+        const bool two_lines = (font != sizes[0] && strchr(text, ' ') != NULL) || strchr(text, '\n') != NULL;
         if (two_lines) {
             font = sizes[1];
         }
@@ -863,6 +885,7 @@ static int32_t source_text_width(void) {
 }
 
 static void show_receive(const kestrel_status_t * k);
+static void show_pick(void);
 
 // A source's words take as many lines as they need, up to three (what fits in a row), cut with dots past them
 static void fit_source_needs(source_t source) {
@@ -903,8 +926,7 @@ static void show_fetch(void) {
     const bool ended = read_started && k.sequence != read_sequence && !running;
     const bool failed = ended && k.state == KESTREL_PULL_FAILED;
     if (ended && k.state == KESTREL_PULL_DONE) {
-        read_started = false;
-        show_done("Read and in use");
+        read_started = false;       // the guns' page shows what was read
     }
     show_receive(&k);
     static bool receive_failed = false;
@@ -1045,6 +1067,7 @@ static void rifles_refresh(void) {
         layout_page(&rifles_page);
     }
     show_fetch();
+    show_pick();
     show_rifle_page();
 }
 
@@ -1053,6 +1076,7 @@ static void rifles_refresh(void) {
 static void rifles_update_swipes(void) {
     const bool open = !lv_obj_is_hidden(rifle_page.root) || !lv_obj_is_hidden(fetch_page.root) ||
                       !lv_obj_is_hidden(done_screen) || !lv_obj_is_hidden(receive_screen) ||
+                      !lv_obj_is_hidden(pick_page.root) ||
                       ui_confirm_is_open(confirm);
     main_tileview_set_tile_dir(rifles_tile, open ? LV_DIR_NONE : LV_DIR_HOR);
 }
@@ -1060,7 +1084,9 @@ static void rifles_update_swipes(void) {
 
 static void rifles_timer_cb(lv_timer_t * timer) {
     rifles_update_swipes();
-    if (ballistics_get_status().rifle_id != rifles_shown_id || kestrel_get_status().sequence != rifles_shown_kestrel) {
+    const kestrel_status_t k = kestrel_get_status();
+    if (ballistics_get_status().rifle_id != rifles_shown_id || k.sequence != rifles_shown_kestrel ||
+        (!lv_obj_is_hidden(pick_page.root) && k.guns_id != pick_shown_guns)) {
         rifles_refresh();
     }
 }
@@ -1112,10 +1138,21 @@ static void source_clicked_cb(lv_event_t * e) {
         rifles_update_swipes();
         return;
     }
+    // The Kestrel 5700: its guns' page, as they are read; a read refused says why on the button
     read_started = true;
     read_sequence = k.sequence;
-    kestrel_request_rifle();
+    if (kestrel_request_guns() == ESP_OK) {
+        pick_ticked = 0;
+        pick_preticked = false;
+        keep_started = false;
+        pick_shown_guns = UINT32_MAX;
+        lv_obj_scroll_to_y(pick_page.list, 0, LV_ANIM_OFF);
+        lv_obj_set_hidden(pick_page.root, false);
+        lv_obj_move_foreground(pick_page.root);
+        show_pick();
+    }
     show_fetch();
+    rifles_update_swipes();
 }
 
 
@@ -1155,6 +1192,207 @@ static void receive_stop_cb(lv_event_t * e) {
 }
 
 
+// One of the first row's lines; NULL hides it
+static void set_pick_line(int i, const char * text, const lv_font_t * font, lv_color_t colour) {
+    lv_obj_set_hidden(pick_lines[i], text == NULL);
+    if (text != NULL) {
+        lv_label_set_text(pick_lines[i], text);
+        lv_obj_set_style_text_font(pick_lines[i], font, LV_PART_MAIN);
+        lv_obj_set_style_text_color(pick_lines[i], colour, LV_PART_MAIN);
+    }
+}
+
+
+// The first row: what to do on the Kestrel while it connects; the guns read while they arrive; then what to do with
+// them, or that there are none. A read that stopped before the last gun says so, and, when the Kestrel may be left on
+// another gun, to check it
+_Static_assert(BALLISTICS_RIFLE_MAX == 6, "the words say six");
+static void show_pick_info(const kestrel_status_t * k, bool reading, int read, int ticked) {
+    char text[48];
+    if (reading && !k->guns_reading) {
+        const bool hud = kestrel_settings.mode == KESTREL_MODE_HUD;
+        char name[KESTREL_NAME_SIZE];
+        if (hud) {
+            kestrel_hud_name(name, sizeof(name));
+        }
+        else {
+            strlcpy(name, kestrel_settings.peer_name, sizeof(name));
+        }
+        set_pick_line(0, hud ? "In HUD Connect, pick" : "With the phone app closed", &lv_font_montserrat_18,
+                      UI_COLOUR_CAPTION);
+        set_pick_line(1, name, &lv_font_montserrat_20, UI_COLOUR_TEXT);
+        set_pick_line(2, strncmp(k->message, "Waiting", 7) == 0 ? "Waiting for the Kestrel..." : k->message,
+                      &lv_font_montserrat_18, UI_COLOUR_ACCENT);
+        return;
+    }
+    if (reading) {
+        snprintf(text, sizeof(text), "%d read", read);
+        set_pick_line(0, "Reading the guns...", &lv_font_montserrat_20, UI_COLOUR_ACCENT);
+        set_pick_line(1, text, &lv_font_montserrat_18, UI_COLOUR_CAPTION);
+        set_pick_line(2, NULL, NULL, UI_COLOUR_TEXT);
+        return;
+    }
+    if (read == 0) {
+        set_pick_line(0, "No guns found", &lv_font_montserrat_20, UI_COLOUR_TEXT);
+        set_pick_line(1, "Nothing to keep", &lv_font_montserrat_18, UI_COLOUR_CAPTION);
+        set_pick_line(2, NULL, NULL, UI_COLOUR_TEXT);
+        return;
+    }
+    const bool stopped = k->state == KESTREL_PULL_FAILED;
+    if (k->guns_more) {
+        snprintf(text, sizeof(text), "The first %d guns • up to six", read);
+    }
+    else {
+        snprintf(text, sizeof(text), "%d gun%s%s • up to six", read, read == 1 ? "" : "s", stopped ? " read" : "");
+    }
+    set_pick_line(0, stopped ? "The read stopped" : "Tap the guns to keep", &lv_font_montserrat_20,
+                  stopped ? UI_COLOUR_ACCENT : UI_COLOUR_TEXT);
+    set_pick_line(1, text, &lv_font_montserrat_18, UI_COLOUR_CAPTION);
+    if (!k->guns_restored) {
+        set_pick_line(2, "Check the Kestrel's gun", &lv_font_montserrat_18, UI_COLOUR_ACCENT);
+    }
+    else if (ticked >= BALLISTICS_RIFLE_MAX) {
+        set_pick_line(2, "Six ticked: the most", &lv_font_montserrat_18, UI_COLOUR_ACCENT);
+    }
+    else {
+        set_pick_line(2, NULL, NULL, UI_COLOUR_TEXT);
+    }
+}
+
+
+// The guns' page follows the read: each gun as it arrives, the one selected on the Kestrel ticked; a gun that cannot
+// be worked out greyed, not to be ticked; with six ticked, the others greyed. Keep once the read has ended and a gun
+// is ticked. A read that failed before any gun goes back to the Fetch page, its button saying why; Keep's end opens
+// the end page
+static void show_pick(void) {
+    if (lv_obj_is_hidden(pick_page.root)) {
+        return;
+    }
+    const kestrel_status_t k = kestrel_get_status();
+    pick_shown_guns = k.guns_id;
+    if (keep_started) {
+        if (k.kept_id != keep_kept_id && k.state != KESTREL_PULL_RUNNING) {
+            keep_started = false;
+            char caption[32];
+            if (k.kept_count == 1) {
+                strlcpy(caption, "Kept and in use", sizeof(caption));
+            }
+            else {
+                snprintf(caption, sizeof(caption), "%d kept, in use", k.kept_count);
+            }
+            show_done(caption);
+            lv_obj_set_hidden(pick_page.root, true);
+            lv_obj_move_foreground(done_screen);
+        }
+        return;
+    }
+    const bool reading = k.state == KESTREL_PULL_RUNNING;
+    const int read = __builtin_popcount(k.guns_read);
+    if (!reading && read == 0 && k.state != KESTREL_PULL_DONE) {
+        lv_obj_set_hidden(pick_page.root, true);
+        rifles_update_swipes();
+        return;
+    }
+
+    // The selected gun ticked once, as it arrives
+    resolver_rifle_info_t info;
+    if (!pick_preticked && k.guns_selected >= 0 && (k.guns_read & (1U << k.guns_selected))) {
+        pick_preticked = true;
+        if (ballistics_gun_list_info(k.guns_selected, &info)) {
+            pick_ticked |= 1U << k.guns_selected;
+        }
+    }
+    pick_ticked &= k.guns_read;
+    const int ticked = __builtin_popcount(pick_ticked);
+
+    uint32_t visible = 1U << PICK_ROW_INFO;
+    for (int slot = 0; slot < KESTREL_GUN_LIST_MAX; slot++) {
+        lv_obj_t * row = pick_rows[PICK_ROW_GUN(slot)];
+        const bool have = k.guns_read & (1U << slot);
+        lv_obj_set_hidden(row, !have);
+        if (!have) {
+            continue;
+        }
+        visible |= 1U << PICK_ROW_GUN(slot);
+        uint8_t record[KL_GUN_RECORD_SIZE];
+        char name[KL_GUN_NAME_SIZE] = "";
+        if (kestrel_gun_list_record(slot, record)) {
+            memcpy(name, &record[382], KL_GUN_NAME_SIZE - 1);     // record offset 382, 12 ASCII (ICD §7.5)
+            name[KL_GUN_NAME_SIZE - 1] = '\0';
+        }
+        const bool known = ballistics_gun_list_info(slot, &info);
+        const bool on = pick_ticked & (1U << slot);
+        const bool greyed = !known || (!on && ticked >= BALLISTICS_RIFLE_MAX);
+        char line[48];
+        if (known) {
+            format_rifle_line(line, sizeof(line), &info);
+        }
+        else {
+            strlcpy(line, "Cannot be used here", sizeof(line));
+        }
+        lv_label_set_text(pick_names[slot], known ? info.name : name);
+        lv_label_set_text(pick_values[slot], line);
+        lv_obj_set_state(row, LV_STATE_CHECKED, on);
+        lv_obj_set_hidden(pick_marks[slot], !on);
+        lv_obj_set_style_text_color(pick_names[slot], greyed ? UI_COLOUR_CAPTION : UI_COLOUR_TEXT, LV_PART_MAIN);
+        lv_obj_set_style_text_color(pick_values[slot], on ? UI_COLOUR_ACTION_INK :
+                                    greyed ? UI_COLOUR_CAPTION : UI_COLOUR_ACCENT, LV_PART_MAIN);
+    }
+    show_pick_info(&k, reading, read, ticked);
+    const bool keep = !reading && ticked > 0;
+    lv_obj_set_hidden(pick_rows[PICK_ROW_KEEP], !keep);
+    if (keep) {
+        visible |= 1U << PICK_ROW_KEEP;
+        lv_label_set_text_fmt(pick_keep_label, "Keep %d", ticked);
+    }
+    if (visible != pick_shown_visible) {
+        pick_shown_visible = visible;
+        layout_page(&pick_page);
+    }
+}
+
+
+// A gun: ticked or unticked, up to six; one that cannot be worked out does nothing
+static void pick_row_clicked_cb(lv_event_t * e) {
+    const int slot = (int) (intptr_t) lv_event_get_user_data(e);
+    resolver_rifle_info_t info;
+    if (keep_started || !ballistics_gun_list_info(slot, &info)) {
+        return;
+    }
+    const uint32_t bit = 1U << slot;
+    if (pick_ticked & bit) {
+        pick_ticked &= ~bit;
+    }
+    else if (__builtin_popcount(pick_ticked) < BALLISTICS_RIFLE_MAX) {
+        pick_ticked |= bit;
+    }
+    show_pick();
+}
+
+
+// Keep: the ticked guns, the one selected on the Kestrel in use if it is ticked, otherwise the first ticked
+static void keep_clicked_cb(lv_event_t * e) {
+    const kestrel_status_t k = kestrel_get_status();
+    if (pick_ticked == 0 || keep_started) {
+        return;
+    }
+    const int in_use = k.guns_selected >= 0 && (pick_ticked & (1U << k.guns_selected)) ? k.guns_selected :
+                       __builtin_ctz(pick_ticked);
+    if (kestrel_keep_guns(pick_ticked, in_use) == ESP_OK) {
+        keep_started = true;
+        keep_kept_id = k.kept_id;
+    }
+}
+
+
+// Back: the read stops (the Kestrel's gun put back first), the guns read are let go
+static void pick_back_cb(lv_event_t * e) {
+    kestrel_stop_guns();
+    lv_obj_set_hidden(pick_page.root, true);
+    rifles_update_swipes();
+}
+
+
 // Back to the list; a read under way goes on, and its end still shows
 static void fetch_back_cb(lv_event_t * e) {
     lv_obj_set_hidden(fetch_page.root, true);
@@ -1186,6 +1424,7 @@ static void show_done(const char * caption) {
 // Done: back to the list, the rifle read outlined in it; a receive ends
 static void done_clicked_cb(lv_event_t * e) {
     kestrel_stop_receive();
+    lv_obj_set_hidden(pick_page.root, true);
     lv_obj_set_hidden(done_screen, true);
     lv_obj_set_hidden(fetch_page.root, true);
     const int in_use = ballistics_rifle_in_use();
@@ -1448,6 +1687,82 @@ static void create_fetch_page(lv_obj_t * tile) {
 
 
 // The end of a read, and the receive's screen: their words from the top, a full action at the bottom
+// A gun on the guns' page: the tick when ticked, its name over its velocity and zero, as a kept rifle's row
+static lv_obj_t * create_pick_row(int slot) {
+    lv_obj_t * r = ui_button_create(pick_page.list, UI_LOOK_NEUTRAL);
+    lv_obj_add_event_cb(r, pick_row_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) slot);
+    lv_obj_set_size(r, lv_pct(100), SETUP_ROW_PORTRAIT_PX);     // the lock sets the height
+    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_hor(r, SETUP_ROW_INSET_PX, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(r, 12, LV_PART_MAIN);
+    lv_obj_set_hidden(r, true);
+
+    pick_marks[slot] = lv_label_create(r);
+    lv_obj_set_style_text_font(pick_marks[slot], &lv_font_montserrat_28, LV_PART_MAIN);
+    lv_obj_set_style_text_color(pick_marks[slot], UI_COLOUR_ACTION_INK, LV_PART_MAIN);
+    lv_label_set_text(pick_marks[slot], LV_SYMBOL_OK);
+
+    lv_obj_t * text = lv_obj_create(r);
+    lv_obj_remove_style_all(text);
+    lv_obj_set_flex_grow(text, 1);
+    lv_obj_set_height(text, LV_SIZE_CONTENT);
+    lv_obj_set_scrollable(text, false);
+    lv_obj_set_clickable(text, false);
+    lv_obj_set_flex_flow(text, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(text, 2, LV_PART_MAIN);
+    pick_names[slot] = lv_label_create(text);
+    lv_obj_set_width(pick_names[slot], lv_pct(100));
+    lv_label_set_long_mode(pick_names[slot], LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_font(pick_names[slot], &lv_font_montserrat_24, LV_PART_MAIN);
+    lv_obj_set_height(pick_names[slot], lv_font_get_line_height(&lv_font_montserrat_24));
+    pick_values[slot] = lv_label_create(text);
+    lv_obj_set_width(pick_values[slot], lv_pct(100));
+    lv_label_set_long_mode(pick_values[slot], LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_font(pick_values[slot], &lv_font_montserrat_18, LV_PART_MAIN);
+    lv_obj_set_height(pick_values[slot], lv_font_get_line_height(&lv_font_montserrat_18));
+    return r;
+}
+
+
+// Kestrel 5700: the guns' page (board 27.4)
+static void create_pick_page(lv_obj_t * tile) {
+    create_page(&pick_page, tile, "Kestrel\n5700", pick_back_cb, true);       // two lines, as board 27.4
+    lv_obj_set_hidden(pick_page.root, true);
+
+    // The first row: information, not a button; up to three lines
+    lv_obj_t * info = lv_obj_create(pick_page.list);
+    lv_obj_remove_style_all(info);
+    lv_obj_set_scrollable(info, false);
+    lv_obj_set_size(info, lv_pct(100), SETUP_ROW_PORTRAIT_PX);
+    lv_obj_set_flex_flow(info, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(info, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_hor(info, SETUP_ROW_INSET_PX, LV_PART_MAIN);
+    lv_obj_set_style_pad_row(info, 2, LV_PART_MAIN);
+    for (int i = 0; i < 3; i++) {
+        pick_lines[i] = lv_label_create(info);
+        lv_obj_set_width(pick_lines[i], lv_pct(100));
+        lv_label_set_long_mode(pick_lines[i], LV_LABEL_LONG_MODE_DOTS);
+        lv_label_set_text(pick_lines[i], "");
+    }
+    pick_rows[PICK_ROW_INFO] = info;
+
+    for (int slot = 0; slot < KESTREL_GUN_LIST_MAX; slot++) {
+        pick_rows[PICK_ROW_GUN(slot)] = create_pick_row(slot);
+    }
+
+    lv_obj_t * keep = ui_button_create(pick_page.list, UI_LOOK_ACTION);
+    lv_obj_set_size(keep, lv_pct(100), SETUP_ROW_PORTRAIT_PX);
+    lv_obj_add_event_cb(keep, keep_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
+    pick_keep_label = ui_label_create(keep, &lv_font_montserrat_28);
+    lv_obj_set_hidden(keep, true);
+    pick_rows[PICK_ROW_KEEP] = keep;
+
+    pick_page.rows = pick_rows;
+    pick_page.count = PICK_ROW_COUNT;
+}
+
+
 static void layout_done(void) {
     const int32_t m = DISPLAY_MARGIN_PX;
     const int32_t w = screen_width();
@@ -1469,6 +1784,7 @@ void create_resolver_rifles_view(lv_obj_t * parent) {
     create_rifles_list();
     create_rifle_page(parent);
     create_fetch_page(parent);
+    create_pick_page(parent);
     confirm = ui_confirm_create(parent);    // last: over the rest
     ESP_ERROR_CHECK(confirm == NULL ? ESP_ERR_NO_MEM : ESP_OK);
 
@@ -1482,6 +1798,7 @@ void resolver_rifles_view_rotation_event_callback(lv_event_t * e) {
     layout_page(&rifles_page);
     layout_page(&rifle_page);
     layout_page(&fetch_page);
+    layout_page(&pick_page);
     layout_done();
     show_fetch();       // its words' lines follow the row's width
     // Delete this rifle: a row of the list's height
@@ -1504,6 +1821,10 @@ void enable_resolver_rifles_view(bool enable) {
             kestrel_stop_receive();
         }
         lv_obj_set_hidden(receive_screen, true);
+        // The guns' page is let go: a read of them stops, the Kestrel's gun put back
+        kestrel_stop_guns();
+        lv_obj_set_hidden(pick_page.root, true);
+        keep_started = false;
         rifle_page_index = -1;
         lv_obj_set_hidden(rifle_page.root, true);
         lv_obj_set_hidden(fetch_page.root, true);

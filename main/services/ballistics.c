@@ -344,6 +344,50 @@ static bool gun_lookup(int position, uint8_t record[KL_GUN_RECORD_SIZE], bool * 
 }
 
 
+// The guns read for picking: each one's numbers, worked out as it arrives (ADR-027 step 6)
+HEAPS_CAPS_ATTR static resolver_rifle_info_t list_info[KESTREL_GUN_LIST_MAX];
+static bool list_known[KESTREL_GUN_LIST_MAX];
+
+
+// On the Kestrel service's task, as each gun is read for picking. Working one out makes it the resolver's rifle, so
+// the one in use is put back under the same lock: no solve in between sees the listed gun
+static void on_gun_listed(int slot, const uint8_t * record) {
+    resolver_rifle_info_t info;
+    resolver_rifle_info_t in_use_info;
+    const int using = ballistics_rifle_in_use();
+    xSemaphoreTake(scratch_mutex, portMAX_DELAY);
+    const esp_err_t ret = resolver_set_rifle(record, KL_GUN_RECORD_SIZE, &info);
+    if (using >= 0 && slots[using].have) {
+        ESP_ERROR_CHECK_WITHOUT_ABORT(resolver_set_rifle(slots[using].record, sizeof(slots[using].record),
+                                                         &in_use_info));
+    }
+    xSemaphoreGive(scratch_mutex);
+    if (ret != ESP_OK) {
+        ESP_LOGW(TAG, "listed gun in slot %d does not decode: %s", slot, esp_err_to_name(ret));
+    }
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    list_known[slot] = ret == ESP_OK;
+    if (ret == ESP_OK) {
+        list_info[slot] = info;
+    }
+    xSemaphoreGive(status_mutex);
+}
+
+
+bool ballistics_gun_list_info(int slot, resolver_rifle_info_t * info) {
+    if (slot < 0 || slot >= KESTREL_GUN_LIST_MAX || !(kestrel_get_status().guns_read & (1U << slot))) {
+        return false;
+    }
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    const bool known = list_known[slot];
+    if (known) {
+        *info = list_info[slot];
+    }
+    xSemaphoreGive(status_mutex);
+    return known;
+}
+
+
 // On the Kestrel service's task, after a rifle read or a gun sent from the app
 static void on_rifle_read(const uint8_t * record, size_t len, const kl_live_t * live, kestrel_gun_source_t source,
                           bool replace_kept) {
@@ -782,6 +826,7 @@ esp_err_t ballistics_init(void) {
 
     kestrel_set_rifle_listener(on_rifle_read);
     kestrel_set_gun_lookup(gun_lookup);
+    kestrel_set_gun_listed_listener(on_gun_listed);
     kestrel_set_live_listener(on_live);
     return ESP_OK;
 }

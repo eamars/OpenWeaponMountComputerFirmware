@@ -63,6 +63,7 @@ typedef enum {
     PULL_TARGETS,
     PULL_RIFLE,
     PULL_LIVE,
+    PULL_GUNS,          // every gun, for picking (ADR-027 step 6)
 } pull_kind_t;
 static pull_kind_t pull_kind = PULL_TARGETS;
 static kestrel_live_listener_t live_listener = NULL;
@@ -70,6 +71,16 @@ static kestrel_rifle_listener_t rifle_listener = NULL;
 // The rifle read's buffers, used by the service's task only
 HEAPS_CAPS_ATTR static uint8_t gun_parts[KL_GUN_PARTS_SIZE];
 HEAPS_CAPS_ATTR static uint8_t gun_record[KL_GUN_RECORD_SIZE];
+// The guns read for picking (ADR-027 step 6), by slot, held until the next read; the live solution read with them
+HEAPS_CAPS_ATTR static uint8_t gun_list[KESTREL_GUN_LIST_MAX][KL_GUN_RECORD_SIZE];
+static kl_live_t gun_list_live;
+static bool gun_list_live_ok = false;
+static kestrel_gun_listed_t gun_listed = NULL;
+_Static_assert(KESTREL_GUN_LIST_MAX <= 32, "a bit for each slot in guns_read");
+static volatile bool guns_stop = false;     // Stop: the read ends after the gun being read
+static bool run_is_guns = false;
+static uint32_t keep_slots = 0;
+static int keep_in_use = -1;
 
 // Link events from the NimBLE host task to the service task
 #define EV_SYNCED       (1 << 0)
@@ -105,6 +116,8 @@ static volatile int gattc_status = 0;
 #define REQ_RIFLE  (1 << 3)
 #define REQ_LIVE   (1 << 4)
 #define REQ_RECEIVE (1 << 5)
+#define REQ_GUNS   (1 << 6)
+#define REQ_KEEP   (1 << 7)
 
 // Receiving from the Kestrel app (ADR-027 step 5): the unit as a meter, the app as its phone
 #define KESTREL_RECEIVE_WAIT_MS (5 * 60 * 1000)    // with no phone connected, the receive ends
@@ -908,7 +921,8 @@ static esp_err_t authenticate(void) {
 
 
 // The stop-and-wait exchange for one command (ICD §4.1): RESPONSEs are ACKed with the command's opcode, the
-// Kestrel's COMMANDs with their own; ends on the COMMAND `done_op`, whose packet is returned
+// Kestrel's COMMANDs with their own; ends on the COMMAND `done_op`, whose packet is returned. `timeout_ms` runs from
+// the command and again from each RESPONSE: an answer in parts (a gun, three) goes on while its parts arrive
 static esp_err_t exchange(uint16_t op, const uint8_t * args, uint16_t len, uint16_t done_op, uint32_t timeout_ms,
                           kl_packet_t * done, uint8_t * responses, size_t responses_size, size_t * responses_len,
                           uint16_t * nack_reason) {
@@ -940,6 +954,7 @@ static esp_err_t exchange(uint16_t op, const uint8_t * args, uint16_t len, uint1
                 *responses_len += n;
             }
             if ((ret = send_ack(op)) != ESP_OK) return ret;
+            deadline = now_ms() + timeout_ms;
         }
         else if (p.type == KL_TYPE_COMMAND && p.len >= 2) {
             uint16_t pushed = kl_u16(p.payload);
@@ -1133,6 +1148,139 @@ static esp_err_t read_rifle(kl_live_t * live, bool * live_ok) {
 }
 
 
+// One gun (ICD §6.1 0x0087), into the list when `store`; ESP_ERR_NOT_FOUND past the Kestrel's last gun (NACK 0x0b).
+// The Kestrel selects the gun read (B-1)
+static esp_err_t read_gun_slot(uint16_t slot, bool store) {
+    kl_packet_t p;
+    uint16_t nack_reason = 0;
+    size_t parts_len = 0;
+    const uint8_t args[] = {(uint8_t) (slot & 0xff), (uint8_t) (slot >> 8)};
+    esp_err_t ret = exchange(KL_OP_GET_GUN, args, sizeof(args), KL_OP_EOD, KESTREL_TARGET_TIMEOUT_MS, &p, gun_parts,
+                             sizeof(gun_parts), &parts_len, &nack_reason);
+    if (ret == ESP_ERR_NOT_SUPPORTED && nack_reason == KL_NACK_REJECTED) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    if (ret == ESP_OK) {
+        ret = send_ack(KL_OP_EOD);
+    }
+    if (ret == ESP_OK) {
+        ret = kl_join_gun_record(gun_parts, parts_len, gun_record);
+    }
+    if (ret != ESP_OK) {
+        ESP_LOGW(TAG, "guns: slot %u not read: %s (nack 0x%x)", slot, esp_err_to_name(ret), nack_reason);
+        return ret;
+    }
+    if (store && slot < KESTREL_GUN_LIST_MAX) {
+        memcpy(gun_list[slot], gun_record, KL_GUN_RECORD_SIZE);
+        if (gun_listed != NULL) {
+            gun_listed(slot, gun_list[slot]);      // its numbers, before the list says it is there
+        }
+        xSemaphoreTake(status_mutex, portMAX_DELAY);
+        status.guns_read |= 1U << slot;
+        status.guns_count = slot + 1 > status.guns_count ? slot + 1 : status.guns_count;
+        status.guns_id++;
+        xSemaphoreGive(status_mutex);
+    }
+    return ESP_OK;
+}
+
+
+static int guns_read_count(void) {
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    const int n = __builtin_popcount(status.guns_read);
+    xSemaphoreGive(status_mutex);
+    return n;
+}
+
+
+// Every gun for picking (ADR-027 step 6): the selected one first so it shows at once, every other slot in order until
+// the Kestrel has no more, then the selected one again so the Kestrel is left on it (B-1), then one live solution.
+// A gun that fails to read ends the read with what was read; the selected one is still read again if the link holds
+static esp_err_t read_guns(kl_live_t * live, bool * live_ok, bool * stopped) {
+    uint16_t selected = 0;
+    esp_err_t ret = read_active_gun(&selected);
+    if (ret != ESP_OK) {
+        ESP_LOGW(TAG, "guns: selected slot not read: %s", esp_err_to_name(ret));
+        return ret;
+    }
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    status.guns_reading = true;
+    status.guns_id++;
+    xSemaphoreGive(status_mutex);
+
+    int last = -1;          // the slot read last: the gun the Kestrel is on now
+    bool have_selected = false;
+    if (selected < KESTREL_GUN_LIST_MAX) {
+        set_status(KESTREL_PULL_RUNNING, "Reading the guns");
+        ret = read_gun_slot(selected, true);
+        if (ret == ESP_OK) {
+            have_selected = true;
+            last = selected;
+            xSemaphoreTake(status_mutex, portMAX_DELAY);
+            status.guns_selected = (int8_t) selected;
+            status.guns_id++;
+            xSemaphoreGive(status_mutex);
+        }
+        else if (ret != ESP_ERR_NOT_FOUND) {
+            return ret;
+        }
+    }
+
+    bool all = false;
+    bool more = false;
+    ret = ESP_OK;
+    uint16_t slot = 0;
+    for (; slot < KESTREL_GUN_LIST_MAX; slot++) {
+        if (guns_stop) {
+            *stopped = true;
+            break;
+        }
+        if (have_selected && slot == selected) {
+            continue;
+        }
+        set_status(KESTREL_PULL_RUNNING, "Reading the guns (%d read)", guns_read_count());
+        ret = read_gun_slot(slot, true);
+        if (ret == ESP_ERR_NOT_FOUND) {
+            all = true;
+            ret = ESP_OK;
+            break;
+        }
+        if (ret != ESP_OK) {
+            break;
+        }
+        last = slot;
+    }
+    if (slot == KESTREL_GUN_LIST_MAX && ret == ESP_OK && !*stopped) {
+        // The list is full: one more read says whether the Kestrel has a gun past it
+        esp_err_t past = read_gun_slot(KESTREL_GUN_LIST_MAX, false);
+        if (past == ESP_OK) {
+            more = true;
+            last = KESTREL_GUN_LIST_MAX;
+        }
+        all = past == ESP_ERR_NOT_FOUND;
+    }
+
+    // The Kestrel back on its gun
+    bool restored = have_selected ? last == selected : last < 0;
+    if (have_selected && !restored && read_gun_slot(selected, false) == ESP_OK) {
+        restored = true;
+    }
+    ESP_LOGI(TAG, "guns: %d read, selected slot %d, %s%s, the Kestrel %s on its gun", guns_read_count(),
+             have_selected ? selected : -1, all ? "all" : "not all", more ? ", more than the list holds" : "",
+             restored ? "left" : "NOT left");
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    status.guns_all = all;
+    status.guns_more = more;
+    status.guns_restored = restored;
+    status.guns_id++;
+    xSemaphoreGive(status_mutex);
+    if (ret == ESP_OK && !*stopped) {
+        read_live(live, live_ok);
+    }
+    return ret;
+}
+
+
 static void run_pull(int count) {
     kl_live_t live;
     bool live_ok = false;
@@ -1262,6 +1410,18 @@ static void run_pull(int count) {
         goto stop;
     }
 
+    if (pull_kind == PULL_GUNS) {
+        current_phase = KESTREL_PHASE_RIFLE;
+        bool stopped = false;
+        ret = read_guns(&live, &live_ok, &stopped);
+        if (!stopped && ret != ESP_OK) {
+            failure = guns_read_count() > 0 ? "The read stopped before the last gun" : "Guns not read";
+            goto stop;
+        }
+        phase_done(KESTREL_PHASE_RIFLE);
+        goto stop;
+    }
+
     // TgtInfo: its byte 6 is the designator, 0 = A to J, 1 = 1 to 10 (ICD §7.4)
     uint8_t info[64];
     size_t info_len = 0;
@@ -1307,6 +1467,11 @@ static void run_pull(int count) {
     phase_done(KESTREL_PHASE_LIVE);
 
 stop:
+    // A read of the guns that was stopped says so, whatever the stop made fail
+    const bool guns_stopped = pull_kind == PULL_GUNS && guns_stop;
+    if (guns_stopped) {
+        failure = NULL;
+    }
     // A pull cut short by a settings change says so, not what the cut made fail (a pull that finished keeps its result)
     if (failure != NULL && (xEventGroupGetBits(link_events) & EV_CANCEL)) {
         failure = "Pull cancelled: the Kestrel settings changed";
@@ -1326,14 +1491,30 @@ stop:
     memcpy(status.phase_ms, phase_ms, sizeof(phase_ms));
     status.total_ms = total;
     status.target_max_ms = target_max_ms;
-    if (failure == NULL && live_ok && live_listener != NULL) {
+    if (pull_kind == PULL_GUNS) {
+        gun_list_live = live;
+        gun_list_live_ok = failure == NULL && !guns_stopped && live_ok;
+    }
+    if (failure == NULL && !guns_stopped && live_ok && live_listener != NULL) {
         live_listener(&live, pull_kind == PULL_LIVE ? KESTREL_LIVE_ASKED : KESTREL_LIVE_READ);
     }
     if (pull_kind != PULL_TARGETS) {
         // A rifle or live read never touches the targets' result
         xSemaphoreGive(status_mutex);
-        if (failure != NULL) {
+        if (guns_stopped) {
+            set_status(KESTREL_PULL_IDLE, "Read stopped");
+        }
+        else if (failure != NULL) {
             set_status(KESTREL_PULL_FAILED, "%s", failure);
+        }
+        else if (pull_kind == PULL_GUNS) {
+            const int n = guns_read_count();
+            if (n == 0) {
+                set_status(KESTREL_PULL_DONE, "No guns on the Kestrel");
+            }
+            else {
+                set_status(KESTREL_PULL_DONE, "Read %d gun%s in %.1f s", n, n == 1 ? "" : "s", total / 1000.0);
+            }
         }
         else if (pull_kind == PULL_RIFLE) {
             if (rifle_listener != NULL) {
@@ -1993,6 +2174,32 @@ void kestrel_stream_suspend(bool suspended) {
 }
 
 
+// Keep (ADR-027 step 6): the picked guns as rifles, the one to use last so it is in use; its holds checked against the
+// live solution read with the guns when it is the gun selected on the Kestrel
+static void run_keep(void) {
+    const kestrel_status_t s = kestrel_get_status();
+    int kept = 0;
+    for (int slot = 0; slot < KESTREL_GUN_LIST_MAX && rifle_listener != NULL; slot++) {
+        if ((keep_slots & s.guns_read & (1U << slot)) && slot != keep_in_use) {
+            rifle_listener(gun_list[slot], KL_GUN_RECORD_SIZE, NULL, KESTREL_GUN_FROM_5700, false);
+            kept++;
+        }
+    }
+    if (rifle_listener != NULL && keep_in_use >= 0 && (s.guns_read & (1U << keep_in_use))) {
+        const bool check = keep_in_use == s.guns_selected && gun_list_live_ok;
+        rifle_listener(gun_list[keep_in_use], KL_GUN_RECORD_SIZE, check ? &gun_list_live : NULL, KESTREL_GUN_FROM_5700,
+                       false);
+        kept++;
+    }
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    status.kept_count = (uint8_t) kept;
+    status.kept_id++;
+    xSemaphoreGive(status_mutex);
+    ESP_LOGI(TAG, "keep: %d rifle%s kept, slot %d in use", kept, kept == 1 ? "" : "s", keep_in_use);
+    set_status(KESTREL_PULL_DONE, "Kept %d rifle%s", kept, kept == 1 ? "" : "s");
+}
+
+
 static void service_task_fn(void * param) {
     while (true) {
         uint32_t requests = 0;
@@ -2005,8 +2212,12 @@ static void service_task_fn(void * param) {
         else if (requests & REQ_RECEIVE) {
             run_receive();
         }
-        else if (requests & (REQ_PULL | REQ_RIFLE | REQ_LIVE)) {
-            pull_kind = (requests & REQ_RIFLE) ? PULL_RIFLE : (requests & REQ_LIVE) ? PULL_LIVE : PULL_TARGETS;
+        else if (requests & REQ_KEEP) {
+            run_keep();
+        }
+        else if (requests & (REQ_PULL | REQ_RIFLE | REQ_LIVE | REQ_GUNS)) {
+            pull_kind = (requests & REQ_GUNS) ? PULL_GUNS : (requests & REQ_RIFLE) ? PULL_RIFLE :
+                        (requests & REQ_LIVE) ? PULL_LIVE : PULL_TARGETS;
             run_pull(pull_count);
         }
         if (stream_wanted && !stream_suspended) {
@@ -2040,6 +2251,7 @@ static void start_job(bool search) {
     run_settings = kestrel_settings;
     run_is_search = search;
     run_is_receive = false;
+    run_is_guns = false;
     xEventGroupClearBits(link_events, EV_CANCEL);
     set_status(KESTREL_PULL_RUNNING, "Starting");
 }
@@ -2135,6 +2347,73 @@ esp_err_t kestrel_request_rifle(void) {
     start_job(false);
     xTaskNotify(service_task, REQ_RIFLE, eSetBits);
     return ESP_OK;
+}
+
+
+esp_err_t kestrel_request_guns(void) {
+    esp_err_t ret = pull_allowed();
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    start_job(false);
+    run_is_guns = true;
+    guns_stop = false;
+    gun_list_live_ok = false;
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    status.guns_count = 0;
+    status.guns_read = 0;
+    status.guns_selected = -1;
+    status.guns_reading = false;
+    status.guns_all = false;
+    status.guns_more = false;
+    status.guns_restored = false;
+    status.guns_id++;
+    xSemaphoreGive(status_mutex);
+    xTaskNotify(service_task, REQ_GUNS, eSetBits);
+    return ESP_OK;
+}
+
+
+void kestrel_stop_guns(void) {
+    const kestrel_status_t s = kestrel_get_status();
+    if (!run_is_guns || s.state != KESTREL_PULL_RUNNING) {
+        return;
+    }
+    guns_stop = true;
+    if (!s.guns_reading) {
+        xEventGroupSetBits(link_events, EV_CANCEL);     // still connecting: nothing to put back
+    }
+}
+
+
+bool kestrel_gun_list_record(int slot, uint8_t record[KL_GUN_RECORD_SIZE]) {
+    if (slot < 0 || slot >= KESTREL_GUN_LIST_MAX || !(kestrel_get_status().guns_read & (1U << slot))) {
+        return false;
+    }
+    memcpy(record, gun_list[slot], KL_GUN_RECORD_SIZE);
+    return true;
+}
+
+
+esp_err_t kestrel_keep_guns(uint32_t slots, int in_use) {
+    const kestrel_status_t s = kestrel_get_status();
+    if (s.state == KESTREL_PULL_RUNNING) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (slots == 0 || (slots & ~s.guns_read) != 0 || in_use < 0 || in_use >= KESTREL_GUN_LIST_MAX ||
+        !(slots & (1U << in_use))) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    keep_slots = slots;
+    keep_in_use = in_use;
+    set_status(KESTREL_PULL_RUNNING, "Keeping the rifles");
+    xTaskNotify(service_task, REQ_KEEP, eSetBits);
+    return ESP_OK;
+}
+
+
+void kestrel_set_gun_listed_listener(kestrel_gun_listed_t listener) {
+    gun_listed = listener;
 }
 
 

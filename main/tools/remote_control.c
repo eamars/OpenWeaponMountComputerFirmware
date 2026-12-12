@@ -75,7 +75,7 @@
 #define RC_REBOOT_DELAY_US (100 * 1000)
 #define RC_IDLE_WAKE_MAX_S 3600     // `idle <s>`: the longest timed idle
 
-#define RC_MAX_ARGS 6   // "settings open How to pair"
+#define RC_MAX_ARGS 10  // "settings open How to pair"; "kestrel keep" and its slots
 
 #define RC_BT_DEPTH 24
 #define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass beep rifle stage weather solve"
@@ -950,6 +950,50 @@ static bool rc_cmd_kestrel(int argc, char **argv, char *reply, size_t reply_size
             return rc_reply(reply, reply_size, false, "@err kestrel %s", s.message);
         }
         return rc_reply(reply, reply_size, true, "@ok kestrel rifle");
+    }
+    if (argc >= 2 && strcmp(argv[1], "guns") == 0) {
+        // kestrel guns: read every gun on the Kestrel for picking (ADR-027 step 6); kestrel guns stop stops it;
+        // kestrel guns list: what was read (n= slots known, read= a bit each, sel= the Kestrel's, all, more, back=
+        // the Kestrel left on its gun) and each gun read, slot=name, '!' when it cannot be used
+        if (argc == 3 && strcmp(argv[2], "stop") == 0) {
+            kestrel_stop_guns();
+            return rc_reply(reply, reply_size, true, "@ok kestrel guns stop");
+        }
+        if (argc == 3 && strcmp(argv[2], "list") == 0) {
+            const kestrel_status_t s = kestrel_get_status();
+            char names[400] = "";
+            size_t used = 0;
+            for (int slot = 0; slot < KESTREL_GUN_LIST_MAX && used < sizeof(names) - 20; slot++) {
+                resolver_rifle_info_t info;
+                if (!(s.guns_read & (1U << slot))) {
+                    continue;
+                }
+                const bool known = ballistics_gun_list_info(slot, &info);
+                used += snprintf(&names[used], sizeof(names) - used, " %d=%s%s", slot, known ? info.name : "?",
+                                 known ? "" : "!");
+            }
+            return rc_reply(reply, reply_size, true,
+                            "@ok kestrel guns n=%d read=%08lx sel=%d all=%d more=%d back=%d kept=%d%s",
+                            s.guns_count, (unsigned long) s.guns_read, s.guns_selected, s.guns_all, s.guns_more,
+                            s.guns_restored, s.kept_count, names);
+        }
+        esp_err_t ret = kestrel_request_guns();
+        if (ret != ESP_OK) {
+            return rc_reply(reply, reply_size, false, "@err kestrel %s", kestrel_get_status().message);
+        }
+        return rc_reply(reply, reply_size, true, "@ok kestrel guns");
+    }
+    if (argc >= 3 && strcmp(argv[1], "keep") == 0) {
+        // kestrel keep <in_use> [slot ...]: keep the guns read in those slots, <in_use> in use (ADR-027 step 6)
+        const int in_use = atoi(argv[2]);
+        uint32_t slots = in_use >= 0 && in_use < 32 ? 1U << in_use : 0;
+        for (int i = 3; i < argc; i++) {
+            const int slot = atoi(argv[i]);
+            slots |= slot >= 0 && slot < 32 ? 1U << slot : 0;
+        }
+        esp_err_t ret = kestrel_keep_guns(slots, in_use);
+        return rc_reply(reply, reply_size, ret == ESP_OK, ret == ESP_OK ? "@ok kestrel keep" : "@err kestrel keep %s",
+                        esp_err_to_name(ret));
     }
     if (argc >= 2 && strcmp(argv[1], "receive") == 0) {
         // kestrel receive: wait for a gun from the Kestrel app (ADR-027 step 5); kestrel receive stop ends it;

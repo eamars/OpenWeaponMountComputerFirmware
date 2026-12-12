@@ -62,6 +62,7 @@ The fifth is a decision: with Card size 1, the targets kept past the card still 
 **Open:**
 
 - The owner's walk from an empty unit to Send (step 4's first check), with a rifle. The screens with holds and Send were seen with the Kestrel emulator on 2026-12-12 (below).
+- The owner picks guns from a Kestrel 5700 on the unit without being told how (step 6's check). Built and tested with the emulator on 2026-12-12 (below).
 
 ## The owner's first use (2026-12-10)
 
@@ -163,3 +164,27 @@ From the PC, before the phone: both forms; Append of two; Override where the fir
 Once the app knows the unit, it reconnects whenever the unit advertises: the waiting page goes to "Connected" by itself while the app is open.
 
 Both builds clean. The unit keeps the owner's three guns. The emulator was put back to PC/Mobile with its HUD list as found; its guns are the owner's earlier Override (TAC22-16 and 6.5cm-147-24, the latter in use); 6.5cm-140-24, used in the earlier tests, is no longer on it.
+
+## Step 6: picking the Kestrel 5700's guns (2026-12-12)
+
+The unit on COM13 over Wi-Fi, the emulated meter (firmware 2.29) in Device mode and HUD Connect. Its guns were changed for the tests from the PC as a phone would (EraseGuns, SetGun), saved first and put back after.
+
+**The normal path, from the screen:** Rifles, Fetch gun data, Kestrel 5700 opens the page; "In HUD Connect, pick", the unit's HUD name and "Waiting for the Kestrel..." until the meter picks it; then "Reading the guns...", the selected gun first and ticked, the others as they arrive; then "Tap the guns to keep", "2 guns • up to six". Two guns read in 28 s; Keep 2 opened "2 kept, in use" with the selected gun in use, its holds the Kestrel's (`k=u=-22.10/-2.88/-4.63`). Eight guns in 70 s; 30 guns in 218 s, the list's limit, "30 guns • up to six". In both rotations the page lays out as the others.
+
+**The Kestrel left on its gun:** after every whole read (`back=1`). Seen on the meter's own screen with a gun whose holds differ from the others: mid-read it showed another gun's (E 1392.1), after Back its own again (E 22.10).
+
+**The failure modes:**
+- A Kestrel with no guns: "No guns found", "Nothing to keep", in 6 s.
+- Nothing ticked: no Keep. A seventh tick does nothing; the others greyed, "Six ticked: the most"; Keep 6 kept six, the selected gun in use.
+- Back during a read: the read stopped after the gun it was on, the selected gun was read again ("Read stopped"), and the meter showed its own gun.
+- The link dropped (the meter's Bluetooth turned off after two guns): "The read stopped", "3 guns read • up to six", "Check the Kestrel's gun"; the three guns still tickable.
+- A gun the unit cannot work out (a custom drag model whose curve starts with NaN; the meter kept it as sent): greyed, "Cannot be used here", a tap does nothing; it was the selected gun, so nothing was ticked at first. Keep 1 of another gun: "Kept and in use", no holds check, as the Kestrel was not on that gun.
+- More guns than the list: not possible from a Kestrel. The emulated meter refused a 31st gun (NACK `0x0b`); with 30 the unit read all and found no 31st.
+
+**Found on the way:**
+- The first read failed on the emulator: one part of a gun about every 5 s, and the unit allowed 10 s for a whole gun. The time allowed now runs again from each part.
+- The meter changes a drag model it does not know (0xEE) to G1 when it stores the gun. It keeps a custom drag model with an empty curve, which the unit takes as usable; the ICD says the meter has no solution for such a gun. A question for the resolver, not this step.
+- The remote control has `kestrel guns`, `kestrel guns stop`, `kestrel guns list` and `kestrel keep <in use> <slots>`, and takes up to 10 words.
+
+Both builds clean. The unit keeps 6.5cm-147-24 (read from the emulator), in Phone mode. The emulator was put back: its two guns byte for byte as before, 6.5cm-147-24 in use, PC/Mobile, HUD Connect's name HUD-8626470 (HUD-3861330 is still in its list).
+
