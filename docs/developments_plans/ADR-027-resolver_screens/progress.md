@@ -62,7 +62,6 @@ The fifth is a decision: with Card size 1, the targets kept past the card still 
 **Open:**
 
 - The owner's walk from an empty unit to Send (step 4's first check), with a rifle. The screens with holds and Send were seen with the Kestrel emulator on 2026-12-12 (below).
-- The owner picks guns from a Kestrel 5700 on the unit without being told how (step 6's check). Built and tested with the emulator on 2026-12-12 (below).
 
 ## The owner's first use (2026-12-10)
 
@@ -188,3 +187,6 @@ The unit on COM13 over Wi-Fi, the emulated meter (firmware 2.29) in Device mode 
 
 Both builds clean. The unit keeps 6.5cm-147-24 (read from the emulator), in Phone mode. The emulator was put back: its two guns byte for byte as before, 6.5cm-147-24 in use, PC/Mobile, HUD Connect's name HUD-8626470 (HUD-3861330 is still in its list).
 
+## Step 6 with the owner's Kestrel (2026-12-12)
+
+The owner, on their own, with their Kestrel 5700 in Phone mode ("Looks good"). The unit first connected to the Kestrel last saved for Phone mode, the emulated meter; the owner went back, searched, and picked theirs. It read its 11 guns in 39.5 s (about 2.7 s a gun), the selected one (slot 9) first, and left the Kestrel on it. The owner kept four (223-55-FMJ, 6.5cm-140-24, 6.5cm-147-30, 223-73-ELDM); 223-73-ELDM, the selected gun, in use. Its holds and the Kestrel's: `k=u=-37.06/3.57/7.13`.
