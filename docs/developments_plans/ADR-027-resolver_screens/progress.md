@@ -62,7 +62,7 @@ The fifth is a decision: with Card size 1, the targets kept past the card still 
 **Open:**
 
 - The owner's walk from an empty unit to Send (step 4's first check), with a rifle. The screens with holds and Send were seen with the Kestrel emulator on 2026-12-12 (below).
-- Step 5, a rifle from the Kestrel app, brought into this ADR by the owner on 2026-12-12: not started.
+- Step 5, a rifle from the Kestrel app, brought into this ADR by the owner on 2026-12-12: built and proven with the PC acting as the app (below). Left: a gun sent from the owner's phone, with its holds against the Kestrel's for the same gun.
 
 ## The owner's first use (2026-12-10)
 
@@ -129,3 +129,17 @@ The same unit, linked to the Kestrel emulator (firmware 2.29) in HUD Connect thr
 **The temperature decision, seen:** with Update on Kestrel the unit read 18.5 °C (the emulator set to 18.4 °C); with Update back on Hand the value stayed; +1 gave 19 °C, then -1 gave 18 °C.
 
 Nothing was off the boards. The unit was put back as found: no rifle, an empty stage, the weather by hand (15 °C, 50 %, latitude 0.0, changed by the Kestrel read), Kestrel in Phone mode, portrait, on the level. The dope card keeps the three sent targets.
+
+## Step 5: a rifle from the Kestrel app, with the PC as the app (2026-12-12)
+
+The unit on COM13 (on battery, over Wi-Fi), updated over the air to the step's build. The PC played the app with the library's client: the app's own session as recorded, then the gun the app sent on 2026-12-03 (EraseGuns all, SetGun, its three parts, end of data), renamed APP-TEST.
+
+**What the app would see:** the unit advertised the LiNK service 0329 with NK's manufacturer data `ea00 0a00ffff` (model 10, a 5700AL) from its own random address, under the name ELITE - 3861330. Device Information read Kestrel by NK, 5700AL, the unit number, Rev 14, 1.60; Battery the unit's charge; the stream version 0.09. The privacy status was 00, the authentication worked from the meter's side and the link was encrypted. Serial 3861330, name ELITE - 3861330, the three settings records, a live solution refused with "no solution" (0x0c), and the guns read slot by slot until "index out of range" (none, then APP-TEST).
+
+**The gun:** every part and the end of data were acknowledged. The unit kept APP-TEST, in use, its bytes the same as sent; its page says From Kestrel app, and still does after a restart. "Received and in use" with Done, then the rifle outlined with a tick on Rifles.
+
+**The page, as board 27.4 draws it, in both rotations:** Fetch gun data with Kestrel 5700 and Kestrel app ("Sent from the phone"); "In the Kestrel app, connect to", the name, "Waiting for the phone..." and Stop. Stop ended the receive and went back to Fetch gun data. A PC that left before sending a gun put the unit back to waiting. Five minutes with no phone ended it, the Kestrel app button saying "No phone connected in 5 minutes".
+
+**Nothing else moved:** a HUD read from the emulator afterwards took 15.4 s and its holds agreed with the meter's (`k=u=-22.70/-3.11/-4.99`).
+
+Both builds clean. The unit was put back as found: no rifle, an empty stage, the weather by hand, Kestrel in Phone mode, portrait, on the level. The emulator was put back too: PC/Mobile, its HUD list as found (only HUD-8626470; HUD-3861330, added on 2026-12-12, removed).

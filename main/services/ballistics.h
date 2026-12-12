@@ -6,6 +6,7 @@
 
 #include "esp_err.h"
 #include "kestrel_link.h"
+#include "kestrel_service.h"
 #include "resolver.h"
 
 // The ballistic resolver's state on the unit (ADR-023): the rifle in use, kept in NVS and given to the resolver, the
@@ -111,6 +112,8 @@ int ballistics_rifle_in_use(void);
 esp_err_t ballistics_use_rifle(int index);
 /** @brief Forget kept rifle `index`; when it was in use, no rifle is */
 esp_err_t ballistics_delete_rifle(int index);
+/** @brief Where kept rifle `index` came from (kestrel_gun_source_t): a Kestrel 5700, or the Kestrel app */
+kestrel_gun_source_t ballistics_rifle_source(int index);
 
 /** @brief Load the rifle in use and take the Kestrel's rifle reads from now on. Needs NVS and the Kestrel service */
 esp_err_t ballistics_init(void);

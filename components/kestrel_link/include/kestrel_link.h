@@ -2,8 +2,8 @@
 #define KESTREL_LINK_H_
 
 // The Kestrel 5700 LiNK protocol, transport-free (kestrel_5700_connect_library, docs/ICD.md rev 1.18): HDLC
-// framing with a CRC-16/X.25, packets, AES-128 link encryption and the host side of the authentication, and the
-// decoding of the records this firmware reads. No BLE, no tasks, no allocation: the caller moves the bytes.
+// framing with a CRC-16/X.25, packets, AES-128 link encryption and the authentication (either side), and the
+// records this firmware reads, serves and takes. No BLE, no tasks, no allocation: the caller moves the bytes.
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -21,22 +21,37 @@ extern "C" {
 #define KL_TYPE_ACK      4
 #define KL_TYPE_NACK     5
 
-// Opcodes this firmware sends or answers (ICD §6.1, §6.3, §14.2); all reads, or the authentication
+// Opcodes this firmware sends or answers (ICD §6.1, §6.3, §14.2): reads and the authentication; as a meter for the
+// Kestrel app (ADR-027 step 5) it also answers the app's reads and takes SetGun
+#define KL_OP_GET_SERIAL            0x0006
+#define KL_OP_GET_NAME              0x000a
 #define KL_OP_EOD                   0x0012
 #define KL_OP_REQUEST_AUTH          0x007e
 #define KL_OP_AUTH_DATA             0x007f
 #define KL_OP_GET_PRIVACY_STATUS    0x0081  // the phone link's first command; not on a HUD link
 #define KL_OP_GET_SETTINGS          0x0084
+#define KL_OP_ERASE_GUNS            0x0086  // from the app: a meter's guns; the unit keeps its rifles
+#define KL_OP_SET_GUN               0x0088  // from the app: [u16 target][01 00 00 00], then the record (ICD §6.4)
 #define KL_OP_GET_GUN               0x0087  // [u16 slot]; selects that gun on the Kestrel (ICD B-1): read only the
                                             // selected one
 #define KL_OP_GET_ACTIVE_GUN        0x0094  // [00][u16 0]: the selected gun's slot (ICD §7.7, B-2)
 #define KL_OP_SET_FULL_SOLN         0x008a  // the Kestrel's reply to CALC_FULL_SOLN
 #define KL_OP_CALC_FULL_SOLN        0x0093  // only with the Target Card arguments [t][t][ff][00] (SAFE)
+#define KL_OP_START_STOP_STREAMING  0x0092  // from the app: all-zero arguments, as it stops streaming
 #define KL_OP_GET_REMOTE_SOLN       0x00a0  // the live solution; args [type 0][counter] (SAFE, ICD §6.1)
 #define KL_OP_SET_REMOTE_SOLN       0x00a1  // the Kestrel's reply to GET_REMOTE_SOLN
 #define KL_OP_FREE_TO_COMMUNICATE   0x00a8  // the Kestrel's first frame on a HUD link
 
+// NACK reasons (ICD §8)
+#define KL_NACK_UNSUPPORTED         0x03    // no such command
+#define KL_NACK_CHECKSUM            0x06    // a received record's checksum is wrong
+#define KL_NACK_NOT_AVAILABLE       0x0a    // no function for it on this model
+#define KL_NACK_REJECTED            0x0b    // index out of range, a failed check
+#define KL_NACK_NO_SOLUTION         0x0c
+
+#define KL_SETTINGS_GUN_TRANSFER    0
 #define KL_SETTINGS_TGT_INFO        2
+#define KL_SETTINGS_BAL_INFO        3
 #define KL_TARGET_COUNT             10      // targets per Target Card sector
 
 #define KL_PACKET_MAX               256     // largest packet this firmware handles (payload + 4)
@@ -138,6 +153,23 @@ esp_err_t kl_decode_remote_solution(const kl_packet_t * packet, kl_live_t * live
  * @return ESP_OK, or ESP_ERR_INVALID_RESPONSE when they are not parts 0, 1 and 2 of the expected sizes
  */
 esp_err_t kl_join_gun_record(const uint8_t * parts, size_t len, uint8_t record[KL_GUN_RECORD_SIZE]);
+
+/**
+ * @brief Split a record into GetGun's three RESPONSE parts, each with its 2-byte header, for slot `slot` (the
+ * record's own slot field is set to it; its checksum does not cover the field)
+ */
+void kl_split_gun_record(const uint8_t record[KL_GUN_RECORD_SIZE], uint16_t slot, uint8_t parts[KL_GUN_PARTS_SIZE]);
+
+// A gun sent with SetGun (ICD §6.4 0x0088): three RESPONSE parts of 219, 219 and 28 bytes, each led by its 2-byte
+// part number; together the 430 record bytes, 28 bytes the app adds, and a CRC-16/MCRF4XX over both
+#define KL_GUN_UPLOAD_SIZE (217 + 217 + 26)
+
+/**
+ * @brief The record a gun sent with SetGun is kept as: as GetGun gives it, slot 0, its checksum worked out
+ * @param upload the three parts joined, each without its 2-byte header
+ * @return ESP_OK, ESP_ERR_INVALID_SIZE, or ESP_ERR_INVALID_CRC when the upload's checksum is wrong
+ */
+esp_err_t kl_gun_record_from_upload(const uint8_t * upload, size_t len, uint8_t record[KL_GUN_RECORD_SIZE]);
 
 /** @brief Check the framing, CRC and crypto against the ICD's test vectors; logs and returns the result */
 esp_err_t kl_self_test(void);

@@ -27,6 +27,7 @@
 #include "low_power_mode.h"
 #include "mem_diag.h"
 #include "ota_mode.h"
+#include "pmic_axp2101.h"
 #include "wifi.h"
 
 #define TAG "Kestrel"
@@ -103,6 +104,15 @@ static volatile int gattc_status = 0;
 #define REQ_STREAM (1 << 2)
 #define REQ_RIFLE  (1 << 3)
 #define REQ_LIVE   (1 << 4)
+#define REQ_RECEIVE (1 << 5)
+
+// Receiving from the Kestrel app (ADR-027 step 5): the unit as a meter, the app as its phone
+#define KESTREL_RECEIVE_WAIT_MS (5 * 60 * 1000)    // with no phone connected, the receive ends
+static bool run_is_receive = false;     // the running job is a receive: the Kestrel settings do not end it
+static bool meter = false;              // the stack is up as a meter (the app's), not as a HUD
+static kestrel_gun_lookup_t gun_lookup = NULL;
+HEAPS_CAPS_ATTR static uint8_t upload[KL_GUN_UPLOAD_SIZE];
+static char receive_name[24];           // "ELITE - " + serial (board 27.4)
 
 static char hud_serial[8];              // 7 digits
 static char hud_name[16];               // "HUD-" + serial
@@ -296,7 +306,125 @@ static const struct ble_gatt_svc_def gatt_services[] = {
 };
 
 
+/*
+GATT: a Kestrel 5700 as the Kestrel app expects it (ICD §2.1), for receiving guns from the app (ADR-027 step 5):
+the LiNK service, Battery, Device Information and the live stream's service with its version only. Firmware 1.60,
+the newest the app has offered a 5700AL, so it offers no update
+*/
+static const char meter_model[] = "5700AL";
+static const char meter_hardware[] = "Rev 14";
+static const char meter_firmware[] = "1.60";
+static const char meter_stream_version[] = "0.09";
+#define STREAM_UUID(b12, b13) BLE_UUID128_INIT(0xdb, 0x74, 0x38, 0x02, 0xec, 0x44, 0x4e, 0xb2, 0xa1, 0xde, 0xb4, 0xea, \
+                                               b12, b13, 0x29, 0x03)
+static const ble_uuid128_t stream_svc_uuid = STREAM_UUID(0x00, 0x00);
+static const ble_uuid128_t stream_version_uuid = STREAM_UUID(0x00, 0x02);
+
+
+static int battery_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt * ctxt, void * arg) {
+    if (ctxt->op != BLE_GATT_ACCESS_OP_READ_CHR) {
+        return BLE_ATT_ERR_UNLIKELY;
+    }
+    const int percent = pmic_get_status().battery_percentage;
+    const uint8_t level = (uint8_t) (percent < 0 ? 0 : percent > 100 ? 100 : percent);
+    return os_mbuf_append(ctxt->om, &level, 1) == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
+}
+
+
+static const struct ble_gatt_svc_def meter_services[] = {
+    {
+        .type = BLE_GATT_SVC_TYPE_PRIMARY,
+        .uuid = &link_svc_uuid.u,
+        .characteristics = (struct ble_gatt_chr_def[]) {
+            { .uuid = &link_table_uuid.u, .access_cb = chr_access, .arg = (void *) CHR_TABLE, .flags = BLE_GATT_CHR_F_READ },
+            { .uuid = &link_out_uuid.u, .access_cb = chr_access, .arg = (void *) CHR_LINK_OUT,
+              .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_INDICATE, .val_handle = &link_out_handle },
+            { .uuid = &link_in_uuid.u, .access_cb = chr_access, .arg = (void *) CHR_LINK_IN,
+              .flags = BLE_GATT_CHR_F_WRITE },
+            { 0 },
+        },
+    },
+    {
+        .type = BLE_GATT_SVC_TYPE_PRIMARY,
+        .uuid = BLE_UUID16_DECLARE(0x180f),
+        .characteristics = (struct ble_gatt_chr_def[]) {
+            { .uuid = BLE_UUID16_DECLARE(0x2a19), .access_cb = battery_access, .flags = BLE_GATT_CHR_F_READ },
+            { 0 },
+        },
+    },
+    {
+        .type = BLE_GATT_SVC_TYPE_PRIMARY,
+        .uuid = BLE_UUID16_DECLARE(0x180a),
+        .characteristics = (struct ble_gatt_chr_def[]) {
+            { .uuid = BLE_UUID16_DECLARE(0x2a29), .access_cb = dis_access, .arg = (void *) dis_manufacturer, .flags = BLE_GATT_CHR_F_READ },
+            { .uuid = BLE_UUID16_DECLARE(0x2a24), .access_cb = dis_access, .arg = (void *) meter_model, .flags = BLE_GATT_CHR_F_READ },
+            { .uuid = BLE_UUID16_DECLARE(0x2a25), .access_cb = dis_access, .arg = (void *) hud_serial, .flags = BLE_GATT_CHR_F_READ },
+            { .uuid = BLE_UUID16_DECLARE(0x2a27), .access_cb = dis_access, .arg = (void *) meter_hardware, .flags = BLE_GATT_CHR_F_READ },
+            { .uuid = BLE_UUID16_DECLARE(0x2a26), .access_cb = dis_access, .arg = (void *) meter_firmware, .flags = BLE_GATT_CHR_F_READ },
+            { 0 },
+        },
+    },
+    {
+        .type = BLE_GATT_SVC_TYPE_PRIMARY,
+        .uuid = &stream_svc_uuid.u,
+        .characteristics = (struct ble_gatt_chr_def[]) {
+            { .uuid = &stream_version_uuid.u, .access_cb = dis_access, .arg = (void *) meter_stream_version, .flags = BLE_GATT_CHR_F_READ },
+            { 0 },
+        },
+    },
+    { 0 },
+};
+
+
 static int gap_event(struct ble_gap_event * event, void * arg);
+
+// Advertising as a meter the Kestrel app lists (its scan, version 1.4.3): the live stream's service and NK's
+// manufacturer data, whose first two bytes are the model code, 10 = 5700AL, one the app sends guns to; the name in
+// the scan response. From a fixed random address made from the unit's own: a Kestrel paired with this unit as its
+// HUD reconnects to the HUD's address as soon as it sees it (ICD H-1), and would take the link the phone needs
+static int start_meter_advertising(void) {
+    uint8_t adv[31];
+    uint8_t rsp[31];
+    size_t a = 0, r = 0;
+
+    adv[a++] = 2; adv[a++] = BLE_HS_ADV_TYPE_FLAGS; adv[a++] = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
+    adv[a++] = 17; adv[a++] = BLE_HS_ADV_TYPE_COMP_UUIDS128;
+    memcpy(&adv[a], stream_svc_uuid.value, 16); a += 16;
+    static const uint8_t nk_meter[] = {0xea, 0x00, 0x0a, 0x00, 0xff, 0xff};
+    adv[a++] = 1 + sizeof(nk_meter); adv[a++] = BLE_HS_ADV_TYPE_MFG_DATA;
+    memcpy(&adv[a], nk_meter, sizeof(nk_meter)); a += sizeof(nk_meter);
+
+    const size_t name_len = strlen(receive_name);
+    rsp[r++] = 1 + name_len; rsp[r++] = BLE_HS_ADV_TYPE_COMP_NAME;
+    memcpy(&rsp[r], receive_name, name_len); r += name_len;
+
+    // A static random address: the two top bits set; not the public address's bytes
+    uint8_t addr[6];
+    int rc = ble_hs_id_copy_addr(BLE_ADDR_PUBLIC, addr, NULL);
+    if (rc == 0) {
+        addr[0] ^= 0x5a;
+        addr[5] |= 0xc0;
+        rc = ble_hs_id_set_rnd(addr);
+    }
+    if (rc == 0) {
+        rc = ble_gap_adv_set_data(adv, a);
+    }
+    if (rc == 0) {
+        rc = ble_gap_adv_rsp_set_data(rsp, r);
+    }
+    if (rc == 0) {
+        struct ble_gap_adv_params params = {
+            .conn_mode = BLE_GAP_CONN_MODE_UND,
+            .disc_mode = BLE_GAP_DISC_MODE_GEN,
+        };
+        rc = ble_gap_adv_start(BLE_OWN_ADDR_RANDOM, NULL, BLE_HS_FOREVER, &params, gap_event, NULL);
+    }
+    if (rc != 0) {
+        ESP_LOGE(TAG, "advertising as a meter failed: %d", rc);
+    }
+    return rc;
+}
+
 
 // Advertising as a HUD the Kestrel lists and offers as available (ICD §14.3 step 1): the name in the
 // advertisement; the HUD service and NK's manufacturer data in the scan response
@@ -462,6 +590,9 @@ static int gap_event(struct ble_gap_event * event, void * arg) {
             conn_handle = event->connect.conn_handle;
             xEventGroupClearBits(link_events, EV_DISCONNECTED);
             xEventGroupSetBits(link_events, EV_CONNECTED);
+        }
+        else if (meter) {
+            start_meter_advertising();
         }
         else {
             start_advertising();
@@ -869,6 +1000,7 @@ static bool wait_link(EventBits_t bits, uint32_t timeout_ms) {
 
 
 static esp_err_t stack_start(void) {
+    const struct ble_gatt_svc_def * services = meter ? meter_services : gatt_services;
     xEventGroupClearBits(link_events, 0xff);
     xStreamBufferReset(rx_stream);
     conn_handle = BLE_HS_CONN_HANDLE_NONE;
@@ -881,12 +1013,12 @@ static esp_err_t stack_start(void) {
     ble_hs_cfg.sync_cb = on_sync;
     ble_svc_gap_init();
     ble_svc_gatt_init();
-    int rc = ble_gatts_count_cfg(gatt_services);
+    int rc = ble_gatts_count_cfg(services);
     if (rc == 0) {
-        rc = ble_gatts_add_svcs(gatt_services);
+        rc = ble_gatts_add_svcs(services);
     }
     if (rc == 0) {
-        rc = ble_svc_gap_device_name_set(hud_name);
+        rc = ble_svc_gap_device_name_set(meter ? receive_name : hud_name);
     }
     if (rc != 0) {
         ESP_LOGE(TAG, "GATT setup failed: %d", rc);
@@ -1204,7 +1336,7 @@ stop:
         }
         else if (pull_kind == PULL_RIFLE) {
             if (rifle_listener != NULL) {
-                rifle_listener(gun_record, sizeof(gun_record), live_ok ? &live : NULL);
+                rifle_listener(gun_record, sizeof(gun_record), live_ok ? &live : NULL, KESTREL_GUN_FROM_5700);
             }
             set_status(KESTREL_PULL_DONE, "Read the rifle in %.1f s", total / 1000.0);
         }
@@ -1227,6 +1359,320 @@ stop:
     }
     else {
         set_status(KESTREL_PULL_FAILED, "%s", failure);
+    }
+}
+
+
+/*
+----------------------------------------------------
+Receiving from the Kestrel app (ADR-027 step 5): the unit as a meter, the app as its phone. The app reads a
+meter's settings, serial and guns, then sends a gun with SetGun (library: docs/decoded_session_trace.txt, ICD §6.4)
+----------------------------------------------------
+*/
+
+// The settings records as a meter sent them (ICD §7.4, 2026-10-31): static configuration, not its state
+static const uint8_t settings_gun_transfer[] = {0x00, 0x00, 0x00, 0x00, 0x1e, 0x13, 0x00};
+static const uint8_t settings_tgt_info[] = {0x00, 0x00, 0x00, 0x00, 0x0a, 0x00, 0x01, 0x00};
+static const uint8_t settings_bal_info[] = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x96, 0x43, 0x00, 0xa0, 0x8c, 0x45, 0x0a, 0xd7, 0x23, 0x3c, 0x00, 0x00, 0x00,
+    0x40, 0x5c, 0x8f, 0x22, 0x40, 0x33, 0x33, 0xcb, 0x41, 0xac, 0xe2, 0xa5, 0x3e, 0x90, 0x65, 0xc2, 0x42, 0x5c, 0x8f,
+    0x22, 0x40, 0x9a, 0x99, 0xe4, 0x42, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2c, 0x42, 0x00, 0x00, 0x00, 0x00, 0x66,
+    0x66, 0x18, 0x42, 0x00, 0x00, 0x80, 0x3f, 0x48, 0xe1, 0xb6, 0x42, 0x48, 0xe1, 0xb6, 0x41, 0x9a, 0x29, 0x9d, 0x45,
+    0x00, 0x00, 0xb4, 0xc2, 0x00, 0x00, 0xb4, 0x42, 0x52, 0x38, 0x36, 0xc2, 0x00, 0x00, 0x70, 0x42, 0x5c, 0x2f, 0xcb,
+    0x43, 0x7b, 0x74, 0x87, 0x44, 0x00, 0x00, 0xfa, 0xc4, 0x00, 0xc0, 0x0f, 0x46, 0xcd, 0x88, 0x99, 0xc5, 0x66, 0x16,
+    0x67, 0x46, 0x00, 0x00, 0x00, 0x00, 0xe5, 0xd0, 0xb2, 0x41, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0xc0, 0x40,
+};
+_Static_assert(sizeof(settings_bal_info) == 152, "BalInfoSettings is 152 bytes (ICD §7.4)");
+
+
+static esp_err_t send_nack(uint16_t op, uint16_t reason) {
+    const uint8_t payload[4] = {op & 0xff, op >> 8, reason & 0xff, reason >> 8};
+    return send_packet(KL_TYPE_NACK, payload, sizeof(payload));
+}
+
+
+// One RESPONSE of a reply, which the app ACKs with the command's opcode (ICD §4.1 X-2)
+static esp_err_t meter_respond(uint16_t op, const uint8_t * data, uint16_t len) {
+    kl_packet_t p;
+    esp_err_t ret = send_packet(KL_TYPE_RESPONSE, data, len);
+    return ret == ESP_OK ? expect(KL_TYPE_ACK, op, KESTREL_REPLY_TIMEOUT_MS, &p) : ret;
+}
+
+
+// The end of a reply of several parts: EOD, which the app ACKs (X-4)
+static esp_err_t meter_end(void) {
+    kl_packet_t p;
+    esp_err_t ret = send_command(KL_OP_EOD, NULL, 0);
+    return ret == ESP_OK ? expect(KL_TYPE_ACK, KL_OP_EOD, KESTREL_REPLY_TIMEOUT_MS, &p) : ret;
+}
+
+
+// ICD §5.3 from the Kestrel's side, once the app has asked for it (step 5): the meter's challenge and the app's proof,
+// then the app's challenge and the meter's proof; every frame after the app's last ACK is encrypted
+static esp_err_t meter_authenticate(void) {
+    kl_packet_t p;
+    uint8_t nonce[16];
+    uint8_t proof[36];
+    esp_err_t ret;
+
+    if ((ret = send_ack(KL_OP_REQUEST_AUTH)) != ESP_OK) return ret;
+    esp_fill_random(nonce, sizeof(nonce));
+    if ((ret = send_command(KL_OP_AUTH_DATA, nonce, sizeof(nonce))) != ESP_OK) return ret;
+    if ((ret = expect(KL_TYPE_ACK, KL_OP_AUTH_DATA, KESTREL_REPLY_TIMEOUT_MS, &p)) != ESP_OK) return ret;
+    if ((ret = expect(KL_TYPE_RESPONSE, -1, KESTREL_REPLY_TIMEOUT_MS, &p)) != ESP_OK) return ret;
+    if (!kl_auth_verify(p.payload, p.len, nonce)) {
+        send_nack(KL_OP_AUTH_DATA, KL_NACK_REJECTED);
+        return ESP_ERR_INVALID_CRC;
+    }
+    if ((ret = send_ack(KL_OP_AUTH_DATA)) != ESP_OK) return ret;
+
+    static const uint8_t request_auth_args[] = {0x00};
+    if ((ret = send_command(KL_OP_REQUEST_AUTH, request_auth_args, sizeof(request_auth_args))) != ESP_OK) return ret;
+    if ((ret = expect(KL_TYPE_ACK, KL_OP_REQUEST_AUTH, KESTREL_REPLY_TIMEOUT_MS, &p)) != ESP_OK) return ret;
+    if ((ret = expect(KL_TYPE_COMMAND, KL_OP_AUTH_DATA, KESTREL_REPLY_TIMEOUT_MS, &p)) != ESP_OK) return ret;
+    if (p.len < 2 + 16) return ESP_ERR_INVALID_RESPONSE;
+    memcpy(nonce, &p.payload[2], 16);
+    if ((ret = send_ack(KL_OP_AUTH_DATA)) != ESP_OK) return ret;
+    if ((ret = kl_auth_response(nonce, proof)) != ESP_OK) return ret;
+    if ((ret = send_packet(KL_TYPE_RESPONSE, proof, sizeof(proof))) != ESP_OK) return ret;
+    if ((ret = expect(KL_TYPE_ACK, KL_OP_AUTH_DATA, KESTREL_REPLY_TIMEOUT_MS, &p)) != ESP_OK) return ret;
+    encrypted = true;
+    ESP_LOGI(TAG, "receive: the app authenticated");
+    return ESP_OK;
+}
+
+
+// A gun as the app sends it after SetGun: its parts, each ACKed with SetGun's opcode, then EOD. Kept as a rifle read
+// from a Kestrel is; a wrong checksum is refused (ICD §8 0x06)
+static esp_err_t meter_take_gun(void) {
+    size_t len = 0;
+    uint16_t next_part = 0;
+    bool whole = true;
+    set_status(KESTREL_PULL_RUNNING, "Receiving");
+    while (true) {
+        kl_packet_t p;
+        esp_err_t ret = recv_packet(KESTREL_REPLY_TIMEOUT_MS, &p);
+        if (ret != ESP_OK) {
+            return ret;
+        }
+        if (p.type == KL_TYPE_RESPONSE) {
+            // [u16 part number][the record's bytes]
+            if (p.len < 2 || kl_u16(p.payload) != next_part || len + p.len - 2 > sizeof(upload)) {
+                whole = false;
+            }
+            else {
+                memcpy(&upload[len], &p.payload[2], p.len - 2);
+                len += p.len - 2;
+                next_part++;
+            }
+            if ((ret = send_ack(KL_OP_SET_GUN)) != ESP_OK) {
+                return ret;
+            }
+            continue;
+        }
+        if (p.type != KL_TYPE_COMMAND || p.len < 2 || kl_u16(p.payload) != KL_OP_EOD) {
+            continue;
+        }
+        ret = whole ? kl_gun_record_from_upload(upload, len, gun_record) : ESP_ERR_INVALID_SIZE;
+        if (ret != ESP_OK) {
+            ESP_LOGW(TAG, "receive: a gun of %u bytes in %u parts not taken: %s", (unsigned) len, next_part,
+                     esp_err_to_name(ret));
+            return send_nack(KL_OP_EOD, KL_NACK_CHECKSUM);
+        }
+        if ((ret = send_ack(KL_OP_EOD)) != ESP_OK) {
+            return ret;
+        }
+        // Its name: record offset 382, 12 ASCII, NUL padded (ICD §7.5 part 1 +167)
+        char name[KL_GUN_NAME_SIZE];
+        memcpy(name, &gun_record[382], KL_GUN_NAME_SIZE - 1);
+        name[KL_GUN_NAME_SIZE - 1] = '\0';
+        ESP_LOGI(TAG, "receive: gun %s received", name);
+        if (rifle_listener != NULL) {
+            rifle_listener(gun_record, sizeof(gun_record), NULL, KESTREL_GUN_FROM_APP);
+        }
+        xSemaphoreTake(status_mutex, portMAX_DELAY);
+        status.received_id++;
+        strlcpy(status.received_name, name, sizeof(status.received_name));
+        xSemaphoreGive(status_mutex);
+        set_status(KESTREL_PULL_RUNNING, "Received %s", name);
+        return ESP_OK;
+    }
+}
+
+
+// One of the app's commands, answered as a meter answers it. `args` is a copy: answering reads further packets
+static esp_err_t meter_answer(uint16_t op, const uint8_t * args, size_t args_len) {
+    esp_err_t ret;
+    switch (op) {
+    case KL_OP_GET_PRIVACY_STATUS: {
+        static const uint8_t privacy_off[] = {0x00};
+        if ((ret = send_ack(op)) != ESP_OK) return ret;
+        return meter_respond(op, privacy_off, sizeof(privacy_off));
+    }
+    case KL_OP_REQUEST_AUTH:
+        return meter_authenticate();
+    case KL_OP_GET_SETTINGS: {
+        const uint8_t kind = args_len > 0 ? args[0] : 0xff;
+        const uint8_t * record = kind == KL_SETTINGS_GUN_TRANSFER ? settings_gun_transfer :
+                                 kind == KL_SETTINGS_TGT_INFO ? settings_tgt_info :
+                                 kind == KL_SETTINGS_BAL_INFO ? settings_bal_info : NULL;
+        const uint16_t len = kind == KL_SETTINGS_GUN_TRANSFER ? sizeof(settings_gun_transfer) :
+                             kind == KL_SETTINGS_TGT_INFO ? sizeof(settings_tgt_info) : sizeof(settings_bal_info);
+        if (record == NULL) {
+            return send_nack(op, KL_NACK_NOT_AVAILABLE);
+        }
+        if ((ret = send_ack(op)) != ESP_OK || (ret = meter_respond(op, record, len)) != ESP_OK) return ret;
+        return meter_end();
+    }
+    case KL_OP_GET_SERIAL:
+        if ((ret = send_ack(op)) != ESP_OK) return ret;
+        return meter_respond(op, (const uint8_t *) hud_serial, strlen(hud_serial));
+    case KL_OP_GET_NAME:
+        if ((ret = send_ack(op)) != ESP_OK) return ret;
+        return meter_respond(op, (const uint8_t *) receive_name, strlen(receive_name));
+    case KL_OP_GET_REMOTE_SOLN:
+        return send_nack(op, KL_NACK_NO_SOLUTION);      // as a meter with no solution to give
+    case KL_OP_START_STOP_STREAMING:
+        return send_ack(op);
+    case KL_OP_GET_ACTIVE_GUN: {
+        // [u16 0][u16 slot]: the rifle in use's place among the kept ones (ICD §7.7)
+        uint16_t slot = 0;
+        bool in_use = false;
+        for (int i = 0; gun_lookup != NULL && gun_lookup(i, gun_record, &in_use); i++) {
+            if (in_use) {
+                slot = (uint16_t) i;
+                break;
+            }
+        }
+        const uint8_t reply[4] = {0x00, 0x00, slot & 0xff, slot >> 8};
+        if ((ret = send_ack(op)) != ESP_OK) return ret;
+        return meter_respond(op, reply, sizeof(reply));
+    }
+    case KL_OP_GET_GUN: {
+        // The kept rifles are the meter's guns, in the list's order; past the last, NACK 0x0b (ICD §6.1)
+        const uint16_t slot = args_len >= 2 ? kl_u16(args) : 0xffff;
+        bool in_use = false;
+        if (gun_lookup == NULL || !gun_lookup(slot, gun_record, &in_use)) {
+            return send_nack(op, KL_NACK_REJECTED);
+        }
+        kl_split_gun_record(gun_record, slot, gun_parts);
+        if ((ret = send_ack(op)) != ESP_OK ||
+            (ret = meter_respond(op, &gun_parts[0], 219)) != ESP_OK ||
+            (ret = meter_respond(op, &gun_parts[219], 219)) != ESP_OK ||
+            (ret = meter_respond(op, &gun_parts[438], 6)) != ESP_OK) {
+            return ret;
+        }
+        return meter_end();
+    }
+    case KL_OP_ERASE_GUNS:
+        // The app clears a meter's guns before it sends its own (seen 2026-12-03); the unit keeps its rifles
+        ESP_LOGI(TAG, "receive: EraseGuns acknowledged, the kept rifles stay");
+        return send_ack(op);
+    case KL_OP_SET_GUN:
+        if ((ret = send_ack(op)) != ESP_OK) return ret;
+        return meter_take_gun();
+    case KL_OP_EOD:
+        return send_ack(op);
+    default:
+        // Anything else, the update's commands included: no such command on this meter
+        ESP_LOGI(TAG, "receive: command 0x%04x refused", op);
+        return send_nack(op, KL_NACK_UNSUPPORTED);
+    }
+}
+
+
+// One connection with the app: each command answered, until the link ends, the receive is stopped or a step fails
+static esp_err_t meter_serve(void) {
+    while (true) {
+        update_low_power_mode_last_activity_event();    // the user is at the phone; the unit stays awake
+        kl_packet_t p;
+        esp_err_t ret = recv_packet(1000, &p);
+        if (ret == ESP_ERR_TIMEOUT) {
+            continue;
+        }
+        if (ret != ESP_OK) {
+            return ret;
+        }
+        if (p.type != KL_TYPE_COMMAND || p.len < 2) {
+            continue;       // an ACK or a NACK the meter is not waiting for
+        }
+        const uint16_t op = kl_u16(p.payload);
+        uint8_t args[8];
+        const size_t args_len = p.len - 2 < sizeof(args) ? p.len - 2 : sizeof(args);
+        memcpy(args, &p.payload[2], args_len);
+        if ((ret = meter_answer(op, args, args_len)) != ESP_OK) {
+            ESP_LOGW(TAG, "receive: command 0x%04x: %s", op, esp_err_to_name(ret));
+            return ret;
+        }
+    }
+}
+
+
+static void run_receive(void) {
+    const char * failure = NULL;
+    bool stopped = false;
+    xSemaphoreTake(status_mutex, portMAX_DELAY);
+    const uint32_t received_before = status.received_id;
+    xSemaphoreGive(status_mutex);
+
+    meter = true;
+    central = false;
+    set_status(KESTREL_PULL_RUNNING, "Starting Bluetooth");
+    if (stack_start() != ESP_OK) {
+        failure = "Bluetooth did not start";
+        goto stop;
+    }
+
+    uint32_t wait_start = now_ms();
+    while (true) {
+        encrypted = false;
+        kl_deframer_reset(&deframer);
+        rx_len = rx_pos = 0;
+        if (start_meter_advertising() != 0) {
+            failure = "Advertising failed";
+            break;
+        }
+        set_status(KESTREL_PULL_RUNNING, "Waiting for the phone...");
+        const int32_t left = KESTREL_RECEIVE_WAIT_MS - (int32_t) (now_ms() - wait_start);
+        if (left <= 0 || !wait_link(EV_CONNECTED, (uint32_t) left)) {
+            stopped = xEventGroupGetBits(link_events) & EV_CANCEL;
+            failure = stopped ? NULL : "No phone connected in 5 minutes";
+            break;
+        }
+        set_status(KESTREL_PULL_RUNNING, "Connected");
+        if (wait_link(EV_SUBSCRIBED, KESTREL_SUBSCRIBE_TIMEOUT_MS)) {
+            meter_serve();
+        }
+        if (xEventGroupGetBits(link_events) & EV_CANCEL) {
+            stopped = true;
+            break;
+        }
+        // The link ended (or is ended here after a step failed): after a gun the receive is done; before one, the
+        // phone is waited for again
+        if (conn_handle != BLE_HS_CONN_HANDLE_NONE) {
+            ble_gap_terminate(conn_handle, BLE_ERR_REM_USER_CONN_TERM);
+            wait_link(EV_DISCONNECTED, KESTREL_DISCONNECT_TIMEOUT_MS);
+        }
+        if (kestrel_get_status().received_id != received_before) {
+            break;
+        }
+        wait_start = now_ms();
+    }
+
+stop:
+    set_status(KESTREL_PULL_RUNNING, "Disconnecting");
+    stack_stop();
+    meter = false;
+    const kestrel_status_t s = kestrel_get_status();
+    if (s.received_id != received_before) {
+        set_status(KESTREL_PULL_DONE, "Received %s", s.received_name);
+    }
+    else if (failure != NULL) {
+        set_status(KESTREL_PULL_FAILED, "%s", failure);
+    }
+    else {
+        set_status(KESTREL_PULL_IDLE, "%s", stopped ? "Receiving stopped" : "Nothing received");
     }
 }
 
@@ -1504,6 +1950,9 @@ void kestrel_stream_set(bool wanted) {
 
 void kestrel_stream_suspend(bool suspended) {
     stream_suspended = suspended;
+    if (suspended) {
+        kestrel_stop_receive();     // the unit idles: no phone is being waited for
+    }
     if (!suspended) {
         if (stream_wanted && service_task != NULL) {
             xTaskNotify(service_task, REQ_STREAM, eSetBits);
@@ -1530,6 +1979,9 @@ static void service_task_fn(void * param) {
         xTaskNotifyWait(0, UINT32_MAX, &requests, again ? pdMS_TO_TICKS(KESTREL_STREAM_AGAIN_MS) : portMAX_DELAY);
         if (requests & REQ_SEARCH) {
             run_search();
+        }
+        else if (requests & REQ_RECEIVE) {
+            run_receive();
         }
         else if (requests & (REQ_PULL | REQ_RIFLE | REQ_LIVE)) {
             pull_kind = (requests & REQ_RIFLE) ? PULL_RIFLE : (requests & REQ_LIVE) ? PULL_LIVE : PULL_TARGETS;
@@ -1565,13 +2017,15 @@ static esp_err_t radio_allowed(void) {
 static void start_job(bool search) {
     run_settings = kestrel_settings;
     run_is_search = search;
+    run_is_receive = false;
     xEventGroupClearBits(link_events, EV_CANCEL);
     set_status(KESTREL_PULL_RUNNING, "Starting");
 }
 
 
 void kestrel_settings_changed(void) {
-    if (kestrel_get_status().state != KESTREL_PULL_RUNNING) {
+    // A receive uses none of the Kestrel settings
+    if (kestrel_get_status().state != KESTREL_PULL_RUNNING || run_is_receive) {
         return;
     }
     // A search lists Kestrels for phone mode, so picking one while it runs is fine; a pull is for one Kestrel
@@ -1678,6 +2132,38 @@ esp_err_t kestrel_request_live(void) {
 }
 
 
+void kestrel_set_gun_lookup(kestrel_gun_lookup_t lookup) {
+    gun_lookup = lookup;
+}
+
+
+esp_err_t kestrel_request_receive(void) {
+    if (kestrel_get_status().state == KESTREL_PULL_RUNNING) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    esp_err_t ret = radio_allowed();
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    start_job(false);
+    run_is_receive = true;
+    xTaskNotify(service_task, REQ_RECEIVE, eSetBits);
+    return ESP_OK;
+}
+
+
+void kestrel_stop_receive(void) {
+    if (run_is_receive && kestrel_get_status().state == KESTREL_PULL_RUNNING) {
+        xEventGroupSetBits(link_events, EV_CANCEL);
+    }
+}
+
+
+void kestrel_receive_name(char * buf, size_t size) {
+    snprintf(buf, size, "%s", receive_name);
+}
+
+
 esp_err_t kestrel_service_init(void) {
     status_mutex = xSemaphoreCreateMutex();
     link_events = xEventGroupCreate();
@@ -1692,6 +2178,7 @@ esp_err_t kestrel_service_init(void) {
     // The name the Kestrel lists: "HUD-" and the unit's number, so it stays the same
     unit_number(hud_serial, sizeof(hud_serial));
     snprintf(hud_name, sizeof(hud_name), "HUD-%s", hud_serial);
+    snprintf(receive_name, sizeof(receive_name), "ELITE - %s", hud_serial);
     snprintf(status.message, sizeof(status.message), "No pull yet");
 
     // On the Bluetooth core: NimBLE's port takes events out of its queue under a critical section built on a lock

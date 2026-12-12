@@ -62,9 +62,10 @@ typedef enum {
 #define RIFLE_ROW_FETCH (BALLISTICS_RIFLE_MAX + 1)
 #define RIFLE_ROW_COUNT (BALLISTICS_RIFLE_MAX + 2)
 
-// The ways to fetch gun data, on the Fetch page (the Kestrel app's comes with ADR-023 step 6b)
+// The ways to fetch gun data, on the Fetch page
 typedef enum {
     SOURCE_KESTREL_5700,
+    SOURCE_KESTREL_APP,     // ADR-027 step 5
     SOURCE_COUNT,
 } source_t;
 
@@ -150,6 +151,15 @@ static lv_obj_t * done_caption = NULL;
 static lv_obj_t * done_name = NULL;
 static lv_obj_t * done_line = NULL;
 static lv_obj_t * done_button = NULL;
+
+// Receiving from the Kestrel app: the name to connect to, how it goes, Stop (board 27.4)
+static bool receive_started = false;            // a receive was started here, so the page follows it
+static uint32_t receive_sequence = 0;           // the Kestrel's status when it was tapped
+static uint32_t receive_received_id = 0;        // the guns received before it
+static lv_obj_t * receive_screen = NULL;
+static lv_obj_t * receive_text = NULL;
+static lv_obj_t * receive_line = NULL;          // "Waiting for the phone...", "Connected", "Receiving"
+static lv_obj_t * receive_button = NULL;
 
 
 /*
@@ -842,7 +852,7 @@ static const char * kestrel_needs(void) {
 }
 
 
-static void show_done(void);
+static void show_done(const char * caption);
 
 // The width of a source's words: its row (as layout_page sizes the list) less its insets
 static int32_t source_text_width(void) {
@@ -852,10 +862,40 @@ static int32_t source_text_width(void) {
     return row_w - 2 * SOURCE_INSET_PX;
 }
 
+static void show_receive(const kestrel_status_t * k);
+
+// A source's words take as many lines as they need, up to three (what fits in a row), cut with dots past them
+static void fit_source_needs(source_t source) {
+    lv_obj_t * needs = source_needs[source];
+    const int32_t line_px = lv_font_get_line_height(&lv_font_montserrat_18);
+    lv_point_t size;
+    lv_text_get_size(&size, lv_label_get_text(needs), &lv_font_montserrat_18, 0, 0, source_text_width(),
+                     LV_TEXT_FLAG_NONE);
+    lv_obj_set_height(needs, LV_CLAMP(1, (size.y + line_px - 1) / line_px, 3) * line_px);
+}
+
+
+// The Kestrel app's button: orange, "Sent from the phone"; grey while the Kestrel 5700 reads, as board 27.4 draws;
+// why the last receive ended without a gun, until the next tap
+static void show_app_source(const kestrel_status_t * k, bool failed) {
+    const bool waiting = k->state == KESTREL_PULL_RUNNING;
+    lv_obj_t * row = source_rows[SOURCE_KESTREL_APP];
+    lv_obj_t * name = source_names[SOURCE_KESTREL_APP];
+    lv_obj_t * needs = source_needs[SOURCE_KESTREL_APP];
+    ui_button_set_look(row, waiting ? UI_LOOK_NEUTRAL : UI_LOOK_ACTION);
+    const lv_color_t ink = waiting ? UI_COLOUR_CAPTION : UI_COLOUR_ACTION_INK;
+    lv_obj_set_style_text_color(name, ink, LV_PART_MAIN);
+    lv_obj_set_style_text_color(needs, ink, LV_PART_MAIN);
+    lv_label_set_text(name, "Kestrel app");
+    lv_label_set_text(needs, failed ? k->message : "Sent from the phone");
+    fit_source_needs(SOURCE_KESTREL_APP);
+}
+
+
 // The Kestrel 5700's button on the Fetch page: orange, its name over what it needs; while its read runs, grey, the
 // name "Reading..." and the step under way in orange, as Pull on the dope tile; while another of the Kestrel's jobs
-// runs, grey, "The Kestrel is busy". A read that failed says why in place of what it needs until the next tap; one
-// that ended well opens "Read and in use"
+// runs, or the app is received from, grey. A read that failed says why in place of what it needs until the next
+// tap; one that ended well opens "Read and in use"
 static void show_fetch(void) {
     const kestrel_status_t k = kestrel_get_status();
     rifles_shown_kestrel = k.sequence;
@@ -864,7 +904,27 @@ static void show_fetch(void) {
     const bool failed = ended && k.state == KESTREL_PULL_FAILED;
     if (ended && k.state == KESTREL_PULL_DONE) {
         read_started = false;
-        show_done();
+        show_done("Read and in use");
+    }
+    show_receive(&k);
+    static bool receive_failed = false;
+    if (receive_started && k.sequence != receive_sequence && !running) {
+        receive_failed = k.state == KESTREL_PULL_FAILED;
+        receive_started = false;
+    }
+    else if (receive_started || read_started) {
+        receive_failed = false;
+    }
+    show_app_source(&k, receive_failed);
+    if (receive_started || (running && !read_started)) {
+        // While the app is being received from, or another of the Kestrel's jobs runs, the 5700 waits greyed
+        ui_button_set_look(source_rows[SOURCE_KESTREL_5700], UI_LOOK_NEUTRAL);
+        lv_obj_set_style_text_color(source_names[SOURCE_KESTREL_5700], UI_COLOUR_CAPTION, LV_PART_MAIN);
+        lv_obj_set_style_text_color(source_needs[SOURCE_KESTREL_5700], UI_COLOUR_CAPTION, LV_PART_MAIN);
+        lv_label_set_text(source_names[SOURCE_KESTREL_5700], "Kestrel 5700");
+        lv_label_set_text(source_needs[SOURCE_KESTREL_5700], receive_started ? kestrel_needs() : "The Kestrel is busy");
+        fit_source_needs(SOURCE_KESTREL_5700);
+        return;
     }
     lv_obj_t * row = source_rows[SOURCE_KESTREL_5700];
     lv_obj_t * name = source_names[SOURCE_KESTREL_5700];
@@ -885,12 +945,7 @@ static void show_fetch(void) {
         lv_label_set_text(name, "Kestrel 5700");
         lv_label_set_text(needs, failed ? k.message : kestrel_needs());
     }
-    // As many lines as the words need, up to three (what fits in a row), cut with dots past them
-    const int32_t line_px = lv_font_get_line_height(&lv_font_montserrat_18);
-    lv_point_t size;
-    lv_text_get_size(&size, lv_label_get_text(needs), &lv_font_montserrat_18, 0, 0, source_text_width(),
-                     LV_TEXT_FLAG_NONE);
-    lv_obj_set_height(needs, LV_CLAMP(1, (size.y + line_px - 1) / line_px, 3) * line_px);
+    fit_source_needs(SOURCE_KESTREL_5700);
 }
 
 
@@ -977,7 +1032,8 @@ static void show_rifle_page(void) {
     }
     lv_label_set_text_fmt(info_values[INFO_BULLET], "%.1f g • %.1f mm", (double) r.bullet_mass_g,
                           (double) r.bullet_diameter_mm);
-    lv_label_set_text(info_values[INFO_FROM], "Kestrel 5700");
+    const bool from_app = ballistics_rifle_source(rifle_page_index) == KESTREL_GUN_FROM_APP;
+    lv_label_set_text(info_values[INFO_FROM], from_app ? "Kestrel app" : "Kestrel 5700");
 }
 
 
@@ -996,7 +1052,8 @@ static void rifles_refresh(void) {
 // While a page, the end of a read or the question is open, a sideways swipe does not leave the tile
 static void rifles_update_swipes(void) {
     const bool open = !lv_obj_is_hidden(rifle_page.root) || !lv_obj_is_hidden(fetch_page.root) ||
-                      !lv_obj_is_hidden(done_screen) || ui_confirm_is_open(confirm);
+                      !lv_obj_is_hidden(done_screen) || !lv_obj_is_hidden(receive_screen) ||
+                      ui_confirm_is_open(confirm);
     main_tileview_set_tile_dir(rifles_tile, open ? LV_DIR_NONE : LV_DIR_HOR);
 }
 
@@ -1035,15 +1092,60 @@ static void rifle_row_clicked_cb(lv_event_t * e) {
 }
 
 
-// The gun selected on the Kestrel; its button shows how it goes, a refusal says why
+// The Kestrel 5700: the gun selected on it, its button showing how it goes, a refusal saying why. The Kestrel app:
+// the unit waits for the phone on its own screen
 static void source_clicked_cb(lv_event_t * e) {
-    if (kestrel_get_status().state == KESTREL_PULL_RUNNING) {
+    const kestrel_status_t k = kestrel_get_status();
+    if (k.state == KESTREL_PULL_RUNNING) {
+        return;
+    }
+    if ((source_t) (intptr_t) lv_event_get_user_data(e) == SOURCE_KESTREL_APP) {
+        receive_sequence = k.sequence;
+        receive_received_id = k.received_id;
+        if (kestrel_request_receive() == ESP_OK) {
+            receive_started = true;
+            lv_label_set_text(receive_line, "Starting Bluetooth");
+            lv_obj_set_hidden(receive_screen, false);
+            lv_obj_move_foreground(receive_screen);
+        }
+        show_fetch();
+        rifles_update_swipes();
         return;
     }
     read_started = true;
-    read_sequence = kestrel_get_status().sequence;
+    read_sequence = k.sequence;
     kestrel_request_rifle();
     show_fetch();
+}
+
+
+// The receive's screen follows it: its step under the name; a gun received opens "Received and in use"; a receive
+// that ended without one goes back to the Fetch page, its button saying why
+static void show_receive(const kestrel_status_t * k) {
+    if (!receive_started || lv_obj_is_hidden(receive_screen)) {
+        return;
+    }
+    if (k->received_id != receive_received_id) {
+        receive_received_id = k->received_id;
+        lv_obj_set_hidden(receive_screen, true);
+        show_done("Received and in use");
+        return;
+    }
+    if (k->state == KESTREL_PULL_RUNNING) {
+        lv_label_set_text(receive_line, k->message);
+    }
+    else if (k->sequence != receive_sequence) {
+        lv_obj_set_hidden(receive_screen, true);
+        rifles_update_swipes();
+    }
+}
+
+
+// Stop: the unit no longer shows itself as a Kestrel; back to the Fetch page
+static void receive_stop_cb(lv_event_t * e) {
+    kestrel_stop_receive();
+    lv_obj_set_hidden(receive_screen, true);
+    rifles_update_swipes();
 }
 
 
@@ -1054,8 +1156,9 @@ static void fetch_back_cb(lv_event_t * e) {
 }
 
 
-// The rifle read, now in use: its name, speed and zero, over the Fetch page
-static void show_done(void) {
+// The rifle read or received, now in use: its name, speed and zero, over the Fetch page
+static void show_done(const char * caption) {
+    lv_label_set_text(done_caption, caption);
     const int in_use = ballistics_rifle_in_use();
     char name[RESOLVER_NAME_SIZE] = "";
     char line[48] = "";
@@ -1074,8 +1177,9 @@ static void show_done(void) {
 }
 
 
-// Done: back to the list, the rifle read outlined in it
+// Done: back to the list, the rifle read outlined in it; a receive ends
 static void done_clicked_cb(lv_event_t * e) {
+    kestrel_stop_receive();
     lv_obj_set_hidden(done_screen, true);
     lv_obj_set_hidden(fetch_page.root, true);
     const int in_use = ballistics_rifle_in_use();
@@ -1304,10 +1408,40 @@ static void create_fetch_page(lv_obj_t * tile) {
     lv_obj_add_event_cb(done_button, done_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
     lv_obj_t * label = ui_label_create(done_button, &lv_font_montserrat_32);
     lv_label_set_text(label, "Done");
+
+    // Receiving from the Kestrel app: what to connect to in the app, how it goes, Stop (board 27.4)
+    receive_screen = lv_obj_create(tile);
+    lv_obj_remove_style_all(receive_screen);
+    lv_obj_set_size(receive_screen, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(receive_screen, UI_COLOUR_BACKGROUND, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(receive_screen, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_scrollable(receive_screen, false);
+    lv_obj_set_clickable(receive_screen, true);
+    lv_obj_set_hidden(receive_screen, true);
+    receive_text = lv_obj_create(receive_screen);
+    lv_obj_remove_style_all(receive_text);
+    lv_obj_set_scrollable(receive_text, false);
+    lv_obj_set_flex_flow(receive_text, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(receive_text, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(receive_text, 12, LV_PART_MAIN);
+    lv_obj_t * caption = ui_label_create(receive_text, &lv_font_montserrat_20);
+    lv_obj_set_style_text_color(caption, UI_COLOUR_CAPTION, LV_PART_MAIN);
+    lv_obj_set_style_text_align(caption, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_label_set_text(caption, "In the Kestrel app,\nconnect to");
+    lv_obj_t * name = ui_label_create(receive_text, &lv_font_montserrat_28);
+    char text[24];
+    kestrel_receive_name(text, sizeof(text));
+    lv_label_set_text(name, text);
+    receive_line = ui_label_create(receive_text, &lv_font_montserrat_20);
+    lv_obj_set_style_text_color(receive_line, UI_COLOUR_ACCENT, LV_PART_MAIN);
+    receive_button = ui_button_create(receive_screen, UI_LOOK_NEUTRAL);
+    lv_obj_add_event_cb(receive_button, receive_stop_cb, LV_EVENT_SHORT_CLICKED, NULL);
+    label = ui_label_create(receive_button, &lv_font_montserrat_32);
+    lv_label_set_text(label, "Stop");
 }
 
 
-// The end of a read: its words from the top, Done a full action at the bottom
+// The end of a read, and the receive's screen: their words from the top, a full action at the bottom
 static void layout_done(void) {
     const int32_t m = DISPLAY_MARGIN_PX;
     const int32_t w = screen_width();
@@ -1316,6 +1450,10 @@ static void layout_done(void) {
     lv_obj_set_size(done_text, w - 2 * m, LV_SIZE_CONTENT);
     lv_obj_set_pos(done_button, m, h - m - UI_ACTION_PX);
     lv_obj_set_size(done_button, w - 2 * m, UI_ACTION_PX);
+    lv_obj_set_pos(receive_text, m, portrait ? 52 : 20);
+    lv_obj_set_size(receive_text, w - 2 * m, LV_SIZE_CONTENT);
+    lv_obj_set_pos(receive_button, m, h - m - UI_ACTION_PX);
+    lv_obj_set_size(receive_button, w - 2 * m, UI_ACTION_PX);
 }
 
 
@@ -1354,7 +1492,12 @@ void enable_resolver_rifles_view(bool enable) {
         }
     }
     else {
-        // Leaving comes back to the list; a read under way goes on, and its end shows on return
+        // Leaving comes back to the list; a read under way goes on, and its end shows on return. A receive ends: the
+        // unit no longer waits for the phone once its screen is gone
+        if (receive_started) {
+            kestrel_stop_receive();
+        }
+        lv_obj_set_hidden(receive_screen, true);
         rifle_page_index = -1;
         lv_obj_set_hidden(rifle_page.root, true);
         lv_obj_set_hidden(fetch_page.root, true);

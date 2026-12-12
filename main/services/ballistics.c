@@ -34,7 +34,8 @@ typedef struct {
 // A kept rifle, as received, with its name so the list needs no decode. The layout is the stored format
 typedef struct {
     uint8_t have;
-    uint8_t reserved[3];
+    uint8_t source;                         // kestrel_gun_source_t; a spare byte, zero (the 5700) before ADR-027
+    uint8_t reserved[2];
     uint32_t taken;                         // counts rifles received: the lowest was received longest ago
     char name[RESOLVER_NAME_SIZE];
     uint8_t record[RESOLVER_RECORD_SIZE];
@@ -202,7 +203,7 @@ static void set_in_use(int index, const resolver_rifle_info_t * info, bool chang
 
 // A rifle received (read from the Kestrel, or sent by the app): kept, and in use. Its name's place, else an empty
 // one, else the one received longest ago
-static esp_err_t take_rifle(const uint8_t * record, size_t len) {
+static esp_err_t take_rifle(const uint8_t * record, size_t len, kestrel_gun_source_t source) {
     resolver_rifle_info_t info;
     esp_err_t ret = set_resolver_rifle(record, len, &info);
     if (ret != ESP_OK) {
@@ -232,6 +233,7 @@ static esp_err_t take_rifle(const uint8_t * record, size_t len) {
     const bool changed = !s->have || index != ballistics_rifle_in_use() ||
                          memcmp(s->record, record, sizeof(s->record)) != 0;
     s->have = 1;
+    s->source = (uint8_t) source;
     s->taken = ++rifles.taken;
     strlcpy(s->name, info.name, sizeof(s->name));
     memcpy(s->record, record, sizeof(s->record));
@@ -307,9 +309,35 @@ esp_err_t ballistics_delete_rifle(int index) {
 }
 
 
-// On the Kestrel service's task, after a rifle read
-static void on_rifle_read(const uint8_t * record, size_t len, const kl_live_t * live) {
-    const esp_err_t ret = take_rifle(record, len);
+kestrel_gun_source_t ballistics_rifle_source(int index) {
+    if (index < 0 || index >= BALLISTICS_RIFLE_MAX || !slots[index].have) {
+        return KESTREL_GUN_FROM_5700;
+    }
+    return slots[index].source == KESTREL_GUN_FROM_APP ? KESTREL_GUN_FROM_APP : KESTREL_GUN_FROM_5700;
+}
+
+
+// On the Kestrel service's task: the kept rifles as a meter's guns for the Kestrel app, in the list's order
+static bool gun_lookup(int position, uint8_t record[KL_GUN_RECORD_SIZE], bool * in_use) {
+    _Static_assert(RESOLVER_RECORD_SIZE == KL_GUN_RECORD_SIZE, "a kept rifle is a gun record");
+    const int using = ballistics_rifle_in_use();
+    for (int i = 0, n = 0; i < BALLISTICS_RIFLE_MAX; i++) {
+        if (!slots[i].have) {
+            continue;
+        }
+        if (n++ == position) {
+            memcpy(record, slots[i].record, KL_GUN_RECORD_SIZE);
+            *in_use = i == using;
+            return true;
+        }
+    }
+    return false;
+}
+
+
+// On the Kestrel service's task, after a rifle read or a gun sent from the app
+static void on_rifle_read(const uint8_t * record, size_t len, const kl_live_t * live, kestrel_gun_source_t source) {
+    const esp_err_t ret = take_rifle(record, len, source);
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "the Kestrel's rifle was not taken: %s", esp_err_to_name(ret));
         return;
@@ -710,7 +738,7 @@ esp_err_t ballistics_init(void) {
         rifle_store_t * old = heap_caps_calloc(1, sizeof(rifle_store_t), MALLOC_CAP_SPIRAM);
         static const rifle_store_t old_default = {0};
         if (old != NULL && load_config(RIFLE_NAMESPACE, old, &old_default, sizeof(*old)) == ESP_OK && old->have) {
-            ESP_ERROR_CHECK_WITHOUT_ABORT(take_rifle(old->record, sizeof(old->record)));
+            ESP_ERROR_CHECK_WITHOUT_ABORT(take_rifle(old->record, sizeof(old->record), KESTREL_GUN_FROM_5700));
             old->have = 0;
             ESP_ERROR_CHECK_WITHOUT_ABORT(save_config(RIFLE_NAMESPACE, old, sizeof(*old)));
         }
@@ -743,6 +771,7 @@ esp_err_t ballistics_init(void) {
     }
 
     kestrel_set_rifle_listener(on_rifle_read);
+    kestrel_set_gun_lookup(gun_lookup);
     kestrel_set_live_listener(on_live);
     return ESP_OK;
 }

@@ -322,6 +322,42 @@ esp_err_t kl_join_gun_record(const uint8_t * parts, size_t len, uint8_t record[K
 }
 
 
+void kl_split_gun_record(const uint8_t record[KL_GUN_RECORD_SIZE], uint16_t slot, uint8_t parts[KL_GUN_PARTS_SIZE]) {
+    parts[0] = 0; parts[1] = 0;
+    memcpy(&parts[2], &record[0], 217);
+    parts[2] = slot & 0xff;
+    parts[3] = slot >> 8;
+    parts[219] = 1; parts[220] = 0;
+    memcpy(&parts[221], &record[217], 217);
+    parts[438] = 2; parts[439] = 0;
+    memcpy(&parts[440], &record[434], 4);
+}
+
+
+// CRC-16/MCRF4XX: X.25 without its final XOR (ICD §7.5 part 2)
+static uint16_t crc_mcrf4xx(const uint8_t * data, size_t len) {
+    return kl_crc_x25(data, len) ^ 0xffff;
+}
+
+
+esp_err_t kl_gun_record_from_upload(const uint8_t * upload, size_t len, uint8_t record[KL_GUN_RECORD_SIZE]) {
+    // [430 record bytes][28 bytes][u16 CRC over both]
+    if (len != KL_GUN_UPLOAD_SIZE) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+    if (crc_mcrf4xx(upload, len - 2) != kl_u16(&upload[len - 2])) {
+        return ESP_ERR_INVALID_CRC;
+    }
+    // As GetGun gives it: [u16 slot][4 zero bytes][430 record bytes][u16 CRC over them]
+    memset(record, 0, 6);
+    memcpy(&record[6], upload, 430);
+    const uint16_t crc = crc_mcrf4xx(&record[6], 430);
+    record[436] = crc & 0xff;
+    record[437] = crc >> 8;
+    return ESP_OK;
+}
+
+
 esp_err_t kl_self_test(void) {
     int failed = 0;
 #define KL_CHECK(name, cond) do { if (!(cond)) { ESP_LOGE(TAG, "self test: %s failed", name); failed++; } } while (0)

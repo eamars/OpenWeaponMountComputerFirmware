@@ -79,6 +79,8 @@ typedef struct {
     uint32_t total_ms;
     uint32_t target_max_ms;     // the slowest single target
     // The last search for Kestrels (phone mode)
+    uint32_t received_id;       // counts guns received from the Kestrel app (ADR-027 step 5)
+    char received_name[KL_GUN_NAME_SIZE];   // the last one's name
     uint32_t found_id;          // counts finished searches
     uint8_t found_count;
     struct {
@@ -99,15 +101,44 @@ esp_err_t kestrel_service_init(void);
  */
 esp_err_t kestrel_request_pull(int count);
 
-/**
- * @brief The rifle read's result, given to the listener on the service's task (ADR-023): the gun selected on the
- * Kestrel as its record (KL_GUN_RECORD_SIZE bytes), and the Kestrel's live solution read on the same link, for
- * comparing its holds with the unit's (`live` NULL when the Kestrel had none to give)
- */
-typedef void (*kestrel_rifle_listener_t)(const uint8_t * record, size_t len, const kl_live_t * live);
+// Where a gun came from
+typedef enum {
+    KESTREL_GUN_FROM_5700 = 0,  // read from a Kestrel 5700
+    KESTREL_GUN_FROM_APP = 1,   // sent from the Kestrel app (ADR-027 step 5)
+} kestrel_gun_source_t;
 
-/** @brief Who takes a rifle read's result; one listener */
+/**
+ * @brief A gun received, given to the listener on the service's task: its record (KL_GUN_RECORD_SIZE bytes, as GetGun
+ * gives it), where it came from, and for a rifle read (ADR-023) the Kestrel's live solution read on the same link,
+ * for comparing its holds with the unit's (`live` NULL when the Kestrel had none to give, and for a gun from the app)
+ */
+typedef void (*kestrel_rifle_listener_t)(const uint8_t * record, size_t len, const kl_live_t * live,
+                                         kestrel_gun_source_t source);
+
+/** @brief Who takes a gun received, read from a Kestrel 5700 or sent from the app; one listener */
 void kestrel_set_rifle_listener(kestrel_rifle_listener_t listener);
+
+/**
+ * @brief The unit's kept rifles, for the Kestrel app to read as a meter's guns: the `position`th kept rifle (0 first,
+ * in the list's order) as its record; false past the last. `in_use` says whether it is the rifle in use. Called on the
+ * service's task
+ */
+typedef bool (*kestrel_gun_lookup_t)(int position, uint8_t record[KL_GUN_RECORD_SIZE], bool * in_use);
+void kestrel_set_gun_lookup(kestrel_gun_lookup_t lookup);
+
+/**
+ * @brief Receive guns from the Kestrel app (ADR-027 step 5): the unit shows itself to the phone as a Kestrel 5700
+ * under kestrel_receive_name() until kestrel_stop_receive(), five minutes with no phone connected, or the app leaving
+ * after it sent a gun. Each gun sent goes to the rifle listener (received_id counts them); the status says how it
+ * goes. Returns at once, ESP_ERR_INVALID_STATE when another job runs or the radio may not be used
+ */
+esp_err_t kestrel_request_receive(void);
+
+/** @brief End a receive; returns at once, the status follows. Nothing when none runs */
+void kestrel_stop_receive(void);
+
+/** @brief The name the unit shows the Kestrel app while it receives */
+void kestrel_receive_name(char * buf, size_t size);
 
 /**
  * @brief Read the gun selected on the Kestrel, as a pull is run: the same connection and the same refusals. Only the

@@ -951,6 +951,17 @@ static bool rc_cmd_kestrel(int argc, char **argv, char *reply, size_t reply_size
         }
         return rc_reply(reply, reply_size, true, "@ok kestrel rifle");
     }
+    if (argc >= 2 && strcmp(argv[1], "receive") == 0) {
+        // kestrel receive: wait for a gun from the Kestrel app (ADR-027 step 5); kestrel receive stop ends it;
+        // `kestrel` shows how it goes (rcv= the guns received since start-up)
+        if (argc == 3 && strcmp(argv[2], "stop") == 0) {
+            kestrel_stop_receive();
+            return rc_reply(reply, reply_size, true, "@ok kestrel receive stop");
+        }
+        esp_err_t ret = kestrel_request_receive();
+        return rc_reply(reply, reply_size, ret == ESP_OK, ret == ESP_OK ? "@ok kestrel receive" : "@err kestrel %s",
+                        esp_err_to_name(ret));
+    }
     if (argc == 2 && strcmp(argv[1], "find") == 0) {
         // Phone mode: search for Kestrels; `kestrel` then lists them (found=)
         esp_err_t ret = kestrel_request_search();
@@ -982,9 +993,10 @@ static bool rc_cmd_kestrel(int argc, char **argv, char *reply, size_t reply_size
                         (unsigned long) (s.have_result ? s.result_id : 0), s.target_count, s.found_count,
                         s.found[0].name, s.found[0].rssi, s.message);
     }
-    return rc_reply(reply, reply_size, true, "@ok kestrel state=%d seq=%lu total_ms=%lu result=%lu n=%d msg=%s",
+    return rc_reply(reply, reply_size, true, "@ok kestrel state=%d seq=%lu total_ms=%lu result=%lu n=%d rcv=%lu msg=%s",
                     (int) s.state, (unsigned long) s.sequence, (unsigned long) s.total_ms,
-                    (unsigned long) (s.have_result ? s.result_id : 0), s.target_count, s.message);
+                    (unsigned long) (s.have_result ? s.result_id : 0), s.target_count,
+                    (unsigned long) s.received_id, s.message);
 #else
     return rc_reply(reply, reply_size, false, "@err unsupported");
 #endif
