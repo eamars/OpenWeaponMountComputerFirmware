@@ -31,13 +31,14 @@ extern "C" {
 #define KL_OP_GET_PRIVACY_STATUS    0x0081  // the phone link's first command; not on a HUD link
 #define KL_OP_GET_SETTINGS          0x0084
 #define KL_OP_ERASE_GUNS            0x0086  // from the app: a meter's guns; the unit keeps its rifles
-#define KL_OP_SET_GUN               0x0088  // from the app: [u16 target][01 00 00 00], then the record (ICD §6.4)
+#define KL_OP_SET_GUN               0x0088  // from the app: [u16 target][4 bytes], then the record (ICD §6.4)
 #define KL_OP_GET_GUN               0x0087  // [u16 slot]; selects that gun on the Kestrel (ICD B-1): read only the
                                             // selected one
 #define KL_OP_GET_ACTIVE_GUN        0x0094  // [00][u16 0]: the selected gun's slot (ICD §7.7, B-2)
 #define KL_OP_SET_FULL_SOLN         0x008a  // the Kestrel's reply to CALC_FULL_SOLN
 #define KL_OP_CALC_FULL_SOLN        0x0093  // only with the Target Card arguments [t][t][ff][00] (SAFE)
 #define KL_OP_START_STOP_STREAMING  0x0092  // from the app: all-zero arguments, as it stops streaming
+#define KL_OP_SET_WEZ               0x00d0  // from the app, after each gun it sends: the gun's WEZ setting (ICD §6.6)
 #define KL_OP_GET_REMOTE_SOLN       0x00a0  // the live solution; args [type 0][counter] (SAFE, ICD §6.1)
 #define KL_OP_SET_REMOTE_SOLN       0x00a1  // the Kestrel's reply to GET_REMOTE_SOLN
 #define KL_OP_FREE_TO_COMMUNICATE   0x00a8  // the Kestrel's first frame on a HUD link
@@ -160,13 +161,16 @@ esp_err_t kl_join_gun_record(const uint8_t * parts, size_t len, uint8_t record[K
  */
 void kl_split_gun_record(const uint8_t record[KL_GUN_RECORD_SIZE], uint16_t slot, uint8_t parts[KL_GUN_PARTS_SIZE]);
 
-// A gun sent with SetGun (ICD §6.4 0x0088): three RESPONSE parts of 219, 219 and 28 bytes, each led by its 2-byte
-// part number; together the 430 record bytes, 28 bytes the app adds, and a CRC-16/MCRF4XX over both
+// A gun sent with SetGun (ICD §6.4 0x0088) comes in RESPONSE parts, each led by its 2-byte part number, in one of
+// two forms. The long: three parts of 219, 219 and 28 bytes, together the 430 record bytes, 28 bytes the app adds,
+// and a CRC-16/MCRF4XX over both (2026-12-03). The short: two parts, together the 430 record bytes and a
+// CRC-16/MCRF4XX over them (2026-12-12)
 #define KL_GUN_UPLOAD_SIZE (217 + 217 + 26)
+#define KL_GUN_UPLOAD_SHORT_SIZE (430 + 2)
 
 /**
  * @brief The record a gun sent with SetGun is kept as: as GetGun gives it, slot 0, its checksum worked out
- * @param upload the three parts joined, each without its 2-byte header
+ * @param upload the parts joined, each without its 2-byte header: either form
  * @return ESP_OK, ESP_ERR_INVALID_SIZE, or ESP_ERR_INVALID_CRC when the upload's checksum is wrong
  */
 esp_err_t kl_gun_record_from_upload(const uint8_t * upload, size_t len, uint8_t record[KL_GUN_RECORD_SIZE]);

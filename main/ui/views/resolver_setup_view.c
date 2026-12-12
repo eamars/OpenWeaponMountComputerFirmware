@@ -875,8 +875,8 @@ static void fit_source_needs(source_t source) {
 }
 
 
-// The Kestrel app's button: orange, "Sent from the phone"; grey while the Kestrel 5700 reads, as board 27.4 draws;
-// why the last receive ended without a gun, until the next tap
+// The Kestrel LiNK app's button, named as the app: orange, "Sent from the phone"; grey while the Kestrel 5700 reads,
+// as board 27.4 draws; why the last receive ended without a gun, until the next tap
 static void show_app_source(const kestrel_status_t * k, bool failed) {
     const bool waiting = k->state == KESTREL_PULL_RUNNING;
     lv_obj_t * row = source_rows[SOURCE_KESTREL_APP];
@@ -886,7 +886,7 @@ static void show_app_source(const kestrel_status_t * k, bool failed) {
     const lv_color_t ink = waiting ? UI_COLOUR_CAPTION : UI_COLOUR_ACTION_INK;
     lv_obj_set_style_text_color(name, ink, LV_PART_MAIN);
     lv_obj_set_style_text_color(needs, ink, LV_PART_MAIN);
-    lv_label_set_text(name, "Kestrel app");
+    lv_label_set_text(name, "Kestrel LiNK");
     lv_label_set_text(needs, failed ? k->message : "Sent from the phone");
     fit_source_needs(SOURCE_KESTREL_APP);
 }
@@ -1033,7 +1033,7 @@ static void show_rifle_page(void) {
     lv_label_set_text_fmt(info_values[INFO_BULLET], "%.1f g • %.1f mm", (double) r.bullet_mass_g,
                           (double) r.bullet_diameter_mm);
     const bool from_app = ballistics_rifle_source(rifle_page_index) == KESTREL_GUN_FROM_APP;
-    lv_label_set_text(info_values[INFO_FROM], from_app ? "Kestrel app" : "Kestrel 5700");
+    lv_label_set_text(info_values[INFO_FROM], from_app ? "Kestrel LiNK" : "Kestrel 5700");
 }
 
 
@@ -1119,16 +1119,22 @@ static void source_clicked_cb(lv_event_t * e) {
 }
 
 
-// The receive's screen follows it: its step under the name; a gun received opens "Received and in use"; a receive
-// that ended without one goes back to the Fetch page, its button saying why
+// The receive's screen follows it: its step under the name; a gun received opens "Received and in use", and each
+// gun after it (the app may send several) shows there in its place; a receive that ended without one goes back to
+// the Fetch page, its button saying why
 static void show_receive(const kestrel_status_t * k) {
-    if (!receive_started || lv_obj_is_hidden(receive_screen)) {
+    if (!receive_started) {
         return;
     }
     if (k->received_id != receive_received_id) {
         receive_received_id = k->received_id;
-        lv_obj_set_hidden(receive_screen, true);
-        show_done("Received and in use");
+        if (!lv_obj_is_hidden(receive_screen) || !lv_obj_is_hidden(done_screen)) {
+            lv_obj_set_hidden(receive_screen, true);
+            show_done("Received and in use");
+        }
+        return;
+    }
+    if (lv_obj_is_hidden(receive_screen)) {
         return;
     }
     if (k->state == KESTREL_PULL_RUNNING) {
@@ -1427,7 +1433,7 @@ static void create_fetch_page(lv_obj_t * tile) {
     lv_obj_t * caption = ui_label_create(receive_text, &lv_font_montserrat_20);
     lv_obj_set_style_text_color(caption, UI_COLOUR_CAPTION, LV_PART_MAIN);
     lv_obj_set_style_text_align(caption, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_label_set_text(caption, "In the Kestrel app,\nconnect to");
+    lv_label_set_text(caption, "In Kestrel LiNK,\nconnect to");
     lv_obj_t * name = ui_label_create(receive_text, &lv_font_montserrat_28);
     char text[24];
     kestrel_receive_name(text, sizeof(text));

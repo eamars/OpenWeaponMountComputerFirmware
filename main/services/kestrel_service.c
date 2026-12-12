@@ -110,6 +110,7 @@ static volatile int gattc_status = 0;
 #define KESTREL_RECEIVE_WAIT_MS (5 * 60 * 1000)    // with no phone connected, the receive ends
 static bool run_is_receive = false;     // the running job is a receive: the Kestrel settings do not end it
 static bool meter = false;              // the stack is up as a meter (the app's), not as a HUD
+static bool erase_pending = false;      // the app asked to erase the meter's guns: the next gun taken replaces them
 static kestrel_gun_lookup_t gun_lookup = NULL;
 HEAPS_CAPS_ATTR static uint8_t upload[KL_GUN_UPLOAD_SIZE];
 static char receive_name[24];           // "ELITE - " + serial (board 27.4)
@@ -1336,7 +1337,7 @@ stop:
         }
         else if (pull_kind == PULL_RIFLE) {
             if (rifle_listener != NULL) {
-                rifle_listener(gun_record, sizeof(gun_record), live_ok ? &live : NULL, KESTREL_GUN_FROM_5700);
+                rifle_listener(gun_record, sizeof(gun_record), live_ok ? &live : NULL, KESTREL_GUN_FROM_5700, false);
             }
             set_status(KESTREL_PULL_DONE, "Read the rifle in %.1f s", total / 1000.0);
         }
@@ -1478,6 +1479,10 @@ static esp_err_t meter_take_gun(void) {
         if (ret != ESP_OK) {
             ESP_LOGW(TAG, "receive: a gun of %u bytes in %u parts not taken: %s", (unsigned) len, next_part,
                      esp_err_to_name(ret));
+            if (len >= 8) {
+                ESP_LOG_BUFFER_HEX_LEVEL(TAG, upload, 8, ESP_LOG_WARN);
+                ESP_LOG_BUFFER_HEX_LEVEL(TAG, &upload[len - 8], 8, ESP_LOG_WARN);
+            }
             return send_nack(KL_OP_EOD, KL_NACK_CHECKSUM);
         }
         if ((ret = send_ack(KL_OP_EOD)) != ESP_OK) {
@@ -1489,8 +1494,9 @@ static esp_err_t meter_take_gun(void) {
         name[KL_GUN_NAME_SIZE - 1] = '\0';
         ESP_LOGI(TAG, "receive: gun %s received", name);
         if (rifle_listener != NULL) {
-            rifle_listener(gun_record, sizeof(gun_record), NULL, KESTREL_GUN_FROM_APP);
+            rifle_listener(gun_record, sizeof(gun_record), NULL, KESTREL_GUN_FROM_APP, erase_pending);
         }
+        erase_pending = false;
         xSemaphoreTake(status_mutex, portMAX_DELAY);
         status.received_id++;
         strlcpy(status.received_name, name, sizeof(status.received_name));
@@ -1535,6 +1541,10 @@ static esp_err_t meter_answer(uint16_t op, const uint8_t * args, size_t args_len
         return send_nack(op, KL_NACK_NO_SOLUTION);      // as a meter with no solution to give
     case KL_OP_START_STOP_STREAMING:
         return send_ack(op);
+    case KL_OP_SET_WEZ:
+        // The hit probability's setting for the gun just sent: acknowledged as a meter does; the unit has no WEZ
+        ESP_LOGI(TAG, "receive: SetWez acknowledged, not kept");
+        return send_ack(op);
     case KL_OP_GET_ACTIVE_GUN: {
         // [u16 0][u16 slot]: the rifle in use's place among the kept ones (ICD §7.7)
         uint16_t slot = 0;
@@ -1566,10 +1576,21 @@ static esp_err_t meter_answer(uint16_t op, const uint8_t * args, size_t args_len
         return meter_end();
     }
     case KL_OP_ERASE_GUNS:
-        // The app clears a meter's guns before it sends its own (seen 2026-12-03); the unit keeps its rifles
-        ESP_LOGI(TAG, "receive: EraseGuns acknowledged, the kept rifles stay");
+        // Every gun (ffff): the app's Override, before it sends its own. The kept rifles go only when the first gun
+        // arrives whole, so a send that fails leaves them as they were. Any other argument is logged and changes nothing
+        if (args_len >= 2 && kl_u16(args) == 0xffff) {
+            erase_pending = true;
+            ESP_LOGI(TAG, "receive: EraseGuns all: the first gun taken replaces the kept rifles");
+        }
+        else {
+            ESP_LOGI(TAG, "receive: EraseGuns %02x %02x: nothing changed", args_len > 0 ? args[0] : 0,
+                     args_len > 1 ? args[1] : 0);
+        }
         return send_ack(op);
     case KL_OP_SET_GUN:
+        ESP_LOGI(TAG, "receive: SetGun %02x %02x %02x %02x %02x %02x", args_len > 0 ? args[0] : 0,
+                 args_len > 1 ? args[1] : 0, args_len > 2 ? args[2] : 0, args_len > 3 ? args[3] : 0,
+                 args_len > 4 ? args[4] : 0, args_len > 5 ? args[5] : 0);
         if ((ret = send_ack(op)) != ESP_OK) return ret;
         return meter_take_gun();
     case KL_OP_EOD:
@@ -1584,6 +1605,7 @@ static esp_err_t meter_answer(uint16_t op, const uint8_t * args, size_t args_len
 
 // One connection with the app: each command answered, until the link ends, the receive is stopped or a step fails
 static esp_err_t meter_serve(void) {
+    erase_pending = false;      // an erase asked on an earlier connection does not carry over
     while (true) {
         update_low_power_mode_last_activity_event();    // the user is at the phone; the unit stays awake
         kl_packet_t p;

@@ -203,11 +203,20 @@ static void set_in_use(int index, const resolver_rifle_info_t * info, bool chang
 
 // A rifle received (read from the Kestrel, or sent by the app): kept, and in use. Its name's place, else an empty
 // one, else the one received longest ago
-static esp_err_t take_rifle(const uint8_t * record, size_t len, kestrel_gun_source_t source) {
+static esp_err_t take_rifle(const uint8_t * record, size_t len, kestrel_gun_source_t source, bool replace_kept) {
     resolver_rifle_info_t info;
     esp_err_t ret = set_resolver_rifle(record, len, &info);
     if (ret != ESP_OK) {
         return ret;
+    }
+    // The app's Override: the kept rifles go once this one is known to be good
+    for (int i = 0; i < BALLISTICS_RIFLE_MAX && replace_kept; i++) {
+        if (slots[i].have) {
+            ESP_LOGI(TAG, "rifle %s, kept as %d, replaced by the app's guns", slots[i].name, i);
+            slots[i] = slot_default;
+            note_slot_info(i, NULL);
+            ESP_ERROR_CHECK_WITHOUT_ABORT(save_slot(i));
+        }
     }
     int index = -1;
     for (int i = 0; i < BALLISTICS_RIFLE_MAX && index < 0; i++) {
@@ -336,8 +345,9 @@ static bool gun_lookup(int position, uint8_t record[KL_GUN_RECORD_SIZE], bool * 
 
 
 // On the Kestrel service's task, after a rifle read or a gun sent from the app
-static void on_rifle_read(const uint8_t * record, size_t len, const kl_live_t * live, kestrel_gun_source_t source) {
-    const esp_err_t ret = take_rifle(record, len, source);
+static void on_rifle_read(const uint8_t * record, size_t len, const kl_live_t * live, kestrel_gun_source_t source,
+                          bool replace_kept) {
+    const esp_err_t ret = take_rifle(record, len, source, replace_kept);
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "the Kestrel's rifle was not taken: %s", esp_err_to_name(ret));
         return;
@@ -738,7 +748,7 @@ esp_err_t ballistics_init(void) {
         rifle_store_t * old = heap_caps_calloc(1, sizeof(rifle_store_t), MALLOC_CAP_SPIRAM);
         static const rifle_store_t old_default = {0};
         if (old != NULL && load_config(RIFLE_NAMESPACE, old, &old_default, sizeof(*old)) == ESP_OK && old->have) {
-            ESP_ERROR_CHECK_WITHOUT_ABORT(take_rifle(old->record, sizeof(old->record), KESTREL_GUN_FROM_5700));
+            ESP_ERROR_CHECK_WITHOUT_ABORT(take_rifle(old->record, sizeof(old->record), KESTREL_GUN_FROM_5700, false));
             old->have = 0;
             ESP_ERROR_CHECK_WITHOUT_ABORT(save_config(RIFLE_NAMESPACE, old, sizeof(*old)));
         }

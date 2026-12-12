@@ -62,7 +62,7 @@ The fifth is a decision: with Card size 1, the targets kept past the card still 
 **Open:**
 
 - The owner's walk from an empty unit to Send (step 4's first check), with a rifle. The screens with holds and Send were seen with the Kestrel emulator on 2026-12-12 (below).
-- Step 5, a rifle from the Kestrel app, brought into this ADR by the owner on 2026-12-12: built and proven with the PC acting as the app (below). Left: a gun sent from the owner's phone, with its holds against the Kestrel's for the same gun.
+- Step 5, a rifle from the Kestrel app, brought into this ADR by the owner on 2026-12-12: built, proven with the PC acting as the app and with the owner's phone, its check passed (below).
 
 ## The owner's first use (2026-12-10)
 
@@ -143,3 +143,24 @@ The unit on COM13 (on battery, over Wi-Fi), updated over the air to the step's b
 **Nothing else moved:** a HUD read from the emulator afterwards took 15.4 s and its holds agreed with the meter's (`k=u=-22.70/-3.11/-4.99`).
 
 Both builds clean. The unit was put back as found: no rifle, an empty stage, the weather by hand, Kestrel in Phone mode, portrait, on the level. The emulator was put back too: PC/Mobile, its HUD list as found (only HUD-8626470; HUD-3861330, added on 2026-12-12, removed).
+
+## Step 5 with the owner's phone (2026-12-12)
+
+The owner's phone with the Kestrel LiNK app, the unit on COM13.
+
+**What the phone showed that the 2026-12-03 recording did not:** the app sends a gun as its 430 bytes and their checksum in two parts (432 bytes), not the three-part form with 28 more bytes. The first build took only the long form and refused every gun (NACK `0x06`; the app retried eight times and left). The unit now takes both; the phone's guns pass their checksum. SetGun's arguments were `ff ff 00 00 00 00` (the recording had `ff ff 01 00 00 00`). After each gun the app sends SetWez (`0x00d0`), refused at first and now acknowledged. The owner first connected the phone to the emulated meter by mistake: it advertises as "WEZ - 2986235", and the app sent its guns there.
+
+**Override and Append**, the app's two ways to send, as the owner picks:
+- Append: SetGun alone; the gun was added to the kept rifles (223-69-LAP after P1 and P2; 6.5cm-147-24 after 223-55-FMJ).
+- Override: EraseGuns `ff ff` first; the kept rifles were replaced by the guns sent (223-55-FMJ in place of P1, P2 and 223-69-LAP).
+- Three guns in one Override: one erase, then three guns, each with its SetWez; the unit kept exactly those three (223-73-ELDM, 6.5cm-147-24, 223-55-FMJ), the last in use. Nothing refused.
+
+From the PC, before the phone: both forms; Append of two; Override where the first gun's checksum is wrong (refused) and two good ones follow (only those two kept); Override with only a bad gun, and Override that leaves mid-gun (the kept rifles unchanged, the unit back to waiting); Append on the next connection after such an erase (nothing erased; past six rifles the one kept longest ago went); two guns in one send started from the screen (the end page following to the last, the list kept across a restart).
+
+**The check:** 6.5cm-147-24 sent from the phone, then the same gun read from the emulator over the HUD link (33.3 s). The Kestrel's holds and the unit's: `k=-22.10/-2.88/-4.63 u=-22.10/-2.88/-4.63`. The record from the phone and the one from the Kestrel are the same, byte for byte, so the phone's gun gives the Kestrel's holds at any range.
+
+**The name, decided by the owner:** the way to add a rifle and a rifle's origin say Kestrel LiNK (the app's name) in place of the board's "Kestrel app"; the waiting page reads "In Kestrel LiNK, connect to".
+
+Once the app knows the unit, it reconnects whenever the unit advertises: the waiting page goes to "Connected" by itself while the app is open.
+
+Both builds clean. The unit keeps the owner's three guns. The emulator was put back to PC/Mobile with its HUD list as found; its guns are the owner's earlier Override (TAC22-16 and 6.5cm-147-24, the latter in use); 6.5cm-140-24, used in the earlier tests, is no longer on it.

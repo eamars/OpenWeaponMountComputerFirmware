@@ -341,8 +341,8 @@ static uint16_t crc_mcrf4xx(const uint8_t * data, size_t len) {
 
 
 esp_err_t kl_gun_record_from_upload(const uint8_t * upload, size_t len, uint8_t record[KL_GUN_RECORD_SIZE]) {
-    // [430 record bytes][28 bytes][u16 CRC over both]
-    if (len != KL_GUN_UPLOAD_SIZE) {
+    // The long form [430 record bytes][28 bytes][u16 CRC over both], or the short [430 record bytes][u16 CRC]
+    if (len != KL_GUN_UPLOAD_SIZE && len != KL_GUN_UPLOAD_SHORT_SIZE) {
         return ESP_ERR_INVALID_SIZE;
     }
     if (crc_mcrf4xx(upload, len - 2) != kl_u16(&upload[len - 2])) {
