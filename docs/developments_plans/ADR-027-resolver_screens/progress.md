@@ -61,7 +61,7 @@ The fifth is a decision: with Card size 1, the targets kept past the card still 
 
 **Open:**
 
-- The owner's walk from an empty unit to Send (step 4's first check), with a rifle. The screens with holds and Send were seen with the Kestrel emulator on 2026-12-12 (below).
+- The owner's walk from an empty unit to Send (step 4's first check). Its first part, from no rifle to a rifle in use, the owner did on 2026-12-12 with their own Kestrel (below); targets, weather and Send are left. The screens with holds and Send were seen with the Kestrel emulator on 2026-12-12 (below).
 
 ## The owner's first use (2026-12-10)
 
@@ -189,4 +189,4 @@ Both builds clean. The unit keeps 6.5cm-147-24 (read from the emulator), in Phon
 
 ## Step 6 with the owner's Kestrel (2026-12-12)
 
-The owner, on their own, with their Kestrel 5700 in Phone mode ("Looks good"). The unit first connected to the Kestrel last saved for Phone mode, the emulated meter; the owner went back, searched, and picked theirs. It read its 11 guns in 39.5 s (about 2.7 s a gun), the selected one (slot 9) first, and left the Kestrel on it. The owner kept four (223-55-FMJ, 6.5cm-140-24, 6.5cm-147-30, 223-73-ELDM); 223-73-ELDM, the selected gun, in use. Its holds and the Kestrel's: `k=u=-37.06/3.57/7.13`.
+The owner, on their own, with their Kestrel 5700 in Phone mode ("Looks good"), starting from a unit with no rifle: they deleted the only one kept first. The unit first connected to the Kestrel last saved for Phone mode, the emulated meter; the owner went back, searched, and picked theirs. It read its 11 guns in 39.5 s (about 2.7 s a gun), the selected one (slot 9) first, and left the Kestrel on it. The owner kept four (223-55-FMJ, 6.5cm-140-24, 6.5cm-147-30, 223-73-ELDM); 223-73-ELDM, the selected gun, in use. Its holds and the Kestrel's: `k=u=-37.06/3.57/7.13`.
