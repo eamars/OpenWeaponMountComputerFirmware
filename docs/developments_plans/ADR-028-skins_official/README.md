@@ -1,6 +1,6 @@
 # ADR-028: the skins officially supported
 
-Status: **Open**. Approved by the owner on 2026-12-12 ("Approve ADR-028").
+Status: **Built** (2026-12-13; [progress](progress.md)). Approved by the owner on 2026-12-12 ("Approve ADR-028").
 
 ## What we want
 
@@ -28,14 +28,16 @@ The two girls' skins, Claude and DeepSeek, are a supported part of the firmware,
 3. **The editions move with the boards.** AGENTS.md says that a change to a board redraws both editions in the same change (`girl_boards.py claude|deepseek`, and `--resolver` for ADR-027's boards), their words checked against what the screen now does, and a change to a skin's colours or trims is checked in that skin on a unit.
 4. **One test session, every screen in each skin.** A remote control command `skin <n>` wears a skin as the row does (saves, restarts), so the tools can change it. On the turret unit, in a build with the resolver: `ui_snaps.py capture` in Standard, Claude and DeepSeek, each looked at screen by screen: text readable on her colours, nothing cut, the trims in place, the level's picture whole in both rotations. What fails is put right in this ADR, on its boards first where a board is wrong. The unit is put back as found: its skin and its level's four colours, read before the session.
 
-Nothing stored changes. The firmware changes only by the `skin` command and whatever step 4 finds.
+5. **What step 4 found: words under DeepSeek's lace** (the owner chose "Words fit, every skin", 2026-12-13). On a portrait settings row whose words take three lines, her lace (5 to 14 px up the button) covered the last line; her edition's board drew the same. The rule, in every skin, on the boards first and then the unit: a row's label takes the largest of 24, 20 and 18 px at which it and its value fit the row's height less 14 px top and bottom (`UI_TRIM_INSET_PX`, the farthest a trim reaches). In Standard and Claude the same four rows read a size smaller and no longer touch their edges; every other row, and every row in landscape, is unchanged.
+
+Nothing stored changes. The firmware changes only by the `skin` command and the rule of step 5.
 
 ## How the unit shows it works
 
-- The README tells a reader who has never seen the unit that the skins exist, what they change, and the terms of the pictures.
-- No path in the repo names `explore/`; both skin tools run from the new folder and rebuild `main/skins/` unchanged (the same bytes).
-- Three captures, one in each skin, every tile and settings page in two rotations, each screen passed by eye or put right.
-- The turret unit back in its skin and colours as found.
+- [x] The README tells a reader who has never seen the unit that the skins exist, what they change, and the terms of the pictures.
+- [x] No path in the repo names `explore/`; both skin tools run from the new folder and rebuild `main/skins/` unchanged (the same bytes).
+- [x] Three captures, one in each skin, every tile and settings page in two rotations, each screen passed by eye or put right (progress). The levelled screen in landscape was not seen: the unit lay flat.
+- [x] The unit back in its skin and colours as found (the hand unit; the turret unit was not on the network).
 
 ## Not in this ADR
 

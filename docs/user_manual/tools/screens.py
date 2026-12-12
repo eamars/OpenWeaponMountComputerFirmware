@@ -2,7 +2,10 @@
 
 Each screen is drawn at the panel's size (280 x 456 portrait, 456 x 280 landscape) with absolute positions, from the
 look of firmware v1.4.1, in the settings' defaults. SCREENS maps a name to its HTML."""
+import functools
 import math
+import pathlib
+import re
 
 
 ORANGE = "#ff9800"
@@ -111,6 +114,46 @@ def swatch(colour):
             f'flex:none"></div>')
 
 
+# A row's words keep out of the band a skin's trim may take along the button's top and bottom, in every skin
+# (ADR-028, UI_TRIM_INSET_PX): the label at the largest of 24, 20 and 18 px at which it and its value fit between the
+# bands (18 when none does). Measured as the unit measures: LVGL's own Montserrat, its line heights, the row's widths in settings_ui.c
+FONT_FILE = (pathlib.Path(__file__).resolve().parents[3] / "managed_components" / "lvgl__lvgl" / "scripts" /
+             "generators" / "built_in_font" / "Montserrat-Medium.ttf")
+LINE_PX = {18: 21, 20: 22, 24: 27}
+TRIM_INSET_PX = 14
+
+
+@functools.lru_cache(maxsize=None)
+def _font(size):
+    from PIL import ImageFont
+    if not FONT_FILE.exists():
+        raise SystemExit(f"{FONT_FILE} not found: build the firmware once (idf.py reconfigure) to fetch LVGL")
+    return ImageFont.truetype(str(FONT_FILE), size)
+
+
+def text_lines(text, size, width):
+    """Lines the text takes at `size` px in `width`, wrapped at spaces and after hyphens as LVGL wraps."""
+    text = re.sub(r"<[^>]+>", " ", text).replace("&nbsp;", " ").replace("&amp;", "&")
+    words = re.findall(r"[^ -]+-?|-", text)
+    lines, line = 1, ""
+    for word in words:
+        trial = (line + (" " if line and not line.endswith("-") else "") + word) if line else word
+        if line and _font(size).getlength(trial) > width:
+            lines, line = lines + 1, word
+        else:
+            line = trial
+    return lines
+
+
+def row_label_px(label, value, width, height):
+    """The label's size on the unit: the largest of 24, 20 and 18 px at which the words keep out of the trims' bands."""
+    under = 4 + text_lines(value, 18, width) * LINE_PX[18] if value else 0
+    for size in (24, 20):
+        if text_lines(label, size, width) * LINE_PX[size] + under <= height - 2 * TRIM_INSET_PX:
+            return size
+    return 18
+
+
 def setting_row(r, w, h):
     """A row: (label, value) or a dict with toggle / swatch / icon / reset / info."""
     if isinstance(r, tuple):
@@ -123,9 +166,15 @@ def setting_row(r, w, h):
     value = (f'<div style="font-size:18px;line-height:21px;color:{ORANGE}">{r["value"]}</div>'
              if r.get("value") else "")
     right = toggle(r["toggle"]) if "toggle" in r else (swatch(r["swatch"]) if r.get("swatch") else "")
+    # The words' width as settings_ui.c lays the row out: its padding, the icon and the switch or swatch with their gaps
+    room = (w - (16 if right else 20) - (16 if left else 20) - (20 + 12 if left else 0) -
+            (60 + 12 if "toggle" in r else 44 + 12 if r.get("swatch") else 0))
+    size = row_label_px(r["label"], r.get("value"), room, h)
+    label_css = {24: "font-size:23px;line-height:26px", 20: "font-size:19px;line-height:22px",
+                 18: "font-size:17px;line-height:21px"}[size]
     return (f'<div style="width:{w}px;height:{h}px;background:{bg};border-radius:22px;display:flex;align-items:center;'
             f'padding:0 {16 if right else 20}px 0 {16 if left else 20}px;box-sizing:border-box;flex:none">{left}'
-            f'<div style="flex:1;min-width:0"><div style="font-size:23px;line-height:26px">{r["label"]}</div>{value}'
+            f'<div style="flex:1;min-width:0"><div style="{label_css}">{r["label"]}</div>{value}'
             f'</div>{right}</div>')
 
 

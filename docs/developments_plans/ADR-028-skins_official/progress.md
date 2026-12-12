@@ -20,3 +20,16 @@
 - Everything else passes in all three skins: words readable on her colours, nothing cut, the trims in place, her picture whole on the levelled screen in portrait. The levelled screen in landscape was not seen: the unit lay flat, so the level was tilted in landscape.
 
 **Left as found:** the unit back in DeepSeek, which gives the level's colours it had (24,25,26,27).
+
+## Step 5: the rows' words clear of the trims (2026-12-13)
+
+The owner chose "Words fit, every skin". A row's label takes the largest of 24, 20 and 18 px at which it and its value fit the row's height less 14 px at top and bottom (`UI_TRIM_INSET_PX`).
+
+- **The boards first:** `screens.py`'s settings row measures its words with LVGL's own Montserrat and line heights, in the row's widths as `settings_ui.c` lays it out, and draws the label at the size the unit will use. Every board and both editions drawn again and published (the Editions page renamed, its note rewritten).
+- **The unit:** `settings_ui.c` fits a row's label when its width (once laid out), its height (set by the page's layout) or its value changes.
+- **Found on the way:** the first build fitted against the row's laid-out height, which lags a rotation behind its width: in portrait a row could be fitted for landscape's 122 px and keep 24 px. It now reads the height the row is set to. Seen in a log of each fit while rotating on the Developer page: portrait fits at 96 px, landscape at 122.
+- **Measured on the unit** (the log, then taken out): "Wi-Fi remote control" 117 px wide, three lines at 20 px (66 of 68); "Power" 22 + 46 px at 20 (68 of 68); "Version and update" two lines at 20 do not fit with its value (69), one line at 18; "Check for update" and "Factory calibration" one line at 20. The board's measure gives the same sizes.
+
+**The captures again, all three skins:** no failures. Against the first captures only Developer, Unit and Version and update changed in portrait (and the live values of Compass, Power and the version); landscape is unchanged. In DeepSeek every row's last line sits clear of her lace; in Standard and Claude those rows no longer touch their edges.
+
+Both builds clean. The unit left in DeepSeek, its level's colours 24,25,26,27, as found.
