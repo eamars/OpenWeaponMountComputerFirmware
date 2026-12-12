@@ -655,11 +655,14 @@ HUB = [dict(label="Screen", value="Match, 100%", icon="image"),
        dict(label="Calibrate", value="Compass not done", icon="compass"),
        dict(label="Unit", value="Connected, v1.4.1", icon="gear")]
 
-def update_page(check):
-    """Unit › Version and update, its Check for update row saying where the check stands."""
-    return page_p("Version and<br>update", [dict(label="Check for update", value=check, icon="refresh"),
-                                            dict(info="Version v1.4.1"),
-                                            dict(info="Built Dec  7 2026<br>ESP-IDF v6.1.1")])
+def update_page(check, fellback=None):
+    """Unit › Version and update, its Check for update row saying where the check stands, and after a fallback the
+    line saying which update did not start."""
+    rows = [dict(label="Check for update", value=check, icon="refresh")]
+    if fellback:
+        rows.append(dict(info=f"The update to {fellback} did not start: back on v1.4.1"))
+    return page_p("Version and<br>update", rows + [dict(info="Version v1.4.1"),
+                                                   dict(info="Built Dec  7 2026<br>ESP-IDF v6.1.1")])
 
 
 SCREENS = {
@@ -746,6 +749,7 @@ SCREENS = {
     "r2_check_none": lambda: update_page("Up to date"),
     "r2_check_running": lambda: update_page("Checking… 12 s"),
     "r2_check_failed": lambda: update_page("No answer: try again"),
+    "r2_fell_back": lambda: update_page("Up to date", fellback="v1.4.2"),
     "r2_power_careful": lambda: page_p("Power", [("Sleep timeout", "5 h"),
                                                  dict(label="USB current limit", value="1000 mA", icon="warn"),
                                                  dict(label="Charge current", value="500 mA", icon="warn")],
