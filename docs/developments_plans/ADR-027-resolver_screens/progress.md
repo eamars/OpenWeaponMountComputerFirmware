@@ -62,7 +62,6 @@ The fifth is a decision: with Card size 1, the targets kept past the card still 
 **Open:**
 
 - The owner's walk from an empty unit to Send (step 4's first check), with a rifle: it also shows the screens with holds and Send, which the captures of 2026-12-12 could not (below).
-- The temperature editor's buttons read "-1 °C" and "+1 °C" where board 27.5 draws "-1" and "+1": a decision for the owner (below).
 
 ## The owner's first use (2026-12-10)
 
@@ -116,6 +115,6 @@ On a second unit on USB (`v1.4.1-201+resolver`), wearing a skin, so its buttons 
 - A swipe on a list that fits the screen opened the row it started on (the open item of 2026-12-10, seen again on the empty card: a downward swipe from the wind row opened the wind page). LVGL counts any release as a click when nothing scrolled. A press that travels further than LVGL's drag limit (10 px) is now never a tap, on the touch screen and on the remote control's pointer alike (`lvgl_display_drags_are_not_taps`). Seen on the unit: swipes up and down on the empty card open nothing; a tap opens the wind page; sideways swipes still change tiles; held editor buttons still repeat.
 - Add target added after the last target listed, so a target taken off with Range Off before a later one could not come back. Add now opens the first target not on the card: with 1 off and 2 and 3 on, it read "1, 300 m".
 
-**For the owner:** the temperature editor's buttons read "-1 °C" and "+1 °C" where board 27.5 draws "-1" and "+1". The unit's editor writes the unit on every step, and the board's own range editor draws "-1 m", so the unit was left as it is.
+**The temperature editor's buttons** read "-1 °C" and "+1 °C" where board 27.5 draws "-1" and "+1". The owner (2026-12-12): keep 1 °C a press, and a press by hand lands on a whole degree, whatever the Kestrel reported. The unit already does so: the Kestrel's temperature is kept in tenths and shown with them ("15.3 °C", also after Update is switched to Hand, which keeps the Kestrel's values), and the editor takes a value off its step to the step on the first press (`value_editor.c`, since ADR-006): +1 gives 16 °C, -1 gives 15 °C, then whole degrees. Not seen on a unit: only a Kestrel read gives a temperature in tenths, and none was at hand.
 
 `scenario state_change`: PASS. Both builds clean, no warnings. The unit was left as found: an empty stage, 15 °C by hand, portrait, on the level.
