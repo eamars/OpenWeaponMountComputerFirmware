@@ -36,6 +36,7 @@ typedef enum {
     REQUEST_WAKE = (1 << 5),
     PREVENT_IDLE_FIRMWARE_CHECK = (1 << 6),   // a new firmware proving itself (ADR-029): its own reason, so the
                                               // others' prevent_idle_mode_enter(false) does not end it
+    IN_IDLE_FADE = (1 << 7),                  // the screen fading to dark before idle (ADR-031)
 } low_power_mode_control_event_e;
 
 #define PREVENT_IDLE_ANY (PREVENT_ENTER_IDLE_MODE | PREVENT_IDLE_FIRMWARE_CHECK)
@@ -153,6 +154,10 @@ bool low_power_mode_swallow_wake_press(bool pressed, bool *wake_press) {
         *wake_press = true;
         low_power_mode_note_wake_cause("press");
         wake_from_idle_mode();
+    }
+    else if (!*wake_press && is_idle_fade_activated()) {
+        // The screen was fading: the activity above brings it back, and the press does no more (ADR-031)
+        *wake_press = true;
     }
     return *wake_press;
 }
@@ -425,6 +430,38 @@ static void enter_idle_mode() {
 }
 
 
+// Low power monitor task only. The panel fades to dark while the screen stays live, then the unit idles. Any activity
+// meanwhile (a touch, the button, movement, a command, a wake) brings the brightness back and the unit stays awake
+// (ADR-031)
+static void fade_out_then_enter_idle_mode() {
+    if (is_idle_mode_activated()) {
+        return;
+    }
+
+    const TickType_t activity_before = last_activity_tick;
+    lvgl_port_lock(0);
+    ESP_ERROR_CHECK_WITHOUT_ABORT(set_display_dark(io_handle, true));
+    lvgl_port_unlock();
+    xEventGroupSetBits(low_power_control_event, IN_IDLE_FADE);
+
+    const TickType_t start = xTaskGetTickCount();
+    while (xTaskGetTickCount() - start < pdMS_TO_TICKS(LOW_POWER_MODE_FADE_OUT_MS)) {
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(LOW_POWER_MODE_FADE_OUT_POLL_MS));
+        if (last_activity_tick != activity_before || (xEventGroupGetBits(low_power_control_event) & REQUEST_WAKE)) {
+            lvgl_port_lock(0);
+            ESP_ERROR_CHECK_WITHOUT_ABORT(set_display_dark(io_handle, false));
+            lvgl_port_unlock();
+            xEventGroupClearBits(low_power_control_event, IN_IDLE_FADE | REQUEST_IDLE | REQUEST_WAKE);
+            ESP_LOGI(TAG, "Idle called off: in use while the screen faded");
+            return;
+        }
+    }
+
+    enter_idle_mode();
+    xEventGroupClearBits(low_power_control_event, IN_IDLE_FADE);
+}
+
+
 // Low power monitor task only; the reverse of enter_idle_mode()
 static void exit_idle_mode() {
     if (!is_idle_mode_activated()) {
@@ -446,10 +483,13 @@ static void exit_idle_mode() {
 
     lvgl_port_lock(0);
 
-    // Restore display brightness. LVGL is stopped, so the panel bus is idle. Sleep-out first; it returns once the
-    // panel may be switched on
+    // LVGL is stopped, so the panel bus is idle. Sleep-out first; it returns once the panel may be switched on. On
+    // at brightness 0 (as the fade left it), then the setting: the panel fades in while the first frame is drawn
+    // (ADR-031)
     ESP_ERROR_CHECK_WITHOUT_ABORT(set_display_sleep(io_handle, false));
+    ESP_ERROR_CHECK_WITHOUT_ABORT(set_display_dark(io_handle, true));
     esp_lcd_panel_disp_on_off(panel_handle, true);
+    ESP_ERROR_CHECK_WITHOUT_ABORT(set_display_dark(io_handle, false));
 #if WAKE_PROFILING_ENABLED
     wake_prof.panel_on_us = esp_timer_get_time();
     display_flush_arm_first_frame();
@@ -483,7 +523,7 @@ static void run_idle_requests() {
         exit_idle_mode();
     }
     else if (requests & REQUEST_IDLE) {
-        enter_idle_mode();
+        fade_out_then_enter_idle_mode();
     }
 }
 
@@ -698,6 +738,10 @@ esp_err_t low_power_mode_start() {
 bool is_idle_mode_activated() {
     // Both idle mode and sleep mode are considered as low power mode
     return xEventGroupGetBits(low_power_control_event) & IN_IDLE_MODE;
+}
+
+bool is_idle_fade_activated() {
+    return xEventGroupGetBits(low_power_control_event) & IN_IDLE_FADE;
 }
 
 
