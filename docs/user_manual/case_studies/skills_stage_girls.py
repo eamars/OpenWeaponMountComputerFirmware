@@ -206,16 +206,17 @@ STEPS = (
          pic("deepseek_rifle_screen.png", 250, 0.7),
          say("1:45 for this stage~ I hold 1:30, +5 s three times, Done, and tap it. Armed! ♡", colour=BLUE),
          "Swipe down from the level to the timer; hold a preset to change its time; tap it to arm. The level comes "
-         "back with the full bar.",
+         "back with the full bar. Then she dials A's elevation, 1.7, on her scope's turret.",
          strip=[ss.shot(gun(ss.timer_tile(["1:30", "2:00", "1:00"])), "The three presets"),
                 ss.shot(gun(ss.kit.editor(None, "1:45", "-5 s", "+5 s")), "Hold 1:30: +5 s three times"),
                 ss.shot(gun(ss.gun_run(("armed", 1.0, "1:45"))), "Tap 1:45: armed")]),
     step(7, "Shooter up", "Her run",
          pic("deepseek_aim.png", 210, 0.85),
-         say("At the beep I press my button and go! My colour says the cant. A 1.7 up, 0.2 left; B 2.5 up, 0.2 left ♡", colour=BLUE),
+         say("At the beep I press my button and go! My colour says the cant. A is dialled; B is 0.8 up. Both 0.2 left ♡", colour=BLUE),
          "Port arms, 2 yd behind, magazine in, bolt back. The button starts the time with two short beeps; three "
          "beeps at 30 s left, two at 20, one at 10; the bar turns red for the last 10 s. A tap on the bar pauses it, "
-         "and after the run a tap arms it again. Claude-chan calls the hits, then clears her card.",
+         "and after the run a tap arms it again and her turret goes back to zero. Claude-chan calls the hits, then "
+         "clears her card.",
          strip=[ss.shot(gun(ss.gun_run(("running", 0.5, "0:52"), "level_right", "2")), "Running, canted 2° right"),
                 ss.shot(gun(ss.gun_run(("running", 0.25, "0:26"), "level_level", "0")), "Level: her picture"),
                 ss.shot(gun(ss.gun_run(("last", 0.07, "0:07"), "level_level", "0")), "The last 10 s: the bar red")]),
@@ -224,9 +225,11 @@ STEPS = (
 SCOPE = ('<div class="card" style="display:flex;gap:36px;align-items:flex-start">' +
          f'<div>{layout.head("THE HOLDS IN HER SCOPE")}<div style="margin-top:14px">{ss.reticle()}</div></div>'
          '<div style="flex:1">' +
-         layout.note("<b>Hold, don't dial.</b> In a first focal plane scope the marks are mil at every "
-                     "magnification: A on the 1.7 mark, 0.2 right of the stem; B on 2.5, 0.2 right. Each circle is "
-                     "drawn at its true size: 8 in is 0.56 mil at 400 yd, 0.44 mil at 500.", 40) +
+         layout.note("<b>Dial the near one, hold the far one.</b> On deck she dials A's 1.7 on the turret: A then "
+                     "sits on the centre line, 0.2 right of the stem for the wind. B is 0.8 higher (2.5 less 1.7): on "
+                     "the 0.8 mark, 0.2 right. One hold to remember. In a first focal plane scope the marks are mil at "
+                     "every magnification; each circle is drawn at its true size: 8 in is 0.56 mil at 400 yd, 0.44 "
+                     "mil at 500.", 40) +
          layout.note("<b>Hold the gust.</b> B is 0.44 mil wide. The gust, 1 m/s more than the wind, moves the hold "
                      "by about 0.06 mil at A and 0.08 at B: rounded, A stays 0.2 and B goes from 0.2 to 0.3. In a gust, "
                      "hold the gust's value.") +
