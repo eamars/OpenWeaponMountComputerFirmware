@@ -12,15 +12,26 @@
 #include "esp_lcd_panel_ops.h"
 
 
-esp_err_t set_display_brightness(esp_lcd_panel_io_handle_t *io_handle, uint8_t brightness_pct) {
-    uint32_t lcd_cmd = 0x51;
-    lcd_cmd &= 0xff;
-    lcd_cmd <<= 8;
-    lcd_cmd |= 0x02 << 24;
-    uint8_t param = 255 * brightness_pct / 100;
-    esp_lcd_panel_io_tx_param(*io_handle, lcd_cmd, &param,1);
+// The brightness setting, put back after the screen was dark (ADR-031)
+static uint8_t display_brightness_pct = 100;
 
-    return ESP_OK;
+
+static esp_err_t display_write_brightness(esp_lcd_panel_io_handle_t io_handle, uint8_t brightness_pct) {
+    // The SH8601 driver's QSPI command form; the panel fades to the new value (its dimming is on, ADR-031)
+    uint32_t lcd_cmd = (0x02u << 24) | (0x51u << 8);
+    uint8_t param = 255 * brightness_pct / 100;
+    return esp_lcd_panel_io_tx_param(io_handle, lcd_cmd, &param, 1);
+}
+
+
+esp_err_t set_display_brightness(esp_lcd_panel_io_handle_t *io_handle, uint8_t brightness_pct) {
+    display_brightness_pct = brightness_pct;
+    return display_write_brightness(*io_handle, brightness_pct);
+}
+
+
+esp_err_t set_display_dark(esp_lcd_panel_io_handle_t io_handle, bool dark) {
+    return display_write_brightness(io_handle, dark ? 0 : display_brightness_pct);
 }
 
 // The panel module (DO0164, ICNA3311 / CO5300 compatible) powers down as display off, then sleep-in; it needs 50 ms
@@ -62,13 +73,13 @@ static const sh8601_lcd_init_cmd_t lcd_init_cmds[] = {
    
     {0x35, (uint8_t []){0x00}, 1, 0},
 
-    {0x53, (uint8_t []){0x20}, 1, 1},
+    // Brightness control and the panel's own dimming: a change of brightness fades (CO5300 7.5.40; ADR-031)
+    {0x53, (uint8_t []){0x28}, 1, 1},
     {0x63, (uint8_t []){0xFF}, 1, 1},
     {0x51, (uint8_t []){0x00}, 1, 1},
 
+    // On at brightness 0: display_init() then sets the brightness, and the panel fades in
     {0x29, (uint8_t []){0x00}, 0, 10},
-
-    {0x51, (uint8_t []){0xFF}, 1, 0},    //亮度
 };
 
 esp_err_t display_init(esp_lcd_panel_io_handle_t *io_handle, esp_lcd_panel_handle_t *panel_handle, uint8_t brightness_pct) {

@@ -1131,7 +1131,8 @@ static bool rc_cmd_save(int argc, char **argv, char *reply, size_t reply_size) {
 // `idle <s>` wakes by this timer: over Wi-Fi the radio stops with the idle, so no `wake` can reach the unit
 // (ADR-013). With automatic light sleep the timer is also a real wake from it
 static void rc_idle_wake_timer_cb(void *arg) {
-    if (is_idle_mode_activated()) {
+    // Still fading to dark (ADR-031): the wake calls the idle off, so a short idle cannot leave the unit asleep
+    if (is_idle_mode_activated() || is_idle_fade_activated()) {
         low_power_mode_note_wake_cause("timer");
         wake_from_idle_mode();
     }
