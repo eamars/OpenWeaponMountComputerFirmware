@@ -302,18 +302,31 @@ def overview():
                      text(8, 384, 264, "Wind 1.5 m/s from 310°", 20, "#fff", "center", 24))
 
 
-DIAL = 1.7      # A's elevation, dialled on the turret on deck; B is held above it
+DIAL = 1.7, 0.2     # A's holds, elevation and wind, dialled on the turrets on deck; B is held from there
 
 
 def reticle():
-    """A first focal plane mil reticle as the shooter sees this stage with A's elevation dialled: A on the centre
-    line, B held above it, each at its true size in mil (1 mil = 100 px). Holding up and left puts the target below
-    and right of the centre."""
+    """A first focal plane mil reticle as the shooter sees this stage with A's holds dialled: A in the centre, B
+    held 0.8 above it on the stem (it needs A's wind); each at the card's holds and at its true size in mil
+    (1 mil = 100 px). Holding up puts the target below the centre. The reticle is in front of the targets, as in the
+    scope."""
     k = 100
     w, h = 400, 300
     cx, cy = 150, 70
     line = 'stroke="#d0d0d4" stroke-width="2"'
-    body = f'<rect width="{w}" height="{h}" rx="30" fill="#0e0e10"></rect>'
+    marks, words = "", ""
+    for t in (A, B):
+        up = round(float(t["elev"]) - DIAL[0], 1)     # at the holds the shooter uses, rounded as the card shows them
+        left = round(float(t["wind"][1:]) - DIAL[1], 1)
+        x, y, r = cx + left * k, cy + up * k, t["size"] * k / 2
+        hold = "dialled" if t is A else f"hold {up:.1f} up" + (f", {left:.1f} left" if left else "")
+        ty = y + (30 if t is A else 6)          # A's words below the crosshair, not on it
+        marks += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="#77777d"></circle>'
+        words += (f'<text x="{x + r + 10:.1f}" y="{ty:.1f}" fill="{ORANGE}" font-family="Inter,sans-serif" '
+                  f'font-size="20" font-weight="600">{t["name"]}</text>'
+                  f'<text x="{x + r + 30:.1f}" y="{ty:.1f}" fill="{INK}" font-family="Inter,sans-serif" font-size="14">'
+                  f'{hold}</text>')
+    body = f'<rect width="{w}" height="{h}" rx="30" fill="#0e0e10"></rect>' + marks
     body += f'<line x1="{cx}" y1="8" x2="{cx}" y2="{h - 16}" {line}></line>'
     body += f'<line x1="16" y1="{cy}" x2="{w - 16}" y2="{cy}" {line}></line>'
     for i in range(1, 20):                      # every 0.2 mil down the stem, a number at each mil
@@ -332,17 +345,7 @@ def reticle():
         x = cx + i * 0.2 * k
         half = 10 if i % 5 == 0 else 5
         body += f'<line x1="{x}" y1="{cy - half}" x2="{x}" y2="{cy + half}" {line}></line>'
-    for t in (A, B):
-        up, left = t["mil"]
-        up -= DIAL
-        x, y, r = cx + left * k, cy + up * k, t["size"] * k / 2
-        hold = "dialled" if t is A else f'{float(t["elev"]) - DIAL:.1f} up'
-        ty = y + (30 if t is A else 6)          # A's words below the crosshair, not on it
-        body += (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="#fff" fill-opacity=".9"></circle>'
-                 f'<text x="{x + r + 10:.1f}" y="{ty:.1f}" fill="{ORANGE}" font-family="Inter,sans-serif" font-size="20" '
-                 f'font-weight="600">{t["name"]}</text>'
-                 f'<text x="{x + r + 30:.1f}" y="{ty:.1f}" fill="{INK}" font-family="Inter,sans-serif" font-size="14">'
-                 f'{hold}, {t["wind"][1:]} left</text>')
+    body += words
     return svg(w, h, body)
 
 
@@ -534,7 +537,7 @@ PHASES = (
               "The match gives this stage <b>1:45</b>. On the gun unit, <b>swipe down</b> from the level to the timer. "
               "<b>Hold a preset</b> to change its time, here 1:30 to 1:45 by +5 s three times, then <b>Done</b>. "
               "<b>Tap 1:45</b>: the timer is armed, and the level comes back with the full bar. Then <b>dial A's "
-              "elevation, 1.7</b>, on the scope's turret.",
+              "holds on the turrets</b>: 1.7 up, 0.2 left.",
               [shot(timer_tile(["1:30", "2:00", "1:00"]), "Swipe down from the level: the three presets"),
                shot(kit.editor(None, "1:45", "-5 s", "+5 s"), "Hold 1:30: +5 s three times, Done"),
                shot(gun_run(("armed", 1.0, "1:45")), "Tap 1:45: armed, back on the level")]),
@@ -542,9 +545,9 @@ PHASES = (
               "beep",
               "Rifle at port arms, 2 yd behind the barricade, magazine in, bolt back. <b>At the beep, press the gun "
               "unit's button</b>: two short beeps, and the time runs. At each position the level's colour shows the "
-              "cant. A is dialled: hold 0.2 left. B: hold 0.8 up, 0.2 left (below). Three beeps at 30 s left, two at 20, one at 10; in the last 10 s "
+              "cant. A is dialled: aim at its centre. At B hold 0.8 up, on the stem; in a gust, 0.1 left as well (below). Three beeps at 30 s left, two at 20, one at 10; in the last 10 s "
               "the bar turns red, a short beep at 5, 4, 3 and 2 s and a long one at 1. If the officer stops you, a tap on the bar pauses it. <b>After the run</b>, "
-              "a tap arms it again for the next stage, the turret goes back to zero, and the spotter clears the hand "
+              "a tap arms it again for the next stage, the turrets go back to zero, and the spotter clears the hand "
               "unit's card.",
               [shot(gun_run(("running", 0.5, "0:52"), "level_right", "2"), "Running: canted 2° right"),
                shot(gun_run(("last", 0.07, "0:07"), "level_level", "0"), "The last 10 s: the bar red"),
@@ -568,14 +571,14 @@ INNER = (title(TITLE, "One shooter's stage from the brief to the last shot. The 
          lane_head() + "".join(PHASES) +
          row(col(400, head("THE HOLDS IN THE SCOPE"), reticle()),
              col(824, head("&nbsp;"),
-                 note("<b>Dial the near one, hold the far one.</b> On deck, dial A's 1.7 on the turret: A then "
-                      "sits on the centre line, 0.2 right of the stem for the wind. B is 0.8 higher (2.5 less 1.7): "
-                      "put it on the 0.8 mark, 0.2 right. One hold to remember. With a first focal plane scope the "
+                 note("<b>Dial the near one, hold the far one.</b> On deck, dial A's holds on the turrets, 1.7 up "
+                      "and 0.2 left: A then sits in the centre. B is 0.8 higher (2.5 less 1.7) and needs the same "
+                      "wind, so it goes on the 0.8 mark, on the stem. One hold to remember. With a first focal plane scope the "
                       "marks are in mil at every magnification; each circle is drawn at its true size: 8 in is 0.56 "
                       "mil at 400 yd and 0.44 mil at 500.", 0),
                  note("<b>Hold the gust.</b> B is 0.44 mil wide. The gust, 1 m/s more than the wind, moves the hold "
                       "by about 0.06 mil at A and 0.08 at B: rounded, A stays 0.2 and B goes from 0.2 to 0.3. In a gust, "
-                      "hold the gust's value."),
+                      "A is unchanged and B takes 0.1 left as well."),
                  note(f"<b>The holds</b> are the resolver's, worked out on a unit for the rifle {RIFLE} "
                       f"({RIFLE_LINE}), 25 °C, a station pressure of 1015 hPa and 36 % humidity, the wind 1.5 m/s "
                       "gusting 2.5 from 310°: A 1.7 mil up, 0.2 left; B 2.5 up, 0.2 left (0.3 in a gust). The stage "
