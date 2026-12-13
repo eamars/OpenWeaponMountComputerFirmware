@@ -115,6 +115,9 @@ void app_main(void)
 
     crash_report_log_last_reset();
 
+    // How this firmware was booted and which version failed here, before the update check that asks (ADR-029)
+    firmware_check_init();
+
     // Start event loop
     ESP_ERROR_CHECK(esp_event_loop_create_default());
 

@@ -20,6 +20,7 @@
 #include "settings_ui.h"
 #include "ui_theme.h"
 #include "digital_level_view.h"
+#include "firmware_check.h"
 
 #define TAG "SystemConfig"
 #define NVS_NAMESPACE "SC"
@@ -145,6 +146,7 @@ void system_config_wear_skin(int skin) {
 
 static void set_skin(int index, void * ctx) {
     system_config_wear_skin(index);
+    firmware_check_restart_asked();
     esp_restart();
 }
 

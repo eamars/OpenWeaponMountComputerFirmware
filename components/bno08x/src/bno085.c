@@ -426,11 +426,13 @@ esp_err_t bno085_configure_report(bno085_ctx_t *ctx, sh2_SensorId_t sensor_id, s
         }
     }
 
-    // Copy the configuration to the target report config
+    // Kept and sent under one lock: after a reset the poller sends this table again, and must not read an entry
+    // half copied
+    sh2_lock(ctx);
     memcpy(&target_report_config->config, config, sizeof(sh2_SensorConfig_t));
-
-    // Enable report at the sensor
-    return sh2_enable_report(ctx, sensor_id, &target_report_config->config);
+    esp_err_t ret = sh2_enable_report(ctx, sensor_id, &target_report_config->config);
+    sh2_unlock(ctx);
+    return ret;
 }
 
 
@@ -612,14 +614,24 @@ esp_err_t bno085_hardware_reset(bno085_ctx_t *ctx) {
         return ESP_ERR_NOT_SUPPORTED;
     }
 
-    // Under the sh2 lock, so the pulse never cuts a transfer in half
+    // Under the sh2 lock, so the pulse never cuts a transfer in half, and held until the sensor says it is ready
+    // (H_INTN low), as at boot: a write sent into its start-up is refused, and the soft reset the read path then
+    // sends left it answering but never acting on a report setting (bno085_hal_i2c_open). The pin's level is read:
+    // its event is the poller's, which reads the sensor's reset notice once the lock is free
     sh2_lock(ctx);
     gpio_set_level(ctx->reset_pin, 0);
     vTaskDelay(pdMS_TO_TICKS(BNO085_RESET_PULSE_MS));
     gpio_set_level(ctx->reset_pin, 1);
+    const int64_t released_us = esp_timer_get_time();
+    bool ready = false;
+    while (!ready && esp_timer_get_time() - released_us < BNO085_RESET_READY_TIMEOUT_MS * 1000LL) {
+        vTaskDelay(pdMS_TO_TICKS(BNO085_RESET_PULSE_MS));
+        ready = ctx->interrupt_pin != GPIO_NUM_NC && gpio_get_level(ctx->interrupt_pin) == 0;
+    }
     sh2_unlock(ctx);
 
-    ESP_LOGW(TAG, "Hardware reset pulsed on pin %d", ctx->reset_pin);
+    ESP_LOGW(TAG, "Hardware reset pulsed on pin %d, %s after %d ms", ctx->reset_pin,
+             ready ? "ready" : "no ready signal", (int) ((esp_timer_get_time() - released_us) / 1000));
     return ESP_OK;
 }
 

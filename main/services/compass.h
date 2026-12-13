@@ -33,6 +33,21 @@ esp_err_t compass_routine_begin(void);
  */
 esp_err_t compass_routine_end(bool save, float field_ut);
 
+/** @brief True from compass_routine_begin to compass_routine_end; an idle ends the routine too (compass_idle) */
+bool compass_routine_running(void);
+
+/**
+ * @brief The routine is judged and waits for the user's answer (a strong field: Save, Try again or Cancel): nothing
+ * learns while it waits, so a Save keeps what was judged. compass_routine_begin switches the learning on again
+ */
+esp_err_t compass_routine_stop_learning(void);
+
+/**
+ * @brief The unit idles: a routine left running ends as a Cancel does (nothing saved, the sensor restarted), so the
+ * sensor does not learn, nor report the field, while nobody is there. Called by the low power service
+ */
+void compass_idle(void);
+
 /** @brief Keep the field reported for the next few seconds (the Compass page calls it while it shows) */
 void compass_watch(void);
 

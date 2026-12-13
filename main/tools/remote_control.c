@@ -1184,6 +1184,7 @@ static void rc_reboot_timer_cb(void *arg) {
 
 
 static bool rc_cmd_reboot(char *reply, size_t reply_size) {
+    firmware_check_restart_asked();
     // The transport prints and flushes the reply before the timer fires
     esp_err_t ret = esp_timer_start_once(rc_reboot_timer, RC_REBOOT_DELAY_US);
     if (ret != ESP_OK) {
@@ -1213,6 +1214,7 @@ static bool rc_cmd_skin(int argc, char **argv, char *reply, size_t reply_size) {
             return rc_reply(reply, reply_size, false, "@err skin 0..%d", UI_SKIN_COUNT - 1);
         }
         system_config_wear_skin((int) skin);
+        firmware_check_restart_asked();
         if (esp_timer_start_once(rc_reboot_timer, RC_REBOOT_DELAY_US) != ESP_OK) {
             return rc_reply(reply, reply_size, false, "@err busy");
         }

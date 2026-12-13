@@ -123,10 +123,11 @@ typedef enum {
  * gives it), where it came from, and for a rifle read (ADR-023) the Kestrel's live solution read on the same link,
  * for comparing its holds with the unit's (`live` NULL when the Kestrel had none to give, and for a gun from the app).
  * `replace_kept`: the app sends its guns in place of the meter's (its Override), and this is the first to arrive
- * whole: the kept rifles are cleared before it is kept; false for its Append and for the guns after the first
+ * whole: the kept rifles are cleared before it is kept; false for its Append and for the guns after the first.
+ * Returns ESP_OK when the gun was taken (kept, and in use); the service says a gun was received or kept only then
  */
-typedef void (*kestrel_rifle_listener_t)(const uint8_t * record, size_t len, const kl_live_t * live,
-                                         kestrel_gun_source_t source, bool replace_kept);
+typedef esp_err_t (*kestrel_rifle_listener_t)(const uint8_t * record, size_t len, const kl_live_t * live,
+                                              kestrel_gun_source_t source, bool replace_kept);
 
 /** @brief Who takes a gun received, read from a Kestrel 5700 or sent from the app; one listener */
 void kestrel_set_rifle_listener(kestrel_rifle_listener_t listener);

@@ -15,10 +15,18 @@ typedef enum {
     FIRMWARE_FALLBACK_YES,
 } firmware_fallback_e;
 
-/** @brief At the end of start-up: reads how this firmware was booted and, if pending, starts its check */
+/** @brief Before any service starts: reads how this firmware was booted and which version did not start, if one */
+void firmware_check_init(void);
+/** @brief At the end of start-up: says what firmware_check_init read and, if pending, starts the check */
 void firmware_check_start(void);
 /** @brief Keeps this firmware now, if it is still to prove itself: an update is about to be installed over it */
 void firmware_check_keep_now(void);
+/**
+ * @brief Before a restart or a power-off asked for on the unit or by the remote control: any restart while pending
+ * falls back, so the firmware is kept first when an update source has answered (or Wi-Fi is not in use). The user
+ * working the unit stands for its minute. With no answer yet it is left pending, and the restart falls back
+ */
+void firmware_check_restart_asked(void);
 /** @brief True while this firmware is still to prove itself */
 bool firmware_check_pending(void);
 firmware_fallback_e firmware_check_fallback(void);

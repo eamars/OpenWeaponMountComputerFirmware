@@ -101,6 +101,10 @@ static bool note_change(bool changed) {
 }
 // A copy of the stage to store or to solve, off the callers' stacks; any task, one at a time
 static SemaphoreHandle_t scratch_mutex = NULL;
+// The rifle the resolver holds and the one the unit says is in use change in one step under this lock: a rifle taken
+// from the Kestrel (its task) and one chosen on the unit (LVGL, the remote control) never cross. Taken before the two
+// locks above
+static SemaphoreHandle_t rifle_mutex = NULL;
 HEAPS_CAPS_ATTR static ballistics_stage_t scratch;
 
 
@@ -201,12 +205,23 @@ static void set_in_use(int index, const resolver_rifle_info_t * info, bool chang
 }
 
 
+// The resolver holds the rifle in use again, after a record that did not decode or was only looked at. rifle_mutex held
+static void reload_rifle_in_use(void) {
+    const int using = ballistics_rifle_in_use();
+    if (using >= 0 && slots[using].have) {
+        resolver_rifle_info_t info;
+        ESP_ERROR_CHECK_WITHOUT_ABORT(set_resolver_rifle(slots[using].record, sizeof(slots[using].record), &info));
+    }
+}
+
+
 // A rifle received (read from the Kestrel, or sent by the app): kept, and in use. Its name's place, else an empty
-// one, else the one received longest ago
+// one, else the one received longest ago. rifle_mutex held
 static esp_err_t take_rifle(const uint8_t * record, size_t len, kestrel_gun_source_t source, bool replace_kept) {
     resolver_rifle_info_t info;
     esp_err_t ret = set_resolver_rifle(record, len, &info);
     if (ret != ESP_OK) {
+        reload_rifle_in_use();
         return ret;
     }
     // The app's Override: the kept rifles go once this one is known to be good
@@ -292,14 +307,18 @@ esp_err_t ballistics_use_rifle(int index) {
         return ESP_ERR_INVALID_ARG;
     }
     resolver_rifle_info_t info;
+    xSemaphoreTake(rifle_mutex, portMAX_DELAY);
     const esp_err_t ret = set_resolver_rifle(slots[index].record, sizeof(slots[index].record), &info);
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "kept rifle %d does not decode: %s", index, esp_err_to_name(ret));
-        return ret;
+        reload_rifle_in_use();
     }
-    ESP_LOGI(TAG, "rifle %s in use, kept as %d", info.name, index);
-    set_in_use(index, &info, index != ballistics_rifle_in_use());
-    return ESP_OK;
+    else {
+        ESP_LOGI(TAG, "rifle %s in use, kept as %d", info.name, index);
+        set_in_use(index, &info, index != ballistics_rifle_in_use());
+    }
+    xSemaphoreGive(rifle_mutex);
+    return ret;
 }
 
 
@@ -307,6 +326,7 @@ esp_err_t ballistics_delete_rifle(int index) {
     if (index < 0 || index >= BALLISTICS_RIFLE_MAX || !slots[index].have) {
         return ESP_ERR_INVALID_ARG;
     }
+    xSemaphoreTake(rifle_mutex, portMAX_DELAY);
     ESP_LOGI(TAG, "rifle %s, kept as %d, deleted", slots[index].name, index);
     slots[index] = slot_default;
     note_slot_info(index, NULL);
@@ -314,6 +334,7 @@ esp_err_t ballistics_delete_rifle(int index) {
     if (ballistics_rifle_in_use() == index) {
         set_in_use(-1, NULL, true);
     }
+    xSemaphoreGive(rifle_mutex);
     return ret;
 }
 
@@ -354,6 +375,7 @@ static bool list_known[KESTREL_GUN_LIST_MAX];
 static void on_gun_listed(int slot, const uint8_t * record) {
     resolver_rifle_info_t info;
     resolver_rifle_info_t in_use_info;
+    xSemaphoreTake(rifle_mutex, portMAX_DELAY);     // the rifle in use does not change under this
     const int using = ballistics_rifle_in_use();
     xSemaphoreTake(scratch_mutex, portMAX_DELAY);
     const esp_err_t ret = resolver_set_rifle(record, KL_GUN_RECORD_SIZE, &info);
@@ -362,6 +384,7 @@ static void on_gun_listed(int slot, const uint8_t * record) {
                                                          &in_use_info));
     }
     xSemaphoreGive(scratch_mutex);
+    xSemaphoreGive(rifle_mutex);
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "listed gun in slot %d does not decode: %s", slot, esp_err_to_name(ret));
     }
@@ -388,21 +411,23 @@ bool ballistics_gun_list_info(int slot, resolver_rifle_info_t * info) {
 }
 
 
-// On the Kestrel service's task, after a rifle read or a gun sent from the app
-static void on_rifle_read(const uint8_t * record, size_t len, const kl_live_t * live, kestrel_gun_source_t source,
-                          bool replace_kept) {
+// On the Kestrel service's task, after a rifle read or a gun sent from the app. ESP_OK: kept and in use
+static esp_err_t on_rifle_read(const uint8_t * record, size_t len, const kl_live_t * live,
+                               kestrel_gun_source_t source, bool replace_kept) {
+    xSemaphoreTake(rifle_mutex, portMAX_DELAY);
     const esp_err_t ret = take_rifle(record, len, source, replace_kept);
+    if (ret == ESP_OK && live != NULL) {
+        check_against_kestrel(live);    // under the lock: the holds compared are this rifle's
+    }
+    xSemaphoreGive(rifle_mutex);
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "the Kestrel's rifle was not taken: %s", esp_err_to_name(ret));
-        return;
-    }
-
-    if (live != NULL) {
-        check_against_kestrel(live);
+        return ret;
     }
     // The decode and the solve run on the Kestrel service's stack
     ESP_LOGI(TAG, "kestrel stack: %u of %u bytes never used", (unsigned) uxTaskGetStackHighWaterMark(NULL),
              (unsigned) KESTREL_SERVICE_TASK_STACK);
+    return ESP_OK;
 }
 
 
@@ -502,18 +527,16 @@ static void on_live(const kl_live_t * live, kestrel_live_source_t source) {
 
 
 esp_err_t ballistics_read_kestrel(bool stage_wind, int count) {
+    const esp_err_t ret = kestrel_request_live();
+    if (ret != ESP_OK) {
+        return ret;     // not started: the read that is running keeps what it was asked for
+    }
+    // This read's own: set once it is accepted, well before its answer (a Bluetooth connection away)
     xSemaphoreTake(status_mutex, portMAX_DELAY);
     kestrel_wind_wanted = stage_wind;
     kestrel_wind_count = count;
     xSemaphoreGive(status_mutex);
-    const esp_err_t ret = kestrel_request_live();
-    if (ret != ESP_OK) {
-        // Not started: a later read asked for by someone else must not set the stage's wind
-        xSemaphoreTake(status_mutex, portMAX_DELAY);
-        kestrel_wind_wanted = false;
-        xSemaphoreGive(status_mutex);
-    }
-    return ret;
+    return ESP_OK;
 }
 
 
@@ -757,7 +780,8 @@ esp_err_t ballistics_resolver_solve(const resolver_weather_t * weather, const re
 esp_err_t ballistics_init(void) {
     status_mutex = xSemaphoreCreateMutex();
     scratch_mutex = xSemaphoreCreateMutex();
-    if (status_mutex == NULL || scratch_mutex == NULL) {
+    rifle_mutex = xSemaphoreCreateMutex();
+    if (status_mutex == NULL || scratch_mutex == NULL || rifle_mutex == NULL) {
         return ESP_ERR_NO_MEM;
     }
 

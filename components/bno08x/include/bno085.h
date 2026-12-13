@@ -117,6 +117,7 @@ typedef struct {
 
     // I2C specific attributes
     i2c_master_dev_handle_t dev_handle;
+    TickType_t write_refused_since;     // the first of a run of refused writes; 0: the last write went through
 } bno085_i2c_ctx_t;
 
 
