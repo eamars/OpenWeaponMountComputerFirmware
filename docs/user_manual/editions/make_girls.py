@@ -71,6 +71,32 @@ MOODS = {
 }
 
 
+# The case study's pictures (docs/user_manual/case_studies), as edits of her explaining picture: Claude-chan the
+# spotter with the hand unit, DeepSeek-chan the shooter with the gun unit on her rifle. The character route draws a
+# sporting rifle pointed sideways; the edit route a bolt rifle held safely, muzzle up unless she is aiming downrange
+MOODS.update({
+    "binoculars": "Change her pose so she holds a pair of black binoculars up to her eyes with both hands and looks "
+                  "through them into the distance, a small smile.",
+    "sight": "Change her pose so she holds a small black handheld device, the size of a phone, flat in both hands "
+             "just below her chin, screen up, and looks along its top edge into the distance with one eye closed, "
+             "concentrating.",
+    "kestrel": "Change her pose so she holds up a small handheld weather meter, a slim device with a little round fan "
+               "on top, in one raised hand above her shoulder into the wind, looking up at it, her hair blowing to "
+               "one side, a cheerful smile.",
+    "tap": "Change her pose so she holds a small black handheld device, the size of a phone, in one hand at chest "
+           "height and taps its screen with the index finger of her other hand, smiling at the viewer.",
+    "rifle_up": "Change her pose so she holds a long black bolt-action precision rifle with a scope and a bipod "
+                "upright in front of her body with both hands, the muzzle pointing straight up above her head, her "
+                "fingers away from the trigger. Calm, confident smile.",
+    "rifle_screen": "Change her pose so she holds a long black bolt-action precision rifle with a scope upright "
+                    "against her shoulder, muzzle pointing straight up, and looks down with a small smile at a small "
+                    "black screen mounted on the side of the rifle, her fingers away from the trigger.",
+    "aim": "Change her pose so she aims a long black bolt-action precision rifle with a scope towards the right side "
+           "of the picture, the rifle level, her cheek on the stock and one eye at the scope, both hands on the "
+           "stock, focused.",
+})
+
+
 def call(path, body=None):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(API + path, data=data, headers={"Content-Type": "application/json"})
