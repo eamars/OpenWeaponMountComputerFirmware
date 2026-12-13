@@ -20,6 +20,7 @@ import screens as kit                                                           
 from screens import GREY, ORANGE, box, text                                     # noqa: E402
 
 CAPTION = "#bdbdbd"
+ALERT = "#ff5252"           # a failure, as the unit says one in words
 VERSION = "v1.4.1"
 
 
@@ -40,26 +41,29 @@ def spinner(cx, cy, r=24, width=7, track=GREY, arc=ORANGE):
 TOP = {"P": (280, 228), "L": (456, 140)}
 
 
-def boot(kind, caption, value, top=None, band="#000"):
+def boot(kind, caption, value, top=None, band="#000", failed=False):
     """The boot screen in the unit's rotation: the ring, what it is starting and the version, in the middle of the
-    screen; with top (a girl's skin: her level's picture), that in the top half and the rest on band below it."""
+    screen; with top (a girl's skin: her level's picture), that in the top half and the rest on band below it.
+    failed: a part did not start; no ring, the lines in red."""
+    ring = (lambda *a: "") if failed else spinner
+    caption_colour, value_colour = (ALERT, ALERT) if failed else (CAPTION, "#fff")
     if kind == "P":
         if top is None:
-            inner = (spinner(140, 196) + text(8, 238, 264, caption, 20, CAPTION, "center", 24) +
-                     text(8, 264, 264, value, 28, "#fff", "center", 34))
+            inner = (ring(140, 196) + text(8, 238, 264, caption, 20, caption_colour, "center", 24) +
+                     text(8, 264, 264, value, 28, value_colour, "center", 34))
         else:
             inner = (box(0, 0, 280, 228, top) + box(0, 228, 280, 228, "", f"background:{band}") +
-                     spinner(140, 288) + text(8, 330, 264, caption, 20, CAPTION, "center", 24) +
-                     text(8, 356, 264, value, 28, "#fff", "center", 34))
+                     ring(140, 288) + text(8, 330, 264, caption, 20, caption_colour, "center", 24) +
+                     text(8, 356, 264, value, 28, value_colour, "center", 34))
         return kit.screen("P", inner + text(8, 418, 264, VERSION, 18, CAPTION, "center", 22))
     if top is None:
-        inner = (spinner(228, 92) + text(8, 134, 440, caption, 20, CAPTION, "center", 24) +
-                 text(8, 160, 440, value, 24, "#fff", "center", 29) +
+        inner = (ring(228, 92) + text(8, 134, 440, caption, 20, caption_colour, "center", 24) +
+                 text(8, 160, 440, value, 24, value_colour, "center", 29) +
                  text(8, 236, 440, VERSION, 18, CAPTION, "center", 22))
     else:
-        inner = (box(0, 0, 456, 140, top) + box(0, 140, 456, 140, "", f"background:{band}") + spinner(72, 204) +
-                 text(120, 176, 312, caption, 20, CAPTION, "left", 24) +
-                 text(120, 200, 312, value, 24, "#fff", "left", 29) +
+        inner = (box(0, 0, 456, 140, top) + box(0, 140, 456, 140, "", f"background:{band}") + ring(72, 204) +
+                 text(120, 176, 312, caption, 20, caption_colour, "left", 24) +
+                 text(120, 200, 312, value, 24, value_colour, "left", 29) +
                  text(120, 236, 296, VERSION, 18, CAPTION, "right", 22))
     return kit.screen("L", inner)
 
@@ -100,7 +104,27 @@ B1 = (title(B1_TITLE, "From the moment the screen comes on until the level shows
                                                                  "time"]],
                     widths=[300, None]))))
 
-BOARDS = [("32.1_starting_up", "BootStarting", B1_TITLE, B1)]
+# A part the unit cannot run without that did not start: the unit says which, then restarts as it always has
+FAILED = ("Did not start", "Motion sensor")
+
+B2_TITLE = "A part did not start"
+B2 = (title(B2_TITLE, "When a part the unit cannot run without does not start, the boot screen says which, then "
+                      "the unit starts again.") +
+      row(col(280, head("PORTRAIT"), shot(boot("P", *FAILED, failed=True), "The motion sensor did not start")),
+          col(456, head("LANDSCAPE"), shot(boot("L", *FAILED, failed=True), "The same, in landscape")),
+          col(500, head("&nbsp;"),
+              note("<b>The ring stops</b> and the line turns red: what did not start, for four seconds.", 0),
+              note("<b>Then the unit starts again</b> by itself, as it always has after such a failure. If the "
+                   "same line comes back each time, that part needs looking at."))) +
+      row(col(1264, head("THE PARTS IT CAN NAME"),
+              table(["The line", "The part"],
+                    [["Did not start<br>Motion sensor", "The sensor the level, the compass and the resolver read"],
+                     ["Did not start<br>Wi-Fi", "Wi-Fi's own start (not finding a network: that is not a failure; "
+                                                "the unit starts without it)"],
+                     ["Did not start<br>Kestrel link", "The Kestrel link's task"]],
+                    widths=[300, None]))))
+
+BOARDS = [("32.1_starting_up", "BootStarting", B1_TITLE, B1), ("32.2_did_not_start", "BootFailed", B2_TITLE, B2)]
 
 
 def main():

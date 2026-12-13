@@ -28,7 +28,7 @@ Measured on owmc-3861330 over its USB console, 2026-12-14 (a build with the reso
 
 - **The display starts late for no reason left.** ADR-005 step 3 made every service start without the UI, and every setting the UI shows is read before it (its "any start-up order"). `app.c` starts Wi-Fi before the display only by a comment that the Wi-Fi service needs no UI.
 - **The UI build grew from about 1 s to 6.6 s.** On 2026-11-07 the unit took about 3.2 s from reset to the UI (ADR-009). Each tile's build now (a timing probe, not kept): timer 27 ms, level 36, dope card 733, resolver 1,678, rifles 690, weather 477, OTA 124, factory calibration 36, compass calibration 52, settings 1,310; then the rotation applied after the build, 1,460 ms; then about 2.1 s to the first frame.
-- **Why the build is slow:** the slow tiles call LVGL functions that lay out the whole screen (`lv_obj_update_layout`, the scroll functions, `lv_obj_align_to`; in `settings_ui.c`, `resolver_setup_view.c`, `resolver_view.c`, `dope_view.c`), and each such layout covers every tile built so far, so each tile built makes the next ones slower. The rotation, set after the build, lays everything out again. `main_tileview.c`'s `boot_yield()` already says so ("each of the dope card, the resolver and the settings lays out the whole screen once").
+- **Why the build is slow:** first thought to be the slow tiles' whole-screen layouts (`lv_obj_update_layout`, the scroll functions, `lv_obj_align_to`), each covering every tile built so far, as `main_tileview.c`'s `boot_yield()` said; and the rotation, set after the build, laying everything out again. A profile of the build on the unit (progress.md) showed the layouts were about a tenth of it: 70 % was LVGL 9.6 walking the display's event list, where each label waits for its text until the next layout pass. The build has no pass, so hundreds of labels waited and every change to a widget walked them all.
 - **The UI is built on the main task holding the LVGL lock throughout,** so nothing on the screen can move while it is built.
 - **The girls' boot screens need no new pictures.** Their level pictures (`main/skins/<girl>_level_portrait|landscape.bin`, 280 × 228 and 456 × 140, 191,520 B each) cover exactly the boot screen's top half on board 32.1. The firmware's app slot is 4 MB, the image 3.49 MB (about 0.7 MB left).
 - **ADR-031's fade** gives the boot screen's fade in and the switch to the level (the panel's own dimming).
@@ -41,6 +41,8 @@ Measured on owmc-3861330 over its USB console, 2026-12-14 (a build with the reso
 - In the screen's rotation, portrait and landscape. When the unit is ready, the screen fades to dark and the level fades in.
 - The lines, in order: Starting Motion sensor, Compass, Wi-Fi, Kestrel link; then Preparing screens 1 of 10 to 10 of 10 (the build's own count).
 
+Board 32.2, *A part did not start*, the same way: no ring, the two lines in the alert colour ("Did not start / Motion sensor"), for four seconds, then the unit starts again. It names the motion sensor, Wi-Fi and the Kestrel link.
+
 ## What we do
 
 1. **The start-up in a new order** (`app.c`):
@@ -51,8 +53,8 @@ Measured on owmc-3861330 over its USB console, 2026-12-14 (a build with the reso
    5. the rest as now (low power, the remote control, power management, the beep, the firmware check's start), then the switch: the panel fades to dark, the UI's screen is loaded, the boot screen is deleted, and the panel fades in.
 2. **The boot screen in its own small module** (`ui/core/boot_screen.c`), in the skin's colours (`ui_theme`), her level picture from `skins`. Its line is set from the main task through the LVGL task (ADR-024).
 3. **The boot screen freed:** it is its own LVGL screen, deleted with everything on it (the ring and its animation, the line) once the level shows; nothing keeps a pointer to it, and her picture is read from flash, never copied.
-4. **The build made fast:** the rotation set before the build; the whole-screen layouts in the dope card, the resolver's tiles and the settings taken out of their build, done when a tile or page is first shown instead, each view changed and checked on its own. Measured tile by tile before and after.
-5. **A part that fails to start says so:** where `app_main` stops today on a failed step (`ESP_ERROR_CHECK`), the boot screen's line says which part did not start, then the unit restarts as today. The words go on board 4.1, drawn before they are built.
+4. **The build made fast:** the rotation set before the build; while the UI is built, the labels waiting are given their text once a few are waiting, as LVGL's layout pass would (`main_tileview.c`); the whole-screen layouts in the dope card's and the resolver's builds taken out (each lays itself out when first shown). Measured tile by tile before and after. The fade to the level starts when the tiles are built, over the UI's first layout.
+5. **A part that fails to start says so:** where `app_main` stops today on a failed step (`ESP_ERROR_CHECK`), the boot screen's line says which part did not start, then the unit restarts as today. The words are on board 32.2.
 6. **Internal memory in the new order:** the display's buffers are reserved before Wi-Fi's. Measured against the same build in today's order.
 
 Nothing stored changes.
@@ -60,13 +62,13 @@ Nothing stored changes.
 ## How the unit shows it works
 
 On a unit with the resolver, over its USB console and over Wi-Fi:
-- [ ] **The boot log, before and after:** the boot screen on at about 1.3 s from the restart; the time to the level, against 11.8 s today; each tile's build time, against the table above.
-- [ ] **By the owner's eye, against board 32.1:** the boot screen in Standard, Claude and DeepSeek, in portrait and landscape; the ring turning throughout; the line in order; the fade to the level; no white at any point.
-- [ ] **Freed:** free internal RAM and PSRAM on the level after the start, against the same build without the boot screen, equal within the readings' noise.
-- [ ] **Internal memory:** `scenario state_change` passes; `scenario layer_tour --min-largest-dma 70000` passes.
-- [ ] **The screens unchanged:** `ui_snaps.py capture` before and after the layout changes, `compare` shows only live values.
-- [ ] **A part that fails:** a test build with the BNO085's start made to fail shows its line, then restarts (the test switch not committed).
-- [ ] Both builds clean (with and without the resolver).
+- [x] **The boot log, before and after:** the boot screen on at 0.95 s from the restart (0.34 s of the app); the boot screen gone and the level fading in at 8.3 s, against 11.8 s; each tile's build time in progress.md.
+- [ ] **By the owner's eye, against boards 32.1 and 32.2:** the boot screen in Standard, Claude and DeepSeek, in portrait and landscape; the line in order; the fade to the level; no white at any point. Snapped on the unit in all six (progress.md); the fades and the ring only show on a unit. The ring stops during each tile's build (at most 0.6 s) and during the UI's first layout (under the fade).
+- [x] **Freed:** on the level after the start, PSRAM 3,446,488 B free against 3,446,528 on main (40 B), internal 152,319 against 152,007.
+- [x] **Internal memory:** `scenario state_change` and `scenario layer_tour --min-largest-dma 70000` pass; the largest internal DMA block 73,728 B throughout, as on main.
+- [x] **The screens unchanged:** `ui_snaps.py compare` of every tile and page in two rotations shows only live values (the field reading, the version, the Power page's readings).
+- [x] **A part that fails:** a test build with the BNO085's start made to fail logs "Motion sensor did not start", holds, and restarts, every boot; the line snapped as board 32.2 draws it.
+- [x] Both builds clean (with and without the resolver).
 
 ## Not in this ADR
 

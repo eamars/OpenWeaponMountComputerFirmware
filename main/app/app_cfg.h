@@ -34,8 +34,10 @@
 #define LOW_POWER_MODE_MONITOR_TASK_STACK 4096
 #define LOW_POWER_MODE_MONITOR_TASK_PRIORITY 3
 #define LOW_POWER_MODE_MONITOR_TASK_PERIOD_MS 1000
+// The panel's own fade to a new brightness (ADR-031), waited out before it is switched off or shows another screen
+#define DISPLAY_FADE_MS 1500
 // Going idle, the panel fades to dark before it is switched off; activity is looked for this often meanwhile (ADR-031)
-#define LOW_POWER_MODE_FADE_OUT_MS 1500
+#define LOW_POWER_MODE_FADE_OUT_MS DISPLAY_FADE_MS
 #define LOW_POWER_MODE_FADE_OUT_POLL_MS 20
 
 #define SENSOR_STABILITY_DETECTOR_POLLER_TASK_STACK 3072

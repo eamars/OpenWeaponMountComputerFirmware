@@ -78,7 +78,7 @@ static const sh8601_lcd_init_cmd_t lcd_init_cmds[] = {
     {0x63, (uint8_t []){0xFF}, 1, 1},
     {0x51, (uint8_t []){0x00}, 1, 1},
 
-    // On at brightness 0: display_init() then sets the brightness, and the panel fades in
+    // On at brightness 0: lit once a frame is drawn (set_display_dark), and the panel fades in
     {0x29, (uint8_t []){0x00}, 0, 10},
 };
 
@@ -119,8 +119,8 @@ esp_err_t display_init(esp_lcd_panel_io_handle_t *io_handle, esp_lcd_panel_handl
     ESP_ERROR_CHECK(esp_lcd_panel_reset(*panel_handle));
     ESP_ERROR_CHECK(esp_lcd_panel_init(*panel_handle));
 
-    // Set brightness
-    set_display_brightness(io_handle, brightness_pct);
+    // On at brightness 0, its empty memory white: lit once there is a frame to show (boot_screen, ADR-032)
+    display_brightness_pct = brightness_pct;
 
     // Set lcd gap
     ESP_ERROR_CHECK(esp_lcd_panel_set_gap(*panel_handle, DISP_PANEL_H_GAP, DISP_PANEL_V_GAP));

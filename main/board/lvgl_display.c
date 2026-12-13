@@ -19,6 +19,7 @@
 #include "main_tileview.h"
 #include "low_power_mode.h"
 #include "ui_bridge.h"
+#include "boot_screen.h"
 
 #define TAG "LVGLDisplay"
 
@@ -409,6 +410,10 @@ void lvgl_display_drags_are_not_taps(lv_indev_t * pointer) {
 }
 
 
+// The screen the UI is built on, out of sight behind the boot screen until it is ready (ADR-032)
+static lv_obj_t * main_screen;
+
+
 esp_err_t lvgl_display_init(i2c_master_bus_handle_t tp_i2c_handle) {
     esp_err_t ret;
 
@@ -473,17 +478,31 @@ esp_err_t lvgl_display_init(i2c_master_bus_handle_t tp_i2c_handle) {
     lv_indev_set_group(btn_indev, button_input_group);
 #endif  // USE_EXT_BUTTON
 
-    // Create LVGL application
+    // The rotation first: the UI is laid out once, at its own size (ADR-032). Then the boot screen, while the rest
+    // starts; the UI is built on the screen it replaces, out of sight
+    if (lvgl_port_lock(0)) {
+        lv_display_set_rotation(lvgl_disp, system_config.rotation);
+        main_screen = lv_screen_active();
+        boot_screen_show();
+        lvgl_port_unlock();
+    }
+
+    ESP_LOGI(TAG, "LVGL display initialized successfully");
+
+    return ret;
+}
+
+
+lv_obj_t * lvgl_display_create_ui(void) {
     if (lvgl_port_lock(0)) {
 #if DISPLAY_PROFILING_ENABLED
-        display_profile_start(lvgl_disp);
+        display_profile_start(lv_display_get_default());
 #endif
         // The services' state, for the widgets to bind to (ADR-005 step 3)
         ui_bridge_init();
 
-        // The rotation first: the UI is laid out once, at its own size, not again after it is built (ADR-032)
-        lv_display_set_rotation(lvgl_disp, system_config.rotation);
-        create_main_tileview(lv_screen_active());
+        // One tile at a time, the LVGL lock let go between tiles, so the boot screen keeps moving (ADR-032)
+        create_main_tileview(main_screen);
 
         // Lock-up guard: if the LVGL task stops running its timers, the task watchdog panics
         // (core dump, then reboot). Idle mode stops LVGL on purpose: the watchdog is paused from
@@ -498,8 +517,8 @@ esp_err_t lvgl_display_init(i2c_master_bus_handle_t tp_i2c_handle) {
         lvgl_port_unlock();
     }
 
-    ESP_LOGI(TAG, "LVGL display initialized successfully");
+    ESP_LOGI(TAG, "UI built");
 
-    return ret;
+    return main_screen;
 }
 

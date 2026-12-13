@@ -11,7 +11,12 @@
 extern "C" {
 #endif
 
+// The panel, the touch and LVGL in the screen's rotation, and the boot screen on it (ADR-032)
 esp_err_t lvgl_display_init(i2c_master_bus_handle_t tp_i2c_handle);
+
+// The UI, built out of sight behind the boot screen, one tile at a time; returns the screen it is on, for
+// boot_screen_finish()
+lv_obj_t * lvgl_display_create_ui(void);
 
 // Pause the LVGL lock-up watchdog exactly while LVGL is stopped on purpose (lvgl_port_stop()
 // to lvgl_port_resume()). While paused, lvgl_watchdog_feed_while_paused() feeds it, but only while the

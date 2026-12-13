@@ -1,6 +1,9 @@
 #include <lvgl.h>
 
+#include <stdio.h>
+
 #include "esp_log.h"
+#include "esp_lvgl_port.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -22,6 +25,7 @@
 #include "low_power_mode.h"
 #include "resolver.h"
 #include "resolver_view.h"
+#include "boot_screen.h"
 
 #include "widgets/tileview/lv_tileview_private.h"  // lv_tileview_tile_t.dir (not in lvgl.h)
 
@@ -108,15 +112,63 @@ void main_tileview_set_tile_dir(lv_obj_t * tile, lv_dir_t dir) {
 }
 
 
-// The UI is built in one go at start, on CPU 1 (about 5 s: each of the dope card, the resolver and the settings lays
-// out the whole screen once). A tick between tiles lets CPU 1's idle task run, so the task watchdog (5 s) is fed
+// The UI is built at start out of sight, behind the boot screen (ADR-032). Between tiles the LVGL lock is let go for a
+// tick, so the boot screen's ring keeps turning and CPU 1's idle task runs (the task watchdog, 5 s); the boot screen
+// counts the tiles
+static int boot_tiles_built;
+static int boot_tiles;
+
+static void boot_count(void) {
+    char count[32];
+    snprintf(count, sizeof(count), "%d of %d", boot_tiles_built + 1, boot_tiles);
+    boot_screen_set_step("Preparing screens", count);
+}
+
 static void boot_yield(void) {
+    boot_tiles_built++;
+    if (boot_tiles_built < boot_tiles) {
+        boot_count();
+    }
+    lvgl_port_unlock();
     vTaskDelay(1);
+    lvgl_port_lock(0);
+}
+
+
+// LVGL 9.6 keeps each label waiting for its text on the display's event list until the next layout pass, and every
+// change to a widget walks that list. The build has no pass, so while it runs the labels waiting are given their text
+// once there are a few, as the pass would (ADR-032)
+#define BUILD_LABELS_WAITING_MAX 8
+
+static uint32_t build_display_events;   // the display's own callbacks, this one's included
+
+static void build_settle_labels_cb(lv_event_t * e) {
+    static bool settling;
+    lv_display_t * display = lv_event_get_current_target(e);
+    if (settling || lv_display_get_event_count(display) < build_display_events + BUILD_LABELS_WAITING_MAX) {
+        return;
+    }
+    settling = true;
+    lv_display_send_event(display, LV_EVENT_UPDATE_LAYOUT_COMPLETED, NULL);
+    settling = false;
 }
 
 
 void create_main_tileview(lv_obj_t *parent)
 {
+    lv_display_t * display = lv_obj_get_display(parent);
+    lv_display_add_event_cb(display, build_settle_labels_cb, LV_EVENT_REFR_REQUEST, NULL);
+    build_display_events = lv_display_get_event_count(display);
+
+    // Every tile below ends with boot_yield(): the OTA, both calibrations and the settings, and with the sensor the
+    // timer, the level and the dope card, and the resolver's three in a build with it
+    boot_tiles = 4;
+#if USE_BNO085
+    boot_tiles += 3 + (resolver_present() ? 3 : 0);
+#endif  // USE_BNO085
+    boot_tiles_built = 0;
+    boot_count();
+
     main_tileview = lv_tileview_create(parent);
 
     // Hide the slider
@@ -225,6 +277,9 @@ void create_main_tileview(lv_obj_t *parent)
     create_config_view(tile_config_view);
     boot_yield();
 
+    // Built: the boot screen fades out while the UI is laid out, the first time, as the tile is set (ADR-032)
+    boot_screen_fade_out();
+
     // Switch to the default view
 #if USE_BNO085
     default_tile = tile_digital_level_view;
@@ -237,4 +292,6 @@ void create_main_tileview(lv_obj_t *parent)
     lv_obj_send_event(main_tileview, LV_EVENT_VALUE_CHANGED, (void *) main_tileview);
 
     lv_obj_add_event_cb(main_tileview, main_tile_view_rotation_event_callback, LV_EVENT_SIZE_CHANGED, NULL);
+
+    lv_display_remove_event_cb_with_user_data(display, build_settle_labels_cb, NULL);
 }

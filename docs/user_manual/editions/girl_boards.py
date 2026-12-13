@@ -200,9 +200,11 @@ THEMES = {
              "6.1_developers": "claude_teach.png",
              "27.1_resolver_tiles": "claude_explain_2.png", "27.2_target_card": "claude_focus.png",
              "27.3_wind": "claude_wink_0.png", "27.4_rifles": "claude_teach.png", "27.5_weather": "claude_cheer.png",
-             "32.1_starting_up": "claude_wink_0.png"},
+             "32.1_starting_up": "claude_wink_0.png", "32.2_did_not_start": "claude_worried.png"},
         say={"32.1_starting_up": "Good morning ♪ I come up first and tell you what I'm starting. The ring turns "
                                  "while I work, then I fade into the level.",
+             "32.2_did_not_start": "If a part I need won't start, I stop the ring and tell you which in rose, then I "
+                                   "start again by myself. Same line every time? Then that part needs a look.",
              "27.1_resolver_tiles": "Swipe right from the level for my target card, then rifles, then the weather "
                                     "♪ Set a rifle and the weather once; each stage is only the card.",
              "27.2_target_card": "One target or a whole stage, the same card! A range, an aim and Set for each, "
@@ -295,9 +297,12 @@ THEMES = {
              "6.1_developers": "deepseek_teach.png",
              "27.1_resolver_tiles": "deepseek_explain_2.png", "27.2_target_card": "deepseek_focus.png",
              "27.3_wind": "deepseek_wink_2.png", "27.4_rifles": "deepseek_teach.png",
-             "27.5_weather": "deepseek_cheer.png", "32.1_starting_up": "deepseek_wink_2.png"},
+             "27.5_weather": "deepseek_cheer.png", "32.1_starting_up": "deepseek_wink_2.png",
+             "32.2_did_not_start": "deepseek_worried.png"},
         say={"32.1_starting_up": "I surface first and tell you what I'm waking up~ The ring keeps swimming "
                                  "while I work, then I dive into the level ♡",
+             "32.2_did_not_start": "If a part I need won't wake, my ring stops and I tell you which in coral~ Then I "
+                                   "start over by myself. Same line every time? That part needs a look ♡",
              "27.1_resolver_tiles": "Swipe right from the level and swim to my target card, then rifles, then "
                                     "the weather~ Set the rifle and the weather just once ♡",
              "27.2_target_card": "One target or a whole stage, it's the same card~ A range, an aim and Set, then "
@@ -736,12 +741,14 @@ def with_boot_screens(file, inner, t):
                 f'height="{h}" style="display:block">')
     tops = {"P": picture("P"), "L": picture("L")}
     for kind in ("P", "L"):
-        for caption, value in bb.STEPS:
-            standard = bb.boot(kind, caption, value)
+        for (caption, value), failed in [(step, False) for step in bb.STEPS] + [(bb.FAILED, True)]:
+            standard = bb.boot(kind, caption, value, failed=failed)
             if standard in inner:
-                inner = inner.replace(standard, bb.boot(kind, caption, value, tops[kind], rgb(lv["band"])))
-    assert "with the firmware's version" in inner, f"board {file} no longer says what its boot screen shows"
-    return inner.replace("with the firmware's version", "with her picture and the firmware's version")
+                inner = inner.replace(standard, bb.boot(kind, caption, value, tops[kind], rgb(lv["band"]), failed))
+    if file == "32.1_starting_up":
+        assert "with the firmware's version" in inner, f"board {file} no longer says what its boot screen shows"
+        inner = inner.replace("with the firmware's version", "with her picture and the firmware's version")
+    return inner
 
 
 def main():
