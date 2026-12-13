@@ -162,7 +162,7 @@ void create_config_view(lv_obj_t * tile) {
     settings_row_link(hub, LV_SYMBOL_SETTINGS, "Unit", unit_summary, NULL, create_unit_page());
 
 #if USE_PMIC
-    create_power_menu_overlay();
+    create_power_menu_overlay(lv_obj_get_screen(tile));
 #endif  // USE_PMIC
 
     settings_ui_start();

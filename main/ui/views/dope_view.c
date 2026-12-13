@@ -916,9 +916,9 @@ void create_dope_config_view(lv_obj_t * parent) {
     ESP_ERROR_CHECK(editor == NULL ? ESP_ERR_NO_MEM : ESP_OK);
     create_confirm(parent);
 
+    // The rows take their height from the list's when it is first laid out (target_list_size_changed_cb): laid out
+    // here, the build laid out every tile built before it (ADR-032)
     set_rotation_dope_card_config_view(system_config.rotation);
-    lv_obj_update_layout(target_list);
-    lock_rows_to_list();
     refresh_card();
 }
 

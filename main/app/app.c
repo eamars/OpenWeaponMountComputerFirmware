@@ -44,6 +44,7 @@
 #include "ballistics.h"
 #include "resolver.h"
 #include "firmware_check.h"
+#include "boot_screen.h"
 
 #define TAG "App"
 
@@ -97,6 +98,16 @@ esp_err_t storage_init() {
 
     return ret;
 }
+
+// A part the unit cannot run without did not start: the boot screen says which, then the unit restarts as before
+// (ADR-032)
+static void start_or_restart(esp_err_t err, const char * part) {
+    if (err != ESP_OK) {
+        boot_screen_fail(part);
+    }
+    ESP_ERROR_CHECK(err);
+}
+
 
 void app_main(void)
 {
@@ -180,8 +191,12 @@ void app_main(void)
 
 #endif  // USE_PMIC
 
+    // The display next, in the screen's rotation, and the boot screen on it: the rest names itself there as it
+    // starts (ADR-032). Nothing below needs the UI, and every setting the UI shows is read above (ADR-005 step 3)
+    ESP_ERROR_CHECK(lvgl_display_init(i2c0_bus_handle));
 
 #if USE_BNO085
+    boot_screen_set_step("Starting", "Motion sensor");
     // Initialize BNO085 sensor
     bno085_i2c_ctx_t * bno085_i2c_dev = heap_caps_malloc(sizeof(bno085_i2c_ctx_t), HEAPS_CAPS_ALLOC_DEFAULT_FLAGS);    
     if (bno085_i2c_dev == NULL) {
@@ -189,23 +204,26 @@ void app_main(void)
         ESP_ERROR_CHECK(ESP_ERR_NO_MEM);
     }
     memset(bno085_i2c_dev, 0, sizeof(bno085_i2c_ctx_t));
-    ESP_ERROR_CHECK(bno085_init_i2c(bno085_i2c_dev, i2c1_bus_handle, BNO085_INT_PIN, BNO085_RESET_PIN, BNO085_BOOT_PIN));
+    start_or_restart(bno085_init_i2c(bno085_i2c_dev, i2c1_bus_handle, BNO085_INT_PIN, BNO085_RESET_PIN, BNO085_BOOT_PIN),
+                     "Motion sensor");
     bno085_dev = (bno085_ctx_t *) bno085_i2c_dev;
 
     // The factory calibration, and no old tare left in the sensor (ADR-011)
     ESP_ERROR_CHECK_WITHOUT_ABORT(sensor_frame_init(bno085_dev));
 
     // The compass's calibration by the user: its record, and the sensor's periodic saving off (ADR-025)
+    boot_screen_set_step("Starting", "Compass");
     ESP_ERROR_CHECK_WITHOUT_ABORT(compass_init(bno085_dev));
 #endif  // USE_BNO085
 
-    // Initialize WiFi before the display: the Wi-Fi service needs no UI; the UI reads its state through the
-    // UI bridge whenever it is created (ADR-005 step 3)
-    ESP_ERROR_CHECK(wifi_init());
+    // The UI reads Wi-Fi's state through the UI bridge whenever it is created (ADR-005 step 3)
+    boot_screen_set_step("Starting", "Wi-Fi");
+    start_or_restart(wifi_init(), "Wi-Fi");
 
 #if USE_BNO085
     // The Kestrel pull's task; Bluetooth stays off until a pull (ADR-007)
-    ESP_ERROR_CHECK(kestrel_service_init());
+    boot_screen_set_step("Starting", "Kestrel link");
+    start_or_restart(kestrel_service_init(), "Kestrel link");
 #endif  // USE_BNO085
 
     // Whether this build has the ballistic resolver (ADR-023); with it, the rifle in use and the Kestrel's rifle reads
@@ -214,8 +232,8 @@ void app_main(void)
         ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_init());
     }
 
-    // Initialize Display
-    ESP_ERROR_CHECK(lvgl_display_init(i2c0_bus_handle));
+    // The UI, built out of sight behind the boot screen (ADR-032)
+    lv_obj_t * ui_screen = lvgl_display_create_ui();
 
     // Idle and sleep timeouts, once the display they blank and the touch that wakes it exist
     ESP_ERROR_CHECK(low_power_mode_start());
@@ -254,6 +272,9 @@ void app_main(void)
 
     // Started: a firmware installed over the air now proves itself (ADR-029)
     firmware_check_start();
+
+    // The UI in the boot screen's place, and the boot screen deleted (ADR-032)
+    boot_screen_finish(ui_screen);
 
     // The start-up builds the whole UI on this task's stack, which is freed when this returns (ADR-024)
     ESP_LOGI(TAG, "main stack: %u of %u bytes never used", (unsigned) uxTaskGetStackHighWaterMark(NULL),

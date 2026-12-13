@@ -125,8 +125,8 @@ bool power_menu_shown(void) {
 
 // On the screen, over the tiles (brought to the front when shown), so it covers whichever view is showing; the
 // remote control's capture reads the screen
-void create_power_menu_overlay(void) {
-    power_menu = lv_obj_create(lv_screen_active());
+void create_power_menu_overlay(lv_obj_t * screen) {
+    power_menu = lv_obj_create(screen);
     lv_obj_remove_style_all(power_menu);
     lv_obj_set_size(power_menu, lv_pct(100), lv_pct(100));
     lv_obj_set_style_bg_color(power_menu, UI_COLOUR_BACKGROUND, LV_PART_MAIN);

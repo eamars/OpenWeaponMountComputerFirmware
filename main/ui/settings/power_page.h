@@ -12,8 +12,9 @@
 settings_page_t * create_power_settings_page(void);
 void pmic_settings_summary(char * buf, size_t size, void * ctx);
 
-/** @brief The power button's menu (Reboot, Power off, Cancel), full screen over every view; built once at start-up */
-void create_power_menu_overlay(void);
+/** @brief The power button's menu (Reboot, Power off, Cancel), full screen over every view on `screen` (the UI's,
+ * built behind the boot screen); built once at start-up */
+void create_power_menu_overlay(lv_obj_t * screen);
 
 /** @brief Show or close the power menu (the held power button shows it). LVGL lock held; nothing before it exists */
 void power_menu_show(bool show);

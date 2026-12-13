@@ -997,7 +997,8 @@ static void ota_view_size_changed_cb(lv_event_t * e) {
 
 
 void create_ota_mode_view(lv_obj_t * parent) {
-    create_ota_prompt_view(lv_screen_active());
+    // On the UI's screen, built behind the boot screen (ADR-032), not the screen showing now
+    create_ota_prompt_view(lv_obj_get_screen(parent));
 
     lv_obj_t * view = create_black_screen(parent);
     ota_view = view;

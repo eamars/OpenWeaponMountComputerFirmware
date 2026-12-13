@@ -1383,8 +1383,9 @@ void create_resolver_view(lv_obj_t * parent) {
     confirm = ui_confirm_create(parent);      // last: over the rest
     ESP_ERROR_CHECK(confirm == NULL ? ESP_ERR_NO_MEM : ESP_OK);
 
+    // Not laid out here, which would lay out every tile built before it (ADR-032): the tile refreshes again when it is
+    // shown, laid out
     set_rotation_resolver_view(system_config.rotation);
-    lv_obj_update_layout(list);
     refresh();
 }
 
