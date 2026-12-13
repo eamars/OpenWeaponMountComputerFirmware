@@ -199,8 +199,11 @@ THEMES = {
              "5.1_updating": "claude_cheer.png",
              "6.1_developers": "claude_teach.png",
              "27.1_resolver_tiles": "claude_explain_2.png", "27.2_target_card": "claude_focus.png",
-             "27.3_wind": "claude_wink_0.png", "27.4_rifles": "claude_teach.png", "27.5_weather": "claude_cheer.png"},
-        say={"27.1_resolver_tiles": "Swipe right from the level for my target card, then rifles, then the weather "
+             "27.3_wind": "claude_wink_0.png", "27.4_rifles": "claude_teach.png", "27.5_weather": "claude_cheer.png",
+             "32.1_starting_up": "claude_wink_0.png"},
+        say={"32.1_starting_up": "Good morning ♪ I come up first and tell you what I'm starting. The ring turns "
+                                 "while I work, then I fade into the level.",
+             "27.1_resolver_tiles": "Swipe right from the level for my target card, then rifles, then the weather "
                                     "♪ Set a rifle and the weather once; each stage is only the card.",
              "27.2_target_card": "One target or a whole stage, the same card! A range, an aim and Set for each, "
                                  "then <b>Send</b> it all to the dope card. <b>Overview</b> shows it from above ♪",
@@ -292,8 +295,10 @@ THEMES = {
              "6.1_developers": "deepseek_teach.png",
              "27.1_resolver_tiles": "deepseek_explain_2.png", "27.2_target_card": "deepseek_focus.png",
              "27.3_wind": "deepseek_wink_2.png", "27.4_rifles": "deepseek_teach.png",
-             "27.5_weather": "deepseek_cheer.png"},
-        say={"27.1_resolver_tiles": "Swipe right from the level and swim to my target card, then rifles, then "
+             "27.5_weather": "deepseek_cheer.png", "32.1_starting_up": "deepseek_wink_2.png"},
+        say={"32.1_starting_up": "I surface first and tell you what I'm waking up~ The ring keeps swimming "
+                                 "while I work, then I dive into the level ♡",
+             "27.1_resolver_tiles": "Swipe right from the level and swim to my target card, then rifles, then "
                                     "the weather~ Set the rifle and the weather just once ♡",
              "27.2_target_card": "One target or a whole stage, it's the same card~ A range, an aim and Set, then "
                                  "<b>Send</b> it to the dope card. <b>Overview</b> shows it all from above ♡",
@@ -698,20 +703,64 @@ def resolver_boards():
     return [(file, canvas_name, title, inner) for file, canvas_name, title, inner in rb.BOARDS]
 
 
+BOOT = HERE.parents[2] / "docs" / "developments_plans" / "ADR-032-boot_sequence" / "boards"
+
+
+def boot_boards():
+    """ADR-032's board: the boot screen, from the script in that ADR's folder."""
+    sys.path.insert(0, str(BOOT))
+    import boot_boards as bb     # noqa: E402
+    return [(file, canvas_name, title, inner) for file, canvas_name, title, inner in bb.BOARDS]
+
+
+def with_boot_screens(file, inner, t):
+    """The boot screen in her skin: her picture where the unit's name is, what it is starting on her darkest tone."""
+    if not file.startswith("32."):
+        return inner
+    sys.path.insert(0, str(BOOT))
+    import boot_boards as bb     # noqa: E402
+    lv = t["level"]
+
+    def picture(kind):
+        """Her level's picture, cut as level_screens cuts it: the boot screen shows the one the unit has."""
+        w, h = bb.TOP[kind]
+        if kind == "P":
+            x, y, side = lv["crop"]
+            region = (x, y, side, side * h / w)
+        else:
+            x, y, rh = lv["land"]
+            region = (x, y, rh * w / h, rh)
+        buf = io.BytesIO()
+        on_field(lv["art"], lv["field"], region, (w, h)).save(buf, "PNG")
+        return (f'<img src="data:image/png;base64,{base64.b64encode(buf.getvalue()).decode()}" width="{w}" '
+                f'height="{h}" style="display:block">')
+    tops = {"P": picture("P"), "L": picture("L")}
+    for kind in ("P", "L"):
+        for caption, value in bb.STEPS:
+            standard = bb.boot(kind, caption, value)
+            if standard in inner:
+                inner = inner.replace(standard, bb.boot(kind, caption, value, tops[kind], rgb(lv["band"])))
+    assert "with the firmware's version" in inner, f"board {file} no longer says what its boot screen shows"
+    return inner.replace("with the firmware's version", "with her picture and the firmware's version")
+
+
 def main():
     ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("girl", choices=sorted(THEMES))
     ap.add_argument("--canvas", type=pathlib.Path, help="also write the canvas's .dc.html files here")
     ap.add_argument("--resolver", action="store_true", help="the resolver's boards (ADR-027) instead of the manual's")
+    ap.add_argument("--boot", action="store_true", help="the boot screen's board (ADR-032) instead of the manual's")
     args = ap.parse_args()
     t = THEMES[args.girl]
     chrome = build.find_chrome()
     OUT.mkdir(exist_ok=True)
-    for file, canvas_name, title, inner in (resolver_boards() if args.resolver else manual_boards()):
+    chosen = resolver_boards() if args.resolver else boot_boards() if args.boot else manual_boards()
+    for file, canvas_name, title, inner in chosen:
         if file not in t["say"]:
             continue
         if file == "3.1_level":
             inner = with_landscape_level(inner)
+        inner = with_boot_screens(file, inner, t)
         inner = reskin(rename_colours(with_level_screens(file, inner), t), t)
         html = OUT / f"{args.girl}_{file}.html"
         png = OUT / f"{args.girl}_{file}.png"
