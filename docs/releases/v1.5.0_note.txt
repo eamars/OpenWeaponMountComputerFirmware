@@ -1,0 +1,7 @@
+Firmware 1.5.0
+• The level: backgrounds and foregrounds, with the Dope card and a live Stream from the Kestrel
+• Three skins: Standard, Claude, DeepSeek (Settings, Screen)
+• Calibrate the compass yourself (Settings, Calibrate)
+• Starts faster, with a boot screen; the screen fades out and in
+• A failed update goes back to the firmware before (after one USB update)
+• Settings and sensor calibration are kept
