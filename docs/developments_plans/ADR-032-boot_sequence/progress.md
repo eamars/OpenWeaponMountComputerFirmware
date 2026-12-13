@@ -43,9 +43,9 @@ Each tile, main against ADR-032 (ms): timer 27 / 23, level 36 / 77, dope card 73
 - **Builds:** clean with and without the resolver; the only warnings are ESP-IDF's `atomic.h` in LVGL's `lv_freertos.c`, not ours.
 - The unit was put back as found: the DeepSeek skin, the level's colours 8, 25, 26, 27.
 
-## Left
+## Closed
 
-- **The owner's look on a unit:** the fade in, the ring, the lines, the fade to the level, in a skin or two. When it passes, the ADR closes and its PR opens.
+Nothing. The owner's look on the unit passed on 2026-12-14: "I'm happy with the change."
 
 ## Ideas, not in this ADR
 

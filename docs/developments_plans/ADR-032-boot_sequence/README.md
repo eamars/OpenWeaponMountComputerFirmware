@@ -1,6 +1,6 @@
 # ADR-032: a boot screen first, and a start-up in a sensible order
 
-Status: **Open**. Approved by the owner on 2026-12-14, the decisions left to the agent: "You can make decision on my behalf, then present me your final decisions tomorrow. Make sure you do whatever you need to do to implement the plan to your best." What was built and measured: [progress.md](progress.md).
+Status: **Built** 2026-12-14 and proven on owmc-3861330; the owner's look on the unit passed ("I'm happy with the change."). Approved by the owner on 2026-12-14, the decisions left to the agent. What was built and measured: [progress.md](progress.md).
 
 ## What we want
 
@@ -63,7 +63,7 @@ Nothing stored changes.
 
 On a unit with the resolver, over its USB console and over Wi-Fi:
 - [x] **The boot log, before and after:** the boot screen on at 0.95 s from the restart (0.34 s of the app); the boot screen gone and the level fading in at 8.3 s, against 11.8 s; each tile's build time in progress.md.
-- [ ] **By the owner's eye, against boards 32.1 and 32.2:** the boot screen in Standard, Claude and DeepSeek, in portrait and landscape; the line in order; the fade to the level; no white at any point. Snapped on the unit in all six (progress.md); the fades and the ring only show on a unit. The ring stops during each tile's build (at most 0.6 s) and during the UI's first layout (under the fade).
+- [x] **By the owner's eye, against boards 32.1 and 32.2:** the boot screen in Standard, Claude and DeepSeek, in portrait and landscape; the line in order; the fade to the level; no white at any point. Snapped on the unit in all six (progress.md); the fades and the ring only show on a unit. The ring stops during each tile's build (at most 0.6 s) and during the UI's first layout (under the fade).
 - [x] **Freed:** on the level after the start, PSRAM 3,446,488 B free against 3,446,528 on main (40 B), internal 152,319 against 152,007.
 - [x] **Internal memory:** `scenario state_change` and `scenario layer_tour --min-largest-dma 70000` pass; the largest internal DMA block 73,728 B throughout, as on main.
 - [x] **The screens unchanged:** `ui_snaps.py compare` of every tile and page in two rotations shows only live values (the field reading, the version, the Power page's readings).
