@@ -723,6 +723,9 @@ static void format_half_hours_step(char * buf, size_t size, int direction, int32
 }
 
 
+static int32_t from_opened = 0;     // the half hour the wind's From editor opened on
+
+
 static void editor_closed(int32_t value, void * ctx) {
     switch ((edit_t) (intptr_t) ctx) {
         case EDIT_RANGE:
@@ -737,6 +740,9 @@ static void editor_closed(int32_t value, void * ctx) {
                                                                     stage.wind_from_x10));
             break;
         case EDIT_FROM: {
+            if (value == from_opened) {
+                break;      // no press: a wind aimed to the degree stays as aimed, not moved to the half hour shown
+            }
             const int32_t from_x10 = value * 150 + lroundf(ballistics_reference_deg(&stage, dope_target_count()) * 10);
             ESP_ERROR_CHECK_WITHOUT_ABORT(ballistics_set_stage_wind(stage.wind_x10, stage.gust_x10,
                                                                     (uint16_t) ((from_x10 % 3600 + 3600) % 3600)));
@@ -794,6 +800,7 @@ static void open_editor(edit_t edit) {
             const float on_line = stage.wind_from_x10 / 10.0f - ballistics_reference_deg(&stage, dope_target_count());
             params.title = title;
             params.value = ((lroundf(on_line / 15.0f) % 24) + 24) % 24;
+            from_opened = params.value;
             params.min = -48;
             params.max = 72;
             params.step = 1;

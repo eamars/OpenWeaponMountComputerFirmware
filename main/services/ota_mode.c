@@ -36,6 +36,7 @@
 
 #define TAG "OTAMode"
 
+#define OTA_WIFI_WAIT_MS (60 * 60 * 1000)   // waiting for Wi-Fi: one look an hour, so the wait wakes nothing
 #define OTA_UI_LOCK_WAIT_MS 1000        // the OTA task waits this long for the screen to show a step or outcome
 #define OTA_GAP_PX UI_GAP_PX
 #define OTA_BAR_PX 24
@@ -353,6 +354,8 @@ static void ota_ui_step(const char * step) {
 
 static void ota_ui_result(bool ok, const char * reason, esp_err_t err) {
     status_result(ok, err);
+    // The install is over: on its result's screen the unit idles and switches itself off as on any other
+    prevent_idle_mode_enter(false);
     if (lvgl_port_lock(OTA_UI_LOCK_WAIT_MS)) {
         show_ota_result(ok, reason, err);
         lvgl_port_unlock();
@@ -675,7 +678,7 @@ void ota_poller_task(void *p) {
 
     while (true) {
         // Wait for wifi to be connected
-        while (wifi_wait_for_sta_connected(1000) != ESP_OK) {
+        while (wifi_wait_for_sta_connected(OTA_WIFI_WAIT_MS) != ESP_OK) {
         }
         xEventGroupSetBits(ota_event_group, OTA_EVENT_MANIFEST_READY);   // the update task may go on
         ESP_LOGI(TAG, "Network connected, will poll OTA source");
@@ -737,6 +740,21 @@ ota_check_e ota_mode_check_now(void) {
         xTaskNotifyGive(ota_poller_task_handle);
     }
     return check;
+}
+
+
+void ota_mode_check_again(void) {
+    int64_t now_us = esp_timer_get_time();
+    taskENTER_CRITICAL(&status_lock);
+    bool ask = status.state == OTA_STATUS_NO_ANSWER;
+    if (ask) {
+        status.state = OTA_STATUS_CHECKING;
+        status.since_us = now_us;
+    }
+    taskEXIT_CRITICAL(&status_lock);
+    if (ask && ota_poller_task_handle != NULL) {
+        xTaskNotifyGive(ota_poller_task_handle);
+    }
 }
 
 
@@ -923,6 +941,7 @@ static void on_ota_accept_button_pressed(lv_event_t * e) {
 
 void on_reboot_button_pressed(lv_event_t * e) {
     ESP_LOGI(TAG, "Restarting");
+    firmware_check_restart_asked();
     esp_restart();
 }
 
@@ -1230,7 +1249,9 @@ static void check_text(char * buf, size_t size, void * ctx) {
     }
     switch (s.state) {
     case OTA_STATUS_WAITING:
-        snprintf(buf, size, "%s", s.check == OTA_CHECK_ASKED ? "Waiting for Wi-Fi..." : "");
+        // Wi-Fi switched off since the check was asked: nothing is being waited for
+        snprintf(buf, size, "%s", s.check != OTA_CHECK_ASKED ? "" :
+                 wifi_user_config.wifi_enable ? "Waiting for Wi-Fi..." : "Wi-Fi is off");
         break;
     case OTA_STATUS_CHECKING:
         snprintf(buf, size, "Checking... %d s", (int) ((esp_timer_get_time() - s.since_us) / 1000000));

@@ -1184,6 +1184,7 @@ static void rc_reboot_timer_cb(void *arg) {
 
 
 static bool rc_cmd_reboot(char *reply, size_t reply_size) {
+    firmware_check_restart_asked();
     // The transport prints and flushes the reply before the timer fires
     esp_err_t ret = esp_timer_start_once(rc_reboot_timer, RC_REBOOT_DELAY_US);
     if (ret != ESP_OK) {
@@ -1213,6 +1214,7 @@ static bool rc_cmd_skin(int argc, char **argv, char *reply, size_t reply_size) {
             return rc_reply(reply, reply_size, false, "@err skin 0..%d", UI_SKIN_COUNT - 1);
         }
         system_config_wear_skin((int) skin);
+        firmware_check_restart_asked();
         if (esp_timer_start_once(rc_reboot_timer, RC_REBOOT_DELAY_US) != ESP_OK) {
             return rc_reply(reply, reply_size, false, "@err busy");
         }
@@ -1694,13 +1696,15 @@ static bool rc_cmd_aim(int argc, char **argv, char *reply, size_t reply_size) {
     }
     esp_timer_stop(rc_aim_timer);
     esp_err_t ret = bno085_enable_gyro_rotation_vector_report(bno085_dev, (uint32_t) interval_us);
-    if (ret != ESP_OK) {
-        return rc_reply(reply, reply_size, false, "@err aim %s", esp_err_to_name(ret));
+    if (ret == ESP_OK) {
+        rc_aim_start_us = esp_timer_get_time();
+        rc_aim_length_us = (int64_t) value * 1000000;
+        ret = esp_timer_start_periodic(rc_aim_timer, RC_AIM_PERIOD_US);
     }
-    rc_aim_start_us = esp_timer_get_time();
-    rc_aim_length_us = (int64_t) value * 1000000;
-    ret = esp_timer_start_periodic(rc_aim_timer, RC_AIM_PERIOD_US);
     if (ret != ESP_OK) {
+        // Not started: the report is no longer wanted, or the sensor's next reset would switch it on (the driver
+        // sends again every report asked for) with nothing to switch it off
+        bno085_enable_gyro_rotation_vector_report(bno085_dev, 0);
         return rc_reply(reply, reply_size, false, "@err aim %s", esp_err_to_name(ret));
     }
     return rc_reply(reply, reply_size, true, "@ok aim %ld s, gyro rotation vector every %ld us", value, interval_us);

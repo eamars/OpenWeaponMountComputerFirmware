@@ -454,12 +454,14 @@ static void start_still(void) {
 }
 
 
+// Start, and Try again after a strong field: there the routine still runs, and its learning, stopped at the
+// judgement, starts again
 static void begin_routine(void) {
     if (!routine_running) {
-        compass_routine_begin();
-        routine_running = true;
         routine_start_us = esp_timer_get_time();
     }
+    compass_routine_begin();
+    routine_running = true;
     start_still();
 }
 
@@ -531,7 +533,10 @@ static void judge(void) {
         show_step(end_routine(true) ? CC_PASS : CC_FAIL_RESTART);
     }
     else if (verdict == CC_WARN_STRONG) {
-        show_step(CC_WARN_STRONG);      // the routine runs on until the user answers: Save, Try again or Cancel
+        // The routine waits for the user's answer (Save, Try again or Cancel), learning nothing meanwhile: a Save
+        // keeps what was judged
+        ESP_ERROR_CHECK_WITHOUT_ABORT(compass_routine_stop_learning());
+        show_step(CC_WARN_STRONG);
     }
     else {
         end_routine(false);
@@ -565,6 +570,12 @@ static void update_intro(void) {
 
 
 static void cc_timer_cb(lv_timer_t * timer) {
+    if (routine_running && !compass_routine_running()) {
+        // The unit idled during the routine, which ended it (compass_idle): back to the first screen
+        routine_running = false;
+        show_step(CC_INTRO);
+        return;
+    }
     if (cc_step == CC_INTRO) {
         update_intro();
         return;
@@ -697,8 +708,9 @@ static void save_clicked_cb(lv_event_t * e) {
 void enter_compass_calibration_mode(bool enable) {
     ESP_LOGI(TAG, "Compass calibration %s", enable ? "entered" : "left");
 
+    // The unit idles here as on any screen: the moves count as use, and an idle during the routine ends it
+    // (compass_idle). Left on this screen it still idles and switches itself off
     if (enable) {
-        prevent_idle_mode_enter(true);
         rotation_before = system_config.rotation;
         system_config_set_rotation(LV_DISPLAY_ROTATION_0);  // RAM only: the moves are told for the unit held upright
         bno085_enable_game_rotation_vector_report(bno085_dev, SENSOR_GAME_ROTATION_VECTOR_REPORT_PERIOD_MS);
@@ -721,7 +733,6 @@ void enter_compass_calibration_mode(bool enable) {
             bno085_enable_game_rotation_vector_report(bno085_dev, 0);
         }
         system_config_set_rotation(rotation_before);
-        prevent_idle_mode_enter(false);
     }
 }
 

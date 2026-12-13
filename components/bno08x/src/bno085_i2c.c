@@ -13,6 +13,10 @@
 
 #define TAG "BNO085_I2C"
 #define BNO085_I2C_WRITE_TIMEOUT_MS 100
+// A write the sensor refuses is tried again by SH-2 (it may be starting: 500 ms at most). Refused for this long, the
+// write is given up and the sensor restarted by its reset line, so no caller waits without end
+#define BNO085_I2C_WRITE_GIVE_UP_MS 1000
+#define BNO085_I2C_WRITE_RETRY_MS 10    // between two tries: a sensor that refuses at once must not spin the caller
 #define BNO085_I2C_ADDRESS 0x4A // Default I2C address for BNO085
 
 
@@ -34,8 +38,10 @@ int i2c_soft_reset(bno085_i2c_ctx_t *ctx) {
         ESP_LOGI(TAG, "Failed to send soft reset, will retry %d", attempts);
         vTaskDelay(pdMS_TO_TICKS(BNO085_SOFT_RESET_DELAY_MS));
     }
-    if (attempts == 0) {
-        ESP_LOGI(TAG, "Failed to send soft reset, will quit");
+    if (attempts < 0) {
+        // It answers nothing: its reset line restarts it, and its reset notice ends whatever waits for a reply
+        ESP_LOGE(TAG, "Failed to send soft reset");
+        bno085_hardware_reset(&ctx->parent);
         return -1;
     }
 
@@ -129,13 +135,24 @@ int bno085_hal_i2c_write(sh2_Hal_t *self, uint8_t *pBuffer, unsigned len) {
     bno085_i2c_ctx_t * ctx = (bno085_i2c_ctx_t *) self;
 
     err = i2c_master_transmit(ctx->dev_handle, pBuffer, len, BNO085_I2C_WRITE_TIMEOUT_MS);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to write data: %s", esp_err_to_name(err));
-        return 0;
+    if (err == ESP_OK) {
+        ctx->write_refused_since = 0;
+        return len;
     }
 
-
-    return len;
+    const TickType_t now = xTaskGetTickCount();
+    if (ctx->write_refused_since == 0) {
+        ESP_LOGE(TAG, "Failed to write data: %s", esp_err_to_name(err));    // once for a run of them
+        ctx->write_refused_since = now != 0 ? now : 1;
+    }
+    if (now - ctx->write_refused_since < pdMS_TO_TICKS(BNO085_I2C_WRITE_GIVE_UP_MS)) {
+        vTaskDelay(pdMS_TO_TICKS(BNO085_I2C_WRITE_RETRY_MS));
+        return 0;   // SH-2 tries again
+    }
+    ESP_LOGE(TAG, "The sensor refused writes for %d ms: given up", BNO085_I2C_WRITE_GIVE_UP_MS);
+    ctx->write_refused_since = 0;
+    bno085_hardware_reset(&ctx->parent);
+    return SH2_ERR_IO;
 }
 
 esp_err_t bno085_init_i2c(bno085_i2c_ctx_t *ctx, i2c_master_bus_handle_t i2c_bus_handle, gpio_num_t interrupt_pin, gpio_num_t reset_pin, gpio_num_t boot_pin) {

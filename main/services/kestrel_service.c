@@ -1517,10 +1517,14 @@ stop:
             }
         }
         else if (pull_kind == PULL_RIFLE) {
-            if (rifle_listener != NULL) {
-                rifle_listener(gun_record, sizeof(gun_record), live_ok ? &live : NULL, KESTREL_GUN_FROM_5700, false);
+            if (rifle_listener != NULL &&
+                rifle_listener(gun_record, sizeof(gun_record), live_ok ? &live : NULL, KESTREL_GUN_FROM_5700,
+                               false) != ESP_OK) {
+                set_status(KESTREL_PULL_FAILED, "The unit cannot use this gun");
             }
-            set_status(KESTREL_PULL_DONE, "Read the rifle in %.1f s", total / 1000.0);
+            else {
+                set_status(KESTREL_PULL_DONE, "Read the rifle in %.1f s", total / 1000.0);
+            }
         }
         else {
             set_status(KESTREL_PULL_DONE, "Read the Kestrel in %.1f s", total / 1000.0);
@@ -1674,8 +1678,12 @@ static esp_err_t meter_take_gun(void) {
         memcpy(name, &gun_record[382], KL_GUN_NAME_SIZE - 1);
         name[KL_GUN_NAME_SIZE - 1] = '\0';
         ESP_LOGI(TAG, "receive: gun %s received", name);
-        if (rifle_listener != NULL) {
-            rifle_listener(gun_record, sizeof(gun_record), NULL, KESTREL_GUN_FROM_APP, erase_pending);
+        if (rifle_listener != NULL &&
+            rifle_listener(gun_record, sizeof(gun_record), NULL, KESTREL_GUN_FROM_APP, erase_pending) != ESP_OK) {
+            // It arrived whole but the unit cannot use it: not counted, and the app's erase still waits for the first
+            // gun that is taken
+            set_status(KESTREL_PULL_RUNNING, "Cannot use %s", name);
+            return ESP_OK;
         }
         erase_pending = false;
         xSemaphoreTake(status_mutex, portMAX_DELAY);
@@ -1787,8 +1795,20 @@ static esp_err_t meter_answer(uint16_t op, const uint8_t * args, size_t args_len
 // One connection with the app: each command answered, until the link ends, the receive is stopped or a step fails
 static esp_err_t meter_serve(void) {
     erase_pending = false;      // an erase asked on an earlier connection does not carry over
+    uint32_t received = kestrel_get_status().received_id;
+    uint32_t quiet_since_ms = now_ms();
     while (true) {
-        update_low_power_mode_last_activity_event();    // the user is at the phone; the unit stays awake
+        // The user is at the phone, so the unit stays awake: for as long as with no phone at all after the link began
+        // or the last gun came. The app stays connected and asks on, so the link alone is no sign of anyone there;
+        // past that the unit idles as its setting says, and the idle ends the receive
+        const uint32_t now_received = kestrel_get_status().received_id;
+        if (now_received != received) {
+            received = now_received;
+            quiet_since_ms = now_ms();
+        }
+        if (now_ms() - quiet_since_ms < KESTREL_RECEIVE_WAIT_MS) {
+            update_low_power_mode_last_activity_event();
+        }
         kl_packet_t p;
         esp_err_t ret = recv_packet(1000, &p);
         if (ret == ESP_ERR_TIMEOUT) {
@@ -2180,16 +2200,17 @@ static void run_keep(void) {
     const kestrel_status_t s = kestrel_get_status();
     int kept = 0;
     for (int slot = 0; slot < KESTREL_GUN_LIST_MAX && rifle_listener != NULL; slot++) {
-        if ((keep_slots & s.guns_read & (1U << slot)) && slot != keep_in_use) {
-            rifle_listener(gun_list[slot], KL_GUN_RECORD_SIZE, NULL, KESTREL_GUN_FROM_5700, false);
+        if ((keep_slots & s.guns_read & (1U << slot)) && slot != keep_in_use &&
+            rifle_listener(gun_list[slot], KL_GUN_RECORD_SIZE, NULL, KESTREL_GUN_FROM_5700, false) == ESP_OK) {
             kept++;
         }
     }
     if (rifle_listener != NULL && keep_in_use >= 0 && (s.guns_read & (1U << keep_in_use))) {
         const bool check = keep_in_use == s.guns_selected && gun_list_live_ok;
-        rifle_listener(gun_list[keep_in_use], KL_GUN_RECORD_SIZE, check ? &gun_list_live : NULL, KESTREL_GUN_FROM_5700,
-                       false);
-        kept++;
+        if (rifle_listener(gun_list[keep_in_use], KL_GUN_RECORD_SIZE, check ? &gun_list_live : NULL,
+                           KESTREL_GUN_FROM_5700, false) == ESP_OK) {
+            kept++;
+        }
     }
     xSemaphoreTake(status_mutex, portMAX_DELAY);
     status.kept_count = (uint8_t) kept;

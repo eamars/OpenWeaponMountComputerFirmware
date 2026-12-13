@@ -13,6 +13,7 @@
 #include "value_editor.h"
 #include "display_shape.h"
 #include "ota_mode.h"
+#include "firmware_check.h"
 
 #include "lvgl.h"
 #include "app.h"
@@ -27,6 +28,7 @@ void on_reboot_button_pressed(lv_event_t * e);
 
 void on_power_off_button_pressed(lv_event_t * e) {
     ESP_LOGI(TAG, "Shutting down");
+    firmware_check_restart_asked();
 
     // The PMIC service's task does the shutdown; it is the only code that talks to the chip (ADR-005 step 3)
     ESP_ERROR_CHECK_WITHOUT_ABORT(pmic_request_power_off());

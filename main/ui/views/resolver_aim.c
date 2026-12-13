@@ -93,9 +93,12 @@ static bool read_heading(float * heading) {
 }
 
 
-// The heading counts while the sensor has not restarted since it was lined up
-static bool heading_counts(void) {
-    return lined_up && bno085_get_reset_count(bno085_dev) == lined_up_resets;
+// The heading counts in the stage's frame: lined up by one of its aimed targets, the sensor not restarted since.
+// With no target aimed (a stage cleared, its reference's aim or range taken off) the frame has ended, and the next
+// target aimed starts another from its own 0: nothing is read against the old one
+static bool heading_counts(const ballistics_stage_t * stage) {
+    return lined_up && bno085_get_reset_count(bno085_dev) == lined_up_resets &&
+           ballistics_reference(stage, dope_target_count()) >= 0;
 }
 
 
@@ -113,7 +116,7 @@ static bool read_bearing(float * bearing) {
 // The bore's magnetic bearing now: the stage's frame turned by its north while the heading counts (the gyroscope),
 // else the compass's own
 static bool read_magnetic(const ballistics_stage_t * stage, float * bearing) {
-    if (!heading_counts()) {
+    if (!heading_counts(stage)) {
         return compass_bearing(bearing);
     }
     float frame;
@@ -264,7 +267,7 @@ static void show_wind(const ballistics_stage_t * stage) {
     set_text(second_caption, line);
     set_text(set_label, "Set");
 
-    if (!heading_counts()) {
+    if (!heading_counts(stage)) {
         show_needle(false, 0.0f);
         format_clock_deg(text, sizeof(text), stage->wind_from_x10 / 10.0f - ballistics_reference_deg(stage, count));
         show_value(inclination_value, text);
@@ -348,7 +351,7 @@ static void show(void) {
     }
     lv_label_set_text(set_label, "Set");
 
-    if (!heading_counts() && !aimed && ref >= 0) {
+    if (!heading_counts(&stage) && !aimed && ref >= 0) {
         // The heading has started afresh: a target already aimed lines it up again
         snprintf(line, sizeof(line), "Aim %s first", reference);
         show_value(direction, line);
@@ -377,7 +380,7 @@ static void show(void) {
     else if (!read_heading(&heading)) {
         show_hint("Hold the rifle level", false);
     }
-    else if (!heading_counts() && aimed) {
+    else if (!heading_counts(&stage) && aimed) {
         snprintf(line, sizeof(line), "Aim %s as before, tap Set", name);
         show_hint(line, false);
     }
@@ -420,7 +423,7 @@ static void set_clicked_cb(lv_event_t * e) {
     if (target_index < 0) {
         // The wind: the bore's bearing as it stands; with no heading lined up, a target aimed first lines it up, and
         // with none aimed there is no bearing to keep (the hint says By hand)
-        if (!heading_counts()) {
+        if (!heading_counts(&stage)) {
             if (ref >= 0) {
                 open_reference_for(-1, ref);
             }
@@ -443,7 +446,7 @@ static void set_clicked_cb(lv_event_t * e) {
 
     const ballistics_target_t * t = &stage.target[target_index];
     const bool aimed = t->angle_x10 != BALLISTICS_NOT_AIMED;
-    if (!heading_counts() && !aimed && ref >= 0) {
+    if (!heading_counts(&stage) && !aimed && ref >= 0) {
         open_reference_for(target_index, ref);
         return;
     }
@@ -457,7 +460,7 @@ static void set_clicked_cb(lv_event_t * e) {
         return;
     }
     int16_t bearing_x10;
-    if (heading_counts() && !starts) {
+    if (heading_counts(&stage) && !starts) {
         bearing_x10 = (int16_t) lroundf(wrap_180(zero_heading - heading) * 10.0f);
     }
     else {

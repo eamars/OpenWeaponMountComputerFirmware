@@ -102,6 +102,12 @@ const char * ota_check_name(ota_check_e check);
  * task to check now (it checks once Wi-Fi has joined); nothing is asked while an update is offered or under way
  */
 ota_check_e ota_mode_check_now(void);
+
+/**
+ * @brief A check that no source answered, asked again by the firmware itself (ADR-029). Not the user's Check for
+ * update: an offer it finds shows as one found at start does. Does nothing in any other state
+ */
+void ota_mode_check_again(void);
 /** @brief Version and update's Check for update row: where the check stands; a tap checks, or opens the offer */
 void ota_mode_add_check_row(settings_page_t * page);
 /** @brief An "Update available" row, hidden until a newer firmware is found (ADR-008): Settings, Version and update */
