@@ -481,8 +481,9 @@ esp_err_t lvgl_display_init(i2c_master_bus_handle_t tp_i2c_handle) {
         // The services' state, for the widgets to bind to (ADR-005 step 3)
         ui_bridge_init();
 
-        create_main_tileview(lv_screen_active());
+        // The rotation first: the UI is laid out once, at its own size, not again after it is built (ADR-032)
         lv_display_set_rotation(lvgl_disp, system_config.rotation);
+        create_main_tileview(lv_screen_active());
 
         // Lock-up guard: if the LVGL task stops running its timers, the task watchdog panics
         // (core dump, then reboot). Idle mode stops LVGL on purpose: the watchdog is paused from
