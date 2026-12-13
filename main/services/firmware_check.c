@@ -24,9 +24,15 @@
 #define CHECK_TASK_STACK 3072   // internal RAM: it writes the flash's slot table
 #define CHECK_TASK_PRIORITY 2
 
-// Whoever keeps the firmware holds this until the slot table says so: a second caller returns with it kept, not before
+#define KEEP_WAIT_MS 2000        // a caller that asked for the firmware to be kept waits this long for it
+
+// The slot table is written by the check's own task: ESP-IDF maps the flash to read it, which needs the caller's
+// stack in internal RAM, and the tasks that ask (LVGL, the remote control) have theirs in PSRAM. They ask and wait.
+// Under this lock the firmware is kept, and a caller finds the task still there to ask
 static SemaphoreHandle_t keep_lock = NULL;
 static StaticSemaphore_t keep_lock_storage;
+static TaskHandle_t check_task_handle = NULL;
+static _Atomic(const char *) keep_asked_why = "asked";
 static atomic_bool pending = false;
 static esp_ota_img_states_t boot_state = ESP_OTA_IMG_UNDEFINED;
 static firmware_fallback_e fallback = FIRMWARE_FALLBACK_UNKNOWN;
@@ -53,12 +59,8 @@ static bool source_answered(void) {
 }
 
 
-// Once: the check's task, an install and a restart asked for on the unit may all get here. On return the slot table
-// says kept, whoever wrote it
+// On the check's task (or the main task, when the check's could not start): its stack is in internal RAM
 static void keep(const char * why) {
-    if (keep_lock == NULL) {
-        return;
-    }
     xSemaphoreTake(keep_lock, portMAX_DELAY);
     if (atomic_load(&pending)) {
         ESP_LOGI(TAG, "Firmware %s kept: %s", esp_app_get_description()->version, why);
@@ -98,9 +100,33 @@ static void check_task(void * arg) {
             ota_mode_check_again();
             last_ask_s = now_s;
         }
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        // A second, or until another task asks for the firmware to be kept (ask_keep)
+        if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000)) > 0) {
+            keep(atomic_load(&keep_asked_why));
+            break;
+        }
     }
     vTaskDelete(NULL);
+}
+
+
+// From any task: has the check's task keep the firmware, and returns once it is kept. Nothing when it is kept already
+static void ask_keep(const char * why) {
+    xSemaphoreTake(keep_lock, portMAX_DELAY);
+    const bool asked = atomic_load(&pending) && check_task_handle != NULL;
+    if (asked) {
+        // The task is still there: it leaves only after it kept the firmware under this lock
+        atomic_store(&keep_asked_why, why);
+        xTaskNotifyGive(check_task_handle);
+    }
+    xSemaphoreGive(keep_lock);
+    const int64_t until_us = esp_timer_get_time() + KEEP_WAIT_MS * 1000LL;
+    while (asked && firmware_check_pending() && esp_timer_get_time() < until_us) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    if (firmware_check_pending()) {
+        ESP_LOGE(TAG, "The firmware was not kept: %s", why);
+    }
 }
 
 
@@ -138,14 +164,19 @@ void firmware_check_start(void) {
         return;
     }
     prevent_idle_for_firmware_check(true);      // idle stops the radio, and the check needs it
-    if (xTaskCreate(check_task, "fw_check", CHECK_TASK_STACK, NULL, CHECK_TASK_PRIORITY, NULL) != pdPASS) {
+    xSemaphoreTake(keep_lock, portMAX_DELAY);
+    const BaseType_t created = xTaskCreate(check_task, "fw_check", CHECK_TASK_STACK, NULL, CHECK_TASK_PRIORITY,
+                                           &check_task_handle);
+    xSemaphoreGive(keep_lock);
+    if (created != pdPASS) {
+        check_task_handle = NULL;
         keep("its check could not start");     // without its check it cannot prove itself, so it is not undone either
     }
 }
 
 
 void firmware_check_keep_now(void) {
-    keep("an update is being installed over it");
+    ask_keep("an update is being installed over it");
 }
 
 
@@ -154,8 +185,8 @@ void firmware_check_restart_asked(void) {
         return;
     }
     if (!needs_network() || source_answered()) {
-        keep(needs_network() ? "a restart was asked for, and an update source has answered"
-                             : "a restart was asked for (Wi-Fi not in use)");
+        ask_keep(needs_network() ? "a restart was asked for, and an update source has answered"
+                                 : "a restart was asked for (Wi-Fi not in use)");
     }
     else {
         ESP_LOGW(TAG, "A restart was asked for before an update source answered: back to the firmware before");
