@@ -1,6 +1,6 @@
 # ADR-030: the review's findings, put right
 
-Status: **Open** (2026-12-13). Asked for by the owner on 2026-12-13, with the fixes. What was built and measured: [progress.md](progress.md).
+Status: **Built** (2026-12-13). Asked for by the owner on 2026-12-13, with the fixes. What was built and measured: [progress.md](progress.md).
 
 ## What we want
 
@@ -51,7 +51,7 @@ Three readers: one on ADR-028 and ADR-029, one on ADR-027 and the parts of ADR-0
 1. `firmware_check_init()` reads the slot's state and the failed version first thing in `app_main`; `firmware_check_start()` at its end only says so and starts the check.
 2. A restart or a power-off asked for on the unit or by the remote control (`firmware_check_restart_asked`: the power menu's two buttons, the skin row, `reboot`, `skin <n>`) keeps a firmware on trial when an update source has answered or Wi-Fi is not in use: the user working the unit stands for its minute. With no answer yet it stays pending and falls back, so a firmware that cannot be updated again is still never kept.
 3. `ota_mode_check_again()`: a check no source answered, asked again, without the user's mark.
-4. `keep()` holds a mutex until the slot table is written.
+4. The slot table is written by the check's own task, under a lock held until it is written; whoever else wants the firmware kept (an install, a restart asked for) asks that task and waits. Found on the unit: ESP-IDF maps the flash to read the slot table, which needs the caller's stack in internal RAM, and the LVGL task's and the remote control's are in PSRAM (progress).
 5. The heading counts only while the stage has an aimed target among those shown (`heading_counts(stage)`).
 6. The rifle listener returns whether the gun was taken; Received, the Keep's count and the Override follow it. A gun that arrives whole and cannot be used shows "Cannot use <name>".
 7. One lock (`rifle_mutex`) across taking, using, deleting and listing a rifle; after a record that does not decode, the rifle in use is loaded again.
@@ -60,7 +60,7 @@ Three readers: one on ADR-028 and ADR-029, one on ADR-027 and the parts of ADR-0
 10. A connected phone counts as use for 5 minutes after the link began or the last gun came (the wait with no phone at all); after that the unit idles as its setting says, which ends the receive.
 11. The compass's tile holds nothing off. An idle ends a running routine as Cancel does (`compass_idle`, from the low power service, as Wi-Fi and Stream are suspended there), and the screen goes back to its first on the wake. The update's hold ends with the install.
 12. The learning stops at the Strong field judgement; Try again starts it again.
-13. A write refused for 1 s (twice the sensor's start-up) is given up: the reset line restarts the sensor, whose reset notice ends any wait for a reply and has the poller send the reports again. A soft reset the sensor does not take does the same.
+13. A write refused for 1 s (twice the sensor's start-up) is given up: the reset line restarts the sensor, whose reset notice ends any wait for a reply and has the poller send the reports again. A soft reset the sensor does not take does the same. The reset waits for the sensor's ready signal before it returns, as the boot does, so nothing is sent into its start-up.
 14. One lock in `compass.c` over each change of who wants a report together with what the sensor is told, and a watch's timer that fired before the watch was renewed does nothing; the report's settings are copied under the sensor's lock.
 15. The update check waits an hour at a time; its row says "Wi-Fi is off" when it is.
 
@@ -69,15 +69,14 @@ Nothing stored changes.
 ## How the unit shows it works
 
 On the hand unit over Wi-Fi, each try under 10 minutes:
-- [ ] Installed over the air, restarted by `reboot` in its first minute once `ota` says a source answered: back on the new firmware, kept, no `fellback=`.
-- [ ] A good firmware left alone: kept at a minute, as ADR-029 measured.
-- [ ] A start's log: the failed version and the slot's state read before Wi-Fi starts.
-- [ ] A test build that refuses the sensor's writes for 15 s (not committed): the writes given up, the sensor restarted by its line, its reports back by themselves, the unit never restarted.
-- [ ] The compass's routine left running, the unit idled: ended, nothing saved, the first screen on the wake.
-- [ ] `scenario state_change` passes.
-- [ ] Both builds (with and without the resolver) print no warning from `main/` or `components/`.
+- [x] Installed over the air and restarted by `reboot` while on trial, once `ota` said a source answered: back on the new firmware, kept, no `fellback=`. The first try panicked and fell back, which found finding 4's real cause.
+- [x] A good firmware left alone: kept at 62 s, as ADR-029 measured.
+- [x] A test build that refuses the sensor's writes for 15 s (not committed): the writes given up, the sensor restarted by its line, its reports back by themselves, the unit never restarted.
+- [x] The compass's routine left running, the unit idled: ended, nothing saved, the first screen on the wake.
+- [x] `scenario state_change` passes.
+- [x] Both builds (with and without the resolver) print no warning from `main/` or `components/`.
 
-For the owner, at the unit: finding 5 (the wind after Clear all), which clears the stage a unit holds.
+Not run on a unit, and why, in progress: finding 5 (it clears the stage a unit holds: for the owner at the unit), finding 1 as a race, and findings 6 to 10 (a Kestrel, the app).
 
 ## Not in this ADR
 

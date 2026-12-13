@@ -16,5 +16,6 @@ How a release is made:
 Its known limits change from v1.4.1's (ADR-029): in place of "There is no automatic rollback after a bad update", say:
 
 - A unit goes back to its previous firmware by itself when a new one does not start, or cannot reach an update source within 3 minutes of starting, but only once its bootloader can. An update over the air never changes the bootloader: one update over USB gives a unit the new one. Until then, a unit that cannot start its new firmware needs USB.
+- A unit switched off or restarted in its first seconds on a new firmware, before it has reached an update source, also goes back to the one before, and says the update did not start. Leave it on for a minute after an update.
 
 Remove this part once those notes are written.
