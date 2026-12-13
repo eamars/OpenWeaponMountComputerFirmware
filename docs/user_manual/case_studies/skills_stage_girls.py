@@ -127,7 +127,7 @@ CARRY = ('<div style="margin-top:36px"><div class="h">WHAT WE CARRY</div>'
              (ss.icon("hand_unit"), "The hand unit", "Target card, wind, holds. It points; the rifle never does.")]) +
          carry("DeepSeek-chan's", BLUE, pic("deepseek_explain_2.png", _PIC_H, 0.62), [
              (ss.icon("gun_unit"), "The gun unit", "Level, dope card, timer. No compass needed."),
-             (ss.rifle(150), "The rifle", "6.5 Creedmoor, 140 gr, 863 m/s, zero 97 m; a mil scope."),
+             (ss.rifle(150), "The rifle", "6.5 Creedmoor, 140 gr, 863&nbsp;m/s, zero 97&nbsp;m; a first focal plane scope in mil."),
              (ss.icon("bags"), "Bags", "One on the barricade, one under the stock.")]) +
          f'<div style="position:absolute;left:calc(50% - {_LINK_W // 2 + _BACK}px);top:{2 + 18 + _PIC_H + 10}px">'
          f'{light(ss.radio("holds", _BACK + _LINK_W + 22, _BACK + 55, _BACK + 55))}</div>'
@@ -140,6 +140,7 @@ def step(n, name, when, who, words, does, hand_=None, gun_=None, strip=None, sen
     head = (f'<div class="step-head"><span class="step-n">Step {n}</span><span class="step-name">{name}</span>'
             f'<span class="step-when">{when}</span></div>')
     girl = f'<div class="who">{who}{words}</div>'
+    gun_tag = "DeepSeek-chan" if (gun_ or "").startswith('<div class="waiting">') else "DeepSeek-chan&#39;s gun unit"
     if strip:
         body = (f'<div><div class="lane-l">{owner("DeepSeek-chan&#39;s gun unit", BLUE)}</div>'
                 f'<div class="lane">{"".join(strip)}</div></div>')
@@ -151,7 +152,7 @@ def step(n, name, when, who, words, does, hand_=None, gun_=None, strip=None, sen
         body = (f'<div style="width:600px"><div class="lane-l">{owner("Claude-chan&#39;s hand unit", ORANGE)}</div>'
                 f'<div class="lane">{"".join(hand_)}</div></div>'
                 f'<div style="width:280px;position:relative">{arrow}'
-                f'<div class="lane-l">{owner("DeepSeek-chan&#39;s gun unit", BLUE)}</div>{gun_}</div>')
+                f'<div class="lane-l">{owner(gun_tag, BLUE)}</div>{gun_}</div>')
     return (f'<div class="card step">{head}<div class="step-body">{girl}{body}</div>'
             f'<p class="does">{does}</p></div>')
 
@@ -192,7 +193,7 @@ STEPS = (
          "it comes from, measured by the same compass as the targets, so its error cancels.",
          [ss.shot(hand(ss.wind_aim()), "From 310°: 11:00 on A's line"),
           ss.shot(hand(ss.overview()), "Overview, downrange up")],
-         waiting("deepseek_rifle_screen.png", "Off the rack, to the line!")),
+         waiting("deepseek_rifle_screen.png", "Off the rack, getting ready~")),
     step(5, "On deck", "Next to shoot",
          pic("claude_tap.png", 250, 0.7),
          say("Both holds worked out! One last look at the flags, then <b>Send</b> to her rifle ♪"),
@@ -210,8 +211,8 @@ STEPS = (
                 ss.shot(gun(ss.kit.editor(None, "1:45", "-5 s", "+5 s")), "Hold 1:30: +5 s three times"),
                 ss.shot(gun(ss.gun_run(("armed", 1.0, "1:45"))), "Tap 1:45: armed")]),
     step(7, "Shooter up", "Her run",
-         pic("deepseek_aim.png", 250, 0.85),
-         say("At the beep I press my button and go! My colour says the cant: A on 1.7, B on 2.5 ♡", colour=BLUE),
+         pic("deepseek_aim.png", 210, 0.85),
+         say("At the beep I press my button and go! My colour says the cant. A 1.7 up, 0.2 left; B 2.5 up, 0.2 left ♡", colour=BLUE),
          "Port arms, 2 yd behind, magazine in, bolt back. The button starts the time with two short beeps; three "
          "beeps at 30 s left, two at 20, one at 10; the bar turns red for the last 10 s. A tap on the bar pauses it, "
          "and after the run a tap arms it again. Claude-chan calls the hits, then clears her card.",
@@ -226,14 +227,15 @@ SCOPE = ('<div class="card" style="display:flex;gap:36px;align-items:flex-start"
          layout.note("<b>Hold, don't dial.</b> In a first focal plane scope the marks are mil at every "
                      "magnification: A on the 1.7 mark, 0.2 right of the stem; B on 2.5, 0.2 right. Each circle is "
                      "drawn at its true size: 8 in is 0.56 mil at 400 yd, 0.44 mil at 500.", 40) +
-         layout.note("<b>The wind decides the shot.</b> B is less than half a mil wide. A wind called 1 m/s wrong "
-                     "moves the hold by about 0.15 mil at A and 0.2 at B; in a gust, hold 0.2 at A and 0.3 at B.") +
+         layout.note("<b>Hold the gust.</b> B is 0.44 mil wide. The gust, 1 m/s more than the wind, moves the hold "
+                     "by about 0.06 mil at A and 0.08 at B: rounded, A stays 0.2 and B goes from 0.2 to 0.3. In a gust, "
+                     "hold the gust's value.") +
          layout.note(f"<b>The holds</b> are the resolver's, worked out on a unit for {ss.RIFLE} ({ss.RIFLE_LINE}), "
                      "25 °C, 1015 hPa station pressure, 36 % humidity, the wind 1.5 m/s gusting 2.5 from 310°. The "
                      "stage is the 2024 PRS rules' skills stage, option 2 (Near-Far).") +
          '<div class="cheer">'
          f'<div>{pic("claude_cheer.png", 260)}</div>'
-         f'{say("Stage done! Clear all, and on to the next ♪", "left")}'
+         f'{say("Stage done! Clear all, and on to the next ♪", "west")}'
          f'<div>{pic("deepseek_cheer.png", 260)}</div></div>'
          '</div></div>')
 
@@ -264,6 +266,8 @@ CSS = """
 .say-up{margin-top:-6px}
 .say-up::after{content:"";position:absolute;left:50%;top:-19px;margin-left:-10px;border:10px solid transparent;
   border-bottom:16px solid var(--who)}
+.say-west::after{content:"";position:absolute;left:-19px;top:50%;margin-top:-10px;border:10px solid transparent;
+  border-right:16px solid var(--who)}
 .say-left{margin-top:-6px}
 .say-left::after{content:"";position:absolute;left:50%;top:-19px;margin-left:-10px;border:10px solid transparent;
   border-bottom:16px solid var(--who)}

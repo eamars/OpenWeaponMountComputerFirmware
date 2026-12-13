@@ -534,7 +534,7 @@ PHASES = (
               "beep",
               "Rifle at port arms, 2 yd behind the barricade, magazine in, bolt back. <b>At the beep, press the gun "
               "unit's button</b>: two short beeps, and the time runs. At each position the level's colour shows the "
-              "cant. Hold A on 1.7, B on 2.5 (below). Three beeps at 30 s left, two at 20, one at 10; in the last 10 s "
+              "cant. Hold A 1.7 up, 0.2 left; B 2.5 up, 0.2 left (below). Three beeps at 30 s left, two at 20, one at 10; in the last 10 s "
               "the bar turns red, a short beep at 5, 4, 3 and 2 s and a long one at 1. If the officer stops you, a tap on the bar pauses it. <b>After the run</b>, "
               "a tap arms it again for the next stage, and the spotter clears the hand unit's card.",
               [shot(gun_run(("running", 0.5, "0:52"), "level_right", "2"), "Running: canted 2° right"),
@@ -543,7 +543,7 @@ PHASES = (
 )
 
 COURSE = table(["", "Near-Far: the stage as the 2024 PRS rules give it"], [
-    ["Targets", "A: an 8 in circle at 400 yd. B: an 8 in circle at 500 yd, under 100 yd from A side to side"],
+    ["Targets", "A: an 8 in circle at 400 yd. B: an 8 in circle at 500 yd, less than 100 yd left or right of A"],
     ["Start", "2 yd behind the barricade, at port arms, magazine in, bolt back"],
     ["Fire", "At the beep, one round at A, then B, from each of the four positions, then one of the first three "
              "again: 5 positions, 10 rounds"],
@@ -562,9 +562,9 @@ INNER = (title(TITLE, "One shooter's stage from the brief to the last shot. The 
                  note("<b>Hold, don't dial.</b> With a first focal plane scope the reticle's marks are in mil at "
                       "every magnification. Put A on the 1.7 mark, 0.2 right of the stem; B on 2.5, 0.2 right. Each "
                       "circle is drawn at its true size: 8 in is 0.56 mil at 400 yd and 0.44 mil at 500.", 0),
-                 note("<b>The wind decides the shot.</b> B is less than half a mil wide. A wind called 1 m/s wrong "
-                      "moves the hold by about 0.15 mil at A and 0.2 at B; in a gust, hold the gust's value (0.2 at "
-                      "A, 0.3 at B)."),
+                 note("<b>Hold the gust.</b> B is 0.44 mil wide. The gust, 1 m/s more than the wind, moves the hold "
+                      "by about 0.06 mil at A and 0.08 at B: rounded, A stays 0.2 and B goes from 0.2 to 0.3. In a gust, "
+                      "hold the gust's value."),
                  note(f"<b>The holds</b> are the resolver's, worked out on a unit for the rifle {RIFLE} "
                       f"({RIFLE_LINE}), 25 °C, a station pressure of 1015 hPa and 36 % humidity, the wind 1.5 m/s "
                       "gusting 2.5 from 310°: A 1.7 mil up, 0.2 left; B 2.5 up, 0.2 left (0.3 in a gust). The stage "
