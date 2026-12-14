@@ -202,10 +202,10 @@ THEMES = {
              "27.3_wind": "claude_wink_0.png", "27.4_rifles": "claude_teach.png", "27.5_weather": "claude_cheer.png",
              "32.1_starting_up": "claude_wink_0.png", "32.2_did_not_start": "claude_worried.png",
              "34.1_charging_before_start": "claude_wink_0.png", "34.2_too_flat_to_start": "claude_worried.png"},
-        say={"34.1_charging_before_start": "Plugged in nearly flat? I hide in the dark and charge first, just "
-                                           "my battery showing. At 10% I step in, my ring takes over and I start ♪",
+        say={"34.1_charging_before_start": "Plugged in nearly flat? I rest in the dark and charge, just my "
+                                           "battery showing. From 10% tap me awake; at 30% I get up by myself ♪",
              "34.2_too_flat_to_start": "Under 10% I'm too flat to start: I show you my charge and stay off. Plug me "
-                                       "in and I'll charge, then start by myself.",
+                                       "in: from 10% a press wakes me, and at 30% I start by myself.",
              "32.1_starting_up": "Good morning ♪ I come up first and tell you what I'm starting. The ring turns "
                                  "while I work, then I fade into the level.",
              "32.2_did_not_start": "If a part I need won't start, I stop the ring and tell you which in rose, then I "
@@ -306,9 +306,9 @@ THEMES = {
              "32.2_did_not_start": "deepseek_worried.png", "34.1_charging_before_start": "deepseek_wink_2.png",
              "34.2_too_flat_to_start": "deepseek_worried.png"},
         say={"34.1_charging_before_start": "Nearly empty? I wait down in the dark sea, just my battery showing, "
-                                           "and fill up first~ At 10% I surface and my ring starts swimming ♡",
-             "34.2_too_flat_to_start": "Under 10% I can't swim yet~ I show you my charge and stay off. Plug me in "
-                                       "and I'll fill up, then start by myself.",
+                                           "and fill up~ From 10% call me up; at 30% I surface by myself ♡",
+             "34.2_too_flat_to_start": "Under 10% I can't swim yet~ I show you my charge and stay off. Plug me in: "
+                                       "from 10% a press calls me up, at 30% I swim up by myself.",
              "32.1_starting_up": "I surface first and tell you what I'm waking up~ The ring keeps swimming "
                                  "while I work, then I dive into the level ♡",
              "32.2_did_not_start": "If a part I need won't wake, my ring stops and I tell you which in coral~ Then I "

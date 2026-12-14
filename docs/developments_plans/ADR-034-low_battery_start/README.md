@@ -5,7 +5,7 @@ Status: **Open**. Approved by the owner on 2026-12-14 ("Approve ADR-034").
 ## What we want
 
 - **Start only with a margin.** A nearly flat unit does not start the whole system only to switch itself off again a few minutes later.
-- **Charge first.** Plugged in below the start level, it charges first, showing only its battery, then starts.
+- **Charge first.** Plugged in with too little charge, it charges first, showing only its battery, and starts on a press or by itself once it has enough.
 - **Stop cleanly before the battery is empty, whatever feeds it.** That covers a supply too weak to run the unit too.
 
 ## Owner's direction (2026-12-14)
@@ -17,6 +17,7 @@ Status: **Open**. Approved by the owner on 2026-12-14 ("Approve ADR-034").
 - "Perhaps don't change the layout, so when the charge is above the threshold then you can show the bootscreen. And I want the transition to be seamless."
 - For the girls' editions: "you don't need to keep the girl's image while charging, as AMOLED should be more power efficient when the background is black." Then: "keep all three versions layout the same while charging -- the colour can be different to match the theme. Then on boot, the girls image will kick in."
 - Asked whether to turn off the unit's start when USB is plugged in: kept (it cannot be switched off; see below).
+- After step 1, two levels: "auto power on at 30%, and can be pressed turn on at 10%, and <10% on press the screen should shows insufficient battery." And "when charging the screen shall has the brightness of 50% or even less. This amoled is almost invisible so perhaps just set to the minimum the menu supports." The menu's lowest is 50%.
 
 ## What we know
 
@@ -68,7 +69,7 @@ What decides it, measured in step 1:
 - **Whether the waiting unit charges on a weak port.** If it does not (its draw above the input), it never reaches 10% there, and on that port the question does not arise.
 - **How long a start by itself lasts on a port that charges the waiting unit but not the running one.** That is the run that ends at 5%.
 
-My recommendation is to start by itself. Waiting for a press would be the better choice only if step 1 finds a common supply on which the waiting unit charges and the running unit drains to 5% in a few minutes. The board draws both (34.1); the owner chooses after step 1, and the other row is then taken off the board.
+My recommendation was to start by itself at 10%. Step 1 found about half an hour of running from 10% to 5% at the 100 mA limit, not a few minutes. The owner chose two levels instead (step 3): a press from 10%, by itself at 30%. That keeps the press for a user who wants the unit now, and gives a start by itself a margin of about 25% (some 2 hours of running at 100 mA short), so even on a supply too weak to run it, it is useful before it stops.
 
 ## What we do
 
@@ -82,26 +83,30 @@ My recommendation is to start by itself. Waiting for a press would be the better
    - At most 5% and under 3.6 V while the battery is discharging (0x01 bits 6:5), whatever the USB, held for 10 seconds without a break, not for a count of readings.
    - A unit on a supply that keeps the battery up keeps running. One on a supply too weak to run it stops cleanly, instead of at the PMIC's hard cut.
    - A contact that bounces (step 1: gaps under a second) no longer switches it off; a cable that is really out does, 10 s later.
-3. **The start level, 10%,** read at start-up right after the PMIC, before the boot screen.
-   - **10% or more:** the unit starts as now.
-   - **Under 10% on its battery** (not charging): board 34.2. The charge shows for three seconds, then the unit powers off, saved as a new way off, `off=too_flat` (ADR-033's record; its layout is unchanged).
-   - **Under 10% and charging:** board 34.1. It is the boot screen itself (ADR-032), waiting, at half the brightness setting.
-     - The battery sits in the ring's place. The two lines say "Charging · starts at 10%" and the charge, and the version stays where it is.
-     - Wi-Fi, Bluetooth, the sensor and the UI are not started.
-     - The screen goes dark after 30 seconds (an AMOLED showing one still picture, and every milliamp to the battery); a touch or the button shows it again.
-     - If the charge falls to 5% while waiting, it powers off as in step 2.
-   - **At 10%, the start is seamless.** The ring takes the battery's place, the lines become the first step ("Starting · Motion sensor"), and the brightness rises to the setting through the panel's own fade (ADR-031). Then the start goes on as ADR-032's. Nothing else on the screen moves. (Or, if the owner chooses a press, the line says "Press to start" and the press does the same.)
-   - **In all three skins (ADR-028), one layout:** the Standard boot screen's, in each skin's colours, on black (which an AMOLED draws for the least power). At 10% a girl's skin goes on to her own boot screen, with her picture and band (owner, 2026-12-14). So in her skins the lines move to her layout as her picture comes in; in Standard nothing moves.
-4. **The owner's choice of starting by itself,** from step 1's numbers; the board and this ADR keep only the one chosen.
+3. **Two levels: a press from 10%, by itself at 30%,** read at start-up right after the PMIC, before the boot screen. The PMIC's power-on source (0x20) says whether a press (bit 0) or a plug-in (bit 2) started it.
+   - **Started by a press:** 10% or more starts as now. Under 10% on its battery: board 34.2, the charge in the alert colour for three seconds, then the unit powers off, saved as a new way off, `off=too_flat` (ADR-033's record; its layout is unchanged). Under 10% on a charger: it goes on to wait, as below.
+   - **Started by a plug-in:** 30% or more starts as now. Under 30%: board 34.1. It is the boot screen itself (ADR-032), waiting:
+     - at the menu's lowest brightness, 50%, whatever the setting;
+     - the battery in the ring's place, with a mark at 30%; the two lines say what it is doing and the charge ("Charging · starts at 30%" under 10%, "Press to start, or at 30%" from 10%), and the version stays where it is;
+     - Wi-Fi, Bluetooth, the sensor and the UI are not started;
+     - a press under 10% says "Too low to start" in the alert colour for three seconds, then the line comes back; from 10% a press starts it;
+     - at 30% it starts by itself;
+     - the screen goes dark after 30 seconds (an AMOLED showing one still picture, and every milliamp to the battery); a touch or the button shows it again;
+     - if the charge falls to 5% while waiting, it powers off as in step 2.
+   - **The start from waiting is seamless.** The ring takes the battery's place, the lines become the first step ("Starting · Motion sensor"), and the brightness rises to the setting through the panel's own fade (ADR-031). Then the start goes on as ADR-032's.
+   - **In all three skins (ADR-028), one layout:** the Standard boot screen's, in each skin's colours, on black (which an AMOLED draws for the least power). When it starts, a girl's skin goes on to her own boot screen, with her picture and band (owner, 2026-12-14). So in her skins the lines move to her layout as her picture comes in; in Standard nothing moves.
+   - **What it does not do:** a unit that powered itself off while on a charger (at 5%, or from the menu) stays off as it charges. The ESP32 is off, so nothing watches for 30%; a press starts it. That is also why it cannot loop.
+   - **A change on purpose:** plugged in with 10% to 29%, a unit no longer starts at once as it does today; it waits for a press or for 30%.
 
 Nothing stored changes but ADR-033's record, which gains a way off. The boards come first: [34.1](boards/charging_boards.py) and 34.2, with both girls' editions (`girl_boards.py claude|deepseek --charging`). Both draw ADR-032's boot screen through its own board script (`boot_boards.boot`, which takes the battery in the ring's place and the dimming), so the two screens cannot drift apart.
 
 ## How the unit shows it works
 
 On owmc-3861330:
-- [ ] **Step 1's measurements** recorded, with the owner's choice.
-- [ ] **A plug-in at under 10%** (a temporary build whose start level is above the battery's): the waiting screen as board 34.1, the unit absent from the network, and the start at the level.
-- [ ] **A press at under 10% on the battery:** board 34.2 for three seconds, then off; `lastreset` gives `off=too_flat`.
+- [x] **Step 1's measurements** recorded, with the owner's choice (two levels).
+- [ ] **A plug-in under each level** (temporary builds whose levels are set around the battery's charge): under 10%, the waiting screen as board 34.1, a press says too low; from 10%, a press starts it; at 30%, it starts by itself. The unit is absent from the network while it waits.
+- [ ] **A press from off, on a charger, from 10%:** it starts at once, with no waiting.
+- [ ] **A press under 10% on the battery:** board 34.2 for three seconds, then off; `lastreset` gives `off=too_flat`.
 - [ ] **The power-off on a weak supply** (a temporary build whose shutdown level is above the battery's):
   - on the PC's port at 100 mA, a discharging battery gives `off=low_battery` with `usb=1`;
   - on the desktop charger, the unit keeps running.
