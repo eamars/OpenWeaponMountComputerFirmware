@@ -7,6 +7,7 @@
 #include "sdkconfig.h"
 #include "XPowersLib.h"
 
+#include <atomic>
 #include <math.h>
 #include <string.h>
 
@@ -75,10 +76,15 @@ static void pmic_publish(pmic_service_event_e event) {
 }
 
 
-esp_err_t pmic_request_power_off() {
+// The way of the power-off asked for, taken by the monitor task with PMIC_POWER_OFF_EVENT_BIT
+static std::atomic<int> requested_power_off_way{PMIC_POWER_OFF_NONE};
+
+
+esp_err_t pmic_request_power_off(pmic_power_off_way_e way) {
     if (pmic_ctx == NULL || pmic_ctx->pmic_event_control == NULL) {
         return ESP_ERR_INVALID_STATE;
     }
+    requested_power_off_way.store(way);
     xEventGroupSetBits(pmic_ctx->pmic_event_control, PMIC_POWER_OFF_EVENT_BIT);
     return ESP_OK;
 }
@@ -240,7 +246,15 @@ static void pmic_read_status(axp2101_status_t *status) {
 }
 
 
-static void pmic_power_off() {
+static void pmic_power_off(pmic_power_off_way_e way) {
+    // Why, saved first: the power-off erases the log (ADR-033)
+    axp2101_status_t now;
+    pmic_read_status(&now);
+    esp_err_t err = pmic_power_off_record_save(way, now.battery_percentage, now.vbatt_voltage_mv, now.is_usb_connected);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to save why the unit powers off: %s", esp_err_to_name(err));
+    }
+
     // Perform the shutdown
     ESP_LOGW(TAG, "System is powering off...");
 
@@ -372,7 +386,7 @@ void axp2101_monitor_task(void * args) {
             bits |= PMIC_INTERRUPT_EVENT_BIT;
         }
         if (bits & PMIC_POWER_OFF_EVENT_BIT) {
-            pmic_power_off();
+            pmic_power_off((pmic_power_off_way_e) requested_power_off_way.load());
         }
         if (bits & PMIC_APPLY_CHARGE_SETTINGS_EVENT_BIT) {
             axp2101_apply_charge_settings();
@@ -509,7 +523,7 @@ void axp2101_monitor_task(void * args) {
         if (low_battery_reads >= 2) {
             ESP_LOGW(TAG, "Battery low (%d%%, %u mV): powering off", status.battery_percentage,
                      (unsigned) status.vbatt_voltage_mv);
-            pmic_power_off();
+            pmic_power_off(PMIC_POWER_OFF_LOW_BATTERY);
         }
 
         // No light sleep while USB power is in (ADR-009); a plug-in raises the interrupt, which wakes the chip
@@ -538,6 +552,9 @@ esp_err_t axp2101_init(axp2101_ctx_t *ctx, i2c_master_bus_handle_t i2c_bus_handl
 
     // Read configuration
     ESP_ERROR_CHECK(load_pmic_config());
+
+    // Why the firmware last powered the unit off, if it did (ADR-033)
+    pmic_power_off_record_take();
 
     // Initialize the context structure
     memset(ctx, 0, sizeof(axp2101_ctx_t));
@@ -712,6 +729,7 @@ esp_err_t axp2101_init(axp2101_ctx_t *ctx, i2c_master_bus_handle_t i2c_bus_handl
     // print power off reason
     xpower_power_off_source_t power_off_source = PMU.getPowerOffSource();
     ESP_LOGI(TAG, "Power Off Source: %d", power_off_source);
+    pmic_power_off_record_note_pmic((uint8_t) power_off_source);
 
     // From here on the monitor task is the only code that talks to the chip
     pmic_ctx = ctx;

@@ -31,7 +31,7 @@ void on_power_off_button_pressed(lv_event_t * e) {
     firmware_check_restart_asked();
 
     // The PMIC service's task does the shutdown; it is the only code that talks to the chip (ADR-005 step 3)
-    ESP_ERROR_CHECK_WITHOUT_ABORT(pmic_request_power_off());
+    ESP_ERROR_CHECK_WITHOUT_ABORT(pmic_request_power_off(PMIC_POWER_OFF_MENU));
 }
 
 
