@@ -15,6 +15,7 @@ Status: **Draft**, not approved.
 - "Design the mockup first." The charging screen darker, about half the brightness, with fewer elements, the girls' versions especially: "turn off almost everything except for the battery indicator".
 - On starting by itself at the start level: "I'm on the fence of auto turn on, I need supporting evidences to support either decision."
 - "Perhaps don't change the layout, so when the charge is above the threshold then you can show the bootscreen. And I want the transition to be seamless."
+- For the girls' editions: "you don't need to keep the girl's image while charging, as AMOLED should be more power efficient when the background is black."
 - Asked whether to turn off the unit's start when USB is plugged in: kept (it cannot be switched off; see below).
 
 ## What we know
@@ -83,7 +84,7 @@ My recommendation is to start by itself. Waiting for a press would be the better
      - The screen goes dark after 30 seconds (an AMOLED showing one still picture, and every milliamp to the battery); a touch or the button shows it again.
      - If the charge falls to 5% while waiting, it powers off as in step 2.
    - **At 10%, the start is seamless.** The ring takes the battery's place, the lines become the first step ("Starting · Motion sensor"), and the brightness rises to the setting through the panel's own fade (ADR-031). Then the start goes on as ADR-032's. Nothing else on the screen moves. (Or, if the owner chooses a press, the line says "Press to start" and the press does the same.)
-   - **In all three skins (ADR-028).** In the girls' skins it is her boot screen: her picture in the top half, the battery in her colours on her band below, all at half brightness. Keeping the layout keeps her picture; leaving it off would make it jump in at 10%.
+   - **In all three skins (ADR-028).** In the girls' skins the battery and the lines sit where her boot screen has the ring and its lines, in her colours. There is no picture and no band while it waits: the screen is black, which an AMOLED draws for the least power (owner, 2026-12-14). At 10% her picture and band fade in around them as the brightness rises, and nothing that was on the screen moves.
 4. **The owner's choice of starting by itself,** from step 1's numbers; the board and this ADR keep only the one chosen.
 
 Nothing stored changes but ADR-033's record, which gains a way off. The boards come first: [34.1](boards/charging_boards.py) and 34.2, with both girls' editions (`girl_boards.py claude|deepseek --charging`). Both draw ADR-032's boot screen through its own board script (`boot_boards.boot`, which takes the battery in the ring's place and the dimming), so the two screens cannot drift apart.

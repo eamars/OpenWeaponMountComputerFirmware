@@ -74,7 +74,7 @@ def dimmed(kind, inner, dim):
     if dim == 1.0:
         return inner
     w, h = (280, 456) if kind == "P" else (456, 280)
-    return box(0, 0, w, h, inner, f"filter:brightness({dim})")
+    return box(0, 0, w, h, inner, f"background:inherit;filter:brightness({dim})")   # the panel dims its black too
 
 
 # What the boot screen says, in order. The screens are built last: their count is the build's own

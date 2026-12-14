@@ -202,8 +202,8 @@ THEMES = {
              "27.3_wind": "claude_wink_0.png", "27.4_rifles": "claude_teach.png", "27.5_weather": "claude_cheer.png",
              "32.1_starting_up": "claude_wink_0.png", "32.2_did_not_start": "claude_worried.png",
              "34.1_charging_before_start": "claude_wink_0.png", "34.2_too_flat_to_start": "claude_worried.png"},
-        say={"34.1_charging_before_start": "Plugged in nearly flat? I wait on my boot screen, dim and quiet, "
-                                           "and charge first. At 10% my ring takes over and I start ♪",
+        say={"34.1_charging_before_start": "Plugged in nearly flat? I hide in the dark and charge first, just "
+                                           "my battery showing. At 10% I step in, my ring takes over and I start ♪",
              "34.2_too_flat_to_start": "Under 10% I'm too flat to start: I show you my charge and stay off. Plug me "
                                        "in and I'll charge, then start by myself.",
              "32.1_starting_up": "Good morning ♪ I come up first and tell you what I'm starting. The ring turns "
@@ -305,8 +305,8 @@ THEMES = {
              "27.5_weather": "deepseek_cheer.png", "32.1_starting_up": "deepseek_wink_2.png",
              "32.2_did_not_start": "deepseek_worried.png", "34.1_charging_before_start": "deepseek_wink_2.png",
              "34.2_too_flat_to_start": "deepseek_worried.png"},
-        say={"34.1_charging_before_start": "Nearly empty? I float quietly on my boot screen and fill up "
-                                           "first~ At 10% my ring starts swimming and I dive in ♡",
+        say={"34.1_charging_before_start": "Nearly empty? I wait down in the dark sea, just my battery showing, "
+                                           "and fill up first~ At 10% I surface and my ring starts swimming ♡",
              "34.2_too_flat_to_start": "Under 10% I can't swim yet~ I show you my charge and stay off. Plug me in "
                                        "and I'll fill up, then start by myself.",
              "32.1_starting_up": "I surface first and tell you what I'm waking up~ The ring keeps swimming "
@@ -733,7 +733,8 @@ CHARGING = HERE.parents[2] / "docs" / "developments_plans" / "ADR-034-low_batter
 
 def charging_boards():
     """ADR-034's boards: the charging and too-flat screens, from the script in that ADR's folder. They are her boot
-    screen (with_boot_screens), the colour map giving the battery her accent and her alert."""
+    screen's layout with no picture (with_boot_screens), the colour map giving the battery her accent and her
+    alert."""
     sys.path.insert(0, str(CHARGING))
     import charging_boards as cb     # noqa: E402
     return [(file, canvas_name, title, inner) for file, canvas_name, title, inner in cb.BOARDS]
@@ -767,13 +768,14 @@ def with_boot_screens(file, inner, t):
             if standard in inner:
                 inner = inner.replace(standard, bb.boot(kind, caption, value, tops[kind], rgb(lv["band"]), failed))
     if file.startswith("34."):
-        # ADR-034's charging screens are her boot screen too: her picture above, the battery in the ring's place
+        # ADR-034's charging screens are her boot screen's layout with no picture and no band: black, the AMOLED's
+        # cheapest, the battery in the ring's place. At 10% her picture and band come in around it
         sys.path.insert(0, str(CHARGING))
         import charging_boards as cb     # noqa: E402
         for kind, pct, line, low in cb.SCREENS:
             standard = cb.charging(kind, pct, line, low=low)
             if standard in inner:
-                inner = inner.replace(standard, cb.charging(kind, pct, line, tops[kind], rgb(lv["band"]), low))
+                inner = inner.replace(standard, cb.charging(kind, pct, line, "", "#000", low))
     if file == "32.1_starting_up":
         assert "with the firmware's version" in inner, f"board {file} no longer says what its boot screen shows"
         inner = inner.replace("with the firmware's version", "with her picture and the firmware's version")
