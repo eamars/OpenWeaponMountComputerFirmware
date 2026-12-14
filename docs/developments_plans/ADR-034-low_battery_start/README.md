@@ -1,0 +1,102 @@
+# ADR-034: low battery, how the unit starts and stops
+
+Status: **Draft**, not approved.
+
+## What we want
+
+- **Start only with a margin.** A nearly flat unit does not start the whole system only to switch itself off again a few minutes later.
+- **Charge first.** Plugged in below the start level, it charges first, showing only its battery, then starts.
+- **Stop cleanly before the battery is empty, whatever feeds it.** That covers a supply too weak to run the unit too.
+
+## Owner's direction (2026-12-14)
+
+- A minimum charge to start, "just like normal laptop and phone does": with the shutdown at 5%, the start at 8% or 10%. "In the charge mode the device will stay mostly in charge, and turn on after the threshold exceeds some number."
+- It is meant for a supply that cannot run the unit with everything on, such as a PC's port at the 100 mA input limit.
+- "Design the mockup first." The charging screen darker, about half the brightness, with fewer elements, the girls' versions especially: "turn off almost everything except for the battery indicator".
+- On starting by itself at the start level: "I'm on the fence of auto turn on, I need supporting evidences to support either decision."
+- "Perhaps don't change the layout, so when the charge is above the threshold then you can show the bootscreen. And I want the transition to be seamless."
+- Asked whether to turn off the unit's start when USB is plugged in: kept (it cannot be switched off; see below).
+
+## What we know
+
+From ADR-033's tests on owmc-3861330 (2026-12-14), the code and the AXP2101 datasheet (`components/XPowersLib/datasheet`):
+- **The clean low-battery power-off asks the wrong question.**
+  - It fires when the unit is not on USB, at most 5% and under 3.6 V, two readings in a row (`services/pmic_axp2101.cpp`).
+  - "On USB" is `isVbusIn()`: USB power good (0x00 bit 5) and not in VINDPM (0x01 bit 3, the PMIC holding a sagging supply up).
+  - So on a supply too weak to run the unit, the battery runs down with "on USB" true. There is no clean power-off then; the PMIC's hard cut at 3.0 V VSYS (0x24) ends it instead.
+  - The PMIC says whether the battery is charging, idle or discharging (0x01 bits 6:5). That is the question the power-off means to ask.
+- **"On USB" reads false in the first seconds after a power-on from plugging in.**
+  - ADR-033's temporary build, with its low-battery level above any battery, switched itself off 4 s after the charger was plugged back in (`ran_s=4`), on a charger that works.
+  - Which of the two flags was false is not known.
+  - On the real build this bites a flat unit just plugged in: it starts, then switches itself off.
+- **The dark unit of 2026-12-14 09:09 was most likely this path.**
+  - The PMIC's power-off source said software, after a night on the PC's port at a 100 mA input limit with Idle and Sleep at Never.
+  - That the battery drains at 100 mA with the unit running was not measured. On a desktop charger at 100 mA, with a full battery, the battery sat idle with the input at its limit (0x00 bit 0).
+- **The unit's start when USB is plugged in cannot be switched off.** The datasheet lists "VBUS low go high" among the power-on sources as "configured by customization" (6.5.4.2): set at the chip's factory, with no register. The same goes for a start when the battery is charged above 3.3 V. So nothing but the ESP32 can start the unit at 10%: the waiting must be done by the firmware, with the ESP32 on.
+- **The cell:** a Vapcell T9, 950 mAh (ADR-009). 5% is about 47 mAh, so the margin from 10% to the cut at 5% is about 20 minutes of use. The gauge's level is the PMIC's (`getBatteryPercent()`); the low-battery warning is already at 10%.
+- **The boot screen comes up right after the PMIC** (ADR-032). That is where a start can stop and wait.
+
+## Starting by itself at 10%, or waiting for a press: the evidence
+
+What others do (read 2026-12-14):
+- **Phones that charge, then start by themselves.**
+  - Microsoft's charging design for Windows phones charges in firmware, then "boots to the main OS as soon as the battery reaches" a "Boot to Main OS threshold". OEMs must keep the firmware-charging threshold below the boot threshold ([Microsoft](https://learn.microsoft.com/en-us/windows-hardware/drivers/bringup/battery-charging-in-the-boot-environment)).
+  - Apple says a deeply discharged iPhone may need 20 to 30 minutes on the charger before it turns on ([Apple](https://support.apple.com/en-gb/101969)).
+- **Devices that wait for a press.**
+  - Android's off-mode charging shows its charging screen and starts the system when the power button is held ([Android's charger mode](https://android.googlesource.com/platform/system/core/+/fd1574b/healthd/healthd_mode_charger.cpp)).
+  - A Windows PC in its off state "does not automatically boot when power is applied", except on lab systems ([Microsoft](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/automated-lab-testing-considerations)).
+- **The failure a margin prevents:** phones that boot-loop when critically low, starting and dying over and over ([postmarketOS](https://gitlab.com/postmarketOS/pmaports/-/issues/2594)).
+
+What is particular to this unit:
+- **For starting by itself:**
+  - **One behaviour on a plug-in.** Plugged in with 10% or more, the unit already starts by itself, and that cannot be changed. Starting by itself at 10% means a plug-in always ends in a running unit. Waiting for a press gives two behaviours, depending on a charge the user does not see beforehand.
+  - **In the field,** a unit plugged into a power bank between stages comes back with no hands on it.
+  - **It cannot loop.** After a power-off the PMIC stays off on the same supply until it is plugged in again or the button is pressed. So on a weak supply, starting by itself gives at most one start, which ends in a clean power-off; it never cycles.
+- **For waiting for a press:**
+  - On a supply that cannot run the unit, the start by itself gives a run that only goes back down to 5%.
+  - A unit left to charge comes on by itself, with its radio, when nobody may want it on. The same already happens today when a charged unit is plugged in.
+
+What decides it, measured in step 1:
+- **Whether the waiting unit charges on a weak port.** If it does not (its draw above the input), it never reaches 10% there, and on that port the question does not arise.
+- **How long a start by itself lasts on a port that charges the waiting unit but not the running one.** That is the run that ends at 5%.
+
+My recommendation is to start by itself. Waiting for a press would be the better choice only if step 1 finds a common supply on which the waiting unit charges and the running unit drains to 5% in a few minutes. The board draws both (34.1); the owner chooses after step 1, and the other row is then taken off the board.
+
+## What we do
+
+1. **Measure first,** on owmc-3861330, with a probe build and the remote control.
+   - **At a plug-in:** which of USB power good and VINDPM is false in the first seconds, read every 100 ms for 10 s, five plug-ins on the desktop charger and five on the PC's port.
+   - **Running and waiting:** whether the battery charges, idles or discharges (0x01 bits 6:5), and its level and voltage over 15 minutes, on the PC's port at 100 mA and on the desktop charger:
+     - running as now (the level, Wi-Fi on);
+     - in a waiting state: the screen at half brightness showing one still picture, Wi-Fi, Bluetooth and the sensor off.
+   - This decides the start (above) and the power-off's test (step 2).
+2. **The clean low-battery power-off asks about the battery.**
+   - At most 5% and under 3.6 V, two readings in a row, while the battery is discharging (0x01 bits 6:5), whatever the USB.
+   - A unit on a supply that keeps the battery up keeps running. One on a supply too weak to run it stops cleanly, instead of at the PMIC's hard cut.
+   - The misreading at a plug-in no longer matters to it. If step 1 shows the direction bits misread there too, they get the same two readings in a row and a settling time after a power-on, sized from step 1.
+3. **The start level, 10%,** read at start-up right after the PMIC, before the boot screen.
+   - **10% or more:** the unit starts as now.
+   - **Under 10% on its battery** (not charging): board 34.2. The charge shows for three seconds, then the unit powers off, saved as a new way off, `off=too_flat` (ADR-033's record; its layout is unchanged).
+   - **Under 10% and charging:** board 34.1. It is the boot screen itself (ADR-032), waiting, at half the brightness setting.
+     - The battery sits in the ring's place. The two lines say "Charging · starts at 10%" and the charge, and the version stays where it is.
+     - Wi-Fi, Bluetooth, the sensor and the UI are not started.
+     - The screen goes dark after 30 seconds (an AMOLED showing one still picture, and every milliamp to the battery); a touch or the button shows it again.
+     - If the charge falls to 5% while waiting, it powers off as in step 2.
+   - **At 10%, the start is seamless.** The ring takes the battery's place, the lines become the first step ("Starting · Motion sensor"), and the brightness rises to the setting through the panel's own fade (ADR-031). Then the start goes on as ADR-032's. Nothing else on the screen moves. (Or, if the owner chooses a press, the line says "Press to start" and the press does the same.)
+   - **In all three skins (ADR-028).** In the girls' skins it is her boot screen: her picture in the top half, the battery in her colours on her band below, all at half brightness. Keeping the layout keeps her picture; leaving it off would make it jump in at 10%.
+4. **The owner's choice of starting by itself,** from step 1's numbers; the board and this ADR keep only the one chosen.
+
+Nothing stored changes but ADR-033's record, which gains a way off. The boards come first: [34.1](boards/charging_boards.py) and 34.2, with both girls' editions (`girl_boards.py claude|deepseek --charging`). Both draw ADR-032's boot screen through its own board script (`boot_boards.boot`, which takes the battery in the ring's place and the dimming), so the two screens cannot drift apart.
+
+## How the unit shows it works
+
+On owmc-3861330:
+- [ ] **Step 1's measurements** recorded, with the owner's choice.
+- [ ] **A plug-in at under 10%** (a temporary build whose start level is above the battery's): the waiting screen as board 34.1, the unit absent from the network, and the start at the level.
+- [ ] **A press at under 10% on the battery:** board 34.2 for three seconds, then off; `lastreset` gives `off=too_flat`.
+- [ ] **The power-off on a weak supply** (a temporary build whose shutdown level is above the battery's):
+  - on the PC's port at 100 mA, a discharging battery gives `off=low_battery` with `usb=1`;
+  - on the desktop charger, the unit keeps running.
+- [ ] **Five plug-ins** with that build on the desktop charger: no power-off.
+- [ ] **By the owner's eye:** the waiting screen in Standard, Claude and DeepSeek, in portrait and landscape, against boards 34.1 and 34.2.
+- [ ] `scenario state_change --min-largest-dma 70000` passes.
