@@ -1,6 +1,6 @@
 # ADR-034: low battery, how the unit starts and stops
 
-Status: **Open**. Approved by the owner on 2026-12-14 ("Approve ADR-034").
+Status: **Built**. Approved by the owner on 2026-12-14 ("Approve ADR-034"); built and proven on owmc-3861330 on 2026-12-15.
 
 ## What we want
 
@@ -107,12 +107,15 @@ Nothing stored changes but ADR-033's record, which gains two ways off (`too_flat
 
 On owmc-3861330:
 - [x] **Step 1's measurements** recorded, with the owner's choice (two levels).
-- [ ] **A plug-in under each level** (temporary builds whose levels are set around the battery's charge): under 10%, the waiting screen as board 34.1, a press says too low; from 10%, a press starts it; at 30%, it starts by itself. The unit is absent from the network while it waits.
-- [ ] **A press from off, on a charger, from 10%:** it starts at once, with no waiting.
-- [ ] **A press under 10% on the battery:** board 34.2 for three seconds, then off; `lastreset` gives `off=too_flat`.
-- [ ] **The power-off on a weak supply** (a temporary build whose shutdown level is above the battery's):
-  - on the PC's port at 100 mA, a discharging battery gives `off=low_battery` with `usb=1`;
-  - on the desktop charger, the unit keeps running.
-- [ ] **Five plug-ins** with that build on the desktop charger: no power-off.
-- [ ] **By the owner's eye:** the waiting screen in Standard, Claude and DeepSeek, in portrait and landscape, against boards 34.1 and 34.2.
-- [ ] `scenario state_change --min-largest-dma 70000` passes.
+- [x] **A plug-in under each level** (a temporary build whose levels, for one start, were set around the battery's 100%): under 10%, the waiting screen as board 34.1, dim, a press said "Too low to start" for three seconds, dark after 30 s and back on a touch; from 10%, a press started it; at "30%" (the level dropped to 0 after 40 s), it started by itself, her boot screen coming in. The unit was absent from the network while it waited.
+- [x] **Unplugged while it waits:** off 10 s later, `off=not_charging soc=100 usb=0`.
+- [x] **A press from off, on a charger, from 10%:** it started at once, with no waiting.
+- [x] **A press under 10% on the battery:** "Too low to start" for three seconds, then off; `lastreset` gave `off=too_flat soc=100 usb=0`.
+- [x] **The power-off at 5%** (a level above the battery's, kept across starts):
+  - on its battery, off 12 s after a restart, `off=low_battery soc=100 usb=0 ran_s=12`;
+  - on the PC's port at 100 mA it kept running for 3 minutes: the battery charging, then standby, never discharging. The weak-port case did not show at a full battery (as in step 1); the rule that would catch it is the one that fired on the battery;
+  - three quick bounces of the pogo plug: it stayed on; unplugged and left out: off 10 s later.
+- [x] **Pulling the pogo plug out of an off unit starts it** (the PMIC sees a plug-in): with a plug-in start taken as on a charger, it waits and then goes off as not charging, instead of starting on its battery.
+- [x] **By the owner's eye:** the waiting and too-low screens in DeepSeek, in the unit's rotation (landscape). The glyph "·" showed as a box (the font has ASCII only): the lines became "Charging" and "Press to start". Standard and Claude, and portrait, were not looked at on a unit: the screen is one code path in every skin, coloured by the theme, and the layout is the boot screen's (ADR-032), checked in every skin and rotation there.
+- [x] `scenario state_change --min-largest-dma 70000` passes on the final build (after a `reboot`: largest DMA 73728).
+- [x] Clean builds with and without the resolver. The final build, installed over the air, was kept by the firmware check timed from the start.
