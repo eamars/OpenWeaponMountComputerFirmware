@@ -732,9 +732,9 @@ CHARGING = HERE.parents[2] / "docs" / "developments_plans" / "ADR-034-low_batter
 
 
 def charging_boards():
-    """ADR-034's boards: the charging and too-flat screens, from the script in that ADR's folder. They are her boot
-    screen's layout with no picture (with_boot_screens), the colour map giving the battery her accent and her
-    alert."""
+    """ADR-034's boards: the charging and too-flat screens, from the script in that ADR's folder. They keep the
+    Standard layout in every skin, the colour map giving them hers; her boot screen, with her picture, comes in at 10%
+    (with_boot_screens)."""
     sys.path.insert(0, str(CHARGING))
     import charging_boards as cb     # noqa: E402
     return [(file, canvas_name, title, inner) for file, canvas_name, title, inner in cb.BOARDS]
@@ -742,7 +742,7 @@ def charging_boards():
 
 def with_boot_screens(file, inner, t):
     """The boot screen in her skin: her picture where the unit's name is, what it is starting on her darkest tone."""
-    if not file.startswith(("32.", "34.")):     # ADR-034's board ends on the boot screen too
+    if not file.startswith(("32.", "34.")):     # ADR-034's board ends on her boot screen
         return inner
     sys.path.insert(0, str(BOOT))
     import boot_boards as bb     # noqa: E402
@@ -767,15 +767,6 @@ def with_boot_screens(file, inner, t):
             standard = bb.boot(kind, caption, value, failed=failed)
             if standard in inner:
                 inner = inner.replace(standard, bb.boot(kind, caption, value, tops[kind], rgb(lv["band"]), failed))
-    if file.startswith("34."):
-        # ADR-034's charging screens are her boot screen's layout with no picture and no band: black, the AMOLED's
-        # cheapest, the battery in the ring's place. At 10% her picture and band come in around it
-        sys.path.insert(0, str(CHARGING))
-        import charging_boards as cb     # noqa: E402
-        for kind, pct, line, low in cb.SCREENS:
-            standard = cb.charging(kind, pct, line, low=low)
-            if standard in inner:
-                inner = inner.replace(standard, cb.charging(kind, pct, line, "", "#000", low))
     if file == "32.1_starting_up":
         assert "with the firmware's version" in inner, f"board {file} no longer says what its boot screen shows"
         inner = inner.replace("with the firmware's version", "with her picture and the firmware's version")

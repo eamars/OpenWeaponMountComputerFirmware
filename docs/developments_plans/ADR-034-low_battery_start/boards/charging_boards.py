@@ -85,7 +85,7 @@ B1 = (title(B1_TITLE, "Plugged in with less than 10% left, the unit charges firs
                       "from there once it has 10%.") +
       row(col(280, head("PORTRAIT"), shot(charging("P", 6, WAIT), "Plugged in at 6%")),
           col(280, head("&nbsp;"), shot(charging("P", 9, WAIT), "Nearly there")),
-          col(280, head("AT 10%"), shot(bb.boot("P", *bb.SHOWN["sensor"]), "It starts, on the same screen")),
+          col(280, head("AT 10%"), shot(bb.boot("P", *bb.SHOWN["sensor"]), "It starts")),
           col(280, head("&nbsp;"),
               note("<b>The boot screen, waiting:</b> the battery sits where the ring will turn, at half the screen's "
                    "brightness. Wi-Fi, Bluetooth and the sensor wait, so the charger's power goes into the "
