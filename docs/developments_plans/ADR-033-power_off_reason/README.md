@@ -1,6 +1,6 @@
 # ADR-033: the unit says why it powered off
 
-Status: **Open**. Approved by the owner on 2026-12-14 ("Approve ADR-033").
+Status: **Built** (2026-12-14). Approved by the owner on 2026-12-14 ("Approve ADR-033"). What was built and measured: [progress.md](progress.md).
 
 ## What we want
 
@@ -40,12 +40,12 @@ Nothing is shown on the screen, and no task is added.
 
 ## How the unit shows it works
 
-On a unit, with the owner's hands for the button and the cable:
-- [ ] **Power off from the menu,** then on: `lastreset` gives `reason=POWERON off=menu` with the battery's readings.
-- [ ] **The Sleep timeout:**
-  - Idle and Sleep set to 1 minute, the unit left alone until it powers off, then on: `off=sleep`.
-  - The unit's own settings are put back after.
-- [ ] **The low battery,** with a temporary build whose level is above the battery's, on battery: `off=low_battery`, with `usb=0`. The build is not kept, and the unit is flashed back.
-- [ ] **A cut the firmware did not make:** unplugged, and the button held 10 s, then on: `off=none`.
-- [ ] **Any other restart** (`reboot` from the remote control) shows no `off=`. A second POWERON with no new record shows `off=none`, not the old record.
-- [ ] `scenario state_change` passes.
+On owmc-3861330, with the owner's hands for the button and the cable (readings in [progress.md](progress.md)):
+- [x] **Power off from the menu,** then on: `lastreset` gives `reason=POWERON off=menu` with the battery's readings.
+- [x] **The Sleep timeout:**
+  - Sleep set to 1 minute (Idle stayed at Never; `idle 300` from the remote control), then on: `off=sleep`.
+  - The unit's own settings put back after.
+- [x] **The low battery,** with a temporary build whose level is above the battery's, unplugged: `off=low_battery`, with `usb=0`. The build was not kept; the unit was put back on this ADR's build.
+- [x] **A power-off the firmware did not make:** the button held 10 s (the PMIC restarts the unit), then on: `off=none pmic=button`.
+- [x] **Any other restart** (an update's restart, `reboot`) shows no `off=`. A second POWERON with no new record shows `off=none`, not the old record.
+- [x] `scenario state_change --min-largest-dma 70000` passes.

@@ -74,7 +74,7 @@ Changes are proven on a real unit, not only built. `tools/remote_control/rc_run.
   - `state`;
   - `grav` (the sensor's live gravity and cant);
   - `pmic` (battery, USB and the charge state); `pmic regs` (the charger's registers, raw and decoded; reads only; ADR-016); `pmic dump` (every register from 0x00 to 0xA4 in hex, reads only); `pmic ilim <mA>` (the USB input current limit, RAM only; ADR-024);
-  - `lastreset` (ADR-024): why this boot began (the reset reason; after a crash the watchdog's late tasks and the stored dump's task, address and backtrace, `bt=`, for `xtensa-esp32s3-elf-addr2line -pfiaC -e build/OpenWeaponMountComputerFirmware.elf` of the same build), the uptime, and `fellback=` the version that did not start, if the unit fell back since the last update (ADR-029). The boot's first lines go to the USB console only, so this is how to read them over Wi-Fi;
+  - `lastreset` (ADR-024): why this boot began (the reset reason; after a crash the watchdog's late tasks and the stored dump's task, address and backtrace, `bt=`, for `xtensa-esp32s3-elf-addr2line -pfiaC -e build/OpenWeaponMountComputerFirmware.elf` of the same build), the uptime, and `fellback=` the version that did not start, if the unit fell back since the last update (ADR-029). After a start from no power (`reason=POWERON`), why the unit was off (ADR-033): `off=menu`, `off=sleep` (the Sleep timeout) or `off=low_battery`, with the battery then (`soc=`, `vbat=`, `usb=`) and how long it had run (`ran_s=`); or `off=none` when the firmware did not switch it off, then the PMIC's own reason (`pmic=button` for a 10 s press, `vsys_low`, `die_hot` and others). The boot's first lines go to the USB console only, so this is how to read them over Wi-Fi;
   - `snap` (the screen as a PNG under `logs/rc/snaps/`);
   - `tile <col> <row>`;
   - `settings open <page title>`;
@@ -115,7 +115,7 @@ Changes are proven on a real unit, not only built. `tools/remote_control/rc_run.
 
 `tools/remote_control/ui_snaps.py` checks that a change left the screens as they were. `capture` snaps every tile and settings page in two rotations; `compare` diffs two captures. Live values (angle, readings, version) differ by nature.
 
-**A unit that does not come back** (from an idle, after a restart, or at all; ADR-024): before anything else, `send lastreset` and read the log over Wi-Fi (the unit keeps the last 256 KB of it, across idles). Open an ADR from what they show. An overflow of a task's stack now stops at the write with a core dump (the stack watchpoint), and the log over Wi-Fi keeps its lines across the restart, marked `---- restart (<lastreset>)`. The freezes of 2026-12-06 and 2026-12-09 both followed a light sleep with a PC on the USB line, which the unit no longer allows (ADR-026 step 8); that this was their cause is not proven.
+**A unit that does not come back** (from an idle, after a restart, or at all; ADR-024): before anything else, `send lastreset` (after a power-off, its `off=` says why; ADR-033) and read the log over Wi-Fi (the unit keeps the last 256 KB of it, across idles). Open an ADR from what they show. An overflow of a task's stack now stops at the write with a core dump (the stack watchpoint), and the log over Wi-Fi keeps its lines across the restart, marked `---- restart (<lastreset>)`. The freezes of 2026-12-06 and 2026-12-09 both followed a light sleep with a PC on the USB line, which the unit no longer allows (ADR-026 step 8); that this was their cause is not proven.
 
 Session logs go to `logs/rc/`, which is not tracked.
 
