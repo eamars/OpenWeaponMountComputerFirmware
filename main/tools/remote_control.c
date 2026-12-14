@@ -344,13 +344,15 @@ static bool rc_cmd_sleep(char *reply, size_t reply_size) {
 }
 
 
-// Why this boot began (ADR-024), as logged at boot to the USB console only, and how long ago
+// Why this boot began (ADR-024), as logged at boot to the USB console only, and how long ago. After a start from no
+// power, why the firmware powered the unit off, or off=none (ADR-033)
 static bool rc_cmd_lastreset(char *reply, size_t reply_size) {
     char failed[32];
     const bool fell_back = firmware_check_fell_back(failed, sizeof(failed));
-    return rc_reply(reply, reply_size, true, "@ok lastreset %s uptime_s=%lld fellback=%s",
-                    crash_report_last_reset(), (long long) (esp_timer_get_time() / 1000000),
-                    fell_back ? failed : "-");
+    const char *off = pmic_last_power_off();
+    return rc_reply(reply, reply_size, true, "@ok lastreset %s%s%s uptime_s=%lld fellback=%s",
+                    crash_report_last_reset(), off[0] != '\0' ? " " : "", off,
+                    (long long) (esp_timer_get_time() / 1000000), fell_back ? failed : "-");
 }
 
 

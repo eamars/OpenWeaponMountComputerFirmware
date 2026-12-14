@@ -184,11 +184,31 @@ esp_err_t axp2101_request_apply_charge_settings(axp2101_ctx_t *ctx);
 esp_err_t save_pmic_config();
 esp_err_t load_pmic_config();
 
+// The ways the firmware powers the unit off, saved before it does (ADR-033)
+typedef enum {
+    PMIC_POWER_OFF_NONE = 0,      // no power-off by the firmware
+    PMIC_POWER_OFF_MENU,          // Power off in the power button's menu
+    PMIC_POWER_OFF_SLEEP,         // the Sleep timeout
+    PMIC_POWER_OFF_LOW_BATTERY,   // the battery at its shutdown level, not on USB
+} pmic_power_off_way_e;
+
 /**
- * @brief Have the PMIC monitor task shut the unit down. Returns at once; callable from any task. Returns
- * ESP_ERR_INVALID_STATE on a unit without a PMIC.
+ * @brief Have the PMIC monitor task save why, then shut the unit down. Returns at once; callable from any task.
+ * Returns ESP_ERR_INVALID_STATE on a unit without a PMIC.
  */
-esp_err_t pmic_request_power_off();
+esp_err_t pmic_request_power_off(pmic_power_off_way_e way);
+
+/**
+ * @brief After a power-on, why the firmware powered the unit off before it: "off=<way> soc=<%> vbat=<mV>
+ * usb=<0|1> ran_s=<s>", or "off=none pmic=<the PMIC's own reason>" when it did not. After any other reset, and on a
+ * unit without a PMIC, "".
+ */
+const char *pmic_last_power_off(void);
+
+// The service's own: save why before powering off, and at start-up read it once and erase it (pmic_settings.c). Not for other modules
+esp_err_t pmic_power_off_record_save(pmic_power_off_way_e way, int soc, uint16_t vbat_mv, bool usb);
+void pmic_power_off_record_take(void);
+void pmic_power_off_record_note_pmic(uint8_t pwroff_status);
 
 /**
  * @brief Have the PMIC monitor task read the charger registers, and wait for them. Reads only. One caller at a

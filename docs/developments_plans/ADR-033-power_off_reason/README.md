@@ -1,6 +1,6 @@
 # ADR-033: the unit says why it powered off
 
-Status: **Draft**, not approved.
+Status: **Open**. Approved by the owner on 2026-12-14 ("Approve ADR-033").
 
 ## What we want
 
@@ -16,13 +16,13 @@ When a unit powers itself off, it says why the next time it starts, and `lastres
 From owmc-3861330 on 2026-12-14, after it was back on v1.5.0's draft, and checked in the code and the AXP2101 datasheet (`components/XPowersLib/datasheet`):
 - **Its power went at 09:09:01.** Windows logged its USB device removed then. It had been on the PC's port since a flash at 00:56, and the PC did not sleep. The battery read 100% at midnight.
 - **The ESP32 says POWERON.** Its power was cut; it did not crash. The log kept for Wi-Fi is in PSRAM, which a power cut erases, so nothing from before survived.
-- **The PMIC's own record does not date anything.** Its power-off source (0x21) reads 0x02, "software", but every boot log since November reads the same (263 of 263). The register is cleared only when the chip itself loses all power, and the firmware cannot clear it. Its power-on source (0x20) is set at each start (0x04 here: USB power arriving).
+- **The PMIC's power-off source (0x21) read 0x02, "software".** Every boot log since November reads the same (263 of 263), so at first it looked stuck. The tests below show it is not: it holds the latest power-off's source. After the menu's power-off it read 0x02, and after a 10 s press 0x01 (the button). So at 09:09 the firmware powered the unit off. With Sleep at Never and nobody at the menu, that leaves the low battery. The power-on source (0x20) is set at each start (0x04 here: USB power arriving).
 - **The firmware powers the unit off from one function** (`pmic_power_off()` in `services/pmic_axp2101.cpp`), reached three ways:
   - Power off in the power button's menu (`ui/settings/power_page.c`);
   - the Sleep timeout, after the unit has been idle that long (`services/low_power_mode.c`);
   - a low battery: not on USB, at most 5% and under 3.6 V, two readings in a row (`services/pmic_axp2101.cpp`). "On USB" is false while the input is in VINDPM, the PMIC holding a sagging supply up.
 - **None of the three leaves a trace that survives.** Each one logs a line, and the power cut erases it.
-- **Other ways off do not go through the firmware:** holding the button 10 s (the PMIC's own long press), the PMIC's protections (die temperature, DCDC under or over voltage, VSYS under voltage), or a cut in the hardware.
+- **Other ways off do not go through the firmware:** holding the button 10 s (the PMIC's own long press, set to restart the unit: 0x22 bit 0), the PMIC's protections (die temperature, DCDC under or over voltage, VSYS under voltage), or a cut in the hardware.
 - **NVS writes already run from tasks whose stack is in PSRAM:** the settings are saved from the LVGL task. Mapping the flash from such a stack aborts (ADR-030), which NVS does not do.
 
 ## What we do
@@ -34,7 +34,7 @@ From owmc-3861330 on 2026-12-14, after it was back on v1.5.0's draft, and checke
 
    It saves this in its own NVS namespace, then switches off. `pmic_request_power_off()` takes the way as an argument, and the low-battery path passes its own. The record is a new struct in a new namespace, so no saved setting changes.
 2. **At start-up it reads the record once and erases it.** It is shown only when the reset reason is POWERON. After any other reset it is dropped: a power-off that did not happen leaves the unit running, so the record would be stale.
-3. **`lastreset` and the boot's log say it**, for example `off=low_battery soc=4 vbat=3580 usb=0 up_s=29520`. After a POWERON with no record they say `off=none`: the power went without the firmware switching it off. After other resets they say nothing about it.
+3. **`lastreset` and the boot's log say it**, for example `off=low_battery soc=4 vbat=3580 usb=0 ran_s=29520`. After a POWERON with no record they say `off=none`: the power went without the firmware switching it off. Then the PMIC's own reason follows, from 0x21, for example `off=none pmic=button` or `pmic=vsys_low`. `pmic=software` there would mean a power-off by the firmware whose record failed. After other resets they say nothing about it. (The PMIC's reason was added while building, once the register was found to hold the latest power-off.)
 
 Nothing is shown on the screen, and no task is added.
 
