@@ -29,18 +29,16 @@ OUTLINE = "#757575"
 WHITE = "#fff"
 
 PRESS_PCT = 10          # from this charge a press starts the unit
-AUTO_PCT = 30           # at this charge it starts by itself, on a charger
 DIM = 0.5               # the panel at the menu's lowest brightness, 50%, while it waits
 
 
 def battery(pct, fill, bolt=True, w=76, h=36):
     """The battery, centred where the boot screen's ring turns: an outline with its terminal, filled to pct from the
-    left, the mark where it starts by itself (AUTO_PCT) above and below it, and a bolt while it charges."""
+    left, and a bolt while it charges."""
     def draw(cx, cy):
         stroke, pad, nub_w, nub_h = 4, 5, 8, 16
         inner_w = w - 2 * pad
         fill_w = max(4, round(inner_w * pct / 100))
-        mark_x = pad + inner_w * AUTO_PCT / 100
         bolt_svg = (f'<path d="M{w / 2 + 3} {h / 2 - 12} L{w / 2 - 7} {h / 2 + 2} L{w / 2 - 0.5} {h / 2 + 2} '
                     f'L{w / 2 - 3} {h / 2 + 12} L{w / 2 + 7} {h / 2 - 2} L{w / 2 + 0.5} {h / 2 - 2} Z" '
                     f'fill="{WHITE}"></path>') if bolt else ""
@@ -53,9 +51,7 @@ def battery(pct, fill, bolt=True, w=76, h=36):
                    f'<rect x="{w}" y="{(h - nub_h) / 2}" width="{nub_w - 2}" height="{nub_h}" rx="2" '
                    f'fill="{OUTLINE}"></rect>'
                    f'<rect x="{pad}" y="{pad}" width="{fill_w}" height="{h - 2 * pad}" rx="3" fill="{fill}"></rect>'
-                   f'<line x1="{mark_x}" y1="-7" x2="{mark_x}" y2="-1" stroke="{CAPTION}" stroke-width="2.5"></line>'
-                   f'<line x1="{mark_x}" y1="{h + 1}" x2="{mark_x}" y2="{h + 7}" stroke="{CAPTION}" '
-                   f'stroke-width="2.5"></line>{bolt_svg}</svg>')
+                   f'{bolt_svg}</svg>')
     return draw
 
 
@@ -66,8 +62,8 @@ def charging(kind, pct, caption, top=None, band="#000", low=False, bolt=True):
                    centre=battery(pct, bb.ALERT if low else ORANGE, bolt=bolt), dim=DIM)
 
 
-WAIT = "Charging · starts at 30%"
-READY = "Press to start, or at 30%"
+WAIT = "Charging"
+READY = "Press to start"
 LOW = "Too low to start"
 
 
@@ -89,8 +85,7 @@ B1 = (title(B1_TITLE, "Plugged in with less than 30% left, the unit charges firs
                    "brightness the menu offers. Wi-Fi, Bluetooth and the sensor wait, so the charger's power goes "
                    "into the battery.", 0),
               note("<b>Under 10%</b> it only charges: a press says it is too low to start."),
-              note("<b>From 10%</b> a press starts it. <b>At 30%</b>, the mark on the battery, it starts by "
-                   "itself."),
+              note("<b>From 10%</b> a press starts it. <b>At 30%</b> it starts by itself."),
               note("<b>When it starts</b> the ring takes the battery's place and the screen brightens to its "
                    "setting: the start goes on from there."),
               note("<b>The screen goes dark after 30 seconds.</b> Touch it or press the button to see the charge "

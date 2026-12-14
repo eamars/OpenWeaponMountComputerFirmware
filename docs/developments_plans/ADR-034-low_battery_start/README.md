@@ -17,6 +17,7 @@ Status: **Open**. Approved by the owner on 2026-12-14 ("Approve ADR-034").
 - "Perhaps don't change the layout, so when the charge is above the threshold then you can show the bootscreen. And I want the transition to be seamless."
 - For the girls' editions: "you don't need to keep the girl's image while charging, as AMOLED should be more power efficient when the background is black." Then: "keep all three versions layout the same while charging -- the colour can be different to match the theme. Then on boot, the girls image will kick in."
 - Asked whether to turn off the unit's start when USB is plugged in: kept (it cannot be switched off; see below).
+- On the line "Press to start, or at 30%": "reads confusing to me"; then "Consider the minimalism design, I don't think we need to show 'starts at 30%'."
 - After step 1, two levels: "auto power on at 30%, and can be pressed turn on at 10%, and <10% on press the screen should shows insufficient battery." And "when charging the screen shall has the brightness of 50% or even less. This amoled is almost invisible so perhaps just set to the minimum the menu supports." The menu's lowest is 50%.
 
 ## What we know
@@ -83,14 +84,16 @@ My recommendation was to start by itself at 10%. Step 1 found about half an hour
    - At most 5% and under 3.6 V while the battery is discharging (0x01 bits 6:5), whatever the USB, held for 10 seconds without a break, not for a count of readings.
    - A unit on a supply that keeps the battery up keeps running. One on a supply too weak to run it stops cleanly, instead of at the PMIC's hard cut.
    - A contact that bounces (step 1: gaps under a second) no longer switches it off; a cable that is really out does, 10 s later.
-3. **Two levels: a press from 10%, by itself at 30%,** read at start-up right after the PMIC, before the boot screen. The PMIC's power-on source (0x20) says whether a press (bit 0) or a plug-in (bit 2) started it.
-   - **Started by a press:** 10% or more starts as now. Under 10% on its battery: board 34.2, the charge in the alert colour for three seconds, then the unit powers off, saved as a new way off, `off=too_flat` (ADR-033's record; its layout is unchanged). Under 10% on a charger: it goes on to wait, as below.
+3. **Two levels: a press from 10%, by itself at 30%,** read at start-up right after the PMIC, before the boot screen, and only after a start from no power (a restart goes on as always). The PMIC's power-on source (0x20) says whether a press (bit 0) or a plug-in started it.
+   - **Started by a press:** 10% or more starts as now. Under 10% with the battery discharging (on its battery): board 34.2, the charge in the alert colour for three seconds, then the unit powers off, saved as a new way off, `off=too_flat` (ADR-033's record; its layout is unchanged). Under 10% on a charger: it goes on to wait, as below.
+   - **A start by a plug-in is on a charger,** whatever the battery reads at that moment. The pogo contact bounces, and pulling it out starts the unit too (seen on the unit, 2026-12-14): it is a plug-in to the PMIC. If the charger is really gone, the wait finds out in 10 s (below). So pulling the plug on an off unit under 30% shows the waiting screen for 10 s, then it is off again; at 30% or more it starts, as it does today.
    - **Started by a plug-in:** 30% or more starts as now. Under 30%: board 34.1. It is the boot screen itself (ADR-032), waiting:
      - at the menu's lowest brightness, 50%, whatever the setting;
-     - the battery in the ring's place, with a mark at 30%; the two lines say what it is doing and the charge ("Charging · starts at 30%" under 10%, "Press to start, or at 30%" from 10%), and the version stays where it is;
+     - the battery in the ring's place; the two lines say what it is doing and the charge ("Charging" under 10%, "Press to start" from 10%; the 30% is not shown, owner 2026-12-14, for a plainer screen), and the version stays where it is;
      - Wi-Fi, Bluetooth, the sensor and the UI are not started;
      - a press under 10% says "Too low to start" in the alert colour for three seconds, then the line comes back; from 10% a press starts it;
      - at 30% it starts by itself;
+     - if the battery discharges for 10 s without a break (the charger taken away, or too weak to charge it), it powers off, saved as `off=not_charging`;
      - the screen goes dark after 30 seconds (an AMOLED showing one still picture, and every milliamp to the battery); a touch or the button shows it again;
      - if the charge falls to 5% while waiting, it powers off as in step 2.
    - **The start from waiting is seamless.** The ring takes the battery's place, the lines become the first step ("Starting · Motion sensor"), and the brightness rises to the setting through the panel's own fade (ADR-031). Then the start goes on as ADR-032's.
@@ -98,7 +101,7 @@ My recommendation was to start by itself at 10%. Step 1 found about half an hour
    - **What it does not do:** a unit that powered itself off while on a charger (at 5%, or from the menu) stays off as it charges. The ESP32 is off, so nothing watches for 30%; a press starts it. That is also why it cannot loop.
    - **A change on purpose:** plugged in with 10% to 29%, a unit no longer starts at once as it does today; it waits for a press or for 30%.
 
-Nothing stored changes but ADR-033's record, which gains a way off. The boards come first: [34.1](boards/charging_boards.py) and 34.2, with both girls' editions (`girl_boards.py claude|deepseek --charging`). Both draw ADR-032's boot screen through its own board script (`boot_boards.boot`, which takes the battery in the ring's place and the dimming), so the two screens cannot drift apart.
+Nothing stored changes but ADR-033's record, which gains two ways off (`too_flat`, `not_charging`); its layout is unchanged. A pending firmware's check (ADR-029) now times its minute and its 3 minutes from when the start goes on, not from boot: a unit that waited to charge first would otherwise have fallen back at once. The boards come first: [34.1](boards/charging_boards.py) and 34.2, with both girls' editions (`girl_boards.py claude|deepseek --charging`). Both draw ADR-032's boot screen through its own board script (`boot_boards.boot`, which takes the battery in the ring's place and the dimming), so the two screens cannot drift apart.
 
 ## How the unit shows it works
 

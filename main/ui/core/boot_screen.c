@@ -28,7 +28,7 @@
 #define BOOT_FAIL_HOLD_MS       4000    // how long a part that did not start stays said, before the restart
 
 // Board 34.1 (docs/developments_plans/ADR-034-low_battery_start/boards/charging_boards.py): the battery in the ring's
-// place, its outline, terminal, fill and the marks where the unit starts by itself
+// place, its outline, terminal and fill
 #define BATTERY_W_PX            76
 #define BATTERY_H_PX            36
 #define BATTERY_STROKE_PX       4
@@ -36,10 +36,6 @@
 #define BATTERY_PAD_PX          5
 #define BATTERY_NUB_W_PX        6
 #define BATTERY_NUB_H_PX        16
-#define BATTERY_MARK_W_PX       3
-#define BATTERY_MARK_H_PX       6
-#define BATTERY_MARK_GAP_PX     1       // between a mark and the outline
-#define BATTERY_MARK_PCT        30      // where the unit starts by itself (ADR-034)
 #define BOOT_CHARGE_BRIGHTNESS_PCT  SCREEN_BRIGHTNESS_50_PCT    // the menu's lowest, while it waits
 
 typedef struct {
@@ -128,40 +124,33 @@ static lv_obj_t * battery_part(lv_obj_t * parent, int32_t x, int32_t y, int32_t 
 
 
 // The battery centred where the ring turns (board 34.1): its outline centred on the ring's centre, the terminal to
-// its right, a mark above and below it at BATTERY_MARK_PCT
+// its right
 static void battery_create(int32_t cx, int32_t cy) {
-    const int32_t top = BATTERY_MARK_H_PX + BATTERY_MARK_GAP_PX;
     battery = lv_obj_create(boot_screen);
     lv_obj_remove_style_all(battery);
-    lv_obj_set_size(battery, BATTERY_W_PX + BATTERY_NUB_W_PX, BATTERY_H_PX + 2 * top);
-    lv_obj_set_pos(battery, cx - BATTERY_W_PX / 2, cy - BATTERY_H_PX / 2 - top);
+    lv_obj_set_size(battery, BATTERY_W_PX + BATTERY_NUB_W_PX, BATTERY_H_PX);
+    lv_obj_set_pos(battery, cx - BATTERY_W_PX / 2, cy - BATTERY_H_PX / 2);
 
     // The theme's mid grey (its scrollbar's), as the board draws the outline
     lv_obj_t * outline = lv_obj_create(battery);
     lv_obj_remove_style_all(outline);
-    lv_obj_set_pos(outline, 0, top);
+    lv_obj_set_pos(outline, 0, 0);
     lv_obj_set_size(outline, BATTERY_W_PX, BATTERY_H_PX);
     lv_obj_set_style_radius(outline, BATTERY_RADIUS_PX, LV_PART_MAIN);
     lv_obj_set_style_border_width(outline, BATTERY_STROKE_PX, LV_PART_MAIN);
     lv_obj_set_style_border_color(outline, UI_COLOUR_SCROLLBAR, LV_PART_MAIN);
     lv_obj_set_style_border_opa(outline, LV_OPA_COVER, LV_PART_MAIN);
-    battery_part(battery, BATTERY_W_PX, top + (BATTERY_H_PX - BATTERY_NUB_H_PX) / 2, BATTERY_NUB_W_PX,
+    battery_part(battery, BATTERY_W_PX, (BATTERY_H_PX - BATTERY_NUB_H_PX) / 2, BATTERY_NUB_W_PX,
                  BATTERY_NUB_H_PX, 2, UI_COLOUR_SCROLLBAR);
 
-    battery_fill = battery_part(battery, BATTERY_PAD_PX, top + BATTERY_PAD_PX, BATTERY_PAD_PX,
+    battery_fill = battery_part(battery, BATTERY_PAD_PX, BATTERY_PAD_PX, BATTERY_PAD_PX,
                                 BATTERY_H_PX - 2 * BATTERY_PAD_PX, 3, UI_COLOUR_ACCENT);
-
-    const int32_t mark_x = BATTERY_PAD_PX + (BATTERY_W_PX - 2 * BATTERY_PAD_PX) * BATTERY_MARK_PCT / 100 -
-                           BATTERY_MARK_W_PX / 2;
-    battery_part(battery, mark_x, 0, BATTERY_MARK_W_PX, BATTERY_MARK_H_PX, 0, UI_COLOUR_CAPTION);
-    battery_part(battery, mark_x, top + BATTERY_H_PX + BATTERY_MARK_GAP_PX, BATTERY_MARK_W_PX, BATTERY_MARK_H_PX, 0,
-                 UI_COLOUR_CAPTION);
 
     battery_bolt = lv_label_create(battery);
     lv_obj_set_style_text_font(battery_bolt, &lv_font_montserrat_20, LV_PART_MAIN);
     lv_obj_set_style_text_color(battery_bolt, UI_COLOUR_TEXT, LV_PART_MAIN);
     lv_label_set_text(battery_bolt, LV_SYMBOL_CHARGE);
-    lv_obj_align(battery_bolt, LV_ALIGN_TOP_MID, -BATTERY_NUB_W_PX / 2, top + (BATTERY_H_PX - 20) / 2 - 1);
+    lv_obj_align(battery_bolt, LV_ALIGN_CENTER, -BATTERY_NUB_W_PX / 2, 0);     // in the outline's middle
 }
 
 

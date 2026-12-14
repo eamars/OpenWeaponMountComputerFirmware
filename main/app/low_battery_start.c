@@ -23,8 +23,8 @@
 #define TOO_LOW_SHOW_MS     3000    // "Too low to start" stays this long
 #define NOT_CHARGING_MS     10000   // the battery discharging this long while it waits: the charger is gone
 
-#define LINE_WAIT       "Charging · starts at 30%"
-#define LINE_READY      "Press to start, or at 30%"
+#define LINE_WAIT       "Charging"
+#define LINE_READY      "Press to start"
 #define LINE_TOO_LOW    "Too low to start"
 
 
@@ -39,10 +39,12 @@ low_battery_start_e low_battery_start_decide(void) {
         return LOW_BATTERY_START_GO;
     }
     const bool key = pmic_powered_on_by_key();
+    // A start by a plug-in is on a charger, whatever a bouncing contact reads this moment (the pogo pins: their
+    // bounce when pulled out is a plug-in too); if the charger is really gone, the wait finds out
+    const bool on_battery = key && status.is_discharging;
     low_battery_start_e decision;
-    if (status.is_discharging) {
-        // On its battery, or on a supply too weak to hold it: a press from 10% starts it, as does a contact that
-        // touched and went (the pogo pins), and under 10% it would only run down to the cut at 5%
+    if (on_battery) {
+        // A press from 10% starts it; under 10% it would only run down to the cut at 5%
         decision = pct >= START_PRESS_PCT ? LOW_BATTERY_START_GO : LOW_BATTERY_START_TOO_FLAT;
     }
     else if (pct >= START_AUTO_PCT || (key && pct >= START_PRESS_PCT)) {
@@ -51,7 +53,7 @@ low_battery_start_e low_battery_start_decide(void) {
     else {
         decision = LOW_BATTERY_START_WAIT;
     }
-    ESP_LOGI(TAG, "%d%%, %s, by %s: %s", pct, status.is_discharging ? "on its battery" : "on a charger",
+    ESP_LOGI(TAG, "%d%%, %s, by %s: %s", pct, status.is_discharging ? "discharging" : "not discharging",
              key ? "a press" : "a plug-in",
              decision == LOW_BATTERY_START_GO ? "start" : decision == LOW_BATTERY_START_WAIT ? "wait" : "too flat");
     return decision;
