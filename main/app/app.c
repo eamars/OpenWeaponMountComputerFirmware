@@ -45,6 +45,7 @@
 #include "resolver.h"
 #include "firmware_check.h"
 #include "boot_screen.h"
+#include "low_battery_start.h"
 
 #define TAG "App"
 
@@ -189,11 +190,19 @@ void app_main(void)
 
     ESP_LOGI(TAG, "PMIC AXP2101 initialized");
 
+    // A nearly flat unit: the boot screen waits for charge, or says it is too flat (ADR-034)
+    const low_battery_start_e start = low_battery_start_decide();
+    if (start != LOW_BATTERY_START_GO) {
+        boot_screen_charge_prepare();
+    }
 #endif  // USE_PMIC
 
     // The display next, in the screen's rotation, and the boot screen on it: the rest names itself there as it
     // starts (ADR-032). Nothing below needs the UI, and every setting the UI shows is read above (ADR-005 step 3)
     ESP_ERROR_CHECK(lvgl_display_init(i2c0_bus_handle));
+#if USE_PMIC
+    low_battery_start_run(start);
+#endif  // USE_PMIC
 
 #if USE_BNO085
     boot_screen_set_step("Starting", "Motion sensor");

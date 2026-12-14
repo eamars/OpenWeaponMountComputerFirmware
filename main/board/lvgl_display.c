@@ -418,7 +418,7 @@ esp_err_t lvgl_display_init(i2c_master_bus_handle_t tp_i2c_handle) {
     esp_err_t ret;
 
     // Initialize display modules
-    ESP_ERROR_CHECK(display_init(&io_handle, &panel_handle, system_config.screen_brightness_normal_pct));
+    ESP_ERROR_CHECK(display_init(&io_handle, &panel_handle, boot_screen_brightness_pct()));
     ESP_LOGI(TAG, "Display initialized successfully");
 
     ESP_ERROR_CHECK(touchscreen_init(&touch_handle, tp_i2c_handle, DISP_H_RES_PIXEL, DISP_V_RES_PIXEL, DISP_ROTATION));

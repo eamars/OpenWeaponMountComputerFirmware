@@ -134,6 +134,7 @@ typedef struct {
     uint16_t vsys_voltage_mv;
 
     bool is_usb_connected;
+    bool is_discharging;    // the battery runs the unit, whatever the USB (0x01 bits 6:5; ADR-034)
 
 } axp2101_status_t;
 
@@ -189,7 +190,9 @@ typedef enum {
     PMIC_POWER_OFF_NONE = 0,      // no power-off by the firmware
     PMIC_POWER_OFF_MENU,          // Power off in the power button's menu
     PMIC_POWER_OFF_SLEEP,         // the Sleep timeout
-    PMIC_POWER_OFF_LOW_BATTERY,   // the battery at its shutdown level, not on USB
+    PMIC_POWER_OFF_LOW_BATTERY,   // the battery at its shutdown level and discharging
+    PMIC_POWER_OFF_TOO_FLAT,      // a press under the start level, on the battery (ADR-034)
+    PMIC_POWER_OFF_NOT_CHARGING,  // waiting to start, the battery stopped charging: the charger gone or too weak
 } pmic_power_off_way_e;
 
 /**
@@ -197,6 +200,15 @@ typedef enum {
  * Returns ESP_ERR_INVALID_STATE on a unit without a PMIC.
  */
 esp_err_t pmic_request_power_off(pmic_power_off_way_e way);
+
+/**
+ * @brief Whether a press of the power key powered the unit on, not a plug-in (0x20 bit 0, read at start-up;
+ * ADR-034). Meaningful only after a power-on.
+ */
+bool pmic_powered_on_by_key(void);
+
+/** @brief How many times the power key was pressed (short or long) since start-up; callable from any task. */
+uint32_t pmic_power_key_presses(void);
 
 /**
  * @brief After a power-on, why the firmware powered the unit off before it: "off=<way> soc=<%> vbat=<mV>
