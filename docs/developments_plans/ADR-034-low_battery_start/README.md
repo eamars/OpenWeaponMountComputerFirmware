@@ -1,6 +1,6 @@
 # ADR-034: low battery, how the unit starts and stops
 
-Status: **Draft**, not approved.
+Status: **Open**. Approved by the owner on 2026-12-14 ("Approve ADR-034").
 
 ## What we want
 
