@@ -200,8 +200,13 @@ THEMES = {
              "6.1_developers": "claude_teach.png",
              "27.1_resolver_tiles": "claude_explain_2.png", "27.2_target_card": "claude_focus.png",
              "27.3_wind": "claude_wink_0.png", "27.4_rifles": "claude_teach.png", "27.5_weather": "claude_cheer.png",
-             "32.1_starting_up": "claude_wink_0.png", "32.2_did_not_start": "claude_worried.png"},
-        say={"32.1_starting_up": "Good morning ♪ I come up first and tell you what I'm starting. The ring turns "
+             "32.1_starting_up": "claude_wink_0.png", "32.2_did_not_start": "claude_worried.png",
+             "34.1_charging_before_start": "claude_wink_0.png", "34.2_too_flat_to_start": "claude_worried.png"},
+        say={"34.1_charging_before_start": "Plugged in nearly flat? I rest in the dark and charge, just my "
+                                           "battery showing. From 10% tap me awake; at 30% I get up by myself ♪",
+             "34.2_too_flat_to_start": "Under 10% I'm too flat to start: I show you my charge and stay off. Plug me "
+                                       "in: from 10% a press wakes me, and at 30% I start by myself.",
+             "32.1_starting_up": "Good morning ♪ I come up first and tell you what I'm starting. The ring turns "
                                  "while I work, then I fade into the level.",
              "32.2_did_not_start": "If a part I need won't start, I stop the ring and tell you which in rose, then I "
                                    "start again by myself. Same line every time? Then that part needs a look.",
@@ -298,8 +303,13 @@ THEMES = {
              "27.1_resolver_tiles": "deepseek_explain_2.png", "27.2_target_card": "deepseek_focus.png",
              "27.3_wind": "deepseek_wink_2.png", "27.4_rifles": "deepseek_teach.png",
              "27.5_weather": "deepseek_cheer.png", "32.1_starting_up": "deepseek_wink_2.png",
-             "32.2_did_not_start": "deepseek_worried.png"},
-        say={"32.1_starting_up": "I surface first and tell you what I'm waking up~ The ring keeps swimming "
+             "32.2_did_not_start": "deepseek_worried.png", "34.1_charging_before_start": "deepseek_wink_2.png",
+             "34.2_too_flat_to_start": "deepseek_worried.png"},
+        say={"34.1_charging_before_start": "Nearly empty? I wait down in the dark sea, just my battery showing, "
+                                           "and fill up~ From 10% call me up; at 30% I surface by myself ♡",
+             "34.2_too_flat_to_start": "Under 10% I can't swim yet~ I show you my charge and stay off. Plug me in: "
+                                       "from 10% a press calls me up, at 30% I swim up by myself.",
+             "32.1_starting_up": "I surface first and tell you what I'm waking up~ The ring keeps swimming "
                                  "while I work, then I dive into the level ♡",
              "32.2_did_not_start": "If a part I need won't wake, my ring stops and I tell you which in coral~ Then I "
                                    "start over by myself. Same line every time? That part needs a look ♡",
@@ -718,9 +728,21 @@ def boot_boards():
     return [(file, canvas_name, title, inner) for file, canvas_name, title, inner in bb.BOARDS]
 
 
+CHARGING = HERE.parents[2] / "docs" / "developments_plans" / "ADR-034-low_battery_start" / "boards"
+
+
+def charging_boards():
+    """ADR-034's boards: the charging and too-flat screens, from the script in that ADR's folder. They keep the
+    Standard layout in every skin, the colour map giving them hers; her boot screen, with her picture, comes in at 10%
+    (with_boot_screens)."""
+    sys.path.insert(0, str(CHARGING))
+    import charging_boards as cb     # noqa: E402
+    return [(file, canvas_name, title, inner) for file, canvas_name, title, inner in cb.BOARDS]
+
+
 def with_boot_screens(file, inner, t):
     """The boot screen in her skin: her picture where the unit's name is, what it is starting on her darkest tone."""
-    if not file.startswith("32."):
+    if not file.startswith(("32.", "34.")):     # ADR-034's board ends on her boot screen
         return inner
     sys.path.insert(0, str(BOOT))
     import boot_boards as bb     # noqa: E402
@@ -757,11 +779,13 @@ def main():
     ap.add_argument("--canvas", type=pathlib.Path, help="also write the canvas's .dc.html files here")
     ap.add_argument("--resolver", action="store_true", help="the resolver's boards (ADR-027) instead of the manual's")
     ap.add_argument("--boot", action="store_true", help="the boot screen's board (ADR-032) instead of the manual's")
+    ap.add_argument("--charging", action="store_true", help="the charging boards (ADR-034) instead of the manual's")
     args = ap.parse_args()
     t = THEMES[args.girl]
     chrome = build.find_chrome()
     OUT.mkdir(exist_ok=True)
-    chosen = resolver_boards() if args.resolver else boot_boards() if args.boot else manual_boards()
+    chosen = (resolver_boards() if args.resolver else boot_boards() if args.boot else
+              charging_boards() if args.charging else manual_boards())
     for file, canvas_name, title, inner in chosen:
         if file not in t["say"]:
             continue

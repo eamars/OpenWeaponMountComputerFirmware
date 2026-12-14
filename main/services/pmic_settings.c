@@ -102,6 +102,10 @@ static const char *power_off_way_name(uint8_t way) {
             return "sleep";
         case PMIC_POWER_OFF_LOW_BATTERY:
             return "low_battery";
+        case PMIC_POWER_OFF_TOO_FLAT:
+            return "too_flat";
+        case PMIC_POWER_OFF_NOT_CHARGING:
+            return "not_charging";
         default:
             return "unknown";
     }

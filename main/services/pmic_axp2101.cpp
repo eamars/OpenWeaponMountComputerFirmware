@@ -8,6 +8,7 @@
 #include "XPowersLib.h"
 
 #include <atomic>
+#include "esp_timer.h"
 #include <math.h>
 #include <string.h>
 
@@ -32,6 +33,7 @@ static XPowersPMU PMU;
 #define PMIC_LOW_BATTERY_WARNING_PCT    10
 #define PMIC_LOW_BATTERY_SHUTDOWN_PCT   5
 #define PMIC_LOW_BATTERY_SHUTDOWN_MV    3600
+#define PMIC_LOW_BATTERY_HOLD_MS        10000   // low and discharging this long without a break (ADR-034)
 // Hard cut-off (reg 0x24), a backstop behind the clean power off: the usual floor for a Li-ion cell
 #define PMIC_POWER_DOWN_VOLTAGE_MV      3000
 
@@ -53,6 +55,8 @@ ESP_EVENT_DEFINE_BASE(PMIC_SERVICE_EVENT);
 
 // The service's context, set once by axp2101_init; NULL on a unit without a PMIC
 static axp2101_ctx_t * pmic_ctx = NULL;
+static bool powered_on_by_key = false;
+static std::atomic<uint32_t> power_key_presses{0};
 static portMUX_TYPE pmic_status_lock = portMUX_INITIALIZER_UNLOCKED;
 
 
@@ -243,6 +247,17 @@ static void pmic_read_status(axp2101_status_t *status) {
     status->vsys_voltage_mv = PMU.getSystemVoltage();
 
     status->is_usb_connected = PMU.isVbusIn();
+    status->is_discharging = PMU.isDischarge();
+}
+
+
+bool pmic_powered_on_by_key(void) {
+    return powered_on_by_key;
+}
+
+
+uint32_t pmic_power_key_presses(void) {
+    return power_key_presses.load();
 }
 
 
@@ -369,7 +384,7 @@ void axp2101_monitor_task(void * args) {
     axp2101_ctx_t *ctx = (axp2101_ctx_t *) args;
 
     ESP_LOGI(TAG, "AXP2101 monitor task started");
-    int low_battery_reads = 0;
+    int64_t low_battery_since_us = 0;     // when the battery was last seen low and discharging; 0 when not
 
     while (1) {
         // Wait until the interrupt happens, or the settings page asks for the charge settings to be applied
@@ -449,6 +464,7 @@ void axp2101_monitor_task(void * args) {
                 ESP_LOGI(TAG, "isBatRemove");
             }
             if (PMU.isPekeyShortPressIrq()) {
+                power_key_presses++;
                 update_low_power_mode_last_activity_event();
                 if (is_idle_mode_activated()) {
                     low_power_mode_note_wake_cause("key");
@@ -457,6 +473,7 @@ void axp2101_monitor_task(void * args) {
                 ESP_LOGI(TAG, "isPekeyShortPress");
             }
             if (PMU.isPekeyLongPressIrq()) {
+                power_key_presses++;
                 update_low_power_mode_last_activity_event();
                 if (is_idle_mode_activated()) {
                     low_power_mode_note_wake_cause("key");
@@ -516,11 +533,18 @@ void axp2101_monitor_task(void * args) {
             pmic_publish(PMIC_SERVICE_EVENT_STATUS_CHANGED);
         }
 
-        // Low battery: power off cleanly on battery, after two readings in a row (one bad gauge reading is not enough)
-        bool low = !status.is_usb_connected && status.battery_percentage <= PMIC_LOW_BATTERY_SHUTDOWN_PCT &&
+        // Low battery: power off cleanly while the battery runs the unit, whatever the USB (a supply too weak to run
+        // it too), once it has stayed low that long: a bouncing contact or one bad gauge reading is not enough
+        bool low = status.is_discharging && status.battery_percentage <= PMIC_LOW_BATTERY_SHUTDOWN_PCT &&
                    status.vbatt_voltage_mv > 0 && status.vbatt_voltage_mv < PMIC_LOW_BATTERY_SHUTDOWN_MV;
-        low_battery_reads = low ? low_battery_reads + 1 : 0;
-        if (low_battery_reads >= 2) {
+        int64_t now_us = esp_timer_get_time();
+        if (!low) {
+            low_battery_since_us = 0;
+        }
+        else if (low_battery_since_us == 0) {
+            low_battery_since_us = now_us;
+        }
+        if (low_battery_since_us != 0 && now_us - low_battery_since_us >= PMIC_LOW_BATTERY_HOLD_MS * 1000LL) {
             ESP_LOGW(TAG, "Battery low (%d%%, %u mV): powering off", status.battery_percentage,
                      (unsigned) status.vbatt_voltage_mv);
             pmic_power_off(PMIC_POWER_OFF_LOW_BATTERY);
@@ -725,6 +749,7 @@ esp_err_t axp2101_init(axp2101_ctx_t *ctx, i2c_master_bus_handle_t i2c_bus_handl
     // print power on reason
     xpower_power_on_source_t power_on_source = PMU.getPowerOnSource();
     ESP_LOGI(TAG, "Power On Source: %d", power_on_source);
+    powered_on_by_key = ((int) power_on_source & 0x01) != 0;     // the register's bits, not the enum's values
 
     // print power off reason
     xpower_power_off_source_t power_off_source = PMU.getPowerOffSource();

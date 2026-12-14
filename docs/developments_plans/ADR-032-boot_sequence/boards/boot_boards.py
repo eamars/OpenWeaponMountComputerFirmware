@@ -41,11 +41,12 @@ def spinner(cx, cy, r=24, width=7, track=GREY, arc=ORANGE):
 TOP = {"P": (280, 228), "L": (456, 140)}
 
 
-def boot(kind, caption, value, top=None, band="#000", failed=False):
+def boot(kind, caption, value, top=None, band="#000", failed=False, centre=None, dim=1.0):
     """The boot screen in the unit's rotation: the ring, what it is starting and the version, in the middle of the
     screen; with top (a girl's skin: her level's picture), that in the top half and the rest on band below it.
-    failed: a part did not start; no ring, the lines in red."""
-    ring = (lambda *a: "") if failed else spinner
+    failed: a part did not start; no ring, the lines in red. centre(cx, cy): drawn in the ring's place (ADR-034's
+    battery). dim: the panel's brightness, 1 for the setting."""
+    ring = centre or ((lambda *a: "") if failed else spinner)
     caption_colour, value_colour = (ALERT, ALERT) if failed else (CAPTION, "#fff")
     if kind == "P":
         if top is None:
@@ -55,7 +56,7 @@ def boot(kind, caption, value, top=None, band="#000", failed=False):
             inner = (box(0, 0, 280, 228, top) + box(0, 228, 280, 228, "", f"background:{band}") +
                      ring(140, 288) + text(8, 330, 264, caption, 20, caption_colour, "center", 24) +
                      text(8, 356, 264, value, 28, value_colour, "center", 34))
-        return kit.screen("P", inner + text(8, 418, 264, VERSION, 18, CAPTION, "center", 22))
+        return kit.screen("P", dimmed("P", inner + text(8, 418, 264, VERSION, 18, CAPTION, "center", 22), dim))
     if top is None:
         inner = (ring(228, 92) + text(8, 134, 440, caption, 20, caption_colour, "center", 24) +
                  text(8, 160, 440, value, 24, value_colour, "center", 29) +
@@ -65,7 +66,15 @@ def boot(kind, caption, value, top=None, band="#000", failed=False):
                  text(120, 176, 312, caption, 20, caption_colour, "left", 24) +
                  text(120, 200, 312, value, 24, value_colour, "left", 29) +
                  text(120, 236, 296, VERSION, 18, CAPTION, "right", 22))
-    return kit.screen("L", inner)
+    return kit.screen("L", dimmed("L", inner, dim))
+
+
+def dimmed(kind, inner, dim):
+    """The screen's content at the panel's brightness dim (1: as set)."""
+    if dim == 1.0:
+        return inner
+    w, h = (280, 456) if kind == "P" else (456, 280)
+    return box(0, 0, w, h, inner, f"background:inherit;filter:brightness({dim})")   # the panel dims its black too
 
 
 # What the boot screen says, in order. The screens are built last: their count is the build's own

@@ -39,8 +39,11 @@ static firmware_fallback_e fallback = FIRMWARE_FALLBACK_UNKNOWN;
 static char failed_version[32] = "";     // written by firmware_check_init, before any task that reads it starts
 
 
+static int64_t started_us = 0;     // when the start went on past the boot screen's waiting (ADR-034)
+
+// Seconds since the check started, not since boot: a unit that waited to charge first is timed from its start
 static int64_t uptime_s(void) {
-    return esp_timer_get_time() / 1000000;
+    return (esp_timer_get_time() - started_us) / 1000000;
 }
 
 
@@ -163,6 +166,7 @@ void firmware_check_start(void) {
     if (!firmware_check_pending()) {
         return;
     }
+    started_us = esp_timer_get_time();
     prevent_idle_for_firmware_check(true);      // idle stops the radio, and the check needs it
     xSemaphoreTake(keep_lock, portMAX_DELAY);
     const BaseType_t created = xTaskCreate(check_task, "fw_check", CHECK_TASK_STACK, NULL, CHECK_TASK_PRIORITY,
