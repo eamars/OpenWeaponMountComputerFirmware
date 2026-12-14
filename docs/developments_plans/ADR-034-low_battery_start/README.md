@@ -26,13 +26,20 @@ From ADR-033's tests on owmc-3861330 (2026-12-14), the code and the AXP2101 data
   - "On USB" is `isVbusIn()`: USB power good (0x00 bit 5) and not in VINDPM (0x01 bit 3, the PMIC holding a sagging supply up).
   - So on a supply too weak to run the unit, the battery runs down with "on USB" true. There is no clean power-off then; the PMIC's hard cut at 3.0 V VSYS (0x24) ends it instead.
   - The PMIC says whether the battery is charging, idle or discharging (0x01 bits 6:5). That is the question the power-off means to ask.
-- **"On USB" reads false in the first seconds after a power-on from plugging in.**
-  - ADR-033's temporary build, with its low-battery level above any battery, switched itself off 4 s after the charger was plugged back in (`ran_s=4`), on a charger that works.
-  - Which of the two flags was false is not known.
-  - On the real build this bites a flat unit just plugged in: it starts, then switches itself off.
+- **"On USB" read false 4 s after a plug-in.** ADR-033's temporary build, with its low-battery level above any battery, switched itself off 4 s after the charger was plugged back in (`ran_s=4`), on a charger that works. Step 1 found why (below): it was not a flag misread.
+- **Step 1, at a plug-in** (five plug-ins from off, every 100 ms for 10 s; four on the desktop charger, one on the PC's port):
+  - Every time "on USB" was false, USB was really gone: the PMIC measured 0 V on it, with power good and VINDPM agreeing. No flag ever misread.
+  - Twice the power really went: the owner's cable is a pogo connector, and its contact bounces. Once USB was gone for 0.7 s, 2 s after the start. Once it was gone from 0.2 s on: a touch had started the unit, and it then ran on its battery until the plug was reseated.
+  - The low-battery power-off counts readings, not time. It reads every 2 s, and every plug or unplug wakes it for an extra reading at once: in that 0.7 s gap two readings came 89 ms apart. So "two readings in a row" can take a tenth of a second, and one contact bounce at 5% switches the unit off. That is the "went off twice".
 - **The dark unit of 2026-12-14 09:09 was most likely this path.**
   - The PMIC's power-off source said software, after a night on the PC's port at a 100 mA input limit with Idle and Sleep at Never.
   - That the battery drains at 100 mA with the unit running was not measured. On a desktop charger at 100 mA, with a full battery, the battery sat idle with the input at its limit (0x00 bit 0).
+- **Step 1, running and waiting on the PC's port** (5 minutes each, read every second; battery full, charge done; the unit's saved input limit 100 mA):
+  - Running (the level, Wi-Fi on): the input at its limit 300 s of 300, the battery standby 296 s and discharging 4 s, 4179 to 4177 mV.
+  - The probe's waiting (the screen at half, Wi-Fi off, the sensor still on): the input at its limit 290 s of 300, the battery standby, 4177 mV throughout.
+  - So at 100 mA in, the unit takes all of the input whether running or half-waiting: nothing is left to charge with. A full battery hides how much is missing; the night of 2026-12-14 shows it: 100% at 00:00 to 5% at 09:09 on the same port, running, about 100 mA short on average.
+  - The limit is the unit's own setting (ADR-024, set for the PC's weak port), so it applies on every supply: on the desktop charger it is the same 100 mA (ADR-033's test saw the same: the input at its limit, the battery standby). The supply is not what decides; the limit is. The charger was not measured again.
+  - From 10% to the cut at 5% at about 100 mA short is about half an hour of running, not a few minutes.
 - **The unit's start when USB is plugged in cannot be switched off.** The datasheet lists "VBUS low go high" among the power-on sources as "configured by customization" (6.5.4.2): set at the chip's factory, with no register. The same goes for a start when the battery is charged above 3.3 V. So nothing but the ESP32 can start the unit at 10%: the waiting must be done by the firmware, with the ESP32 on.
 - **The cell:** a Vapcell T9, 950 mAh (ADR-009). 5% is about 47 mAh, so the margin from 10% to the cut at 5% is about 20 minutes of use. The gauge's level is the PMIC's (`getBatteryPercent()`); the low-battery warning is already at 10%.
 - **The boot screen comes up right after the PMIC** (ADR-032). That is where a start can stop and wait.
@@ -72,9 +79,9 @@ My recommendation is to start by itself. Waiting for a press would be the better
      - in a waiting state: the screen at half brightness showing one still picture, Wi-Fi, Bluetooth and the sensor off.
    - This decides the start (above) and the power-off's test (step 2).
 2. **The clean low-battery power-off asks about the battery.**
-   - At most 5% and under 3.6 V, two readings in a row, while the battery is discharging (0x01 bits 6:5), whatever the USB.
+   - At most 5% and under 3.6 V while the battery is discharging (0x01 bits 6:5), whatever the USB, held for 10 seconds without a break, not for a count of readings.
    - A unit on a supply that keeps the battery up keeps running. One on a supply too weak to run it stops cleanly, instead of at the PMIC's hard cut.
-   - The misreading at a plug-in no longer matters to it. If step 1 shows the direction bits misread there too, they get the same two readings in a row and a settling time after a power-on, sized from step 1.
+   - A contact that bounces (step 1: gaps under a second) no longer switches it off; a cable that is really out does, 10 s later.
 3. **The start level, 10%,** read at start-up right after the PMIC, before the boot screen.
    - **10% or more:** the unit starts as now.
    - **Under 10% on its battery** (not charging): board 34.2. The charge shows for three seconds, then the unit powers off, saved as a new way off, `off=too_flat` (ADR-033's record; its layout is unchanged).
