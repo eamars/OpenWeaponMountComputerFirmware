@@ -360,8 +360,8 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   clock.
 - **The hand-off is drawn.** The step to the rifle has five states in the stage's corner: **Send to the rifle**;
   **Waiting for Pull** (press Pull on the rifle); **On the rifle** since when; **Send again** when the wind moved its
-  holds by 0.1 mil or more, or the stage changed; and **Rifle not connected** ("wake it or switch it on") in the
-  action's place, a tag, and **No rifle** on the rail. Which of the two drops the link is found in step 6, so the words say the one that helps.
+  holds by 0.1 mil or more, or the stage changed; and **Rifle not connected** in the action's place, a tag on
+  a button, **Try again**, which reaches for the rifle at once; and **No rifle** on the rail. Which of the two drops the link is found in step 6, so the words say the one that helps.
 - **One wind in use.** Every stage not yet sent follows the wind in use (Weather: the last 2, 5 or 10 minutes); a
   stage sent keeps the wind it was sent with until it is sent again. The stage gives that wind as the unit does: the
   clock at T1 ("from 3:00 at T1"), and once targets are aimed, a bearing ("from 290°") and each target's own clock.

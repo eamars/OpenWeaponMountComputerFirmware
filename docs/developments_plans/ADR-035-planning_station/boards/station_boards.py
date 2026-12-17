@@ -440,8 +440,8 @@ def send_action(x, y, w, state="send", time="08:42", moved="0.2"):
     if state == "again":
         return card(x, y, w, 96, centred("Send again", 28, ON, f"holds moved {moved}", ON_SOFT, CAP),
                     MAIN, focus=True)
-    return box(x, y, w, 96, centred(tag("Rifle not connected", CAP), CAP, sub="wake it or switch it on",
-                                    sub_colour=CAPTION))
+    return card(x, y, w, 96, centred(tag("Rifle not connected", CAP), CAP, sub="Try again", sub_colour="#fff",
+                                     sub_size=BODY))
 
 
 def stage_header(title_, sub, plan_words="no plan yet", state="send"):
@@ -593,7 +593,8 @@ def B2():
                    "rifle</b>, and the others are done or still to send."),
               note("A stage not yet sent follows the wind in use. Once sent, its holds are fixed; when the wind "
                    "moves them by 0.1 mil or more, the corner becomes <b>Send again</b>. With the rifle's link "
-                   "down, the corner says so in place of Send.")),
+                   "down, the corner says so in place of Send, and is <b>Try again</b>: the station reaches for the "
+                   "rifle at once, as soon as it is awake.")),
           col(400, head("THE MATCHBOOK'S PART"),
               note("The course of fire as printed, its first lines a button: <b>Read it whole</b> opens it "
                    "across the screen. Of 450 stages in 48 real matchbooks, 47 fit beside the table; all fit the "
