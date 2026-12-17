@@ -1717,7 +1717,185 @@ def B11():
                    "is the fallback.")), gap=40))
 
 
-BOARDS = [("35.1_station_match", "StationMatch", B1_TITLE, B1),
+# ---- 35.0 the menu tree: every page and row, as the unit's (manual board 3.6) ------------------------------------------
+
+TREE_CSS = """<style>
+.tr{font-family:Inter,sans-serif}
+.tr .top{display:inline-block;padding:6px 16px;border-radius:999px;background:#e2e2df;color:#161616;font-size:17px;
+  font-weight:600}
+.tr ul{list-style:none;margin:0;padding:0 0 0 22px}
+.tr>ul{padding-left:18px}
+.tr li{position:relative;padding:4px 0 4px 22px;font-size:15px;line-height:20px;color:#161616}
+.tr li::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:2px solid #c4c4c0}
+.tr li:last-child::before{bottom:auto;height:14px}
+.tr li::after{content:"";position:absolute;left:0;top:14px;width:16px;border-top:2px solid #c4c4c0}
+.tr li.if::after{border-top:2px dashed #9a9a96}
+.tr .c{color:#6e6e73;font-size:13px;margin-left:8px}
+.tr .c b{color:#b34d00;font-weight:600}
+.tr .root{font-size:18px;font-weight:600;color:#b34d00}
+.tr .page{color:#b34d00;font-weight:600}
+.tr .info{color:#6e6e73;font-style:italic}
+.tr .reset{color:#c62828}
+.tr .found{color:#b34d00;border:1px dashed #b34d00;border-radius:6px;padding:0 6px}
+.tr .todo{border:1.5px dashed #6e6e73;border-radius:6px;padding:0 6px}
+.tr .later{color:#9a9a96}
+.tr .board{display:inline-block;margin-left:8px;font-size:12px;color:#55555a;border:1px solid #c4c4c0;border-radius:6px;
+  padding:0 5px;line-height:17px}
+.legend{display:flex;gap:26px;flex-wrap:wrap;font-family:Inter,sans-serif;font-size:13px;color:#55555a;margin-top:10px}
+.legend span b{color:#161616;font-weight:600}
+</style>"""
+
+
+def tch(*options, d=None, note=None):
+    """A row's choices, its default in orange (d), or a note."""
+    out = " · ".join(f"<b>{o}</b>" if o == d else o for o in options)
+    return f'<span class="c">{out}{"; " + note if note and out else note or ""}</span>'
+
+
+def tn(label, choices="", *kids, k="", cond=False, board=""):
+    """One node: a row (k: root, page, info, reset, found, todo, later), its choices, the board that draws it, the
+    page it opens (kids)."""
+    lab = f'<span class="{k}">{label}</span>' if k else label
+    b = f'<span class="board">{board}</span>' if board else ""
+    sub = f'<ul>{"".join(kids)}</ul>' if kids else ""
+    return f'<li{" class=\"if\"" if cond else ""}>{lab}{b}{choices}{sub}</li>'
+
+
+def ttree(top, *nodes, board=""):
+    b = f'<span class="board">{board}</span>' if board else ""
+    return f'<div class="tr"><span class="top">{top}</span>{b}<ul>{"".join(nodes)}</ul></div>'
+
+
+MATCH_TREE = ttree(
+    "Match",
+    tn("The match", tch(note="its stages, a card each; Enter opens the next to shoot"),
+       tn("Load a match", "",
+          tn("The matches on the card", tch(note="newest first; the one in use ticked"), k="info"),
+          tn("What the file holds, what it lacks", k="info"),
+          tn("Use this match"),
+          tn("Waiting over Wi-Fi, at the station's name", k="info"), k="page", board="35.6"),
+       tn("Earlier · Later", tch(note="past twenty stages"), cond=True),
+       tn("A stage", tch(note="the dope, the course of fire"),
+          tn("Send to the rifle", tch(note="or what the stage lacks first, Find ranges or Wind; then Waiting for "
+                                          "Pull, On the rifle, Send again; Rifle not connected: Try again")),
+          tn("How to shoot", tch("Dial each target", "Dial once, then hold", "Hold everything"), k="page",
+             board="35.10"),
+          tn("Read it whole", tch(note="the course of fire as printed"), k="page"),
+          tn("Reading notes", tch(note="when the file has them"), k="page", cond=True),
+          tn("Targets", tch(note="the unit's resolver"),
+             tn("A target", tch(note="Range typed; Direction typed or aimed"),
+                tn("Aim", tch("Set", "Clear", "Cancel"), k="page"), k="page"),
+             tn("Add target"),
+             tn("Wind", tch(note="Wind, Gust, From"),
+                tn("From", tch("a bearing typed", "Aim into the wind", "Read the Kestrel", "the clock at T1")),
+                k="page"),
+             tn("North", tch(note="how it was set, and when"),
+                tn("Line up with the rifle", tch(note="the unit's heading: the next ADR")),
+                tn("This way is ___°"), k="page"),
+             tn("Keypad", tch(note="opens by itself when the keyboard stops answering")),
+             k="page", board="35.3"),
+          tn("Change the stage", tch(note="pull a target, move shots"),
+             tn("Why", tch("Target damaged", "Shortened for time", "Match director's call", "Other: type it")),
+             k="page", board="35.7"),
+          k="page", board="35.2"),
+       k="root", board="35.1"),
+    tn("Practice", tch(note="with no match loaded"),
+       tn("Targets", tch(note="a stage made by hand, on 35.3's screens")),
+       tn("Dope card", tch(note="from, to, a step; Send; saved as a picture")),
+       k="todo", cond=True, board="35.13, to draw"))
+
+SIDE_TREE = ttree(
+    "Weather",
+    tn("Source", tch("Kestrel", "By hand")),
+    tn("Temperature · Pressure · Humidity · Latitude", tch(note="a tap types one; by hand where it differs")),
+    tn("Density altitude", k="info"),
+    tn("The wind as read", tch(note="the dial, the speed over ten minutes"), k="info"),
+    tn("Wind in use", tch("2 min", "5 min", "10 min")), board="35.4")
+
+RIFLE_TREE = ttree(
+    "Rifles",
+    tn("Find", tch(note="typing, by name or calibre")),
+    tn("Add a rifle", tch("from a Kestrel 5700", "from Kestrel LiNK", "typed", "a file on the card")),
+    tn("A rifle", "",
+       tn("Use this rifle", tch(note="not drawn for the rifle in use, the tick says it")),
+       tn("Velocity · Zero · Sight height · Twist · Drag · Bullet", tch(note="a tap opens the number editor")),
+       tn("Duplicate", tch(note="for a new load or barrel")),
+       tn("Rename"),
+       tn("Remove", tch(note="asks nothing: it can be undone")), k="page"),
+    tn("Removed rifles", tch(note="while any is there"),
+       tn("Put back"),
+       tn("Remove for good…", tch(note="asks first"), k="reset"), k="page", cond=True), board="35.5")
+
+SETTINGS_TREE = ttree(
+    "Settings",
+    tn("Update available", tch(note="only when a newer firmware is found"), k="found", cond=True),
+    tn("Links", "",
+       tn("Rifle", tch(note="its state; Pair · Forget")),
+       tn("Kestrel", tch(note="its state; Pair · Forget")),
+       tn("Timer", tch(note="the external timer"), k="later"), k="page"),
+    tn("Wi-Fi", tch(note="the network; the station's name for match files"), k="page"),
+    tn("Display", "",
+       tn("Theme", tch("Light", "Dark", d="Light")),
+       tn("Brightness"), tn("Sleep"), k="page"),
+    tn("Keyboard", "", tn("Always the keypad", tch("On", "Off", note="for gloves")), k="page"),
+    tn("Date and time", k="page"),
+    tn("Storage", tch(note="the card's space, matches, rifles"), k="info"),
+    tn("Version and update", "", tn("Check for update"), tn("Version", k="info"), k="page"),
+    board="35.12, to draw: proposed")
+
+RAIL_TREE = ttree(
+    "Always on the rail",
+    tn("Match · Weather · Rifles · Settings", tch(note="the part you are in, filled")),
+    tn("Rifle · Kestrel", tch(note="each link's state: grey and slashed, orange, green with waves"), k="info"),
+    tn("Battery", tch(note="a tag when low"), k="info"))
+
+LATER_TREE = ttree(
+    "After this ADR",
+    tn("Timer", tch(note="the StopWatch timing a squad: shooters in order, times, hits"), k="later"),
+    tn("Disciplines", tch(note="IPSC: the stage's plan, then scoring"), k="later"),
+    tn("Truing", tch(note="hits and misses, a velocity correction"), k="later"))
+
+TREE_LEGEND = ('<div class="legend">'
+               '<span><b>A line</b>: a tap opens it</span>'
+               '<span><b style="color:#b34d00">Orange name</b>: a page</span>'
+               '<span><b>a · b · c</b>: its choices, <span style="color:#b34d00">the default</span> in orange</span>'
+               '<span><b>Dashed line</b>: shown only when it applies</span>'
+               '<span><b style="color:#c62828">Red</b>: asks first, it cannot be undone</span>'
+               '<span><i>Grey</i>: information</span>'
+               '<span><b style="border:1.5px dashed #6e6e73;border-radius:6px;padding:0 6px">Dashed box</b>: still '
+               'to draw</span>'
+               '<span><b style="color:#9a9a96">Pale</b>: a later ADR</span>'
+               '<span><span style="font-size:12px;border:1px solid #c4c4c0;border-radius:6px;padding:0 5px">35.n'
+               '</span>: the board that draws it</span></div>')
+
+B0_TITLE = "35.0 The menu tree"
+def B0():
+    """Board 35.0: every page and row of the station, as the unit's tree (the manual's board 3.6)."""
+    settings = SETTINGS_TREE
+    return (TREE_CSS + title(B0_TITLE, "Four parts on the rail, each named by what you came to do; under each, every "
+                                       "page and row the boards draw. Every change is kept the moment it is made: "
+                                       "there is no Save.") +
+      row(col(1264, TREE_LEGEND), top=20) +
+      row(col(640, MATCH_TREE), col(588, SIDE_TREE, '<div style="height:22px"></div>', RIFLE_TREE,
+                                    '<div style="height:22px"></div>', RAIL_TREE), top=24) +
+      row(col(640, settings), col(588, LATER_TREE), top=28) +
+      row(col(400, head("WHERE THINGS ARE"),
+              note("The match first: it is what a station is for. The stage is where everything for a stage is: "
+                   "its dope, its targets, its plan, the step to the rifle. Weather and Rifles are the station's, "
+                   "not a stage's.")),
+          col(400, head("TO DRAW"),
+              note("<b>Settings</b> (35.12) and <b>Practice</b> with the dope card (35.13), each proposed before "
+                   "it is drawn. Settings holds nothing the unit owns: the rifle's card size is read from the unit "
+                   "at sync.")),
+          col(400, head("AS THE UNIT"),
+              note("The unit's tree is the manual's board 3.6, drawn the same way. Where the station does what the "
+                   "unit does (a target, the wind, a rifle), its rows have the unit's names."),
+              note("Across every page: the keys (35.8), the extremes and exceptions (35.9), one look for each "
+                   "state and the motion (35.11).")), gap=40))
+
+
+BOARDS = [("35.0_station_tree", "StationTree", B0_TITLE, B0),
+          ("35.1_station_match", "StationMatch", B1_TITLE, B1),
           ("35.2_station_stage", "StationStage", B2_TITLE, B2),
           ("35.3_station_ranges", "StationRanges", B3_TITLE, B3),
           ("35.4_station_weather", "StationWeather", B4_TITLE, B4),

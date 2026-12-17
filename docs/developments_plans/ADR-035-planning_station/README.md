@@ -188,6 +188,8 @@ starts from the matchbook:
 - nothing the matchbook does not say is made up: what is missing reads as missing, with a tag, with what it costs.
 
 The boards:
+- **35.0 The menu tree:** every page and row of the station under the rail's four parts, drawn as the unit's tree
+  (the manual's board 3.6), each with the board that draws it; pages still to draw and later ADRs marked.
 - **35.1 The match:** a card a stage, the whole match at once: its number and name, its targets on a line to the
   match's farthest, and where it stands (Ready, On the rifle, Sent, or a tag: Send again, Find ranges). On top, the
   rifle and the wind in use.
@@ -624,7 +626,7 @@ approved.
   match loaded, the Match page offers **Practice**, which opens it. For many ranges at once, a **dope card**: ranges
   from, to and a step, a table of holds with the wind across, as a printed range card; Send puts it on the rifle as
   the card's rows; saved to the card as a picture for printing.
-- The owner's approval then covers 35.1 to 35.13.
+- The owner's approval then covers 35.0 to 35.13.
 
 **After this ADR, one ADR each, in this order, each closed by its proof on the real device:**
 1. **The unit's heading for Line up with the rifle** (already the next ADR's first step, under Not in this ADR).
@@ -662,7 +664,7 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 
 ## How the unit shows it works
 
-- [ ] The owner approves boards 35.1 to 35.13 (35.12 and 35.13 still to draw, step 7). What only hands and a real panel judge, each in the owner's hands:
+- [ ] The owner approves boards 35.0 to 35.13 (35.12 and 35.13 still to draw, step 7). What only hands and a real panel judge, each in the owner's hands:
   - the type at arm's length: a screen's picture full height on a 6.1" phone in landscape is close to real size, so
     this one can be done before a Tab5 arrives;
   - on a Tab5: the light theme in full sun; gloves on the 96 px rows and the wind's ring; aiming the station at a
