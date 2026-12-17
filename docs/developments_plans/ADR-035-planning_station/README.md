@@ -605,9 +605,64 @@ Stream foreground follows the station's current target.
   what the unit does when a real Kestrel is paired with it too; and what drops the link most (the unit idle, or off),
   so **Rifle not connected** says what to do.
 
+### 7. What comes next: asked by the owner, planned (2026-12-17)
+
+The owner, happy with the screens so far (2026-12-17), asked to plan the next steps. Asked for: a settings page;
+a single target mode without a match, its flow like the unit's; other disciplines, such as IPSC, with no dope but a
+stage plan; and the M5Stack StopWatch as an external timer, timing other shooters, like the unit's stage timer,
+its connection considered now and its screens later. Where each goes, and its content, are proposals, not yet
+approved.
+
+**In this ADR, two boards still to draw, each proposed before it is drawn:**
+- **35.12 Settings.** Laid out as the iPad's: the list on the left, the open page on the right. Links (Rifle,
+  Kestrel, later the timer: each its state, as on the rail, Pair and Forget); Wi-Fi (the network, the station's name
+  for match files); Display (light or dark, brightness, sleep); Keyboard (always the keypad, for gloves); Date and
+  time; Storage (the card's space, matches, rifles); Version and update (from GitHub, as the unit). Nothing the unit
+  already owns: the rifle's card size (10, 12 or 15 rows) is read from the unit at sync, never set twice.
+- **35.13 Practice and the dope card.** A single target needs no new flow: on the unit it is the target card with
+  one row, so on the station it is a stage made by hand on 35.3's screens (Add target, range, wind, Send). With no
+  match loaded, the Match page offers **Practice**, which opens it. For many ranges at once, a **dope card**: ranges
+  from, to and a step, a table of holds with the wind across, as a printed range card; Send puts it on the rifle as
+  the card's rows; saved to the card as a picture for printing.
+- The owner's approval then covers 35.1 to 35.13.
+
+**After this ADR, one ADR each, in this order, each closed by its proof on the real device:**
+1. **The unit's heading for Line up with the rifle** (already the next ADR's first step, under Not in this ADR).
+2. **The external timer.** What is known (the M5Stack page, 2026-12-17): the StopWatch is an ESP32-S3, the unit's
+   chip, with a 1.75" round touch AMOLED, two buttons and a power button, a 1 W speaker, a microphone, a vibration
+   motor, a BMI270, a clock chip and a 450 mAh battery; the page lists Wi-Fi only, the S3 has Bluetooth too. Its
+   factory firmware's protocol is not published. Proposed: our own firmware on it, a third project beside `main/`
+   and `station/`; the station connecting out to it over Bluetooth, as to the unit and the Kestrel (a range has no
+   Wi-Fi network); the timer timing on its own, start beep, shots and the final time kept on it and sent after, so a
+   dropped link never loses a time; a small link of our own carrying the next shooter to it and the times back; on
+   the station a "timer" link a commercial Bluetooth shot timer could fill later. Timing others brings a squad list:
+   shooters in order, each one's time and hits a stage. To prove on a range, in the owner's hands: whether its
+   microphone hears shots well enough to count them (a .22 and a centre-fire), else the time stops on a button (the
+   unit's recoil start proved unreliable, and its timer starts on its button, ADR-006); and whether the station holds
+   three Bluetooth links at once through the C6.
+3. **Other disciplines.** The match file already has `match.discipline`; the screens would follow its rules as they
+   follow the file. PRS and NRL22 keep the dope. IPSC and USPSA have no dope: the stage page becomes the stage's plan
+   (the minimum rounds, the order targets are shot in, positions and reloads, steel and no-shoots, the course of fire
+   as printed beside it), and with the timer, scoring (points over time, the hit factor). 35.10's plan is its seed.
+   This changes "Pistol and IPSC have nothing to plan" above for that ADR, not this one. Its sources: the matchbooks
+   researched for this ADR (outside the repository) hold one IPSC match book with its stage maps, an interclub match
+   book and an action shoot's course of fire; most IPSC match books are behind a members' sign-in and were not
+   collected. The rules themselves are to be read before any board is drawn.
+4. **Truing from hits.** After a stage, its hits and misses a target; over a match the station sees whether the drops
+   ran high or low and proposes a velocity correction, as the Kestrel's truing does.
+
+**Ideas, not yet asked for:** each rifle's round count from what was sent (its barrel life on the Rifles page); the
+wind each stage was shot in, kept beside its hits; the station as the squad's units' update host at a match (below,
+under Not in this ADR).
+
+**Learned for later sensors** (the M5Stack page, 2026-12-17): the GNSS module carries a u-blox NEO-M9N (GPS, GLONASS,
+Galileo, BeiDou, up to 25 Hz, about 1.5 m), a BMI270, a BMM150 magnetometer and a BMP280 barometer, on the M5-Bus
+(I2C and the receiver's UART), with an external antenna. It would give the station a compass, its latitude, the time
+and station pressure. It is the owner's plan to fit one later; it shapes no screen today.
+
 ## How the unit shows it works
 
-- [ ] The owner approves boards 35.1 to 35.11. What only hands and a real panel judge, each in the owner's hands:
+- [ ] The owner approves boards 35.1 to 35.13 (35.12 and 35.13 still to draw, step 7). What only hands and a real panel judge, each in the owner's hands:
   - the type at arm's length: a screen's picture full height on a 6.1" phone in landscape is close to real size, so
     this one can be done before a Tab5 arrives;
   - on a Tab5: the light theme in full sun; gloves on the 96 px rows and the wind's ring; aiming the station at a
