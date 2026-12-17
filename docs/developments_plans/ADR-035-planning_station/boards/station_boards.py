@@ -323,11 +323,18 @@ def B1():
 PORT = [("T1", 113, 150), ("T2", 113, 125), ("T3", 113, 100), ("T4", 113, 75), ("T5", 113, 50)]
 PORT_BRIEF = ("At the start signal, go to the first position and shoot the largest plate twice. At each next "
               "position, shoot the next smaller plate twice, ten rounds in all.")
-COLS = [("Target", 96), ("Range", 104), ("Size", 150), ("Drop", 104), ("Wind", 186)]
+COLS = [("Target", 96), ("Range", 116), ("Size", 146), ("Drop", 100), ("Wind", 182)]
+
+
+DOPE_FROM = (f"Dope: {RIFLE} • wind {WIND[0]:.1f} / {WIND[1]:.1f} m/s from {WIND[2]}° • weather 2 min old")
+ROW0, ROW_STEP, ROW_H = 180, 62, 56        # the dope table's rows: under its sources line and its column names
 
 
 def table_head(x, y):
-    out, cx = [], x
+    """The dope's sources, then the matchbook's columns. The dope is the resolver's: the same for anyone with this
+    rifle in this weather; how to shoot it is the shooter's (35.10)."""
+    out, cx = [text(x, y, sum(w for _, w in COLS), DOPE_FROM, 18, SOFT, "left", 22)], x
+    y += 26
     for label, w in COLS:
         out.append(text(cx + 16, y, w - 16, label, 18, CAPTION, "left", 22))
         cx += w
@@ -340,13 +347,11 @@ STAGE_KEYS = [("Enter", "send to the rifle"), ("↑ ↓", "targets and shots"), 
 
 def table_row(x, y, h, tid, r, size_mm):
     e, w_, g = holds_text(r)
-    fits = gust_fits(r, size_mm)
     cells = [stacked([(tid, 28, ORANGE)], pad=16),
              stacked([(f"{r} m", 24, "#fff")], pad=16),
              stacked([(f"{size_mm} mm", 22, "#fff"), (f"{mil(size_mm, r):.2f} mil", 18, CAPTION)], pad=16),
              stacked([(e, 30, "#fff")], pad=16),
-             stacked([(f'{w_}<span style="font-size:20px;color:{SOFT}">/{g}</span>', 26, "#fff"),
-                      ("Hold the average" if fits else "Watch the gust", 18, SOFT if fits else AMBER)], pad=16)]
+             stacked([(f'{w_}<span style="font-size:20px;color:{SOFT}">/{g}</span>', 26, "#fff")], pad=16)]
     out, cx = [], x
     for (label, w), c in zip(COLS, cells):
         out.append(box(cx, y, w, h, c))
@@ -354,10 +359,28 @@ def table_row(x, y, h, tid, r, size_mm):
     return card(x, y, sum(w for _, w in COLS), h, "") + "".join(out)
 
 
-def shot_chip(x, y, w, h, pos, tid, rounds, r):
-    e, w_, _ = holds_text(r)
-    return card(x, y, w, h, stacked([(pos, 18, CAPTION), (f"{tid} ×{rounds}", 26, ORANGE), (f"{e} • {w_}", 20, "#fff")],
-                                    pad=16, gap=0))
+def shot_chip(x, y, w, h, pos, tid, rounds, plan=None, cap=None):
+    """One step of the course of fire. With a plan, how it is shot: the dial, or the hold from the turret as set."""
+    lines = [cap or (pos, 18, CAPTION), (f"{tid} ×{rounds}", 26, ORANGE)]
+    if plan:
+        lines.append(plan)
+    return card(x, y, w, h, stacked(lines, pad=16, gap=0))
+
+
+def how_to_shoot(y, chips, plan_words=None):
+    """The part of a stage that is the shooter's: the course of fire, step by step, with the plan on it when one is
+    made, and the button to make or change it (35.10)."""
+    bw = 168
+    cw = (CW - bw - 5 * GAP) // 5
+    head_ = ("How to shoot • " + plan_words if plan_words else
+             "How to shoot • the course of fire, step by step; no plan yet")
+    out = text(X0, y, CW - bw, head_, 18, CAPTION, "left", 22)
+    for i, c in enumerate(chips):
+        out += shot_chip(X0 + i * (cw + GAP), y + 28, cw, 108, *c)
+    sub = "the plan" if plan_words else "dial or hold"
+    out += card(X0 + CW - bw, y + 28, bw, 108, centred("Change" if plan_words else "Plan", 26, sub=sub,
+                                                       sub_colour=CAPTION, sub_size=18))
+    return out
 
 
 def stage_screen():
@@ -370,17 +393,13 @@ def stage_screen():
                                                        ON_SOFT), MAIN, focus=True)
     ranges = card(X0 + CW - 360 - GAP - 200, EDGE, 200, 96, centred("Change", 26, sub="the stage",
                                                                    sub_colour=CAPTION, sub_size=18))
-    rows = table_head(X0, 128) + "".join(table_row(X0, 156 + i * 68, 60, *t) for i, t in enumerate(PORT))
+    rows = table_head(X0, 128) + "".join(table_row(X0, ROW0 + i * ROW_STEP, ROW_H, *t) for i, t in enumerate(PORT))
     brief = box(bx, 128, bw, 360, para(20, 14, bw - 40, 332,
                                        f'<span style="color:{CAPTION};font-size:18px">Course of fire</span><br>'
                                        f'{PORT_BRIEF}<br><br><span style="color:{CAPTION};font-size:18px">'
                                        f'Positions</span><br>5 on port holes: 2 prone, 2 middle, one across the top.',
                                        20), INFO_RING)
-    chips_y = 504
-    cw = (CW - 4 * GAP) // 5
-    seq = (text(X0, chips_y, 300, "Shot order", 18, CAPTION, "left", 22) +
-           "".join(shot_chip(X0 + i * (cw + GAP), chips_y + 28, cw, 108, f"Position {i + 1}", t[0], 2, t[1])
-                   for i, t in enumerate(PORT)))
+    seq = how_to_shoot(504, [(f"Position {i + 1}", t[0], 2) for i, t in enumerate(PORT)])
     return screen(rail("match") + head_ + ranges + send + rows + brief + seq +
                   key_strip(X0, 656, CW, STAGE_KEYS))
 
@@ -391,21 +410,21 @@ def B2():
     return (title(B2_TITLE, "The matchbook's page, filled in: its target table with DROP and WIND worked out, each plate's "
                       "size in mil, the course of fire as printed, and the shots in the order they are fired.") +
       row(stage_screen(), top=28) +
-      row(col(400, head("THE TABLE"),
-              note("The matchbook's own columns, so it reads as the paper does: <b>Target</b>, <b>Range</b>, "
-                   "<b>Size</b> and under it the plate's width in mil at that range, then <b>Drop</b> and <b>Wind</b>, "
-                   "held for the average wind, the gust after the slash."),
+      row(col(400, head("THE DOPE"),
+              note("The resolver's numbers for each target, in the matchbook's own columns: <b>Target</b>, "
+                   "<b>Range</b>, <b>Size</b> and under it the plate's width in mil, then <b>Drop</b>, and <b>Wind</b> "
+                   "for the average wind with the gust after the slash. The line above says what they are worked "
+                   "out from: the rifle, the wind, the weather's age."),
               note("Tap a range, or <b>Enter</b> on a ringed target, to change it (35.3). <b>Change the stage</b> "
                    "is for what the match director changes on the day (35.7).")),
-          col(400, head("HOLD THE AVERAGE, OR WATCH THE GUST"),
-              note("The gust moves the hit by the difference between the two wind holds. Where that is less than "
-                   "half the plate, a hold for the average wind still hits in the gust: <b>Hold the average</b>. "
-                   "Where it is more, in amber: <b>Watch the gust</b>."),
-              note("At 113 m in 2.0 to 3.5 m/s the gust moves the hit 0.4 mil: the 150, 125 and 100 mm plates "
-                   "forgive it, the 75 and 50 mm plates do not.")),
-          col(400, head("SHOT ORDER"),
-              note("The course of fire spelled out: each position, the target, how many rounds and its holds, as the "
-                   "shooter will fire them. Where the matchbook leaves the choice to the shooter, the card says so."),
+          col(400, head("THREE PARTS, THREE SOURCES"),
+              note("The <b>dope</b> is the resolver's: the same for anyone with this rifle in this weather. The "
+                   "<b>course of fire</b> is the matchbook's, as printed. <b>How to shoot</b> is the shooter's: what "
+                   "is on the turret at each step and what is held. None of them is mixed into another.")),
+          col(400, head("HOW TO SHOOT"),
+              note("The course of fire spelled out, step by step: each position, the target and how many rounds. "
+                   "<b>Plan</b> is where the shooter says what is dialled and what is held (35.10); with a plan, "
+                   "each step shows it."),
               head2("SEND TO THE RIFLE"),
               note("The stage's targets go to the rifle as a Kestrel's target card. The unit takes them when Pull is "
                    "pressed on it, and the line then says when.")), gap=40))
@@ -734,7 +753,7 @@ def load_screen():
                   + check_line(False, "Ranges for 33 of 37 targets", "stage 9 gives none: find them at the stage")
                   + check_line(True, "Every course of fire spelled out", "but stage 8: its last position is the "
                                                                          "shooter's choice")
-                  + check_line(False, "Plate sizes for 14 of 37 targets", "the others have no Watch the gust")
+                  + check_line(False, "Plate sizes for 14 of 37 targets", "the others have no size in mil")
                   + check_line(True, "Times and round counts", "120 s each, 106 rounds in all")
                   + '</div>', INFO_RING)
     use = action(rx, 544, rw, 96, "Use this match", "Ranges found at the stage are kept", size=26, sub_colour=SOFT)
@@ -756,8 +775,8 @@ def B6():
                    "card and listed at the top.")),
           col(400, head("WHAT IT HOLDS, WHAT IT LACKS"),
               note("Read before it is used: whether every range, every course of fire and every plate size is there. "
-                   "What is missing is said plainly, and what it costs: a target with no range has no holds; a plate "
-                   "with no size has no <b>Watch the gust</b>.")),
+                   "What is missing is said plainly, and what it costs: a target with no range has no dope; a plate "
+                   "with no size has no width in mil.")),
           col(400, head("USE THIS MATCH"),
               note("Makes it the match on the first page. The ranges and winds already found for it are kept, also "
                    "after a corrected file replaces it.")), gap=40))
@@ -843,22 +862,15 @@ def changed_stage_screen():
     ranges = card(X0 + CW - 360 - GAP - 200, EDGE, 200, 96, centred("Change", 26, sub="the stage",
                                                                    sub_colour=CAPTION, sub_size=18))
     rows = table_head(X0, 128) + "".join(
-        (pulled_row if t[0] == "T5" else table_row)(X0, 156 + i * 68, 60, *t) for i, t in enumerate(PORT))
+        (pulled_row if t[0] == "T5" else table_row)(X0, ROW0 + i * ROW_STEP, ROW_H, *t) for i, t in enumerate(PORT))
     brief = box(bx, 128, bw, 360, para(20, 14, bw - 40, 332,
                                        f'<span style="color:{CAPTION};font-size:18px">Course of fire</span><br>'
                                        f'{PORT_BRIEF}<br><span style="display:block;height:12px"></span>'
                                        f'<span style="color:{AMBER};font-size:18px">Changed at the match, 10:40'
                                        f'</span><br>{CHANGE_NOTE}', 20), INFO_RING)
-    chips_y = 504
-    cw = (CW - 4 * GAP) // 5
-    chips = [("Position 1", "T1", 113), ("Position 2", "T2", 113), ("Position 3", "T3", 113),
-             ("Position 4", "T4", 113), ("Position 5", "T4", 113)]
-    seq = text(X0, chips_y, 300, "Shot order", 18, CAPTION, "left", 22)
-    for i, (pos, tid, r) in enumerate(chips):
-        e, w_, _ = holds_text(r)
-        cap = (f"{pos} • was T5", 18, AMBER) if i == 4 else (pos, 18, CAPTION)
-        seq += card(X0 + i * (cw + GAP), chips_y + 28, cw, 108,
-                    stacked([cap, (f"{tid} ×2", 26, ORANGE), (f"{e} • {w_}", 20, "#fff")], pad=16, gap=0))
+    chips = [("Position 1", "T1", 2), ("Position 2", "T2", 2), ("Position 3", "T3", 2), ("Position 4", "T4", 2),
+             ("Position 5", "T4", 2, None, ("Position 5 • was T5", 18, AMBER))]
+    seq = how_to_shoot(504, chips)
     return screen(rail("match") + head_ + ranges + send + rows + brief + seq +
                   key_strip(X0, 656, CW, STAGE_KEYS))
 
@@ -1040,6 +1052,138 @@ def B9():
               note("A name too long for the title is cut with … and given whole at the top of the brief.")), gap=40))
 
 
+# ---- 35.10 how to shoot: the shooter's plan on the dope -------------------------------------------------------------
+
+PRONE = [("T1", 89, 100), ("T2", 114, 75), ("T3", 143, 100), ("T4", 170, 150), ("T5", 202, 150)]
+PRONE_BRIEF = ("From the start, go prone at the mat and shoot the plates from near to far, two rounds each, ten rounds "
+               "in all.")
+WAYS = [("Dial each target", "each"), ("Dial once, then hold", "once"), ("Hold everything", "hold")]
+
+
+def plan_steps(way, targets=PRONE):
+    """Each step of the course of fire under a way of shooting it: (target, range, dial or None, hold). The turret
+    stays where it was last dialled; a hold is the dope less the turret. Holding everything leaves the turret at
+    zero."""
+    turret, out = 0.0, []
+    for i, (tid, r, _) in enumerate(targets):
+        d = round(elev(r), 1)
+        dial = way == "each" or (way == "once" and i == 0)
+        if dial:
+            turret = d
+        out.append((tid, r, d if dial else None, round(d - turret, 1)))
+    return out
+
+
+def way_facts(way):
+    steps = plan_steps(way)
+    moves = sum(1 for s in steps if s[2] is not None)
+    most = max(abs(s[3]) for s in steps)
+    moves_w = "no turret moves" if not moves else f"{moves} turret move{'s' if moves > 1 else ''}"
+    return moves_w + (f" • holds to {most:.1f}" if most else " • no holds")
+
+
+def hold_words(h):
+    return "on the turret" if h == 0 else f"{abs(h):.1f} {'up' if h > 0 else 'down'}"
+
+
+PLAN_COLS = [("Step", 88), ("Target", 130), ("Range", 112), ("Dope", 220), ("Turret", 200)]
+
+
+def plan_screen(way="once", ring=None):
+    """How to shoot a stage: the three ways most shooters use, then each step with its dial or its hold, worked out
+    from the dope. The shooter chooses; the station only does the sums."""
+    head_ = back(X0, EDGE) + page_title(X0 + 116, EDGE, "How to shoot stage 3",
+                                       "Your plan: the holds follow from the dope", w=520)
+    done = action(X0 + CW - 240, EDGE, 240, 96, "Done", size=28)
+    ww = (CW - 2 * GAP) // 3
+    ways = ""
+    for i, (label, key) in enumerate(WAYS):
+        picked = key == way
+        tick = f'<div style="flex:none">{CHECK}</div>' if picked else ""
+        inner = (f'<div style="display:flex;align-items:center;gap:12px;height:100%;padding:0 20px;'
+                 f'box-sizing:border-box">{tick}<div><div style="font-size:24px;line-height:30px">{label}</div>'
+                 f'<div style="font-size:18px;line-height:22px;color:{CAPTION}">{way_facts(key)}</div></div></div>')
+        ways += card(X0 + i * (ww + GAP), 128, ww, 96, inner, bg=CURRENT if picked else GREY,
+                     focus=picked and ring is None)
+    hold_w = CW - sum(w for _, w in PLAN_COLS)
+    cols = PLAN_COLS + [("Hold", hold_w)]
+    y0 = 248
+    out, cx = [text(X0, y0, CW, "Each step: Enter, or a tap, switches it between dial and hold", 18, CAPTION,
+                    "left", 22)], X0
+    for label, w in cols:
+        out.append(text(cx + 16, y0 + 28, w - 16, label, 18, CAPTION, "left", 22))
+        cx += w
+    for i, (tid, r, dial, hold) in enumerate(plan_steps(way)):
+        y = y0 + 56 + i * 64
+        e, w_, g = holds_text(r)
+        turret = (f'<span style="color:{ORANGE}">Dial {dial:.1f}</span>' if dial is not None else
+                  f'<span style="color:{CAPTION}">stays</span>')
+        cells = [stacked([(str(i + 1), 24, CAPTION)], pad=16),
+                 stacked([(f"{tid} ×2", 26, ORANGE)], pad=16),
+                 stacked([(f"{r} m", 24, "#fff")], pad=16),
+                 stacked([(f'{e} • {w_}<span style="font-size:18px;color:{SOFT}">/{g}</span>', 24, "#fff")], pad=16),
+                 stacked([(turret, 24, "#fff")], pad=16),
+                 stacked([(f"{hold_words(hold)} • {w_}", 24, "#fff" if hold else SOFT)], pad=16)]
+        row_ = "".join(box(sum([X0] + [w for _, w in cols[:k]]), y, w, 56, c) for k, ((_, w), c) in
+                       enumerate(zip(cols, cells)))
+        out.append(card(X0, y, CW, 56, "", focus=i == ring) + row_)
+    keys = [("← →", "the three ways"), ("↑ ↓", "steps"), ("Enter", "dial or hold the ringed step"),
+            ("Esc", "back, the plan kept")]
+    return screen(rail("match") + head_ + done + ways + "".join(out) + key_strip(X0, 656, CW, keys))
+
+
+def planned_stage_screen():
+    """Stage 3 with a plan: the dope as it always is, the course of fire as printed, and how to shoot it on each
+    step."""
+    tw = sum(w for _, w in COLS)
+    bx, bw = X0 + tw + GAP, CW - tw - GAP
+    head_ = (back(X0, EDGE) + page_title(X0 + 116, EDGE, "Stage 3 • Prone", "10 rounds • 120 s", w=380))
+    send = card(X0 + CW - 360, EDGE, 360, 96, centred("Send to the rifle", 26, ON, "Pull on the rifle to take it",
+                                                       ON_SOFT), MAIN, focus=True)
+    change = card(X0 + CW - 360 - GAP - 200, EDGE, 200, 96, centred("Change", 26, sub="the stage",
+                                                                   sub_colour=CAPTION, sub_size=18))
+    rows = table_head(X0, 128) + "".join(table_row(X0, ROW0 + i * ROW_STEP, ROW_H, *t) for i, t in enumerate(PRONE))
+    brief = box(bx, 128, bw, 360, para(20, 14, bw - 40, 332,
+                                       f'<span style="color:{CAPTION};font-size:18px">Course of fire</span><br>'
+                                       f'{PRONE_BRIEF}', 20), INFO_RING)
+    chips = []
+    for tid, r, dial, hold in plan_steps("once"):
+        _, w_, _ = holds_text(r)
+        plan = (f"Dial {dial:.1f} • {w_}", 18, ORANGE) if dial is not None else (f"{hold_words(hold)} • {w_}", 18,
+                                                                                  "#fff")
+        chips.append(("Position 1", tid, 2, plan))
+    seq = how_to_shoot(504, chips, "dial 0.7 before the start, hold the rest")
+    return screen(rail("match") + head_ + change + send + rows + brief + seq + key_strip(X0, 656, CW, STAGE_KEYS))
+
+
+B10_TITLE = "35.10 How to shoot: the shooter's plan, on the dope"
+def B10():
+    """Board 35.10: the dope is the resolver's; how to shoot it is the shooter's, case by case."""
+    return (title(B10_TITLE, "The dope says where each target is for this rifle in this weather. How to shoot it is "
+                             "the shooter's call, stage by stage: dial to the first target and hold for the rest, "
+                             "dial every one, or hold them all. The station keeps the plan and does the sums; it "
+                             "does not choose.") +
+      row(plan_screen(), top=28) +
+      row(planned_stage_screen(), top=40) +
+      row(col(400, head("THE WAYS"),
+              note("Three ways most shooters use, each with what it costs: how many times the turret moves, and the "
+                   "largest hold. On this stage: dial each, five moves and no hold; dial once on T1, one move and "
+                   "holds up to 3.2; hold everything, no move and holds up to 3.9."),
+              note("A way only sets each step to dial or hold. Any step can then be switched: dial T1, hold T2 and "
+                   "T3, dial again for T4.")),
+          col(400, head("THE SUMS, NOT A CHOICE"),
+              note("The turret stays where it was last dialled; a step held is the dope less the turret: "
+                   "<b>0.6 up</b>, <b>0.2 down</b>, <b>on the turret</b>. The wind is held at each step, the dope's "
+                   "own value."),
+              note("When the wind or the weather changes, the dope changes and the plan's holds follow: the plan "
+                   "keeps only what is dialled and where.")),
+          col(400, head("WHERE IT GOES"),
+              note("The plan is kept on the station beside the match, with the ranges found at the stage. The rifle "
+                   "takes the dope, as before: its dope card shows each target's drop and wind."),
+              note("No plan is needed: a stage with none shows its course of fire, step by step, and <b>Plan</b>.")),
+          gap=40))
+
+
 # ---- the boards ------------------------------------------------------------------------------------------------------
 
 BOARDS = [("35.1_station_match", "StationMatch", B1_TITLE, B1),
@@ -1050,7 +1194,8 @@ BOARDS = [("35.1_station_match", "StationMatch", B1_TITLE, B1),
           ("35.6_station_load", "StationLoad", B6_TITLE, B6),
           ("35.7_station_change", "StationChange", B7_TITLE, B7),
           ("35.8_station_keys", "StationKeys", B8_TITLE, B8),
-          ("35.9_station_extremes", "StationExtremes", B9_TITLE, B9)]
+          ("35.9_station_extremes", "StationExtremes", B9_TITLE, B9),
+          ("35.10_station_plan", "StationPlan", B10_TITLE, B10)]
 
 
 def page(height, inner):

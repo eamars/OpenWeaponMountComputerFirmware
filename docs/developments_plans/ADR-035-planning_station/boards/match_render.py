@@ -228,18 +228,13 @@ def target_row(x, y, h, t, cols):
     if bad:
         span = stacked([("Range to check", 20, AMBER)], pad=16)
     elif r and holds is None:
-        span = stacked([(f"Beyond {kit.RIFLE}", 20, AMBER), ("no holds this far", 18, CAPTION)], pad=16)
+        span = stacked([(f"Beyond {kit.RIFLE}", 20, AMBER), ("no dope this far", 18, CAPTION)], pad=16)
     elif r:
         e, w_, g = holds
-        verdict = []
-        if widths(t):
-            fits = kit.gust_fits(r, min(widths(t)))
-            verdict = [("Hold the average" if fits else "Watch the gust", 18, SOFT if fits else AMBER)]
         cells["Drop"] = stacked([(e, 30, "#fff")], pad=16)
-        cells["Wind"] = stacked([(f'{w_}<span style="font-size:18px;color:{SOFT}">/{g}</span>', 26, "#fff")] +
-                                verdict, pad=16)
+        cells["Wind"] = stacked([(f'{w_}<span style="font-size:18px;color:{SOFT}">/{g}</span>', 26, "#fff")], pad=16)
     else:
-        cells["Drop"] = stacked([("no holds yet", 18, CAPTION)], pad=16)
+        cells["Drop"] = stacked([("no dope yet", 18, CAPTION)], pad=16)
         cells["Wind"] = ""
     out, cx = [], x
     for name, w in cols:
@@ -255,6 +250,16 @@ def table(st, x, y, h_avail):
     cols = columns(st)
     width = sum(w for _, w in cols)
     out, cx = [], x
+    if ranged(st):                                          # the dope's sources, over the columns that hold it
+        words = kit.DOPE_FROM
+        for short in (f"Dope: {kit.RIFLE} • wind {kit.WIND[0]:.1f} / {kit.WIND[1]:.1f} m/s • 2 min old",
+                      f"Dope: {kit.RIFLE} • 2 min old"):
+            if kit_len(words, 18) <= width:
+                break
+            words = short
+        out.append(text(x, y, width, words, 18, SOFT, "left", 22))
+        y += 26
+        h_avail -= 26
     for name, w in cols:
         out.append(text(cx + 16, y, w - 16, name, 18, CAPTION, "left", 22))
         cx += w
@@ -325,6 +330,11 @@ def position_label(st, pid, all_picked):
 
 
 def shot_order(st, x, y, w, h):
+    """How to shoot: the course of fire step by step, and Plan where the stage has dope to plan on (35.10). No dope
+    in the steps: that is the table's."""
+    plan = bool([t for t in ranged(st) if kit.holds_text(t["_m"])])
+    bw = 168 if plan else 0
+    full_w, w = w, w - (bw + GAP if plan else 0)
     gs = groups(st["sequence"])
     complete = st["sequence_complete"]
     pids = [pid for pid, _ in gs if pid is not None]
@@ -345,16 +355,15 @@ def shot_order(st, x, y, w, h):
     some = [pid[1:] if pid.startswith("P") else pid for pid in dict.fromkeys(pids) if picked(st, pid)]
     pick = (" • you pick each position" if all_picked else
             f" • you pick position{'s' if len(some) > 1 else ''} {', '.join(some)}" if some else "")
-    out = [text(x, y, 800, "Shot order" + pick, 18, CAPTION, "left",
-                22)]
-    ranges = {t["id"]: t.get("_m") for t in st["targets"]}
+    out = [text(x, y, 800, "How to shoot" + (pick or " • the course of fire, step by step; no plan yet"), 18, CAPTION,
+                "left", 22)]
+    if plan:
+        out.append(card(x + full_w - bw, y + 28, bw, h - 28, centred("Plan", 26, sub="dial or hold",
+                                                                     sub_colour=CAPTION, sub_size=18)))
     for i, ((cap, cap_colour), body, single) in enumerate(chips):
         cx = x + (i % per_row) * (cw + GAP)
         cy = y + 28 + (i // per_row) * (ch + GAP)
         lines = [(cap, 18, cap_colour), (body, 24 if len(body) <= 14 else 20, ORANGE if cap != "Then" else SOFT)]
-        holds = kit.holds_text(ranges[single]) if single and ranges.get(single) else None
-        if holds and rows == 1:
-            lines.append((f"{holds[0]} • {holds[1]}", 20, "#fff"))
         style = "white-space:normal" if rows == 1 else ""
         body_html = stacked(lines, pad=14)
         if rows == 1:

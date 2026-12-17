@@ -178,18 +178,19 @@ hold out, typed into small fields. A match is ten or fifteen stages, each a matc
 the shooter fills in by hand, a course of fire to carry in the head, and ranges found at the stage walk. So the station
 starts from the matchbook:
 - the whole match on one screen, each stage saying how far its targets are and where it stands with the rifle;
-- each stage as its matchbook page, with DROP and WIND filled in, in the paper's own columns;
-- the course of fire spelled out, position by position, with each shot's holds: what goes on the shooter's wrist card;
-- each plate's size in mil at its range, and whether a hold for the average wind still hits it in the gust;
-- ranges found at the stage typed one after another on a keypad the size of the unit's buttons, the holds following;
+- each stage as its matchbook page, with DROP and WIND filled in, in the paper's own columns: the dope;
+- each plate's size in mil at its range;
+- the course of fire spelled out, step by step, and the shooter's own plan on it: what is dialled, what is held;
+- ranges found at the stage typed one after another on a keypad the size of the unit's buttons, the dope following;
 - nothing the matchbook does not say is made up: what is missing reads as missing, in amber, with what it costs.
 
 The boards:
 - **35.1 The match:** a card a stage, the whole match at once: its rounds and time, its targets' ranges on a line from
   0 to 250 m, and where it stands (Ready to send, On the rifle, Changed since sent, Ranges to find). On top, what every
   hold is worked out with.
-- **35.2 A stage:** the matchbook's target table filled in, each plate's size in mil and "Hold the average" or "Watch
-  the gust", the course of fire as printed, the shot order with holds, Ranges and Send to the rifle.
+- **35.2 A stage:** the dope (the matchbook's target table filled in by the resolver, each plate's size in mil, and
+  what it was worked out from), the course of fire as printed, how to shoot (the course of fire step by step, and
+  Plan), Change and Send to the rifle.
 - **35.3 Ranges at the stage:** typed on the keyboard, and on the screen's keypad when the keyboard fails or a glove is too thick.
 - **35.4 Weather and wind:** the sources (a Kestrel 5700 as a weather station, or by hand, as the unit has them), every
   value with its source and age, and the wind of the last ten minutes. A stage's wind and gust are taken from that
@@ -202,6 +203,8 @@ The boards:
   and the stage's page after it.
 - **35.8 The keys:** what each key does on the station, and which a gloved thumb uses.
 - **35.9 Extremes, bad input and exceptions:** the screens the rules make from match files written to break them.
+- **35.10 How to shoot:** the shooter's plan on the dope: three ways (dial each target, dial once then hold, hold
+  everything), each step switched between dial and hold, the holds worked out; and a stage with a plan.
 
 The left rail moves between the station's parts: Match, Weather, Rifles and Settings. It is always shown, so nothing is
 hidden behind a swipe. Under it, the links (the rifle's unit, the Kestrel) and the battery.
@@ -280,7 +283,7 @@ for a matchbook, but made from any match file by a few rules, so a new match nee
 - **Room follows the amount:** the table is as wide as its columns and the brief takes the rest; the shot order's cards
   share the width, in two rows past five; a brief too long for its box scrolls. A choice every position leaves to the
   shooter is said once ("you pick each position"), not on every card.
-- **Each stage's page, from its own data:** the targets table, the brief, the shot order, the main action. Ten stages
+- **Each stage's page, from its own data:** the dope, the brief, how to shoot, the main action. Ten stages
   show in two rows of five on the first page, fifteen in three, twenty in four; more go in pages.
 
 `boards/match_render.py` runs these rules on any match file and draws every screen of it, the first page and each
@@ -326,6 +329,33 @@ checked by [match.schema.json](match.schema.json).
 - **The station never changes a match file.** What the shooter adds (ranges found at the stage, positions chosen, each
   stage's wind, when it went to the rifle, changes made at the match) is kept beside it, so a corrected matchbook
   loaded again keeps them.
+
+### The dope and how to shoot
+
+The owner's direction: the dope and how to shoot are two things, and the station keeps them apart. The dope is what
+the ballistic resolver gives for this rifle in this weather; how to shoot is the shooter's, case by case ("dial to the
+first target, hold for the second"). The dope must be there; how far the station helps with the rest is open.
+
+- **The dope** is the stage's table: each target's range, its plate's size in mil, its drop, and its wind for the
+  average and the gust. A line over it says what it was worked out from: the rifle, the wind, the weather's age. It
+  carries no advice: the boards' earlier "Hold the average" and "Watch the gust" were a judgement, and are gone.
+- **The course of fire** is the matchbook's, as printed, beside it.
+- **How to shoot** is the shooter's: the course of fire step by step, and the plan on it when one is made (35.10).
+  - A plan says, for each step, whether the turret is dialled there or the shot held. That is all it keeps.
+  - The turret stays where it was last dialled; a held step's hold is its dope less the turret, said as "0.6 up" or
+    "0.2 down". The wind is held at each step, the dope's own value.
+  - Three ways set every step at once (dial each target, dial once then hold, hold everything), each with what it
+    costs: the turret's moves and the largest hold. Any step can then be switched. The station does the sums; it does
+    not choose.
+  - When the weather or the wind changes, the dope changes and the holds follow, since the plan keeps only where it
+    dials.
+  - No plan is needed: a stage with none shows its steps and **Plan**. A stage with no dope (no ranges yet) has no
+    Plan.
+- **What goes to the rifle** is the dope, as before: the unit's dope card shows each target's drop and wind. The plan
+  stays on the station, in the match's `.plan.json`.
+- **Where help might come later:** a way picked for a stage from its time, its target count and the reticle's reach,
+  or a plan checked against the stage's time. None of it is needed for the dope, and none is in this ADR; the boards
+  give the shooter the facts to choose with.
 
 ### Changes at the match
 
@@ -411,7 +441,7 @@ and the settings, as on the unit.
 ```
 matches/<date>_<name>.json          a match file, as it came; never changed by the station
 matches/<date>_<name>.plan.json     what the shooter added to it: ranges, positions, winds, changes at the match,
-                                    what went to the rifle
+                                    how each stage is to be shot, what went to the rifle
 rifles/<name>.gun                   a rifle as the Kestrel sent it (its 430-byte record), one file each
 weather/<date>.csv                  every reading of the day: time, temperature, pressure, humidity, wind, direction
 log/<date>.txt                      the station's own log
@@ -475,7 +505,7 @@ Stream foreground follows the station's current target.
 
 ## How the unit shows it works
 
-- [ ] The owner approves boards 35.1 to 35.9.
+- [ ] The owner approves boards 35.1 to 35.10.
 - [x] Every matchbook the owner has, as a match file, drawn by `match_render.py`: every stage whole, nothing
       clipped or guessed. All 48 files draw (2026-12-17); looked at: a stage of each discipline and the largest of
       each kind (most stages, targets, positions, notes, the longest brief and name), after the match page gained a
@@ -503,3 +533,4 @@ Stream foreground follows the station's current target.
 - The camera.
 - The station's screens beyond what step 6 needs: built in the ADRs after this one, to the approved boards.
 - A match file written by the station itself from a photo or a PDF: the agent writes it, off the station.
+- The plan of how to shoot sent to the unit, and any help in choosing one (an agent's or the station's).

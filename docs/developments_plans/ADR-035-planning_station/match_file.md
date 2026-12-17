@@ -105,5 +105,6 @@ the first problem named; a file it reads is never changed by the station.
 ## What the station adds
 
 Beside each match file, in `matches/<file>.plan.json`, the station keeps what the shooter adds: ranges found at the
-stage, positions chosen, each stage's wind, and when each stage went to the rifle. A corrected match file, loaded
+stage, positions chosen, each stage's wind, how each stage is to be shot (each step dialled or held), and when each
+stage went to the rifle. A corrected match file, loaded
 again under the same name, keeps them: they are matched by stage number and target id.
