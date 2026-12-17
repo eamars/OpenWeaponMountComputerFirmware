@@ -297,7 +297,7 @@ def matchbook_column(st, x, y, w, h, can_range=True):
         n = len(notes)
         out += card(x, yy, w, 96, f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
                                   f'padding:0 20px;font-size:{CAP}px"><div>{n} reading note{"s" if n > 1 else ""}</div>'
-                                  f'<div style="font-size:{BODY}px;color:{CAPTION}">›</div></div>')
+                                  f'</div>')
         yy += 96 + GAP
     bw = (w - GAP) // 2
     if can_range:

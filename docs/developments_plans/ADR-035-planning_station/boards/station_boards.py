@@ -213,9 +213,9 @@ CHECK_INLINE = CHECK.replace("<svg", '<svg style="display:inline;vertical-align:
 RAIL = [("match", "Match"), ("weather", "Weather"), ("rifles", "Rifles"), ("settings", "Settings")]
 
 
-def rail(current):
+def rail(current, lost=(), battery=82):
     """The station's parts, always on the left; the one you are in filled. Under them, the links and the battery:
-    information, not buttons."""
+    information, not buttons, plain while all is well; a link lost, or the battery low, becomes a tag (look here)."""
     out = []
     for i, (kind, label) in enumerate(RAIL):
         inner = (f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;'
@@ -223,13 +223,13 @@ def rail(current):
                  f'<div style="font-size:24px;line-height:28px">{label}</div></div>')
         out.append(card(EDGE, EDGE + i * (122 + GAP), RAIL_W, 122, inner, CURRENT if kind == current else GREY))
 
-    def line(icon, words, on=True):
-        mark = (CHECK.replace('width="26"', 'width="20"').replace('height="22"', 'height="17"') if on else "")
-        return (f'<div style="display:flex;align-items:center;gap:8px;height:36px">{_svg(26, icon)}'
-                f'<div style="font-size:{CAP}px;line-height:28px">{words}</div>{mark}</div>')
-    links = (line(rail_icon("bluetooth"), "Rifle") + line(rail_icon("bluetooth"), "Kestrel") +
-             line(rail_icon("battery"), "82%", False))
-    out.append(box(EDGE + 12, 590, RAIL_W - 12, 114, links))
+    def line(icon, words, bad=False):
+        shown = tag(words, CAP, pad=8) if bad else f'<div style="font-size:{CAP}px;line-height:28px">{words}</div>'
+        return (f'<div style="display:flex;align-items:center;gap:8px;height:36px">{_svg(26, icon)}{shown}</div>')
+    links = (line(rail_icon("bluetooth"), "No rifle" if "Rifle" in lost else "Rifle", "Rifle" in lost) +
+             line(rail_icon("bluetooth"), "No Kestrel" if "Kestrel" in lost else "Kestrel", "Kestrel" in lost) +
+             line(rail_icon("battery"), f"{battery}%", battery <= 15))
+    out.append(box(EDGE + 4, 590, RAIL_W - 4, 114, links))
     return "".join(out)
 
 
@@ -440,8 +440,8 @@ def send_action(x, y, w, state="send", time="08:42", moved="0.2"):
     if state == "again":
         return card(x, y, w, 96, centred("Send again", 28, ON, f"holds moved {moved}", ON_SOFT, CAP),
                     MAIN, focus=True)
-    return card(x, y, w, 96, centred("Rifle not connected", 28, "#fff", "wake it or switch it on",
-                                     "#fff", CAP), TAG_BG)
+    return box(x, y, w, 96, centred(tag("Rifle not connected", CAP), CAP, sub="wake it or switch it on",
+                                    sub_colour=CAPTION))
 
 
 def stage_header(title_, sub, plan_words="no plan yet", state="send"):
@@ -503,7 +503,7 @@ def brief_preview(x, y, w, h, brief, extra=""):
              f'overflow:hidden;font-size:{CAP}px;line-height:32px;color:{SOFT}">'
              f'<span style="color:{CAPTION}">Course of fire</span><br>{brief}{extra}</div>'
              f'<div style="position:absolute;left:20px;bottom:12px;width:{w - 40}px;font-size:{CAP}px;'
-             f'line-height:36px;text-align:right">Read it whole ›</div>')
+             f'line-height:36px;text-align:right">Read it whole</div>')
     return card(x, y, w, h, inner)
 
 
@@ -521,13 +521,13 @@ def matchbook_column(x, y, w, h, brief, extra=""):
 STAGE_KEYS = [("Enter", "send to the rifle"), ("↑ ↓", "targets"), ("Tab", "the next part"), ("Esc", "the match")]
 
 
-def stage_screen(state="send", now=None):
+def stage_screen(state="send", now=None, lost=(), battery=82):
     """The dope in the matchbook's columns, with each target's row on the rifle; the course of fire beside it."""
     letters, used = rifle_rows(PORT)
     rows = table_head(X0, 192) + "".join(table_row(X0, ROW0 + i * ROW_STEP, ROW_H, letters[i], *t)
                                          for i, t in enumerate(PORT))
     bx = X0 + TABLE_W + GAP
-    return screen(rail("match") + stage_header("Stage 4 • Port holes", "10 rounds • 120 s", state=state) +
+    return screen(rail("match", lost, battery) + stage_header("Stage 4 • Port holes", "10 rounds • 120 s", state=state) +
                   wind_line(136, used, now) + rows +
                   matchbook_column(bx, 192, X0 + CW - bx, 640 - 192, PORT_BRIEF) +
                   key_strip(X0, 656, CW, STAGE_KEYS))
@@ -775,8 +775,8 @@ def aim_screen(north=True):
 
 def wind_ring(w, h, picked=2):
     """Where the wind is from, as the clock at T1: a ring round the shooter, T1's line at 12. The ring
-    is the control: a tap or a drag at the side the flags blow from; the arrows step 0:30. The wind's arrow and its
-    hour in the wind's colour."""
+    is the control: a tap or a drag at the side the flags blow from; the arrows step 0:30. The wind's arrow, in the
+    wind's colour, comes in from the hour picked."""
     cx, cy, ro, band = w / 2, h / 2, min(w, h) / 2 - 20, 96
     ri, rm = ro - band, ro - band / 2
     out = [f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" aria-hidden="true" style="display:block">',
@@ -797,10 +797,8 @@ def wind_ring(w, h, picked=2):
     for hr in range(1, 13):
         a = math.radians(hr * 30)
         x, y = cx + rm * math.sin(a), cy - rm * math.cos(a)
-        if hr == picked:
-            out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="34" fill="{ORANGE}"></circle>')
-        out.append(f'<text x="{x:.1f}" y="{y + 11:.1f}" fill="{ON if hr == picked else "#fff"}" font-size="{VALUE}" '
-                   f'text-anchor="middle">{hr}</text>')
+        out.append(f'<text x="{x:.1f}" y="{y + 11:.1f}" fill="#fff" font-size="{VALUE}" text-anchor="middle">{hr}'
+                   f'</text>')
     out.append('</svg>')
     return "".join(out)
 
@@ -886,7 +884,7 @@ def keypad(x, y, w, kh=104):
 
 def value_row(x, y, w, h, caption, value, source=None):
     """A value of the weather. Its source is said once for the page; a value is marked only where it differs."""
-    mark = f'<div style="margin-top:4px">{tag(source)}</div>' if source else ""
+    mark = f'<div style="font-size:{CAP}px;line-height:30px;color:{CAPTION}">{source}</div>' if source else ""
     inner = (f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px;'
              f'box-sizing:border-box"><div style="font-size:{CAP}px;line-height:30px;color:{CAPTION}">{caption}</div>'
              f'<div style="text-align:right"><div style="font-size:32px;line-height:38px">{value}</div>{mark}</div>'
@@ -1017,7 +1015,8 @@ def B4():
       row(col(400, head("THE SOURCE"),
               note("<b>Kestrel</b>: a Kestrel 5700 set up as a weather station; its readings arrive by themselves, "
                    "and the page says so once. <b>By hand</b>: tap a value to type it, as a Kestrel's Lock. A value "
-                   "typed by hand while the Kestrel feeds the rest has the tag <b>by hand</b>."),
+                   "typed by hand while the Kestrel feeds the rest says <b>by hand</b> under it, in words: a source, "
+                   "not a warning."),
               note("<b>Density altitude</b> is worked out from the others: information, as the Kestrel shows it.")),
           col(400, head("THE WIND"),
               note("Drawn as it was read, never joined between readings. The dial: where each reading came from, "
@@ -1066,7 +1065,7 @@ def edit_value(x, y, w, h, caption, value):
     """A rifle's value: the whole row is the button that edits it."""
     inner = (f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px;'
              f'box-sizing:border-box">{stacked([(caption, CAP, CAPTION), (value, BODY, "#fff")], pad=0, gap=0)}'
-             f'<div style="font-size:{BODY}px;color:{CAPTION}">›</div></div>')
+             f'</div>')
     return card(x, y, w, h, inner)
 
 
@@ -1152,16 +1151,11 @@ def file_row(x, y, w, h, name, line, in_use=False, focus=False):
 
 
 def check_line(ok, words, detail):
-    mark = (f'<svg width="26" height="22" viewBox="0 0 26 22" aria-hidden="true"><path d="M3 11 L10 18 L23 4" '
-            f'fill="none" stroke="#8bc34a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>'
-            f'</svg>' if ok else
-            f'<svg width="26" height="22" viewBox="0 0 26 22" aria-hidden="true"><circle cx="13" cy="11" r="8" '
-            f'fill="none" stroke="{AMBER}" stroke-width="3"></circle><path d="M13 6 L13 12" stroke="{AMBER}" '
-            f'stroke-width="3" stroke-linecap="round"></path><circle cx="13" cy="15.5" r="1.6" fill="{AMBER}"></circle>'
-            f'</svg>')
-    return (f'<div style="display:flex;gap:14px;align-items:flex-start;margin-bottom:18px"><div style="flex:none;'
-            f'padding-top:4px">{mark}</div><div><div style="font-size:{BODY}px;line-height:34px">{words}</div>'
-            f'<div style="font-size:{CAP}px;line-height:30px;color:{CAPTION}">{detail}</div></div></div>')
+    """What the file holds in plain words; what it lacks, a tag (look here). No mark for passed."""
+    head_ = (f'<div style="font-size:{BODY}px;line-height:34px">{words}</div>' if ok else
+             f'<div style="line-height:34px">{tag(words, CAP)}</div>')
+    return (f'<div style="margin-bottom:18px">{head_}'
+            f'<div style="font-size:{CAP}px;line-height:30px;color:{CAPTION}">{detail}</div></div>')
 
 
 def load_screen():
@@ -1467,7 +1461,9 @@ def B9():
              ("A file written badly: the match, its checks in one row", mr.match_screen(bad, cbad, 0)),
              ("Its checks, on Load a match", mr.checks_screen(bad, cbad, None, "badly_written.json")),
              ("One stage it can't plan; the rest still works", mr.stage_screen(cant)),
-             ("A file cut short: refused, nothing changed", mr.checks_screen(None, [], refused, "not_json.json"))]
+             ("A file cut short: refused, nothing changed", mr.checks_screen(None, [], refused, "not_json.json")),
+             ("The rifle's link down, the battery low: tags where they are", stage_screen("nolink", lost=("Rifle",),
+                                                                                       battery=12))]
     grid = (f'<div style="display:flex;flex-wrap:wrap;gap:16px 40px;width:1280px">'
             f'{"".join(_half(t, scr) for t, scr in cells)}</div>')
     return (title(B9_TITLE, "No limit is taken from the matchbooks. The screens follow a few rules, drawn here from "
@@ -1488,7 +1484,10 @@ def B9():
           col(400, head("NO HOLD IT CAN'T STAND BEHIND"),
               note("Past the rifle's reach a target reads <b>Beyond TAC22-16</b>, the rifle by name; a range nobody can shoot, "
                    "<b>Range to check</b>. Nearer than the zero, the hold is signed: <b>-0.2</b> is a hold down."),
-              note("A name too long for the title is cut with … and given whole at the top of the brief.")), gap=40))
+              note("A name too long for the title is cut with … and given whole at the top of the brief."),
+              head2("A LINK LOST, THE BATTERY LOW"),
+              note("Said where it is, with a tag: on the rail (<b>No rifle</b>, <b>12%</b>) and, for the rifle, in "
+                   "the corner where Send would be. Nothing else on the page changes.")), gap=40))
 
 
 # ---- 35.10 how to shoot: the shooter's plan on the dope -------------------------------------------------------------
@@ -1678,7 +1677,11 @@ def B11():
                    "pale fill is only where you are; a tick only chosen or in use; the ring only the keyboard's "
                    "place; orange only the main action; a yellow tag only look here; red only what can't be "
                    "undone."),
-              note("The rail's links (Rifle, Kestrel) tick when connected: on, by the same rule.")),
+              note("The rail's links and the battery are status, not a choice: plain while all is well; a link "
+                   "lost or the battery low becomes a tag where it is (<b>No rifle</b>, <b>12%</b>). No tick: a "
+                   "missing tick is the hardest change to see."),
+              note("In a picture, orange draws the wind in use: a line, never a fill. No row carries a <b>›</b>: a "
+                   "grey card is already a button.")),
           col(400, head("WHEN THINGS MOVE"),
               note("Only for work under way, a change the shooter didn't make, and where a page came from. 100 to "
                    "300 ms (Samsung: 100 to 500), eased, never in the way: a tap during it acts at once."),
