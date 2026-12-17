@@ -1,0 +1,29 @@
+{
+ "format": "owmc-match/1",
+ "match": {
+  "name": "Extremes: one stage"
+ },
+ "stages": [
+  {
+   "number": 1,
+   "name": null,
+   "par_time_s": null,
+   "rounds": 1,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 100
+    }
+   ],
+   "sequence": [
+    {
+     "position": null,
+     "target": "T1",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "One shot."
+  }
+ ]
+}

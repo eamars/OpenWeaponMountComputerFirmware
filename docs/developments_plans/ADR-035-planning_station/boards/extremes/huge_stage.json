@@ -1,0 +1,425 @@
+{
+ "format": "owmc-match/1",
+ "match": {
+  "name": "Extremes: one huge stage"
+ },
+ "stages": [
+  {
+   "number": 1,
+   "name": "The very long stage name a match director wrote with every word of the prop described in it",
+   "par_time_s": 120,
+   "rounds": 40,
+   "targets": [
+    {
+     "id": "RACK01",
+     "label": "plate 1 of the rack",
+     "range_m": 15,
+     "plates": [
+      {
+       "width_mm": 20
+      }
+     ]
+    },
+    {
+     "id": "RACK02",
+     "label": "plate 2 of the rack",
+     "range_m": 25,
+     "plates": [
+      {
+       "width_mm": 25
+      }
+     ]
+    },
+    {
+     "id": "RACK03",
+     "label": "plate 3 of the rack",
+     "range_m": 400,
+     "plates": [
+      {
+       "width_mm": 30
+      }
+     ]
+    },
+    {
+     "id": "RACK04",
+     "label": "plate 4 of the rack",
+     "range_m": 1200,
+     "plates": [
+      {
+       "width_mm": 40
+      }
+     ]
+    },
+    {
+     "id": "RACK05",
+     "label": "plate 5 of the rack",
+     "range_m": 90,
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "RACK06",
+     "label": "plate 6 of the rack",
+     "range_m": 120,
+     "plates": [
+      {
+       "width_mm": 60
+      }
+     ]
+    },
+    {
+     "id": "RACK07",
+     "label": "plate 7 of the rack",
+     "range_m": 160,
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "RACK08",
+     "label": "plate 8 of the rack",
+     "range_m": 200,
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    },
+    {
+     "id": "RACK09",
+     "label": "plate 9 of the rack",
+     "range_m": 240,
+     "plates": [
+      {
+       "width_mm": 125
+      }
+     ]
+    },
+    {
+     "id": "RACK10",
+     "label": "plate 10 of the rack",
+     "range_m": 280,
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    },
+    {
+     "id": "T11",
+     "range_m": 300,
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T12",
+     "range_m": 340,
+     "plates": [
+      {
+       "width_mm": 250
+      }
+     ]
+    },
+    {
+     "id": "T13",
+     "range_m": 40,
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T14",
+     "range_m": 500,
+     "plates": [
+      {
+       "width_mm": 400
+      }
+     ]
+    },
+    {
+     "id": "T15",
+     "range_m": 650,
+     "plates": [
+      {
+       "width_mm": 500
+      }
+     ]
+    },
+    {
+     "id": "T16",
+     "range_m": 800,
+     "plates": [
+      {
+       "width_mm": 600
+      }
+     ]
+    },
+    {
+     "id": "T17",
+     "range_m": 1000,
+     "plates": [
+      {
+       "width_mm": 700
+      }
+     ]
+    },
+    {
+     "id": "T18",
+     "range_m": 60,
+     "plates": [
+      {
+       "width_mm": 800
+      }
+     ]
+    },
+    {
+     "id": "T19",
+     "range_m": 1400,
+     "plates": [
+      {
+       "width_mm": 1000
+      }
+     ]
+    },
+    {
+     "id": "T20",
+     "range_m": 1100,
+     "plates": [
+      {
+       "width_mm": 900
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "RACK01",
+     "rounds": 2
+    },
+    {
+     "position": "P1",
+     "target": "RACK02",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "RACK03",
+     "rounds": 1
+    },
+    {
+     "position": "P2",
+     "target": "RACK04",
+     "rounds": 2
+    },
+    {
+     "position": "P2",
+     "target": "RACK05",
+     "rounds": 1
+    },
+    {
+     "position": "P2",
+     "target": "RACK06",
+     "rounds": 1
+    },
+    {
+     "position": "P3",
+     "target": "RACK07",
+     "rounds": 2
+    },
+    {
+     "position": "P3",
+     "target": "RACK08",
+     "rounds": 1
+    },
+    {
+     "position": "P3",
+     "target": "RACK09",
+     "rounds": 1
+    },
+    {
+     "position": "P4",
+     "target": "RACK10",
+     "rounds": 2
+    },
+    {
+     "position": "P4",
+     "target": "T11",
+     "rounds": 1
+    },
+    {
+     "position": "P4",
+     "target": "T12",
+     "rounds": 1
+    },
+    {
+     "position": "P5",
+     "target": "T13",
+     "rounds": 2
+    },
+    {
+     "position": "P5",
+     "target": "T14",
+     "rounds": 1
+    },
+    {
+     "position": "P5",
+     "target": "T15",
+     "rounds": 1
+    },
+    {
+     "position": "P6",
+     "target": "T16",
+     "rounds": 2
+    },
+    {
+     "position": "P6",
+     "target": "T17",
+     "rounds": 1
+    },
+    {
+     "position": "P6",
+     "target": "T18",
+     "rounds": 1
+    },
+    {
+     "position": "P7",
+     "target": "T19",
+     "rounds": 2
+    },
+    {
+     "position": "P7",
+     "target": "T20",
+     "rounds": 1
+    },
+    {
+     "position": "P7",
+     "target": "RACK01",
+     "rounds": 1
+    },
+    {
+     "position": "P8",
+     "target": "RACK02",
+     "rounds": 2
+    },
+    {
+     "position": "P8",
+     "target": "RACK03",
+     "rounds": 1
+    },
+    {
+     "position": "P8",
+     "target": "RACK04",
+     "rounds": 1
+    },
+    {
+     "position": "P9",
+     "target": "RACK05",
+     "rounds": 2
+    },
+    {
+     "position": "P9",
+     "target": "RACK06",
+     "rounds": 1
+    },
+    {
+     "position": "P9",
+     "target": "RACK07",
+     "rounds": 1
+    },
+    {
+     "position": null,
+     "target": "RACK08",
+     "rounds": 2
+    },
+    {
+     "position": null,
+     "target": "RACK09",
+     "rounds": 1
+    },
+    {
+     "position": null,
+     "target": "RACK10",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": false,
+   "brief": "On the start signal the shooter will move to the first of twelve positions of their choice and engage the rack from smallest to largest, then the far line from near to far, On the start signal the shooter will move to the first of twelve positions of their choice and engage the rack from smallest to largest, then the far line from near to far, On the start signal the shooter will move to the first of twelve positions of their choice and engage the rack from smallest to largest, then the far line from near to far, On the start signal the shooter will move to the first of twelve positions of their choice and engage the rack from smallest to largest, then the far line from near to far, On the start signal the shooter will move to the first of twelve positions of their choice and engage the rack from smallest to largest, then the far line from near to far, On the start signal the shooter will move to the first of twelve positions of their choice and engage the rack from smallest to largest, then the far line from near to far, On the start signal the shooter will move to the first of twelve positions of their choice and engage the rack from smallest to largest, then the far line from near to far, On the start signal the shooter will move to the first of twelve positions of their choice and engage the rack from smallest to largest, then the far line from near to far, On the start signal the shooter will move to the first of twelve positions of their choice and engage the rack from smallest to largest, then the far line from near to far,",
+   "positions": [
+    {
+     "id": "P1",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P2",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P3",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P4",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P5",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P6",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P7",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P8",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P9",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P10",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P11",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P12",
+     "text": "shooter's choice"
+    }
+   ],
+   "positions_text": "Twelve positions on the mega prop",
+   "notes": [
+    "Note 1: something the writer had to read into the brief.",
+    "Note 2: something the writer had to read into the brief.",
+    "Note 3: something the writer had to read into the brief.",
+    "Note 4: something the writer had to read into the brief.",
+    "Note 5: something the writer had to read into the brief.",
+    "Note 6: something the writer had to read into the brief.",
+    "Note 7: something the writer had to read into the brief.",
+    "Note 8: something the writer had to read into the brief.",
+    "Note 9: something the writer had to read into the brief.",
+    "Note 10: something the writer had to read into the brief.",
+    "Note 11: something the writer had to read into the brief.",
+    "Note 12: something the writer had to read into the brief."
+   ]
+  }
+ ]
+}

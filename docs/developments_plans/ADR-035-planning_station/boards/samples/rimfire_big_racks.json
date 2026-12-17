@@ -1,0 +1,990 @@
+{
+ "format": "owmc-match/1",
+ "match": {
+  "name": "Test match: Rimfire PRS, 9 stages",
+  "discipline": "Rimfire PRS",
+  "notes": [
+   "Made from a real matchbook for testing: its structure kept, every word replaced."
+  ]
+ },
+ "stages": [
+  {
+   "number": 1,
+   "name": "Tank trap and rooftop",
+   "rounds": 16,
+   "points": 16,
+   "time_text": "a plate 85 sec/1 min 25 sec. plate 110 sec/1 min 40 sec",
+   "start": "At the start box, rifle unloaded",
+   "positions": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    },
+    {
+     "id": "P5"
+    }
+   ],
+   "positions_text": "5 positions on the prop",
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 36,
+     "label": "plate 1: Plate plate @ 36m 10deg"
+    },
+    {
+     "id": "T2",
+     "range_m": 51,
+     "label": "plate 2: Diamond plate @ 51m 11deg",
+     "size_text": "Diamond plate"
+    },
+    {
+     "id": "T3",
+     "range_m": 62,
+     "label": "plate 3: Diamond plate @ 62m 13deg",
+     "size_text": "Diamond plate"
+    },
+    {
+     "id": "T4",
+     "range_m": 85,
+     "label": "plate 4: plate @ 85m 14deg",
+     "size_text": "plate"
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 2
+    },
+    {
+     "position": "P2",
+     "target": "T2",
+     "rounds": 2
+    },
+    {
+     "position": "P3",
+     "target": "T3",
+     "rounds": 2
+    },
+    {
+     "position": "P4",
+     "target": "T4",
+     "rounds": 2
+    },
+    {
+     "position": "P5",
+     "target": "T4",
+     "rounds": 2
+    },
+    {
+     "position": "P5",
+     "target": "T3",
+     "rounds": 2
+    },
+    {
+     "position": "P5",
+     "target": "T2",
+     "rounds": 2
+    },
+    {
+     "position": "P5",
+     "target": "T1",
+     "rounds": 2
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 2 rounds; from position 2 engage T2 with 2 rounds; from position 3 engage T3 with 2 rounds; from position 4 engage T4 with 2 rounds; from position 5 engage T4 with 2 rounds; from position 5 engage T3 with 2 rounds; from position 5 engage T2 with 2 rounds; from position 5 engage T1 with 2 rounds. Muzzle stays",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read.",
+    "Note 5: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "number": 2,
+   "name": "Rooftop",
+   "par_time_s": 120,
+   "rounds": 20,
+   "points": 20,
+   "time_text": "120 sec/2 min",
+   "start": "At the start box, rifle unloaded",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ],
+   "positions_text": "1 position on the prop",
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 57,
+     "label": "plate 1 = spinner @ 57m",
+     "size_text": "spinner"
+    },
+    {
+     "id": "T2",
+     "label": "plate 2 = 50mm @ 57.5m",
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ],
+     "size_text": "50mm"
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 4
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 4
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 4
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 4
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 4 rounds; from position 1 engage T2 with 1 round; from position 1 engage T1 with 4 rounds; from position 1 engage T2 with 1 round; from position 1 engage T1 with 4 rounds; from position 1 engage T2 with 1 round; from position 1 engage T1 with 4 rounds; from position",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "number": 3,
+   "name": "Hay bales",
+   "rounds": 20,
+   "points": 20,
+   "time_text": "A plate 120 sec/2 min. plate 130 sec 2 min 10 sec",
+   "start": "At the start box, rifle unloaded",
+   "positions": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    }
+   ],
+   "positions_text": "3 positions on the prop",
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 70,
+     "label": "plate 1 70m"
+    },
+    {
+     "id": "T2",
+     "range_m": 100,
+     "label": "plate 2 100m"
+    },
+    {
+     "id": "T3",
+     "range_m": 196,
+     "range_approx": true,
+     "label": "plate 3 196m tbc"
+    },
+    {
+     "id": "T4",
+     "range_m": 223,
+     "range_approx": true,
+     "label": "plate 4 223m tbc"
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 2
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 2
+    },
+    {
+     "position": "P2",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P2",
+     "target": "T3",
+     "rounds": 2
+    },
+    {
+     "position": "P2",
+     "target": "T4",
+     "rounds": 2
+    },
+    {
+     "position": "P3",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P3",
+     "target": "T2",
+     "rounds": 2
+    },
+    {
+     "position": "P3",
+     "target": "T3",
+     "rounds": 3
+    },
+    {
+     "position": "P3",
+     "target": "T4",
+     "rounds": 4
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 1 round; from position 1 engage T2 with 2 rounds; from position 1 engage T3 with 2 rounds; from position 2 engage T2 with 1 round; from position 2 engage T3 with 2 rounds; from position 2 engage T4 with 2 rounds; from position 3 engage T1 with 1 round; from position 3 engage T2 with 2 rounds; from position 3 engage T3 with 3",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read.",
+    "Note 5: a line the writer added on how the brief was read.",
+    "Note 6: a line the writer added on how the brief was read.",
+    "Note 7: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "number": 4,
+   "name": "Log and rail",
+   "par_time_s": 120,
+   "rounds": 20,
+   "points": 20,
+   "time_text": "120 sec/2 min plate",
+   "start": "At the start box, rifle unloaded",
+   "positions": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    }
+   ],
+   "positions_text": "3 positions on the prop",
+   "targets": [
+    {
+     "id": "KYL",
+     "range_m": 22,
+     "label": "KYL rack @ 22m",
+     "size_text": "KYL rack"
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "KYL",
+     "rounds": 5
+    },
+    {
+     "position": "P2",
+     "target": "KYL",
+     "rounds": 5
+    },
+    {
+     "position": "P3",
+     "target": "KYL",
+     "rounds": 10
+    }
+   ],
+   "sequence_complete": false,
+   "brief": "On the start signal, from position 1 engage KYL with 5 rounds; from position 2 engage KYL with 5 rounds; from position 3 engage KYL with 10 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "number": 5,
+   "name": "Stairs and skills",
+   "rounds": 20,
+   "points": 20,
+   "time_text": "A plate 120 sec/2 min. plate 130 sec 2 min 10 sec",
+   "start": "At the start box, rifle unloaded",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ],
+   "positions_text": "1 position on the prop",
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 72,
+     "label": "Target plate 1. 72m 19deg"
+    },
+    {
+     "id": "T2",
+     "range_m": 96,
+     "label": "Target plate 2. 96m 21deg"
+    },
+    {
+     "id": "T3",
+     "range_m": 16,
+     "label": "plate 3 16m large plate",
+     "size_text": "large plate"
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 4
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 4
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 4
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 4
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": false,
+   "brief": "On the start signal, from position 1 engage T1 with 4 rounds; from position 1 engage T3 with 1 round; from position 1 engage T2 with 4 rounds; from position 1 engage T3 with 1 round; from position 1 engage T1 with 4 rounds; from position 1 engage T3 with 1 round; from position 1 engage T2 with 4 rounds; from position 1 engage T3 with 1 round. Muzzle stays downrange at all times. Rifles start unloaded with the action",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read.",
+    "Note 5: a line the writer added on how the brief was read.",
+    "Note 6: a line the writer added on how the brief was read.",
+    "Note 7: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "number": 6,
+   "name": "Prone and wall and spool",
+   "par_time_s": 180,
+   "rounds": 20,
+   "points": 20,
+   "time_text": "180 sec/3 min plate",
+   "start": "At the start box, rifle unloaded",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ],
+   "positions_text": "1 position on the prop",
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 220,
+     "range_approx": true,
+     "label": "plate 1: plate 220m 12deg (plate TBC)",
+     "size_text": "plate"
+    },
+    {
+     "id": "T2",
+     "range_m": 284,
+     "range_approx": true,
+     "label": "plate 2: 300mm square (plate the plate) 284m 17deg \" \"",
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ],
+     "size_text": "300mm square"
+    },
+    {
+     "id": "T3",
+     "range_m": 334,
+     "label": "plate 3: plate 334m 14deg",
+     "size_text": "plate"
+    },
+    {
+     "id": "T4",
+     "range_m": 382,
+     "label": "plate 4: Large plate 382m 16deg",
+     "size_text": "Large plate"
+    },
+    {
+     "id": "T5",
+     "range_m": 382,
+     "label": "plate 5: Small square plate 382m 16deg",
+     "size_text": "Small square plate"
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 3,
+     "until_hit": true
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 3,
+     "until_hit": true
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 3,
+     "until_hit": true
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 3,
+     "until_hit": true
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 3,
+     "until_hit": true
+    }
+   ],
+   "sequence_complete": false,
+   "brief": "On the start signal, from position 1 engage T1 with 3 rounds until a hit; from position 1 engage T2 with 3 rounds until a hit; from position 1 engage T3 with 3 rounds until a hit; from position 1 engage T4 with 3 rounds until a hit; from",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read.",
+    "Note 5: a line the writer added on how the brief was read.",
+    "Note 6: a line the writer added on how the brief was read.",
+    "Note 7: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "number": 7,
+   "name": "Wall and tank trap and pipe and stairs",
+   "rounds": 20,
+   "points": 20,
+   "time_text": "A plate 130 sec/2 min 10 sec plate 2 min 10 sec plate/plate 2 mins.",
+   "start": "At the start box, rifle unloaded",
+   "positions": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    }
+   ],
+   "positions_text": "2 positions on the prop",
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 39,
+     "label": "plate 1 plate big then small plate hit big 39m",
+     "plates": [
+      {
+       "name": "big"
+      },
+      {
+       "name": "small"
+      }
+     ],
+     "size_text": "big, small"
+    },
+    {
+     "id": "T2",
+     "range_m": 75,
+     "label": "plate 2 \" \" 75m 4deg",
+     "plates": [
+      {
+       "name": "big"
+      },
+      {
+       "name": "small"
+      }
+     ],
+     "size_text": "big, small"
+    },
+    {
+     "id": "T3",
+     "range_m": 97,
+     "label": "plate 3 \" \" 97m 8deg",
+     "plates": [
+      {
+       "name": "big"
+      },
+      {
+       "name": "small"
+      }
+     ],
+     "size_text": "big, small"
+    },
+    {
+     "id": "T4",
+     "range_m": 135,
+     "label": "plate 4 \" \" 135m 9deg",
+     "plates": [
+      {
+       "name": "big"
+      },
+      {
+       "name": "small"
+      }
+     ],
+     "size_text": "big, small"
+    },
+    {
+     "id": "T5",
+     "range_m": 156,
+     "label": "plate 5 \" \" 156m 12deg",
+     "plates": [
+      {
+       "name": "big"
+      },
+      {
+       "name": "small"
+      }
+     ],
+     "size_text": "big, small"
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 2
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 2
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 2
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 2
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 2
+    },
+    {
+     "position": "P2",
+     "target": "T5",
+     "rounds": 2
+    },
+    {
+     "position": "P2",
+     "target": "T4",
+     "rounds": 2
+    },
+    {
+     "position": "P2",
+     "target": "T3",
+     "rounds": 2
+    },
+    {
+     "position": "P2",
+     "target": "T2",
+     "rounds": 2
+    },
+    {
+     "position": "P2",
+     "target": "T1",
+     "rounds": 2
+    }
+   ],
+   "sequence_complete": false,
+   "brief": "On the start signal, from position 1 engage T1 with 2 rounds; from position 1 engage T2 with 2 rounds; from position 1 engage T3 with 2 rounds; from position 1 engage T4 with 2 rounds; from position 1 engage T5 with 2 rounds; from position 2 engage T5 with 2 rounds; from position 2 engage T4 with 2 rounds; from",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read.",
+    "Note 5: a line the writer added on how the brief was read.",
+    "Note 6: a line the writer added on how the brief was read.",
+    "Note 7: a line the writer added on how the brief was read.",
+    "Note 8: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "number": 8,
+   "name": "Log and fence line",
+   "par_time_s": 120,
+   "rounds": 18,
+   "points": 18,
+   "time_text": "120 sec 2 min",
+   "start": "At the start box, rifle unloaded",
+   "positions": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    },
+    {
+     "id": "P5"
+    },
+    {
+     "id": "P6"
+    }
+   ],
+   "positions_text": "6 positions on the prop",
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 70,
+     "label": "3 plate big to small 70m",
+     "size_text": "3 plate"
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 3
+    },
+    {
+     "position": "P2",
+     "target": "T1",
+     "rounds": 3
+    },
+    {
+     "position": "P3",
+     "target": "T1",
+     "rounds": 3
+    },
+    {
+     "position": "P4",
+     "target": "T1",
+     "rounds": 3
+    },
+    {
+     "position": "P5",
+     "target": "T1",
+     "rounds": 3
+    },
+    {
+     "position": "P6",
+     "target": "T1",
+     "rounds": 3
+    }
+   ],
+   "sequence_complete": false,
+   "brief": "On the start signal, from position 1 engage T1 with 3 rounds; from position 2 engage T1 with 3 rounds; from position 3 engage T1 with 3 rounds; from position 4 engage T1 with 3 rounds; from position 5 engage T1 with 3 rounds; from position 6",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "number": 9,
+   "name": "Bench and ladder and rail",
+   "rounds": 30,
+   "points": 30,
+   "time_text": "A plate 4 mins. plate 4 min 30 sec",
+   "positions": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    },
+    {
+     "id": "P5"
+    },
+    {
+     "id": "P6"
+    },
+    {
+     "id": "P7"
+    },
+    {
+     "id": "P8"
+    },
+    {
+     "id": "P9"
+    },
+    {
+     "id": "P10"
+    },
+    {
+     "id": "P11"
+    },
+    {
+     "id": "P12"
+    },
+    {
+     "id": "P13"
+    },
+    {
+     "id": "P14"
+    },
+    {
+     "id": "P15"
+    }
+   ],
+   "positions_text": "15 positions on the prop",
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 128,
+     "label": "pink/blue diamond 128m 6deg"
+    },
+    {
+     "id": "T2",
+     "range_m": 112,
+     "label": "pink plate 112m 5deg"
+    },
+    {
+     "id": "T3",
+     "range_m": 80,
+     "label": "plate 80m 2deg"
+    },
+    {
+     "id": "T4",
+     "range_m": 42,
+     "label": "plate pink of target plate 42m"
+    },
+    {
+     "id": "T5",
+     "range_m": 42,
+     "label": "plate green of target plate 42m"
+    },
+    {
+     "id": "T6",
+     "range_m": 33,
+     "label": "pink/green diamond 33m"
+    },
+    {
+     "id": "T7",
+     "range_m": 33,
+     "label": "A plate small blue. plate big blue 33m"
+    },
+    {
+     "id": "T8",
+     "range_m": 33,
+     "label": "small pink plate 33m"
+    },
+    {
+     "id": "T9",
+     "range_m": 60,
+     "label": "A \" plate small blue. \" plate \" plate big plate of target plate. 60m"
+    },
+    {
+     "id": "T10",
+     "range_m": 65,
+     "label": "green diamond 65m"
+    },
+    {
+     "id": "T11",
+     "range_m": 70,
+     "label": "Far plate pink/blue 70m"
+    },
+    {
+     "id": "T12",
+     "range_m": 15,
+     "label": "green plate 15m"
+    },
+    {
+     "id": "T13",
+     "range_m": 15,
+     "label": "plate (plate on pink plate of plate) 15m"
+    },
+    {
+     "id": "T14",
+     "range_m": 38,
+     "label": "plate 38m"
+    },
+    {
+     "id": "T15",
+     "range_m": 54,
+     "label": "pink/blue by fence. 54m"
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 2
+    },
+    {
+     "position": "P2",
+     "target": "T2",
+     "rounds": 2
+    },
+    {
+     "position": "P3",
+     "target": "T3",
+     "rounds": 2
+    },
+    {
+     "position": "P4",
+     "target": "T4",
+     "rounds": 2
+    },
+    {
+     "position": "P5",
+     "target": "T5",
+     "rounds": 2
+    },
+    {
+     "position": "P6",
+     "target": "T6",
+     "rounds": 2
+    },
+    {
+     "position": "P7",
+     "target": "T7",
+     "rounds": 2
+    },
+    {
+     "position": "P8",
+     "target": "T8",
+     "rounds": 2
+    },
+    {
+     "position": "P9",
+     "target": "T9",
+     "rounds": 2
+    },
+    {
+     "position": "P10",
+     "target": "T10",
+     "rounds": 2
+    },
+    {
+     "position": "P11",
+     "target": "T11",
+     "rounds": 2
+    },
+    {
+     "position": "P12",
+     "target": "T12",
+     "rounds": 2
+    },
+    {
+     "position": "P13",
+     "target": "T13",
+     "rounds": 2
+    },
+    {
+     "position": "P14",
+     "target": "T14",
+     "rounds": 2
+    },
+    {
+     "position": "P15",
+     "target": "T15",
+     "rounds": 2
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 2 rounds; from position 2 engage T2 with 2 rounds; from position 3 engage T3 with 2 rounds; from position 4 engage T4 with 2",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read.",
+    "Note 5: a line the writer added on how the brief was read.",
+    "Note 6: a line the writer added on how the brief was read.",
+    "Note 7: a line the writer added on how the brief was read."
+   ]
+  }
+ ]
+}

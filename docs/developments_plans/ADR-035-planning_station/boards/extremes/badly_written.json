@@ -1,0 +1,114 @@
+{
+ "format": "owmc-match/1",
+ "match": {
+  "name": "Extremes: a file written badly",
+  "wind_flags": "yes"
+ },
+ "stages": [
+  {
+   "number": 2,
+   "name": "Out of order",
+   "par_time_s": 120,
+   "rounds": 2,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 120
+    }
+   ],
+   "sequence": [
+    {
+     "position": null,
+     "target": "T1",
+     "rounds": 2
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Two at T1."
+  },
+  {
+   "number": 1,
+   "name": "Names a missing target",
+   "par_time_s": 120,
+   "rounds": 2,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 90
+    }
+   ],
+   "sequence": [
+    {
+     "position": null,
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": null,
+     "target": "T9",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "T1 then T9."
+  },
+  {
+   "number": 2,
+   "name": "A second stage 2",
+   "par_time_s": 120,
+   "rounds": 2,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 0
+    },
+    {
+     "id": "T2",
+     "range_m": 5000
+    }
+   ],
+   "sequence": [
+    {
+     "position": null,
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": null,
+     "target": "T2",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Ranges nobody can shoot."
+  },
+  {
+   "number": 5,
+   "name": "After a gap",
+   "par_time_s": 120,
+   "rounds": 1,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 150
+    }
+   ],
+   "sequence": [
+    {
+     "position": null,
+     "target": "T1",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Stages 3 and 4 are missing."
+  },
+  {
+   "name": "No number at all",
+   "targets": [],
+   "sequence": [],
+   "sequence_complete": false,
+   "brief": "?"
+  }
+ ]
+}

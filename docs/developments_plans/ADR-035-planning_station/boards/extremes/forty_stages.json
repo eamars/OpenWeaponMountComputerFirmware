@@ -1,0 +1,3165 @@
+{
+ "format": "owmc-match/1",
+ "match": {
+  "name": "Extremes: a two-day match of forty stages",
+  "date": "2026-12-01",
+  "notes": [
+   "Made up to try the screens with more stages than a page holds."
+  ]
+ },
+ "stages": [
+  {
+   "number": 1,
+   "name": "Barricade",
+   "par_time_s": 120,
+   "rounds": 6,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 194,
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "range_m": 136,
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T3 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "name": "Tank trap",
+   "par_time_s": 120,
+   "rounds": 2,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T1 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "name": "Ramp",
+   "par_time_s": 120,
+   "rounds": 2,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 484,
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T1 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "name": "Rooftop",
+   "par_time_s": 120,
+   "rounds": 4,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 132,
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T2 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "name": "Tyre",
+   "par_time_s": 120,
+   "rounds": 12,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 103,
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "range_m": 176,
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T5",
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T6",
+     "range_m": 232,
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T6",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T6",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T6 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 6,
+   "name": "Spool",
+   "par_time_s": 120,
+   "rounds": 10,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 250,
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "range_m": 584,
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "range_m": 516,
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    },
+    {
+     "id": "T5",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T5 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 7,
+   "name": "Rungs",
+   "par_time_s": 120,
+   "rounds": 12,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    },
+    {
+     "id": "T5",
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T6",
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T6",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T6",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T6 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 8,
+   "name": "Prone",
+   "par_time_s": 120,
+   "rounds": 6,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 499,
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T3 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 9,
+   "name": "Skills over the long creek by the old woolshed",
+   "par_time_s": 120,
+   "rounds": 4,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 540,
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 119,
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T2 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 10,
+   "name": "Log",
+   "par_time_s": 120,
+   "rounds": 12,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 398,
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "range_m": 316,
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T5",
+     "range_m": 357,
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    },
+    {
+     "id": "T6",
+     "range_m": 435,
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T6",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T6",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T6 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 11,
+   "name": "Barricade",
+   "par_time_s": 120,
+   "rounds": 8,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 159,
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "range_m": 263,
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "range_m": 293,
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T4 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 12,
+   "name": "Tank trap",
+   "par_time_s": 120,
+   "rounds": 8,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 451,
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "range_m": 480,
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "range_m": 465,
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T4 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 13,
+   "name": "Ramp",
+   "par_time_s": 120,
+   "rounds": 8,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "range_m": 226,
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T4 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 14,
+   "name": "Rooftop",
+   "par_time_s": 120,
+   "rounds": 2,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T1 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 15,
+   "name": "Tyre",
+   "par_time_s": 120,
+   "rounds": 8,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 587,
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "range_m": 441,
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T4 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 16,
+   "name": "Spool",
+   "par_time_s": 120,
+   "rounds": 8,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 146,
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T4 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 17,
+   "name": "Rungs",
+   "par_time_s": 120,
+   "rounds": 10,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T5",
+     "range_m": 298,
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T5 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 18,
+   "name": "Prone over the long creek by the old woolshed",
+   "par_time_s": 120,
+   "rounds": 6,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 539,
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "range_m": 535,
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T3 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 19,
+   "name": "Skills",
+   "par_time_s": 120,
+   "rounds": 4,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 144,
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 311,
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T2 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 20,
+   "name": "Log",
+   "par_time_s": 120,
+   "rounds": 4,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 580,
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T2 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 21,
+   "name": "Barricade",
+   "par_time_s": 120,
+   "rounds": 12,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    },
+    {
+     "id": "T5",
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T6",
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T6",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T6",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T6 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 22,
+   "name": "Tank trap",
+   "par_time_s": 120,
+   "rounds": 12,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 307,
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "range_m": 594,
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T5",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T6",
+     "range_m": 570,
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T6",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T6",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T6 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 23,
+   "name": "Ramp",
+   "par_time_s": 120,
+   "rounds": 12,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 523,
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "range_m": 392,
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "range_m": 397,
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T5",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T6",
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T6",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T6",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T6 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 24,
+   "name": "Rooftop",
+   "par_time_s": 120,
+   "rounds": 4,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T2 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 25,
+   "name": "Tyre",
+   "par_time_s": 120,
+   "rounds": 2,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T1 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 26,
+   "name": "Spool",
+   "par_time_s": 120,
+   "rounds": 4,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 484,
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 445,
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T2 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 27,
+   "name": "Rungs over the long creek by the old woolshed",
+   "par_time_s": 120,
+   "rounds": 12,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "range_m": 525,
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T5",
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T6",
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T6",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T6",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T6 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 28,
+   "name": "Prone",
+   "par_time_s": 120,
+   "rounds": 4,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T2 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 29,
+   "name": "Skills",
+   "par_time_s": 120,
+   "rounds": 6,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 257,
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 286,
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "range_m": 597,
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T3 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 30,
+   "name": "Log",
+   "par_time_s": 120,
+   "rounds": 2,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 402,
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T1 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 31,
+   "name": "Barricade",
+   "par_time_s": 120,
+   "rounds": 10,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 569,
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T5",
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T5 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 32,
+   "name": "Tank trap",
+   "par_time_s": 120,
+   "rounds": 10,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 570,
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T5",
+     "range_m": 559,
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T5 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 33,
+   "name": "Ramp",
+   "par_time_s": 120,
+   "rounds": 2,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 104,
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T1 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 34,
+   "name": "Rooftop",
+   "par_time_s": 120,
+   "rounds": 10,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 323,
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "range_m": 586,
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "range_m": 293,
+     "plates": [
+      {
+       "width_mm": 200
+      }
+     ]
+    },
+    {
+     "id": "T5",
+     "range_m": 247,
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T5",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T5 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 35,
+   "name": "Tyre",
+   "par_time_s": 120,
+   "rounds": 8,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T4 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 36,
+   "name": "Spool over the long creek by the old woolshed",
+   "par_time_s": 120,
+   "rounds": 2,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 286,
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T1 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 37,
+   "name": "Rungs",
+   "par_time_s": 120,
+   "rounds": 4,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 75
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T2 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 38,
+   "name": "Prone",
+   "par_time_s": 120,
+   "rounds": 4,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 136,
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T2 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 39,
+   "name": "Skills",
+   "par_time_s": 120,
+   "rounds": 4,
+   "targets": [
+    {
+     "id": "T1",
+     "plates": [
+      {
+       "width_mm": 300
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 481,
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T2 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  },
+  {
+   "number": 40,
+   "name": "Log",
+   "par_time_s": 120,
+   "rounds": 8,
+   "targets": [
+    {
+     "id": "T1",
+     "range_m": 240,
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    },
+    {
+     "id": "T2",
+     "range_m": 134,
+     "plates": [
+      {
+       "width_mm": 50
+      }
+     ]
+    },
+    {
+     "id": "T3",
+     "range_m": 386,
+     "plates": [
+      {
+       "width_mm": 150
+      }
+     ]
+    },
+    {
+     "id": "T4",
+     "range_m": 58,
+     "plates": [
+      {
+       "width_mm": 100
+      }
+     ]
+    }
+   ],
+   "sequence": [
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T1",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T2",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T3",
+     "rounds": 1
+    },
+    {
+     "position": "P1",
+     "target": "T4",
+     "rounds": 1
+    }
+   ],
+   "sequence_complete": true,
+   "brief": "Engage targets T1 to T4 twice from one position.",
+   "positions": [
+    {
+     "id": "P1"
+    }
+   ]
+  }
+ ]
+}
