@@ -38,7 +38,8 @@ TAG_BG = "#6b5000"                      # "look here": a filled tag, a shape as 
 CAPTION = "#bdbdbd"
 SOFT = "#e0e0e0"
 AMBER = "#ffb300"
-INFO_RING = "border-radius:22px;box-shadow:inset 0 0 0 2px #303033"     # information, not a button
+INFO_RING = "border-radius:22px"       # information: no fill and no outline, so it never looks pressed or picked
+FOCUS_VISIBLE = False                   # the ring shows only while keys are pressed; the boards draw the station touched
 
 RIFLE = "TAC22-16"
 RIFLE_LINE = "319 m/s • zero 50 m"
@@ -133,9 +134,9 @@ def screen(inner):
 
 def card(x, y, w, h, inner="", bg=GREY, ring=False, style="", focus=False, tap=True):
     """A filled shape: a button unless tap=False (a row read, not pressed). The board check holds a button to 96 px
-    on its short side."""
+    on its short side. focus marks the keyboard's place, drawn only while keys are in use (FOCUS_VISIBLE)."""
     r = "box-shadow:inset 0 0 0 3px #fff;" if ring else ""
-    r = f"outline:4px solid {ORANGE};outline-offset:4px;" if focus else r
+    r = f"outline:4px solid {ORANGE};outline-offset:4px;" if focus and FOCUS_VISIBLE else r
     return box(x, y, w, h, inner, f"background:{bg};border-radius:22px;box-sizing:border-box;{r}{style}"
                                   f"{'--tap:1;' if tap else ''}")
 
@@ -373,7 +374,8 @@ def B1():
               note("Its number and name, its targets on a line, and where it stands: no more, so it reads at arm's "
                    "length. Rounds, time and targets are on the stage's page. The line runs to the match's farthest "
                    "target, its ticks labelled: a near stage, a far one and a spread one tell apart at a glance."),
-              note("The next stage to shoot has the ring: <b>Enter</b> opens it, the arrows move the ring.")),
+              note("<b>Enter</b> opens the next stage to shoot, named on the line along the bottom; with keys "
+                   "pressed, the ring shows which, and the arrows move it.")),
           col(400, head("WHERE IT STANDS"),
               note("<b>Drops ready</b>: its ranges in and its drops worked out, its line of fire still to find at "
                    "its walk; before the walks, that is most stages, so it is words, not a tag. <b>Ready</b>: it can "
@@ -569,7 +571,7 @@ def states_strip():
     for i, (st, cap) in enumerate(cells):
         x, y = (i % 4) * 320, (i // 4) * 120
         out += (f'<div style="position:absolute;left:{x}px;top:{y}px;width:300px;font:600 14px Inter,sans-serif;'
-                f'color:#d0d0d4">{cap}</div>')
+                f'color:#55555a">{cap}</div>')
         out += (f'<div style="position:absolute;left:{x}px;top:{y + 24}px;transform:scale(0.8);transform-origin:0 0">' +
                 themed(f'<div style="position:relative;width:316px;height:112px;background:#000;border-radius:6px">'
                        f'{send_action(8, 8, 300, st)}</div>') + '</div>')
@@ -595,7 +597,7 @@ def B2():
                    "rifle carries the plan's holds, and the rows follow them (35.10).")),
           col(400, head("THE STEP TO THE RIFLE"),
               note("A stage goes to the rifle whole or not at all: while it lacks a range or its line of fire, the "
-                   "corner is that, ringed (<b>Wind</b>, <b>Line of fire</b>, <b>Find ranges</b>), so no \"?\" "
+                   "corner is that step, in orange (<b>Wind</b>, <b>Line of fire</b>, <b>Find ranges</b>), so no \"?\" "
                    "ever reaches the rifle, where a blank would read as no hold. With no Kestrel and nothing typed, "
                    "<b>Wind</b> opens the wind by hand (35.3)."),
               note("<b>Send to the rifle</b> readies the stage; the rifle takes it when Pull is pressed on it, "
@@ -634,7 +636,7 @@ def range_row(x, y, w, h, tid, label, r, current=False, typing=None):
              f'<div style="flex:1;min-width:0">{stacked([(label + (" • 3 plate KYL" if w >= 560 else ""), CAP, "#fff"), (dope, CAP, CAPTION)], pad=0)}'
              f'</div><div style="font-size:{VALUE}px;line-height:40px;color:{colour};text-align:right;width:150px">{val}'
              f'</div></div>')
-    return card(x, y, w, h, inner, focus=current)
+    return card(x, y, w, h, inner, CURRENT if current else GREY, focus=current)
 
 
 def fire_row(x, y, w, h, bearing=None, current=False):
@@ -643,7 +645,7 @@ def fire_row(x, y, w, h, bearing=None, current=False):
     inner = (f'<div style="height:100%;display:flex;align-items:center;padding:0 20px;gap:18px;box-sizing:border-box">'
              f'<div style="flex:1;min-width:0">{stacked([("Line of fire", BODY, "#fff"), ("the way the stage is shot", CAP, CAPTION)], pad=0)}'
              f'</div><div style="font-size:{VALUE}px;line-height:40px;text-align:right">{val}</div></div>')
-    return card(x, y, w, h, inner, focus=current)
+    return card(x, y, w, h, inner, CURRENT if current else GREY, focus=current)
 
 
 def keypad(x, y, w, kh=104):
@@ -781,7 +783,8 @@ def B3():
       row(col(1280, head("THE WIND BY HAND: NO LINE OF FIRE NEEDED"), hand_wind_screen()), top=32) +
       row(col(400, head("THE TARGETS"),
               note("As the matchbook names them, with its words beside. A target with no range has the tag "
-                   "<b>Range?</b> and no dope. The one being typed has the ring; the arrows, or a tap, move it."),
+                   "<b>Range?</b> and no dope. The one being typed has the pale fill: where you are; the arrows, or a "
+                   "tap, move to another."),
               note("<b>Next</b> says what it keeps and where it goes: <b>T2 at 135 m, then T3</b>. After the last "
                    "target it goes to the line of fire, then back to the stage, its dope ready.")),
           col(400, head("THE LINE OF FIRE"),
@@ -979,9 +982,9 @@ def rifle_row(x, y, w, h, name, line, in_use=False, here=False, focus=False):
 def find_box(x, y, w, typed, count):
     words = (f'{typed}<span style="color:{ORANGE}">|</span>' if typed else
              f'<span style="color:{CAPTION}">Type to find a rifle</span>')
-    return box(x, y, w, 80, f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
-                            f'padding:0 20px;font-size:{BODY}px"><div>{words}</div><div style="font-size:{CAP}px;'
-                            f'color:{CAPTION}">{count}</div></div>', INFO_RING)
+    return card(x, y, w, 96, f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
+                             f'padding:0 20px;font-size:{BODY}px"><div>{words}</div><div style="font-size:{CAP}px;'
+                             f'color:{CAPTION}">{count}</div></div>')
 
 
 def edit_value(x, y, w, h, caption, value):
@@ -1003,7 +1006,7 @@ def rifles_screen():
            action(X0 + CW - 220 - GAP - 280, EDGE, 280, 96, "Use this rifle", size=28))
     lst = find_box(X0, 128, lw, "6.5", "2 of 14")
     shown = [r for r in RIFLES if "6.5" in r[0]]
-    lst += "".join(rifle_row(X0, 224 + i * 104, lw, 96, n, l, here=(i == 0), focus=(i == 0))
+    lst += "".join(rifle_row(X0, 240 + i * 104, lw, 96, n, l, here=(i == 0), focus=(i == 0))
                    for i, (n, l) in enumerate(shown))
     name = "6.5cm-140-24"
     page = box(rx, 128, rw, 64, stacked([(name, 32, "#fff"), ("from the Kestrel 5700 • 2 Dec", CAP, CAPTION)],
@@ -1016,7 +1019,7 @@ def rifles_screen():
     page += (card(rx, 544, bw, 96, centred("Duplicate", BODY, sub="for a new load", sub_colour=CAPTION)) +
              card(rx + bw + GAP, 544, bw, 96, centred("Rename", BODY)) +
              card(rx + 2 * (bw + GAP), 544, bw, 96, centred("Remove", BODY)))
-    keys = [("a … z", "find"), ("↑ ↓", "rifles"), ("Enter", "use the ringed rifle"), ("Tab", "its values")]
+    keys = [("a … z", "find"), ("↑ ↓", "rifles"), ("Enter", "use this rifle"), ("Tab", "its values")]
     return screen(rail("rifles") + head_ + add + lst + page + key_strip(X0, 656, CW, keys))
 
 
@@ -1032,7 +1035,7 @@ def removed_screen():
                       focus=(i == 0)) +
                  card(X0 + CW - 220, y, 220, 96, centred("Put back", BODY)))
     forget = card(X0, 544, 360, 96, centred("Remove for good…", BODY, ON, "asks first", ON_SOFT), DANGER)
-    keys = [("↑ ↓", "rifles"), ("Enter", "put the ringed one back"), ("Esc", "back")]
+    keys = [("↑ ↓", "rifles"), ("Enter", "put the first one back"), ("Esc", "back")]
     return screen(rail("rifles") + head_ + rows + forget + key_strip(X0, 656, CW, keys))
 
 
@@ -1108,7 +1111,7 @@ def load_screen():
                   + check_line(True, "Times and round counts", "120 s each, 106 rounds in all")
                   + '</div>', INFO_RING)
     use = action(rx, 544, rw, 96, "Use this match", size=30)
-    keys = [("↑ ↓", "matches"), ("Enter", "use the ringed match"), ("Esc", "back")]
+    keys = [("↑ ↓", "matches"), ("Enter", "use this match"), ("Esc", "back")]
     return screen(rail("match") + head_ + files + waiting + summary + use + key_strip(X0, 656, CW, keys))
 
 
@@ -1238,7 +1241,7 @@ def B7():
               note("Tap a shot to pick it, then its target and its rounds under it. <b>Add a shot</b> puts one after "
                    "it; rounds down to none takes it away."),
               note("<b>Why</b> is picked, not typed: four reasons cover the day, and <b>Other</b> opens a line to "
-                   "type. While that line has the ring, letters type into it."),
+                   "type. While that line is open, letters type into it."),
               note("With the keyboard: the arrows move between shots, a target's number picks it, + and − the "
                    "rounds, Enter is <b>Done</b>, Esc is <b>Cancel</b>.")),
           col(400, head("THE MATCHBOOK STAYS"),
@@ -1263,6 +1266,16 @@ KEY_ROWS = [["Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "+", 
 FIELD_KEYS = {"Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "+", "⌫", "↑", "↓", "←", "→", "Enter",
               ". ,", "Tab"}
 JUMP_KEYS = {"m": "Match", "w": "Weather", "r": "Rifles", "s": "Settings"}
+
+
+def keys_in_use(make):
+    """A screen as it is while keys are pressed: the ring shown."""
+    global FOCUS_VISIBLE
+    FOCUS_VISIBLE = True
+    try:
+        return make()
+    finally:
+        FOCUS_VISIBLE = False
 
 
 def keyboard_drawing(kw=82, kh=76, g=6):
@@ -1297,7 +1310,7 @@ KEY_TABLE = [
     ("", "The match", "A stage", "Ranges", "Changing a stage"),
     ("Arrows", "move between stages", "move between targets", "targets, then the line of fire; ← → the clock",
      "move between targets and shots"),
-    ("Enter", "open the ringed stage", "what is ringed: what the stage lacks, else Send",
+    ("Enter", "open the stage the arrows reach", "the orange step: what the stage lacks, else Send",
      "keep the range or the line, next",
      "Done"),
     ("Esc", "-", "back to the match", "back; ranges kept", "Cancel"),
@@ -1313,8 +1326,8 @@ def key_table():
     rows = []
     for i, cells in enumerate(KEY_TABLE):
         tds = "".join(
-            f'<td style="padding:8px 12px;border-bottom:1px solid #2e2e32;'
-            f'{"color:#a8a8ad;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase" if i == 0 else "font-size:15px;color:" + ("#f0f0f0" if j else MAIN) + (";font-weight:600" if j == 0 else "")}">'
+            f'<td style="padding:8px 12px;border-bottom:1px solid #d8d8dc;'
+            f'{"color:#6e6e73;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase" if i == 0 else "font-size:15px;color:" + ("#161616" if j else MAIN) + (";font-weight:600" if j == 0 else "")}">'
             f'{c}</td>' for j, c in enumerate(cells))
         rows.append(f"<tr>{tds}</tr>")
     return (f'<table style="border-collapse:collapse;width:1280px;font-family:Inter,sans-serif;'
@@ -1327,6 +1340,7 @@ def B8():
     return (title(B8_TITLE, "The keyboard stays on the station. What each key does, and which ones the field needs: "
                             "one key each, along the edges, where a gloved thumb finds them by feel.") +
       row(col(1290, keyboard_drawing()), top=28) +
+      row(col(1280, head("WHILE KEYS ARE PRESSED: THE RING ON THE NEXT STEP"), keys_in_use(stage_screen)), top=32) +
       row(col(400, head("ORANGE: THE FIELD'S KEYS"),
               note("The digits with <b>-</b>, <b>+</b> and the point, <b>Enter</b>, <b>⌫</b>, <b>Esc</b>, <b>Tab</b> "
                    "and the arrows. Each one key, no <b>Sym</b> held: a range, a pressure or a wind is typed as it "
@@ -1345,9 +1359,10 @@ def B8():
                    "stops reading it, says so, and opens the screen's keypad (35.3). It reads it again once every "
                    "key is let go.")),
           col(400, head("THE ORANGE RING"),
-              note("Where the keys go, always shown, outside the edge so it shows on an orange button too. "
-                   "<b>Enter</b> does what is ringed; each screen opens with its next step ringed. The arrows move "
-                   "it, and so does a touch.")),
+              note("Where the keys go, shown only while keys are pressed: the first key brings it, on the screen's "
+                   "next step, and a touch puts it away, so on a touched screen it never stands beside a picked "
+                   "or open thing. Outside the edge, so it shows on an orange button too. <b>Enter</b> does what is "
+                   "ringed; the arrows move it. The line along the bottom names what Enter does either way.")),
           col(400, head("READ AS PRESSES AND RELEASES"),
               note("The station reads each key's press and release, so a held arrow or <b>+</b> repeats and a key "
                    "that does not let go is noticed.")), gap=40))
@@ -1357,7 +1372,7 @@ def B8():
 
 def _half(title_text, scr):
     return (f'<div style="width:620px;height:374px;overflow:hidden"><div style="font:600 14px Inter,sans-serif;'
-            f'color:#d0d0d4;height:24px">{title_text}</div><div style="transform:scale(0.48);transform-origin:0 0;'
+            f'color:#55555a;height:24px">{title_text}</div><div style="transform:scale(0.48);transform-origin:0 0;'
             f'width:1280px;height:720px">{scr}</div></div>')
 
 
@@ -1525,13 +1540,14 @@ def _mini(inner, w=316, h=112):
 
 
 def _swatch(label, meaning, inner):
-    return (f'<div style="width:250px"><div style="font:600 15px Inter,sans-serif;color:#f0f0f0;margin-bottom:2px">'
-            f'{label}</div><div style="font:14px Inter,sans-serif;color:#a8a8ad;height:40px">{meaning}</div>'
+    return (f'<div style="width:250px"><div style="font:600 15px Inter,sans-serif;color:#161616;margin-bottom:2px">'
+            f'{label}</div><div style="font:14px Inter,sans-serif;color:#6e6e73;height:40px">{meaning}</div>'
             f'{_mini(inner)}</div>')
 
 
 def states_row():
-    looks = [("The ring", "the keyboard's place: where Enter acts", card(8, 8, 300, 96, centred("Ranges", BODY), focus=True)),
+    looks = [("The ring", "the keys' place, only while keys are pressed",
+              keys_in_use(lambda: card(8, 8, 300, 96, centred("Ranges", BODY), focus=True))),
              ("The pale fill", "where you are: the part, the open row", card(8, 8, 300, 96, centred("Match", BODY), CURRENT)),
              ("A tick", "chosen, in use, on: a shape, not a colour", choice(8, 8, 300, 96, "2 min", True)),
              ("Solid orange", "the one main action of the screen", action(8, 8, 300, 96, "Send to the rifle", size=28)),
@@ -1543,9 +1559,9 @@ def states_row():
 
 
 def _frames(title_text, frames):
-    cells = "".join(f'<div><div style="font:600 14px Inter,sans-serif;color:#a8a8ad;margin-bottom:4px">{t}</div>'
+    cells = "".join(f'<div><div style="font:600 14px Inter,sans-serif;color:#6e6e73;margin-bottom:4px">{t}</div>'
                     f'{_mini(inner)}</div>' for t, inner in frames)
-    return (f'<div style="margin-bottom:22px"><div style="font:600 15px Inter,sans-serif;color:#f0f0f0;'
+    return (f'<div style="margin-bottom:22px"><div style="font:600 15px Inter,sans-serif;color:#161616;'
             f'margin-bottom:8px">{title_text}</div><div style="display:flex;gap:14px">{cells}</div></div>')
 
 
@@ -1649,13 +1665,18 @@ window.addEventListener('load', () => document.fonts.ready.then(settle).then(() 
 </script>"""
 
 
+BOARD_BG = (246, 246, 244)              # the bright board, #f6f6f4: its last row ends the board
 TALLEST = 12000                         # the measuring window: a board as tall fails, never cut quietly
 
 
 def measured(chrome, html, png):
     """A board's height, drawn in a window taller than any board; a board that fills it is an error, not a cut."""
     build.shoot(chrome, html, png, TALLEST)
-    height = build.measure(png)
+    from PIL import Image
+    img = Image.open(png).convert("RGB")
+    height = next((y + 1 for y in range(img.height - 1, -1, -1) if img.getpixel((2, y)) == BOARD_BG), None)
+    if height is None:
+        raise SystemExit(f"{png.name}: no board found")
     if height >= TALLEST - 8:
         raise SystemExit(f"{png.name} fills the {TALLEST} px window: it would be cut")
     return height
@@ -1681,8 +1702,16 @@ def overflows(chrome, html_path):
 
 def page(height, inner):
     """The manual's board frame (parts.page), its sides narrower so the Tab5's 1280 px fit at their real size."""
-    return (f'<div style="width:1360px;height:{height};box-sizing:border-box;padding:44px 40px;background:#161618;'
-            f'font-family:Inter,sans-serif;color:#f0f0f0">{inner}</div>')
+    return (BRIGHT_BOARD + f'<div class="sb" style="width:1360px;height:{height};box-sizing:border-box;padding:44px 40px;'
+            f'background:#f6f6f4;font-family:Inter,sans-serif;color:#161616">{inner}</div>')
+
+
+# The station's boards are bright (the owner, 2026-12-17), screens and posters alike; the manual's shared frame classes
+# are dark, so they are set again here, for these boards only.
+BRIGHT_BOARD = ("<style>.sb h1{color:#161616}.sb>p{color:#55555a!important}.sb .note{color:#3a3a3e}"
+                ".sb .note b{color:#161616}.sb .h{color:#55555a}.sb table{color:#2a2a2e}"
+                ".sb td,.sb th{border-bottom-color:#d8d8dc}.sb th{color:#6e6e73}"
+                ".sb .scr{box-shadow:0 0 0 3px #c8c8cc}</style>")
 
 
 def main():

@@ -383,7 +383,12 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   Card carries a hold. The cost, accepted: the rifle can't say which row is dialled, so what to dial, and when, is
   the shooter's, from 35.10's Turret column. A stage with no plan sends the dope.
 - **A hold is written as on the unit:** drop "1.3", wind "R0.6", the gust after it; the table says mil once.
-- **One look for each state, on every page (35.11):** the ring is the keyboard's place; the pale fill is where you are
+- **The station's own design rules** are a skill, `.agents/skills/station-ui-design`, beside the unit's
+  `embedded-ui-design`: sizes, the states, the main action, confirmations, motion, and the board checks. The boards
+  are drawn on a bright frame (the owner, 2026-12-17), as the station's light theme is.
+- **One look for each state, on every page (35.11):** the ring is the keyboard's place, shown only while keys are
+  pressed (the first key brings it, a touch puts it away), so on a touched screen it never stands beside a picked or
+  open thing; the boards draw the station touched, and 35.8 shows it in use; the pale fill is where you are
   (the part, the open row); a tick is chosen, in use or on; solid orange is the one main action; a yellow tag is
   "look here"; red is what can't be undone, and asks first; running dots are work under way. Words, titles, target
   names and values are ink. This follows Apple's guidance, which keeps a highlight for where you are, a checkmark for

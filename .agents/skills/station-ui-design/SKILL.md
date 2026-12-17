@@ -1,0 +1,46 @@
+---
+name: station-ui-design
+description: Design rules for the planning station's screens (ADR-035: an M5Stack Tab5, 5" 1280 x 720 touch screen with a latched keyboard, used at a match bench and at the stage walk, read at arm's length, with gloves). Use before drawing, building or reviewing any station screen, board or control: sizes, the one look for each state (selected, where you are, the keyboard's place), the main action, warnings, confirmations, motion, and the board checks. The rifle-mounted unit has its own rules in embedded-ui-design.
+---
+
+# Station UI design
+
+The station: an M5Stack Tab5, 1280 x 720 px on 5" (about 0.0865 mm a pixel, 110.7 x 62.3 mm), a keyboard latched under it, held on a knee or set on a bench, read 40 to 70 cm away outdoors and through shooting glasses, touched with gloves. It plans; the unit on the rifle shows. The boards in `docs/developments_plans/ADR-035-planning_station/boards/station_boards.py` are the spec, and its helpers are the only way a board draws a thing.
+
+## Rules
+
+1. **Sizes for the eye at arm's length.** No word under 24 px (the unit's 18 to 20 px captions are 1.6 mm here, too small at 50 cm); values 32 to 40 px; the holds 48 px. What doesn't fit at these sizes goes to its own page, not smaller.
+2. **Every button at least 96 px on its short side, 16 px apart.** A row that is read and not pressed (the dope table) is drawn with `card(..., tap=False)` and nothing in it reacts to a finger; what changes it is a visible button beside it (Ranges, Change).
+3. **One look for each state, everywhere.** Never two looks for one meaning, never one look for two:
+
+   | Look | Means | Never used for |
+   |---|---|---|
+   | Pale fill (`CURRENT`) | where you are: the rail's part, the row whose page is open beside a list, the row being typed into, the shot being changed | chosen, in use, on |
+   | A tick, before the words | chosen, in use, on, connected (a choice of a set, the rifle in use, the 2 min window) | where you are |
+   | The orange ring | the keyboard's place, **shown only while keys are pressed**: the first key brings it on the screen's next step, a touch puts it away | anything on a touched screen |
+   | Solid orange | the screen's one main action | titles, values, picked things |
+   | A yellow tag (`tag()`) | look here: something missing, moved or to check | decoration, counts that need no action |
+   | Red (`DANGER`) | can't be undone, and asks first | anything that can be undone |
+   | Running dots (`WORKING`) | work under way (Waiting for Pull) | a state that is done |
+
+   A state is never colour alone: the tick and the tag are shapes, red has its words. Information (a brief, the wind in use, a total) has no fill and no outline, so nothing looks pressed or picked that is not. Boards draw the station touched, so no ring shows; `keys_in_use()` draws a screen as it is with keys (35.8, 35.11).
+4. **One main action, top right.** The screen's next step, in orange, in the header's trailing corner (as an iPad's navigation bar). It is what the stage lacks first (Wind, Line of fire, Find ranges), then Send. A button that can't act is not drawn; a step that can't be taken says why in its place.
+5. **Ask only before what can't be undone** (Apple, alerts). Removing a rifle asks nothing: it goes to a Removed list with Put back. The step that loses it for good is red, asks first, and sits away from the buttons used every day.
+6. **No words that explain the screen.** "Tap one to change it", "6 at most" belong in a board's notes. A screen's words name things and say what is so.
+7. **Draw only what was read or worked out.** A missing value reads missing ("Range?", "Line of fire?"); readings are never joined or animated between; a count says what an average is of ("average of 3 readings"). The rifle gets a stage whole or not at all, never a "?".
+8. **Motion only where it tells something:** work under way, a change the shooter didn't make, where a page came from. 100 to 300 ms, eased, never in the way of a tap, never the only sign, nothing looping but work under way. Whole-screen slides at 1280 x 720 are measured on a Tab5 before use; a fade is the fallback.
+9. **The keyboard and the finger reach everything.** Each screen's bottom line names its keys; every key action has a touch target and every touch target a key path. When the keyboard fails, the screen's keypad opens by itself and says so.
+10. **Write a hold as the unit does:** "1.3", "R0.6", the gust after it; a column says mil once.
+
+## Checks before a board is shown
+
+- Run `station_boards.py` (and `match_render.py` on the samples, the extremes and the owner's match files in `logs/matchbooks/all/`). Each board's line must show nothing after its height: no word under 24 px, nothing clipped, spilling or outside its box, no button under 96 px. The probe measures in Chrome once the fonts have loaded, with "…" turned off and exact widths; a board that fills the 12000 px window stops the build.
+- Look at the board yourself as someone who hasn't read the notes: does each state look like the rule says, and only that?
+- A board change redraws the canvas from its live copy, and the ADR's words beside it.
+
+## Sources
+
+- Apple HIG, read in a browser 2026-12-17: toggles (state by appearance, not colour alone), lists and tables (a highlight for where you are, a checkmark for an option chosen), segmented controls, alerts (no alert for what can be undone; a destructive action beside a Cancel), motion (purposeful, brief, optional, cancellable): https://developer.apple.com/design/human-interface-guidelines/toggles, .../lists-and-tables, .../segmented-controls, .../alerts, .../motion
+- Samsung One UI: layout (viewing area above, interaction area below), buttons (grey for moderate emphasis, colour for high), dialogs, motion (100 to 500 ms, eased): https://developer.samsung.com/one-ui/layout/basic.html, .../comp/button.html, .../comp/dialog.html, .../motion/basic.html
+- The web's focus-visible model: the keyboard's place drawn only when keys are in use.
+- The unit's rules, which this follows where the devices share a meaning: `.agents/skills/embedded-ui-design`.

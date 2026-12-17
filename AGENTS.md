@@ -63,7 +63,7 @@ Only those two older modules should print.
 
 **Style:** the skills in `.agents/skills`:
 - `c-style` for all C and C++;
-- `embedded-ui-design`, `lvgl-layout` and `lvgl-widget` for anything on screen;
+- `embedded-ui-design`, `lvgl-layout` and `lvgl-widget` for anything on the unit's screen; `station-ui-design` for the planning station's (ADR-035);
 - `esp32-debug` for work on a unit;
 - `python-venv` for host tools.
 

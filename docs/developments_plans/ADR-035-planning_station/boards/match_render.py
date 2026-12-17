@@ -314,7 +314,7 @@ LINE = None              # a match file gives no line of fire: it is found at th
 
 
 def main_action(x, y, w, label, sub):
-    """The stage's next step: orange, and ringed, so Enter does it."""
+    """The stage's next step: orange, and what Enter does."""
     return card(x, y, w, 96, centred(label, 28, kit.ON, sub, kit.ON_SOFT), MAIN, focus=True)
 
 
@@ -475,7 +475,8 @@ def match_screen(m, checks, page=0):
                                                     ("The file names the match and nothing else.", BODY, SOFT)],
                                                    pad=24, gap=10), INFO_RING))
     load = ""
-    keys = [("Enter", "open the ringed stage"), ("← → ↑ ↓", "stages"), ("W R S", "the other parts")]
+    keys = [("Enter", "open stage " + str(these[0]["number"] if these and these[0]["number"] is not None else 1)),
+            ("← → ↑ ↓", "stages"), ("W R S", "the other parts")]
     return screen(rail("match") + head_ + load + "".join(cards) + kit.key_strip(X0, 656, CW, keys))
 
 
@@ -501,7 +502,7 @@ def checks_screen(m, checks, refusal, name):
     summary = box(rx, EDGE, rw, 512, f'<div style="padding:22px 24px"><div style="font-size:32px;line-height:38px;'
                                      f'margin-bottom:16px">{title}</div>{lines}{more}</div>', INFO_RING)
     use = action(rx, 544, rw, 96, "Use this match", size=30)
-    keys = [("↑ ↓", "matches"), ("Enter", "use the ringed match"), ("Esc", "back")]
+    keys = [("↑ ↓", "matches"), ("Enter", "use this match"), ("Esc", "back")]
     return screen(rail("match") + head_ + files + summary + use + kit.key_strip(X0, 656, CW, keys))
 
 
@@ -520,10 +521,10 @@ def sheet(m, checks, refusal, name):
         shots += [(stage_title(s), stage_screen(s)) for s in m["stages"]]
         title = m["match"]["name"]
     cells = "".join(f'<div style="width:620px;height:374px;overflow:hidden"><div style="font:600 14px Inter,'
-                    f'sans-serif;color:#d0d0d4;height:24px">{t}</div><div style="transform:scale(0.48);'
+                    f'sans-serif;color:#55555a;height:24px">{t}</div><div style="transform:scale(0.48);'
                     f'transform-origin:0 0;width:1280px;height:720px">{s}</div></div>' for t, s in shots)
     inner = (f'<h1 style="margin:0 0 6px;font-size:24px">{esc(title)}</h1>'
-             f'<p style="margin:0 0 20px;color:#a8a8ad;font-size:14px">Every screen of this match as the rules make '
+             f'<p style="margin:0 0 20px;color:#6e6e73;font-size:14px">Every screen of this match as the rules make '
              f'it from its match file ({esc(name)}), at about half size.</p>'
              f'<div style="display:flex;flex-wrap:wrap;gap:16px 24px">{cells}</div>')
     return inner

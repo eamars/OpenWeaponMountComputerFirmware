@@ -36,7 +36,8 @@ Unit conversion for watch guidance: one watchOS point (2/326 inch) and one Wear 
     lists and tables). Where you are (the part open, the row whose page is beside the list): a lasting fill. Chosen,
     in use, on: a tick (a switch for an on/off row). The one main action: solid orange. Look here: a filled tag. Can't
     be undone: red, and it asks first. Work under way: something that runs, never a fill. The keyboard's place, on a
-    device with keys: the ring. The planning station (ADR-035, board 35.11) follows this whole; on the unit a selected
+    device with keys: the ring, shown only while keys are pressed. The planning station follows this whole (its own
+    skill, `station-ui-design`); on the unit a selected
     button is still the action's orange with a tick (below), the one difference, to settle when the unit's UI is next
     changed.
 16. **Ask only before what can't be undone.** What can be undone (removing a rifle that goes to a Removed list) asks
