@@ -704,13 +704,16 @@ the front face and its door stood out of the side.
    when open, and the power button, a flush TPU 95A cap.
 2. **The back cover, ASA:** a plate and a block rising inside the housing's walls to the kit's back, solid at a low
    infill, with pockets for the battery and the GNSS module. The kit is screwed to it by the Tab5's six back screw
-   holes and the keyboard's two; the housing by six screws into heat-set inserts. The parting line, a tongue in a
-   groove, has four drains hidden in its V-line.
+   holes and the keyboard's two; the housing by six screws that tap their own thread in corbels inside its walls.
+   The parting line, a tongue in a groove, has four drains hidden in its V-line.
 3. **Splash-resistant, built; sealed, explored.** No IP rating is claimed. The sealed option keeps the same housing
    and adds an O-ring in the groove, a keyboard skin, an acoustic membrane, a breather vent and a coat.
-4. **Fit by design, no test prints:** the kit located only by its screws, clearances that stay open across ASA's
-   whole shrink, printed meeting printed only at the tongue, foam and TPU taking up the rest. The kit's unmeasured
-   numbers are parameters at the top of the builder.
+4. **Fit by design, no test prints:** the kit located only by its screws, ASA's shrink taken out of the print files
+   (made 0.55% larger across the bed) so the screw holes line up, clearances that hold for the shrink that is left,
+   foam and TPU taking up the rest. The kit's unmeasured numbers are parameters at the top of the builder.
+5. **Printable as the owner prints, checked by the slicer:** each part sliced in Bambu Studio on the owner's profile
+   with supports switched on, to show where they would be needed: nowhere, but the back cover's screw bores, under
+   the stacked bridge layers that need none. The assembly is drawn step by step in the plan.
 
 **In this order, with the owner:**
 1. Measure the real kit, set the builder's parameters, run it again.

@@ -250,6 +250,23 @@ wrong.
   by the stated amount.
 - **info**: context only.
 
+## Checking the part in the slicer
+
+The checker reads every flat face that points down as a bridge, so a ledge held on one side only (a boss standing
+out from a wall, a pocket's top edge in a side wall) passes it and still needs support. The slicer tells them apart.
+`scripts/slice_check.py` slices STLs with Bambu Studio's command line on the owner's own printer, process and
+filament presets, once as they are (time, weight) and once with supports on, from the bed, at the profile's own
+threshold, and lists where the support and overhang walls fall:
+
+```
+python -I scripts/slice_check.py OUT_DIR part.stl:"Bambu ASA @BBL X2D 0.4 nozzle" door.stl:"Bambu TPU 95A @BBL X2D 0.4 nozzle"
+```
+
+Give it STLs already turned to their print orientation. A part is done when support appears only where the design
+means it (under stacked bridge layers, which the owner prints with supports off). The script's docstring lists the
+command line's traps. A support interface on the second nozzle (HIPS) crashes the command line, so it checks support
+in the part's own filament; where support goes is what matters.
+
 ## Working through the Fusion MCP without blocking it
 
 The owner's designs are large; one assembly takes about 7 GB in Fusion.

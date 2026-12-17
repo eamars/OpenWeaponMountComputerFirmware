@@ -46,28 +46,51 @@ cover** closes it from behind. Both are ASA, natural.
 | Back cover | The back and the last part of the walls. Its inside follows the kit's back: the battery, the GNSS module and the keyboard sit in pockets in a solid block (printed at 15% infill), not on thin bosses. The kit is screwed to it |
 
 - **The section is uniform all the way round:** a 1.5 mm 45° chamfer on the front edge, straight sides, a 0.6 × 0.6 mm
-  reveal at the parting line, a 2 mm 45° chamfer round the back; R8 corners in plan. Nothing stands out of a side: the
+  reveal at the parting line, a 1.5 mm 45° chamfer round the back, as the front; R8 corners in plan. Nothing stands out of a side: the
   USB-C door and the power button sit flush in pockets.
 - **Two colours, with meaning:** natural ASA for the housing; the two things a hand works (the USB-C door and the power
   button) in orange TPU 95A.
 - **No screw on the front or the sides.** All screws enter from the back, their heads in counterbores.
 - **The parting line is 7.8 mm above the back** (23.8 mm behind the front face), below the GNSS antenna's SMA, so
-  every opening in the sides is in the front housing and the SMA bulkhead's nut has a whole wall. The back cover is a
+  every opening in the sides is in the front housing and the SMA bulkhead's nut clamps a whole wall. The back cover is a
   plate with a block rising from it inside the housing's walls (0.2 mm off them) up to the kit's back. The skin lies
   0.6 mm in front of the kit's face, on foam: 2.2 mm from the kit's face to the housing's.
 - **Overall:** 134.0 × 138.0 × 31.6 mm.
 
 ### How it goes together
 
-1. Latch the keyboard onto the Tab5, fit the GNSS module and the battery, as without a case.
-2. Take out the Tab5's six back screws. Lay the kit face up onto the back cover's block and screw it from the back:
-   six M3 socket heads into the Tab5's own holes, two into the keyboard's, each deep in its bore on a 3 mm web.
-3. Put the foam strips on the Tab5's screen border and round the keyboard's keys (and, sealed, the O-ring in the back cover's groove).
-4. Lower the front housing over the kit. Its tongue drops into the back cover's groove.
-5. Six M3 button heads from the back, through the back cover, into heat-set inserts in bosses inside the front
-   housing's walls, below the kit.
-6. The power button's flange sits in a recess inside the wall, held there by the kit; the USB-C door hangs on a pin
-   through the wall, its knob behind it. No glue.
+Every step is done face down, on a soft cloth: the front housing is the tray the rest drops into. Nothing is glued.
+
+![1. The housing face down; the button cap from inside, the door from outside](assembly_1_housing.png)
+
+1. **The housing.** Lay it face down. Stick the foam strip (closed cell, 1.0 thick, 4 wide) on the inside of the
+   skin, round the screen's opening and round the keys' opening. Press the power button's cap into its hole from
+   inside, its flange in the recess. Push the USB-C door's pin through its hole from outside until the knob pops
+   through; press the plug home.
+
+![2. The kit face down; the back cover onto its back](assembly_2_cover_on_kit.png)
+
+2. **The kit.** Latch the keyboard onto the Tab5, fit the GNSS module and slide the battery in, as without a case.
+   With the antenna outside, screw the SMA adapter's male end onto the module's SMA, finger tight. Take out the
+   Tab5's six back screws. Lay the kit face down; set the back cover on its back, the battery and the module in their
+   pockets; eight M3 × 8 socket heads through the cover's bores: six into the Tab5's own holes, two into the
+   keyboard's. These hold the keyboard's joint too.
+
+![3. The kit on its cover into the housing](assembly_3_into_housing.png)
+
+3. **Into the housing.** Hold the kit by its cover, face down, and lower it into the housing: the USB-C port to the
+   door's side, the adapter into the top wall's slot. The cover's tongue-groove meets the housing's tongue, its key
+   drops into the slot under the adapter. The kit's side holds the button's flange in place.
+
+![4. Closed: six screws into the housing](assembly_4_closed.png)
+
+4. **Close it.** Six M3 × 10 button heads through the back cover into the housing's corbels. They cut their own
+   thread the first time: snug, not tight (ASA strips). With the antenna outside, the O-ring and nut on the adapter's
+   bulkhead thread outside, then the antenna or the dust cap.
+
+**Taking it apart** is the same backwards: six screws out, lift the kit on its cover out of the housing. The battery
+comes out only with the kit off its cover: it charges inside through USB-C (only while the Tab5 is on, and a pack
+run below 6 V must be taken out and put back to wake).
 
 ## The openings, one by one
 
@@ -78,26 +101,29 @@ Each opening of the kit, and what each option does with it. Closed means a solid
 | Screen | Yes | Opening 1.0 mm outside the active area each side, a 0.8 mm 45° chamfer and R2 corners; a closed-cell foam strip (1.0 thick) on the black border, so no gap shows and no dust gets under | The same, the foam squeezed 40% as the seal |
 | Keys | Yes | One opening round the key field, R2 corners, the foam strip round it; the keys stand 1.2 mm proud of the keyboard, the housing's face 2.2: the keys sit 1.0 below it, guarded (the skin thinned there if gloves need it) | A TPU 95A skin over the keys, 0.6 mm, a pocket over each key; its flange held between the housing and the keyboard's frame |
 | Keyboard's speaker slot | Its sound | A grille of five slots in the skin above it | The grille, with an adhesive acoustic membrane (ePTFE, IP67) behind it |
-| USB-C | Yes, to charge | Flush TPU door: a rounded plug in a rounded opening, its face flush in a 1.2 mm pocket, a nail notch at its edge; a pin at its other end through the wall, a knob behind it, so open it hangs beside the port and is never lost | The same door, its plug 0.3 mm larger than the opening all round: TPU takes the interference |
-| Power button | Yes | A TPU cap flush in the wall, a plunger 0.3 mm off the Tab5's button; its flange held inside | The same, its flange squeezed as a gasket |
+| USB-C | Yes, to charge | Flush TPU door: a rounded plug pressed into a rounded opening (0.05 mm a side), its face flush in a 1.2 mm pocket with 45° sides, a diamond nail notch at its end; a pin at its other end through the wall, a knob behind it, so open it hangs beside the port and is never lost | The same door, its plug 0.3 mm larger than the opening all round: TPU takes the interference |
+| Power button | Yes | A TPU cap flush in the wall, its inside 0.2 mm off the Tab5's button; its flange, 0.3 mm wider than the hole, held inside by the kit | The same, its flange squeezed as a gasket |
 | Port A, jack, USB-A | No | Closed | Closed |
 | Microphones, camera | No | Closed (the skin over them) | Closed |
 | MMCX ports | No | Closed | Closed |
-| GNSS antenna | Inside or out | Either way below | The same, the SMA bulkhead with its O-ring |
+| GNSS antenna | Inside or out | Either way below: outside, a U-slot under the bulkhead, filled by the back cover's key | The same, the bulkhead's O-ring |
 | microSD, tripod nut, battery | No | Inside | Inside |
 | Parting line | | Tongue in groove, 0.2 mm a side: a labyrinth, and the drains below | A silicone O-ring cord, Ø1.5, in the groove, 25% squeezed |
-| Screw holes | | Counterbores, open | The kit's eight screws with bonded sealing washers; the housing's six screws outside the O-ring, into blind inserts |
+| Screw holes | | Counterbores, open | The kit's eight screws with bonded sealing washers; the housing's six screws outside the O-ring, into the corbels' blind holes |
 | Breathing | | The drains | An adhesive ePTFE vent on the back: a sealed box must breathe, or it pumps water in as it warms and cools |
 
 **Water that gets in drains out** (splash-resistant): it enters at the keys and the grille, runs down the gaps
-inside to the parting line. Four drain slots, 1 × 8 mm, sit in the reveal at the parting line, two at the bottom
-edge's corners (held in the hands, the lowest point) and one each at the top corners (lying on its back), and the back
-cover's inside floor slopes to them. In the reveal they do not show. Outside, the screen's recess is 1.6 mm deep with
+inside to the parting line. Four drain slots, 1.9 × 8 mm, sit in the reveal at the parting line, two at the bottom
+edge's corners (held in the hands, the lowest point) and two at the top corners (lying on its back). In the reveal they
+hardly show. Outside, the screen's recess is 1.6 mm deep with
 chamfered edges, so rain runs off it when the station is tilted.
 
 **The GNSS antenna, two ways:**
-- **Outside:** an SMA bulkhead (female, O-ring, a D-hole) in the top wall, a short pigtail inside to the module's SMA;
-  a cap on it when no antenna is screwed on. The better fix.
+- **Outside:** a straight SMA adapter, male to bulkhead female, screwed onto the module's SMA, its bulkhead thread
+  through the top wall, an O-ring and nut outside; a dust cap on it when no antenna is screwed on. There is no room
+  for a pigtail: the module's SMA ends 4 mm inside the wall. The adapter is on the module before the housing goes on,
+  so the wall's hole is a U-slot open at the parting line, and a key on the back cover fills the slot below the
+  thread. The nut covers both. The better fix, if the adapter's coupling nut clears the Tab5's back (Not known yet).
 - **Inside:** a ceramic active patch inside the case, no opening. Behind the Tab5 it looks through the back only, so
   its sky is behind the station; a sky above the screen needs a bay along the top edge, about 20 mm taller. Which one
   is good enough is decided by the fix on the real kit (Not known yet).
@@ -107,47 +133,63 @@ chamfered edges, so rain runs off it when the station is tilted.
 No test prints. The fit holds for the printer's and the parts' whole spread, by these rules:
 - **One datum.** The kit is located by its eight screws into the back cover, its back on the back cover's flat lands.
   Nowhere else does rigid meet rigid on the kit: the sides have clearance, the front meets foam.
-- **Printed parts mate only with printed parts,** at the tongue and groove. Both are ASA from the same printer, so
-  they shrink alike and their fit holds whatever ASA's shrink is.
-- **Bought parts meet clearance or something soft.** ASA shrinks 0.4 to 0.7% on cooling and the profile does not
-  compensate: 0.9 mm across the 129 mm inside. So the walls stand 0.6 mm off the kit a side, which stays open at full
-  shrink and the kit's own +0.1; the
-  screen's opening is 1.0 mm outside the active area a side, which stays clear of the pixels at full shrink and the
-  screws' play (±0.2) together.
-- **Soft parts take up what is left:** the foam on the screen border (1.0 thick, squeezed 0.4, works from 0.2 to 0.6),
-  the TPU door's plug, the button's flange.
+- **Printed parts mate with printed parts** at the tongue, the corbels and the antenna's key. Both halves are ASA from
+  the same printer, so they shrink alike and these fits hold whatever ASA's shrink is.
+- **The shrink is taken out where printed meets bought.** ASA shrinks 0.4 to 0.7% across the bed and the profile does
+  not compensate: across the kit's screws (120 mm apart) the end holes would land up to 0.42 mm off, more than an M3
+  clearance hole's 0.2 play, and the screws might not start. So the ASA parts' print files are made 0.55% larger in X
+  and Y (SHRINK_XY in the builder; not in Z, which stays on the layer grid); what is left is ±0.15%, 0.09 mm at the
+  end holes. The STEP files are at true size; the slicer takes the print files as they are, with no shrink of its
+  own.
+- **Bought parts meet clearance or something soft:** the walls stand 0.6 mm off the kit a side; the screen's opening
+  is 1.0 mm outside the active area a side; foam takes the front, TPU the door and button.
 - **The battery** (70.4 × 38.4 × 20.5, ±0.2 by its drawing) sits in a pocket 0.6 mm larger a side; the Tab5's latch
   holds it, the pocket only stops it moving.
-- **Z on the 0.2 mm layer grid** and holes from the `design-for-3dp` hole table (M3 clearance 3.4, insert 4.7, head 6.0).
+- **Z on the 0.2 mm layer grid** and holes from the `design-for-3dp` hole table (M3 clearance 3.4, M3 into plastic 2.8,
+  head 6.0).
+
+Worst case, adding every error at its limit: shrink ±0.15% after the print files' scale, the kit's outline ±0.1 a
+side (not yet measured), the kit's float on its screws ±0.2 (Ø3.4 holes), the housing's float on the tongue ±0.2.
 
 | Fit | Nominal | Worst case | Still works because |
 |---|---|---|---|
-| Wall to the kit's side | 0.6 a side | 0.1 (shrink 0.45, kit +0.05 a side) | Never touches; the screws locate the kit |
-| Screen opening to the active area | 1.0 a side | 0.4 (shrink 0.4, screw play 0.2) | The pixels stay uncovered |
-| Skin to the screen's border | Foam 1.0 squeezed to 0.6 | 0.4 to 0.8 | Foam works from 0.2 to 0.6 squeeze |
+| Kit's screws in the back cover's holes (120 × 72 mm apart) | 0.2 radial | 0.01 (shrink 0.09, the kit's holes ±0.1) | Every screw starts |
+| Wall to the kit's side | 0.6 a side | 0.0 (shrink 0.1, kit 0.1, float 0.2 and 0.2) | At worst the kit touches a wall, nothing is forced |
+| Screen opening to the active area | 1.0 a side | 0.4 (float 0.4, the drawing ±0.2) | The pixels stay uncovered |
+| Skin to the screen's border | Foam 1.0 squeezed to 0.6 | 0.4 to 0.8 (the kit's thickness ±0.2) | Foam works from 0.2 to 0.6 squeeze |
 | Tongue in groove | 0.2 a side | 0.15 to 0.25 | Both parts shrink alike |
-| Battery in its pocket | 0.6 a side | 0.4 | The latch holds it |
-| USB-C plug in its opening | 0 (splash) / 0.3 interference (sealed) | ±0.15 | TPU 95A gives |
+| Corbel in the cover's block | 0.3 round it | 0.25 | Both parts shrink alike |
+| Battery in its pocket | 0.6 a side | 0.3 | The latch holds it |
+| USB-C plug in its opening | 0.05 interference a side | 0 to 0.1 | TPU 95A gives; the tether keeps the door anyway |
+| USB-C door in its pocket | 0.1 a side, on 45° sides | 0 to 0.15 | TPU 95A gives |
+| Power button cap in its hole | 0.15 a side | 0.1 | Its flange, 0.3 wider than the hole, keeps it in |
+| Power button to the Tab5's button | 0.2 dead travel | 0.1 to 0.3 | A press of 0.5 mm reaches the button |
 
 ## How each part prints
 
-All on the X2D, no supports, 4 walls, 15% gyroid inside.
+The owner's profile (X2D, 0.4 nozzle, 0.2 mm layers, 4 walls, 5 top and bottom, supports off). Each part was sliced
+with Bambu Studio on that profile, supports switched on (from the bed, the profile's 30° threshold) to show what would
+need them: see Printability, by the slicer, below.
 
-| Part | On the bed | Notes |
-|---|---|---|
-| Front housing, ASA | Its front face, on the smooth plate | The face is the cleanest surface a printer makes. The front edge's chamfer and the openings' chamfers are on the bed (45°, as the skill asks; no fillet on the bed). The walls rise straight; the tongue and the inserts' bosses are on top. The USB-C and button openings in the side wall have 45° roofs. Warping: R8 corners and a brim |
-| Back cover, ASA | Its back | Counterbores on the bed with stacked bridge layers; the pockets rise from it; the groove is on top, a top surface, so it comes out clean |
-| USB-C door, power button, TPU 95A | Flat | Main nozzle, 0.4 |
-| Keyboard skin (sealed), TPU 95A | Its inside face | Each key's pocket is a 9 mm bridge |
-| Coating (sealed) | | A brushed epoxy coat (XTC-3D or like) on the outside, the groove and the foam's land; kept off the fits |
+| Part | On the bed | Time, filament | Notes |
+|---|---|---|---|
+| Front housing, ASA | Its front face | 1 h 42 min, 38 g | The face is the cleanest surface the printer makes; the front edge's and the openings' chamfers are on the bed. The walls rise straight; the corbels grow out of them at 45°; the tongue is on top. No support |
+| Back cover, ASA | Its back | 2 h 12 min, 138 g at 40% infill (95 g at 15%) | Counterbores on the bed with stacked bridge layers; the pockets rise from it; the groove is on top. The block is a spacer: 15% infill is plenty |
+| USB-C door, TPU 95A | Its outer face | 2 min, 0.5 g | Main nozzle, 0.4; the tapered edge narrows upward |
+| Power button, TPU 95A | Its flange | 2 min, 0.2 g | |
+| Keyboard skin (sealed), TPU 95A | Its inside face | | Each key's pocket is a 9 mm bridge |
+| Coating (sealed) | | | A brushed epoxy coat (XTC-3D or like) on the outside, the groove and the foam's land; kept off the fits |
+
+The print files are in `print/`, each turned to its print orientation and standing on z = 0, so the slicer needs no
+turning and no shrink setting.
 
 ## What it takes
 
 | | Splash-resistant | Sealed adds |
 |---|---|---|
 | Printed | Front housing, back cover (with drains), USB-C door, power button | A back cover without drains, a keyboard skin |
-| Bought | 6 M3 heat-set inserts (5 × 4), 6 M3 × 8 socket heads, 8 M3 button heads (length from the kit), closed-cell foam strip 1.0 × 4 mm | Silicone O-ring cord Ø1.5, 8 M3 bonded sealing washers, an acoustic membrane, an ePTFE vent, a brush-on coat |
-| Antenna, outside | SMA bulkhead with O-ring, pigtail, dust cap | |
+| Bought | 8 M3 × 8 socket heads (the kit; length from the kit), 6 M3 × 10 button heads (the housing), closed-cell foam strip 1.0 × 4 mm, about 0.7 m | Silicone O-ring cord Ø1.5, 8 M3 bonded sealing washers, an acoustic membrane, an ePTFE vent, a brush-on coat |
+| Antenna, outside | SMA male to bulkhead female adapter, straight, with its O-ring and nut; a dust cap | |
 | Antenna, inside | Ceramic active patch with its cable | |
 
 The sealed option is the splash-resistant one plus its column: the same front housing, the same door and button. Built
@@ -164,26 +206,46 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
 | How warm the Tab5 gets charging inside a closed housing | Sealed: whether it needs a heat path or is charged open |
 | Whether the GNSS fix is good with an antenna inside | The antenna inside or outside, and the top-edge bay |
 | Whether a wind meter on RS-485 will be cabled to it | A sealed cable gland in the back cover |
+| Whether an SMA plug's coupling nut (9.2 mm across its corners) clears the Tab5's back on the module's SMA: drawn, it reaches 0.75 mm past the Tab5's back plane | The antenna outside as drawn, or a lower SMA (a right-angle adapter) |
+| The SMA adapter's length to its bulkhead flange | Where the flange sits against the wall inside |
 
 ## Modelled (2026-12-18)
 
-`build_station_case.py` builds the four parts around the parts' model; `case_front_housing_asa.step`,
-`case_back_cover_asa.step`, `case_usb_c_door_tpu95a.step` and `case_power_button_tpu95a.step` are the parts alone.
+`build_station_case.py` builds the four parts around the parts' model, and writes them out (`export_parts()`):
+`case_front_housing_asa.step`, `case_back_cover_asa.step`, `case_usb_c_door_tpu95a.step` and
+`case_power_button_tpu95a.step` at true size, and their print files in `print/`.
 
 - **Parameters for the kit.** The numbers not yet measured on a real kit are named at the top of the builder (KIT):
   the screen's active area, the key field, how deep the Tab5's and the keyboard's screw holes go, where the USB-C
-  port, the power button and the SMA are, and the antenna inside or out. The clearances are named under FIT. A
-  measurement changes a number there and the builder is run again.
+  port, the power button and the SMA are, and the antenna inside or out. The clearances and ASA's shrink are named
+  under FIT. A measurement changes a number there and the builder is run again.
 - **Screws** at today's numbers: 8 × M3 × 8 socket heads for the kit (3 mm web plus 5 mm into the kit), 6 × M3 × 10
-  button heads for the housing (6 mm through the back cover, 4 mm into the insert).
-- **Checked in Fusion:** no part of the case touches the kit or another part of the case. The keep-outs it covers
-  are the closed ones (Port A, jack, USB-A, the MMCX ports, camera, microphones, the battery's way out), the USB-C
-  port and the power button under their door and cap, the antenna's plug under its bulkhead hole, the speaker slot
-  under its grille.
-- **The `design-for-3dp` checker,** each part in its print orientation: no failure. What it warns of: small sharp
-  vertical edges at the drains and the door's pocket, the door's tether knob (it steps out 0.3 mm a layer, in TPU),
-  and six bed edges of the back cover still without their 0.4 chamfer.
-- **Volumes:** front housing 38 cm³, back cover 238 cm³ (printed at 15% infill), door and button under 1 cm³.
+  button heads for the housing (6 mm through the back cover, 4 mm into the corbel).
+- **Checked in Fusion:** no part of the case touches the kit or another part of the case, but the door's plug in its
+  opening (the press fit). The keep-outs it covers are the closed ones (Port A, jack, USB-A, the MMCX ports, camera,
+  microphones, the battery's way out), the USB-C port and the power button under their door and cap, the speaker
+  slot under its grille.
+- **The `design-for-3dp` checker,** each part in its print orientation: no failure. It warns of sharp small vertical
+  edges (the corbels, drains, the key) and of the door's tether knob, which steps out 0.3 mm in TPU; the slicer
+  prints both without support.
+- **Volumes:** front housing 38 cm³, back cover 239 cm³, door and button under 1 cm³.
+
+## Printability, by the slicer (2026-12-18)
+
+The checker in `design-for-3dp` reads every flat face that points down as a bridge, so it cannot tell a bridge (held
+at both ends) from a ledge held at one. The slicer can. Each part's print file was sliced with Bambu Studio 2.9 from
+the command line, on the owner's X2D, process and filaments (ASA, TPU 95A), with supports switched on, from the bed
+only, at the profile's 30° threshold; then where the G-code lays support was mapped back to the model.
+
+| Part | Before | Now |
+|---|---|---|
+| Front housing | Support towers 17 mm tall from the bed, through the screen's and keys' openings, under four of the six insert bosses (each a ledge 7 mm out from its wall, held on one side); the other two have only the skin under them, so they would print in the air. Support at the USB-C door pocket's top edge, a 1.2 mm ledge | No support. The bosses are corbels at 45°; the pocket's sides are at 45° under a 0.4 rim. Three short overhang walls remain (the pocket's rim, the button's hole), each under 0.5 mm |
+| Back cover | Support in the kit's eight screw bores, under their stacked bridge layers | The same, and only there: with supports off, as the owner prints, these are the stacked bridge layers the skill describes, which need none |
+| USB-C door, power button | None | None |
+
+The support interface was to be HIPS on the second nozzle, as the owner prints. The command-line slicer crashes when
+the interface is on a second filament (either way round), so the analysis ran with ASA's own support; nothing now
+needs support, so the interface never comes into it.
 
 ## The steps, in order
 

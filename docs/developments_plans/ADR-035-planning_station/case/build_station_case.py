@@ -38,7 +38,13 @@ BACK_GAP = 0.2          # the block's top to the kit's back, outside the lands
 BATTERY_GAP = 0.6       # round the battery (its drawing: ±0.2)
 GNSS_GAP = 0.3          # round the GNSS module
 TONGUE_GAP = 0.2        # the tongue in its groove, a side
-BUTTON_GAP = 0.4        # the power button's inner face to the Tab5's side
+BUTTON_GAP = 0.2        # the power button's inner face to the Tab5's side: its dead travel
+DOOR_GAP = 0.1          # the USB-C door's edge in its pocket, a side
+PLUG_FIT = 0.05         # the door's plug over the opening, a side: a light press fit in TPU
+CORBEL_GAP = 0.3        # the back cover's block round the housing's corbels
+KEY_GAP = 0.15          # the back cover's key in the antenna slot, a side
+SHRINK_XY = 0.0055      # ASA's shrink across the bed with the profile's no compensation (0.4-0.7 %): the print files
+                        # for the ASA parts are made this much larger in X and Y, not in Z (the layer grid)
 
 # ---- SHAPE ----------------------------------------------------------------------------------------------------------
 WALL = 2.4              # walls, 5 lines
@@ -53,19 +59,21 @@ R_OUT = 8.0             # corners in plan
 R_ROOM = 4.6            # the room's corners: the Tab5's R4 and the keyboard's R5, plus the gap
 FRONT_CHAMFER = 1.5     # 45°, round the front edge (on the bed)
 OPENING_CHAMFER = 0.8   # 45°, round the screen's and the keys' openings
-BACK_CHAMFER = 2.0      # 45°, round the back (on the bed)
+BACK_CHAMFER = 1.5      # 45°, round the back (on the bed), as the front
 REVEAL = 0.4            # the V at the parting line: a 45° chamfer on each half's outer edge
 
 # Screws. The kit to the back cover: six M3 into the Tab5's own back screw holes, two into the keyboard's; their
 # heads (socket, Ø5.5) deep in Ø6.2 bores, on a 3.0 web under the land. The housing to the back cover: six M3 button
-# heads from the back into heat-set inserts (5 x 4) in bosses inside the housing's walls, below the kit.
+# heads from the back, cutting their thread in Ø2.8 holes in corbels inside the housing's walls, below the kit. A
+# corbel grows out of its wall at 45° (no support, printed face down); an insert would need a boss standing 7 mm
+# out from the wall with nothing under it.
 KIT_SCREWS = [(4, 4), (4, 76), (77, 4), (77, 76), (124, 4), (124, 76), (16, -8), (112, -8)]
 LAND_D = {(77, 76): 6.8, (124, 76): 7.6}   # the lands are Ø8; these two stand beside the battery
 WEB = 3.0
 HOUSING_SCREWS = [(1.9, -40), (1.9, 50), (126.1, -40), (126.1, 30), (64.0, -50.1), (20.0, 78.1)]
-BOSS_D, BOSS_TOP = 9.0, -15.6
-M3_CLEAR, M3_HEAD_BORE, M3_INSERT, M3_BUTTON_CB = 3.4, 6.2, 4.7, 6.0
-INSERT_DEPTH = 5.0
+CORBEL_W = 6.8            # along the wall: the hole and 2.0 a side
+M3_CLEAR, M3_HEAD_BORE, M3_TAP, M3_BUTTON_CB = 3.4, 6.2, 2.8, 6.0
+TAP_DEPTH = 5.0           # the tapped hole's depth from the parting line; an M3 x 10 goes 4.0 in
 
 ASA = ('ASA natural', (240, 230, 205))
 TPU = ('TPU 95A orange, light', (240, 140, 80))
@@ -79,8 +87,9 @@ def bodies_of(c):
     return [c.bRepBodies.item(i) for i in range(c.bRepBodies.count)]
 
 
-def chamfer_face_loops(c, body, v, dist, which='outer', axis='z'):
-    """Chamfers the loops of body's flat faces at axis = v: 'outer', 'inner' or 'all' of each face's loops."""
+def chamfer_face_loops(c, body, v, dist, which='outer', axis='z', near=None):
+    """Chamfers the loops of body's flat faces at axis = v: 'outer', 'inner' or 'all' of each face's loops; with
+    near=(x, y, z) in mm, only the loops whose box holds that point."""
     edges = adsk.core.ObjectCollection.create()
     for f in body.faces:
         g = f.geometry
@@ -91,6 +100,12 @@ def chamfer_face_loops(c, body, v, dist, which='outer', axis='z'):
         if abs(o - v) < 1e-3 and abs(abs(n) - 1) < 1e-6:
             for lp in f.loops:
                 if which == 'all' or (which == 'outer') == lp.isOuter:
+                    if near:
+                        bb = lp.boundingBox
+                        lo = (bb.minPoint.x * 10, bb.minPoint.y * 10, bb.minPoint.z * 10)
+                        hi = (bb.maxPoint.x * 10, bb.maxPoint.y * 10, bb.maxPoint.z * 10)
+                        if not all(lo[i] - 1e-3 <= near[i] <= hi[i] + 1e-3 for i in range(3) if i != AX[axis]):
+                            continue
                     for e in lp.edges:
                         edges.add(e)
     ch = c.features.chamferFeatures
@@ -103,6 +118,23 @@ def ring(c, name, axis, v0, v1, outer, inner, bodies):
     """Adds the band between two outlines (a tongue), from v0 to v1."""
     prism(c, name, axis, v0, v1, [outer], JOIN, bodies)
     prism(c, name + ' (inside)', axis, v0 - 0.1, v1, [inner], CUT, bodies_of(c))
+
+
+def corbel(x, y, grow=0.0):
+    """A corbel's section, for a prism along its wall: (axis, along, poly). grow widens it all round (a cut for it)."""
+    top = -12.0 - BACK_GAP
+    if abs(x - (X0 + 4.9)) < 1e-6 or abs(x - (X1 - 4.9)) < 1e-6:
+        axis, along, c = 'y', y, x
+        wall, sign = (-SIDE_GAP, 1) if x < 64 else (128 + SIDE_GAP, -1)
+    else:
+        axis, along, c = 'x', x, y
+        wall, sign = (-52 - SIDE_GAP, 1) if y < 0 else (80 + SIDE_GAP, -1)
+    reach = abs(c - wall) + M3_TAP / 2 + 2.0 + grow
+    s = grow * 2 ** 0.5
+    k = lambda r: wall + sign * r
+    poly = [(k(-1.0), top + (0.1 if grow else 0)), (k(s), top + (0.1 if grow else 0)),
+            (k(reach), top - reach + s), (k(reach), PART), (k(-1.0), PART)]
+    return axis, along, poly
 
 
 def outline(inset, r=None):
@@ -124,10 +156,12 @@ def front_housing():
     chamfer_face_loops(c, h, FRONT, OPENING_CHAMFER, 'inner')
     prism(c, 'Speaker grille', 'z', FOAM_GAP - 0.1, FRONT + 0.1,
           [rect(91.0 + 4.2 * i, -2.0, 93.0 + 4.2 * i, -0.2, 0.9) for i in range(5)], CUT, [h])
-    # Bosses for the inserts, inside the walls below the kit; the inserts from the parting line.
-    prism(c, 'Insert bosses', 'z', PART, BOSS_TOP, [('circle', x, y, BOSS_D) for x, y in HOUSING_SCREWS], JOIN, [h])
-    prism(c, 'Insert seats', 'z', PART - 0.1, PART + INSERT_DEPTH,
-          [('circle', x, y, M3_INSERT) for x, y in HOUSING_SCREWS], CUT, [h])
+    # Corbels for the back cover's screws, inside the walls below the kit; the screws tap their own thread.
+    for x, y in HOUSING_SCREWS:
+        axis, along, poly = corbel(x, y)
+        prism(c, 'Corbel', axis, along - CORBEL_W / 2, along + CORBEL_W / 2, [('poly', poly)], JOIN, [h])
+    prism(c, 'Corbel holes', 'z', PART - 0.1, PART + TAP_DEPTH,
+          [('circle', x, y, M3_TAP) for x, y in HOUSING_SCREWS], CUT, [h])
     # The tongue under the walls, into the back cover's groove: 0.8 wide, 0.8 deep, in the wall's middle.
     mid = WALL / 2
     ring(c, 'Tongue', 'z', PART - 0.8, PART, outline(mid - 0.4), outline(mid + 0.4), [h])
@@ -135,23 +169,35 @@ def front_housing():
     for x in (8.0, 112.0):
         prism(c, 'Drain', 'y', Y0 - 0.1, -52 - SIDE_GAP + 0.1, [rect(x, PART - 0.9, x + 8.0, PART + 1.0)], CUT, [h])
         prism(c, 'Drain', 'y', 80 + SIDE_GAP - 0.1, Y1 + 0.1, [rect(x, PART - 0.9, x + 8.0, PART + 1.0)], CUT, [h])
-    # USB-C: a rounded opening, the door's pocket 1.2 deep round it with the tab for its tether, a nail notch.
+    # USB-C: a rounded opening; round it a pocket 1.2 deep for the door, its sides at 45° below a 0.4 rim (printed
+    # face down, a straight pocket's top edge would be a 1.2 ledge); the tether's hole; a nail notch, a diamond.
     uy, uz = USB_C
     w_in, w_out = X0 + 1.2, -SIDE_GAP
     prism(c, 'USB-C opening', 'x', w_in - 0.1, w_out + 0.1, [rect(uy - 6.0, -11.8, uy + 6.0, -5.2, 3.2)], CUT, [h])
-    prism(c, 'USB-C door pocket', 'x', X0 - 0.1, w_in,
-          [rect(uy - 8.0, -13.8, uy + 8.0, -3.2, 5.2), rect(uy + 6.0, -10.0, uy + 12.2, -7.0, 1.5)], CUT, [h])
-    prism(c, 'USB-C door nail notch', 'x', X0 - 0.1, X0 + 0.8, [rect(uy - 9.2, -9.6, uy - 7.0, -7.4, 0.8)], CUT, [h])
-    prism(c, 'USB-C door tether hole', 'x', w_in - 0.1, w_out + 0.1, [('circle', uy + 10.5, uz, 2.0)], CUT, [h])
+    prism(c, 'USB-C door pocket', 'x', X0 - 0.1, w_in, [door_outline(0.8)], CUT, [h])
+    chamfer_face_loops(c, h, w_in, 0.8, 'outer', 'x', near=(w_in, uy, uz))
+    prism(c, 'USB-C door tether hole', 'x', w_in - 0.1, w_out + 0.1, [('circle', uy + 9.0, uz, 2.0)], CUT, [h])
+    ny = uy - 9.6
+    prism(c, 'USB-C door nail notch', 'x', X0 - 0.1, X0 + 0.8,
+          [('poly', [(ny - 1.4, uz), (ny, uz - 1.4), (ny + 1.4, uz), (ny, uz + 1.4)])], CUT, [h])
     # The power button: a rounded hole, and the recess on the inside for the cap's flange.
     by, bz = POWER_BUTTON
     prism(c, 'Power button hole', 'x', X0 - 0.1, -1.4, [rect(by - 3.4, -8.6, by + 3.4, -4.6, 1.9)], CUT, [h])
-    prism(c, 'Power button recess', 'x', -1.4, w_out + 0.1, [rect(by - 3.8, -9.8, by + 3.8, -3.4, 2.4)], CUT, [h])
-    # The antenna's SMA bulkhead, through the top wall.
+    prism(c, 'Power button recess', 'x', -1.4, w_out + 0.1, [rect(by - 3.9, -9.8, by + 3.9, -3.4, 2.5)], CUT, [h])
+    # The antenna's SMA bulkhead: a U-slot from the parting line, so the housing goes on over the adapter already
+    # screwed to the module; the back cover's key fills the slot below the adapter, the bulkhead's nut covers it.
     if ANTENNA == 'outside':
-        prism(c, 'SMA bulkhead hole', 'y', 80 + SIDE_GAP - 0.1, Y1 + 0.1, [('circle', SMA[0], SMA[1], 6.5)], CUT, [h])
+        sx, sz = SMA
+        prism(c, 'SMA bulkhead slot', 'y', 80 + SIDE_GAP - 0.1, Y1 + 0.1,
+              [('circle', sx, sz, 6.5), rect(sx - 3.25, PART - 1.0, sx + 3.25, sz)], CUT, bodies_of(c))
     look(h, *ASA)
     return h
+
+
+def door_outline(grow):
+    """The USB-C door pocket's floor, grown by grow a side."""
+    uy = USB_C[0]
+    return rect(uy - 8.8 - grow, -12.6 - grow, uy + 10.8 + grow, -4.4 + grow, 4.1 + grow)
 
 
 def back_cover():
@@ -184,9 +230,17 @@ def back_cover():
     prism(c, 'Battery pocket', 'z', FLOOR, top + 0.1, [rect(81.08 - bg, 9.49 - bg, 119.48 + bg, 80 + g + 0.1, 1.0)],
           CUT, [b])
     prism(c, 'Release button pocket', 'z', -26.6, top + 0.1, [rect(121.1, 46.1, 126.3, 53.9, 1.0)], CUT, [b])
-    # Notches for the housing's insert bosses.
-    prism(c, 'Boss notches', 'z', PART, BOSS_TOP + 0.2,
-          [('circle', x, y, BOSS_D + 0.6) for x, y in HOUSING_SCREWS], CUT, [b])
+    # Room for the housing's corbels.
+    for x, y in HOUSING_SCREWS:
+        axis, along, poly = corbel(x, y, CORBEL_GAP)
+        w = CORBEL_W / 2 + CORBEL_GAP
+        prism(c, 'Room for a corbel', axis, along - w, along + w, [('poly', poly)], CUT, [b])
+    # The key that fills the antenna's slot below the bulkhead.
+    if ANTENNA == 'outside':
+        sx, sz = SMA
+        key_top = BACK + 0.2 * int((sz - 3.25 - 0.1 - BACK) / 0.2)   # below the adapter's thread, on the grid
+        prism(c, 'Antenna slot key', 'z', PART, key_top,
+              [rect(sx - 3.25 + KEY_GAP, 80 + SIDE_GAP - BLOCK_GAP - 0.1, sx + 3.25 - KEY_GAP, Y1)], JOIN, [b])
     # The kit's screws: a bore from the back for the head, the stacked bridge layers, the hole through the web.
     seat = -12.0 - WEB
     prism(c, 'Kit screw bores', 'z', BACK - 0.1, seat, [('circle', x, y, M3_HEAD_BORE) for x, y in KIT_SCREWS], CUT, [b])
@@ -218,13 +272,15 @@ def usb_c_door():
     c = component('Case USB-C door (TPU 95A)')
     uy, uz = USB_C
     w_in = X0 + 1.2
-    d = prism(c, 'Case USB-C door (TPU 95A)', 'x', X0, w_in,
-              [rect(uy - 7.8, -13.6, uy + 7.8, -3.4, 5.0), rect(uy + 6.0, -9.8, uy + 12.0, -7.2, 1.3)])[0]
-    prism(c, 'Plug', 'x', w_in, -0.8, [rect(uy - 5.85, -11.65, uy + 5.85, -5.35, 3.05)], JOIN, [d])
-    prism(c, 'Tether pin', 'x', w_in, -SIDE_GAP, [('circle', uy + 10.5, uz, 1.8)], JOIN, [d])
-    prism(c, 'Tether knob', 'x', -SIDE_GAP, -0.4, [('circle', uy + 10.5, uz, 2.4)], JOIN, [d])
-    prism(c, 'Tether knob rim', 'x', -0.4, -0.2, [('circle', uy + 10.5, uz, 3.0)], JOIN, [d])
-    chamfer_face_loops(c, d, X0, 0.4, 'outer', 'x')
+    d = prism(c, 'Case USB-C door (TPU 95A)', 'x', X0, w_in, [door_outline(0.8 - DOOR_GAP)])[0]
+    chamfer_face_loops(c, d, w_in, 0.8, 'outer', 'x')
+    f = PLUG_FIT
+    prism(c, 'Plug', 'x', w_in, -SIDE_GAP, [rect(uy - 6.0 - f, -11.8 - f, uy + 6.0 + f, -5.2 + f, 3.2 + f)], JOIN, [d])
+    chamfer_face_loops(c, d, -SIDE_GAP, 0.3, 'outer', 'x')
+    prism(c, 'Tether pin', 'x', w_in, -SIDE_GAP, [('circle', uy + 9.0, uz, 1.8)], JOIN, [d])
+    prism(c, 'Tether knob', 'x', -SIDE_GAP, -0.4, [('circle', uy + 9.0, uz, 2.4)], JOIN, [d])
+    prism(c, 'Tether knob rim', 'x', -0.4, -0.2, [('circle', uy + 9.0, uz, 3.0)], JOIN, [d])
+    chamfer_face_loops(c, d, X0, 0.2, 'outer', 'x')
     look(d, *TPU)
     return d
 
@@ -233,7 +289,7 @@ def power_button():
     """A cap flush in the wall; its flange inside, in the wall's recess, held there by the kit."""
     c = component('Case power button (TPU 95A)')
     by, bz = POWER_BUTTON
-    k = prism(c, 'Case power button (TPU 95A)', 'x', -1.4, -BUTTON_GAP, [rect(by - 3.6, -9.6, by + 3.6, -3.6, 2.2)])[0]
+    k = prism(c, 'Case power button (TPU 95A)', 'x', -1.4, -BUTTON_GAP, [rect(by - 3.7, -9.6, by + 3.7, -3.6, 2.3)])[0]
     prism(c, 'Cap', 'x', X0, -1.4, [rect(by - 3.25, -8.45, by + 3.25, -4.75, 1.75)], JOIN, [k])
     chamfer_face_loops(c, k, -BUTTON_GAP, 0.4, 'outer', 'x')
     look(k, *TPU)
@@ -270,6 +326,49 @@ def show_screen(png='screen_35.2_stage.png'):
                 b.appearance = ap
                 tm = adsk.core.ProjectedTextureMapControl.cast(b.textureMapControl)
                 tm.projectedTextureMapType = adsk.core.ProjectedTextureMapTypes.PlanarTextureMapProjection
+
+
+# The parts as printed: (component, file, the model's axis that points up on the bed, scaled for ASA's shrink).
+PRINT = [('Case front housing (ASA)', 'case_front_housing_asa', '-Z', True),
+         ('Case back cover (ASA)', 'case_back_cover_asa', '+Z', True),
+         ('Case USB-C door (TPU 95A)', 'case_usb_c_door_tpu95a', '+X', False),
+         ('Case power button (TPU 95A)', 'case_power_button_tpu95a', '-X', False)]
+
+
+def export_parts():
+    """Writes each part twice: <file>.step at its true size in the model's frame, for CAD; print/<file>.stl turned
+    to its print orientation on z = 0, the ASA parts made larger by SHRINK_XY in X and Y, for the slicer as it is."""
+    import struct, tempfile
+    folder = os.path.dirname(os.path.abspath(CASE_FILE))
+    os.makedirs(os.path.join(folder, 'print'), exist_ok=True)
+    em = des.exportManager
+    turn = {'+Z': lambda x, y, z: (x, y, z), '-Z': lambda x, y, z: (x, -y, -z),
+            '+X': lambda x, y, z: (-z, y, x), '-X': lambda x, y, z: (z, y, -x)}
+    occs = {o.component.name: o for o in root.occurrences}
+    for name, f, up, asa in PRINT:
+        o = occs[name]
+        em.execute(em.createSTEPExportOptions(os.path.join(folder, f + '.step'), o.component))
+        tmp = os.path.join(tempfile.gettempdir(), f + '_model.stl')
+        op = em.createSTLExportOptions(o.bRepBodies.item(0), tmp)
+        op.meshRefinement = adsk.fusion.MeshRefinementSettings.MeshRefinementHigh
+        em.execute(op)
+        b = open(tmp, 'rb').read()
+        n = struct.unpack('<I', b[80:84])[0]
+        k = 1 / (1 - SHRINK_XY) if asa else 1.0
+        tris = []
+        for i in range(n):
+            v = struct.unpack('<12f', b[84 + 50 * i:84 + 50 * i + 48])
+            tris.append([turn[up](*v[j:j + 3]) for j in (0, 3, 6, 9)])
+        z0 = min(q[2] for tr in tris for q in tr[1:])
+        out = bytearray(('%s, printed %s up, XY x %.4f' % (f, up, k)).encode().ljust(80)[:80]) + struct.pack('<I', n)
+        for tr in tris:
+            out += struct.pack('<3f', *tr[0])
+            for q in tr[1:]:
+                out += struct.pack('<3f', q[0] * k, q[1] * k, q[2] - z0)
+            out += bytes(2)
+        open(os.path.join(folder, 'print', f + '.stl'), 'wb').write(out)
+        os.remove(tmp)
+        print('exported', f, up, 'x %.4f' % k)
 
 
 def build_case():

@@ -130,5 +130,6 @@ For a measurement on a real Tab5, keyboard and module:
 ADR-035 step 7, drawn around these parts: a front housing and a back cover in ASA, a USB-C door and a power button
 in TPU 95A. `build_station_case.py` builds them in the parts' design, the kit's unmeasured numbers named at its top;
 `case_front_housing_asa.step`, `case_back_cover_asa.step`, `case_usb_c_door_tpu95a.step` and
-`case_power_button_tpu95a.step` are the parts alone. What it is, why, how it goes together and prints, and what is
-still to measure: [plan.md](plan.md).
+`case_power_button_tpu95a.step` are the parts alone, at true size; `print/` holds their print files, each turned to
+how it prints and the ASA parts made larger for their shrink. What it is, why, how it goes together and prints, and
+what is still to measure: [plan.md](plan.md).
