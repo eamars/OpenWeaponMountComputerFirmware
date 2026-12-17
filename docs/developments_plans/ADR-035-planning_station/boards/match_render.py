@@ -197,7 +197,7 @@ def columns(st):
     longest = max(kit_len(t["id"], 28) for t in st["targets"])
     dope = any(has_dope(t) for t in st["targets"])
     cols = ([("Rifle", 76)] if dope else []) + [("Target", min(160, max(96, longest + 36))), ("Range", 140)]
-    size = [("Size", 104)] if any(widths(t) for t in st["targets"]) else []
+    size = [("Size", 124)] if any(widths(t) for t in st["targets"]) else []
     holds = [("Drop", 124), ("Wind", 204)] if ranged(st) else []
     if sum(w for _, w in cols + size + holds) > CW - GAP - 300:   # the matchbook's part keeps 300 px: Size goes first
         size = []
@@ -396,7 +396,9 @@ def stage_state(st):
     if not any(has_dope(t) for t in st["targets"]):
         return "Beyond reach", False            # the header says it once, by the rifle
     if any(t.get("range_approx") for t in st["targets"]):
-        return "≈ ranges", True
+        return "Check ranges", True
+    if LINE is None:
+        return "Drops ready", False          # the line of fire is found at the stage's walk
     return "Ready", False
 
 
@@ -411,11 +413,11 @@ def stage_card(x, y, w, h, st, rows, far, step, focus=False):
     strip = (f'<div style="flex:1;display:flex;align-items:center">'
              f'{kit.range_strip(w - 32, known, far, step, labels=rows == 2)}</div>'
              if rows <= 3 else '<div style="flex:1"></div>')
-    quiet = not is_tag and words != "Ready"
-    state = (kit.tag(words, pad=8) if is_tag else
+    quiet = not is_tag and words not in ("Ready", "Drops ready")
+    state = (kit.tag(words, pad=6) if is_tag else
              f'<span style="font-size:{CAP if quiet else BODY}px;color:{CAPTION if quiet else "#fff"}">{words}</span>')
     pad = 12 if rows < 4 else 8
-    inner = (f'<div style="height:100%;display:flex;flex-direction:column;padding:{pad}px 12px {pad}px 16px;'
+    inner = (f'<div style="height:100%;display:flex;flex-direction:column;padding:{pad}px 10px {pad}px 12px;'
              f'box-sizing:border-box">{name}{strip}<div style="line-height:36px;white-space:nowrap;overflow:hidden">'
              f'{state}</div></div>')
     return card(x, y, w, h, inner, focus=focus)
@@ -444,12 +446,8 @@ def match_screen(m, checks, page=0):
     """Up to ten stages: two rows of five. Fifteen: three rows. Twenty: four. More: pages of twenty cards."""
     stages = m["stages"]
     rounds = sum(s.get("rounds") or 0 for s in stages if isinstance(s.get("rounds"), int))
-    sub = [f"{len(stages)} stages", f"{rounds} rounds" if rounds else ""]
-    name, _ = clamp(esc(m["match"]["name"]), 32, 340, lines=1)
-    head_ = kit.page_title(X0, EDGE, name, " • ".join(p for p in sub if p), w=340)
     beyond = sum(1 for s in stages if s["targets"] and ranged(s) and not any(has_dope(t) for t in s["targets"]))
-    note = f"can't reach {beyond} stage{'s' if beyond > 1 else ''}" if beyond else None
-    head_ += kit.worked_out_with(X0 + 356, EDGE, CW - 356 - 220 - GAP, note)
+    head_ = kit.match_head(esc(m["match"]["name"]), len(stages), rounds, beyond, len(checks))
     pg = pages(stages)
     back_to, these, on_to = pg[page]
     rows = 2 if len(stages) <= 10 else 3 if len(stages) <= 15 else 4
@@ -474,9 +472,7 @@ def match_screen(m, checks, page=0):
         cards.append(box(X0, 128, CW, 200, stacked([(kit.tag("No stages"), CAP, "#fff"),
                                                     ("The file names the match and nothing else.", BODY, SOFT)],
                                                    pad=24, gap=10), INFO_RING))
-    n = len(checks)
-    load = card(X0 + CW - 220, EDGE, 220, 96,
-                centred("Load a match", BODY, sub=kit.tag(f"{n} to check") if n else ""))
+    load = ""
     keys = [("Enter", "open the ringed stage"), ("← → ↑ ↓", "stages"), ("W R S", "the other parts")]
     return screen(rail("match") + head_ + load + "".join(cards) + kit.key_strip(X0, 656, CW, keys))
 
@@ -542,8 +538,7 @@ def main():
         out = kit.build.OUT / f"match_{p.stem}.html"
         png = out.with_suffix(".png")
         out.write_text(kit.build.page_html(title, kit.page("auto", inner)), encoding="utf-8")
-        kit.build.shoot(chrome, out, png, 8000)
-        h = kit.build.measure(png)
+        h = kit.measured(chrome, out, png)
         out.write_text(kit.build.page_html(title, kit.page(f"{h}px", inner)), encoding="utf-8")
         kit.build.shoot(chrome, out, png, h)
         over = kit.overflows(chrome, out)

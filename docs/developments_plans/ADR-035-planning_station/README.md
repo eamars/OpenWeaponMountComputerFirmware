@@ -282,7 +282,8 @@ for a matchbook, but made from any match file by a few rules, so a new match nee
 - **What is missing and matters is said where it would be, with a tag, with what it costs:** "Range?" in the range's
   place, "Find ranges" or "Add targets" on a stage's card, "Line of fire?" in the stage's wind.
 - **The main action is the next thing the stage needs:** Add targets when the matchbook names none, Find ranges
-  while a target has none, Line of fire while the stage has none, then Send to the rifle. A button that cannot act is
+  while a target has none, Wind while the station has none at all (no Kestrel, nothing typed: it opens the wind by
+  hand), Line of fire while the stage has none, then Send to the rifle. A button that cannot act is
   not drawn.
 - **The matchbook's words are always there:** the course of fire and the positions as printed, their first lines
   beside the table and the whole on a page of their own (**Read it whole**). Measured on the 48 real matchbooks: 47 of
@@ -367,7 +368,11 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   second (the wind swings 270° to 310° in a few minutes). Until it is given, the stage's wind reads **Line of fire?**
   and its wind holds "?", as a missing range reads **Range?**.
 - **The wind by hand needs no line of fire.** A shooter without a Kestrel gives each stage's wind as a speed, a gust
-  and the clock: the shooter's own words, with no bearing to turn.
+  and the clock: the shooter's own words, with no bearing to turn. A shooter who calls their own wind gives 0 m/s, and
+  the rifle carries the drops with a wind of 0 by the shooter's choice.
+- **A stage's card says what is true before its walk:** **Drops ready** while its line of fire is still to find,
+  **Ready** once it can be sent. Not a tag: before the walks that is every stage, and tags that mean "nothing to do
+  yet" teach a shooter to ignore tags.
 - **What the rifle shows when a stage has a plan.** The rifle shows the dope; 35.10's holds (the dope less what is
   dialled) are on the station only, so a shooter who dials T1 and reads the rifle for T3 reads 2.0, not the 1.3 to
   hold. *For the owner to decide:* either a stage with a plan sends the plan's numbers (the hold on a held step, 0.0 on
@@ -558,7 +563,11 @@ Stream foreground follows the station's current target.
 
 ## How the unit shows it works
 
-- [ ] The owner approves boards 35.1 to 35.10.
+- [ ] The owner approves boards 35.1 to 35.10. What only hands and a real panel judge, each in the owner's hands:
+  - the type at arm's length: a screen's picture full height on a 6.1" phone in landscape is close to real size, so
+    this one can be done before a Tab5 arrives;
+  - on a Tab5: the light theme in full sun; gloves on the 96 px rows and the clock; and the key line along the
+    bottom still above the keys with the keyboard latched on.
 - [x] Every matchbook the owner has, as a match file, drawn by `match_render.py`: every stage whole, nothing
       clipped or guessed. All 48 files draw (2026-12-17); looked at: a stage of each discipline and the largest of
       each kind (most stages, targets, positions, notes, the longest brief and name), after the match page gained a
