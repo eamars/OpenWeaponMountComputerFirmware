@@ -27,6 +27,15 @@ TPU 95A sleeve. It works on screen but not on the printer:
 Rugged and printed cases are built the other way: a rigid part inside, TPU on the corners and edges, in separate
 prints. The research behind this (printing rules, how others build cases, the look) is on a design canvas, outside the repository.
 
+**Three Tab5 cases on Printables** (read 2026-12-17). None covers the keyboard or the GNSS module, none keeps out
+splashes, and none gives print settings.
+
+| Case | What it is | Borrowed | Avoided |
+|---|---|---|---|
+| [Back cover with sliding storage](https://www.printables.com/model/1617277-m5stack-tab5-back-cover-with-sliding-storage-compa) | A rigid back box and a sliding lid, 6 × M3 × 16 into the Tab5's six back screws. It closes over the battery; a maker thinned the tight lid by 0.1 mm | The Tab5's own back screws as the mount | Closing over the battery: it cannot be changed with the case on |
+| [Back plate with keyboard](https://www.printables.com/model/1847555-back-plate-for-m5stack-tab5-with-keyboard) | A work in progress: a back plate with a perforated grid for modules and a C-shaped spacer; the battery bare, the ports open | A grid on the back for add-on modules, for later | A mesh with no notes or fits, not a source |
+| [Open back case](https://www.printables.com/model/1791811-m5stack-tab5-open-back-case) | One TPU 85A shell around the edges and the bezel, 6 × M3 × 8 through the back, open around the battery for any NP-F size. A maker: "it doesn't fit"; the author: take the battery out and bend the shell on | An open back that leaves the battery's slot free | A whole shell bent on with the battery out; here the bumpers go on last |
+
 ## The design: a rigid shell with TPU corners
 
 | Part | Material | How many | What it does |
@@ -96,9 +105,7 @@ are written into the skill.
 
 Each step ends in a check on something real.
 
-1. **Read the three Printables Tab5 cases** for what they do with the battery, the keyboard and the ports, as
-   reference only. Printables blocks automated reading: this waits on Claude in Chrome, or on the owner passing its
-   bot check in a browser pane.
+1. **Read the three Printables Tab5 cases,** as reference only (done 2026-12-17, below).
 2. **The owner approves this design,** or picks another option.
 3. **Model the shell and corners in Fusion** around the parts model, in the same design. Done when Fusion finds no
    part touching the kit, only the meant keep-outs covered, and the skill's checker passes each part.
