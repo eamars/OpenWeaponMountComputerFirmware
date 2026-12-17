@@ -213,9 +213,28 @@ CHECK_INLINE = CHECK.replace("<svg", '<svg style="display:inline;vertical-align:
 RAIL = [("match", "Match"), ("weather", "Weather"), ("rifles", "Rifles"), ("settings", "Settings")]
 
 
-def rail(current, lost=(), battery=82):
+LIVE = "#8bc34a"                        # messages flowing on a link: the one use of green (light theme: #2e7d32)
+OFF = CAPTION                           # a link not connected: the caption grey, dark enough in sun
+
+
+def link_line(name, state):
+    """A link's state, a colour and a shape (never colour alone): not connected, grey with a slash; connected and
+    quiet, orange; messages flowing, green with two waves, steady."""
+    c = {"off": OFF, "quiet": ORANGE, "live": LIVE}[state]
+    icon = rail_icon("bluetooth", c)
+    if state == "off":
+        icon += f'<path d="M3 3 L21 21" stroke="{c}" stroke-width="2.6" stroke-linecap="round"></path>'
+    waves = (f'<svg width="14" height="26" viewBox="0 0 14 26" aria-hidden="true" style="display:block">'
+             f'<path d="M2 8 Q6 13 2 18 M7 5 Q13 13 7 21" fill="none" stroke="{c}" stroke-width="2.4" '
+             f'stroke-linecap="round"></path></svg>' if state == "live" else '<div style="width:14px"></div>')
+    words = CAPTION if state == "off" else "#fff"
+    return (f'<div style="display:flex;align-items:center;gap:4px;height:36px">{_svg(26, icon)}{waves}'
+            f'<div style="font-size:{CAP}px;line-height:28px;color:{words};margin-left:4px">{name}</div></div>')
+
+
+def rail(current, lost=(), battery=82, live=("Kestrel",)):
     """The station's parts, always on the left; the one you are in filled. Under them, the links and the battery:
-    information, not buttons, plain while all is well; a link lost, or the battery low, becomes a tag (look here)."""
+    information, not buttons. Each link by its icon's colour and shape; the battery a tag when low."""
     out = []
     for i, (kind, label) in enumerate(RAIL):
         inner = (f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;'
@@ -223,12 +242,11 @@ def rail(current, lost=(), battery=82):
                  f'<div style="font-size:24px;line-height:28px">{label}</div></div>')
         out.append(card(EDGE, EDGE + i * (122 + GAP), RAIL_W, 122, inner, CURRENT if kind == current else GREY))
 
-    def line(icon, words, bad=False):
-        shown = tag(words, CAP, pad=8) if bad else f'<div style="font-size:{CAP}px;line-height:28px">{words}</div>'
-        return (f'<div style="display:flex;align-items:center;gap:8px;height:36px">{_svg(26, icon)}{shown}</div>')
-    links = (line(rail_icon("bluetooth"), "No rifle" if "Rifle" in lost else "Rifle", "Rifle" in lost) +
-             line(rail_icon("bluetooth"), "No Kestrel" if "Kestrel" in lost else "Kestrel", "Kestrel" in lost) +
-             line(rail_icon("battery"), f"{battery}%", battery <= 15))
+    state = lambda n: "off" if n in lost else "live" if n in live else "quiet"
+    shown = tag(f"{battery}%", CAP, pad=8) if battery <= 15 else f'<div style="font-size:{CAP}px;line-height:28px">{battery}%</div>'
+    links = (link_line("Rifle", state("Rifle")) + link_line("Kestrel", state("Kestrel")) +
+             f'<div style="display:flex;align-items:center;gap:4px;height:36px">{_svg(26, rail_icon("battery"))}'
+             f'<div style="width:14px"></div><div style="margin-left:4px">{shown}</div></div>')
     out.append(box(EDGE + 4, 590, RAIL_W - 4, 114, links))
     return "".join(out)
 
@@ -1463,7 +1481,7 @@ def B9():
              ("Its checks, on Load a match", mr.checks_screen(bad, cbad, None, "badly_written.json")),
              ("One stage it can't plan; the rest still works", mr.stage_screen(cant)),
              ("A file cut short: refused, nothing changed", mr.checks_screen(None, [], refused, "not_json.json")),
-             ("The rifle's link down, the battery low: tags where they are", stage_screen("nolink", lost=("Rifle",),
+             ("The rifle's link down, the battery low: said where they are", stage_screen("nolink", lost=("Rifle",),
                                                                                        battery=12))]
     grid = (f'<div style="display:flex;flex-wrap:wrap;gap:16px 40px;width:1280px">'
             f'{"".join(_half(t, scr) for t, scr in cells)}</div>')
@@ -1487,8 +1505,9 @@ def B9():
                    "<b>Range to check</b>. Nearer than the zero, the hold is signed: <b>-0.2</b> is a hold down."),
               note("A name too long for the title is cut with … and given whole at the top of the brief."),
               head2("A LINK LOST, THE BATTERY LOW"),
-              note("Said where it is, with a tag: on the rail (<b>No rifle</b>, <b>12%</b>) and, for the rifle, in "
-                   "the corner where Send would be. Nothing else on the page changes.")), gap=40))
+              note("Said where it is: the rifle's icon grey and slashed on the rail, <b>Rifle not connected</b> "
+                   "with <b>Try again</b> in the corner where Send would be, and the battery a tag. Nothing else on "
+                   "the page changes.")), gap=40))
 
 
 # ---- 35.10 how to shoot: the shooter's plan on the dope -------------------------------------------------------------
@@ -1630,7 +1649,9 @@ def states_row():
              ("A yellow tag", "look here: something is missing or moved",
               box(8, 8, 300, 96, centred(tag("Range?", BODY), BODY))),
              ("Red", "can't be undone, and asks first", card(8, 8, 300, 96, centred("Remove for good…", BODY, ON), DANGER)),
-             ("Running dots", "work under way, never a fill", card(8, 8, 300, 96, centred("Waiting for Pull" + WORKING, BODY)))]
+             ("Running dots", "work under way, never a fill", card(8, 8, 300, 96, centred("Waiting for Pull" + WORKING, BODY))),
+             ("A link's icon", "grey, slashed: off; orange: on; green, waves: messages flowing",
+              box(20, 2, 280, 108, link_line("Rifle", "off") + link_line("Rifle", "quiet") + link_line("Kestrel", "live")))]
     return '<div style="display:flex;flex-wrap:wrap;gap:20px 18px">' + "".join(_swatch(*l) for l in looks) + "</div>"
 
 
@@ -1678,9 +1699,10 @@ def B11():
                    "pale fill is only where you are; a tick only chosen or in use; the ring only the keyboard's "
                    "place; orange only the main action; a yellow tag only look here; red only what can't be "
                    "undone."),
-              note("The rail's links and the battery are status, not a choice: plain while all is well; a link "
-                   "lost or the battery low becomes a tag where it is (<b>No rifle</b>, <b>12%</b>). No tick: a "
-                   "missing tick is the hardest change to see."),
+              note("The rail's links are status, not a choice, so no tick: each by its icon, a colour and a shape. "
+                   "Grey with a slash, not connected; orange, connected and quiet; green with two waves, messages "
+                   "flowing (the rifle reading the station, the Kestrel being read), steady, never blinking. Green "
+                   "is used for nothing else. The battery is plain, and a tag when low."),
               note("In a picture, orange draws the wind in use: a line, never a fill. No row carries a <b>›</b>: a "
                    "grey card is already a button.")),
           col(400, head("WHEN THINGS MOVE"),

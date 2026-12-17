@@ -361,7 +361,7 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
 - **The hand-off is drawn.** The step to the rifle has five states in the stage's corner: **Send to the rifle**;
   **Waiting for Pull** (press Pull on the rifle); **On the rifle** since when; **Send again** when the wind moved its
   holds by 0.1 mil or more, or the stage changed; and **Rifle not connected** in the action's place, a tag on
-  a button, **Try again**, which reaches for the rifle at once; and **No rifle** on the rail. Which of the two drops the link is found in step 6, so the words say the one that helps.
+  a button, **Try again**, which reaches for the rifle at once; and the rifle's icon grey and slashed on the rail. Which of the two drops the link is found in step 6, so the words say the one that helps.
 - **One wind in use.** Every stage not yet sent follows the wind in use (Weather: the last 2, 5 or 10 minutes); a
   stage sent keeps the wind it was sent with until it is sent again. The stage gives that wind as the unit does: the
   clock at T1 ("from 3:00 at T1"), and once targets are aimed, a bearing ("from 290°") and each target's own clock.
@@ -400,8 +400,10 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
 - **One look for each state, on every page (35.11):** the ring is the keyboard's place, shown only while keys are
   pressed (the first key brings it, a touch puts it away), so on a touched screen it never stands beside a picked or
   open thing; the boards draw the station touched, and 35.8 shows it in use; the pale fill is where you are
-  (the part, the open row); a tick is chosen or in use, never status (the rail's links and the battery are plain,
-  and a tag when lost or low); solid orange is the one main action; a yellow tag is
+  (the part, the open row); a tick is chosen or in use, never status; a link is its icon, a colour and a shape
+  (grey with a slash, not connected; orange, connected and quiet; green with two waves, messages flowing: the one use
+  of green; the owner's idea, 2026-12-17, given shapes so it never rests on colour alone); solid orange is the one
+  main action; a yellow tag is
   "look here"; red is what can't be undone, and asks first; running dots are work under way. Words, titles, target
   names and values are ink. A picture of the stage (From above, the wind's ring, 35.4's dial) sits on a panel, white
   with a thin edge, so it stands out from the page and is neither a button nor a choice. This follows Apple's guidance, which keeps a highlight for where you are, a checkmark for
