@@ -235,8 +235,7 @@ def target_row(x, y, h, t, cols, letter):
     elif holds:
         e, w_, g = holds
         cells["Drop"] = stacked([(e, 48, "#fff")], pad=12)
-        cells["Wind"] = stacked([(f'<span style="font-size:28px;color:{CAPTION}">?</span>' if LINE is None else
-                                  f'{w_}<span style="font-size:28px;color:{CAPTION}"> /{g}</span>', 48, "#fff")],
+        cells["Wind"] = stacked([(f'{w_}<span style="font-size:28px;color:{CAPTION}"> /{g}</span>', 48, "#fff")],
                                 pad=12)
     else:
         span = stacked([("no dope yet", CAP, CAPTION)], pad=16)
@@ -286,7 +285,7 @@ def no_targets(x, y, w, h):
 # ---- the matchbook's part --------------------------------------------------------------------------------------------
 
 def matchbook_column(st, x, y, w, h, can_range=True):
-    """The course of fire as printed; under it the writer's notes behind a row; then Ranges and Change."""
+    """The course of fire as printed; under it the writer's notes behind a row; then Targets and Change."""
     notes = st.get("notes", [])
     bh = h - 96 - GAP - (96 + GAP if notes else 0)
     brief = esc(st["brief"])
@@ -302,7 +301,7 @@ def matchbook_column(st, x, y, w, h, can_range=True):
         yy += 96 + GAP
     bw = (w - GAP) // 2
     if can_range:
-        out += card(x, yy, bw, 96, centred("Ranges", BODY, sub="line of fire", sub_colour=CAPTION))
+        out += card(x, yy, bw, 96, centred("Targets", BODY, sub="range, aim", sub_colour=CAPTION))
     out += card(x + (bw + GAP if can_range else 0), yy, bw if can_range else w, 96,
                 centred("Change", BODY, sub="the stage", sub_colour=CAPTION))
     return out
@@ -310,7 +309,6 @@ def matchbook_column(st, x, y, w, h, can_range=True):
 
 # ---- the stage's page ------------------------------------------------------------------------------------------------
 
-LINE = None              # a match file gives no line of fire: it is found at the stage (35.3)
 
 
 def main_action(x, y, w, label, sub):
@@ -328,14 +326,12 @@ def next_step(st):
         return "Find ranges", "then the dope follows"
     if not any(has_dope(t) for t in st["targets"]):
         return None
-    if LINE is None:
-        return "fire"
     return "send"
 
 
 def stage_keys(st):
     step = next_step(st)
-    words = {"send": "send to the rifle", "fire": "the line of fire"}
+    words = {"send": "send to the rifle"}
     enter = [("Enter", words[step] if step in words else step[0].lower())] if step else []
     move = [("↑ ↓", "targets")] if st["targets"] else []
     return enter + move + [("Tab", "the next part"), ("Esc", "the match")]
@@ -343,7 +339,7 @@ def stage_keys(st):
 
 def stage_screen(st):
     step = next_step(st)
-    plan = step in ("send", "fire")
+    plan = step == "send"
     side = (220 + GAP if plan else 0) + (300 + GAP if step else 0)
     room = CW - 96 - GAP - side
     title_ = stage_title(st)
@@ -367,7 +363,7 @@ def stage_screen(st):
         head_ += box(X0 + CW - 300, EDGE, 300, 96, centred(kit.tag(f"Beyond {kit.RIFLE}"), CAP, sub="no dope to send",
                                                            sub_colour=CAPTION))
     letters, used = rifle_letters(st)
-    line = kit.wind_line(136, used, LINE) if ranged(st) else ""
+    line = kit.wind_line(136, used) if ranged(st) else ""
     top = 192 if line else 136
     if st["targets"]:
         left, width = table(st, X0, top, 640 - top)
@@ -399,9 +395,7 @@ def stage_state(st):
         return "Beyond reach", False            # the header says it once, by the rifle
     if any(t.get("range_approx") for t in st["targets"]):
         return "Check ranges", True
-    if LINE is None:
-        return "Drops ready", False          # the line of fire is found at the stage's walk
-    return "Ready", False
+    return "Drops ready", False              # a match file gives no aims: they are found at the stage's walk
 
 
 def stage_card(x, y, w, h, st, rows, far, step, focus=False):

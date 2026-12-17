@@ -192,12 +192,13 @@ The boards:
   match's farthest, and where it stands (Ready, On the rifle, Sent, or a tag: Send again, Find ranges). On top, the
   rifle and the wind in use.
 - **35.2 A stage:** the dope (the matchbook's target table filled in by the resolver, each target's row on the
-  rifle's card, the holds biggest, and what it was worked out from: the wind from a clock on the line of fire), the
-  course of fire as printed (its first lines, and a page to read it whole) with Ranges and Change, How to shoot,
-  and the step to the rifle in its states.
-- **35.3 Ranges and the line of fire, at the stage:** ranges typed on the keyboard, and on the screen's keypad when
-  the keyboard fails or a glove is too thick; then the stage's line of fire, typed as a bearing or tapped on the
-  wind's clock; or, with the wind given by hand, the stage's wind as a speed, a gust and the clock.
+  rifle's card, the holds biggest, and what it was worked out from: the wind as the clock at T1), the course of fire
+  as printed (its first lines, and a page to read it whole) with Targets and Change, How to shoot, and the step to
+  the rifle in its states.
+- **35.3 The stage's targets:** the unit's resolver (ADR-023, ADR-025, ADR-027) at the station's size: its target
+  card (each target's range, direction, wind clock and holds), the open target's range and direction, From above,
+  aiming, the wind (typed as a bearing, aimed into, read from the Kestrel, or the clock at T1 as a ring), north, and
+  the screen's keypad when the keyboard fails or a glove is too thick.
 - **35.4 Weather and wind:** the sources (a Kestrel 5700 as a weather station, or by hand, as the unit has them), the
   values with their source said once, and the wind of the last ten minutes, from which the one wind in use is taken:
   drawn for a Kestrel's readings now and then, and for a wind meter's every second.
@@ -282,11 +283,10 @@ for a matchbook, but made from any match file by a few rules, so a new match nee
 - **A part is shown only when the file holds its data.** No empty column, no blank box, no made-up value. A stage with
   no plate sizes has no Size column; one with no ranges has no Drop or Wind column until ranges are found.
 - **What is missing and matters is said where it would be, with a tag, with what it costs:** "Range?" in the range's
-  place, "Find ranges" or "Add targets" on a stage's card, "Line of fire?" in the stage's wind.
+  place, "Find ranges" or "Add targets" on a stage's card.
 - **The main action is the next thing the stage needs:** Add targets when the matchbook names none, Find ranges
   while a target has none, Wind while the station has none at all (no Kestrel, nothing typed: it opens the wind by
-  hand), Line of fire while the stage has none, then Send to the rifle. A button that cannot act is
-  not drawn.
+  hand), then Send to the rifle. A button that cannot act is not drawn.
 - **The matchbook's words are always there:** the course of fire and the positions as printed, their first lines
   beside the table and the whole on a page of their own (**Read it whole**). Measured on the 48 real matchbooks: 47 of
   450 stages' briefs fit beside the table, all of them on the page. What the match file's writer inferred is behind a
@@ -352,9 +352,9 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   (Port holes' five plates at 113 m are row A), which is also less to read on the rifle and leaves room on its card
   (the owner, 2026-12-17). The cost, accepted: the shooter must know which plates share a letter, which the station's
   table shows.
-- **A stage goes to the rifle whole or not at all.** While a target lacks a range or the stage its line of fire, the
-  corner is that step, ringed (**Find ranges**, **Line of fire**), and Send is not offered: a "?" sent would arrive as
-  a blank or 0.0, which the rifle shows as no hold.
+- **A stage goes to the rifle whole or not at all.** While a target lacks a range or the station a wind, the corner
+  is that step (**Find ranges**, **Wind**), and Send is not offered: a "?" sent would arrive as a blank or 0.0, which
+  the rifle shows as no hold.
 - **A stage that needs more rows than the card takes** says so on its page with a tag before the stage ("14 rows: the
   rifle's card takes 12"). It is never sent in parts: a second Send would need both hands on both devices under the
   clock.
@@ -363,19 +363,30 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   holds by 0.1 mil or more, or the stage changed; and **Rifle not connected** ("wake it or switch it on") in the
   action's place, a tag. Which of the two drops the link is found in step 6, so the words say the one that helps.
 - **One wind in use.** Every stage not yet sent follows the wind in use (Weather: the last 2, 5 or 10 minutes); a
-  stage sent keeps the wind it was sent with until it is sent again. The stage gives that wind the shooter's way: from
-  a clock on its line of fire ("from 3 o'clock"), as the unit does on the reference's line.
-- **The line of fire** is found at the stage walk with the ranges (35.3): a bearing typed from the Kestrel's compass,
-  or one tap on a clock of twelve glove-sized keys, where the wind is from looking down the range, which with the
-  Kestrel's bearing gives the line of fire. The tap is taken against the wind in use, not the reading of that
-  second (the wind swings 270° to 310° in a few minutes). Until it is given, the stage's wind reads **Line of fire?**
-  and its wind holds "?", as a missing range reads **Range?**.
-- **The wind by hand needs no line of fire.** A shooter without a Kestrel gives each stage's wind as a speed, a gust
-  and the clock: the shooter's own words, with no bearing to turn. A shooter who calls their own wind gives 0 m/s, and
-  the rifle carries the drops with a wind of 0 by the shooter's choice.
-- **A stage's card says what is true before its walk:** **Drops ready** while its line of fire is still to find,
-  **Ready** once it can be sent. Not a tag: before the walks that is every stage, and tags that mean "nothing to do
-  yet" teach a shooter to ignore tags.
+  stage sent keeps the wind it was sent with until it is sent again. The stage gives that wind as the unit does: the
+  clock at T1 ("from 3:00 at T1"), and once targets are aimed, a bearing ("from 290°") and each target's own clock.
+- **The stage's targets are found as on the unit** (the owner, 2026-12-17: the unit's resolver serves the same
+  purpose, so its workflow is reused, adapted to the larger screen, with the station's own sensors first). A range is
+  typed. A direction is typed on paper, before the match, or aimed in the field: the station upright, its back to the
+  target, **Set** keeps the direction and the inclination. Turns between targets come from the station's gyroscope
+  (the BMI270), as the unit's come from its gyro; the inclination from gravity. An aim replaces a typed direction, and
+  each row says which it is. A target not aimed is taken on T1's line, as on the unit's reference. Paper and field
+  are one page, with no mode to switch (the owner, 2026-12-17).
+- **Directions are shown as on the unit** (the owner, 2026-12-17): magnetic bearings, no declination, an N on From
+  above. The Tab5 has no magnetometer, so north is given, two ways: **Line up with the rifle**, the station laid
+  beside the rifle pointing the same way as the bore, takes the unit's compass heading (the owner's idea, 2026-12-17);
+  **This way is ___°** takes a bearing for the way the station points: 0 at north, or T1's bearing read off the unit
+  (one control for both, the owner, 2026-12-17). The page says how north was set and when; the gyroscope drifts, at
+  a rate a Tab5 measures in step 5, so redoing it is one press. Until north is set, directions count from T1
+  ("24° right of T1") and From above has no N. The holds depend only on the angles between the targets and the wind,
+  so a stage is right as long as its bearings share one north.
+- **The wind's direction** is given as on the unit's wind page: typed as a bearing, aimed into, read from the
+  Kestrel (its direction, relative to its direction of fire, put on T1's line as the unit does), or by hand as the
+  clock at T1, a ring round the shooter with T1's line at 12, tapped or dragged, the arrows stepping 0:30. A shooter
+  who calls their own wind gives 0 m/s, and the rifle carries the drops with a wind of 0 by the shooter's choice.
+- **A stage's card says what is true before its walk:** **Drops ready** while its targets are still to aim, the
+  wind taken on T1's line until then; it can be sent as it is. **Ready** once aimed too. Not a tag: before the walks
+  that is every stage, and tags that mean "nothing to do yet" teach a shooter to ignore tags.
 - **A stage with a plan sends the plan's numbers** (the owner, 2026-12-17): the hold on a held step, its elevation
   0.0 on a dialled one, the wind held as the dope's in both. So the station and the rifle never disagree: a shooter
   who dials T1 and reads the rifle for T3 reads the 1.3 to hold, not the dope's 2.0. Targets merge into rows by
@@ -391,7 +402,8 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   open thing; the boards draw the station touched, and 35.8 shows it in use; the pale fill is where you are
   (the part, the open row); a tick is chosen, in use or on; solid orange is the one main action; a yellow tag is
   "look here"; red is what can't be undone, and asks first; running dots are work under way. Words, titles, target
-  names and values are ink. This follows Apple's guidance, which keeps a highlight for where you are, a checkmark for
+  names and values are ink. A picture of the stage (From above, the wind's ring, 35.4's dial) sits on a panel, white
+  with a thin edge, so it stands out from the page and is neither a button nor a choice. This follows Apple's guidance, which keeps a highlight for where you are, a checkmark for
   an option chosen and a switch for on, and asks that a state never rest on colour alone. It also follows the
   unit's rule (`embedded-ui-design`) of a tick for what is selected. The earlier boards used the pale fill for
   chosen too; that is gone.
@@ -523,7 +535,8 @@ and the settings, as on the unit.
 
 ```
 matches/<date>_<name>.json          a match file, as it came; never changed by the station
-matches/<date>_<name>.plan.json     what the shooter added to it: ranges, positions, winds, changes at the match,
+matches/<date>_<name>.plan.json     what the shooter added to it: ranges, each target's direction (typed or aimed)
+                                    and inclination, north (how and when it was set), winds, changes at the match,
                                     how each stage is to be shot, what went to the rifle
 rifles/<name>.json                  a rifle: its values, where it came from (the Kestrel's 430-byte record kept in
                                     it when it came from one), when it was last used; one file each, no limit
@@ -594,8 +607,9 @@ Stream foreground follows the station's current target.
 - [ ] The owner approves boards 35.1 to 35.11. What only hands and a real panel judge, each in the owner's hands:
   - the type at arm's length: a screen's picture full height on a 6.1" phone in landscape is close to real size, so
     this one can be done before a Tab5 arrives;
-  - on a Tab5: the light theme in full sun; gloves on the 96 px rows and the clock; and the key line along the
-    bottom still above the keys with the keyboard latched on.
+  - on a Tab5: the light theme in full sun; gloves on the 96 px rows and the wind's ring; aiming the station at a
+    target, upright, its back to it; and the key line along the bottom still above the keys with the keyboard
+    latched on.
 - [x] Every matchbook the owner has, as a match file, drawn by `match_render.py`: every stage whole, nothing
       clipped or guessed. All 48 files draw (2026-12-17); looked at: a stage of each discipline and the largest of
       each kind (most stages, targets, positions, notes, the longest brief and name), after the match page gained a
@@ -618,7 +632,11 @@ Stream foreground follows the station's current target.
   each once the station works end to end.
 - A link of our own between the station and the unit, the unit showing a stage's names or bearings, a whole match sent
   at once, more than one unit.
-- Bearings measured by the unit and sent back to the station (the Tab5 has no compass of its own).
+- **Line up with the rifle** needs the unit to offer its compass heading on the link the station already connects
+  to: the first data from the unit to the station. It is the first step of the next ADR, the link's next step; until
+  it is built, north is set with **This way is ___°**.
+- North from the M5Stack GNSS module's compass (its BMM150), once one is fitted: its own ADR, with its calibration
+  done as the unit's (ADR-025).
 - The station as its units' update host at a match (ADR-015's local host).
 - The camera.
 - The station's screens beyond what step 6 needs: built in the ADRs after this one, to the approved boards.
