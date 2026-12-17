@@ -247,7 +247,7 @@ def target_row(x, y, h, t, cols, letter):
         elif span is None or name != "Wind":
             out.append(box(cx, y, w, h, cells.get(name, "")))
         cx += w
-    return card(x, y, sum(w for _, w in cols), h, "") + "".join(out)
+    return card(x, y, sum(w for _, w in cols), h, "", tap=False) + "".join(out)
 
 
 def table(st, x, y, h_avail):
@@ -266,14 +266,14 @@ def table(st, x, y, h_avail):
     room = h_avail - 32
     fit = (room + 8) // ROW_STEP
     if len(targets) > fit:
-        fit = (room + 8 - 64) // ROW_STEP
+        fit = (room + 8 - 104) // ROW_STEP           # room for the 96 px "N more" row
     shown = targets[:fit]
     for i, t in enumerate(shown):
         out.append(target_row(x, y + 32 + i * ROW_STEP, ROW_H, t, cols, letters.get(t["id"])))
     left = len(targets) - len(shown)
     if left:
-        out.append(card(x, y + 32 + len(shown) * ROW_STEP, width, 56,
-                        stacked([(f"{left} more targets", BODY, "#fff")], pad=16)))
+        out.append(card(x, y + 32 + len(shown) * ROW_STEP, width, 96,
+                        stacked([(f"{left} more targets", CAP, "#fff")], pad=16)))
     return "".join(out), width
 
 
@@ -288,7 +288,7 @@ def no_targets(x, y, w, h):
 def matchbook_column(st, x, y, w, h, can_range=True):
     """The course of fire as printed; under it the writer's notes behind a row; then Ranges and Change."""
     notes = st.get("notes", [])
-    bh = h - 96 - GAP - (64 + GAP if notes else 0)
+    bh = h - 96 - GAP - (96 + GAP if notes else 0)
     brief = esc(st["brief"])
     if st.get("positions_text"):
         brief += f'<br><span style="color:{CAPTION}">Positions</span><br>{esc(st["positions_text"])}'
@@ -296,8 +296,10 @@ def matchbook_column(st, x, y, w, h, can_range=True):
     yy = y + bh + GAP
     if notes:
         n = len(notes)
-        out += card(x, yy, w, 64, stacked([(f"{n} reading note{'s' if n > 1 else ''}", CAP, "#fff")]))
-        yy += 64 + GAP
+        out += card(x, yy, w, 96, f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
+                                  f'padding:0 20px;font-size:{CAP}px"><div>{n} reading note{"s" if n > 1 else ""}</div>'
+                                  f'<div style="font-size:{BODY}px;color:{CAPTION}">›</div></div>')
+        yy += 96 + GAP
     bw = (w - GAP) // 2
     if can_range:
         out += card(x, yy, bw, 96, centred("Ranges", BODY, sub="line of fire", sub_colour=CAPTION))
@@ -486,7 +488,7 @@ def checks_screen(m, checks, refusal, name):
     files = card(X0, 128, lw, 104, stacked([(f'<span style="font-size:{CAP}px;white-space:normal;word-break:break-all;'
                                              f'line-height:30px">{esc(name)}</span>', CAP, "#fff"),
                                             ("can't be used" if refusal else f"{len(m['stages'])} stages", CAP,
-                                             CAPTION)], pad=20), focus=True)
+                                             CAPTION)], pad=20), kit.CURRENT, focus=True)
     if refusal:
         body = (f'<div style="padding:22px 24px">{kit.tag("Can not use this file", BODY)}'
                 f'<div style="font-size:{BODY}px;line-height:38px;margin-top:16px">{refusal}</div></div>')

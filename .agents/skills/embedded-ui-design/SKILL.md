@@ -32,7 +32,19 @@ Unit conversion for watch guidance: one watchOS point (2/326 inch) and one Wear 
 12. **Lists lock to a grid: never half a row** (owner, 2026-11-07). A scrolling list shows a whole number of rows: every row in it is one height, as many as fit (`rows = (viewport + gap) / (min_row + gap)`), stretched to fill the viewport exactly (`display_locked_row_height`), and the list snaps to row starts (`lv_obj_set_scroll_snap_y(list, LV_SCROLL_SNAP_START)`), so every scroll stops on row edges, the last one too. Row height therefore follows the orientation. With no half row hinting at more, the list shows that it scrolls (a scroll indicator, Wear WO-V8).
 13. **Show a row only while it does something** (owner, 2026-11-07). A row that has no effect in the unit's present state is not shown, so the page never offers a dead target: set-up only while the unit waits to be set up, Forget only once it has a network, a gain only for the style that uses it, a trigger level only while its sensor report runs. `settings_row_shown_when(page, shown)` after the row: checked when the page shows, after a toggle and twice a second; the page relays its grid when a row comes or goes. Keep it to the row's own page: a row is not hidden because of a setting on another page (the owner would not find why it went).
 14. **A settings page reads top to bottom: what you tap, what you read, what you cannot undo** (owner, 2026-11-09). Settings and actions first (switches, choices, numbers, links such as "How to pair", actions such as "Set-up QR code"); then the information rows (status, names, addresses); Reset, Forget and the like last. Each page orders its own rows by hand, on purpose: the owner decides exceptions page by page, so the framework does not sort them. Exception: Power keeps its battery status at the top (owner).
-15. **Glance budget: 2 seconds.** A match view must be read in one glance (Android for Cars, NHTSA's 2 s glance). The level stays the primary feature of the level view; every addition is checked against obstruction.
+15. **One look for each state.** A state is shown one way everywhere, and never by colour alone (Apple: toggles,
+    lists and tables). Where you are (the part open, the row whose page is beside the list): a lasting fill. Chosen,
+    in use, on: a tick (a switch for an on/off row). The one main action: solid orange. Look here: a filled tag. Can't
+    be undone: red, and it asks first. Work under way: something that runs, never a fill. The keyboard's place, on a
+    device with keys: the ring. The planning station (ADR-035, board 35.11) follows this whole; on the unit a selected
+    button is still the action's orange with a tick (below), the one difference, to settle when the unit's UI is next
+    changed.
+16. **Ask only before what can't be undone.** What can be undone (removing a rifle that goes to a Removed list) asks
+    nothing; only the step that loses it for good asks, apart from the buttons used every day (Apple: alerts).
+17. **Motion only where it tells something:** work under way, a change the user didn't make, where a page came from.
+    100 to 300 ms (Samsung One UI: 100 to 500), eased, never blocking a tap, never the only sign, nothing looping but
+    work under way. Readings are never animated between: that draws values nobody read.
+18. **Glance budget: 2 seconds.** A match view must be read in one glance (Android for Cars, NHTSA's 2 s glance). The level stays the primary feature of the level view; every addition is checked against obstruction.
 
 ## This project's design language (measured, ADR-006 and ADR-007)
 
@@ -61,6 +73,8 @@ Unit conversion for watch guidance: one watchOS point (2/326 inch) and one Wear 
 - Wear OS app quality (WO-V2 48 dp targets, WO-V3 swipe back, WO-V5 state, WO-V8 scroll bar, WO-V13 black background, WO-V14 12 sp text, WO-V16 shapes): https://developer.android.com/docs/quality-guidelines/wear-app-quality
 - Wear OS buttons, lists, steppers, pickers, toggle chips, swipe-to-dismiss, colour: https://developer.android.com/design/ui/wear/guides/components/buttons, .../components/lists, .../components/steppers, .../components/pickers, https://developer.android.com/design/ui/wear/guides/m2-5/components/toggle-chips, .../components/swipe-to-dismiss, https://developer.android.com/design/ui/wear/guides/styles/color
 - Apple HIG (accessibility, buttons, layout, pickers, typography, designing for watchOS): https://developer.apple.com/design/human-interface-guidelines/accessibility (numbers reported by the research agent, not checked: the page needs a browser)
+- Apple HIG, read in a browser (2026-12-17): toggles (state by appearance, not colour alone), lists and tables (a highlight for where you are, a checkmark for an option chosen), alerts (no alert for what can be undone; a Cancel beside a destructive action), motion (purposeful, brief, optional, cancellable): https://developer.apple.com/design/human-interface-guidelines/toggles, .../lists-and-tables, .../alerts, .../motion
+- Samsung One UI: layout (viewing area above, interaction area below), motion (100 to 500 ms, eased; linear only for fades): https://developer.samsung.com/one-ui/layout/basic.html, https://developer.samsung.com/one-ui/motion/basic.html
 - Apple concentric radius: https://developer.apple.com/videos/play/wwdc2025/356/
 - Garmin Connect IQ UX (menus, confirmations, workflows and gloves, visual design and AMOLED): https://developer.garmin.com/connect-iq/user-experience-guidelines/
 - AOSP settings guidelines: https://source.android.com/docs/core/settings/settings-guidelines

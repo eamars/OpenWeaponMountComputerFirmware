@@ -99,7 +99,10 @@ def gust_fits(r, size_mm):
 # meaning: each dark colour below stands for one role (ON is the words on a coloured button, ON_SOFT their second line)
 THEME = "light"
 ON, ON_SOFT = "#fffffe", "#e0e0df"
-CURRENT = "#4a3320"                      # the part of the station you are in: a fill, not a ring (the ring is focus)
+# One look for each state, on every page (ADR-035, "One look for each state"):
+#   the ring: the keyboard's place     the pale fill (CURRENT): where you are     a tick: chosen, in use, on
+#   solid orange: the one main action   a yellow tag: look here                    red: can't be undone, asks first
+CURRENT = "#4a3320"
 LIGHT = [("#4a3320", "#fbd9bb"), ("#fffffe", "#ffffff"), ("#e0e0df", "#ffe9d9"), ("#424242", "#e2e2df"), ("#bdbdbd", "#5c5c5c"),
          ("#e0e0e0", "#2e2e2e"), ("#ff9800", "#b34d00"), ("#f57c00", "#d84f00"), ("#ffb300", "#8f5600"),
          ("#303033", "#c4c4c0"), ("#757575", "#9a9a96"), ("#8bc34a", "#2e7d32"), ("#6b5000", "#ffcf4d"),
@@ -128,10 +131,13 @@ def screen(inner):
                   f'background:#000;color:#fff">{inner}</div>')
 
 
-def card(x, y, w, h, inner="", bg=GREY, ring=False, style="", focus=False):
+def card(x, y, w, h, inner="", bg=GREY, ring=False, style="", focus=False, tap=True):
+    """A filled shape: a button unless tap=False (a row read, not pressed). The board check holds a button to 96 px
+    on its short side."""
     r = "box-shadow:inset 0 0 0 3px #fff;" if ring else ""
     r = f"outline:4px solid {ORANGE};outline-offset:4px;" if focus else r
-    return box(x, y, w, h, inner, f"background:{bg};border-radius:22px;box-sizing:border-box;{r}{style}")
+    return box(x, y, w, h, inner, f"background:{bg};border-radius:22px;box-sizing:border-box;{r}{style}"
+                                  f"{'--tap:1;' if tap else ''}")
 
 
 def centred(label, size=28, colour="#fff", sub="", sub_colour="#fff", sub_size=CAP):
@@ -417,6 +423,10 @@ def rifle_rows(targets):
     return letters, len(seen)
 
 
+WORKING = (' <span style="letter-spacing:2px">•<span style="opacity:.55">•</span><span style="opacity:.25">•'
+           '</span></span>')            # work under way: three dots that run (35.11); never a fill
+
+
 def send_action(x, y, w, state="send", time="08:42", moved="0.2"):
     """The stage's step to the rifle, in each of its states. A Send lands only when Pull is pressed on the rifle, so
     the waiting is drawn; the rifle's link down is said in the action's place."""
@@ -428,8 +438,8 @@ def send_action(x, y, w, state="send", time="08:42", moved="0.2"):
         return card(x, y, w, 96, centred("Send to the rifle", 28, ON, "then Pull on the rifle", ON_SOFT, CAP),
                     MAIN, focus=True)
     if state == "waiting":
-        return card(x, y, w, 96, centred("Waiting for Pull", 28, "#fff", "press Pull on the rifle", CAPTION, CAP),
-                    CURRENT, focus=True)
+        return card(x, y, w, 96, centred("Waiting for Pull" + WORKING, 28, "#fff", "press Pull on the rifle", CAPTION,
+                                         CAP))
     if state == "on":
         return card(x, y, w, 96, centred(f"{CHECK} On the rifle".replace("<svg", '<svg style="display:inline;'
                                                                          'vertical-align:-3px"'),
@@ -492,7 +502,7 @@ def table_row(x, y, h, letter, tid, r, size_mm, line_of_fire=LINE_OF_FIRE):
     for (label, w), c in zip(COLS, cells):
         out.append(box(cx, y, w, h, c))
         cx += w
-    return card(x, y, TABLE_W, h, "") + "".join(out)
+    return card(x, y, TABLE_W, h, "", tap=False) + "".join(out)
 
 
 def brief_preview(x, y, w, h, brief, extra=""):
@@ -708,7 +718,10 @@ def wind_clock(cx, cy, middle, rad=224, key=96, picked=3):
         ang = math.radians(h * 30)
         x, y = cx + rad * math.sin(ang) - key / 2, cy - rad * math.cos(ang) - key / 2
         sel = h == picked
-        out += card(round(x), round(y), key, key, centred(str(h), VALUE), CURRENT if sel else GREY,
+        small = CHECK.replace('width="26"', 'width="20"').replace('height="22"', 'height="17"').replace(
+            "<svg", '<svg style="display:inline;vertical-align:2px;margin-left:4px"')
+        label = f"{h}{small}" if sel else str(h)
+        out += card(round(x), round(y), key, key, centred(label, VALUE), GREY,
                     focus=sel, style="border-radius:50%")
     return out
 
@@ -804,62 +817,88 @@ def value_row(x, y, w, h, caption, value, source=None):
 
 
 def choice(x, y, w, h, label, picked=False, size=BODY):
-    """A choice: the picked one has the pale fill of where you are, and a tick. Solid orange is only the main action."""
+    """One of a set: the chosen one has a tick, a shape and not only a colour; the fill stays grey, as the pale fill
+    means where you are and orange the main action."""
     tick = f'<div style="flex:none">{CHECK}</div>' if picked else ""
     inner = (f'<div style="height:100%;display:flex;align-items:center;justify-content:center;gap:12px;'
              f'font-size:{size}px;white-space:nowrap">{tick}{label}</div>')
-    return card(x, y, w, h, inner, CURRENT if picked else GREY)
+    return card(x, y, w, h, inner)
 
 
 def _wind_record():
-    """Ten minutes of the Kestrel's wind, one reading every 10 s: speed m/s and the bearing it comes from."""
+    """A wind meter's ten minutes, a reading every second (drawn every 5 s): speed m/s and the bearing it is from."""
     out = []
-    for i in range(61):
-        s = 2.2 + 0.5 * math.sin(i / 5.0) + 0.3 * math.sin(i / 1.7 + 1) + (1.2 if i in (14, 33, 52) else 0)
-        d = 290 + 12 * math.sin(i / 8.0) + 5 * math.sin(i / 2.3)
-        out.append((s, d))
+    for i in range(121):
+        s = 2.2 + 0.5 * math.sin(i / 10.0) + 0.3 * math.sin(i / 3.4 + 1) + (1.2 if i in (28, 29, 66, 104, 105) else 0)
+        d = 290 + 12 * math.sin(i / 16.0) + 5 * math.sin(i / 4.6)
+        out.append((10 - i / 12, s, d))           # minutes ago, speed, bearing
     return out
 
 
 RECORD = _wind_record()
+# A Kestrel's: a reading when one is taken (its wind set, or a Wind Capture), at no fixed pace. None: speed only.
+KESTREL_READINGS = [(9.4, 2.4, 282), (7.9, 1.9, None), (6.2, 2.8, 301), (4.8, 2.1, 288), (3.1, 3.4, 296),
+                    (1.7, 2.2, 284), (0.9, 3.5, 299), (0.3, 1.8, 287)]
 
 
-def wind_chart(w, h):
-    """Speed over the last ten minutes, the record the stage's wind is taken from shaded; under it where it came from."""
-    pl, pr, pt = 76, 16, 16
-    room = h - pt - 16 - 36                   # the two graphs share what the title and the time labels leave
-    sh, dh = round(room * 0.58), room - round(room * 0.58)
-    gw = w - pl - pr
-    smax = 6.0
+def wind_dial(size, readings, window=2.0):
+    """Where the wind came from, north up: each reading a dot at its bearing, as far out as it was strong; the ones
+    in the window in use solid, older ones faint. Readings with no bearing are not on it. Sparse or dense, it never
+    joins readings, so it draws only what was read."""
+    c, r = size / 2, size / 2 - 30
+    top = 2 * math.ceil(max(sp for _, sp, _ in readings) / 2)       # the outer ring: the strongest read, in 2 m/s
+    out = [f'<svg width="{size}" height="{size}" viewBox="0 0 {size} {size}" aria-hidden="true" style="display:block">']
+    for v in range(2, top + 1, 2):
+        out.append(f'<circle cx="{c}" cy="{c}" r="{r * v / top:.1f}" fill="none" stroke="#303033" stroke-width="2"></circle>')
+    out.append(f'<text x="{c + 6}" y="{c - r + 26:.1f}" fill="{CAPTION}" font-size="24">{top}</text>')
+    for lab, ang in (("N", 0), ("E", 90), ("S", 180), ("W", 270)):
+        x, y = c + (r + 16) * math.sin(math.radians(ang)), c - (r + 16) * math.cos(math.radians(ang))
+        out.append(f'<text x="{x:.1f}" y="{y + 8:.1f}" fill="{CAPTION}" font-size="24" text-anchor="middle">{lab}</text>')
+    m = math.radians(WIND[2])                  # the average, under the readings so none is hidden
+    out.append(f'<line x1="{c}" y1="{c}" x2="{c + r * 0.95 * math.sin(m):.1f}" y2="{c - r * 0.95 * math.cos(m):.1f}" '
+               f'stroke="{ORANGE}" stroke-width="5" stroke-linecap="round"></line>')
+    dense = len(readings) > 30
+    for ago, sp, brg in readings:
+        if brg is None:
+            continue
+        x, y = c + r * sp / top * math.sin(math.radians(brg)), c - r * sp / top * math.cos(math.radians(brg))
+        inside = ago <= window
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{3 if dense else 8}" fill="#fff" '
+                   f'fill-opacity="{(0.9 if inside else 0.25) if dense else (1 if inside else 0.3)}"></circle>')
+    out.append('</svg>')
+    return "".join(out)
+
+
+def speed_strip(w, h, readings, window=2.0, joined=False):
+    """Speed over the last ten minutes: a meter's every second as a line; a Kestrel's readings as dots, never joined,
+    so the gaps between them show. The window in use is shaded."""
+    pl, pr, pt, pb = 52, 12, 12, 40
+    gw, gh, smax = w - pl - pr, h - pt - pb, 6.0
+    X = lambda ago: pl + gw * (10 - ago) / 10
+    Y = lambda sp: pt + gh - sp / smax * gh
     out = [f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" aria-hidden="true" style="display:block">',
-]
-    x2 = pl + gw * (48 / 60)
-    out.append(f'<rect x="{x2:.1f}" y="{pt}" width="{pl + gw - x2:.1f}" height="{sh + 16 + dh}" fill="#ff9800" '
-               f'fill-opacity="0.14"></rect>'
-               f'<text x="{pl + gw - 6:.1f}" y="{pt + 26}" fill="{CAPTION}" font-size="24" text-anchor="end">in use</text>')
+           f'<rect x="{X(window):.1f}" y="{pt}" width="{X(0) - X(window):.1f}" height="{gh}" fill="#ff9800" '
+           f'fill-opacity="0.14"></rect>']
     for v in (0, 3, 6):
-        y = pt + sh - v / smax * sh
-        out.append(f'<line x1="{pl}" y1="{y:.1f}" x2="{pl + gw}" y2="{y:.1f}" stroke="#303033" stroke-width="1">'
-                   f'</line><text x="{pl - 10}" y="{y + 6:.1f}" fill="{CAPTION}" font-size="24" '
+        out.append(f'<line x1="{pl}" y1="{Y(v):.1f}" x2="{pl + gw}" y2="{Y(v):.1f}" stroke="#303033" stroke-width="1">'
+                   f'</line><text x="{pl - 10}" y="{Y(v) + 8:.1f}" fill="{CAPTION}" font-size="24" '
                    f'text-anchor="end">{v}</text>')
-    pts = " ".join(f"{pl + gw * i / 60:.1f},{pt + sh - s / smax * sh:.1f}" for i, (s, _) in enumerate(RECORD))
-    out.append(f'<polyline points="{pts}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round">'
-               f'</polyline>')
-    dt = pt + sh + 16
-    for v in (270, 310):
-        y = dt + dh - (v - 260) / 60 * dh
-        out.append(f'<text x="{pl - 10}" y="{y + 6:.1f}" fill="{CAPTION}" font-size="24" text-anchor="end">{v}°'
-                   f'</text>')
-    dpts = " ".join(f"{pl + gw * i / 60:.1f},{dt + dh - (d - 260) / 60 * dh:.1f}" for i, (_, d) in enumerate(RECORD))
-    out.append(f'<polyline points="{dpts}" fill="none" stroke="{ORANGE}" stroke-width="3" stroke-linejoin="round">'
-               f'</polyline>')
+    if joined:
+        pts = " ".join(f"{X(a):.1f},{Y(sp):.1f}" for a, sp, _ in readings)
+        out.append(f'<polyline points="{pts}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round">'
+                   f'</polyline>')
+    else:
+        for a, sp, brg in readings:
+            out.append(f'<circle cx="{X(a):.1f}" cy="{Y(sp):.1f}" r="8" fill="{"#fff" if brg is not None else "none"}" '
+                       f'stroke="#fff" stroke-width="3"></circle>')
     out.append(f'<text x="{pl}" y="{h - 8}" fill="{CAPTION}" font-size="24">10 min ago</text>'
                f'<text x="{pl + gw}" y="{h - 8}" fill="{CAPTION}" font-size="24" text-anchor="end">now</text></svg>')
     return "".join(out)
 
 
-def weather_screen():
-    head_ = page_title(X0, EDGE, "Weather", "From the Kestrel 5700 • 2 s ago", w=500)
+def weather_screen(meter=False):
+    sub = "Wind: a meter, each second • the rest: Kestrel" if meter else "From the Kestrel 5700 • 2 s ago"
+    head_ = page_title(X0, EDGE, "Weather", sub, w=560)
     cw = 236
     src = (choice(X0 + CW - 2 * cw - GAP, EDGE, cw, 96, "Kestrel", True) +
            choice(X0 + CW - cw, EDGE, cw, 96, "By hand"))
@@ -870,18 +909,24 @@ def weather_screen():
                    for i, v in enumerate(vals))
     grid += box(X0 + vw + GAP, 240, 2 * vw + GAP, 96, stacked([("Density altitude", CAP, CAPTION),
                                                                  ("-120 m", 32, "#fff")]), INFO_RING)
-    chart_w = CW - 344 - GAP
-    chart = (text(X0, 352, chart_w, "Wind m/s, and the bearing it is from: the last 10 minutes", CAP, CAPTION,
-                  "left", 30) +
-             box(X0, 388, chart_w, 252, wind_chart(chart_w, 252), INFO_RING))
-    sx = X0 + chart_w + GAP
+    readings = RECORD if meter else KESTREL_READINGS
+    dial_s = 288
+    dial = box(X0, 352, dial_s, dial_s, wind_dial(dial_s, readings), INFO_RING)
+    sw = CW - dial_s - 344 - 2 * GAP
+    strip = box(X0 + dial_s + GAP, 352, sw, dial_s,
+                f'<div style="position:absolute;left:16px;top:10px;font-size:{CAP}px;color:{CAPTION}">'
+                f'{"m/s, every second" if meter else "m/s, each reading"}</div>'
+                f'<div style="position:absolute;left:0;top:44px">{speed_strip(sw, dial_s - 44, readings, joined=meter)}</div>',
+                INFO_RING)
+    sx = X0 + CW - 344
+    count = "120 readings" if meter else "3 readings"
     in_use = box(sx, 352, 344, 176, stacked([("Wind in use", CAP, CAPTION),
                                              (f"{WIND[0]:.1f} / {WIND[1]:.1f} m/s", VALUE, "#fff"),
                                              (f"from {WIND[2]}°", BODY, "#fff"),
-                                             ("the last 2 minutes", CAP, CAPTION)], pad=20, gap=4), INFO_RING)
+                                             (f"average of {count}", CAP, CAPTION)], pad=20, gap=4), INFO_RING)
     spans = "".join(choice(sx + i * (104 + 16), 544, 104, 96, f"{m} min", m == 2, CAP) for i, m in enumerate((2, 5, 10)))
     keys = [("← →", "2, 5 or 10 min"), ("Tab", "the next part"), ("M", "the match")]
-    return screen(rail("weather") + head_ + src + grid + chart + in_use + spans + key_strip(X0, 656, CW, keys))
+    return screen(rail("weather") + head_ + src + grid + dial + strip + in_use + spans + key_strip(X0, 656, CW, keys))
 
 
 B4_TITLE = "35.4 Weather and wind"
@@ -889,16 +934,21 @@ def B4():
     """Board 35.4, drawn in the theme set when it is called."""
     return (title(B4_TITLE, "Where the weather comes from, its values, and the wind of the last ten minutes, from "
                             "which the wind in use is taken.") +
-      row(weather_screen(), top=28) +
+      row(col(1280, head("FROM A KESTREL: A READING NOW AND THEN"), weather_screen()), top=28) +
+      row(col(1280, head("FROM A WIND METER: EVERY SECOND"), weather_screen(meter=True)), top=32) +
       row(col(400, head("THE SOURCE"),
               note("<b>Kestrel</b>: a Kestrel 5700 set up as a weather station; its readings arrive by themselves, "
                    "and the page says so once. <b>By hand</b>: tap a value to type it, as a Kestrel's Lock. A value "
                    "typed by hand while the Kestrel feeds the rest has the tag <b>by hand</b>."),
               note("<b>Density altitude</b> is worked out from the others: information, as the Kestrel shows it.")),
           col(400, head("THE WIND"),
-              note("Its speed in m/s and the bearing it comes from, ten minutes of it. The shaded part is the wind "
-                   "in use: the last <b>2</b>, <b>5</b> or <b>10 min</b>, its average and its gust (the strongest "
-                   "reading in it)."),
+              note("Drawn as it was read, never joined between readings. The dial: where each reading came from, "
+                   "north up, as far out as it was strong; those in the window in use solid, older ones faint, the "
+                   "average the orange line. Beside it, speed over ten minutes, the window shaded."),
+              note("A Kestrel sends the wind set on it, or caught by its Wind Capture, when that is done: dots at "
+                   "no fixed pace, a hollow one with no bearing. A wind meter on a tripod (an ultrasonic one, 1 Hz) "
+                   "fills the same dial with a cloud and the strip with a line. The wind in use says how many "
+                   "readings it is from: three readings are not two minutes of wind."),
               note("The whole day's record is kept on the card.")),
           col(400, head("ONE WIND IN USE"),
               note("Every stage not yet sent follows the wind in use: its dope moves as the wind does. A stage sent "
@@ -910,70 +960,117 @@ def B4():
 
 # ---- 35.5 rifles -----------------------------------------------------------------------------------------------------
 
-RIFLES = [(RIFLE, RIFLE_LINE), ("6.5cm-140-24", "863 m/s • zero 97 m"), ("6br-108-hnd", "861 m/s • zero 97 m")]
+# Any number of rifles, kept on the card. In use first, then the most recently used.
+RIFLES = [(RIFLE, ".22 LR • used today"), ("6.5cm-140-24", "6.5 Creedmoor • 2 Dec"),
+          ("6.5cm-147-24", "6.5 Creedmoor • 14 Nov"), ("6br-108-hnd", "6 BR • 9 Nov"),
+          ("308-175-20", ".308 Win • 3 Oct")]
+REMOVED = [("6.5cm-140-26 old barrel", "6.5 Creedmoor • removed 30 Nov"), ("22-ctx-std", ".22 LR • removed 2 Sep")]
 
 
-def rifle_row(x, y, w, h, name, line, in_use=False, focus=False):
-    tick = f'<div style="flex:none">{CHECK}</div>' if in_use else ""
-    inner = (f'<div style="height:100%;display:flex;align-items:center;gap:16px;padding:0 20px;box-sizing:border-box">'
-             f'{tick}<div style="flex:1;min-width:0">{stacked([(name, BODY, "#fff"), (line, CAP, CAPTION)], pad=0)}</div>'
-             f'</div>')
-    return card(x, y, w, h, inner, focus=focus)
+def rifle_row(x, y, w, h, name, line, in_use=False, here=False, focus=False):
+    """A rifle in the list: the one in use ticked (chosen); the one whose page is open filled (where you are)."""
+    tick = f'<div style="flex:none;width:28px">{CHECK if in_use else ""}</div>'
+    inner = (f'<div style="height:100%;display:flex;align-items:center;gap:12px;padding:0 16px;box-sizing:border-box">'
+             f'{tick}<div style="flex:1;min-width:0">{stacked([(name, BODY, "#fff"), (line, CAP, CAPTION)], pad=0)}'
+             f'</div></div>')
+    return card(x, y, w, h, inner, CURRENT if here else GREY, focus=focus)
 
 
-def info(x, y, w, pairs, step=48):
-    out = "".join(f'<div style="display:flex;justify-content:space-between;align-items:baseline;height:{step}px">'
-                  f'<span style="font-size:{CAP}px;color:{CAPTION}">{k}</span>'
-                  f'<span style="font-size:{BODY}px">{v}</span></div>' for k, v in pairs)
-    return box(x, y, w, step * len(pairs), out)
+def find_box(x, y, w, typed, count):
+    words = (f'{typed}<span style="color:{ORANGE}">|</span>' if typed else
+             f'<span style="color:{CAPTION}">Type to find a rifle</span>')
+    return box(x, y, w, 80, f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
+                            f'padding:0 20px;font-size:{BODY}px"><div>{words}</div><div style="font-size:{CAP}px;'
+                            f'color:{CAPTION}">{count}</div></div>', INFO_RING)
+
+
+def edit_value(x, y, w, h, caption, value):
+    """A rifle's value: the whole row is the button that edits it."""
+    inner = (f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px;'
+             f'box-sizing:border-box">{stacked([(caption, CAP, CAPTION), (value, BODY, "#fff")], pad=0, gap=0)}'
+             f'<div style="font-size:{BODY}px;color:{CAPTION}">›</div></div>')
+    return card(x, y, w, h, inner)
+
+
+RIFLE_LW = 440
 
 
 def rifles_screen():
-    lw = 480
+    lw = RIFLE_LW
     rx, rw = X0 + lw + GAP, CW - lw - GAP
-    head_ = page_title(X0, EDGE, "Rifles", "3 kept", w=lw)
-    rows = "".join(rifle_row(X0, 128 + i * 116, lw, 104, n, l, in_use=(i == 0), focus=(i == 0)) for i, (n, l) in enumerate(RIFLES))
-    fetch = action(X0, 128 + 3 * 116, lw, 104, "Fetch gun data")
-    page = (text(rx + 20, EDGE + 26, rw - 40, RIFLE, 32, "#fff", "left", 38) +
-            box(rx + 20, 104, rw - 40, 48, f'<div style="display:flex;align-items:center;gap:12px;font-size:{BODY}px">'
-                                           f'{CHECK}In use</div>') +
-            info(rx + 20, 160, rw - 40, [("Velocity", "319 m/s"), ("Zero", "50 m"), ("Sight height", "50 mm"),
-                                         ("Twist", "1:16 in, right"), ("Drag", "G1 0.138"),
-                                         ("Bullet", "40 gr • 0.223 in"), ("From", "Kestrel 5700")], step=50))
-    delete = card(rx, 544, 344, 96, centred("Delete this rifle", BODY, ON), DANGER)
-    frame = box(rx, EDGE, rw, 512, "", INFO_RING)
-    keys = [("↑ ↓", "rifles"), ("Enter", "use the ringed rifle"), ("Tab", "the buttons"), ("M", "the match")]
-    return screen(rail("rifles") + head_ + rows + fetch + frame + page + delete + key_strip(X0, 656, CW, keys))
+    head_ = page_title(X0, EDGE, "Rifles", f"{len(RIFLES) + 9} kept • {RIFLE} in use", w=lw)
+    add = (card(X0 + CW - 220, EDGE, 220, 96, centred("Add a rifle", BODY)) +
+           action(X0 + CW - 220 - GAP - 280, EDGE, 280, 96, "Use this rifle", size=28))
+    lst = find_box(X0, 128, lw, "6.5", "2 of 14")
+    shown = [r for r in RIFLES if "6.5" in r[0]]
+    lst += "".join(rifle_row(X0, 224 + i * 104, lw, 96, n, l, here=(i == 0), focus=(i == 0))
+                   for i, (n, l) in enumerate(shown))
+    name = "6.5cm-140-24"
+    page = box(rx, 128, rw, 64, stacked([(name, 32, "#fff"), ("from the Kestrel 5700 • 2 Dec", CAP, CAPTION)],
+                                         pad=0, gap=0))
+    vals = [("Velocity", "863 m/s"), ("Zero", "97 m"), ("Sight height", "48 mm"), ("Twist", "1:8 in, right"),
+            ("Drag", "G7 0.311"), ("Bullet", "140 gr • 0.264 in")]
+    vw = (rw - GAP) // 2
+    page += "".join(edit_value(rx + (i % 2) * (vw + GAP), 208 + (i // 2) * 104, vw, 96, *v) for i, v in enumerate(vals))
+    bw = (rw - 2 * GAP) // 3
+    page += (card(rx, 544, bw, 96, centred("Duplicate", BODY, sub="for a new load", sub_colour=CAPTION)) +
+             card(rx + bw + GAP, 544, bw, 96, centred("Rename", BODY)) +
+             card(rx + 2 * (bw + GAP), 544, bw, 96, centred("Remove", BODY)))
+    keys = [("a … z", "find"), ("↑ ↓", "rifles"), ("Enter", "use the ringed rifle"), ("Tab", "its values")]
+    return screen(rail("rifles") + head_ + add + lst + page + key_strip(X0, 656, CW, keys))
+
+
+def removed_screen():
+    """The rifles removed: kept until removed for good, so a slip of the finger costs nothing."""
+    lw = RIFLE_LW
+    head_ = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "Removed rifles", "kept on the card until removed for good",
+                                       w=CW - 96 - GAP)
+    rows = ""
+    for i, (n, l) in enumerate(REMOVED):
+        y = 128 + i * 104
+        rows += (card(X0, y, CW - 220 - GAP, 96, stacked([(n, BODY, "#fff"), (l, CAP, CAPTION)], pad=20),
+                      focus=(i == 0)) +
+                 card(X0 + CW - 220, y, 220, 96, centred("Put back", BODY)))
+    forget = card(X0, 544, 360, 96, centred("Remove for good…", BODY, ON, "asks first", ON_SOFT), DANGER)
+    keys = [("↑ ↓", "rifles"), ("Enter", "put the ringed one back"), ("Esc", "back")]
+    return screen(rail("rifles") + head_ + rows + forget + key_strip(X0, 656, CW, keys))
 
 
 B5_TITLE = "35.5 Rifles"
 def B5():
     """Board 35.5, drawn in the theme set when it is called."""
-    return (title(B5_TITLE, "The rifles kept on the station, the one in use ticked, and a rifle's page beside the list. "
-                      "Fetch gun data reads them from a Kestrel 5700 or receives them from the Kestrel LiNK app.") +
+    return (title(B5_TITLE, "Any number of rifles, kept on the card: found by typing, sorted by use, each with a page "
+                            "whose values are edited in place. Removing one can be undone.") +
       row(rifles_screen(), top=28) +
+      row(col(1280, head("REMOVED RIFLES"), removed_screen()), top=32) +
       row(col(400, head("THE LIST"),
-              note("Each rifle with its velocity and zero. The one in use has the tick, as on the unit. The ringed "
-                   "one's page is beside the list: the arrows or a tap move the ring, <b>Enter</b> or <b>Use this "
-                   "rifle</b> on its page puts it in use."),
-              note("<b>Fetch gun data</b> ends the list and opens the ways to add one, as on the unit: the Kestrel "
-                   "5700, picking up to six of its guns, or Kestrel LiNK, sent from the phone.")),
+              note("In use first, ticked; then by when each was last used. Typing finds a rifle by any part of its "
+                   "name or calibre, and says how many of all match. The rifle whose page is open has the pale fill; "
+                   "the ring is the keyboard's place."),
+              note("<b>Add a rifle</b>: from a Kestrel 5700 (its guns, any number), from the Kestrel LiNK app, typed, "
+                   "or a rifle file on the card. Kept as one file each, so there is no limit but the card.")),
           col(400, head("A RIFLE'S PAGE"),
-              note("Its numbers as the Kestrel sent them, and where it came from. <b>Delete this rifle</b> asks "
-                   "first.")),
-          col(400, head("THE STATION AND THE RIFLE"),
-              note("The dope on the station is worked out with the rifle in use; the rifle's dope card takes it "
-                   "as it is. The bullet in grains, as shooters and the Kestrel give it.")), gap=40))
+              note("Its values as rows: a tap opens the number editor. Where it came from and when. <b>Use this "
+                   "rifle</b>, in the header, is the page's one main action; for the rifle in use it is not drawn, "
+                   "the tick says it."),
+              note("<b>Duplicate</b> makes a copy for a new load or barrel, to change only what differs. "
+                   "<b>Rename</b> on the keyboard.")),
+          col(400, head("REMOVE, AND PUT BACK"),
+              note("<b>Remove</b> asks nothing: it can be undone. The rifle moves to <b>Removed rifles</b> (the "
+                   "list's last row while any is there), from which <b>Put back</b> restores it whole."),
+              note("<b>Remove for good</b> is only there, red, and asks first: the one step that loses a rifle, "
+                   "away from the buttons used every day. The rifle in use can't be removed.")), gap=40))
 
 
 # ---- 35.6 loading a match --------------------------------------------------------------------------------------------
 
 def file_row(x, y, w, h, name, line, in_use=False, focus=False):
+    """A match file: the one in use ticked; the one whose summary is beside the list filled (where you are)."""
     tick = f'<div style="flex:none">{CHECK}</div>' if in_use else ""
     inner = (f'<div style="height:100%;display:flex;align-items:center;gap:16px;padding:0 20px;box-sizing:border-box">'
              f'{tick}<div style="flex:1;min-width:0">{stacked([(name, BODY, "#fff"), (line, CAP, CAPTION)], pad=0)}</div>'
              f'</div>')
-    return card(x, y, w, h, inner, focus=focus)
+    return card(x, y, w, h, inner, CURRENT if focus else GREY, focus=focus)
 
 
 def check_line(ok, words, detail):
@@ -1054,7 +1151,8 @@ def change_target(x, y, w, h, tid, r, size_mm, pulled=False):
 
 def change_chip(x, y, w, h, pos, tid, rounds, was=None, picked=False):
     cap = (tag(f"was {was}"), CAP, "#fff") if was else (pos, CAP, CAPTION)
-    return card(x, y, w, h, stacked([cap, (f"{tid} ×{rounds}", BODY, "#fff")], pad=16), focus=picked)
+    return card(x, y, w, h, stacked([cap, (f"{tid} ×{rounds}", BODY, "#fff")], pad=16), CURRENT if picked else GREY,
+                focus=picked)
 
 
 def change_screen():
@@ -1336,52 +1434,50 @@ def hold_words(h):
     return "dialled" if h == 0 else f"{abs(h):.1f} {'up' if h > 0 else 'down'}"
 
 
-PLAN_COLS = [("Rifle", 80), ("Target", 108), ("Range", 132), ("Dope", 216), ("Turret", 176)]
 
 
 def plan_screen(way="once", ring=None):
-    """How to shoot a stage: the three ways most shooters use, then each step with its dial or its hold, worked out
-    from the dope. The shooter chooses; the station only does the sums."""
+    """How to shoot a stage: the three ways most shooters use down the left, what to dial before the start under them;
+    each shot on the right, its row on the rifle, its dial or its hold. The shooter chooses; the station does the
+    sums. Every row a finger switches is 96 px."""
     head_ = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "How to shoot stage 3", "Prone • 10 rounds • 120 s",
                                        w=CW - 96 - 240 - 3 * GAP)
     done = action(X0 + CW - 240, EDGE, 240, 96, "Done", size=30)
-    ww = (CW - 2 * GAP) // 3
+    ww = 360
     ways = ""
     for i, (label, key) in enumerate(WAYS):
         picked = key == way
-        tick = f'<div style="flex:none">{CHECK}</div>' if picked else ""
+        tick = f'<div style="flex:none;width:28px">{CHECK if picked else ""}</div>'
         inner = (f'<div style="display:flex;align-items:center;gap:8px;height:100%;padding:0 14px;'
                  f'box-sizing:border-box">{tick}<div style="min-width:0"><div style="font-size:{BODY}px;'
                  f'line-height:34px;white-space:nowrap">{label}</div><div style="font-size:{CAP}px;line-height:30px;'
                  f'color:{CAPTION};white-space:nowrap">{way_facts(key)}</div></div></div>')
-        ways += card(X0 + i * (ww + GAP), 128, ww, 96, inner, bg=CURRENT if picked else GREY,
-                     focus=picked and ring is None)
-    hold_w = CW - sum(w for _, w in PLAN_COLS)
-    cols = PLAN_COLS + [("Hold", hold_w)]
-    y0 = 240
-    out, cx = [], X0
-    for label, w in cols:
-        out.append(text(cx + 16, y0, w - 16, label, CAP, CAPTION, "left", 30))
-        cx += w
+        ways += card(X0, 128 + i * (96 + GAP), ww, 96, inner, focus=picked and ring is None)
+    steps = plan_steps(way)
+    first = next((d for _, _, d, _ in steps if d is not None), None)
+    before = box(X0, 464, ww, 176, stacked([("Before the start", CAP, CAPTION),
+                                            (f"Dial {first:.1f}" if first is not None else "Turret at zero", VALUE,
+                                             "#fff"),
+                                            ("the rifle can't show it", CAP, CAPTION)], pad=20, gap=4), INFO_RING)
+    rx, rw = X0 + ww + GAP, CW - ww - GAP
+    cols = [64, 224, 144, rw - 64 - 224 - 144]
+    out = []
     rows_on_rifle = {}                  # what the rifle carries: the plan's holds, equal ones sharing a row
-    for i, (tid, r, dial, hold) in enumerate(plan_steps(way)):
-        y = y0 + 32 + i * 76
+    for i, (tid, r, dial, hold) in enumerate(steps):
+        y = 128 + i * 104
         e, w_, g = holds_text(r)
         letter = rows_on_rifle.setdefault((hold, w_), chr(ord("A") + len(rows_on_rifle)))
-        turret = (f'<span style="background:{CURRENT};border-radius:10px;padding:2px 12px">Dial {dial:.1f}</span>'
-                  if dial is not None else f'<span style="color:{CAPTION}">stays</span>')
+        turret = f'<b>Dial {dial:.1f}</b>' if dial is not None else f'<span style="color:{CAPTION}">stays</span>'
         cells = [stacked([(letter, VALUE, "#fff")], pad=16),
-                 stacked([(f"{tid} ×2", BODY, "#fff")], pad=16),
-                 stacked([(f"{r} m", BODY, "#fff")], pad=16),
-                 stacked([(f'{e} • {w_}<span style="font-size:{CAP}px;color:{CAPTION}"> /{g}</span>', BODY,
-                           CAPTION)], pad=16),
-                 stacked([(turret, BODY, "#fff")], pad=16),
-                 stacked([(f"{hold_words(hold)} • {w_}", 40, "#fff" if hold else CAPTION)], pad=16)]
-        row_ = "".join(box(sum([X0] + [w for _, w in cols[:k]]), y, w, 68, c) for k, ((_, w), c) in
-                       enumerate(zip(cols, cells)))
-        out.append(card(X0, y, CW, 68, "", focus=i == ring) + row_)
-    keys = [("← →", "the ways"), ("↑ ↓", "the shots, in order"), ("Enter", "dial or hold the shot"), ("Esc", "back")]
-    return screen(rail("match") + head_ + done + ways + "".join(out) + key_strip(X0, 656, CW, keys))
+                 stacked([(f"{tid} ×2 • {r} m", BODY, "#fff"),
+                          (f'dope {e} • {w_}', CAP, CAPTION)], pad=12, gap=0),
+                 stacked([(turret, BODY, "#fff")], pad=12),
+                 stacked([(f"{hold_words(hold)} • {w_}", VALUE, "#fff" if hold else CAPTION)], pad=12)]
+        xs = [rx + sum(cols[:k]) for k in range(4)]
+        out.append(card(rx, y, rw, 96, "", focus=i == ring) +
+                   "".join(box(xs[k], y, cols[k], 96, c) for k, c in enumerate(cells)))
+    keys = [("↑ ↓", "the ways, then the shots"), ("Enter", "pick the way, or dial or hold the shot"), ("Esc", "back")]
+    return screen(rail("match") + head_ + done + ways + before + "".join(out) + key_strip(X0, 656, CW, keys))
 
 
 B10_TITLE = "35.10 How to shoot: the shooter's plan, on the dope"
@@ -1417,6 +1513,92 @@ def B10():
 
 # ---- the boards ------------------------------------------------------------------------------------------------------
 
+# ---- 35.11 states and motion ------------------------------------------------------------------------------------------
+
+def _mini(inner, w=316, h=112):
+    """A piece of a screen at 0.8 of its size, for the board."""
+    return (f'<div style="width:{round(w * 0.8)}px;height:{round(h * 0.8)}px;overflow:hidden">'
+            f'<div style="transform:scale(0.8);transform-origin:0 0">' +
+            themed(f'<div style="position:relative;width:{w}px;height:{h}px;background:#000;color:#fff;'
+                   f'font-family:Montserrat,sans-serif;border-radius:6px">'
+                   f'{inner}</div>') + '</div></div>')
+
+
+def _swatch(label, meaning, inner):
+    return (f'<div style="width:250px"><div style="font:600 15px Inter,sans-serif;color:#f0f0f0;margin-bottom:2px">'
+            f'{label}</div><div style="font:14px Inter,sans-serif;color:#a8a8ad;height:40px">{meaning}</div>'
+            f'{_mini(inner)}</div>')
+
+
+def states_row():
+    looks = [("The ring", "the keyboard's place: where Enter acts", card(8, 8, 300, 96, centred("Ranges", BODY), focus=True)),
+             ("The pale fill", "where you are: the part, the open row", card(8, 8, 300, 96, centred("Match", BODY), CURRENT)),
+             ("A tick", "chosen, in use, on: a shape, not a colour", choice(8, 8, 300, 96, "2 min", True)),
+             ("Solid orange", "the one main action of the screen", action(8, 8, 300, 96, "Send to the rifle", size=28)),
+             ("A yellow tag", "look here: something is missing or moved",
+              box(8, 8, 300, 96, centred(tag("Line of fire?", BODY), BODY))),
+             ("Red", "can't be undone, and asks first", card(8, 8, 300, 96, centred("Remove for good…", BODY, ON), DANGER)),
+             ("Running dots", "work under way, never a fill", card(8, 8, 300, 96, centred("Waiting for Pull" + WORKING, BODY)))]
+    return '<div style="display:flex;flex-wrap:wrap;gap:20px 18px">' + "".join(_swatch(*l) for l in looks) + "</div>"
+
+
+def _frames(title_text, frames):
+    cells = "".join(f'<div><div style="font:600 14px Inter,sans-serif;color:#a8a8ad;margin-bottom:4px">{t}</div>'
+                    f'{_mini(inner)}</div>' for t, inner in frames)
+    return (f'<div style="margin-bottom:22px"><div style="font:600 15px Inter,sans-serif;color:#f0f0f0;'
+            f'margin-bottom:8px">{title_text}</div><div style="display:flex;gap:14px">{cells}</div></div>')
+
+
+def motion_rows():
+    dots = lambda k: (' <span style="letter-spacing:2px">' + "".join(
+        f'<span style="opacity:{1 if i == k else 0.25}">•</span>' for i in range(3)) + "</span>")
+    wait = [(f"{t} ms", card(8, 8, 300, 96, centred("Waiting for Pull" + dots(k), 28, "#fff", "press Pull on the rifle",
+                                                     CAPTION, CAP))) for k, t in enumerate((0, 400, 800))]
+    tick = lambda o: CHECK.replace("<svg", f'<svg style="display:inline;vertical-align:-3px;opacity:{o}"')
+    landed = [("Pull: 0 ms", card(8, 8, 300, 96, centred(f"{tick(0)} On the rifle", 28, "#fff", "since 08:42", CAPTION, CAP))),
+              ("120 ms", card(8, 8, 300, 96, centred(f"{tick(0.6)} On the rifle", 28, "#fff", "since 08:42", CAPTION, CAP))),
+              ("200 ms", card(8, 8, 300, 96, centred(f"{tick(1)} On the rifle", 28, "#fff", "since 08:42", CAPTION, CAP)))]
+    cell = lambda a: (card(8, 8, 300, 96, "", tap=False) +
+                      box(8, 8, 300, 96, f'<div style="position:absolute;inset:0;border-radius:22px;background:{CURRENT};'
+                                        f'opacity:{a}"></div><div style="position:relative;height:100%">' +
+                      stacked([("1.4 • R0.7", HOLD, "#fff")], pad=20) + "</div>"))
+    moved = [(f"{t} ms", cell(a)) for t, a in ((0, 1), (200, 0.5), (400, 0))]
+    grow = lambda w, h: card(8 + (300 - w) // 2, 8 + (96 - h) // 2, w, h, centred("4  Port holes", BODY), CURRENT,
+                             tap=False)
+    opened = [("0 ms", grow(180, 64)), ("100 ms", grow(240, 80)), ("200 ms", grow(300, 96))]
+    return (_frames("Waiting for Pull: the dots run, so the wait reads as work, not as stuck", wait) +
+            _frames("Pull pressed: the tick draws in, once", landed) +
+            _frames("A hold the wind moved, unasked: the cell lights and fades, so the change is seen", moved) +
+            _frames("A stage opened from its card: the card grows into the page; Back shrinks it home", opened))
+
+
+B11_TITLE = "35.11 States and motion"
+def B11():
+    """Board 35.11: one look for each state, on every page; and where motion carries something, and where it may not."""
+    return (title(B11_TITLE, "Every page uses one look for each state, and motion only where it tells something "
+                             "that would otherwise be missed. Drawn from Apple's and Samsung's guidance and the unit's "
+                             "own design rules.") +
+      row(states_row(), top=28) +
+      row(motion_rows(), top=32) +
+      row(col(400, head("ONE LOOK FOR EACH STATE"),
+              note("Apple keeps apart a row that shows where you are (a lasting highlight), an option chosen (a "
+                   "checkmark) and a toggle, and asks that a state never rest on colour alone. The station: the "
+                   "pale fill is only where you are; a tick only chosen or in use; the ring only the keyboard's "
+                   "place; orange only the main action; a yellow tag only look here; red only what can't be "
+                   "undone."),
+              note("The rail's links (Rifle, Kestrel) tick when connected: on, by the same rule.")),
+          col(400, head("WHEN THINGS MOVE"),
+              note("Only for work under way, a change the shooter didn't make, and where a page came from. 100 to "
+                   "300 ms (Samsung: 100 to 500), eased, never in the way: a tap during it acts at once."),
+              note("Never the only sign: the words change too. Nothing loops but work under way. Nothing moves "
+                   "while typing.")),
+          col(400, head("WHAT MAY NOT MOVE"),
+              note("Readings: a new wind reading appears, it is never slid between readings, which would draw wind "
+                   "nobody read. The dope's numbers change in place."),
+              note("Whole-screen slides at 1280 × 720 are measured on the Tab5 (step 5) before any is used; a fade "
+                   "is the fallback.")), gap=40))
+
+
 BOARDS = [("35.1_station_match", "StationMatch", B1_TITLE, B1),
           ("35.2_station_stage", "StationStage", B2_TITLE, B2),
           ("35.3_station_ranges", "StationRanges", B3_TITLE, B3),
@@ -1426,20 +1608,26 @@ BOARDS = [("35.1_station_match", "StationMatch", B1_TITLE, B1),
           ("35.7_station_change", "StationChange", B7_TITLE, B7),
           ("35.8_station_keys", "StationKeys", B8_TITLE, B8),
           ("35.9_station_extremes", "StationExtremes", B9_TITLE, B9),
-          ("35.10_station_plan", "StationPlan", B10_TITLE, B10)]
+          ("35.10_station_plan", "StationPlan", B10_TITLE, B10),
+          ("35.11_station_motion", "StationMotion", B11_TITLE, B11)]
 
 
-OVERFLOW_JS = """<script>
-window.addEventListener('load', () => {
+OVERFLOW_JS = """<style>.scr * { text-overflow: clip !important }</style><script>
+const settle = () => new Promise(r => setTimeout(r, 1500)).then(() => document.fonts.ready);
+window.addEventListener('load', () => document.fonts.ready.then(settle).then(() => {
   const out = [];
   for (const scr of document.querySelectorAll('.scr')) {
     for (const el of scr.querySelectorAll('*')) {
-      if (el.closest('[data-clip]')) continue;
       const cs = getComputedStyle(el);
+      if (el.style.getPropertyValue('--tap').trim() === '1' && Math.min(el.offsetWidth, el.offsetHeight) < 96)
+        out.push('small target: ' + ((el.innerText || '').trim().slice(0, 30) || el.offsetWidth + 'x' + el.offsetHeight));
+      if (el.closest('[data-clip]')) continue;
       const words = (el.innerText || '').trim().slice(0, 40);
       if (!words) continue;
       const clips = cs.overflow === 'hidden' || cs.textOverflow === 'ellipsis';
-      if (clips && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2)) {
+      const rg = document.createRange(); rg.selectNodeContents(el);
+      const wide = rg.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.05;   // whole pixels round a cut away
+      if (clips && (wide || el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 2)) {
         out.push('clipped: ' + words); continue;
       }
       const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
@@ -1457,7 +1645,7 @@ window.addEventListener('load', () => {
   }
   const pre = document.createElement('pre'); pre.id = 'overflow'; pre.textContent = JSON.stringify(out);
   document.body.appendChild(pre);
-});
+}));
 </script>"""
 
 
@@ -1475,7 +1663,10 @@ def measured(chrome, html, png):
 
 def overflows(chrome, html_path):
     """The words on a board's screens that run outside their box or are cut: drawn by Chrome, so measured, not
-    guessed. A box meant to clip (a preview that leads to the whole) carries data-clip."""
+    guessed. A box meant to clip (a preview that leads to the whole) carries data-clip. The probe turns "…" off:
+    Chrome lays out text it ends in "…" at the cut width, so it would measure as fitting. It measures once the
+    fonts have loaded, each weight as it is first needed (bold comes late): measured in a fallback font, a word too
+    wide for its box fits."""
     import subprocess
     probe = html_path.with_name(html_path.stem + ".probe.html")
     probe.write_text(html_path.read_text(encoding="utf-8").replace("</body>", OVERFLOW_JS + "</body>"), encoding="utf-8")

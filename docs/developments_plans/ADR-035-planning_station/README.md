@@ -199,9 +199,10 @@ The boards:
   the keyboard fails or a glove is too thick; then the stage's line of fire, typed as a bearing or tapped on the
   wind's clock; or, with the wind given by hand, the stage's wind as a speed, a gust and the clock.
 - **35.4 Weather and wind:** the sources (a Kestrel 5700 as a weather station, or by hand, as the unit has them), the
-  values with their source said once, and the wind of the last ten minutes, from which the one wind in use is taken.
-- **35.5 Rifles:** the rifles kept and the one in use, a rifle's page beside the list, and Fetch gun data, as on the
-  unit.
+  values with their source said once, and the wind of the last ten minutes, from which the one wind in use is taken:
+  drawn for a Kestrel's readings now and then, and for a wind meter's every second.
+- **35.5 Rifles:** any number, kept on the card, found by typing and sorted by use; a rifle's page with its values
+  edited in place, Duplicate and Rename; Remove that can be undone, from a Removed list.
 - **35.6 Loading a match:** the match files on the card, the station waiting at its name for one over Wi-Fi, and what
   the chosen file holds and lacks before it is used.
 - **35.7 Changing a stage at the match:** a target pulled, its shots moved or more added, as the match director says,
@@ -209,7 +210,8 @@ The boards:
 - **35.8 The keys:** what each key does on the station, and which a gloved thumb uses.
 - **35.9 Extremes, bad input and exceptions:** the screens the rules make from match files written to break them.
 - **35.10 How to shoot:** the shooter's plan on the dope: three ways (dial each target, dial once then hold, hold
-  everything), each step switched between dial and hold, the holds worked out; and a stage with a plan.
+  everything), each step switched between dial and hold, the holds worked out, what to dial before the start.
+- **35.11 States and motion:** one look for each state on every page, and where motion carries something.
 
 The left rail moves between the station's parts: Match, Weather, Rifles and Settings. It is always shown, so nothing is
 hidden behind a swipe. Under it, the links (the rifle's unit, the Kestrel) and the battery.
@@ -381,9 +383,26 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   Card carries a hold. The cost, accepted: the rifle can't say which row is dialled, so what to dial, and when, is
   the shooter's, from 35.10's Turret column. A stage with no plan sends the dope.
 - **A hold is written as on the unit:** drop "1.3", wind "R0.6", the gust after it; the table says mil once.
-- **One meaning for each colour:** solid orange is the one main action, the ring is focus, the pale fill is where you
-  are or what is picked (with a tick), a yellow tag is "look here", and words are ink. Titles, target names and values
-  are ink, not orange.
+- **One look for each state, on every page (35.11):** the ring is the keyboard's place; the pale fill is where you are
+  (the part, the open row); a tick is chosen, in use or on; solid orange is the one main action; a yellow tag is
+  "look here"; red is what can't be undone, and asks first; running dots are work under way. Words, titles, target
+  names and values are ink. This follows Apple's guidance, which keeps a highlight for where you are, a checkmark for
+  an option chosen and a switch for on, and asks that a state never rest on colour alone. It also follows the
+  unit's rule (`embedded-ui-design`) of a tick for what is selected. The earlier boards used the pale fill for
+  chosen too; that is gone.
+- **Motion only where it tells something** (35.11): work under way (Waiting for Pull), a change the shooter didn't
+  make (a hold the wind moved lights and fades), and where a page came from (a stage grows from its card). 100 to
+  300 ms, never in the way, never the only sign, nothing looping but work under way. Readings are never slid between:
+  that would draw wind nobody read. Whole-screen slides at 1280 × 720 are measured on a Tab5 in step 5 first.
+- **Every button at least 96 px on its short side;** a row read, not pressed (the dope table), is drawn as such.
+- **The wind is drawn as it was read** (35.4). A Kestrel sends the wind set on it, or caught by its Wind Capture,
+  when that is done; the unit reads it with the live solution once a second (`kestrel_service.c`), so it changes
+  in steps, at no fixed pace. A wind meter on a tripod gives speed and bearing every second (the Calypso CMI1086:
+  ultrasonic, 1 Hz over Bluetooth, its protocol not open). One view serves both: a dial of where each reading came
+  from and a strip of speed, readings never joined, and the wind in use says how many readings it averages.
+- **Rifles without a limit** (35.5): kept as one file each on the card; Remove moves a rifle to `rifles/removed/`,
+  from which Put back restores it; only Remove for good, there, deletes, and asks first (Apple: no question for what
+  can be undone, a question for what can't).
 - **No words that explain the screen** ("6 at most", "tap one to change it"): those are the boards' notes.
 - **Checked by the board script:** every word on every screen of the boards and of the 48 real files' renders is
   measured in Chrome; one under 24 px, or cut or spilling out of its box, is counted on the board's line.
@@ -501,7 +520,9 @@ and the settings, as on the unit.
 matches/<date>_<name>.json          a match file, as it came; never changed by the station
 matches/<date>_<name>.plan.json     what the shooter added to it: ranges, positions, winds, changes at the match,
                                     how each stage is to be shot, what went to the rifle
-rifles/<name>.gun                   a rifle as the Kestrel sent it (its 430-byte record), one file each
+rifles/<name>.json                  a rifle: its values, where it came from (the Kestrel's 430-byte record kept in
+                                    it when it came from one), when it was last used; one file each, no limit
+rifles/removed/<name>.json          a rifle removed, until Put back or Remove for good
 weather/<date>.csv                  every reading of the day: time, temperature, pressure, humidity, wind, direction
 log/<date>.txt                      the station's own log
 ```
@@ -565,7 +586,7 @@ Stream foreground follows the station's current target.
 
 ## How the unit shows it works
 
-- [ ] The owner approves boards 35.1 to 35.10. What only hands and a real panel judge, each in the owner's hands:
+- [ ] The owner approves boards 35.1 to 35.11. What only hands and a real panel judge, each in the owner's hands:
   - the type at arm's length: a screen's picture full height on a 6.1" phone in landscape is close to real size, so
     this one can be done before a Tab5 arrives;
   - on a Tab5: the light theme in full sun; gloves on the 96 px rows and the clock; and the key line along the
