@@ -369,10 +369,11 @@ def B1():
                    "target, its ticks labelled: a near stage, a far one and a spread one tell apart at a glance."),
               note("The next stage to shoot has the ring: <b>Enter</b> opens it, the arrows move the ring.")),
           col(400, head("WHERE IT STANDS"),
-              note("<b>Ready</b>: its dope worked out. <b>On the rifle</b>: the one stage the rifle holds now. "
-                   "<b>Sent</b> and when, drawn quieter: shot and done. A tag says look here: <b>On the rifle: "
-                   "send again</b> when the wind moved its holds since, <b>Ranges to find</b> when the matchbook "
-                   "gave none.")),
+              note("<b>Drops ready</b>: its ranges in and its drops worked out, its line of fire still to find at "
+                   "its walk; before the walks, that is most stages, so it is words, not a tag. <b>Ready</b>: it can "
+                   "be sent. <b>On the rifle</b>: the one stage the rifle holds now. <b>Sent</b> and when, drawn "
+                   "quieter: shot and done. A tag says look here: <b>Send again</b> under On the rifle when the wind "
+                   "moved its holds since, <b>Find ranges</b> when the matchbook gave none.")),
           col(400, head("WORKED OUT WITH"),
               note("The rifle in use and the wind in use, with where each comes from. A stage not yet sent "
                    "follows them; a stage sent keeps what it was sent with."),
