@@ -87,10 +87,13 @@ stage planned on the station arrives on the unit's dope card.
   T2"; "FL, NC, FR, NC, FL, NC, FR"; "until an impact is achieved"; positions of the shooter's choice.
 - Plates shrink within a stage (150 down to 50 mm at 113 m), where a gust matters for some plates and not others.
 
-**The two screens are about as dense:** the unit's is 280 × 456 on 1.64" (about 326 pixels to the inch), the Tab5's
-1280 × 720 on 5" (about 294). A size in pixels is about the same size to the eye and the finger on both, so the station
-uses the unit's sizes (rows of 96 px, buttons of 122 px, Montserrat 18 to 48) and gets about four and a half of the
-unit's screens side by side.
+**The two screens are about as dense, but not read from as far:** the unit's is 280 × 456 on 1.64" (about 326 pixels
+to the inch), the Tab5's 1280 × 720 on 5" (about 294, 0.0865 mm a pixel; the screen is 110.7 × 62.3 mm). A size in
+pixels is about the same size to the finger on both, so buttons and rows keep the unit's sizes (96 px and more). Not
+to the eye: the unit is read 20 to 30 cm away, the station 40 to 70 cm, outdoors and through shooting glasses. An 18 px
+caption is 1.6 mm, about 60% of a phone's body text. So the station's floor is 24 px for any word, values are 32 to
+40 px, and the holds 48 px; what doesn't fit at those sizes leaves the screen for the page it belongs to. The cheapest
+check without a Tab5: a board's screen shown full height on a phone in landscape is within a few percent of real size.
 
 ## What we do
 
@@ -182,19 +185,20 @@ starts from the matchbook:
 - each plate's size in mil at its range;
 - the course of fire spelled out, step by step, and the shooter's own plan on it: what is dialled, what is held;
 - ranges found at the stage typed one after another on a keypad the size of the unit's buttons, the dope following;
-- nothing the matchbook does not say is made up: what is missing reads as missing, in amber, with what it costs.
+- nothing the matchbook does not say is made up: what is missing reads as missing, with a tag, with what it costs.
 
 The boards:
-- **35.1 The match:** a card a stage, the whole match at once: its rounds and time, its targets' ranges on a line from
-  0 to 250 m, and where it stands (Ready to send, On the rifle, Changed since sent, Ranges to find). On top, what every
-  hold is worked out with.
-- **35.2 A stage:** the dope (the matchbook's target table filled in by the resolver, each plate's size in mil, and
-  what it was worked out from), the course of fire as printed, how to shoot (the course of fire step by step, and
-  Plan), Change and Send to the rifle.
-- **35.3 Ranges at the stage:** typed on the keyboard, and on the screen's keypad when the keyboard fails or a glove is too thick.
-- **35.4 Weather and wind:** the sources (a Kestrel 5700 as a weather station, or by hand, as the unit has them), every
-  value with its source and age, and the wind of the last ten minutes. A stage's wind and gust are taken from that
-  record.
+- **35.1 The match:** a card a stage, the whole match at once: its number and name, its targets on a line to the
+  match's farthest, and where it stands (Ready, On the rifle, Sent, or a tag: Send again, Find ranges). On top, the
+  rifle and the wind in use.
+- **35.2 A stage:** the dope (the matchbook's target table filled in by the resolver, each target's row on the
+  rifle's card, the holds biggest, and what it was worked out from: the wind from a clock on the line of fire), the
+  course of fire as printed with Ranges and Change, How to shoot, and the step to the rifle in its five states.
+- **35.3 Ranges and the line of fire, at the stage:** ranges typed on the keyboard, and on the screen's keypad when
+  the keyboard fails or a glove is too thick; then the stage's line of fire, typed as a bearing or tapped on the
+  wind's clock.
+- **35.4 Weather and wind:** the sources (a Kestrel 5700 as a weather station, or by hand, as the unit has them), the
+  values with their source said once, and the wind of the last ten minutes, from which the one wind in use is taken.
 - **35.5 Rifles:** the rifles kept and the one in use, a rifle's page beside the list, and Fetch gun data, as on the
   unit.
 - **35.6 Loading a match:** the match files on the card, the station waiting at its name for one over Wi-Fi, and what
@@ -274,8 +278,8 @@ targets, another only "the troopline", another is "still to be designed". The st
 for a matchbook, but made from any match file by a few rules, so a new match needs no new screen:
 - **A part is shown only when the file holds its data.** No empty column, no blank box, no made-up value. A stage with
   no plate sizes has no Size column; one with no ranges has no Drop or Wind column until ranges are found.
-- **What is missing and matters is said where it would be, in amber, with what it costs:** "Range?" in the range's
-  place, "time?" on a stage's card when the time is only in words, "No targets yet".
+- **What is missing and matters is said where it would be, with a tag, with what it costs:** "Range?" in the range's
+  place, "Find ranges" or "Add targets" on a stage's card, "Line of fire?" in the stage's wind.
 - **The main action is the next thing the stage needs:** Send to the rifle when its targets have holds, Find ranges
   when they have none, Add targets when the matchbook names none. A button that cannot act is not drawn.
 - **The matchbook's words are always there:** the course of fire and the positions as printed, beside the table. What
@@ -330,6 +334,35 @@ checked by [match.schema.json](match.schema.json).
   stage's wind, when it went to the rifle, changes made at the match) is kept beside it, so a corrected matchbook
   loaded again keeps them.
 
+### The rifle's card, the hand-off and the wind
+
+From the reviewer session's review of the boards (2026-12-17), checked against the unit's code:
+- **The rifle holds one stage.** Its dope card is one card of 10, 12 or 15 rows (12 by default), named A, B, C or
+  1, 2, 3 (`dope_view.h`), and a Pull replaces it whole. So exactly one stage is **On the rifle**; the ones before it
+  are **Sent** and done, drawn quieter.
+- **Each target's row on the rifle is on the station.** The stage's table has a Rifle column (A, B, C): under the
+  clock the shooter reads the rifle's letters, not the station's T1 or FR. Targets with the same holds share one row
+  (Port holes' five plates at 113 m are row A), which is also less to read on the rifle. *For the owner to decide:*
+  merging is drawn; without it, every target is a row in the table's order.
+- **A stage that needs more rows than the card takes** says so on its page with a tag before the stage ("14 rows: the
+  rifle's card takes 12"). It is never sent in parts: a second Send would need both hands on both devices under the
+  clock.
+- **The hand-off is drawn.** The step to the rifle has five states in the stage's corner: **Send to the rifle**;
+  **Waiting for Pull** (press Pull on the rifle); **On the rifle** since when; **Send again** when the wind moved its
+  holds by 0.1 mil or more, or the stage changed; and **Rifle not connected** in the action's place, a tag.
+- **One wind in use.** Every stage not yet sent follows the wind in use (Weather: the last 2, 5 or 10 minutes); a
+  stage sent keeps the wind it was sent with until it is sent again. The stage gives that wind the shooter's way: from
+  a clock on its line of fire ("from 3 o'clock"), as the unit does on the reference's line.
+- **The line of fire** is found at the stage walk with the ranges (35.3): a bearing typed from the Kestrel's compass,
+  or one tap on a clock of twelve glove-sized keys, where the wind is from looking down the range, which with the
+  Kestrel's bearing gives the line of fire. Until it is given, the stage's wind reads **Line of fire?** and its wind
+  holds "?", as a missing range reads **Range?**.
+- **A hold is written as on the unit:** drop "1.3", wind "R0.6", the gust after it; the table says mil once.
+- **One meaning for each colour:** solid orange is the one main action, the ring is focus, the pale fill is where you
+  are or what is picked (with a tick), a yellow tag is "look here", and words are ink. Titles, target names and values
+  are ink, not orange.
+- **No words that explain the screen** ("6 at most", "tap one to change it"): those are the boards' notes.
+
 ### The dope and how to shoot
 
 The owner's direction: the dope and how to shoot are two things, and the station keeps them apart. The dope is what
@@ -349,8 +382,8 @@ first target, hold for the second"). The dope must be there; how far the station
     not choose.
   - When the weather or the wind changes, the dope changes and the holds follow, since the plan keeps only where it
     dials.
-  - No plan is needed: a stage with none shows its steps and **Plan**. A stage with no dope (no ranges yet) has no
-    Plan.
+  - No plan is needed: a stage's **How to shoot** says whether one is made. A stage with no dope (no ranges yet) has
+    no How to shoot.
 - **What goes to the rifle** is the dope, as before: the unit's dope card shows each target's drop and wind. The plan
   stays on the station, in the match's `.plan.json`.
 - **Where help might come later:** a way picked for a stage from its time, its target count and the reticle's reach,
@@ -363,15 +396,16 @@ A matchbook is the plan, not the day: a plate is shot off and pulled, a stage is
 director moves the shots of a pulled target onto others, or adds a few. The station takes these as the match director
 gives them, at the safety brief or the stage, in the stage's own terms (board 35.7):
 - **Change the stage,** in the stage's header, opens it for change: the targets, each with **Pull** (or **Put
-  back**); the shot order, one shot picked at a time, its target and rounds under it; **Add a shot**; and a line for why,
-  typed on the keyboard or the screen's. The line under the title counts the rounds against the matchbook's.
-- **Nothing is guessed:** a pulled target's shots stay where they were, in amber, until they are given another target
+  back**); the shot order, one shot picked at a time, its target and rounds under it; **Add a shot**; and why, picked
+  from four keys (target damaged, shortened for time, the match director's call, other), so nothing has to be typed
+  with gloves at the safety brief; **Other** opens a line to type. A jump away keeps an unfinished change.
+- **Nothing is guessed:** a pulled target's shots stay where they were, tagged, until they are given another target
   or taken away. Done with shots still on a pulled target asks what to do with them.
 - **The change is drawn over the matchbook, never into it:** the pulled target struck through ("Pulled at the match"),
   each changed shot saying what it was ("was T5"), and under the course of fire as printed, the change, its time and
   why. The match's first page marks the stage changed.
-- **The rifle:** a changed stage reads **Changed since sent** until it is sent again; what is sent leaves the pulled
-  targets out.
+- **The rifle:** a changed stage that is on the rifle says **Send again** until it is sent; what is sent leaves the
+  pulled targets out.
 - **Its life:** a change is kept in the match's `.plan.json` with the stage as it stood when changed, the stage's
   pulled targets, its shot order as changed, the note and the time. It lasts as long as the match file is kept.
   **As printed**, on the changing screen, deletes it, after asking (the note goes with it).
@@ -399,8 +433,8 @@ screens hold no number of things as given; they follow a few rules, tried on mat
 | A stage's targets | 6 rows, then "more: scroll" | rows shrink to 56 px; past what fits, the last row is "8 more targets", a stop for the ring and a button, and the table scrolls |
 | The shot order | 5 cards in a row, 10 in two | past 10, nine cards and a tenth, "14 more shots", that opens the whole order as a list |
 | A stage's name | one line at 32 px | 32, then 28, then two lines, then cut with "…" and the whole name first in the brief |
-| Holds | the drawn table held its last value past 225 m and its first under 50 m | holds only where the resolver can stand behind them for the rifle in use: past its reach "Beyond TAC22-16" (the rifle by name) in amber across Drop and Wind; nearer than the zero a drop below it ("-0.3") |
-| The unit's card | a stage fits one card | a stage with more targets than one target card carries goes in parts, in shot order: "Send targets 1 to 10 of 14", then "Send 11 to 14" after the Pull |
+| Holds | the drawn table held its last value past 225 m and its first under 50 m | holds only where the resolver can stand behind them for the rifle in use: past its reach "Beyond TAC22-16" (the rifle by name), a tag across Drop and Wind; nearer than the zero a drop below it ("-0.3") |
+| The rifle's card | a stage fits one card | targets with the same holds share a row; a stage that still needs more rows than the card takes (10, 12 or 15) says so with a tag before the stage, and is never sent in parts |
 
 **Read leniently, written strictly.** The schema is the writer's check: an agent's file must pass it. The station
 reads whatever it can use and says what it could not:
@@ -418,15 +452,15 @@ reads whatever it can use and says what it could not:
 1100 hPa, temperature -40 to 60 °C, wind 0 to 30 m/s). Outside, the value is not taken, the field says the limit in
 amber, and the typed digits stay to be corrected.
 
-**An exception says what happened, what it costs and what to do,** on the screen where it matters, in amber; red only
+**An exception says what happened, what it costs and what to do,** on the screen where it matters, with a tag; red only
 for what loses data. It clears by itself when its cause goes. All of them stand together on the match's first page in
 one row ("2 things to check"), which opens the list Load a match shows.
 
 | What happens | What the station does |
 |---|---|
 | A build without the ballistic resolver | No Drop or Wind anywhere; the first page says once that holds need the resolver. Matches, ranges, courses of fire and the link to the unit all work |
-| No rifle in use | Holds read "No rifle"; Rifles is marked in amber |
-| The Kestrel goes quiet | The last reading stays, its age in amber past 10 minutes; holds say how old the weather is |
+| No rifle in use | Holds read "No rifle"; Rifles has a tag |
+| The Kestrel goes quiet | The last reading stays, its age tagged past 10 minutes; holds say how old the weather is |
 | The clock is not set | Times are left out ("On the rifle", not "On the rifle 08:42") until it is set |
 | No card, a full card, a write that fails | Said where it matters; what was to be saved stays in memory and is saved when the card is back; never half a file |
 | The unit's link drops during Send | The stage stays "Not on the rifle" and Send is offered again; the unit takes a stage only on Pull, so nothing half-arrives |

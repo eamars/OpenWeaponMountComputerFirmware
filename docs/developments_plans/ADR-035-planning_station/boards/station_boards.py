@@ -31,6 +31,10 @@ RAIL_W = 168
 X0 = EDGE + RAIL_W + GAP                # the content's left edge
 CW = W - X0 - EDGE                      # the content's width
 MAIN = "#f57c00"                        # the main action (board 00)
+# Type (ADR-035): the station is read at 40 to 70 cm, outdoors, through shooting glasses, so sizes are set for the eye
+# at that distance, not only the finger: no word under 24 px; values 32 to 40; the holds 48.
+CAP, BODY, VALUE, HOLD = 24, 28, 36, 48
+TAG_BG = "#6b5000"                      # "look here": a filled tag, a shape as well as a colour
 CAPTION = "#bdbdbd"
 SOFT = "#e0e0e0"
 AMBER = "#ffb300"
@@ -98,7 +102,8 @@ ON, ON_SOFT = "#fffffe", "#e0e0df"
 CURRENT = "#4a3320"                      # the part of the station you are in: a fill, not a ring (the ring is focus)
 LIGHT = [("#4a3320", "#fbd9bb"), ("#fffffe", "#ffffff"), ("#e0e0df", "#ffe9d9"), ("#424242", "#e2e2df"), ("#bdbdbd", "#5c5c5c"),
          ("#e0e0e0", "#2e2e2e"), ("#ff9800", "#b34d00"), ("#f57c00", "#d84f00"), ("#ffb300", "#8f5600"),
-         ("#303033", "#c4c4c0"), ("#757575", "#9a9a96"), ("#8bc34a", "#2e7d32"), ("background:#000", "background:#f4f4f1")]
+         ("#303033", "#c4c4c0"), ("#757575", "#9a9a96"), ("#8bc34a", "#2e7d32"), ("#6b5000", "#ffcf4d"),
+         ("background:#000", "background:#f4f4f1")]
 
 
 def set_theme(name):
@@ -114,7 +119,11 @@ def themed(html_):
     return re.sub(r"#fff(?![0-9a-fA-F])", "#161616", html_)
 
 
+SMALL = []                               # words drawn under the floor on the screens of the board being drawn
+
+
 def screen(inner):
+    SMALL.extend(int(n) for n in re.findall(r"font-size:(\d+)px", inner) if int(n) < CAP)
     return themed(f'<div class="scr" style="position:relative;padding:0;width:{W}px;height:{H}px;border-radius:6px;'
                   f'background:#000;color:#fff">{inner}</div>')
 
@@ -125,7 +134,7 @@ def card(x, y, w, h, inner="", bg=GREY, ring=False, style="", focus=False):
     return box(x, y, w, h, inner, f"background:{bg};border-radius:22px;box-sizing:border-box;{r}{style}")
 
 
-def centred(label, size=28, colour="#fff", sub="", sub_colour="#fff", sub_size=20):
+def centred(label, size=28, colour="#fff", sub="", sub_colour="#fff", sub_size=CAP):
     s = (f'<div style="font-size:{sub_size}px;line-height:{round(sub_size * 1.2)}px;color:{sub_colour}">{sub}</div>'
          if sub else "")
     return (f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;'
@@ -146,6 +155,12 @@ def stacked(lines, pad=20, align="flex-start", gap=2):
             f'padding:0 {pad}px;box-sizing:border-box;gap:{gap}px">{body}</div>')
 
 
+def tag(words, size=CAP, pad=12):
+    """Look here: a filled yellow tag, so a warning is a shape and not only a colour."""
+    return (f'<span style="display:inline-block;background:{TAG_BG};color:#fff;border-radius:10px;padding:0 {pad}px;'
+            f'font-size:{size}px;line-height:{round(size * 1.4)}px;white-space:nowrap">{words}</span>')
+
+
 def para(x, y, w, h, words, size=20, colour=SOFT, style=""):
     return box(x, y, w, h, f'<div style="font-size:{size}px;line-height:{round(size * 1.35)}px;color:{colour}">'
                            f'{words}</div>', style)
@@ -153,9 +168,9 @@ def para(x, y, w, h, words, size=20, colour=SOFT, style=""):
 
 def key_strip(x, y, w, items, colour=CAPTION):
     """The line along the screen's bottom edge, just above the keys: what each key does on this screen."""
-    caps = "".join(f'<span style="display:inline-flex;align-items:center;gap:8px;margin-right:28px">'
-                   f'<span style="border:2px solid {colour};border-radius:8px;padding:0 8px;font-size:18px;'
-                   f'line-height:26px;color:#fff">{k}</span><span style="font-size:20px;color:{SOFT}">{w_}</span>'
+    caps = "".join(f'<span style="display:inline-flex;align-items:center;gap:8px;margin-right:24px">'
+                   f'<span style="border:2px solid {colour};border-radius:8px;padding:0 8px;font-size:{CAP}px;'
+                   f'line-height:32px;color:#fff">{k}</span><span style="font-size:{CAP}px;color:{SOFT}">{w_}</span>'
                    f'</span>' for k, w_ in items)
     return box(x, y, w, 48, f'<div style="height:100%;display:flex;align-items:center;white-space:nowrap">{caps}</div>')
 
@@ -187,6 +202,7 @@ def rail_icon(kind, c=ORANGE):
     }[kind]
 
 
+CHECK_INLINE = CHECK.replace("<svg", '<svg style="display:inline;vertical-align:-3px"')
 RAIL = [("match", "Match"), ("weather", "Weather"), ("rifles", "Rifles"), ("settings", "Settings")]
 
 
@@ -200,12 +216,12 @@ def rail(current):
                  f'<div style="font-size:24px;line-height:28px">{label}</div></div>')
         out.append(card(EDGE, EDGE + i * (122 + GAP), RAIL_W, 122, inner, CURRENT if kind == current else GREY))
 
-    def line(icon, words, state):
-        return (f'<div style="display:flex;align-items:center;gap:10px;height:36px">{_svg(26, icon)}'
-                f'<div style="font-size:20px;line-height:24px">{words}'
-                f'<span style="font-size:18px;color:{CAPTION}"> {state}</span></div></div>')
-    links = (line(rail_icon("bluetooth"), "Rifle", "on") + line(rail_icon("bluetooth"), "Kestrel", "live") +
-             line(rail_icon("battery"), "82%", ""))
+    def line(icon, words, on=True):
+        mark = (CHECK.replace('width="26"', 'width="20"').replace('height="22"', 'height="17"') if on else "")
+        return (f'<div style="display:flex;align-items:center;gap:8px;height:36px">{_svg(26, icon)}'
+                f'<div style="font-size:{CAP}px;line-height:28px">{words}</div>{mark}</div>')
+    links = (line(rail_icon("bluetooth"), "Rifle") + line(rail_icon("bluetooth"), "Kestrel") +
+             line(rail_icon("battery"), "82%", False))
     out.append(box(EDGE + 12, 590, RAIL_W - 12, 114, links))
     return "".join(out)
 
@@ -216,10 +232,11 @@ def back(x, y):
 
 
 def page_title(x, y, words, sub="", w=720, size=32):
-    s = f'<div style="font-size:20px;line-height:24px;color:{CAPTION}">{sub}</div>' if sub else ""
+    s = (f'<div style="font-size:{CAP}px;line-height:30px;color:{CAPTION};white-space:nowrap;overflow:hidden;'
+         f'text-overflow:ellipsis">{sub}</div>' if sub else "")
     return box(x, y, w, 96, f'<div style="height:100%;display:flex;flex-direction:column;justify-content:center">'
-                            f'<div style="font-size:{size}px;line-height:{round(size * 1.18)}px;color:{ORANGE}">'
-                            f'{words}</div>{s}</div>')
+                            f'<div style="font-size:{size}px;line-height:{round(size * 1.18)}px;white-space:nowrap;'
+                            f'overflow:hidden;text-overflow:ellipsis">{words}</div>{s}</div>')
 
 
 def head2(label):
@@ -228,70 +245,87 @@ def head2(label):
 
 
 def worked_out_with(x, y, w):
-    """What every hold is worked out with: information, not buttons."""
-    cells = [("Rifle", RIFLE, RIFLE_LINE),
-             ("Wind", f"{WIND[0]:.1f} / {WIND[1]:.1f} m/s", f"from {WIND[2]}° • Kestrel, 2 min")]
-    cw = (w - GAP) // 2
-    return "".join(box(x + i * (cw + GAP), y, cw, 96, stacked([(c, 18, CAPTION), (v, 24, "#fff"), (s, 18, SOFT)],
-                                                                pad=4))
-                   for i, (c, v, s) in enumerate(cells))
+    """The rifle and the wind in use: information, not buttons."""
+    rw = 200
+    return (box(x, y, rw, 96, stacked([(RIFLE, BODY, "#fff"), ("rifle in use", CAP, CAPTION)], pad=4)) +
+            box(x + rw + GAP, y, w - rw - GAP, 96,
+                stacked([(f"{WIND[0]:.1f} / {WIND[1]:.1f} m/s from {WIND[2]}°", BODY, "#fff"),
+                         ("wind in use, 2 min old", CAP, CAPTION)], pad=4)))
 
 
 # ---- the match ---------------------------------------------------------------------------------------------------------
 
-# number, name, rounds, seconds, ranges (m), where it stands, its colour
-STAGES = [(1, "Log", 10, 120, [78, 118], "On the rifle 08:12", "#fff"),
-          (2, "Rungs", 12, 120, [91, 111, 111, 91], "On the rifle 08:31", "#fff"),
-          (3, "Prone", 10, 120, [89, 114, 143, 170, 202], "Changed since sent", AMBER),
-          (4, "Port holes", 10, 120, [113] * 5, "Ready to send", SOFT),
-          (5, "A frame", 10, 120, [89, 119, 148], "Ready to send", SOFT),
-          (6, "Ramp over pond", 12, 120, [53, 75, 135], "Ready to send", SOFT),
-          (7, "Picnic table", 10, 120, [68, 113, 121, 71, 162], "Ready to send", SOFT),
-          (8, "Skills", 10, 120, [67], "Ready to send", SOFT),
-          (9, "Prone", 12, 120, [None, None, None, None], "4 ranges to find", AMBER),
-          (10, "Posts", 10, 120, [75, 142, 89, 162, 210], "Ready to send", SOFT)]
+# number, name, ranges (m), where it stands. The rifle holds one stage: exactly one is "on"; the ones before it were
+# sent and are done ("sent"); "again" is the one on the rifle when the wind moved its holds since.
+STAGES = [(1, "Log", [78, 118], "sent", "08:12"),
+          (2, "Rungs", [91, 111, 111, 91], "sent", "08:31"),
+          (3, "Prone", [89, 114, 143, 170, 202], "again", "08:52"),
+          (4, "Port holes", [113] * 5, "ready", ""),
+          (5, "A frame", [89, 119, 148], "ready", ""),
+          (6, "Ramp over pond", [53, 75, 135], "ready", ""),
+          (7, "Picnic table", [68, 113, 121, 71, 162], "ready", ""),
+          (8, "Skills", [67], "ready", ""),
+          (9, "Prone", [None, None, None, None], "find", ""),
+          (10, "Posts", [75, 142, 89, 162, 210], "ready", "")]
 
 
-def range_strip(w, ranges, far=250):
-    """The stage's targets on a line from 0 to 250 m: how far, and how spread, at a glance."""
-    out = [f'<svg width="{w}" height="34" viewBox="0 0 {w} 34" aria-hidden="true" style="display:block">'
-           f'<line x1="2" y1="17" x2="{w - 2}" y2="17" stroke="#757575" stroke-width="2"></line>']
-    for m in (100, 200):
-        x = 2 + (w - 4) * m / far
-        out.append(f'<line x1="{x:.1f}" y1="11" x2="{x:.1f}" y2="23" stroke="#757575" stroke-width="2"></line>')
+def scale_end(far):
+    """The range line's end: the match's farthest target, rounded up to a tick."""
+    step = 100 if far <= 500 else 250 if far <= 1500 else 500
+    return max(step * 2, -(-far // step) * step), step
+
+
+def range_strip(w, ranges, far, step):
+    """A stage's targets on the match's own scale, its ticks labelled: how far, and how spread, at a glance."""
+    out = [f'<svg width="{w}" height="52" viewBox="0 0 {w} 52" aria-hidden="true" style="display:block">'
+           f'<line x1="4" y1="14" x2="{w - 4}" y2="14" stroke="#757575" stroke-width="2"></line>']
+    for m in range(0, far + 1, step):
+        x = 4 + (w - 8) * m / far
+        out.append(f'<line x1="{x:.1f}" y1="7" x2="{x:.1f}" y2="21" stroke="#757575" stroke-width="2"></line>')
+        if 0 < m < far:
+            out.append(f'<text x="{x:.1f}" y="48" font-size="{CAP}" fill="{CAPTION}" text-anchor="middle">{m}</text>')
     for r in ranges:
         if r is not None:
-            out.append(f'<circle cx="{2 + (w - 4) * r / far:.1f}" cy="17" r="7" fill="{ORANGE}"></circle>')
+            out.append(f'<circle cx="{4 + (w - 8) * r / far:.1f}" cy="14" r="8" fill="#fff"></circle>')
     out.append('</svg>')
     return "".join(out)
 
 
-def stage_card(x, y, w, h, s, current=False):
-    n, name, rounds, secs, ranges, state, colour = s
-    known = [r for r in ranges if r is not None]
-    span = (f"{min(known)} to {max(known)} m" if len(set(known)) > 1 else f"all at {known[0]} m") if known else "no ranges yet"
-    count = f"{len(ranges)} target" + ("s" if len(ranges) > 1 else "")
-    inner = (f'<div style="height:100%;display:flex;flex-direction:column;padding:16px 12px 16px 16px;box-sizing:border-box">'
-             f'<div style="font-size:40px;line-height:44px;color:{ORANGE}">{n}</div>'
-             f'<div style="font-size:24px;line-height:28px">{name}</div>'
-             f'<div style="font-size:18px;line-height:24px;color:{CAPTION}">{rounds} rounds • {secs} s</div>'
-             f'<div style="font-size:18px;line-height:24px;color:{CAPTION}">{count}</div>'
-             f'<div style="font-size:18px;line-height:24px;color:{CAPTION}">{span}</div>'
-             f'<div style="flex:1;display:flex;align-items:center">{range_strip(w - 28, ranges)}</div>'
-             f'<div style="font-size:18px;line-height:22px;color:{colour}">{state}</div></div>')
+def state_words(state, time, ranges):
+    """Where a stage stands, the strongest words on its card after its name."""
+    if state == "on":
+        return f'<span style="font-size:{BODY}px">{CHECK_INLINE} On the rifle</span>'
+    if state == "again":
+        return f'<div style="font-size:{BODY}px">{CHECK_INLINE} On the rifle</div>' + tag("Send again", CAP)
+    if state == "sent":
+        return f'<span style="font-size:{CAP}px;color:{CAPTION}">Sent {time}</span>'
+    if state == "find":
+        return tag("Find ranges", CAP)
+    return f'<span style="font-size:{BODY}px">Ready</span>'
+
+
+def stage_card(x, y, w, h, s, far, step, current=False):
+    n, name, ranges, state, time = s
+    quiet = state == "sent"
+    inner = (f'<div style="height:100%;display:flex;flex-direction:column;padding:14px 14px 14px 18px;'
+             f'box-sizing:border-box;{"opacity:0.62;" if quiet else ""}">'
+             f'<div style="font-size:{BODY}px;line-height:34px;max-height:68px;overflow:hidden">'
+             f'<span style="color:{CAPTION}">{n}</span>&nbsp; {name}</div>'
+             f'<div style="flex:1;display:flex;align-items:center">{range_strip(w - 32, ranges, far, step)}</div>'
+             f'<div style="line-height:36px;white-space:nowrap">{state_words(state, time, ranges)}</div></div>')
     return card(x, y, w, h, inner, focus=current)
 
 
-MATCH_KEYS = [("Enter", "open stage 4"), ("← → ↑ ↓", "stages"), ("1 … 9", "a stage's number"),
-              ("W R S", "Weather, Rifles, Settings")]
+MATCH_KEYS = [("Enter", "open stage 4"), ("← → ↑ ↓", "stages"), ("W R S", "the other parts")]
 
 
 def match_screen():
-    head_ = page_title(X0, EDGE, "PRS Rimfire, round two", "10 stages • 106 rounds", w=500)
-    info = worked_out_with(X0 + 516, EDGE, CW - 516)
+    head_ = page_title(X0, EDGE, "Rimfire PRS, round two", "10 stages • 106 rounds", w=400)
+    info = worked_out_with(X0 + 416, EDGE, CW - 416)
+    far, step = scale_end(max(r for s in STAGES for r in s[2] if r))
     cw, ch = (CW - 4 * GAP) // 5, 248
-    grid = "".join(stage_card(X0 + (i % 5) * (cw + GAP), 128 + (i // 5) * (ch + GAP), cw, ch, s, current=(i == 3))
-                   for i, s in enumerate(STAGES))
+    grid = "".join(stage_card(X0 + (i % 5) * (cw + GAP), 128 + (i // 5) * (ch + GAP), cw, ch, s, far, step,
+                              current=(i == 3)) for i, s in enumerate(STAGES))
     return screen(rail("match") + head_ + info + grid + key_strip(X0, 656, CW, MATCH_KEYS))
 
 
@@ -302,153 +336,234 @@ def B1():
                       "far its targets are and where it stands with the rifle.") +
       row(match_screen(), top=28) +
       row(col(400, head("A STAGE'S CARD"),
-              note("Its number and name, its rounds and time, its targets and their ranges. The line is 0 to 250 m: "
-                   "each dot a target, so a near stage, a far one and a spread one tell apart at a glance."),
-              note("Tap a card to open the stage (35.2). The next stage to shoot has the orange ring: <b>Enter</b> opens "
-                   "it, the arrows move the ring.")),
+              note("Its number and name, its targets on a line, and where it stands: no more, so it reads at arm's "
+                   "length. Rounds, time and targets are on the stage's page. The line runs to the match's farthest "
+                   "target, its ticks labelled: a near stage, a far one and a spread one tell apart at a glance."),
+              note("The next stage to shoot has the ring: <b>Enter</b> opens it, the arrows move the ring.")),
           col(400, head("WHERE IT STANDS"),
-              note("<b>Ready to send</b>: every hold worked out. <b>On the rifle</b> and when: the rifle took it. "
-                   "<b>Changed since sent</b>, in amber: the wind, the weather, the rifle or a range changed after."),
-              note("<b>Ranges to find</b>, in amber: the matchbook did not give them. Find them at the stage (35.3); "
-                   "until then those targets have no holds.")),
+              note("<b>Ready</b>: its dope worked out. <b>On the rifle</b>: the one stage the rifle holds now. "
+                   "<b>Sent</b> and when, drawn quieter: shot and done. A tag says look here: <b>On the rifle: "
+                   "send again</b> when the wind moved its holds since, <b>Ranges to find</b> when the matchbook "
+                   "gave none.")),
           col(400, head("WORKED OUT WITH"),
-              note("The rifle in use and the wind, with where each comes from. Every hold on the station uses them: "
-                   "change them in Rifles or Weather."),
+              note("The rifle in use and the wind in use, with where each comes from. A stage not yet sent "
+                   "follows them; a stage sent keeps what it was sent with."),
               head2("THE MATCH"),
               note("Comes from a match file (35.6): the matchbook, as a person or an agent copied it.")), gap=40))
 
 
-# ---- 35.2 a stage: the matchbook's page, filled in -------------------------------------------------------------------
+# ---- 35.2 a stage: the dope, the matchbook's words, and the step to the rifle -----------------------------------------
 
 PORT = [("T1", 113, 150), ("T2", 113, 125), ("T3", 113, 100), ("T4", 113, 75), ("T5", 113, 50)]
 PORT_BRIEF = ("At the start signal, go to the first position and shoot the largest plate twice. At each next "
               "position, shoot the next smaller plate twice, ten rounds in all.")
-COLS = [("Target", 96), ("Range", 116), ("Size", 146), ("Drop", 100), ("Wind", 182)]
+LINE_OF_FIRE = 200                      # the stage's line of fire, a bearing: the boards' stages face 200°
+CARD_ROWS = 12                          # the rifle's dope card: 10, 12 (its default) or 15 rows, named A, B, C...
+COLS = [("Rifle", 76), ("Target", 100), ("Range", 128), ("Size", 116), ("Drop", 120), ("Wind", 216)]
+TABLE_W = sum(w for _, w in COLS)
+ROW0, ROW_STEP, ROW_H = 224, 80, 72
 
 
-DOPE_FROM = (f"Dope: {RIFLE} • wind {WIND[0]:.1f} / {WIND[1]:.1f} m/s from {WIND[2]}° • weather 2 min old")
-ROW0, ROW_STEP, ROW_H = 180, 62, 56        # the dope table's rows: under its sources line and its column names
+def clock(deg):
+    """A bearing against the line of fire, as the unit says it: 12 o'clock is down the range."""
+    h = round(((deg % 360) / 30)) % 12
+    return f"{12 if h == 0 else h} o'clock"
+
+
+def wind_words(line_of_fire=LINE_OF_FIRE):
+    if line_of_fire is None:
+        return f"Wind {WIND[0]:.1f} / {WIND[1]:.1f} m/s from {WIND[2]}°"
+    return f"Wind {WIND[0]:.1f} / {WIND[1]:.1f} m/s from {clock(WIND[2] - line_of_fire)}"
+
+
+def rifle_rows(targets):
+    """The letter each target has on the rifle's card. Targets with the same holds share a row: the card shows each
+    hold once (a decision for the owner, ADR-035)."""
+    letters, seen = [], {}
+    for _, r, *_ in targets:
+        key = holds_text(r)
+        if key not in seen:
+            seen[key] = chr(ord("A") + len(seen))
+        letters.append(seen[key])
+    return letters, len(seen)
+
+
+def send_action(x, y, w, state="send", time="08:42", moved="0.2"):
+    """The stage's step to the rifle, in each of its states. A Send lands only when Pull is pressed on the rifle, so
+    the waiting is drawn; the rifle's link down is said in the action's place."""
+    if state == "send":
+        return card(x, y, w, 96, centred("Send to the rifle", 28, ON, "then Pull on the rifle", ON_SOFT, CAP),
+                    MAIN, focus=True)
+    if state == "waiting":
+        return card(x, y, w, 96, centred("Waiting for Pull", 28, "#fff", "press Pull on the rifle", CAPTION, CAP),
+                    CURRENT, focus=True)
+    if state == "on":
+        return card(x, y, w, 96, centred(f"{CHECK} On the rifle".replace("<svg", '<svg style="display:inline;'
+                                                                         'vertical-align:-3px"'),
+                                         28, "#fff", f"since {time}", CAPTION, CAP))
+    if state == "again":
+        return card(x, y, w, 96, centred("Send again", 28, ON, f"holds moved {moved}", ON_SOFT, CAP),
+                    MAIN, focus=True)
+    return card(x, y, w, 96, centred("Rifle not connected", 28, "#fff", "switch the rifle on",
+                                     "#fff", CAP), TAG_BG)
+
+
+def stage_header(title_, sub, plan_words="no plan yet", state="send"):
+    tw = CW - 96 - 220 - 300 - 3 * GAP
+    return (back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, title_, sub, w=tw) +
+            card(X0 + CW - 300 - GAP - 220, EDGE, 220, 96, centred("How to shoot", 28, sub=plan_words,
+                                                                   sub_colour=CAPTION, sub_size=CAP)) +
+            send_action(X0 + CW - 300, EDGE, 300, state))
+
+
+def wind_line(y, rows_used, line_of_fire=LINE_OF_FIRE, now=None):
+    """What the dope is worked out from, the shooter's way: the wind from the clock, the rifle, the weather's age;
+    on the right, how much of the rifle's card the stage takes. A wind that moved since Send is a tag."""
+    left = (f'<span style="font-size:{BODY}px">{wind_words(line_of_fire)}</span>'
+            f'<span style="font-size:{CAP}px;color:{CAPTION}"> • {RIFLE} • 2 min old</span>')
+    if line_of_fire is None:
+        left += " " + tag("Line of fire?")
+    if now:
+        left += " " + tag(now)
+    over = rows_used > CARD_ROWS
+    right = ("" if not rows_used else tag(f"{rows_used} rows: the rifle's card takes {CARD_ROWS}") if over else
+             f'<span style="font-size:{CAP}px;color:{CAPTION}">rifle: {rows_used} row{"s" if rows_used > 1 else ""} '
+             f'of {CARD_ROWS}</span>')
+    return box(X0, y, CW, 44, f'<div style="height:100%;display:flex;align-items:center;justify-content:'
+                              f'space-between;white-space:nowrap;gap:16px"><div>{left}</div><div>{right}</div></div>')
 
 
 def table_head(x, y):
-    """The dope's sources, then the matchbook's columns. The dope is the resolver's: the same for anyone with this
-    rifle in this weather; how to shoot it is the shooter's (35.10)."""
-    out, cx = [text(x, y, sum(w for _, w in COLS), DOPE_FROM, 18, SOFT, "left", 22)], x
-    y += 26
+    """The columns' names; Drop and Wind share one, with their unit."""
+    out, cx = [], x
     for label, w in COLS:
-        out.append(text(cx + 16, y, w - 16, label, 18, CAPTION, "left", 22))
+        if label == "Drop":
+            out.append(text(cx + 16, y, w + dict(COLS)["Wind"] - 16, "Drop and wind, mil", CAP, CAPTION, "left", 30))
+        elif label != "Wind":
+            out.append(text(cx + 16, y, w - 16, label, CAP, CAPTION, "left", 30))
         cx += w
     return "".join(out)
 
 
-STAGE_KEYS = [("Enter", "send to the rifle"), ("↑ ↓", "targets and shots"), ("Tab", "the next part"),
-              ("Esc", "back to the match")]
-
-
-def table_row(x, y, h, tid, r, size_mm):
+def table_row(x, y, h, letter, tid, r, size_mm, line_of_fire=LINE_OF_FIRE):
+    """A target's dope: its row on the rifle, its name, range and plate in mil, then the holds, biggest."""
     e, w_, g = holds_text(r)
-    cells = [stacked([(tid, 28, ORANGE)], pad=16),
-             stacked([(f"{r} m", 24, "#fff")], pad=16),
-             stacked([(f"{size_mm} mm", 22, "#fff"), (f"{mil(size_mm, r):.2f} mil", 18, CAPTION)], pad=16),
-             stacked([(e, 30, "#fff")], pad=16),
-             stacked([(f'{w_}<span style="font-size:20px;color:{SOFT}">/{g}</span>', 26, "#fff")], pad=16)]
+    wind = (f'{w_}<span style="font-size:{BODY}px;color:{CAPTION}"> /{g}</span>' if line_of_fire is not None else
+            f'<span style="font-size:{BODY}px;color:{CAPTION}">?</span>')
+    cells = [stacked([(letter, VALUE, "#fff")], pad=16),
+             stacked([(tid, VALUE, "#fff")], pad=16),
+             stacked([(f"{r} m", 32, "#fff")], pad=16),
+             stacked([(f"{mil(size_mm, r):.2f}", BODY, CAPTION)], pad=16),
+             stacked([(e, HOLD, "#fff")], pad=16),
+             stacked([(wind, HOLD, "#fff")], pad=16)]
     out, cx = [], x
     for (label, w), c in zip(COLS, cells):
         out.append(box(cx, y, w, h, c))
         cx += w
-    return card(x, y, sum(w for _, w in COLS), h, "") + "".join(out)
+    return card(x, y, TABLE_W, h, "") + "".join(out)
 
 
-def shot_chip(x, y, w, h, pos, tid, rounds, plan=None, cap=None):
-    """One step of the course of fire. With a plan, how it is shot: the dial, or the hold from the turret as set."""
-    lines = [cap or (pos, 18, CAPTION), (f"{tid} ×{rounds}", 26, ORANGE)]
-    if plan:
-        lines.append(plan)
-    return card(x, y, w, h, stacked(lines, pad=16, gap=0))
-
-
-def how_to_shoot(y, chips, plan_words=None):
-    """The part of a stage that is the shooter's: the course of fire, step by step, with the plan on it when one is
-    made, and the button to make or change it (35.10)."""
-    bw = 168
-    cw = (CW - bw - 5 * GAP) // 5
-    head_ = ("How to shoot • " + plan_words if plan_words else
-             "How to shoot • the course of fire, step by step; no plan yet")
-    out = text(X0, y, CW - bw, head_, 18, CAPTION, "left", 22)
-    for i, c in enumerate(chips):
-        out += shot_chip(X0 + i * (cw + GAP), y + 28, cw, 108, *c)
-    sub = "the plan" if plan_words else "dial or hold"
-    out += card(X0 + CW - bw, y + 28, bw, 108, centred("Change" if plan_words else "Plan", 26, sub=sub,
-                                                       sub_colour=CAPTION, sub_size=18))
+def matchbook_column(x, y, w, h, brief, extra=""):
+    """The matchbook's words, and what is done to the matchbook: Ranges and Change."""
+    bh = h - 96 - GAP
+    out = box(x, y, w, bh, para(20, 14, w - 40, bh - 28,
+                                f'<span style="color:{CAPTION}">Course of fire</span><br>{brief}{extra}', CAP,
+                                style="overflow:hidden"), INFO_RING)
+    bw = (w - GAP) // 2
+    out += card(x, y + bh + GAP, bw, 96, centred("Ranges", 28))
+    out += card(x + bw + GAP, y + bh + GAP, bw, 96, centred("Change", 28, sub="the stage", sub_colour=CAPTION,
+                                                            sub_size=CAP))
     return out
 
 
-def stage_screen():
-    """The matchbook's table with DROP and WIND filled, the course of fire beside it, the shot order under it."""
-    tw = sum(w for _, w in COLS)
-    bx, bw = X0 + tw + GAP, CW - tw - GAP
-    head_ = (back(X0, EDGE) +
-             page_title(X0 + 116, EDGE, "Stage 4 • Port holes", "10 rounds • 120 s • placards green", w=380))
-    send = card(X0 + CW - 360, EDGE, 360, 96, centred("Send to the rifle", 26, ON, "Pull on the rifle to take it",
-                                                       ON_SOFT), MAIN, focus=True)
-    ranges = card(X0 + CW - 360 - GAP - 200, EDGE, 200, 96, centred("Change", 26, sub="the stage",
-                                                                   sub_colour=CAPTION, sub_size=18))
-    rows = table_head(X0, 128) + "".join(table_row(X0, ROW0 + i * ROW_STEP, ROW_H, *t) for i, t in enumerate(PORT))
-    brief = box(bx, 128, bw, 360, para(20, 14, bw - 40, 332,
-                                       f'<span style="color:{CAPTION};font-size:18px">Course of fire</span><br>'
-                                       f'{PORT_BRIEF}<br><br><span style="color:{CAPTION};font-size:18px">'
-                                       f'Positions</span><br>5 on port holes: 2 prone, 2 middle, one across the top.',
-                                       20), INFO_RING)
-    seq = how_to_shoot(504, [(f"Position {i + 1}", t[0], 2) for i, t in enumerate(PORT)])
-    return screen(rail("match") + head_ + ranges + send + rows + brief + seq +
+STAGE_KEYS = [("Enter", "send to the rifle"), ("↑ ↓", "targets"), ("Tab", "the next part"), ("Esc", "the match")]
+
+
+def stage_screen(state="send", line_of_fire=LINE_OF_FIRE, now=None):
+    """The dope in the matchbook's columns, with each target's row on the rifle; the course of fire beside it."""
+    letters, used = rifle_rows(PORT)
+    rows = table_head(X0, 192) + "".join(table_row(X0, ROW0 + i * ROW_STEP, ROW_H, letters[i], *t, line_of_fire)
+                                         for i, t in enumerate(PORT))
+    bx = X0 + TABLE_W + GAP
+    return screen(rail("match") + stage_header("Stage 4 • Port holes", "10 rounds • 120 s", state=state) +
+                  wind_line(136, used, line_of_fire, now) + rows +
+                  matchbook_column(bx, 192, X0 + CW - bx, 640 - 192, PORT_BRIEF) +
                   key_strip(X0, 656, CW, STAGE_KEYS))
+
+
+def states_strip():
+    """The stage's step to the rifle in its five states, as drawn in the header's corner."""
+    cells = [("send", "Not on the rifle"), ("waiting", "Sent: the rifle takes it on Pull"),
+             ("on", "On the rifle"), ("again", "On the rifle, the wind moved"), ("nolink", "The rifle's link down")]
+    out = ""
+    for i, (st, cap) in enumerate(cells):
+        x = i * 258
+        out += (f'<div style="position:absolute;left:{x}px;top:0;width:250px;font:600 14px Inter,sans-serif;'
+                f'color:#d0d0d4">{cap}</div>')
+        out += (f'<div style="position:absolute;left:{x}px;top:28px;transform:scale(0.8);transform-origin:0 0">' +
+                themed(f'<div style="position:relative;width:316px;height:112px;background:#000;border-radius:6px">'
+                       f'{send_action(8, 8, 300, st)}</div>') + '</div>')
+    return f'<div style="position:relative;width:1280px;height:124px">{out}</div>'
 
 
 B2_TITLE = "35.2 A stage"
 def B2():
     """Board 35.2, drawn in the theme set when it is called."""
-    return (title(B2_TITLE, "The matchbook's page, filled in: its target table with DROP and WIND worked out, each plate's "
-                      "size in mil, the course of fire as printed, and the shots in the order they are fired.") +
+    return (title(B2_TITLE, "The dope for each target, the course of fire as printed, and the step to the rifle. The "
+                            "holds are the biggest thing on the screen: it is read at arm's length.") +
       row(stage_screen(), top=28) +
+      row(states_strip(), top=28) +
       row(col(400, head("THE DOPE"),
-              note("The resolver's numbers for each target, in the matchbook's own columns: <b>Target</b>, "
-                   "<b>Range</b>, <b>Size</b> and under it the plate's width in mil, then <b>Drop</b>, and <b>Wind</b> "
-                   "for the average wind with the gust after the slash. The line above says what they are worked "
-                   "out from: the rifle, the wind, the weather's age."),
-              note("Tap a range, or <b>Enter</b> on a ringed target, to change it (35.3). <b>Change the stage</b> "
-                   "is for what the match director changes on the day (35.7).")),
-          col(400, head("THREE PARTS, THREE SOURCES"),
-              note("The <b>dope</b> is the resolver's: the same for anyone with this rifle in this weather. The "
-                   "<b>course of fire</b> is the matchbook's, as printed. <b>How to shoot</b> is the shooter's: what "
-                   "is on the turret at each step and what is held. None of them is mixed into another.")),
-          col(400, head("HOW TO SHOOT"),
-              note("The course of fire spelled out, step by step: each position, the target and how many rounds. "
-                   "<b>Plan</b> is where the shooter says what is dialled and what is held (35.10); with a plan, "
-                   "each step shows it."),
-              head2("SEND TO THE RIFLE"),
-              note("The stage's targets go to the rifle as a Kestrel's target card. The unit takes them when Pull is "
-                   "pressed on it, and the line then says when.")), gap=40))
+              note("The resolver's numbers for each target in the matchbook's columns, the holds biggest: "
+                   "<b>Drop</b> and <b>Wind</b> in mil, the gust after the slash, then the range, then the plate's "
+                   "width in mil. Over them, what they are worked out from, the wind given the shooter's way: from "
+                   "a clock on the stage's line of fire."),
+              note("<b>Rifle</b> is each target's row on the rifle's card, A, B, C, as the shooter will read it "
+                   "under the clock. Targets with the same holds share a row: Port holes' five plates at 113 m "
+                   "are one row. The line says how many rows of the card's 12 the stage takes.")),
+          col(400, head("THE STEP TO THE RIFLE"),
+              note("<b>Send to the rifle</b> readies the stage; the rifle takes it when Pull is pressed on it, "
+                   "and the corner says so until then. The rifle holds one stage: the one on it says <b>On the "
+                   "rifle</b>, and the others are done or still to send."),
+              note("A stage not yet sent follows the wind in use. Once sent, its holds are fixed; when the wind "
+                   "moves them by 0.1 mil or more, the corner becomes <b>Send again</b>. With the rifle's link "
+                   "down, the corner says so in place of Send.")),
+          col(400, head("THE MATCHBOOK'S PART"),
+              note("The course of fire as printed, and what is done to the matchbook: <b>Ranges</b> (35.3) and "
+                   "<b>Change</b> the stage when the match director does (35.7). The table is for reading; ranges "
+                   "are typed on 35.3's large rows."),
+              note("<b>How to shoot</b> is the shooter's plan for the stage, what is dialled and what is held "
+                   "(35.10).")), gap=40))
 
 
-# ---- 35.3 ranges at the stage ----------------------------------------------------------------------------------------
+# ---- 35.3 ranges at the stage, and its line of fire -------------------------------------------------------------------
 
 KYL = [("T1", "1 (Left)", 110), ("T2", "2", None), ("T3", "3", None), ("T4", "4 (Right)", None)]
+ROWS3 = 128, 104, 96                    # the stage walk's rows: top, step, height (a glove's 8 mm and more)
 
 
 def range_row(x, y, w, h, tid, label, r, current=False, typing=None):
     if typing is not None:
-        val, colour = f'{typing}<span style="color:{ORANGE}">|</span> m', "#fff"
-        hold = "type the range"
+        val, colour, dope = f'{typing}<span style="color:{ORANGE}">|</span> m', "#fff", "typing"
     elif r is None:
-        val, colour, hold = "Range?", AMBER, "no holds yet"
+        val, colour, dope = tag("Range?", BODY), "#fff", "no dope yet"
     else:
         e, w_, g = holds_text(r)
-        val, colour, hold = f"{r} m", "#fff", f"Drop {e} • Wind {w_}/{g}"
-    inner = (f'<div style="height:100%;display:flex;align-items:center;padding:0 20px;gap:20px;box-sizing:border-box">'
-             f'<div style="font-size:32px;line-height:36px;color:{ORANGE};width:56px">{tid}</div>'
-             f'<div style="flex:1;min-width:0">{stacked([(label + " • 3 plate KYL", 20, "#fff"), (hold, 18, CAPTION)], pad=0)}'
-             f'</div><div style="font-size:32px;line-height:36px;color:{colour};text-align:right;width:150px">{val}'
+        val, colour, dope = f"{r} m", "#fff", f"{e} • {w_} /{g} mil"
+    inner = (f'<div style="height:100%;display:flex;align-items:center;padding:0 20px;gap:18px;box-sizing:border-box">'
+             f'<div style="font-size:{VALUE}px;line-height:40px;width:64px">{tid}</div>'
+             f'<div style="flex:1;min-width:0">{stacked([(label + " • 3 plate KYL", CAP, "#fff"), (dope, CAP, CAPTION)], pad=0)}'
+             f'</div><div style="font-size:{VALUE}px;line-height:40px;color:{colour};text-align:right;width:150px">{val}'
              f'</div></div>')
+    return card(x, y, w, h, inner, focus=current)
+
+
+def fire_row(x, y, w, h, bearing=None, current=False):
+    """The stage's line of fire: which way it is shot. Without it the station can't say where the wind is from."""
+    val = f"{bearing}°" if bearing is not None else tag("Line of fire?", BODY)
+    inner = (f'<div style="height:100%;display:flex;align-items:center;padding:0 20px;gap:18px;box-sizing:border-box">'
+             f'<div style="flex:1;min-width:0">{stacked([("Line of fire", BODY, "#fff"), ("the way the stage is shot", CAP, CAPTION)], pad=0)}'
+             f'</div><div style="font-size:{VALUE}px;line-height:40px;text-align:right">{val}</div></div>')
     return card(x, y, w, h, inner, focus=current)
 
 
@@ -459,32 +574,34 @@ def keypad(x, y, w, kh=104):
     for i, k in enumerate(keys):
         kx, ky = x + (i % 3) * (kw + GAP), y + (i // 3) * (kh + GAP)
         if k == "Next":
-            out.append(action(kx, ky, kw, kh, "Next", size=28))
+            out.append(action(kx, ky, kw, kh, "Next", size=30))
         else:
-            out.append(card(kx, ky, kw, kh, centred(k, 40 if k.isdigit() else 26)))
+            out.append(card(kx, ky, kw, kh, centred(k, 40 if k.isdigit() else BODY)))
     return "".join(out)
 
 
 KYL_BRIEF = ("At the start signal, get into position and shoot the racks from left to right, the biggest plate "
              "first, one round each.")
-RANGE_KEYS = [("Enter", "keep it, next target"), ("⌫", "take off a digit"), ("↑ ↓", "targets"), ("Esc", "back")]
+RANGE_KEYS = [("Enter", "keep it, next"), ("⌫", "a digit"), ("↑ ↓", "targets"), ("Esc", "back")]
 
 
-def _ranges_left():
+def _ranges_left(ring=1, typing="135", bearing=None, ranges=None):
     lw = 560
-    head_ = back(X0, EDGE) + page_title(X0 + 116, EDGE, "Ranges • Stage 9", "Not in the matchbook: found here",
-                                        w=440)
-    rows = "".join(range_row(X0, 128 + i * 128, lw, 112, *KYL[i], current=i == 1, typing="11" if i == 1 else None)
-                   for i in range(4))
+    top, step, h = ROWS3
+    head_ = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "Ranges • Stage 9", "found at the stage", w=440)
+    kyl = [(t, l, ranges[i]) for i, (t, l, _) in enumerate(KYL)] if ranges else KYL
+    rows = "".join(range_row(X0, top + i * step, lw, h, *kyl[i], current=i == ring,
+                             typing=typing if i == ring else None) for i in range(4))
+    rows += fire_row(X0, top + 4 * step, lw, h, bearing, current=ring == 4)
     return lw, head_ + rows
 
 
-def _typed(kx, kw, button):
-    """The range being typed, big, and beside it the button that opens or closes the screen's keypad."""
-    shown = box(kx, EDGE, kw - 196, 96, stacked([("Target T2", 18, CAPTION),
-                                                 (f'11<span style="color:{ORANGE}">|</span> m', 44, "#fff")], pad=20),
-                INFO_RING)
-    return shown + card(kx + kw - 180, EDGE, 180, 96, centred(button, 24))
+def _typed(kx, kw, words, value, button):
+    """What is being typed, big, and beside it the button that opens or closes the screen's keypad."""
+    shown = box(kx, EDGE, kw - 196, 96, stacked([(words, CAP, CAPTION),
+                                                 (f'{value}<span style="color:{ORANGE}">|</span>', 40, "#fff")],
+                                                pad=20), INFO_RING)
+    return shown + card(kx + kw - 180, EDGE, 180, 96, centred(button, BODY))
 
 
 def ranges_screen():
@@ -492,11 +609,10 @@ def ranges_screen():
     lw, left = _ranges_left()
     kx, kw = X0 + lw + GAP, CW - lw - GAP
     brief = box(kx, 128, kw, 368,
-                para(20, 16, kw - 40, 336, f'<span style="color:{CAPTION};font-size:18px">Course of fire</span><br>'
-                                           f'{KYL_BRIEF}<br><br><span style="color:{CAPTION};font-size:18px">'
-                                           f'Positions</span><br>Prone. Placards red.', 20), INFO_RING)
-    nxt = action(kx, 512, kw, 112, "Next", "keeps T2 at 110 m", size=28, sub_colour=SOFT)
-    return screen(rail("match") + left + _typed(kx, kw, "Keypad") + brief + nxt +
+                para(20, 16, kw - 40, 336, f'<span style="color:{CAPTION}">Course of fire</span><br>{KYL_BRIEF}',
+                     CAP), INFO_RING)
+    nxt = action(kx, 512, kw, 128, "Next", "T2 at 135 m, then T3", size=30, sub_colour=ON)
+    return screen(rail("match") + left + _typed(kx, kw, "T2", "135 m", "Keypad") + brief + nxt +
                   key_strip(X0, 656, CW, RANGE_KEYS))
 
 
@@ -505,56 +621,88 @@ def ranges_screen_keypad():
     lw, left = _ranges_left()
     kx, kw = X0 + lw + GAP, CW - lw - GAP
     pad = keypad(kx, 128, kw, kh=112)
-    warn = box(X0, 656, CW, 48, stacked([("Keyboard not answering: the screen's keypad is on until it answers again.", 20, AMBER)], pad=0))
+    warn = box(X0, 656, CW, 48, f'<div style="height:100%;display:flex;align-items:center">'
+                                f'{tag("Keyboard not answering: the keypad is on until it answers")}</div>')
     return screen(rail("match") + left + box(kx, EDGE, kw, 96, stacked(
-        [("Target T2", 18, CAPTION), (f'11<span style="color:{ORANGE}">|</span> m', 44, "#fff")], pad=20),
+        [("T2", CAP, CAPTION), (f'135<span style="color:{ORANGE}">|</span> m', 40, "#fff")], pad=20),
         INFO_RING) + pad + warn)
 
 
-B3_TITLE = "35.3 Ranges at the stage"
+def wind_clock(cx, cy, rad=192, key=88, picked=3):
+    """Twelve keys round the line of fire, 12 o'clock down the range: where the wind is from, as the shooter sees the
+    flags. One tap, with the Kestrel's wind bearing, gives the line of fire."""
+    out = (f'<div style="position:absolute;left:{cx - 70}px;top:{cy - 44}px;width:140px;text-align:center;'
+           f'font-size:{CAP}px;line-height:30px;color:{CAPTION}">down the<br>range ↑</div>')
+    for h in range(1, 13):
+        ang = math.radians(h * 30)
+        x, y = cx + rad * math.sin(ang) - key / 2, cy - rad * math.cos(ang) - key / 2
+        sel = h == picked
+        out += card(round(x), round(y), key, key, centred(str(h), VALUE), CURRENT if sel else GREY,
+                    focus=sel, style="border-radius:50%")
+    return out
+
+
+def fire_screen():
+    """The line of fire, at the stage walk: a bearing typed (from the Kestrel's compass), or the wind's clock tapped."""
+    lw, left = _ranges_left(ring=4, typing=None, bearing=200, ranges=[110, 135, 160, 185])
+    left = left.replace('<span style="color:#ff9800">|</span>', "")
+    kx, kw = X0 + lw + GAP, CW - lw - GAP
+    shown = box(kx, EDGE, kw, 96, stacked([("Wind from, looking down the range", CAP, CAPTION),
+                                           ("3 o'clock: line of fire 200°", BODY, "#fff")], pad=20), INFO_RING)
+    keys = [("1 … 9", "a bearing"), ("← →", "the clock"), ("Enter", "keep it"), ("Esc", "back")]
+    return screen(rail("match") + left + shown + wind_clock(kx + kw // 2, 128 + 256) +
+                  key_strip(X0, 656, CW, keys))
+
+
+B3_TITLE = "35.3 Ranges and the line of fire, at the stage"
 def B3():
     """Board 35.3, drawn in the theme set when it is called."""
-    return (title(B3_TITLE, "Where the matchbook gives no range, the targets are identified and ranged at the stage walk: "
-                      "one range after another, the holds following as each is given. Typed on the keyboard; on the "
-                      "screen's keypad when the keyboard fails or a glove is too thick for its keys.") +
+    return (title(B3_TITLE, "Where the matchbook gives no range, the targets are ranged at the stage walk, one after "
+                            "another, the dope following. Then the stage's line of fire, so its wind can be given the "
+                            "shooter's way.") +
       row(col(1280, head("ON THE KEYBOARD"), ranges_screen()), top=28) +
       row(col(1280, head("THE KEYBOARD NOT ANSWERING: THE SCREEN'S KEYPAD"), ranges_screen_keypad()), top=32) +
+      row(col(1280, head("THE LINE OF FIRE"), fire_screen()), top=32) +
       row(col(400, head("THE TARGETS"),
-              note("As the matchbook names them, with its words beside: <b>1 (Left)</b>, <b>3 plate KYL</b>. A target "
-                   "with no range reads <b>Range?</b> in amber and has no holds."),
-              note("The one being typed has the orange ring. The arrows, or a tap, move it.")),
-          col(400, head("ON THE KEYBOARD"),
-              note("The digits along its top go into the ringed target. <b>Enter</b> keeps the range and moves on, "
-                   "<b>⌫</b> takes off a digit. The line along the bottom says so, just above the keys."),
-              note("Nothing is kept until <b>Enter</b> or <b>Next</b>: a stray key or a drop of rain loses nothing. "
-                   "The right side gives the stage's course of fire.")),
+              note("As the matchbook names them, with its words beside. A target with no range has the tag "
+                   "<b>Range?</b> and no dope. The one being typed has the ring; the arrows, or a tap, move it."),
+              note("<b>Next</b> says what it keeps and where it goes: <b>T2 at 135 m, then T3</b>. After the last "
+                   "target it goes to the line of fire, then back to the stage, its dope ready.")),
+          col(400, head("THE LINE OF FIRE"),
+              note("Which way the stage is shot. The station has no compass, and the Kestrel gives the wind as a "
+                   "bearing: without the line of fire, 290° could be a wind from the left, the right or ahead. Until "
+                   "it is given, the stage's wind reads <b>Line of fire?</b>, as a range reads <b>Range?</b>."),
+              note("Typed as a bearing from the Kestrel's compass, or one tap on the clock: where the wind is from, "
+                   "looking down the range. With the Kestrel's bearing, that gives the line of fire, and the wind "
+                   "follows as it shifts.")),
           col(400, head("THE SCREEN'S KEYPAD"),
               note("Opens by itself when the keyboard does not answer, or holds a key down as water across its keys "
-                   "would, and says so in amber. <b>Keypad</b> opens it at any time, for a key that has died or a "
-                   "glove too thick for the keyboard's 9 mm keys; then it reads <b>Hide keypad</b>."),
-              note("Its keys are 157 by 112 px, as big as the field needs with gloves on."),
+                   "would, and says so with a tag. <b>Keypad</b> opens it at any time, for a key that has died or a "
+                   "glove too thick for the keyboard's 9 mm keys."),
+              note("Its keys, and the clock's, are as big as the field needs with gloves on."),
               head2("KEPT APART FROM THE MATCHBOOK"),
-              note("Ranges found here are kept beside the match file, not written into it: loading a corrected "
-                   "matchbook keeps them.")), gap=40))
+              note("Ranges and lines of fire found here are kept beside the match file, not written into it.")),
+          gap=40))
 
 
 # ---- 35.4 weather and wind -------------------------------------------------------------------------------------------
 
-def value_row(x, y, w, h, caption, value, source="Kestrel"):
+def value_row(x, y, w, h, caption, value, source=None):
+    """A value of the weather. Its source is said once for the page; a value is marked only where it differs."""
+    mark = f'<div style="margin-top:4px">{tag(source)}</div>' if source else ""
     inner = (f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px;'
-             f'box-sizing:border-box"><div style="font-size:24px;line-height:28px">{caption}</div>'
-             f'<div style="text-align:right"><div style="font-size:28px;line-height:32px;color:{ORANGE}">{value}</div>'
-             f'<div style="font-size:18px;line-height:22px;color:{CAPTION}">{source}</div></div></div>')
+             f'box-sizing:border-box"><div style="font-size:{CAP}px;line-height:30px;color:{CAPTION}">{caption}</div>'
+             f'<div style="text-align:right"><div style="font-size:32px;line-height:38px">{value}</div>{mark}</div>'
+             f'</div>')
     return card(x, y, w, h, inner)
 
 
-def choice(x, y, w, h, label, picked=False, size=24):
-    bg = MAIN if picked else GREY
-    tick = f'<div style="flex:none">{CHECK.replace("#fff", ON)}</div>' if picked else ""
-    colour = f"color:{ON};" if picked else ""
+def choice(x, y, w, h, label, picked=False, size=BODY):
+    """A choice: the picked one has the pale fill of where you are, and a tick. Solid orange is only the main action."""
+    tick = f'<div style="flex:none">{CHECK}</div>' if picked else ""
     inner = (f'<div style="height:100%;display:flex;align-items:center;justify-content:center;gap:12px;'
-             f'font-size:{size}px;white-space:nowrap;{colour}">{tick}{label}</div>')
-    return card(x, y, w, h, inner, bg)
+             f'font-size:{size}px;white-space:nowrap">{tick}{label}</div>')
+    return card(x, y, w, h, inner, CURRENT if picked else GREY)
 
 
 def _wind_record():
@@ -572,85 +720,86 @@ RECORD = _wind_record()
 
 def wind_chart(w, h):
     """Speed over the last ten minutes, the record the stage's wind is taken from shaded; under it where it came from."""
-    pl, pr, pt = 64, 16, 46
+    pl, pr, pt = 76, 16, 16
     room = h - pt - 16 - 36                   # the two graphs share what the title and the time labels leave
     sh, dh = round(room * 0.58), room - round(room * 0.58)
     gw = w - pl - pr
     smax = 6.0
     out = [f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" aria-hidden="true" style="display:block">',
-           f'<text x="16" y="24" fill="{CAPTION}" font-size="18">Wind in m/s, and where it comes from: the last '
-           f'10 minutes</text>']
+]
     x2 = pl + gw * (48 / 60)
     out.append(f'<rect x="{x2:.1f}" y="{pt}" width="{pl + gw - x2:.1f}" height="{sh + 16 + dh}" fill="#ff9800" '
                f'fill-opacity="0.14"></rect>'
-               f'<text x="{pl + gw - 6:.1f}" y="{pt + 20}" fill="{ORANGE}" font-size="18" text-anchor="end">2 min</text>')
+               f'<text x="{pl + gw - 6:.1f}" y="{pt + 26}" fill="{CAPTION}" font-size="24" text-anchor="end">in use</text>')
     for v in (0, 3, 6):
         y = pt + sh - v / smax * sh
         out.append(f'<line x1="{pl}" y1="{y:.1f}" x2="{pl + gw}" y2="{y:.1f}" stroke="#303033" stroke-width="1">'
-                   f'</line><text x="{pl - 10}" y="{y + 6:.1f}" fill="{CAPTION}" font-size="18" '
+                   f'</line><text x="{pl - 10}" y="{y + 6:.1f}" fill="{CAPTION}" font-size="24" '
                    f'text-anchor="end">{v}</text>')
     pts = " ".join(f"{pl + gw * i / 60:.1f},{pt + sh - s / smax * sh:.1f}" for i, (s, _) in enumerate(RECORD))
     out.append(f'<polyline points="{pts}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round">'
                f'</polyline>')
     dt = pt + sh + 16
-    for v in (270, 290, 310):
+    for v in (270, 310):
         y = dt + dh - (v - 260) / 60 * dh
-        out.append(f'<text x="{pl - 10}" y="{y + 6:.1f}" fill="{CAPTION}" font-size="18" text-anchor="end">{v}°'
+        out.append(f'<text x="{pl - 10}" y="{y + 6:.1f}" fill="{CAPTION}" font-size="24" text-anchor="end">{v}°'
                    f'</text>')
     dpts = " ".join(f"{pl + gw * i / 60:.1f},{dt + dh - (d - 260) / 60 * dh:.1f}" for i, (_, d) in enumerate(RECORD))
     out.append(f'<polyline points="{dpts}" fill="none" stroke="{ORANGE}" stroke-width="3" stroke-linejoin="round">'
                f'</polyline>')
-    out.append(f'<text x="{pl}" y="{h - 8}" fill="{CAPTION}" font-size="18">10 min ago</text>'
-               f'<text x="{pl + gw}" y="{h - 8}" fill="{CAPTION}" font-size="18" text-anchor="end">now</text></svg>')
+    out.append(f'<text x="{pl}" y="{h - 8}" fill="{CAPTION}" font-size="24">10 min ago</text>'
+               f'<text x="{pl + gw}" y="{h - 8}" fill="{CAPTION}" font-size="24" text-anchor="end">now</text></svg>')
     return "".join(out)
 
 
 def weather_screen():
-    head_ = page_title(X0, EDGE, "Weather", "Every hold on the station is worked out with it", w=500)
+    head_ = page_title(X0, EDGE, "Weather", "From the Kestrel 5700 • 2 s ago", w=500)
     cw = 236
     src = (choice(X0 + CW - 2 * cw - GAP, EDGE, cw, 96, "Kestrel", True) +
            choice(X0 + CW - cw, EDGE, cw, 96, "By hand"))
     vw = (CW - 2 * GAP) // 3
-    vals = [("Temperature", "9.0 °C"), ("Pressure", "1004.6 hPa"), ("Humidity", "78 %"), ("Latitude", "45.0° S")]
+    vals = [("Temperature", "9.0 °C"), ("Pressure", "1004.6 hPa"), ("Humidity", "78 %"),
+            ("Latitude", "45.0° S", "by hand")]
     grid = "".join(value_row(X0 + (i % 3) * (vw + GAP), 128 + (i // 3) * (96 + GAP), vw, 96, *v)
                    for i, v in enumerate(vals))
-    grid += box(X0 + vw + GAP, 240, vw, 96, stacked([("Density altitude", 18, CAPTION), ("-120 m", 28, "#fff"),
-                                                       ("worked out from the others", 18, SOFT)]), INFO_RING)
-    grid += box(X0 + 2 * (vw + GAP), 240, vw, 96, stacked([("Last reading", 18, CAPTION), ("2 s ago", 28, "#fff"),
-                                                             ("Kestrel 5700, live", 18, SOFT)]), INFO_RING)
+    grid += box(X0 + vw + GAP, 240, 2 * vw + GAP, 96, stacked([("Density altitude", CAP, CAPTION),
+                                                                 ("-120 m", 32, "#fff")]), INFO_RING)
     chart_w = CW - 344 - GAP
-    chart = box(X0, 352, chart_w, 288, wind_chart(chart_w, 288), INFO_RING)
+    chart = (text(X0, 352, chart_w, "Wind m/s, and the bearing it is from: the last 10 minutes", CAP, CAPTION,
+                  "left", 30) +
+             box(X0, 388, chart_w, 252, wind_chart(chart_w, 252), INFO_RING))
     sx = X0 + chart_w + GAP
-    stage_wind = box(sx, 352, 344, 80, stacked([("The last 2 minutes", 18, CAPTION),
-                                                (f'{WIND[0]:.1f} / {WIND[1]:.1f} m/s <span style="font-size:20px;'
-                                                 f'color:{ORANGE}">from {WIND[2]}°</span>', 30, "#fff")], pad=8))
-    spans = "".join(choice(sx + i * (104 + 16), 440, 104, 96, f"{m} min", m == 2, 20) for i, m in enumerate((2, 5, 10)))
-    use = card(sx, 544, 344, 96, centred("Use for stage 4", 26, ON, "Port holes", ON_SOFT), MAIN, focus=True)
-    keys = [("Enter", "use for stage 4"), ("← →", "2, 5 or 10 min"), ("Tab", "the next part"), ("M", "the match")]
-    return screen(rail("weather") + head_ + src + grid + chart + stage_wind + spans + use +
-                  key_strip(X0, 656, CW, keys))
+    in_use = box(sx, 352, 344, 176, stacked([("Wind in use", CAP, CAPTION),
+                                             (f"{WIND[0]:.1f} / {WIND[1]:.1f} m/s", VALUE, "#fff"),
+                                             (f"from {WIND[2]}°", BODY, "#fff"),
+                                             ("the last 2 minutes", CAP, CAPTION)], pad=20, gap=4), INFO_RING)
+    spans = "".join(choice(sx + i * (104 + 16), 544, 104, 96, f"{m} min", m == 2, CAP) for i, m in enumerate((2, 5, 10)))
+    keys = [("← →", "2, 5 or 10 min"), ("Tab", "the next part"), ("M", "the match")]
+    return screen(rail("weather") + head_ + src + grid + chart + in_use + spans + key_strip(X0, 656, CW, keys))
 
 
 B4_TITLE = "35.4 Weather and wind"
 def B4():
     """Board 35.4, drawn in the theme set when it is called."""
-    return (title(B4_TITLE, "Where the weather comes from, every value with its source, and the wind of the last ten "
-                      "minutes, from which a stage's wind and gust are taken.") +
+    return (title(B4_TITLE, "Where the weather comes from, its values, and the wind of the last ten minutes, from "
+                            "which the wind in use is taken.") +
       row(weather_screen(), top=28) +
       row(col(400, head("THE SOURCE"),
-              note("<b>Kestrel</b>: a Kestrel 5700 set up as a weather station; its readings arrive by themselves "
-                   "and every value says so. <b>By hand</b>: tap a value to type it, as a Kestrel's Lock. The same two "
-                   "the unit has."),
+              note("<b>Kestrel</b>: a Kestrel 5700 set up as a weather station; its readings arrive by themselves, "
+                   "and the page says so once. <b>By hand</b>: tap a value to type it, as a Kestrel's Lock. A value "
+                   "typed by hand while the Kestrel feeds the rest has the tag <b>by hand</b>."),
               note("<b>Density altitude</b> is worked out from the others: information, as the Kestrel shows it.")),
           col(400, head("THE WIND"),
-              note("White: its speed in m/s; orange: the bearing it comes from. The shaded part is what the stage's "
-                   "wind is taken from: <b>2</b>, <b>5</b> or <b>10 min</b>."),
-              note("Beside it, that record's wind and gust (the strongest reading in it), and where it comes from. "
-                   "The whole day's record is kept on the card.")),
-          col(400, head("USE FOR THE STAGE"),
-              note("Gives the next stage that wind and gust. Its holds change, and it reads <b>Changed since "
-                   "sent</b> if it was sent."),
-              note("Nothing changes a stage's wind by itself: a stage's wind is the one you gave it.")), gap=40))
+              note("Its speed in m/s and the bearing it comes from, ten minutes of it. The shaded part is the wind "
+                   "in use: the last <b>2</b>, <b>5</b> or <b>10 min</b>, its average and its gust (the strongest "
+                   "reading in it)."),
+              note("The whole day's record is kept on the card.")),
+          col(400, head("ONE WIND IN USE"),
+              note("Every stage not yet sent follows the wind in use: its dope moves as the wind does. A stage sent "
+                   "keeps the wind it was sent with; when the wind in use would move its holds by 0.1 mil or more, it "
+                   "says <b>Send again</b>."),
+              note("Each stage gives the wind the shooter's way, from the clock on its line of fire (35.3).")),
+          gap=40))
 
 
 # ---- 35.5 rifles -----------------------------------------------------------------------------------------------------
@@ -661,31 +810,31 @@ RIFLES = [(RIFLE, RIFLE_LINE), ("6.5cm-140-24", "863 m/s • zero 97 m"), ("6br-
 def rifle_row(x, y, w, h, name, line, in_use=False, focus=False):
     tick = f'<div style="flex:none">{CHECK}</div>' if in_use else ""
     inner = (f'<div style="height:100%;display:flex;align-items:center;gap:16px;padding:0 20px;box-sizing:border-box">'
-             f'{tick}<div style="flex:1;min-width:0">{stacked([(name, 24, "#fff"), (line, 18, ORANGE)], pad=0)}</div>'
+             f'{tick}<div style="flex:1;min-width:0">{stacked([(name, BODY, "#fff"), (line, CAP, CAPTION)], pad=0)}</div>'
              f'</div>')
     return card(x, y, w, h, inner, focus=focus)
 
 
 def info(x, y, w, pairs, step=48):
     out = "".join(f'<div style="display:flex;justify-content:space-between;align-items:baseline;height:{step}px">'
-                  f'<span style="font-size:20px;color:{CAPTION}">{k}</span>'
-                  f'<span style="font-size:24px">{v}</span></div>' for k, v in pairs)
+                  f'<span style="font-size:{CAP}px;color:{CAPTION}">{k}</span>'
+                  f'<span style="font-size:{BODY}px">{v}</span></div>' for k, v in pairs)
     return box(x, y, w, step * len(pairs), out)
 
 
 def rifles_screen():
     lw = 480
     rx, rw = X0 + lw + GAP, CW - lw - GAP
-    head_ = page_title(X0, EDGE, "Rifles", "6 at most; the one in use has the tick", w=lw)
+    head_ = page_title(X0, EDGE, "Rifles", "3 kept", w=lw)
     rows = "".join(rifle_row(X0, 128 + i * 116, lw, 104, n, l, in_use=(i == 0), focus=(i == 0)) for i, (n, l) in enumerate(RIFLES))
     fetch = action(X0, 128 + 3 * 116, lw, 104, "Fetch gun data")
     page = (text(rx + 20, EDGE + 26, rw - 40, RIFLE, 32, "#fff", "left", 38) +
-            box(rx + 20, 112, rw - 40, 48, f'<div style="display:flex;align-items:center;gap:12px;font-size:24px">'
+            box(rx + 20, 104, rw - 40, 48, f'<div style="display:flex;align-items:center;gap:12px;font-size:{BODY}px">'
                                            f'{CHECK}In use</div>') +
-            info(rx + 20, 176, rw - 40, [("Velocity", "319 m/s"), ("Zero", "50 m"), ("Sight height", "50 mm"),
+            info(rx + 20, 160, rw - 40, [("Velocity", "319 m/s"), ("Zero", "50 m"), ("Sight height", "50 mm"),
                                          ("Twist", "1:16 in, right"), ("Drag", "G1 0.138"),
-                                         ("Bullet", "2.59 g • 5.66 mm"), ("From", "Kestrel 5700")]))
-    delete = card(rx, 544, 344, 96, centred("Delete this rifle", 24, ON), DANGER)
+                                         ("Bullet", "40 gr • 0.223 in"), ("From", "Kestrel 5700")], step=50))
+    delete = card(rx, 544, 344, 96, centred("Delete this rifle", BODY, ON), DANGER)
     frame = box(rx, EDGE, rw, 512, "", INFO_RING)
     keys = [("↑ ↓", "rifles"), ("Enter", "use the ringed rifle"), ("Tab", "the buttons"), ("M", "the match")]
     return screen(rail("rifles") + head_ + rows + fetch + frame + page + delete + key_strip(X0, 656, CW, keys))
@@ -707,8 +856,8 @@ def B5():
               note("Its numbers as the Kestrel sent them, and where it came from. <b>Delete this rifle</b> asks "
                    "first.")),
           col(400, head("THE STATION AND THE RIFLE"),
-              note("Every hold on the station is worked out with its rifle in use; the rifle's dope card takes them "
-                   "as they are.")), gap=40))
+              note("The dope on the station is worked out with the rifle in use; the rifle's dope card takes it "
+                   "as it is. The bullet in grains, as shooters and the Kestrel give it.")), gap=40))
 
 
 # ---- 35.6 loading a match --------------------------------------------------------------------------------------------
@@ -716,7 +865,7 @@ def B5():
 def file_row(x, y, w, h, name, line, in_use=False, focus=False):
     tick = f'<div style="flex:none">{CHECK}</div>' if in_use else ""
     inner = (f'<div style="height:100%;display:flex;align-items:center;gap:16px;padding:0 20px;box-sizing:border-box">'
-             f'{tick}<div style="flex:1;min-width:0">{stacked([(name, 24, "#fff"), (line, 18, ORANGE)], pad=0)}</div>'
+             f'{tick}<div style="flex:1;min-width:0">{stacked([(name, BODY, "#fff"), (line, CAP, CAPTION)], pad=0)}</div>'
              f'</div>')
     return card(x, y, w, h, inner, focus=focus)
 
@@ -730,25 +879,24 @@ def check_line(ok, words, detail):
             f'stroke-width="3" stroke-linecap="round"></path><circle cx="13" cy="15.5" r="1.6" fill="{AMBER}"></circle>'
             f'</svg>')
     return (f'<div style="display:flex;gap:14px;align-items:flex-start;margin-bottom:18px"><div style="flex:none;'
-            f'padding-top:4px">{mark}</div><div><div style="font-size:24px;line-height:29px">{words}</div>'
-            f'<div style="font-size:18px;line-height:22px;color:{CAPTION}">{detail}</div></div></div>')
+            f'padding-top:4px">{mark}</div><div><div style="font-size:{BODY}px;line-height:34px">{words}</div>'
+            f'<div style="font-size:{CAP}px;line-height:30px;color:{CAPTION}">{detail}</div></div></div>')
 
 
 def load_screen():
     lw = 480
     rx, rw = X0 + lw + GAP, CW - lw - GAP
-    head_ = back(X0, EDGE) + page_title(X0 + 116, EDGE, "Load a match", "On the card, or sent over Wi-Fi", w=360)
-    files = (file_row(X0, 128, lw, 104, "PRS Rimfire, round two", "10 stages", in_use=True, focus=True) +
+    head_ = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "Load a match", "on the card, or sent over Wi-Fi",
+                                        w=lw - 96 - GAP)
+    files = (file_row(X0, 128, lw, 104, "Rimfire PRS, round two", "10 stages", in_use=True, focus=True) +
              file_row(X0, 248, lw, 104, "Centre-fire match", "15 stages • no ranges yet") +
              file_row(X0, 368, lw, 104, "Club day", "4 stages"))
-    waiting = box(X0, 488, lw, 152, stacked([("Waiting for a match over Wi-Fi", 18, CAPTION),
-                                             ("owmc-station-1234567.local", 24, "#fff"),
-                                             ("A match sent there lands at the top of this list.", 18, SOFT)], pad=20,
-                                            gap=6), INFO_RING)
+    waiting = box(X0, 488, lw, 152, stacked([("Waiting over Wi-Fi at", CAP, CAPTION),
+                                             ("owmc-station-1234567.local", BODY, "#fff")], pad=20, gap=6), INFO_RING)
     summary = box(rx, EDGE, rw, 512,
                   f'<div style="padding:22px 24px">'
-                  f'<div style="font-size:32px;line-height:38px">PRS Rimfire, round two</div>'
-                  f'<div style="font-size:20px;line-height:26px;color:{CAPTION};margin-bottom:26px">'
+                  f'<div style="font-size:32px;line-height:38px">Rimfire PRS, round two</div>'
+                  f'<div style="font-size:{CAP}px;line-height:30px;color:{CAPTION};margin-bottom:22px">'
                   f'10 stages • 106 rounds • 37 targets</div>'
                   + check_line(False, "Ranges for 33 of 37 targets", "stage 9 gives none: find them at the stage")
                   + check_line(True, "Every course of fire spelled out", "but stage 8: its last position is the "
@@ -756,7 +904,7 @@ def load_screen():
                   + check_line(False, "Plate sizes for 14 of 37 targets", "the others have no size in mil")
                   + check_line(True, "Times and round counts", "120 s each, 106 rounds in all")
                   + '</div>', INFO_RING)
-    use = action(rx, 544, rw, 96, "Use this match", "Ranges found at the stage are kept", size=26, sub_colour=SOFT)
+    use = action(rx, 544, rw, 96, "Use this match", size=30)
     keys = [("↑ ↓", "matches"), ("Enter", "use the ringed match"), ("Esc", "back")]
     return screen(rail("match") + head_ + files + waiting + summary + use + key_strip(X0, 656, CW, keys))
 
@@ -784,94 +932,86 @@ def B6():
 
 # ---- 35.7 changing a stage at the match ------------------------------------------------------------------------------
 
-CHANGE_NOTE = "T5 damaged: pulled, its two rounds on T4. Match director, 10:40."
+CHANGE_NOTE = "T5 damaged: pulled, its two rounds on T4."
+REASONS = ["Target damaged", "Shortened for time", "Match director's call", "Other: type it"]
 
 
 def change_target(x, y, w, h, tid, r, size_mm, pulled=False):
-    """A target while the stage is changed: what it is, and Pull (Put back once pulled)."""
+    """A target while the stage is changed: what it is, and Pull (Put back once pulled), glove-sized."""
     if pulled:
-        top = stacked([(f"<s>{tid}</s>", 28, CAPTION), ("Pulled", 20, AMBER)], pad=16)
+        words = stacked([(f"<s>{tid}</s>", VALUE, CAPTION), ("pulled", CAP, CAPTION)], pad=12)
     else:
-        top = stacked([(tid, 28, ORANGE), (f"{size_mm} mm • {r} m", 18, CAPTION)], pad=16)
-    return (box(x, y, w, h, "", INFO_RING) + box(x, y, w, 72, top) +
-            card(x + 12, y + h - 88, w - 24, 76, centred("Put back" if pulled else "Pull", 24)))
+        words = stacked([(tid, VALUE, "#fff"), (f"{r} m", CAP, CAPTION)], pad=12)
+    return (box(x, y, w, h, "", INFO_RING) + box(x, y, w - 96, h, words) +
+            card(x + w - 96, y, 96, h, centred("Put back" if pulled else "Pull", CAP)))
 
 
 def change_chip(x, y, w, h, pos, tid, rounds, was=None, picked=False):
-    cap = (f"{pos} • was {was}", 18, AMBER) if was else (pos, 18, CAPTION)
-    return card(x, y, w, h, stacked([cap, (f"{tid} ×{rounds}", 28, ORANGE)], pad=16), focus=picked)
+    cap = (tag(f"was {was}"), CAP, "#fff") if was else (pos, CAP, CAPTION)
+    return card(x, y, w, h, stacked([cap, (f"{tid} ×{rounds}", BODY, "#fff")], pad=16), focus=picked)
 
 
 def change_screen():
-    """The stage being changed: the targets, each with Pull; the shot order, one shot picked; under it, the picked
-    shot's target and rounds, and Add a shot. The note says why, for the record."""
-    head_ = page_title(X0, EDGE, "Changing stage 4", "10 rounds, as printed • the matchbook stays as it is", w=380)
-    printed = card(X0 + CW - 240 - 2 * GAP - 400, EDGE, 200, 96, centred("As printed", 26, sub="drops the change",
-                                                                         sub_colour=CAPTION, sub_size=18))
-    cancel = card(X0 + CW - 240 - GAP - 200, EDGE, 200, 96, centred("Cancel", 26))
-    done = action(X0 + CW - 240, EDGE, 240, 96, "Done", size=28)
+    """The stage being changed: the targets, each with Pull; the shot order, one shot picked; its target and rounds,
+    and Add a shot; and why, picked from four."""
+    head_ = page_title(X0, EDGE, "Changing stage 4", "10 rounds as printed", w=CW - 240 - 2 * 200 - 4 * GAP)
+    printed = card(X0 + CW - 240 - 2 * GAP - 400, EDGE, 200, 96, centred("As printed", BODY))
+    cancel = card(X0 + CW - 240 - GAP - 200, EDGE, 200, 96, centred("Cancel", BODY))
+    done = action(X0 + CW - 240, EDGE, 240, 96, "Done", size=30)
     tw = (CW - 4 * GAP) // 5
-    targets = (text(X0, 128, 300, "Targets", 18, CAPTION, "left", 22) +
-               "".join(change_target(X0 + i * (tw + GAP), 156, tw, 156, t[0], t[1], t[2], pulled=t[0] == "T5")
-                       for i, t in enumerate(PORT)))
+    targets = "".join(change_target(X0 + i * (tw + GAP), 128, tw, 96, t[0], t[1], t[2], pulled=t[0] == "T5")
+                      for i, t in enumerate(PORT))
     chips = [("Position 1", "T1", 2, None), ("Position 2", "T2", 2, None), ("Position 3", "T3", 2, None),
              ("Position 4", "T4", 2, None), ("Position 5", "T4", 2, "T5")]
-    seq = (text(X0, 324, 600, "Shot order: tap one to change it", 18, CAPTION, "left", 22) +
-           "".join(change_chip(X0 + i * (tw + GAP), 352, tw, 96, *c, picked=i == 4) for i, c in enumerate(chips)))
-    by = 488
-    bar = text(X0, by - 28 + 4, 600, "Position 5: its target and rounds", 18, CAPTION, "left", 22)
-    bar += "".join(choice(X0 + i * 112, by, 96, 96, t, picked=t == "T4", size=24) for i, t in
+    seq = (text(X0, 236, 600, "Shot order", CAP, CAPTION, "left", 30) +
+           "".join(change_chip(X0 + i * (tw + GAP), 268, tw, 96, *c, picked=i == 4) for i, c in enumerate(chips)))
+    by = 408
+    bar = text(X0, by - 32, 600, "Position 5", CAP, CAPTION, "left", 30)
+    bar += "".join(choice(X0 + i * 112, by, 96, 96, t, picked=t == "T4", size=BODY) for i, t in
                    enumerate(["T1", "T2", "T3", "T4"]))
     sx = X0 + 4 * 112 + 32
     bar += (card(sx, by, 96, 96, centred("−", 40)) + box(sx + 96, by, 88, 96, centred("2", 40)) +
             card(sx + 184, by, 96, 96, centred("+", 40)))
-    bar += card(X0 + CW - 280, by, 280, 96, centred("Add a shot", 26, sub="after this one", sub_colour=CAPTION,
-                                                    sub_size=18))
-    note_ = box(X0, 592, CW, 48, para(20, 10, CW - 40, 28,
-                                      f'<span style="color:{CAPTION};font-size:18px">Why, for the record: </span>'
-                                      f'<span style="color:#fff">{CHANGE_NOTE}</span>'
-                                      f'<span style="color:{ORANGE}">|</span>', 20), INFO_RING)
+    bar += card(X0 + CW - 280, by, 280, 96, centred("Add a shot", BODY, sub="after this one", sub_colour=CAPTION))
+    rw = (CW - 3 * GAP) // 4
+    why = text(X0, 516, 600, "Why", CAP, CAPTION, "left", 30)
+    why += "".join(choice(X0 + i * (rw + GAP), 548, rw, 96, r, picked=i == 0, size=CAP) for i, r in enumerate(REASONS))
     keys = [("← →", "shots"), ("1 … 4", "its target"), ("+ -", "rounds"), ("Enter", "done"), ("Esc", "cancel")]
-    return screen(rail("match") + head_ + printed + cancel + done + targets + seq + bar + note_ +
+    return screen(rail("match") + head_ + printed + cancel + done + targets + seq + bar + why +
                   key_strip(X0, 656, CW, keys))
 
 
 def pulled_row(x, y, h, tid, r, size_mm):
-    cells = [stacked([(f"<s>{tid}</s>", 28, CAPTION)], pad=16),
-             stacked([(f"<s>{r} m</s>", 24, CAPTION)], pad=16),
-             stacked([(f"<s>{size_mm} mm</s>", 22, CAPTION)], pad=16),
-             stacked([("Pulled at the match", 20, AMBER)], pad=16)]
-    widths = [w for _, w in COLS[:3]] + [COLS[3][1] + COLS[4][1]]
+    """A target pulled at the match: kept in the table, struck through, with no row on the rifle."""
+    cells = [stacked([("–", VALUE, CAPTION)], pad=16),
+             stacked([(f"<s>{tid}</s>", VALUE, CAPTION)], pad=16),
+             stacked([(f"<s>{r} m</s>", 32, CAPTION)], pad=16),
+             stacked([(tag("Pulled at the match"), CAP, "#fff")], pad=16)]
+    widths = [w for _, w in COLS[:3]] + [sum(w for _, w in COLS[3:])]
     out, cx = [], x
     for w, c in zip(widths, cells):
         out.append(box(cx, y, w, h, c))
         cx += w
-    return box(x, y, sum(widths), h, "", INFO_RING) + "".join(out)
+    return box(x, y, TABLE_W, h, "", INFO_RING) + "".join(out)
 
 
 def changed_stage_screen():
-    """The stage after the change: the pulled target struck through, the changed shot marked, the matchbook's words
-    as printed with the change and its note under them, and Send again."""
-    tw = sum(w for _, w in COLS)
-    bx, bw = X0 + tw + GAP, CW - tw - GAP
-    head_ = (back(X0, EDGE) +
-             page_title(X0 + 116, EDGE, "Stage 4 • Port holes",
-                        f'10 rounds • 120 s • <span style="color:{AMBER}">changed 10:40</span>', w=380))
-    send = card(X0 + CW - 360, EDGE, 360, 96, centred("Send to the rifle", 26, ON, "Sent 08:42: send it again",
-                                                       ON_SOFT), MAIN, focus=True)
-    ranges = card(X0 + CW - 360 - GAP - 200, EDGE, 200, 96, centred("Change", 26, sub="the stage",
-                                                                   sub_colour=CAPTION, sub_size=18))
-    rows = table_head(X0, 128) + "".join(
-        (pulled_row if t[0] == "T5" else table_row)(X0, ROW0 + i * ROW_STEP, ROW_H, *t) for i, t in enumerate(PORT))
-    brief = box(bx, 128, bw, 360, para(20, 14, bw - 40, 332,
-                                       f'<span style="color:{CAPTION};font-size:18px">Course of fire</span><br>'
-                                       f'{PORT_BRIEF}<br><span style="display:block;height:12px"></span>'
-                                       f'<span style="color:{AMBER};font-size:18px">Changed at the match, 10:40'
-                                       f'</span><br>{CHANGE_NOTE}', 20), INFO_RING)
-    chips = [("Position 1", "T1", 2), ("Position 2", "T2", 2), ("Position 3", "T3", 2), ("Position 4", "T4", 2),
-             ("Position 5", "T4", 2, None, ("Position 5 • was T5", 18, AMBER))]
-    seq = how_to_shoot(504, chips)
-    return screen(rail("match") + head_ + ranges + send + rows + brief + seq +
+    """The stage after the change: the pulled target struck through, the matchbook's words as printed with the
+    change under them, and Send again."""
+    live = [t for t in PORT if t[0] != "T5"]
+    letters, used = rifle_rows(live)
+    rows = table_head(X0, 192)
+    for i, t in enumerate(PORT):
+        y = ROW0 + i * ROW_STEP
+        rows += pulled_row(X0, y, ROW_H, *t) if t[0] == "T5" else table_row(X0, y, ROW_H, letters[i], *t)
+    bx = X0 + TABLE_W + GAP
+    extra = (f'<span style="display:block;height:10px"></span>{tag("Changed 10:40")}<br>'
+             f'<span style="color:#fff">{CHANGE_NOTE}</span>')
+    head_ = stage_header("Stage 4 • Port holes", "10 rounds • 120 s", state="send")
+    head_ = head_.replace("then Pull on the rifle", "the change, then Pull").replace("Send to the rifle", "Send again")
+    return screen(rail("match") + head_ + wind_line(136, used) + rows +
+                  matchbook_column(bx, 192, X0 + CW - bx, 640 - 192, "At the start signal, go to the first "
+                                   "position and shoot the largest plate twice...", extra) +
                   key_strip(X0, 656, CW, STAGE_KEYS))
 
 
@@ -887,23 +1027,24 @@ def B7():
       row(changed_stage_screen(), top=8) +
       row(col(400, head("PULL A TARGET"),
               note("<b>Pull</b> takes a target out of the stage: struck through on the stage's page, left off what "
-                   "goes to the rifle. Its shots stay where they were, in amber, until they are given another target "
+                   "goes to the rifle. Its shots stay where they were, tagged, until they are given another target "
                    "or taken away: the station never guesses where the match director moved them."),
               note("<b>Put back</b> undoes it.")),
           col(400, head("MOVE OR ADD SHOTS"),
               note("Tap a shot to pick it, then its target and its rounds under it. <b>Add a shot</b> puts one after "
-                   "it; rounds down to none takes it away. The line under the title counts the rounds against the "
-                   "matchbook's."),
+                   "it; rounds down to none takes it away."),
+              note("<b>Why</b> is picked, not typed: four reasons cover the day, and <b>Other</b> opens a line to "
+                   "type. While that line has the ring, letters type into it."),
               note("With the keyboard: the arrows move between shots, a target's number picks it, + and − the "
                    "rounds, Enter is <b>Done</b>, Esc is <b>Cancel</b>.")),
           col(400, head("THE MATCHBOOK STAYS"),
               note("The match file is never changed. The stage's page draws the change over it: the course of fire as "
                    "printed, then the change and why. Every changed shot says what it was."),
-              note("<b>As printed</b> drops the change, after asking: the note goes with it. <b>Cancel</b> leaves "
-                   "the stage as it was before this change was opened."),
+              note("<b>As printed</b> drops the change, after asking. <b>Cancel</b> leaves the stage as it was. A "
+                   "jump away (M, W, R, S) keeps an unfinished change to come back to."),
               head2("SEND IT AGAIN"),
-              note("A stage already on the rifle reads <b>Changed since sent</b> on the match's first page until it is "
-                   "sent again.")), gap=40))
+              note("A changed stage that is on the rifle says <b>Send again</b> in its corner and on the match's "
+                   "first page until it is sent.")), gap=40))
 
 
 # ---- 35.8 the keys ---------------------------------------------------------------------------------------------------
@@ -1041,7 +1182,9 @@ def B9():
               note("Past what fits, a list ends in a row or card that says how many more and leads to them: "
                    "<b>16 more targets</b>, <b>3 more shots</b>. Up to twenty stages on one page; past that, pages, the last card "
                    "leading on and the first leading back; the arrows run across them."),
-              note("A stage with more targets than the unit's card carries is sent in parts, in shot order.")),
+              note("Targets with the same holds share a row on the rifle's card. A stage that still needs more rows "
+                   "than the card takes says so with a tag before the stage; it is never sent in parts, which would "
+                   "need both hands on both devices under the clock.")),
           col(400, head("READ WHAT CAN BE READ"),
               note("A file is refused only when it is not a match file at all, with where and why, and nothing on "
                    "the station changes. Otherwise every problem is kept where it is, marked on its stage, and "
@@ -1078,82 +1221,58 @@ def way_facts(way):
     steps = plan_steps(way)
     moves = sum(1 for s in steps if s[2] is not None)
     most = max(abs(s[3]) for s in steps)
-    moves_w = "no turret moves" if not moves else f"{moves} turret move{'s' if moves > 1 else ''}"
+    moves_w = "no moves" if not moves else f"{moves} move{'s' if moves > 1 else ''}"
     return moves_w + (f" • holds to {most:.1f}" if most else " • no holds")
 
 
 def hold_words(h):
-    return "on the turret" if h == 0 else f"{abs(h):.1f} {'up' if h > 0 else 'down'}"
+    return "dialled" if h == 0 else f"{abs(h):.1f} {'up' if h > 0 else 'down'}"
 
 
-PLAN_COLS = [("Step", 88), ("Target", 130), ("Range", 112), ("Dope", 220), ("Turret", 200)]
+PLAN_COLS = [("Step", 72), ("Target", 116), ("Range", 132), ("Dope", 216), ("Turret", 176)]
 
 
 def plan_screen(way="once", ring=None):
     """How to shoot a stage: the three ways most shooters use, then each step with its dial or its hold, worked out
     from the dope. The shooter chooses; the station only does the sums."""
-    head_ = back(X0, EDGE) + page_title(X0 + 116, EDGE, "How to shoot stage 3",
-                                       "Your plan: the holds follow from the dope", w=520)
-    done = action(X0 + CW - 240, EDGE, 240, 96, "Done", size=28)
+    head_ = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "How to shoot stage 3", "Prone • 10 rounds • 120 s",
+                                       w=CW - 96 - 240 - 3 * GAP)
+    done = action(X0 + CW - 240, EDGE, 240, 96, "Done", size=30)
     ww = (CW - 2 * GAP) // 3
     ways = ""
     for i, (label, key) in enumerate(WAYS):
         picked = key == way
         tick = f'<div style="flex:none">{CHECK}</div>' if picked else ""
-        inner = (f'<div style="display:flex;align-items:center;gap:12px;height:100%;padding:0 20px;'
-                 f'box-sizing:border-box">{tick}<div><div style="font-size:24px;line-height:30px">{label}</div>'
-                 f'<div style="font-size:18px;line-height:22px;color:{CAPTION}">{way_facts(key)}</div></div></div>')
+        inner = (f'<div style="display:flex;align-items:center;gap:12px;height:100%;padding:0 18px;'
+                 f'box-sizing:border-box">{tick}<div style="min-width:0"><div style="font-size:{BODY}px;'
+                 f'line-height:34px;white-space:nowrap">{label}</div><div style="font-size:{CAP}px;line-height:30px;'
+                 f'color:{CAPTION};white-space:nowrap">{way_facts(key)}</div></div></div>')
         ways += card(X0 + i * (ww + GAP), 128, ww, 96, inner, bg=CURRENT if picked else GREY,
                      focus=picked and ring is None)
     hold_w = CW - sum(w for _, w in PLAN_COLS)
     cols = PLAN_COLS + [("Hold", hold_w)]
-    y0 = 248
-    out, cx = [text(X0, y0, CW, "Each step: Enter, or a tap, switches it between dial and hold", 18, CAPTION,
-                    "left", 22)], X0
+    y0 = 240
+    out, cx = [], X0
     for label, w in cols:
-        out.append(text(cx + 16, y0 + 28, w - 16, label, 18, CAPTION, "left", 22))
+        out.append(text(cx + 16, y0, w - 16, label, CAP, CAPTION, "left", 30))
         cx += w
     for i, (tid, r, dial, hold) in enumerate(plan_steps(way)):
-        y = y0 + 56 + i * 64
+        y = y0 + 32 + i * 76
         e, w_, g = holds_text(r)
-        turret = (f'<span style="color:{ORANGE}">Dial {dial:.1f}</span>' if dial is not None else
-                  f'<span style="color:{CAPTION}">stays</span>')
-        cells = [stacked([(str(i + 1), 24, CAPTION)], pad=16),
-                 stacked([(f"{tid} ×2", 26, ORANGE)], pad=16),
-                 stacked([(f"{r} m", 24, "#fff")], pad=16),
-                 stacked([(f'{e} • {w_}<span style="font-size:18px;color:{SOFT}">/{g}</span>', 24, "#fff")], pad=16),
-                 stacked([(turret, 24, "#fff")], pad=16),
-                 stacked([(f"{hold_words(hold)} • {w_}", 24, "#fff" if hold else SOFT)], pad=16)]
-        row_ = "".join(box(sum([X0] + [w for _, w in cols[:k]]), y, w, 56, c) for k, ((_, w), c) in
+        turret = (f'<span style="background:{CURRENT};border-radius:10px;padding:2px 12px">Dial {dial:.1f}</span>'
+                  if dial is not None else f'<span style="color:{CAPTION}">stays</span>')
+        cells = [stacked([(str(i + 1), BODY, CAPTION)], pad=16),
+                 stacked([(f"{tid} ×2", BODY, "#fff")], pad=16),
+                 stacked([(f"{r} m", BODY, "#fff")], pad=16),
+                 stacked([(f'{e} • {w_}<span style="font-size:{CAP}px;color:{CAPTION}"> /{g}</span>', BODY,
+                           CAPTION)], pad=16),
+                 stacked([(turret, BODY, "#fff")], pad=16),
+                 stacked([(f"{hold_words(hold)} • {w_}", 40, "#fff" if hold else CAPTION)], pad=16)]
+        row_ = "".join(box(sum([X0] + [w for _, w in cols[:k]]), y, w, 68, c) for k, ((_, w), c) in
                        enumerate(zip(cols, cells)))
-        out.append(card(X0, y, CW, 56, "", focus=i == ring) + row_)
-    keys = [("← →", "the three ways"), ("↑ ↓", "steps"), ("Enter", "dial or hold the ringed step"),
-            ("Esc", "back, the plan kept")]
+        out.append(card(X0, y, CW, 68, "", focus=i == ring) + row_)
+    keys = [("← →", "the ways"), ("↑ ↓", "steps"), ("Enter", "dial or hold the step"), ("Esc", "back")]
     return screen(rail("match") + head_ + done + ways + "".join(out) + key_strip(X0, 656, CW, keys))
-
-
-def planned_stage_screen():
-    """Stage 3 with a plan: the dope as it always is, the course of fire as printed, and how to shoot it on each
-    step."""
-    tw = sum(w for _, w in COLS)
-    bx, bw = X0 + tw + GAP, CW - tw - GAP
-    head_ = (back(X0, EDGE) + page_title(X0 + 116, EDGE, "Stage 3 • Prone", "10 rounds • 120 s", w=380))
-    send = card(X0 + CW - 360, EDGE, 360, 96, centred("Send to the rifle", 26, ON, "Pull on the rifle to take it",
-                                                       ON_SOFT), MAIN, focus=True)
-    change = card(X0 + CW - 360 - GAP - 200, EDGE, 200, 96, centred("Change", 26, sub="the stage",
-                                                                   sub_colour=CAPTION, sub_size=18))
-    rows = table_head(X0, 128) + "".join(table_row(X0, ROW0 + i * ROW_STEP, ROW_H, *t) for i, t in enumerate(PRONE))
-    brief = box(bx, 128, bw, 360, para(20, 14, bw - 40, 332,
-                                       f'<span style="color:{CAPTION};font-size:18px">Course of fire</span><br>'
-                                       f'{PRONE_BRIEF}', 20), INFO_RING)
-    chips = []
-    for tid, r, dial, hold in plan_steps("once"):
-        _, w_, _ = holds_text(r)
-        plan = (f"Dial {dial:.1f} • {w_}", 18, ORANGE) if dial is not None else (f"{hold_words(hold)} • {w_}", 18,
-                                                                                  "#fff")
-        chips.append(("Position 1", tid, 2, plan))
-    seq = how_to_shoot(504, chips, "dial 0.7 before the start, hold the rest")
-    return screen(rail("match") + head_ + change + send + rows + brief + seq + key_strip(X0, 656, CW, STAGE_KEYS))
 
 
 B10_TITLE = "35.10 How to shoot: the shooter's plan, on the dope"
@@ -1164,7 +1283,6 @@ def B10():
                              "dial every one, or hold them all. The station keeps the plan and does the sums; it "
                              "does not choose.") +
       row(plan_screen(), top=28) +
-      row(planned_stage_screen(), top=40) +
       row(col(400, head("THE WAYS"),
               note("Three ways most shooters use, each with what it costs: how many times the turret moves, and the "
                    "largest hold. On this stage: dial each, five moves and no hold; dial once on T1, one move and "
@@ -1173,14 +1291,15 @@ def B10():
                    "T3, dial again for T4.")),
           col(400, head("THE SUMS, NOT A CHOICE"),
               note("The turret stays where it was last dialled; a step held is the dope less the turret: "
-                   "<b>0.6 up</b>, <b>0.2 down</b>, <b>on the turret</b>. The wind is held at each step, the dope's "
-                   "own value."),
+                   "<b>0.6 up</b>, <b>0.2 down</b>, or <b>dialled</b>. The wind is held at each step, the dope's "
+                   "own value. The hold is the biggest thing on the page: it is what is read under the clock."),
               note("When the wind or the weather changes, the dope changes and the plan's holds follow: the plan "
                    "keeps only what is dialled and where.")),
           col(400, head("WHERE IT GOES"),
               note("The plan is kept on the station beside the match, with the ranges found at the stage. The rifle "
-                   "takes the dope, as before: its dope card shows each target's drop and wind."),
-              note("No plan is needed: a stage with none shows its course of fire, step by step, and <b>Plan</b>.")),
+                   "takes the dope, as before: its card shows each row's drop and wind."),
+              note("No plan is needed. A stage's <b>How to shoot</b> says whether one is made; a stage with no "
+                   "dope has none to make.")),
           gap=40))
 
 
@@ -1214,6 +1333,7 @@ def main():
     build.OUT.mkdir(exist_ok=True)
     sizes = {}
     for file, canvas_name, title_text, make in BOARDS:
+        SMALL.clear()
         inner = make()
         html = build.OUT / f"{file}.html"
         png = build.OUT / f"{file}.png"
@@ -1228,7 +1348,7 @@ def main():
             (args.canvas / f"{canvas_name}.dc.html").write_text(build.canvas_html(title_text, root, height),
                                                                 encoding="utf-8")
         sizes[file] = height
-        print(file, height, png)
+        print(file, height, png, f"under {CAP} px: {len(SMALL)}" if SMALL else "")
     if args.canvas:
         (args.canvas / "sizes.json").write_text(json.dumps(sizes, indent=1))
 
