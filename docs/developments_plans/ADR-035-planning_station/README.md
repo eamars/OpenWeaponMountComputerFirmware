@@ -347,8 +347,9 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   are **Sent** and done, drawn quieter.
 - **Each target's row on the rifle is on the station.** The stage's table has a Rifle column (A, B, C): under the
   clock the shooter reads the rifle's letters, not the station's T1 or FR. Targets with the same holds share one row
-  (Port holes' five plates at 113 m are row A), which is also less to read on the rifle. *For the owner to decide:*
-  merging is drawn; without it, every target is a row in the table's order.
+  (Port holes' five plates at 113 m are row A), which is also less to read on the rifle and leaves room on its card
+  (the owner, 2026-12-17). The cost, accepted: the shooter must know which plates share a letter, which the station's
+  table shows.
 - **A stage goes to the rifle whole or not at all.** While a target lacks a range or the stage its line of fire, the
   corner is that step, ringed (**Find ranges**, **Line of fire**), and Send is not offered: a "?" sent would arrive as
   a blank or 0.0, which the rifle shows as no hold.
@@ -373,11 +374,12 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
 - **A stage's card says what is true before its walk:** **Drops ready** while its line of fire is still to find,
   **Ready** once it can be sent. Not a tag: before the walks that is every stage, and tags that mean "nothing to do
   yet" teach a shooter to ignore tags.
-- **What the rifle shows when a stage has a plan.** The rifle shows the dope; 35.10's holds (the dope less what is
-  dialled) are on the station only, so a shooter who dials T1 and reads the rifle for T3 reads 2.0, not the 1.3 to
-  hold. *For the owner to decide:* either a stage with a plan sends the plan's numbers (the hold on a held step, 0.0 on
-  a dialled one, the Rifle column showing the same: the unit needs no change, as the Target Card carries a hold, but it
-  cannot say which row is dialled), or the plan stays the shooter's own card and the rifle the dope.
+- **A stage with a plan sends the plan's numbers** (the owner, 2026-12-17): the hold on a held step, its elevation
+  0.0 on a dialled one, the wind held as the dope's in both. So the station and the rifle never disagree: a shooter
+  who dials T1 and reads the rifle for T3 reads the 1.3 to hold, not the dope's 2.0. Targets merge into rows by
+  these numbers, and the stage's Rifle column and 35.10's show the same letters. The unit needs no change: the Target
+  Card carries a hold. The cost, accepted: the rifle can't say which row is dialled, so what to dial, and when, is
+  the shooter's, from 35.10's Turret column. A stage with no plan sends the dope.
 - **A hold is written as on the unit:** drop "1.3", wind "R0.6", the gust after it; the table says mil once.
 - **One meaning for each colour:** solid orange is the one main action, the ring is focus, the pale fill is where you
   are or what is picked (with a tick), a yellow tag is "look here", and words are ink. Titles, target names and values
@@ -407,8 +409,8 @@ first target, hold for the second"). The dope must be there; how far the station
     dials.
   - No plan is needed: a stage's **How to shoot** says whether one is made. A stage with no dope (no ranges yet) has
     no How to shoot.
-- **What goes to the rifle** is the dope, as before: the unit's dope card shows each target's drop and wind. The plan
-  stays on the station, in the match's `.plan.json`.
+- **What goes to the rifle** is the dope, or with a plan the plan's holds (above, under the rifle's card). The plan
+  itself, what is dialled and where, is kept on the station in the match's `.plan.json`.
 - **Where help might come later:** a way picked for a stage from its time, its target count and the reticle's reach,
   or a plan checked against the stage's time. None of it is needed for the dope, and none is in this ADR; the boards
   give the shooter the facts to choose with.
@@ -595,4 +597,5 @@ Stream foreground follows the station's current target.
 - The camera.
 - The station's screens beyond what step 6 needs: built in the ADRs after this one, to the approved boards.
 - A match file written by the station itself from a photo or a PDF: the agent writes it, off the station.
-- The plan of how to shoot sent to the unit, and any help in choosing one (an agent's or the station's).
+- The unit showing which row is dialled, or the turret's setting; and any help in choosing a plan (an agent's or the
+  station's).

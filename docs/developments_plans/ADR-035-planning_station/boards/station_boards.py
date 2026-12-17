@@ -581,7 +581,8 @@ def B2():
                    "a clock on the stage's line of fire."),
               note("<b>Rifle</b> is each target's row on the rifle's card, A, B, C, as the shooter will read it "
                    "under the clock. Targets with the same holds share a row: Port holes' five plates at 113 m "
-                   "are one row. The line says how many rows of the card's 12 the stage takes.")),
+                   "are one row. The line says how many rows of the card's 12 the stage takes. With a plan, the "
+                   "rifle carries the plan's holds, and the rows follow them (35.10).")),
           col(400, head("THE STEP TO THE RIFLE"),
               note("A stage goes to the rifle whole or not at all: while it lacks a range or its line of fire, the "
                    "corner is that, ringed (<b>Wind</b>, <b>Line of fire</b>, <b>Find ranges</b>), so no \"?\" "
@@ -1335,7 +1336,7 @@ def hold_words(h):
     return "dialled" if h == 0 else f"{abs(h):.1f} {'up' if h > 0 else 'down'}"
 
 
-PLAN_COLS = [("Step", 72), ("Target", 116), ("Range", 132), ("Dope", 216), ("Turret", 176)]
+PLAN_COLS = [("Rifle", 80), ("Target", 108), ("Range", 132), ("Dope", 216), ("Turret", 176)]
 
 
 def plan_screen(way="once", ring=None):
@@ -1362,12 +1363,14 @@ def plan_screen(way="once", ring=None):
     for label, w in cols:
         out.append(text(cx + 16, y0, w - 16, label, CAP, CAPTION, "left", 30))
         cx += w
+    rows_on_rifle = {}                  # what the rifle carries: the plan's holds, equal ones sharing a row
     for i, (tid, r, dial, hold) in enumerate(plan_steps(way)):
         y = y0 + 32 + i * 76
         e, w_, g = holds_text(r)
+        letter = rows_on_rifle.setdefault((hold, w_), chr(ord("A") + len(rows_on_rifle)))
         turret = (f'<span style="background:{CURRENT};border-radius:10px;padding:2px 12px">Dial {dial:.1f}</span>'
                   if dial is not None else f'<span style="color:{CAPTION}">stays</span>')
-        cells = [stacked([(str(i + 1), BODY, CAPTION)], pad=16),
+        cells = [stacked([(letter, VALUE, "#fff")], pad=16),
                  stacked([(f"{tid} ×2", BODY, "#fff")], pad=16),
                  stacked([(f"{r} m", BODY, "#fff")], pad=16),
                  stacked([(f'{e} • {w_}<span style="font-size:{CAP}px;color:{CAPTION}"> /{g}</span>', BODY,
@@ -1377,7 +1380,7 @@ def plan_screen(way="once", ring=None):
         row_ = "".join(box(sum([X0] + [w for _, w in cols[:k]]), y, w, 68, c) for k, ((_, w), c) in
                        enumerate(zip(cols, cells)))
         out.append(card(X0, y, CW, 68, "", focus=i == ring) + row_)
-    keys = [("← →", "the ways"), ("↑ ↓", "steps"), ("Enter", "dial or hold the step"), ("Esc", "back")]
+    keys = [("← →", "the ways"), ("↑ ↓", "the shots, in order"), ("Enter", "dial or hold the shot"), ("Esc", "back")]
     return screen(rail("match") + head_ + done + ways + "".join(out) + key_strip(X0, 656, CW, keys))
 
 
@@ -1398,13 +1401,15 @@ def B10():
           col(400, head("THE SUMS, NOT A CHOICE"),
               note("The turret stays where it was last dialled; a step held is the dope less the turret: "
                    "<b>0.6 up</b>, <b>0.2 down</b>, or <b>dialled</b>. The wind is held at each step, the dope's "
-                   "own value. The rifle shows the dope, not these holds: a plan that dials is the shooter's own "
-                   "card until the rifle can carry it (the ADR, for the owner)."),
+                   "own value. The hold is the biggest thing on the page: it is what the rifle shows."),
               note("When the wind or the weather changes, the dope changes and the plan's holds follow: the plan "
                    "keeps only what is dialled and where.")),
           col(400, head("WHERE IT GOES"),
-              note("The plan is kept on the station beside the match, with the ranges found at the stage. The rifle "
-                   "takes the dope, as before: its card shows each row's drop and wind."),
+              note("The rifle takes the plan's numbers, so it never disagrees with the station: each row's hold, "
+                   "0.0 where the shot is dialled, and the wind. Equal holds share a row; <b>Rifle</b> is its "
+                   "letter on the rifle's card. What to dial, and when, is in <b>Turret</b>: the rifle can't say."),
+              note("The plan is kept on the station beside the match, with the ranges found at the stage. A stage "
+                   "with no plan sends the dope."),
               note("No plan is needed. A stage's <b>How to shoot</b> says whether one is made; a stage with no "
                    "dope has none to make.")),
           gap=40))
