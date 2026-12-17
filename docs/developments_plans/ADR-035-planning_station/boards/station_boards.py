@@ -7,7 +7,7 @@ Renders into docs/user_manual/build (not tracked), as the manual's build.py does
 .dc.html for the boards' canvas, with sizes.json. Python from the venv at the repo root.
 
 The two screens are about as dense (the unit about 326 pixels to the inch, the Tab5 about 294), so the station uses the
-unit's sizes in pixels: rows of 96 to 112 px, buttons of 122 px, Montserrat 18 to 48.
+unit's sizes in pixels: rows of 96 to 112 px, buttons of 122 px; IBM Plex Sans Condensed 24 to 48.
 
 The match drawn is a rimfire match as a real matchbook lays one out (ten stages of 10 to 12 rounds in 120 s, targets
 from 53 to 210 m, plates from 150 down to 50 mm), shot with a .22 rifle; the holds are drawn, not worked out."""
@@ -33,7 +33,21 @@ CW = W - X0 - EDGE                      # the content's width
 MAIN = "#f57c00"                        # the main action (board 00)
 # Type (ADR-035): the station is read at 40 to 70 cm, outdoors, through shooting glasses, so sizes are set for the eye
 # at that distance, not only the finger: no word under 24 px; values 32 to 40; the holds 48.
-CAP, BODY, VALUE, HOLD = 24, 28, 36, 48
+# In the hand, about 40 cm (the owner, 2026-12-17), a critical word needs 16' (FAA displays standard): 31 px in IBM
+# Plex Sans Condensed, the station's font (the owner, 2026-12-17). CAP is for what is not critical (10', 19 px).
+CAP, BODY, VALUE, HOLD = 24, 32, 36, 48
+FONT = "'IBM Plex Sans Condensed'"
+PLEX = 0.88     # its letters' width against Montserrat's at the same size (0.80 to 0.85 measured), for wrapping
+
+
+def plex_len(words, size):
+    """A width in Plex, estimated with the Montserrat file the manual's tools measure with: its letters about 0.84 of
+    Montserrat's, its figures all one width (0.54 of the size: tabular, so a 1 is as wide as an 8). Chrome checks after."""
+    from screens import _font
+    figures = sum(ch.isdigit() for ch in words)
+    return _font(size).getlength("".join(ch for ch in words if not ch.isdigit())) * 0.84 + figures * 0.54 * size
+FONT_LINK = ('<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600'
+             '&amp;display=block" rel="stylesheet">')
 TAG_BG = "#6b5000"                      # "look here": a filled tag, a shape as well as a colour
 CAPTION = "#bdbdbd"
 SOFT = "#e0e0e0"
@@ -141,7 +155,7 @@ def card(x, y, w, h, inner="", bg=GREY, ring=False, style="", focus=False, tap=T
                                   f"{'--tap:1;' if tap else ''}")
 
 
-def centred(label, size=28, colour="#fff", sub="", sub_colour="#fff", sub_size=CAP):
+def centred(label, size=BODY, colour="#fff", sub="", sub_colour="#fff", sub_size=CAP):
     s = (f'<div style="font-size:{sub_size}px;line-height:{round(sub_size * 1.2)}px;color:{sub_colour}">{sub}</div>'
          if sub else "")
     return (f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;'
@@ -149,7 +163,7 @@ def centred(label, size=28, colour="#fff", sub="", sub_colour="#fff", sub_size=C
             f'color:{colour}">{label}</div>{s}</div>')
 
 
-def action(x, y, w, h, label, sub="", bg=MAIN, size=28, sub_colour=ON):
+def action(x, y, w, h, label, sub="", bg=MAIN, size=BODY, sub_colour=ON):
     sub_colour = ON_SOFT if sub_colour == SOFT else sub_colour
     return card(x, y, w, h, centred(label, size, ON, sub, sub_colour), bg)
 
@@ -162,10 +176,11 @@ def stacked(lines, pad=20, align="flex-start", gap=2):
             f'padding:0 {pad}px;box-sizing:border-box;gap:{gap}px">{body}</div>')
 
 
-def tag(words, size=CAP, pad=12):
-    """Look here: a filled yellow tag, so a warning is a shape and not only a colour."""
+def tag(words, size=BODY, pad=12):
+    """Look here: a filled yellow tag, so a warning is a shape and not only a colour. Critical, so never under BODY."""
+    size = max(size, BODY)
     return (f'<span style="display:inline-block;background:{TAG_BG};color:#fff;border-radius:10px;padding:0 {pad}px;'
-            f'font-size:{size}px;line-height:{round(size * 1.4)}px;white-space:nowrap">{words}</span>')
+            f'font-size:{size}px;line-height:{round(size * 1.25)}px;white-space:nowrap">{words}</span>')
 
 
 def para(x, y, w, h, words, size=20, colour=SOFT, style=""):
@@ -239,7 +254,7 @@ def rail(current, lost=(), battery=82, live=("Kestrel",)):
     for i, (kind, label) in enumerate(RAIL):
         inner = (f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;'
                  f'justify-content:center;gap:10px">{_svg(40, rail_icon(kind))}'
-                 f'<div style="font-size:24px;line-height:28px">{label}</div></div>')
+                 f'<div style="font-size:{BODY}px;line-height:36px">{label}</div></div>')
         out.append(card(EDGE, EDGE + i * (122 + GAP), RAIL_W, 122, inner, CURRENT if kind == current else GREY))
 
     state = lambda n: "off" if n in lost else "live" if n in live else "quiet"
@@ -274,13 +289,13 @@ def match_head(name, stages, rounds, beyond=0, checks=0):
     in use; the rifle tagged when it can't reach some stages. Load a match beside, tagged with what the file lacks."""
     from screens import text_lines, _font
     w = CW - 220 - GAP
-    if _font(32).getlength(name) <= w * 0.85:
+    if plex_len(name, BODY) <= w * 0.85:
         size, lines = 32, 1
     else:
         size, lines = 28, 2
-        if text_lines(name, 28, w * 0.8) > 2:                   # a margin: Chrome wraps sooner than the estimate
+        if text_lines(name, BODY, w * 0.8 / PLEX) > 2:                   # a margin: Chrome wraps sooner than the estimate
             cut = name.split(" ")
-            while cut and text_lines(" ".join(cut) + "…", 28, w * 0.8) > 2:
+            while cut and text_lines(" ".join(cut) + "…", BODY, w * 0.8 / PLEX) > 2:
                 cut.pop()
             name = " ".join(cut) + "…"
     lh = round(size * 1.18) if lines == 1 else 31          # two lines and a tagged line fill the 96 px whole
@@ -288,9 +303,11 @@ def match_head(name, stages, rounds, beyond=0, checks=0):
     parts = [(f"{stages} stages",) * 2, rifle, (f"wind {WIND[0]:.1f} / {WIND[1]:.1f} m/s from {WIND[2]}°",) * 2]
     if rounds:
         parts.append((f"{rounds} rounds",) * 2)
-    plain = lambda ps: " • ".join(a if a != RIFLE or not beyond else a + " can't reach 00 stages" for a, _ in ps)
-    while len(parts) > 2 and _font(CAP).getlength(plain(parts)) + 24 > w:
-        parts.pop()
+    # the tag is at the body size, the rest at the caption's; what goes first is the last that is not the tag
+    wide = lambda ps: sum(plex_len(a + " can't reach 00 stages", BODY) + 24 if a == RIFLE and beyond
+                          else plex_len(a, CAP) for a, _ in ps) + plex_len(" • ", CAP) * (len(ps) - 1)
+    while len(parts) > 1 and wide(parts) > w:
+        parts.pop(max(i for i, (a, _) in enumerate(parts) if not (a == RIFLE and beyond)))
     sub = " • ".join(b for _, b in parts)
     title_ = (f'<div style="flex:none;font-size:{size}px;line-height:{lh}px;max-height:{lh * lines}px;'
               f'overflow:hidden">{name}</div><div style="flex:none;font-size:{CAP}px;line-height:30px;'
@@ -351,7 +368,7 @@ def state_words(state, time, ranges):
     if state == "sent":
         return f'<span style="font-size:{CAP}px;color:{CAPTION}">Sent {time}</span>'
     if state == "find":
-        return tag("Find ranges", CAP)
+        return tag("Ranges?")                  # what the stage lacks, as a target row says "Range?"
     if state == "drops":
         return f'<span style="font-size:{BODY}px">Drops ready</span>'
     return f'<span style="font-size:{BODY}px">Ready</span>'
@@ -365,7 +382,7 @@ def stage_card(x, y, w, h, s, far, step, current=False):
              f'<div style="font-size:{BODY}px;line-height:34px;max-height:68px;overflow:hidden">'
              f'<span style="color:{CAPTION}">{n}</span>&nbsp; {name}</div>'
              f'<div style="flex:1;display:flex;align-items:center">{range_strip(w - 32, ranges, far, step)}</div>'
-             f'<div style="line-height:36px;white-space:nowrap">{state_words(state, time, ranges)}</div></div>')
+             f'<div style="flex:none;line-height:40px;white-space:nowrap">{state_words(state, time, ranges)}</div></div>')
     return card(x, y, w, h, inner, focus=current)
 
 
@@ -399,7 +416,7 @@ def B1():
                    "walk, the wind taken on T1's line until then; before the walks, that is most stages, so it is "
                    "words, not a tag. It can be sent as it is. <b>Ready</b>: aimed too. <b>On the rifle</b>: the one stage the rifle holds now. <b>Sent</b> and when, drawn "
                    "quieter: shot and done. A tag says look here: <b>Send again</b> under On the rifle when the wind "
-                   "moved its holds since, <b>Find ranges</b> when the matchbook gave none.")),
+                   "moved its holds since, <b>Ranges?</b> when the matchbook gave none (what it lacks, as a target row says Range?).")),
           col(400, head("WORKED OUT WITH"),
               note("The rifle in use and the wind in use, with where each comes from. A stage not yet sent "
                    "follows them; a stage sent keeps what it was sent with."),
@@ -444,19 +461,19 @@ def send_action(x, y, w, state="send", time="08:42", moved="0.2"):
     """The stage's step to the rifle, in each of its states. A Send lands only when Pull is pressed on the rifle, so
     the waiting is drawn; the rifle's link down is said in the action's place."""
     if state == "wind":
-        return card(x, y, w, 96, centred("Wind", 28, ON, "then Send", ON_SOFT, CAP), MAIN, focus=True)
+        return card(x, y, w, 96, centred("Wind", BODY, ON, "then Send", ON_SOFT, CAP), MAIN, focus=True)
     if state == "send":
-        return card(x, y, w, 96, centred("Send to the rifle", 28, ON, "then Pull on the rifle", ON_SOFT, CAP),
+        return card(x, y, w, 96, centred("Send to the rifle", BODY, ON, "then Pull on the rifle", ON_SOFT, CAP),
                     MAIN, focus=True)
     if state == "waiting":
-        return card(x, y, w, 96, centred("Waiting for Pull" + WORKING, 28, "#fff", "press Pull on the rifle", CAPTION,
+        return card(x, y, w, 96, centred("Waiting for Pull" + WORKING, BODY, "#fff", "press Pull on the rifle", CAPTION,
                                          CAP))
     if state == "on":
         return card(x, y, w, 96, centred(f"{CHECK} On the rifle".replace("<svg", '<svg style="display:inline;'
                                                                          'vertical-align:-3px"'),
                                          28, "#fff", f"since {time}", CAPTION, CAP))
     if state == "again":
-        return card(x, y, w, 96, centred("Send again", 28, ON, f"holds moved {moved}", ON_SOFT, CAP),
+        return card(x, y, w, 96, centred("Send again", BODY, ON, f"holds moved {moved}", ON_SOFT, CAP),
                     MAIN, focus=True)
     return card(x, y, w, 96, centred(tag("Rifle not connected", CAP), CAP, sub="Try again", sub_colour="#fff",
                                      sub_size=BODY))
@@ -465,7 +482,7 @@ def send_action(x, y, w, state="send", time="08:42", moved="0.2"):
 def stage_header(title_, sub, plan_words="no plan yet", state="send"):
     tw = CW - 96 - 220 - 300 - 3 * GAP
     return (back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, title_, sub, w=tw) +
-            card(X0 + CW - 300 - GAP - 220, EDGE, 220, 96, centred("How to shoot", 28, sub=plan_words,
+            card(X0 + CW - 300 - GAP - 220, EDGE, 220, 96, centred("How to shoot", BODY, sub=plan_words,
                                                                    sub_colour=CAPTION, sub_size=CAP)) +
             send_action(X0 + CW - 300, EDGE, 300, state))
 
@@ -530,8 +547,8 @@ def matchbook_column(x, y, w, h, brief, extra=""):
     bh = h - 96 - GAP
     out = brief_preview(x, y, w, bh, brief, extra)
     bw = (w - GAP) // 2
-    out += card(x, y + bh + GAP, bw, 96, centred("Targets", 28, sub="range, aim", sub_colour=CAPTION))
-    out += card(x + bw + GAP, y + bh + GAP, bw, 96, centred("Change", 28, sub="the stage", sub_colour=CAPTION,
+    out += card(x, y + bh + GAP, bw, 96, centred("Targets", BODY, sub="range, aim", sub_colour=CAPTION))
+    out += card(x + bw + GAP, y + bh + GAP, bw, 96, centred("Change", BODY, sub="the stage", sub_colour=CAPTION,
                                                             sub_size=CAP))
     return out
 
@@ -1096,7 +1113,7 @@ def rifles_screen():
     rx, rw = X0 + lw + GAP, CW - lw - GAP
     head_ = page_title(X0, EDGE, "Rifles", f"{len(RIFLES) + 9} kept • {RIFLE} in use", w=lw)
     add = (card(X0 + CW - 220, EDGE, 220, 96, centred("Add a rifle", BODY)) +
-           action(X0 + CW - 220 - GAP - 280, EDGE, 280, 96, "Use this rifle", size=28))
+           action(X0 + CW - 220 - GAP - 280, EDGE, 280, 96, "Use this rifle", size=BODY))
     lst = find_box(X0, 128, lw, "6.5", "2 of 14")
     shown = [r for r in RIFLES if "6.5" in r[0]]
     lst += "".join(rifle_row(X0, 240 + i * 104, lw, 96, n, l, here=(i == 0), focus=(i == 0))
@@ -1630,7 +1647,7 @@ def _mini(inner, w=316, h=112):
     return (f'<div style="width:{round(w * 0.8)}px;height:{round(h * 0.8)}px;overflow:hidden">'
             f'<div style="transform:scale(0.8);transform-origin:0 0">' +
             themed(f'<div style="position:relative;width:{w}px;height:{h}px;background:#000;color:#fff;'
-                   f'font-family:Montserrat,sans-serif;border-radius:6px">'
+                   f'font-family:{FONT},sans-serif;font-weight:500;border-radius:6px">'
                    f'{inner}</div>') + '</div></div>')
 
 
@@ -1645,7 +1662,7 @@ def states_row():
               keys_in_use(lambda: card(8, 8, 300, 96, centred("Targets", BODY), focus=True))),
              ("The pale fill", "where you are: the part, the open row", card(8, 8, 300, 96, centred("Match", BODY), CURRENT)),
              ("A tick", "chosen, in use, on: a shape, not a colour", choice(8, 8, 300, 96, "2 min", True)),
-             ("Solid orange", "the one main action of the screen", action(8, 8, 300, 96, "Send to the rifle", size=28)),
+             ("Solid orange", "the one main action of the screen", action(8, 8, 300, 96, "Send to the rifle", size=BODY)),
              ("A yellow tag", "look here: something is missing or moved",
               box(8, 8, 300, 96, centred(tag("Range?", BODY), BODY))),
              ("Red", "can't be undone, and asks first", card(8, 8, 300, 96, centred("Remove for good…", BODY, ON), DANGER)),
@@ -1665,12 +1682,12 @@ def _frames(title_text, frames):
 def motion_rows():
     dots = lambda k: (' <span style="letter-spacing:2px">' + "".join(
         f'<span style="opacity:{1 if i == k else 0.25}">•</span>' for i in range(3)) + "</span>")
-    wait = [(f"{t} ms", card(8, 8, 300, 96, centred("Waiting for Pull" + dots(k), 28, "#fff", "press Pull on the rifle",
+    wait = [(f"{t} ms", card(8, 8, 300, 96, centred("Waiting for Pull" + dots(k), BODY, "#fff", "press Pull on the rifle",
                                                      CAPTION, CAP))) for k, t in enumerate((0, 400, 800))]
     tick = lambda o: CHECK.replace("<svg", f'<svg style="display:inline;vertical-align:-3px;opacity:{o}"')
-    landed = [("Pull: 0 ms", card(8, 8, 300, 96, centred(f"{tick(0)} On the rifle", 28, "#fff", "since 08:42", CAPTION, CAP))),
-              ("120 ms", card(8, 8, 300, 96, centred(f"{tick(0.6)} On the rifle", 28, "#fff", "since 08:42", CAPTION, CAP))),
-              ("200 ms", card(8, 8, 300, 96, centred(f"{tick(1)} On the rifle", 28, "#fff", "since 08:42", CAPTION, CAP)))]
+    landed = [("Pull: 0 ms", card(8, 8, 300, 96, centred(f"{tick(0)} On the rifle", BODY, "#fff", "since 08:42", CAPTION, CAP))),
+              ("120 ms", card(8, 8, 300, 96, centred(f"{tick(0.6)} On the rifle", BODY, "#fff", "since 08:42", CAPTION, CAP))),
+              ("200 ms", card(8, 8, 300, 96, centred(f"{tick(1)} On the rifle", BODY, "#fff", "since 08:42", CAPTION, CAP)))]
     cell = lambda a: (card(8, 8, 300, 96, "", tap=False) +
                       box(8, 8, 300, 96, f'<div style="position:absolute;inset:0;border-radius:22px;background:{CURRENT};'
                                         f'opacity:{a}"></div><div style="position:relative;height:100%">' +
@@ -1921,22 +1938,25 @@ window.addEventListener('load', () => document.fonts.ready.then(settle).then(() 
       const words = (el.innerText || '').trim().slice(0, 40);
       if (!words) continue;
       const clips = cs.overflow === 'hidden' || cs.textOverflow === 'ellipsis';
+      // the font's room above and below its letters (Plex: 1.30 of its size) is not ink, and LVGL's line spacing can
+      // close it; a wrapped second line is a whole line more, so it is still caught
+      const tall = Math.max(2, 0.15 * parseFloat(cs.fontSize));
       const rg = document.createRange(); rg.selectNodeContents(el);
       const wide = rg.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.05;   // whole pixels round a cut away
-      if (clips && (wide || el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 2)) {
+      if (clips && (wide || el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + tall)) {
         out.push('clipped: ' + words); continue;
       }
       const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
       if (!own) continue;
       if (cs.display !== 'inline' && el.clientHeight > 0 &&
-          (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2)) {
+          (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + tall)) {
         out.push('spills: ' + words); continue;
       }
       let box = el.parentElement;
       while (box && box !== scr && getComputedStyle(box).position !== 'absolute') box = box.parentElement;
       if (!box) continue;
       const a = el.getBoundingClientRect(), b = box.getBoundingClientRect();
-      if (a.right > b.right + 1 || a.left < b.left - 1 || a.bottom > b.bottom + 2) out.push('outside: ' + words);
+      if (a.right > b.right + 1 || a.left < b.left - 1 || a.bottom > b.bottom + tall) out.push('outside: ' + words);
     }
   }
   const pre = document.createElement('pre'); pre.id = 'overflow'; pre.textContent = JSON.stringify(out);
@@ -1982,13 +2002,14 @@ def overflows(chrome, html_path):
 
 def page(height, inner):
     """The manual's board frame (parts.page), its sides narrower so the Tab5's 1280 px fit at their real size."""
-    return (BRIGHT_BOARD + f'<div class="sb" style="width:1360px;height:{height};box-sizing:border-box;padding:44px 40px;'
+    return (FONT_LINK + BRIGHT_BOARD + f'<div class="sb" style="width:1360px;height:{height};box-sizing:border-box;padding:44px 40px;'
             f'background:#f6f6f4;font-family:Inter,sans-serif;color:#161616">{inner}</div>')
 
 
 # The station's boards are bright (the owner, 2026-12-17), screens and posters alike; the manual's shared frame classes
 # are dark, so they are set again here, for these boards only.
-BRIGHT_BOARD = ("<style>.sb h1{color:#161616}.sb>p{color:#55555a!important}.sb .note{color:#3a3a3e}"
+BRIGHT_BOARD = (f"<style>.sb .scr{{font-family:{FONT},sans-serif;font-weight:500}}"
+                ".sb h1{color:#161616}.sb>p{color:#55555a!important}.sb .note{color:#3a3a3e}"
                 ".sb .note b{color:#161616}.sb .h{color:#55555a}.sb table{color:#2a2a2e}"
                 ".sb td,.sb th{border-bottom-color:#d8d8dc}.sb th{color:#6e6e73}"
                 ".sb .scr{box-shadow:0 0 0 3px #c8c8cc}</style>")

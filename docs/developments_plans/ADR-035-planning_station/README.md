@@ -90,23 +90,30 @@ stage planned on the station arrives on the unit's dope card.
 **The two screens are about as dense, but not read from as far:** the unit's is 280 × 456 on 1.64" (about 326 pixels
 to the inch), the Tab5's 1280 × 720 on 5" (about 294, 0.0865 mm a pixel; the screen is 110.7 × 62.3 mm). A size in
 pixels is about the same size to the finger on both, so buttons and rows keep the unit's sizes (96 px and more). Not
-to the eye: the unit is read 20 to 30 cm away, the station 40 to 70 cm, outdoors and through shooting glasses. An 18 px
-caption is 1.6 mm, about 60% of a phone's body text. So the station's floor is 24 px for any word, values are 32 to
-40 px, and the holds 48 px; what doesn't fit at those sizes leaves the screen for the page it belongs to. The cheapest
+to the eye: the unit is read 20 to 30 cm away, the station about 40 cm, in the hand, outdoors and through shooting
+glasses. An 18 px caption is 1.6 mm, about 60% of a phone's body text. So no word on the station is under 24 px; which
+words need 32 is set below. What doesn't fit at those sizes leaves the screen for the page it belongs to. The cheapest
 check without a Tab5: a board's screen shown full height on a phone in landscape is within a few percent of real size.
 
-**The type checked against a standard** (2026-12-17). The station is read in the hand, about 40 cm away, in most
+**The type, checked against a standard** (2026-12-17). The station is read in the hand, about 40 cm away, in most
 cases (the owner, 2026-12-17); on a tripod is another mode, for later. The FAA's displays standard (DOT/FAA/TC-07/11,
 5.1.8.10, from HFES, DoD and ISO) asks a character to subtend at least 10 minutes of arc where it is not critical, 16
-where it is critical or readability matters, 22 to 24 preferred, at the longest viewing distance. Montserrat's
-capitals are 0.70 of its size (measured on the font), so at 40 cm: 24 px is 12', 28 px 15', 36 px 19', 48 px 25'; 16'
-needs 31 px and 22 to 24' needs 42 to 46 px. So the captions (24 px) pass as not critical, the values pass the
-minimum and the holds the preferred size; what is critical at 28 px (a button's label, a row's name, a tag) is short of
-16'. To settle before the boards are approved: the sizes (critical words at 32 px or more, 17'), and the font. Four
-are drawn at the Tab5's own pixels for the owner to judge on a phone at real size: Montserrat (the unit's), Inter,
-Atkinson Hyperlegible (made for low vision; its 0 is slashed, its I and l differ) and B612 (made for cockpit
-displays; wider, so less fits). In Montserrat and Inter, I, l and 1 are close, and the station shows "1.1" and "T1".
-A font changes the height by a tenth at most: size is the larger lever.
+where it is critical or readability matters, 22 to 24 preferred, at the longest viewing distance. At 40 cm on the
+Tab5, with capitals 0.70 of the size, 16' is 31 px and 10' is 19 px. So:
+- **every word that is acted on or warns is 32 px** (17'): a button's label, a row's name, a tag, the rail;
+- **24 px (12') is for what is not critical:** a caption, a value's source, a button's second line, the keys' words;
+- values are 32 to 40 px, the holds 48 px (25', above the preferred size).
+
+Two places stay under 16' to fit, for the owner to judge at real size: a long match name, on two lines at 28 px (15'),
+and the stages' names on a page of 16 to 20 stages, at 24 px.
+
+**The font is IBM Plex Sans Condensed** (the owner, 2026-12-17; open font licence), at weight 500; the unit keeps
+Montserrat. The owner found Montserrat too wide. Sixteen open fonts were compared at the same capital height, the
+size the standard measures, and by the characters the station must tell apart. Plex Sans Condensed sets the station's
+words about 20% narrower than Montserrat, and its I (with serifs), l (with a tail) and 1 differ, where in Montserrat,
+Inter and Barlow the I and l are the same bar. Its 0 differs from O only by width; on the station a 0 is nearly always
+among figures ("R0.5", "110 m"). Its figures are all one width, so numbers shrink little (about 5%) but the holds line
+up in their columns. The firmware gets it from lv_font_conv at the sizes above, as `main/fonts/` gets Montserrat.
 
 ## What we do
 
@@ -204,7 +211,7 @@ The boards:
 - **35.0 The menu tree:** every page and row of the station under the rail's four parts, drawn as the unit's tree
   (the manual's board 3.6), each with the board that draws it; pages still to draw and later ADRs marked.
 - **35.1 The match:** a card a stage, the whole match at once: its number and name, its targets on a line to the
-  match's farthest, and where it stands (Ready, On the rifle, Sent, or a tag: Send again, Find ranges). On top, the
+  match's farthest, and where it stands (Ready, On the rifle, Sent, or a tag: Send again, Ranges?). On top, the
   rifle and the wind in use.
 - **35.2 A stage:** the dope (the matchbook's target table filled in by the resolver, each target's row on the
   rifle's card, the holds biggest, and what it was worked out from: the wind as the clock at T1), the course of fire
@@ -298,7 +305,8 @@ for a matchbook, but made from any match file by a few rules, so a new match nee
 - **A part is shown only when the file holds its data.** No empty column, no blank box, no made-up value. A stage with
   no plate sizes has no Size column; one with no ranges has no Drop or Wind column until ranges are found.
 - **What is missing and matters is said where it would be, with a tag, with what it costs:** "Range?" in the range's
-  place, "Find ranges" or "Add targets" on a stage's card.
+  place; on a stage's card, what the stage lacks in the same form: "Ranges?", "Targets?", "≈ Ranges" (ranges
+  given roughly).
 - **The main action is the next thing the stage needs:** Add targets when the matchbook names none, Find ranges
   while a target has none, Wind while the station has none at all (no Kestrel, nothing typed: it opens the wind by
   hand), then Send to the rifle. A button that cannot act is not drawn.

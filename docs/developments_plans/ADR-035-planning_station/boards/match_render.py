@@ -133,10 +133,10 @@ def stage_title(st):
 
 def clamp(words, size, width, lines=2):
     """The words in at most `lines` lines at `size`, cut at a word with "…" if they do not fit."""
-    if text_lines(words, size, width) <= lines:
+    if text_lines(words, size, width / kit.PLEX) <= lines:
         return words, False
     cut = words.split(" ")
-    while cut and text_lines(" ".join(cut) + "…", size, width) > lines:
+    while cut and text_lines(" ".join(cut) + "…", size, width / kit.PLEX) > lines:
         cut.pop()
     return " ".join(cut) + "…", True
 
@@ -178,8 +178,7 @@ ROW_H, ROW_STEP = 72, 80
 
 
 def kit_len(words, size):
-    from screens import _font
-    return _font(size).getlength(words)
+    return kit.plex_len(words, size)
 
 
 def label_of(t):
@@ -194,9 +193,9 @@ def has_dope(t):
 
 def columns(st):
     """Rifle and holds only with dope; Size only when some target has one; the target column as wide as its names."""
-    longest = max(kit_len(t["id"], 28) for t in st["targets"])
+    longest = max(kit_len(t["id"], kit.BODY) for t in st["targets"])
     dope = any(has_dope(t) for t in st["targets"])
-    cols = ([("Rifle", 76)] if dope else []) + [("Target", min(160, max(96, longest + 36))), ("Range", 140)]
+    cols = ([("Rifle", 76)] if dope else []) + [("Target", min(160, max(96, longest + 36))), ("Range", 160)]
     size = [("Size", 124)] if any(widths(t) for t in st["targets"]) else []
     holds = [("Drop", 124), ("Wind", 204)] if ranged(st) else []
     if sum(w for _, w in cols + size + holds) > CW - GAP - 300:   # the matchbook's part keeps 300 px: Size goes first
@@ -219,13 +218,13 @@ def target_row(x, y, h, t, cols, letter):
     r = t.get("_m")
     label = label_of(t)
     room = dict(cols)["Target"] - 32
-    lead = [(esc(t["id"]), 28, "#fff")] + ([(esc(label), CAP, CAPTION)] if label and kit_len(label, CAP) <= room else [])
+    lead = [(esc(t["id"]), kit.BODY, "#fff")] + ([(esc(label), CAP, CAPTION)] if label and kit_len(label, CAP) <= room else [])
     rng = (t["_words"] if t.get("_words") else None)
     cells = {"Rifle": stacked([(letter or "", 36, "#fff")], pad=16),
              "Target": stacked(lead, pad=16, gap=0),
-             "Range": stacked([(kit.tag(rng, pad=8) if (t.get("_bad") or t.get("range_approx")) else rng, 28, "#fff")]
+             "Range": stacked([(kit.tag(rng, pad=8) if (t.get("_bad") or t.get("range_approx")) else rng, kit.BODY, "#fff")]
                               if rng else [(kit.tag("Range?", pad=8), CAP, "#fff")], pad=12),
-             "Size": stacked([(f"{min(widths(t)) / r:.2f}" if r and widths(t) else "", 28, CAPTION)], pad=16)}
+             "Size": stacked([(f"{min(widths(t)) / r:.2f}" if r and widths(t) else "", kit.BODY, CAPTION)], pad=16)}
     holds = kit.holds_text(r) if r and not t.get("_bad") else None
     span = None
     if t.get("_bad"):
@@ -235,7 +234,7 @@ def target_row(x, y, h, t, cols, letter):
     elif holds:
         e, w_, g = holds
         cells["Drop"] = stacked([(e, 48, "#fff")], pad=12)
-        cells["Wind"] = stacked([(f'{w_}<span style="font-size:28px;color:{CAPTION}"> /{g}</span>', 48, "#fff")],
+        cells["Wind"] = stacked([(f'{w_}<span style="font-size:{kit.BODY}px;color:{CAPTION}"> /{g}</span>', 48, "#fff")],
                                 pad=12)
     else:
         span = stacked([("no dope yet", CAP, CAPTION)], pad=16)
@@ -313,7 +312,7 @@ def matchbook_column(st, x, y, w, h, can_range=True):
 
 def main_action(x, y, w, label, sub):
     """The stage's next step: orange, and what Enter does."""
-    return card(x, y, w, 96, centred(label, 28, kit.ON, sub, kit.ON_SOFT), MAIN, focus=True)
+    return card(x, y, w, 96, centred(label, kit.BODY, kit.ON, sub, kit.ON_SOFT), MAIN, focus=True)
 
 
 def next_step(st):
@@ -345,12 +344,12 @@ def stage_screen(st):
     title_ = stage_title(st)
     size = 32 if kit_len(title_, 32) <= room else 28
     if size == 28:
-        title_, cut = clamp(title_, 28, room, lines=1)
+        title_, cut = clamp(title_, kit.BODY, room, lines=1)
         if cut:
             st["brief"] = f"{stage_title(st)}. " + st["brief"]
     head_ = back(X0, EDGE) + kit.page_title(X0 + 96 + GAP, EDGE, title_, stage_line(st, room - 8), w=room, size=size)
     if plan:
-        head_ += card(X0 + CW - 300 - GAP - 220, EDGE, 220, 96, centred("How to shoot", 28, sub="no plan yet",
+        head_ += card(X0 + CW - 300 - GAP - 220, EDGE, 220, 96, centred("How to shoot", kit.BODY, sub="no plan yet",
                                                                         sub_colour=CAPTION))
         _, used = rifle_letters(st)
         head_ += (kit.send_action(X0 + CW - 300, EDGE, 300, step) if used <= kit.CARD_ROWS else
@@ -387,14 +386,14 @@ def stage_state(st):
     if any(t.get("_bad") for t in st["targets"]):
         return "Check range", True
     if not st["targets"]:
-        return "Add targets", True
+        return "Targets?", True                 # a card's tag says what the stage lacks, as a target row's "Range?"
     missing = len(st["targets"]) - len(ranged(st))
     if missing:
-        return "Find ranges", True
+        return "Ranges?", True
     if not any(has_dope(t) for t in st["targets"]):
         return "Beyond reach", False            # the header says it once, by the rifle
     if any(t.get("range_approx") for t in st["targets"]):
-        return "Check ranges", True
+        return "≈ Ranges", True
     return "Drops ready", False              # a match file gives no aims: they are found at the stage's walk
 
 
@@ -402,7 +401,7 @@ def stage_card(x, y, w, h, st, rows, far, step, focus=False):
     """A stage: its number and name, its targets on the match's scale (when there is room), and where it stands."""
     words, is_tag = stage_state(st)
     num = st["number"] if st["number"] is not None else "?"
-    fs, lh = (BODY, 34) if rows < 4 else (CAP, 30)
+    fs, lh = (BODY, 34) if rows < 4 else (CAP, 28)
     name = (f'<div data-clip style="font-size:{fs}px;line-height:{lh}px;max-height:{2 * lh}px;overflow:hidden">'
             f'<span style="color:{CAPTION}">{num}</span>&nbsp; {esc(st.get("name") or "")}</div>')
     known = [t["_m"] for t in st["targets"] if t.get("_m")]
@@ -412,9 +411,9 @@ def stage_card(x, y, w, h, st, rows, far, step, focus=False):
     quiet = not is_tag and words not in ("Ready", "Drops ready")
     state = (kit.tag(words, pad=6) if is_tag else
              f'<span style="font-size:{CAP if quiet else BODY}px;color:{CAPTION if quiet else "#fff"}">{words}</span>')
-    pad = 12 if rows < 4 else 8
+    pad = 12 if rows < 4 else 6
     inner = (f'<div style="height:100%;display:flex;flex-direction:column;padding:{pad}px 10px {pad}px 12px;'
-             f'box-sizing:border-box">{name}{strip}<div style="line-height:36px;white-space:nowrap;overflow:hidden">'
+             f'box-sizing:border-box">{name}{strip}<div style="flex:none;line-height:40px;white-space:nowrap;overflow:hidden">'
              f'{state}</div></div>')
     return card(x, y, w, h, inner, focus=focus)
 
