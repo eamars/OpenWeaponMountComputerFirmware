@@ -193,10 +193,11 @@ The boards:
   rifle and the wind in use.
 - **35.2 A stage:** the dope (the matchbook's target table filled in by the resolver, each target's row on the
   rifle's card, the holds biggest, and what it was worked out from: the wind from a clock on the line of fire), the
-  course of fire as printed with Ranges and Change, How to shoot, and the step to the rifle in its five states.
+  course of fire as printed (its first lines, and a page to read it whole) with Ranges and Change, How to shoot,
+  and the step to the rifle in its states.
 - **35.3 Ranges and the line of fire, at the stage:** ranges typed on the keyboard, and on the screen's keypad when
   the keyboard fails or a glove is too thick; then the stage's line of fire, typed as a bearing or tapped on the
-  wind's clock.
+  wind's clock; or, with the wind given by hand, the stage's wind as a speed, a gust and the clock.
 - **35.4 Weather and wind:** the sources (a Kestrel 5700 as a weather station, or by hand, as the unit has them), the
   values with their source said once, and the wind of the last ten minutes, from which the one wind in use is taken.
 - **35.5 Rifles:** the rifles kept and the one in use, a rifle's page beside the list, and Fetch gun data, as on the
@@ -280,10 +281,13 @@ for a matchbook, but made from any match file by a few rules, so a new match nee
   no plate sizes has no Size column; one with no ranges has no Drop or Wind column until ranges are found.
 - **What is missing and matters is said where it would be, with a tag, with what it costs:** "Range?" in the range's
   place, "Find ranges" or "Add targets" on a stage's card, "Line of fire?" in the stage's wind.
-- **The main action is the next thing the stage needs:** Send to the rifle when its targets have holds, Find ranges
-  when they have none, Add targets when the matchbook names none. A button that cannot act is not drawn.
-- **The matchbook's words are always there:** the course of fire and the positions as printed, beside the table. What
-  the match file's writer inferred is behind a row of its own ("3 notes on how it was read"), not mixed with them.
+- **The main action is the next thing the stage needs:** Add targets when the matchbook names none, Find ranges
+  while a target has none, Line of fire while the stage has none, then Send to the rifle. A button that cannot act is
+  not drawn.
+- **The matchbook's words are always there:** the course of fire and the positions as printed, their first lines
+  beside the table and the whole on a page of their own (**Read it whole**). Measured on the 48 real matchbooks: 47 of
+  450 stages' briefs fit beside the table, all of them on the page. What the match file's writer inferred is behind a
+  row of its own ("3 reading notes"), not mixed with them.
 - **Room follows the amount:** the table is as wide as its columns and the brief takes the rest; the shot order's cards
   share the width, in two rows past five; a brief too long for its box scrolls. A choice every position leaves to the
   shooter is said once ("you pick each position"), not on every card.
@@ -344,24 +348,38 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   clock the shooter reads the rifle's letters, not the station's T1 or FR. Targets with the same holds share one row
   (Port holes' five plates at 113 m are row A), which is also less to read on the rifle. *For the owner to decide:*
   merging is drawn; without it, every target is a row in the table's order.
+- **A stage goes to the rifle whole or not at all.** While a target lacks a range or the stage its line of fire, the
+  corner is that step, ringed (**Find ranges**, **Line of fire**), and Send is not offered: a "?" sent would arrive as
+  a blank or 0.0, which the rifle shows as no hold.
 - **A stage that needs more rows than the card takes** says so on its page with a tag before the stage ("14 rows: the
   rifle's card takes 12"). It is never sent in parts: a second Send would need both hands on both devices under the
   clock.
 - **The hand-off is drawn.** The step to the rifle has five states in the stage's corner: **Send to the rifle**;
   **Waiting for Pull** (press Pull on the rifle); **On the rifle** since when; **Send again** when the wind moved its
-  holds by 0.1 mil or more, or the stage changed; and **Rifle not connected** in the action's place, a tag.
+  holds by 0.1 mil or more, or the stage changed; and **Rifle not connected** ("wake it or switch it on") in the
+  action's place, a tag. Which of the two drops the link is found in step 6, so the words say the one that helps.
 - **One wind in use.** Every stage not yet sent follows the wind in use (Weather: the last 2, 5 or 10 minutes); a
   stage sent keeps the wind it was sent with until it is sent again. The stage gives that wind the shooter's way: from
   a clock on its line of fire ("from 3 o'clock"), as the unit does on the reference's line.
 - **The line of fire** is found at the stage walk with the ranges (35.3): a bearing typed from the Kestrel's compass,
   or one tap on a clock of twelve glove-sized keys, where the wind is from looking down the range, which with the
-  Kestrel's bearing gives the line of fire. Until it is given, the stage's wind reads **Line of fire?** and its wind
-  holds "?", as a missing range reads **Range?**.
+  Kestrel's bearing gives the line of fire. The tap is taken against the wind in use, not the reading of that
+  second (the wind swings 270° to 310° in a few minutes). Until it is given, the stage's wind reads **Line of fire?**
+  and its wind holds "?", as a missing range reads **Range?**.
+- **The wind by hand needs no line of fire.** A shooter without a Kestrel gives each stage's wind as a speed, a gust
+  and the clock: the shooter's own words, with no bearing to turn.
+- **What the rifle shows when a stage has a plan.** The rifle shows the dope; 35.10's holds (the dope less what is
+  dialled) are on the station only, so a shooter who dials T1 and reads the rifle for T3 reads 2.0, not the 1.3 to
+  hold. *For the owner to decide:* either a stage with a plan sends the plan's numbers (the hold on a held step, 0.0 on
+  a dialled one, the Rifle column showing the same: the unit needs no change, as the Target Card carries a hold, but it
+  cannot say which row is dialled), or the plan stays the shooter's own card and the rifle the dope.
 - **A hold is written as on the unit:** drop "1.3", wind "R0.6", the gust after it; the table says mil once.
 - **One meaning for each colour:** solid orange is the one main action, the ring is focus, the pale fill is where you
   are or what is picked (with a tick), a yellow tag is "look here", and words are ink. Titles, target names and values
   are ink, not orange.
 - **No words that explain the screen** ("6 at most", "tap one to change it"): those are the boards' notes.
+- **Checked by the board script:** every word on every screen of the boards and of the 48 real files' renders is
+  measured in Chrome; one under 24 px, or cut or spilling out of its box, is counted on the board's line.
 
 ### The dope and how to shoot
 
@@ -534,8 +552,9 @@ Stream foreground follows the station's current target.
   station then says when ("On the rifle 08:42").
 - **What it costs:** a Target Card carries each target's range and holds, not a stage's name, course of fire or
   positions. When the unit should show more than its dope card does today, a link of our own is the next ADR.
-- **To settle in this step:** how many targets one Target Card carries, against the unit's card sizes (10, 12, 15); and
-  what the unit does when a real Kestrel is paired with it too.
+- **To settle in this step:** how many targets one Target Card carries, against the unit's card sizes (10, 12, 15);
+  what the unit does when a real Kestrel is paired with it too; and what drops the link most (the unit idle, or off),
+  so **Rifle not connected** says what to do.
 
 ## How the unit shows it works
 
