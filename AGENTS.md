@@ -65,7 +65,8 @@ Only those two older modules should print.
 - `c-style` for all C and C++;
 - `embedded-ui-design`, `lvgl-layout` and `lvgl-widget` for anything on the unit's screen; `station-ui-design` for the planning station's (ADR-035);
 - `esp32-debug` for work on a unit;
-- `python-venv` for host tools.
+- `python-venv` for host tools;
+- `design-for-3dp` for a part to be printed, such as the station's case (ADR-035).
 
 ## Proving a change on a unit
 

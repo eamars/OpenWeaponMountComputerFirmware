@@ -68,8 +68,8 @@ def point(axis, v, a, b):
 def prism(comp, name, axis, v0, v1, shapes, op=NEW, bodies=None):
     """Extrudes shapes drawn on the plane axis = v0 to axis = v1.
 
-    shapes: ('rect', a0, b0, a1, b1[, corner radius]) or ('circle', a, b, diameter), in model millimetres.
-    Returns the new bodies (NEW) or the feature.
+    shapes: ('rect', a0, b0, a1, b1[, corner radius]), ('circle', a, b, diameter) or ('poly', [(a, b), ...]), in
+    model millimetres. Returns the new bodies (NEW) or the feature.
     """
     pl, s = plane(comp, axis, v0)
     sk = comp.sketches.add(pl)
@@ -87,6 +87,10 @@ def prism(comp, name, axis, v0, v1, shapes, op=NEW, bodies=None):
                     l1, l2 = lines.item(i), lines.item((i + 1) % 4)
                     sk.sketchCurves.sketchArcs.addFillet(l1, l1.endSketchPoint.geometry,
                                                          l2, l2.startSketchPoint.geometry, r / 10)
+        elif sh[0] == 'poly':
+            pts = [m(a, b) for a, b in sh[1]]
+            for i in range(len(pts)):
+                sk.sketchCurves.sketchLines.addByTwoPoints(pts[i], pts[(i + 1) % len(pts)])
         else:
             a, b, d = sh[1:4]
             sk.sketchCurves.sketchCircles.addByCenterRadius(m(a, b), d / 20)
@@ -182,11 +186,21 @@ def tab5():
     # fix to the Tab5 here with longer screws. Marked 2 deep; their real holes and heads are not modelled.
     prism(c, 'Tab5 screws (M3 x 10)', 'z', -12, -10,
           [('circle', x, y, 3) for x in (4, 77, 124) for y in (4, 76)], CUT, tb)
-    # The module's four M3 holes, 44 x 44 (drawing: 56 and 100 across, 18 and 62 down, seen from the back).
+    # The module's four M3 holes, 44 x 44 (drawing: 52 and 96 across from the edge, 18 and 62 down, seen from the
+    # back; the mesh has them there too).
     prism(c, 'Module holes (M3)', 'z', -12, -9,
-          [('circle', x, y, 3) for x in (28, 72) for y in (18, 62)], CUT, tb)
-    # The M5-Bus socket, 2 x 15, where the GNSS module's pins land (from the module's drawing, placed by its holes).
-    prism(c, 'M5-Bus socket (2 x 15)', 'z', -12, -10, [('rect', 66.3, 20.5, 71.7, 58.6)], CUT, tb)
+          [('circle', x, y, 3) for x in (32, 76) for y in (18, 62)], CUT, tb)
+    # The M5-Bus slot, 6 x 39 through the back plate (mesh), where the module's header goes in. The socket inside
+    # is not modelled: the slot goes as deep as the module's pins reach.
+    prism(c, 'M5-Bus slot (the socket inside is not modelled)', 'z', -12.5, -7.0,
+          [('rect', 70.0, 20.5, 76.0, 59.5)], CUT, tb)
+    # Windows through the back plate to the board, which is not modelled (mesh). The one 4 x 10 at x 62.5 is the
+    # size of Ext.Port2's HC1.25-6P (RS-485); the module covers it. The 68 x 5 along the top is open to the
+    # antenna ports' channel.
+    windows = [(10.5, 36.5, 14.5, 43.5), (27.0, 37.0, 29.0, 43.0), (51.0, 10.0, 57.0, 12.0), (51.0, 65.0, 57.0, 67.0),
+               (62.5, 35.0, 66.5, 45.0), (63.5, 48.0, 66.0, 54.5), (39.0, 25.0, 43.5, 55.5), (54.5, 25.0, 59.0, 55.5),
+               (44.5, 25.0, 53.5, 26.0), (44.5, 54.5, 53.5, 55.5), (6.5, 74.0, 74.5, 79.0)]
+    prism(c, 'Windows in the back plate', 'z', -12.5, -10.0, [('rect',) + w for w in windows], CUT, tb)
 
     # Left edge (x = 0), from the mesh; names from M5Stack's pin map and drawing. Openings that reach the back are
     # notches open to it, as in the mesh.
@@ -204,8 +218,12 @@ def tab5():
     prism(c, 'Slot (purpose not known)', 'x', 129, 125, [('rect', 40, -12.5, 60, -10)], CUT, tb)
 
     # Bottom edge (y = 0), behind the keyboard.
-    prism(c, 'Ext.Port1 (2 x 5, the keyboard)', 'y', -1, 7, [('rect', 19.25, -12.5, 32.75, -6.75)], CUT, tb)
+    # Ext.Port1's top edge is -6.75 in the mesh, to its 0.25 grid; the keyboard's pins reach -6.73, so -6.5 here.
+    prism(c, 'Ext.Port1 (2 x 5, the keyboard)', 'y', -1, 7, [('rect', 19.25, -12.5, 32.75, -6.5)], CUT, tb)
     prism(c, 'Holes beside Ext.Port1', 'y', -1, 2, [('circle', 16.5, -8, 1.5), ('circle', 35.5, -8, 1.5)], CUT, tb)
+    # The two Ø2 holes 114 apart (drawing), at mid thickness: the keyboard's pegs go in them. Their depth is not
+    # given: 2, enough for the pegs (1 long).
+    prism(c, 'Holes for the keyboard pegs (Ø2)', 'y', -1, 2, [('circle', 7, -6, 2), ('circle', 121, -6, 2)], CUT, tb)
     prism(c, 'microSD', 'y', -1, 3, [('rect', 42.5, -8.5, 55, -6.75)], CUT, tb)
     prism(c, 'Tripod nut (1/4"-20)', 'y', -1, 3, [('circle', 64, -6, 7)], CUT, tb)
     grille = [('circle', 91.5 + 3 * k, z, 1) for k in range(7) for z in (-7.5, -4.5)]
@@ -281,47 +299,106 @@ def battery():
 
 def gnss():
     c = component('GNSS Module')
-    # 54 x 54, R5 corners (drawing), on the M5-Bus: centred on the Tab5's module holes (50, 40), its pins to the
-    # Tab5 (the M5-Bus socket by the battery, as M5Stack's photo shows it). Its pin face carries a plate 1 thick, inset
-    # 1.6 (drawing, by pixels), which rests on the Tab5's back; the body is 6.6 behind it: 7.6 in all.
-    body = prism(c, 'GNSS Module', 'z', -19.6, -13, [('rect', 23, 13, 77, 67, 5)])[0]
-    prism(c, 'Pin-face plate', 'z', -13, -12, [('rect', 24.6, 14.6, 75.4, 65.4, 3.4)], JOIN, [body])
-    holes = [('circle', x, y, 3.2) for x in (28, 72) for y in (18, 62)]
-    prism(c, 'M3 holes', 'z', -11, -21, holes, CUT, [body])
-    # The antenna's SMA on the top edge, 20 from the right edge seen from the pins (drawing), its axis 3.5 from the
-    # pin face (by pixels): a bracket 16.2 x 5.8 x 1.8 and the stub, Ø5.3, to 63.6 over the module (9.6 out).
-    prism(c, 'SMA bracket', 'y', 67, 68.8, [('rect', 48.7, -18.4, 64.9, -12.6)], JOIN, [body])
-    prism(c, 'SMA', 'y', 68.8, 76.6, [('circle', 56.8, -15.5, 5.3)], JOIN, [body])
+    # M5Stack's size drawing is a 1:1 vector sheet, so every size here is read off its lines to 0.01. Seen from its
+    # pins ("local"), the module's corner is at (X, Y) on the Tab5's back: its holes on the Tab5's module holes and
+    # its header in the Tab5's M5-Bus slot (both from the Tab5's mesh). It sits against the battery.
+    X, Y = 27.0, 13.0
+    P = -12.0          # the pin side's plate, on the Tab5's back
+    F = P - 1.0        # the body's face on the pin side
+    L = F - 6.6        # the lid
+    loc = lambda x, y: (X + x, Y + y)
+    # The body, 54 x 54, R5; the plate on its pin side, 1 thick, x 10.83..43.17 and y 1.8..52.2 (its outline is
+    # simplified: the drawing shows steps in it that face the Tab5 and nothing else).
+    body = prism(c, 'GNSS Module', 'z', L, F, [('rect', X, Y, X + 54, Y + 54, 5)])[0]
+    prism(c, 'Pin-side plate', 'z', F, P, [('rect', X + 10.83, Y + 1.8, X + 43.17, Y + 52.2)], JOIN, [body])
+    # The M3 holes, Ø3.1, 44 apart; the M2 holes of its case, Ø1.6, 36 apart.
+    prism(c, 'M3 holes', 'z', P + 1, L - 1, [('circle',) + loc(x, y) + (3.1,) for x in (5, 49) for y in (5, 49)],
+          CUT, [body])
+    prism(c, 'M2 holes', 'z', P + 1, L - 1, [('circle',) + loc(x, y) + (1.6,) for x in (9, 45) for y in (5, 49)],
+          CUT, [body])
+    # The 2 x 15 header: its housing 5 x 37.5, 2.0 to 3.5 off the body's face, and its pins, 0.63 square, 2.5 apart in
+    # two rows 2.5 apart, 5.9 off the face. Into the Tab5's M5-Bus slot.
+    header = prism(c, 'Header (2 x 15)', 'z', F + 2.0, F + 3.5,
+                   [('rect', X + 43.55, Y + 8.25, X + 48.55, Y + 45.75)])[0]
+    pins = [('rect', X + x0, Y + 9.185 + 2.5 * k, X + x0 + 0.63, Y + 9.815 + 2.5 * k)
+            for x0 in (44.48, 46.98) for k in range(15)]
+    prism(c, 'Header pins', 'z', F, F + 5.9, pins, JOIN, [header])
+    look(header, 'Pins', (210, 180, 90))
+    # The SMA on the top edge: a bracket 16 x 1.8, from the pin-side face 4.7 towards the lid, its outer corners
+    # chamfered 1; its two screws Ø2.6, 12 apart; the stub Ø5.3, its axis 2.85 from that face, out to 63.6 over the
+    # module with a 0.5 chamfer.
+    ax = F - 2.85
+    xs = X + 34.0
+    prism(c, 'SMA bracket', 'y', Y + 54, Y + 55.8,
+          [('poly', [(X + 26, F), (X + 42, F), (X + 42, F - 3.7), (X + 41, F - 4.7), (X + 27, F - 4.7),
+                     (X + 26, F - 3.7)])], JOIN, [body])
+    prism(c, 'SMA bracket screws', 'y', Y + 56, Y + 54.8, [('circle', X + 28, ax, 2.6), ('circle', X + 40, ax, 2.6)],
+          CUT, [body])
+    prism(c, 'SMA', 'y', Y + 55.8, Y + 63.1, [('circle', xs, ax, 5.3)], JOIN, [body])
+    prism(c, 'SMA tip', 'y', Y + 63.1, Y + 63.6, [('circle', xs, ax, 4.3)], JOIN, [body])
+    # Its left side: a U-notch 4.5 wide and 1.8 deep, open to the pin side, its round end 2.85 + 2.25 in; and two
+    # holes Ø1.6 12 apart either side of it.
+    prism(c, 'Side notch', 'x', X - 1, X + 1.8,
+          [('rect', Y + 34.91, ax, Y + 39.41, F + 1), ('circle', Y + 37.16, ax, 4.5)], CUT, [body])
+    prism(c, 'Side holes', 'x', X - 1, X + 1, [('circle', Y + 31.16, ax, 1.6), ('circle', Y + 43.16, ax, 1.6)],
+          CUT, [body])
     look(body, 'GNSS', (72, 74, 80))
     # Keep-out: the antenna's plug and cable, Ø10, out past the Tab5's top edge. Its size is an allowance for an
     # SMA plug, not a measurement.
-    keep_out(c, 'antenna plug and cable', 'y', 76.6, 100, [('circle', 56.8, -15.5, 10)])
+    keep_out(c, 'antenna plug and cable', 'y', Y + 63.6, 100, [('circle', xs, ax, 10)])
 
 
 # ---- the keyboard -------------------------------------------------------------------------------------------------
 
 def keyboard():
     c = component('Tab5 Keyboard')
-    # 128 x 52 under the Tab5 (drawing: 52 to the top of its keys' frame), its upper edge on the Tab5's bottom edge.
-    # Thickness from M5Stack's mesh of the older keyboard: 12 for the 15.6 next to the Tab5 (as thick as it), 9.8
-    # below that. Keys 1.2 proud (drawing: 13.19 over them, 11.99 without).
-    body = prism(c, 'Tab5 Keyboard', 'z', -9.8, 0, [('rect', 0, -52, 128, 0, 4)])[0]
-    prism(c, 'Band next to the Tab5', 'z', -12, -9.8, [('rect', 2, -15.6, 126, 0)], JOIN, [body])
-    # The latch arms, 3 wide, up each side into the Tab5's grooves, 7.4 above the edge (drawing: 59.4 overall).
+    # M5Stack's size drawing is a 1:1 vector sheet (A2), so every size here is read off its lines to 0.01. The
+    # keyboard hangs under the Tab5: its top edge (its 52) on the Tab5's bottom edge (y = 0), its front, where the
+    # keys stand, at z = 0 as the Tab5's.
+    T = -52.0                       # its bottom edge
+    k = lambda yl: T + yl           # its own heights, from its bottom edge, in the Tab5's frame
+    # The body: 128 wide, R5 at the bottom corners, 9.8 thick; 12 for the band next to the Tab5, from 36.25 up, with
+    # a 45° chamfer below it; two feet near the bottom edge, 2.2 proud. (The bottom edge's R1 rounds are left out.)
+    body = prism(c, 'Tab5 Keyboard', 'z', -9.8, 0, [('rect', 0, T, 128, k(10), 5)])[0]
+    prism(c, 'Body', 'z', -9.8, 0, [('rect', 0, k(5), 128, 0)], JOIN, [body])
+    prism(c, 'Band next to the Tab5', 'x', 0, 128,
+          [('poly', [(k(34.05), -9.8), (k(36.25), -12.0), (0, -12.0), (0, -9.8)])], JOIN, [body])
+    prism(c, 'Feet', 'z', -9.8, -12.0, [('rect', 7.2, k(3.04), 24.8, k(6.96), 1), ('rect', 103.2, k(3.04), 120.8,
+                                                                                        k(6.96), 1)], JOIN, [body])
+    # The latch arms, 3 wide and 5.9 tall, up each side into the Tab5's grooves, 7.4 above the edge (59.4 overall).
     prism(c, 'Latch arms', 'z', -8.95, -3.05, [('rect', 0, -8.2, 3, 7.4), ('rect', 125, -8.2, 128, 7.4)], JOIN, [body])
-    # Two M3 holes on the back, 96 apart (drawing), 7 below the edge (by pixels). Their depth is not given: marked 2.
-    prism(c, 'M3 holes (depth not given)', 'z', -12, -10, [('circle', 16, -7, 3), ('circle', 112, -7, 3)], CUT, [body])
+    # The two pegs, Ø1.6 and 1 long, 6.0 from the front, into the Tab5's Ø2 holes.
+    prism(c, 'Pegs', 'y', 0, 1.0, [('circle', 7.0, -6.0, 1.6), ('circle', 121.0, -6.0, 1.6)], JOIN, [body])
+    # The speaker's way out: the Tab5's speaker faces this edge. Five openings between ribs at the edge, one set
+    # 1.0 to 4.8 from the front and one 7.65 to 11 (where the second set ends is judged), each leading to a slot
+    # 0.51 wide along the edge on its face.
+    gaps = [(91.0 + 4 * i, 94.2 + 4 * i) for i in range(5)]
+    prism(c, 'Speaker openings', 'y', 0.1, -1.32,
+          [('rect', a, -4.8, b, -1.0) for a, b in gaps] + [('rect', a, -11.0, b, -7.65) for a, b in gaps], CUT, [body])
+    prism(c, 'Speaker slots', 'y', -0.81, -1.32, [('rect', 90.19, -1.0, 111.01, 0.1), ('rect', 90.19, -12.1, 111.01,
+                                                                                         -11.0)], CUT, [body])
+    # Screw holes on the back. The two M3 holes the product page offers, Ø3.0 in a Ø4.5 recess, 96 apart, 8 below
+    # the edge; their depth is not given, marked 2. The M2 screws of its own case: Ø1.6, two near the bottom
+    # corners and two in Ø4 counterbores near the top; marked 1.
+    prism(c, 'M3 holes (depth not given)', 'z', -12.1, -10, [('circle', 16, -8, 3), ('circle', 112, -8, 3)],
+          CUT, [body])
+    prism(c, 'M3 recesses', 'z', -12.1, -11.5, [('circle', 16, -8, 4.5), ('circle', 112, -8, 4.5)], CUT, [body])
+    prism(c, 'M2 screws of its case', 'z', -12.1, -11, [('circle', 4, k(4), 1.6), ('circle', 124, k(4), 1.6),
+                                                       ('circle', 5.5, k(49), 4.0), ('circle', 122.5, k(49), 4.0)],
+          CUT, [body])
     look(body, 'Keyboard', (44, 44, 48))
-    # The 2 x 5 header at 2.54 into Ext.Port1, 5.95 up (drawing: 57.95 against 52).
-    look(prism(c, 'Header (2 x 5) into Ext.Port1', 'y', 0, 5.95, [('rect', 19.35, -11.3, 32.58, -6.8)])[0],
-         'Header', (200, 170, 60))
-    # 70 keys, 5 rows of 14. Columns from the mesh (8.5 apart, 6.6 wide, from 5.6); rows from the drawing's pixels
-    # (9.05 apart; the older mesh has 4 rows 9 apart), 4.75 tall.
-    rows = (-8.0, -17.05, -26.1, -35.15, -44.2)
-    keys = [('rect', 5.6 + 8.5 * k, y - 2.375, 12.2 + 8.5 * k, y + 2.375) for y in rows for k in range(14)]
+    # The 2 x 5 header into Ext.Port1: pins 0.64 square, 2.54 apart, x 20.60 to 31.40, 5.45 above the edge. One row
+    # at 6.73..7.37 from the front (drawing); the second row 2.54 behind it.
+    pins = [('rect', 20.60 + 2.54 * i, z0, 21.24 + 2.54 * i, z0 - 0.64) for i in range(5) for z0 in (-6.73, -9.27)]
+    for b in prism(c, 'Header pins (2 x 5) into Ext.Port1', 'y', 0, 5.45, pins):
+        look(b, 'Pins', (210, 180, 90))
+    # 70 keys, 5 rows of 14: 6.46 x 4.26, R0.98, 8.5 apart across from 5.52 and 9.0 apart up from 5.87; 1.2 proud.
+    keys = [('rect', 5.52 + 8.5 * i, k(5.87 + 9 * j), 11.98 + 8.5 * i, k(10.13 + 9 * j), 0.98)
+            for j in range(5) for i in range(14)]
     for b in prism(c, 'Keys', 'z', 0, 1.2, keys):
         look(b, 'Keys', (128, 128, 136))
-    keep_out(c, 'keys', 'z', 1.2, 10, [('rect', 4.6, -47.6, 123.2, -4.6)])
+    keep_out(c, 'keys', 'z', 1.2, 10, [('rect', 4.5, k(4.87), 123.5, k(47.13))])
+    keep_out(c, 'speaker slot', 'z', 0, 10, [('rect', 90.19, -1.32, 111.01, -0.81)])
 
 
 BUILDERS = {'Tab5': tab5, 'NP-F550': battery, 'GNSS Module': gnss, 'Tab5 Keyboard': keyboard}
