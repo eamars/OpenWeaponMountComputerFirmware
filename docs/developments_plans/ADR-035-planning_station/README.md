@@ -12,7 +12,8 @@ The station is an M5Stack Tab5. Its larger screen is for planning; it is never m
 
 This ADR settles three things before any code: where the station's code goes, which of the Tab5's two chips does what,
 and the station's screens, drawn on boards and approved. It then builds the smallest station that works end to end: one
-stage planned on the station arrives on the unit's dope card.
+stage planned on the station arrives on the unit's dope card. It also plans the case that holds the station's full kit
+together (the Tab5, its battery, the keyboard and the GNSS module), designed and printed once that plan is approved.
 
 ## Owner's direction
 
@@ -32,6 +33,10 @@ stage planned on the station arrives on the unit's dope card.
   the AI agent to consume the matchbook, and push the serialized data to the station."
 - 2026-12-17: "the Tab 5 supports the SD card. So space isn't a constraint anymore but how to utilize the storage system
   is something you need to consider in the design."
+- 2026-12-17: the Tab5 with its NP-F550, the GNSS module and the keyboard modelled in Fusion "to help with designing the
+  case", "perhaps in one file". Then: "later I will ask you to design a case to hold those modules together, perhaps to
+  be printed in TPU", with the 3D-printing skill copied into this repository for it; and this ADR to "include the plan
+  to design the case for the full kit".
 
 ## What we know
 
@@ -114,6 +119,19 @@ words about 20% narrower than Montserrat, and its I (with serifs), l (with a tai
 Inter and Barlow the I and l are the same bar. Its 0 differs from O only by width; on the station a 0 is nearly always
 among figures ("R0.5", "110 m"). Its figures are all one width, so numbers shrink little (about 5%) but the holds line
 up in their columns. The firmware gets it from lv_font_conv at the sizes above, as `main/fonts/` gets Montserrat.
+
+**The full kit, modelled** (`case/`, 2026-12-17; its README gives every source and check). The four parts are in one
+Fusion model, fitted as they are used, with keep-outs for what a case must leave open:
+- Together they are 128 wide and 132 tall, the keyboard's 52 under the Tab5's 80, its latch arms 7.4 up the Tab5's
+  sides.
+- 26.5 from the screen to the battery's back, 27.7 over the keys. The NP-F550 stands 14.5 behind the Tab5's back, the
+  GNSS module 7.6, beside the battery, its antenna's SMA pointing out of the top edge.
+- The keyboard covers the Tab5's bottom edge: its microSD, its tripod nut and its speaker, which sounds through slots
+  in the keyboard's top edge on both faces.
+- The battery slides out through the Tab5's top edge once its release button is pressed.
+- Where a case can fix: the Tab5's own six M3 screws on its back (longer screws), and the keyboard's two M3 holes.
+- A window in the Tab5's back the size of Ext.Port2 (RS-485) lies under the GNSS module. Whether it is that port is
+  not known yet.
 
 ## What we do
 
@@ -628,7 +646,42 @@ Stream foreground follows the station's current target.
   what the unit does when a real Kestrel is paired with it too; and what drops the link most (the unit idle, or off),
   so **Rifle not connected** says what to do.
 
-### 7. What comes next: asked by the owner, planned (2026-12-17)
+### 7. The case for the full kit
+
+**What it is for.** The station is held in both hands at about 40 cm, thumbs on the keys, or laid flat on a bag (step
+3); on a tripod is a later mode. The case makes the Tab5, its battery, the keyboard and the GNSS module one piece for
+that: the keyboard and the module are not knocked off, a drop on a range is taken, rain is kept off the edges. What
+the shooter uses stays open:
+- the screen to the edges of its active area, and every key, with gloves;
+- the battery, changed with the case on: it slides out through the top edge after its release button is pressed;
+- the ports on the left edge (USB-C to charge, USB-A, Port A, the jack) and the power button;
+- the GNSS antenna's cable, out of the top edge;
+- the speaker, through the keyboard's slots; the microphones and the camera on the front.
+
+**Drawn against the parts' model.** The case is drawn in Fusion around `case/station_parts.f3d`, its keep-outs
+subtracted, and checked with the `design-for-3dp` skill's checker. What the parts' drawings leave open is measured on
+the real kit before the case is printed for keeps (`case/README.md`, Not known yet). Three of them shape the case:
+- whether the window under the GNSS module is Ext.Port2. If it is, the module and a wind meter on RS-485 cannot both
+  be fitted where the model has them, and where the module goes waits on that answer;
+- how far the battery slides before it lifts off its rails;
+- whether the keyboard's slot over the tripod nut lets a tripod's screw in.
+
+**The material: TPU, as the owner proposes ("perhaps"), settled by test prints.** TPU grips, takes knocks and seals an
+edge, but it bends, and a case of TPU alone may let the keyboard's joint flex, which today only its latches and the
+header's pins hold. Proposed, simplest first: one TPU sleeve that wraps the kit and holds by its own stretch, with no
+screws. If the keyboard's joint flexes in the hand, a stiff back plate under the sleeve (ABS), fixed to the Tab5's six
+M3 screws and the keyboard's two M3 holes, ties them. The skill's numbers are for ABS on the owner's X2D; TPU's
+(walls, fits, overhangs, holes) are found by printing test pieces first, and go into the skill as measured.
+
+**In this order, with the owner:**
+1. TPU test pieces on the X2D: a stretch fit over a 128 mm edge, walls, the edge of an opening, holes.
+2. The case's concept on boards, drawn on the parts' model as the screens were (step 3): its outline, where it opens,
+   how it goes on and comes off, the battery's way out. The owner approves it before it is modelled in detail.
+3. The case modelled, checked by the skill's checker and against the parts (no interference but what is meant),
+   printed.
+4. The case on the real kit, in the owner's hands: the checks under How the unit shows it works.
+
+### 8. What comes next: asked by the owner, planned (2026-12-17)
 
 The owner, happy with the screens so far (2026-12-17), asked to plan the next steps. Asked for: a settings page;
 a single target mode without a match, its flow like the unit's; other disciplines, such as IPSC, with no dope but a
@@ -685,7 +738,7 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 
 ## How the unit shows it works
 
-- [ ] The owner approves boards 35.0 to 35.13 (35.12 and 35.13 still to draw, step 7). What only hands and a real panel judge, each in the owner's hands:
+- [ ] The owner approves boards 35.0 to 35.13 (35.12 and 35.13 still to draw, step 8). What only hands and a real panel judge, each in the owner's hands:
   - the type at arm's length: a screen's picture full height on a 6.1" phone in landscape is close to real size, so
     this one can be done before a Tab5 arrives;
   - on a Tab5: the light theme in full sun; gloves on the 96 px rows and the wind's ring; aiming the station at a
@@ -706,6 +759,15 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 - [ ] The rimfire match, sent to the station as a match file over Wi-Fi, lands on the card and on its first page.
 - [ ] A stage of it shows on a unit's dope card after a Pull in HUD mode, with holds equal to the station's, and
       equal to the unit's own resolver for the same rifle, weather and targets, to 0.1 mil.
+- [x] The full kit's four parts modelled from M5Stack's and the battery maker's drawings, fitted together and checked
+      against them and M5Stack's meshes (`case/README.md`, 2026-12-17).
+- [ ] What the parts' drawings leave open, measured on the real kit: the window under the GNSS module, the battery's
+      slide, the slot over the tripod nut.
+- [ ] TPU's numbers for the owner's printer, from test pieces, in `design-for-3dp`.
+- [ ] The owner approves the case's concept board.
+- [ ] The case on the real kit, in the owner's hands: the battery changed with the case on; every port on the left
+      edge and the power button used; the keys and the screen's edges with gloves; the GNSS antenna connected; the
+      keyboard's joint firm in the hand.
 
 ## Not in this ADR
 
@@ -720,6 +782,8 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
   done as the unit's (ADR-025).
 - The station as its units' update host at a match (ADR-015's local host).
 - The camera.
+- Mounts beyond the hands and a bag: a tripod (the Tab5's own 1/4" nut, under the keyboard) and straps, with the
+  tripod mode.
 - The station's screens beyond what step 6 needs: built in the ADRs after this one, to the approved boards.
 - A match file written by the station itself from a photo or a PDF: the agent writes it, off the station.
 - The unit showing which row is dialled, or the turret's setting; and any help in choosing a plan (an agent's or the
