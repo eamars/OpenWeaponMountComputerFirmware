@@ -237,9 +237,43 @@ def tab5():
 
 def battery():
     c = component('NP-F550')
-    # 70.4 x 38.4 x 20.5 (FB-NP-F550-B specification), in the pocket: centred on the mesh's battery piece, its end at
-    # the top edge (mesh: 0.1 short of it), its front on the pocket's floor.
-    b = prism(c, 'NP-F550', 'z', -26.5, -6.0, [('rect', 81.08, 9.49, 119.48, 79.89)])[0]
+    # 70.4 x 38.4 x 20.5 (FB-NP-F550-B specification, its mechanical drawing, ±0.2), in the pocket: centred on the
+    # mesh's battery piece, its end at the top edge (mesh: 0.1 short of it), its rail side on the pocket's floor.
+    # Its contacts are at the bottom end (y = 9.49): it slides down onto them and out through the top edge. The latch
+    # notch, 32.75 from that end, then lies over the Tab5's release button, as it must.
+    # Sizes the drawing does not dimension are read off it by its pixels (6.7 to the millimetre), to about 0.3.
+    X0, X1, Y0, Y1, F, B = 81.08, 119.48, 9.49, 79.89, -6.0, -26.5   # sides, ends, rail side, back
+    P = F - 6.8                                                       # where the rail side's plinth meets the body
+    xm = (X0 + X1) / 2
+    # The end profile: the body, its back corners R7; the plinth on the rail side, 0.9 in from each long side.
+    b = prism(c, 'NP-F550', 'y', Y0, Y1, [('rect', X0, B, X1, P)])[0]
+    prism(c, 'Rail side plinth', 'y', Y0, Y1, [('rect', X0 + 0.9, P, X1 - 0.9, F)], JOIN, [b])
+    edges = adsk.core.ObjectCollection.create()
+    for e in b.edges:
+        g = e.geometry
+        if isinstance(g, adsk.core.Line3D):
+            s, t = g.startPoint, g.endPoint
+            if abs(s.x - t.x) < 1e-6 and abs(s.z - t.z) < 1e-6 and abs(s.z * 10 - B) < 1e-3 \
+                    and min(abs(s.x * 10 - X0), abs(s.x * 10 - X1)) < 1e-3:
+                edges.add(e)
+    fl = c.features.filletFeatures
+    fi = fl.createInput()
+    fi.edgeSetInputs.addConstantRadiusEdgeSet(edges, VI.createByReal(0.7), True)
+    fl.add(fi).name = 'Back corners R7'
+    # The groove along the back, 3 wide and 2.5 deep (end view); it stops short of the ends (about 6, from the
+    # spec's photo).
+    prism(c, 'Groove along the back', 'y', Y0 + 6, Y1 - 6, [('rect', xm - 1.5, B, xm + 1.5, B + 2.5)], CUT, [b])
+    # The rail slots: three along each long edge of the rail side, 2.5 in from the edge (drawing, by pixels; their
+    # depth, 2, is by eye from the photos).
+    slots = []
+    for a, z in ((9.7, 23.0), (32.7, 43.6), (47.6, 60.3)):
+        slots += [('rect', X0, Y0 + a, X0 + 2.5, Y0 + z), ('rect', X1 - 2.5, Y0 + a, X1, Y0 + z)]
+    prism(c, 'Rail slots', 'z', F + 0.1, F - 2, slots, CUT, [b])
+    # The latch notch, 32.75 ±0.1 from the contact end (drawing), 10.85 long and 5.6 wide, centred (by pixels).
+    prism(c, 'Latch notch', 'z', F + 0.1, F - 2, [('rect', xm - 2.8, Y0 + 32.75, xm + 2.8, Y0 + 43.6)], CUT, [b])
+    # The two contacts, Ø2.5 ±0.1 (drawing), in the contact end, 3 in from each side and 2.4 from the rail side.
+    prism(c, 'Contacts', 'y', Y0 - 0.1, Y0 + 2,
+          [('circle', X0 + 3, F - 2.4, 2.5), ('circle', X1 - 3, F - 2.4, 2.5)], CUT, [b])
     look(b, 'Battery', (95, 98, 106))
 
 
