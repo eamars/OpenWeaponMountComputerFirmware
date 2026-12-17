@@ -40,6 +40,9 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
 - 2026-12-17, on the case's material: "TPU 85a is one of the option, but i also accept the rigid material like ABS.
   Waterproof is ideal but not strictly mandatory. Additional means like TPU cover or rubber o ring are also options."
   After the research below, step 7's frame and sleeve to be written in "as option".
+- 2026-12-17, on that first concept: "the current design might be too hard to print"; others' cases for reference
+  only, "A lot of them are poorly modelled"; "the splash resistance is good enough"; "make it look good". Then: "If the
+  Tab 5 can charge the battery itself then I don't need a removable battery."
 
 ## What we know
 
@@ -656,21 +659,19 @@ Stream foreground follows the station's current target.
 that: the keyboard and the module are not knocked off, a drop on a range is taken, rain and splashes are kept out of
 the ports. What the shooter uses stays open:
 - the screen to the edges of its active area, and every key, with gloves;
-- the battery, changed with the case on: it slides out through the top edge after its release button is pressed;
 - the ports on the left edge (USB-C to charge, USB-A, Port A, the jack) and the power button;
 - the GNSS antenna's cable, out of the top edge;
 - the speaker, through the keyboard's slots; the microphones and the camera on the front.
 
 **Drawn against the parts' model.** The case is drawn in Fusion around `case/station_parts.f3d`, its keep-outs
 subtracted, and checked with the `design-for-3dp` skill's checker. What the parts' drawings leave open is measured on
-the real kit before the case is printed for keeps (`case/README.md`, Not known yet). Three of them shape the case:
-- whether the window under the GNSS module is Ext.Port2. If it is, the module and a wind meter on RS-485 cannot both
-  be fitted where the model has them, and where the module goes waits on that answer;
-- how far the battery slides before it lifts off its rails;
-- whether the keyboard's slot over the tripod nut lets a tripod's screw in.
+the real kit before the case is printed for keeps (`case/plan.md`, Not known yet).
 
-**The option proposed: a rigid frame and a TPU sleeve over it, kept out of rain and splashes** (researched
-2026-12-17; not yet approved). What was found:
+**The battery stays in.** The Tab5 charges the NP-F550 through its USB-C port while it is switched on (M5Stack's page,
+read 2026-12-17), so the owner does not need it removable. A pack run below 6 V must come out and go back in before it
+charges again; for that, and a new pack, the case comes off with its eight screws.
+
+**What the research found** (2026-12-17):
 - **The keyboard's joint needs something stiff.** Today only its two latch arms and the header's ten pins hold it to
   the Tab5. A case that bends works that joint loose in the hand and loads the pins; TPU 85A or 95A cannot stiffen it.
 - **Rugged tablet cases are all built one way:** a hard shell inside, a soft layer outside, thick corners (Griffin,
@@ -681,30 +682,28 @@ the real kit before the case is printed for keeps (`case/README.md`, Not known y
   And FDM walls are not watertight without a coating (Formlabs, Prusa); no tested IP67 FDM case was found. A clear
   waterproof pouch over the whole station, bought, is the cheaper way to heavy rain.
 
-So, proposed:
-1. **A frame in ASA,** a back plate and a rim, screwed to the Tab5's own six M3 screws (longer ones) and the
-   keyboard's two M3 holes, so it holds the joint, not the latches or the pins. ASA prints as the owner's ABS does but
-   takes the sun; PETG yellows and goes brittle in it, ABS weakens unless painted. ABS is the fallback.
-2. **A sleeve in TPU 95A,** printed apart and stretched over the frame: thick corners (3 to 4 mm), a lip just proud of
-   the screen, flaps over the left edge's ports that are part of it. It comes off to wash or to replace; the frame
-   stays on. 95A prints on the X2D's main nozzle at 0.4 mm; 85A needs a 0.6 or 0.8 nozzle and a feed from the top, and
-   no source found shows it protecting better. Two parts, not one printed in two materials: ASA and TPU do bond (4.7
-   MPa in lap shear, Harris et al.), but whether the X2D prints both in one job was not confirmed, and two are simpler.
-3. **For rain:** the port flaps, a lip over the battery's way out through the top edge, no pocket in the case where
-   water stands.
+**The first concept, replaced.** An ASA plate under a stretched TPU 95A sleeve was modelled; the owner judged it too
+hard to print. Its sleeve's two lips face each other, so one always prints as an overhang, and a stiff kit is hard to
+stretch a TPU ring over.
 
-The skill's numbers are for ABS on the owner's X2D. TPU's (walls, the stretch over a 128 mm edge, a flap's hinge)
-and ASA's warp on a part about 130 mm across with no heated chamber are found by test pieces first, and go into the
-skill as measured.
+**The design proposed: a closed ASA shell with TPU 95A corners** (modelled 2026-12-17 in
+`case/build_station_case.py`; [case/plan.md](case/plan.md) has what covers what, how it goes together and prints).
+1. **The shell, ASA:** the back and four walls in one print, 2.4 mm thick, on its back with no supports. The whole kit
+   drops in from the front, the battery and GNSS module inside, and eight M3 button heads from the back hold it: the
+   Tab5's six own back screw holes and the keyboard's two, so the shell holds the keyboard's joint. ASA prints as the
+   owner's ABS does but takes the sun; PETG yellows and goes brittle in it.
+2. **Four corner bumpers, TPU 95A:** pushed on, a bead in a groove round the shell, a lip over the front corner 1.6 mm
+   proud of the screen. They take the drops; the shell stays on. 95A prints on the X2D's main nozzle at 0.4 mm; 85A
+   needs a 0.6 or 0.8 nozzle and a feed from the top, and no source found shows it protecting better.
+3. **A port door, TPU 95A,** plugged into the one notch over the left edge's four ports. With the battery's way out,
+   the GNSS module and the release button now inside, the station is open only at the front, the antenna's opening
+   and the power button: splash-resistant, as the owner asked, not waterproof.
 
 **In this order, with the owner:**
-1. Test pieces on the X2D: in TPU 95A a stretch fit over a 128 mm edge, walls, a flap's hinge; in ASA a long thin
-   plate for its warp.
-2. The case's concept on boards, drawn on the parts' model as the screens were (step 3): its outline, where it opens,
-   how it goes on and comes off, the battery's way out. The owner approves it, or another option, before it is
-   modelled in detail.
-3. The case modelled, checked by the skill's checker and against the parts (no interference but what is meant),
-   printed.
+1. The owner approves the design, or asks for changes.
+2. Test pieces on the X2D: one shell corner in ASA with its bumper in TPU 95A (the bead's fit, the corner's warp), and
+   a port-door strip. Their numbers go into the skill as measured.
+3. The whole case printed with those fits.
 4. The case on the real kit, in the owner's hands: the checks under How the unit shows it works.
 
 ### 8. What comes next: asked by the owner, planned (2026-12-17)
@@ -787,13 +786,16 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
       equal to the unit's own resolver for the same rifle, weather and targets, to 0.1 mil.
 - [x] The full kit's four parts modelled from M5Stack's and the battery maker's drawings, fitted together and checked
       against them and M5Stack's meshes (`case/README.md`, 2026-12-17).
-- [ ] What the parts' drawings leave open, measured on the real kit: the window under the GNSS module, the battery's
-      slide, the slot over the tripod nut.
+- [ ] What the parts' drawings leave open, measured on the real kit: the window under the GNSS module, how deep the
+      Tab5's and the keyboard's screw holes go.
 - [ ] TPU 95A's and ASA's numbers for the owner's printer, from test pieces, in `design-for-3dp`.
-- [ ] The owner approves the case's concept board.
-- [ ] The case on the real kit, in the owner's hands: the battery changed with the case on; every port on the left
+- [x] The case modelled around the parts: no part touched, only the meant keep-outs covered, no failure from the
+      skill's checker (`case/plan.md`, 2026-12-17).
+- [ ] The owner approves the case's design.
+- [ ] The case on the real kit, in the owner's hands: the kit pulled home by its eight screws; every port on the left
       edge and the power button used; the keys and the screen's edges with gloves; the GNSS antenna connected; the
-      keyboard's joint firm in the hand; water poured over it as rain falls, the ports dry under their flaps.
+      keyboard's joint firm in the hand; charged and run a session in the case without getting hot; water poured
+      over it as rain falls, the ports dry under their door.
 
 ## Not in this ADR
 

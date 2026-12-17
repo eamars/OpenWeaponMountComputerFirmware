@@ -125,46 +125,12 @@ For a measurement on a real Tab5, keyboard and module:
 - Sizes read off a picture's pixels (the Tab5's screen area, the battery's undimensioned details) are good to about
   0.3. For a fit, measure the real part.
 
-## The case: a concept (2026-12-17)
+## The case (2026-12-17)
 
-ADR-035 step 7's option, drawn around the parts to be judged before it is drawn in detail: a flat ASA frame screwed to
-the kit's back, and a TPU 95A sleeve stretched over the kit and the frame. `build_station_case.py` builds both in the
-parts' design; `case_frame_asa.step` and `case_sleeve_tpu95a.step` are the two parts alone.
+ADR-035 step 7, drawn around these parts: an ASA shell that closes round the whole kit, four TPU 95A corner bumpers and
+a TPU 95A door over the left edge's ports. `build_station_case.py` builds them in the parts' design;
+`case_shell_asa.step`, `case_corners_tpu95a.step` and `case_port_door_tpu95a.step` are the parts alone. What it is,
+why, how it goes together and prints, and what is still to measure: [plan.md](plan.md).
 
-| | |
-|---|---|
-| ![Front](case_concept_front.png) | ![Back](case_concept_back.png) |
-| ![Left edge](case_concept_left.png) | |
-
-**The frame (ASA), 33 cm³:** one flat plate, 3.0 thick, over the whole back, 128 × 132, printed on its back.
-- Screwed by seven M3 button heads (ISO 7380) in 1.8 deep counterbores, with the skill's stacked bridge layers: five
-  of the Tab5's own six back screws, and the keyboard's two M3 holes. It holds the keyboard's joint, which today only
-  its latches and its header's pins hold.
-- The Tab5's sixth screw (77, 76) is between the antenna's way out and the battery's, both open to the top edge, so
-  the plate cannot reach it.
-- Three pads on its front bear on the keyboard's back, which is 2.2 shallower than the Tab5's.
-- Windows: the GNSS module stands through it, 4.6 proud; the battery's channel is open to the top edge, so the battery
-  slides out with the case on; the antenna's way out; the battery's release button; the keyboard's speaker slot.
-
-**The sleeve (TPU 95A), 30 cm³:** walls 2.5, a lip 3 wide over the front (1.6 proud of the screen, so the screen does
-not lie on a table face down) and 5 wide over the plate's back.
-- Its outer corners are R4 over the kit's R4 and R5, so they are about 4 thick where a drop lands.
-- The left edge's four ports are under one flap, cut free on three sides by a 0.6 slit, hinged along the back, with a
-  pull tab. The power button is pressed through the wall, on a nub.
-- Open: the battery's way out through the top edge, the antenna cable's slot (open to the back, so the cable slides
-  in), the two MMCX ports, the release button, the slot on the right edge (its purpose not known), the camera and
-  the two microphones.
-
-**Checked:** neither part touches any of the four parts (Fusion's interference check). Of the keep-outs, only those
-meant to be covered are covered: the four ports under the flap, the power button under the wall. The skill's checker
-on the frame: no failure, all holes from the table.
-
-**For the detailed design, not yet done:**
-- the frame's bottom-edge chamfer and its outside edges' fillets (the checker's two warnings);
-- how the sleeve prints: its two lips face each other, so one prints as a 5 mm overhang; a 45° underside on it, or a
-  split sleeve;
-- the sleeve's stretch (how much smaller than the kit), the slit and the flap's hinge in TPU: from the test pieces;
-- the screws' lengths: the Tab5's own are M3 × 10, from its drawing; how deep they go into it, and how deep the
-  keyboard's M3 holes are, is measured on the real kit;
-- laid flat on its back, the station rests on the battery (14.5 proud) and the GNSS module (7.6): feet on the plate
-  to level it, if the owner wants it to lie flat.
+The first concept (an ASA plate under a stretched TPU sleeve) was replaced as too hard to print; it is in this
+folder's history before 2026-12-17's shell.
