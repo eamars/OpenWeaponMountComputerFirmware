@@ -45,6 +45,11 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   Tab 5 can charge the battery itself then I don't need a removable battery."
 - 2026-12-18: no dark colour for any part, never black: "VERY HARD TO READ"; natural ABS for the base printed part.
   On corner protection: "Considering the enclosure are disposable, protection against the case is unnecessary."
+  Then: slick, uniform, modern and minimal; nothing standing out of the sides; mind the gaps at the front; the inside
+  closely fitted at a low infill; more than one piece if it covers more of the front; only the power button and
+  USB-C kept in the field, water drained; two options, sealed (ideal, "less likely to take that path") and
+  splash-resistant; "consider tolerance and fitment by design, not by test print". Approved, with the kit's
+  unmeasured numbers as parameters: "we cannot make the design IP67 rated so let's do our best".
 
 ## What we know
 
@@ -688,25 +693,29 @@ charges again; for that, and a new pack, the case comes off with its eight screw
 hard to print. Its sleeve's two lips face each other, so one always prints as an overhang, and a stiff kit is hard to
 stretch a TPU ring over.
 
-**The design proposed: one closed ASA shell and a TPU 95A port door** (modelled 2026-12-18 in
-`case/build_station_case.py`; [case/plan.md](case/plan.md) has what covers what, how it goes together and prints).
-1. **The shell, ASA:** the back and four walls in one print, 2.4 mm thick, on its back with no supports. The whole kit
-   drops in from the front, the battery and GNSS module inside, and eight M3 button heads from the back hold it: the
-   Tab5's six own back screw holes and the keyboard's two, so the shell holds the keyboard's joint. ASA prints as the
-   owner's ABS does but takes the sun; PETG yellows and goes brittle in it.
-2. **No corner bumpers:** the case is disposable. The shell's rim stands 1 mm in front of the screen, so the station
-   lies face down on it; the R6 corners and a 2 mm chamfer round the back take the knocks. In natural ASA, never a
-   dark colour.
-3. **A port door, TPU 95A** (on the X2D's main nozzle at 0.4 mm; 85A needs a 0.6 or 0.8 nozzle), plugged into the one notch over the left edge's four ports. With the battery's way out,
-   the GNSS module and the release button now inside, the station is open only at the front, the antenna's opening
-   and the power button: splash-resistant, as the owner asked, not waterproof.
+**The single shell, replaced** (2026-12-18): one ASA box the kit dropped into, with a TPU port door. It left gaps at
+the front face and its door stood out of the side.
+
+**The design: a front housing and a back cover** (approved and modelled 2026-12-18 in `case/build_station_case.py`;
+[case/plan.md](case/plan.md) has every opening, the fits, how it goes together and prints, and what it takes).
+1. **The front housing, ASA:** a skin over the screen's border and the keyboard's frame, with the screen's and the
+   keys' openings, and the four walls; printed on its front face. A foam strip under the skin closes the gaps at the
+   front. Every side opening of the kit is closed in it but two: USB-C, under a flush TPU 95A door that hangs on a pin
+   when open, and the power button, a flush TPU 95A cap.
+2. **The back cover, ASA:** a plate and a block rising inside the housing's walls to the kit's back, solid at a low
+   infill, with pockets for the battery and the GNSS module. The kit is screwed to it by the Tab5's six back screw
+   holes and the keyboard's two; the housing by six screws into heat-set inserts. The parting line, a tongue in a
+   groove, has four drains hidden in its V-line.
+3. **Splash-resistant, built; sealed, explored.** No IP rating is claimed. The sealed option keeps the same housing
+   and adds an O-ring in the groove, a keyboard skin, an acoustic membrane, a breather vent and a coat.
+4. **Fit by design, no test prints:** the kit located only by its screws, clearances that stay open across ASA's
+   whole shrink, printed meeting printed only at the tongue, foam and TPU taking up the rest. The kit's unmeasured
+   numbers are parameters at the top of the builder.
 
 **In this order, with the owner:**
-1. The owner approves the design, or asks for changes.
-2. Test pieces on the X2D: one shell corner in ASA (its warp) and the port door (its plug's fit). Their numbers go
-   into the skill as measured.
-3. The whole case printed with those fits.
-4. The case on the real kit, in the owner's hands: the checks under How the unit shows it works.
+1. Measure the real kit, set the builder's parameters, run it again.
+2. Print the case.
+3. The case on the real kit, in the owner's hands: the checks under How the unit shows it works.
 
 ### 8. What comes next: asked by the owner, planned (2026-12-17)
 
@@ -790,14 +799,13 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
       against them and M5Stack's meshes (`case/README.md`, 2026-12-17).
 - [ ] What the parts' drawings leave open, measured on the real kit: the window under the GNSS module, how deep the
       Tab5's and the keyboard's screw holes go.
-- [ ] TPU 95A's and ASA's numbers for the owner's printer, from test pieces, in `design-for-3dp`.
-- [x] The case modelled around the parts: no part touched, only the meant keep-outs covered, no failure from the
-      skill's checker (`case/plan.md`, 2026-12-17).
-- [ ] The owner approves the case's design.
-- [ ] The case on the real kit, in the owner's hands: the kit pulled home by its eight screws; every port on the left
-      edge and the power button used; the keys and the screen's edges with gloves; the GNSS antenna connected; the
-      keyboard's joint firm in the hand; charged and run a session in the case without getting hot; water poured
-      over it as rain falls, the ports dry under their door.
+- [x] The owner approves the case's direction: a front housing and a back cover, splash-resistant (2026-12-18).
+- [x] The case modelled around the parts, the kit's unknowns as parameters: no part touched, only the meant
+      keep-outs covered, no failure from the skill's checker (`case/plan.md`, 2026-12-18).
+- [ ] The case on the real kit, in the owner's hands: it closes with its screws and nothing forced; the power button
+      and USB-C work through their cap and door; the keys and the screen's edges with gloves; the GNSS antenna has a
+      fix; the keyboard's joint firm in the hand; charged and run a session in the case without getting hot; water
+      poured over it as rain falls drains out and leaves the inside dry.
 
 ## Not in this ADR
 

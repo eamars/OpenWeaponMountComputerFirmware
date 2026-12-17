@@ -1,6 +1,15 @@
 # The station's case: the plan
 
-ADR-035 step 7. Proposed, not yet approved by the owner (2026-12-18).
+ADR-035 step 7. Direction approved by the owner (2026-12-18); modelled, splash-resistant, in `build_station_case.py`.
+No IP rating is claimed: a printed case is made as tight as it reasonably can be, not to a rating (the owner,
+2026-12-18).
+
+![The case, front](case_front.png)
+![The left side: the USB-C door and the power button, flush](case_left.png)
+![The back](case_back.png)
+![How it goes together](case_exploded.png)
+
+The screen in the pictures is the station's stage screen (35.2), cut from its board (`screen_35.2_stage.png`).
 
 The case makes the planning station one piece for the hands and a bag: the M5Stack Tab5, its NP-F550 battery, the
 Tab5 keyboard and the M5Stack GNSS module. It must look good (slick, uniform, minimal), print on the owner's Bambu Lab
@@ -22,7 +31,9 @@ X2D, and keep out splashes; sealed against water is the ideal, not the target.
   - two options, both explored: **sealed** (the ideal, a keyboard skin allowed, a coating allowed, acetone not) and
     **splash-resistant** (the one likely built). The GNSS antenna both ways: inside the case, or outside on a sealed
     SMA;
-  - fit and tolerance by design, not by test prints.
+  - fit and tolerance by design, not by test prints;
+  - approved, with the kit's unmeasured numbers as parameters; "we cannot make the design IP67 rated so let's do
+    our best".
 
 ## The design: a front housing and a back cover
 
@@ -40,20 +51,23 @@ cover** closes it from behind. Both are ASA, natural.
 - **Two colours, with meaning:** natural ASA for the housing; the two things a hand works (the USB-C door and the power
   button) in orange TPU 95A.
 - **No screw on the front or the sides.** All screws enter from the back, their heads in counterbores.
-- **The parting line is where the eye expects one,** 14.6 mm behind the front face, just behind the Tab5's back, so
-  the front housing is a shallow tray and the back cover carries the battery's depth (17.1 mm). The skin lies 0.6 mm
-  in front of the kit's face, on foam: 2.2 mm from the kit's face to the housing's.
-- **Overall:** 134.0 × 138.0 × 31.7 mm.
+- **The parting line is 7.8 mm above the back** (23.8 mm behind the front face), below the GNSS antenna's SMA, so
+  every opening in the sides is in the front housing and the SMA bulkhead's nut has a whole wall. The back cover is a
+  plate with a block rising from it inside the housing's walls (0.2 mm off them) up to the kit's back. The skin lies
+  0.6 mm in front of the kit's face, on foam: 2.2 mm from the kit's face to the housing's.
+- **Overall:** 134.0 × 138.0 × 31.6 mm.
 
 ### How it goes together
 
 1. Latch the keyboard onto the Tab5, fit the GNSS module and the battery, as without a case.
-2. Take out the Tab5's six back screws. Lay the kit face up into the back cover and screw it from the back: six M3
-   into the Tab5's own holes, two into the keyboard's.
+2. Take out the Tab5's six back screws. Lay the kit face up onto the back cover's block and screw it from the back:
+   six M3 socket heads into the Tab5's own holes, two into the keyboard's, each deep in its bore on a 3 mm web.
 3. Put the foam strips on the Tab5's screen border and round the keyboard's keys (and, sealed, the O-ring in the back cover's groove).
 4. Lower the front housing over the kit. Its tongue drops into the back cover's groove.
-5. Six M3 screws from the back, through the back cover's rim, into heat-set inserts in the front housing.
-6. The USB-C door's tail and the power button's flange are held between the two halves: no glue.
+5. Six M3 button heads from the back, through the back cover, into heat-set inserts in bosses inside the front
+   housing's walls, below the kit.
+6. The power button's flange sits in a recess inside the wall, held there by the kit; the USB-C door hangs on a pin
+   through the wall, its knob behind it. No glue.
 
 ## The openings, one by one
 
@@ -64,7 +78,7 @@ Each opening of the kit, and what each option does with it. Closed means a solid
 | Screen | Yes | Opening 1.0 mm outside the active area each side, a 0.8 mm 45° chamfer and R2 corners; a closed-cell foam strip (1.0 thick) on the black border, so no gap shows and no dust gets under | The same, the foam squeezed 40% as the seal |
 | Keys | Yes | One opening round the key field, R2 corners, the foam strip round it; the keys stand 1.2 mm proud of the keyboard, the housing's face 2.2: the keys sit 1.0 below it, guarded (the skin thinned there if gloves need it) | A TPU 95A skin over the keys, 0.6 mm, a pocket over each key; its flange held between the housing and the keyboard's frame |
 | Keyboard's speaker slot | Its sound | A grille of five slots in the skin above it | The grille, with an adhesive acoustic membrane (ePTFE, IP67) behind it |
-| USB-C | Yes, to charge | Flush TPU door: a rounded plug in a rounded opening, its face flush in a 1.2 mm pocket, a pull notch at its edge; it hinges on a TPU strip whose tail is held at the parting line, so open it hangs beside the port and is never lost | The same door, its plug 0.3 mm larger than the opening all round: TPU takes the interference |
+| USB-C | Yes, to charge | Flush TPU door: a rounded plug in a rounded opening, its face flush in a 1.2 mm pocket, a nail notch at its edge; a pin at its other end through the wall, a knob behind it, so open it hangs beside the port and is never lost | The same door, its plug 0.3 mm larger than the opening all round: TPU takes the interference |
 | Power button | Yes | A TPU cap flush in the wall, a plunger 0.3 mm off the Tab5's button; its flange held inside | The same, its flange squeezed as a gasket |
 | Port A, jack, USB-A | No | Closed | Closed |
 | Microphones, camera | No | Closed (the skin over them) | Closed |
@@ -151,13 +165,31 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
 | Whether the GNSS fix is good with an antenna inside | The antenna inside or outside, and the top-edge bay |
 | Whether a wind meter on RS-485 will be cabled to it | A sealed cable gland in the back cover |
 
+## Modelled (2026-12-18)
+
+`build_station_case.py` builds the four parts around the parts' model; `case_front_housing_asa.step`,
+`case_back_cover_asa.step`, `case_usb_c_door_tpu95a.step` and `case_power_button_tpu95a.step` are the parts alone.
+
+- **Parameters for the kit.** The numbers not yet measured on a real kit are named at the top of the builder (KIT):
+  the screen's active area, the key field, how deep the Tab5's and the keyboard's screw holes go, where the USB-C
+  port, the power button and the SMA are, and the antenna inside or out. The clearances are named under FIT. A
+  measurement changes a number there and the builder is run again.
+- **Screws** at today's numbers: 8 × M3 × 8 socket heads for the kit (3 mm web plus 5 mm into the kit), 6 × M3 × 10
+  button heads for the housing (6 mm through the back cover, 4 mm into the insert).
+- **Checked in Fusion:** no part of the case touches the kit or another part of the case. The keep-outs it covers
+  are the closed ones (Port A, jack, USB-A, the MMCX ports, camera, microphones, the battery's way out), the USB-C
+  port and the power button under their door and cap, the antenna's plug under its bulkhead hole, the speaker slot
+  under its grille.
+- **The `design-for-3dp` checker,** each part in its print orientation: no failure. What it warns of: small sharp
+  vertical edges at the drains and the door's pocket, the door's tether knob (it steps out 0.3 mm a layer, in TPU),
+  and six bed edges of the back cover still without their 0.4 chamfer.
+- **Volumes:** front housing 38 cm³, back cover 238 cm³ (printed at 15% infill), door and button under 1 cm³.
+
 ## The steps, in order
 
-1. **The owner approves this direction** (front housing and back cover; splash-resistant built, sealed explored).
-2. **Measure the real kit** for the questions above.
-3. **Model it in Fusion** around the parts, splash-resistant, with the sealed option's features drawn in: done when
-   Fusion finds nothing touching but what is meant, the skill's checker fails nothing, and the fit table holds at
-   both ends of the shrink.
+1. **The owner approves this direction** (done 2026-12-18).
+2. **Model it in Fusion,** splash-resistant, the kit's unknowns as parameters (done 2026-12-18, above).
+3. **Measure the real kit** for the questions above, set the parameters, run the builder again.
 4. **Print and fit it on the real kit, in the owner's hands.** Done when it closes with its screws and nothing forced;
    the power button and USB-C work through their door and cap; the keys and screen work with gloves; the antenna has a
    fix; water poured over it as rain drains out and leaves the inside dry where it matters.
@@ -175,9 +207,7 @@ splashes, and none gives print settings.
 
 **The single shell (modelled 2026-12-18, superseded):** one ASA box the kit dropped into from the front, its rim 1 mm
 in front of the screen, and a TPU door over the ports. It worked on screen but left gaps at the front face, and its
-door stood out of the side. Its builder `build_station_case.py`, its STEP files and pictures (`case_front.png`,
-`case_back.png`, `case_exploded.png`, the stage screen on the Tab5 in `screen_35.2_stage.png`) stay until the new
-design is modelled.
+door stood out of the side. It is in this folder's history.
 
 **The first concept (2026-12-17, replaced):** an ASA plate under a stretched TPU 95A sleeve. Too hard to print: the
 sleeve's two lips face each other, so one always prints as an overhang, and a stiff kit is hard to stretch TPU over.

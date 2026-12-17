@@ -1,8 +1,8 @@
 """Builds the station's case around the parts that build_station_parts.py builds (ADR-035 step 7, case/plan.md).
 
-One ASA shell that closes round the whole kit, the battery and the GNSS module inside, its rim 1 mm proud of the
-screen; a TPU 95A door over the left edge's ports; a station screen on the Tab5's screen, for the renders. Run it in
-the design that holds the parts, after the parts' builder has been run (it uses that file's helpers):
+A front housing and a back cover, both ASA, splash-resistant; a TPU 95A door over USB-C and a TPU 95A power button;
+a station screen on the Tab5's screen, for the renders. Run it in the design that holds the parts, after the parts'
+builder has been run (it uses that file's helpers):
 
     g = {'__name__': 'station_case'}
     exec(open(CASE_DIR + 'build_station_parts.py').read(), g)
@@ -10,30 +10,65 @@ the design that holds the parts, after the parts' builder has been run (it uses 
     g['CASE_FILE'] = CASE_DIR + 'build_station_case.py'
     g['build_case']()
 
-The frame is the parts': the screen faces +Z, the front is z = 0, the Tab5's back z = -12; x 0..128 along the long
-edge, y -52..80 from the keyboard's bottom edge to the Tab5's top edge. The shell prints on its back (+Z up), the
-door on its flange (+X up). Colours are light, never dark: a dark part is hard to tell from its surroundings.
+The frame is the parts': the screen faces +Z, the kit's front is z = 0, the Tab5's back z = -12; x 0..128 along the
+long edge, y -52..80 from the keyboard's bottom edge to the Tab5's top edge. The front housing prints on its front
+face (-Z up), the back cover on its back (+Z up), the door on its outer face (+X up), the button on its inner face
+(-X up). Every level a part prints at is on the 0.2 mm layer grid from its bed. Colours are light, never dark.
+
+The numbers under KIT are the kit's, not yet measured on a real one: measure them and change them here.
 """
 import os
 
-# The kit's outline and the shell around it.
-KX0, KX1, KY0, KY1 = 0.0, 128.0, -52.0, 80.0
-GAP = 0.3                    # the kit in the shell, each side
-WALL = 2.4                   # the shell's walls (5 lines at 0.457 + 0.5)
-FLOOR_IN = -27.0             # the floor's inside: 0.5 behind the battery's back (-26.5)
-BACK = FLOOR_IN - WALL       # the back, on the bed: -29.4
-SX0, SX1 = KX0 - GAP - WALL + 0.3, KX1 + GAP + WALL - 0.3   # walls 2.4 outside a 0.3 gap: -2.4 .. 130.4
-SY0, SY1 = KY0 - GAP - WALL + 0.3, KY1 + GAP + WALL - 0.3   # -54.4 .. 82.4
-SR = 6.0                     # the shell's outside corners
-BACK_CHAMFER = 2.0           # 45°, round the back's edge
-RIM = 1.0                    # the rim stands this far in front of the screen, so the station can lie face down
+# ---- KIT: the kit's numbers still to measure (plan.md, Not known yet) -----------------------------------------------
+SCREEN = (5.9, 8.85, 116.6, 71.15)      # the active area, from M5Stack's drawing
+KEY_FIELD = (4.5, -47.13, 123.5, -4.87)  # round the keys, 1.0 outside them (the keyboard's drawing)
+TAB5_SCREW_DEPTH = 5.0                  # how far an M3 may go into a Tab5 back screw hole
+KEYBOARD_SCREW_DEPTH = 5.0              # the same, into the keyboard's M3 holes
+POWER_BUTTON = (68.0, -6.6)             # the Tab5's power button: its centre (y, z) on the left edge
+USB_C = (40.0, -8.5)                    # the USB-C port's centre (y, z) on the left edge
+SMA = (61.0, -15.85)                    # the GNSS module's SMA axis (x, z), through the top edge
+ANTENNA = 'outside'                     # 'outside': an SMA bulkhead hole in the top wall; 'inside': no hole
 
-# The screws, from the back: all six of the Tab5's own back screw holes, the keyboard's two M3 holes. Button heads
-# (ISO 7380, Ø5.7, 1.65 high) in Ø6.0 counterbores 1.8 deep; bosses Ø8 up to the Tab5's and keyboard's backs, Ø7 at
-# (77, 76), which stands 0.6 from the battery.
-SCREWS = [(4, 4), (4, 76), (77, 4), (77, 76), (124, 4), (124, 76), (16, -8), (112, -8)]
-BOSS_D, CB_D, CB_H, HOLE = 8.0, 6.0, 1.8, 3.4
-BOSS_D_AT = {(77, 76): 7.0}
+# ---- FIT: clearances, by design (plan.md, Fit by design) ------------------------------------------------------------
+SIDE_GAP = 0.6          # wall to the kit's sides: still open at 0.7% shrink
+FOAM_GAP = 0.6          # skin to the kit's face: a 1.0 foam strip squeezed to 0.6
+SCREEN_MARGIN = 1.0     # the screen's opening outside the active area: still clear at full shrink and screw play
+BLOCK_GAP = 0.2         # the back cover's block to the housing's walls (printed to printed)
+BACK_GAP = 0.2          # the block's top to the kit's back, outside the lands
+BATTERY_GAP = 0.6       # round the battery (its drawing: ±0.2)
+GNSS_GAP = 0.3          # round the GNSS module
+TONGUE_GAP = 0.2        # the tongue in its groove, a side
+BUTTON_GAP = 0.4        # the power button's inner face to the Tab5's side
+
+# ---- SHAPE ----------------------------------------------------------------------------------------------------------
+WALL = 2.4              # walls, 5 lines
+SKIN = 1.6              # the front skin, 8 layers
+FRONT = FOAM_GAP + SKIN  # the front face: 2.2 in front of the kit
+PART = -21.6            # the parting line: below the SMA's nut, so the housing holds every side opening
+BACK = -29.4            # the back: 2.4 behind the battery's pocket floor
+FLOOR = -27.0           # the battery pocket's floor: 0.5 behind the battery (-26.5)
+X0, X1 = -SIDE_GAP - WALL, 128 + SIDE_GAP + WALL      # outside: -3.0 .. 131.0
+Y0, Y1 = -52 - SIDE_GAP - WALL, 80 + SIDE_GAP + WALL  # -55.0 .. 83.0
+R_OUT = 8.0             # corners in plan
+R_ROOM = 4.6            # the room's corners: the Tab5's R4 and the keyboard's R5, plus the gap
+FRONT_CHAMFER = 1.5     # 45°, round the front edge (on the bed)
+OPENING_CHAMFER = 0.8   # 45°, round the screen's and the keys' openings
+BACK_CHAMFER = 2.0      # 45°, round the back (on the bed)
+REVEAL = 0.4            # the V at the parting line: a 45° chamfer on each half's outer edge
+
+# Screws. The kit to the back cover: six M3 into the Tab5's own back screw holes, two into the keyboard's; their
+# heads (socket, Ø5.5) deep in Ø6.2 bores, on a 3.0 web under the land. The housing to the back cover: six M3 button
+# heads from the back into heat-set inserts (5 x 4) in bosses inside the housing's walls, below the kit.
+KIT_SCREWS = [(4, 4), (4, 76), (77, 4), (77, 76), (124, 4), (124, 76), (16, -8), (112, -8)]
+LAND_D = {(77, 76): 6.8, (124, 76): 7.6}   # the lands are Ø8; these two stand beside the battery
+WEB = 3.0
+HOUSING_SCREWS = [(1.9, -40), (1.9, 50), (126.1, -40), (126.1, 30), (64.0, -50.1), (20.0, 78.1)]
+BOSS_D, BOSS_TOP = 9.0, -15.6
+M3_CLEAR, M3_HEAD_BORE, M3_INSERT, M3_BUTTON_CB = 3.4, 6.2, 4.7, 6.0
+INSERT_DEPTH = 5.0
+
+ASA = ('ASA natural', (240, 230, 205))
+TPU = ('TPU 95A orange, light', (240, 140, 80))
 
 
 def rect(x0, y0, x1, y1, r=0):
@@ -44,16 +79,18 @@ def bodies_of(c):
     return [c.bRepBodies.item(i) for i in range(c.bRepBodies.count)]
 
 
-def chamfer_face_loops(c, body, z, dist, outer_only, axis='z'):
-    """Chamfers the edges of the flat face of body at axis = z (its outer loop only, or every loop)."""
+def chamfer_face_loops(c, body, v, dist, which='outer', axis='z'):
+    """Chamfers the loops of body's flat faces at axis = v: 'outer', 'inner' or 'all' of each face's loops."""
     edges = adsk.core.ObjectCollection.create()
     for f in body.faces:
         g = f.geometry
-        o = [g.origin.x, g.origin.y, g.origin.z][AX[axis]] * 10 if isinstance(g, adsk.core.Plane) else None
-        n = [g.normal.x, g.normal.y, g.normal.z][AX[axis]] if isinstance(g, adsk.core.Plane) else 0
-        if o is not None and abs(o - z) < 1e-3 and abs(abs(n) - 1) < 1e-6:
+        if not isinstance(g, adsk.core.Plane):
+            continue
+        o = [g.origin.x, g.origin.y, g.origin.z][AX[axis]] * 10
+        n = [g.normal.x, g.normal.y, g.normal.z][AX[axis]]
+        if abs(o - v) < 1e-3 and abs(abs(n) - 1) < 1e-6:
             for lp in f.loops:
-                if lp.isOuter or not outer_only:
+                if which == 'all' or (which == 'outer') == lp.isOuter:
                     for e in lp.edges:
                         edges.add(e)
     ch = c.features.chamferFeatures
@@ -62,48 +99,145 @@ def chamfer_face_loops(c, body, z, dist, outer_only, axis='z'):
     return ch.add(inp)
 
 
-def shell():
-    c = component('Case shell (ASA)')
-    s = prism(c, 'Case shell (ASA)', 'z', BACK, RIM, [rect(SX0, SY0, SX1, SY1, SR)])[0]
-    # The kit's room: 0.3 round it, down to 0.5 behind the battery.
-    prism(c, 'Room for the kit', 'z', FLOOR_IN, RIM + 0.1, [rect(KX0 - GAP, KY0 - GAP, KX1 + GAP, KY1 + GAP, 4 + GAP)], CUT, [s])
-    # Bosses from the floor up to the Tab5's and the keyboard's backs; two ribs up to the keyboard's thinner back.
-    prism(c, 'Screw bosses', 'z', FLOOR_IN, -12.0, [('circle', x, y, BOSS_D_AT.get((x, y), BOSS_D)) for x, y in SCREWS],
-          JOIN, [s])
-    prism(c, 'Ribs under the keyboard', 'z', FLOOR_IN, -9.8,
-          [rect(26, -41.0, 102, -39.1), rect(26, -29.0, 102, -27.1)], JOIN, [s])
-    # The screws: counterbore from the bed, the stacked bridge layers (a slot, then a square), the clearance hole.
-    prism(c, 'Counterbores', 'z', BACK - 0.1, BACK + CB_H, [('circle', x, y, CB_D) for x, y in SCREWS], CUT, [s])
-    prism(c, 'Bridge layer 1', 'z', BACK + CB_H, BACK + CB_H + 0.2,
-          [rect(x - 2.5, y - HOLE / 2, x + 2.5, y + HOLE / 2) for x, y in SCREWS], CUT, [s])
-    prism(c, 'Bridge layer 2', 'z', BACK + CB_H + 0.2, BACK + CB_H + 0.4,
-          [rect(x - HOLE / 2, y - HOLE / 2, x + HOLE / 2, y + HOLE / 2) for x, y in SCREWS], CUT, [s])
-    prism(c, 'Screw holes', 'z', BACK + CB_H + 0.4, -11.9, [('circle', x, y, HOLE) for x, y in SCREWS], CUT, [s])
-    # The left edge: one notch, open to the front so it prints with no bridge, over the four ports (the door closes
-    # it) and the power button (left open).
-    prism(c, 'Ports and power button', 'x', SX0 - 0.1, KX0 - GAP + 0.1, [rect(7.5, -13.6, 72.5, RIM + 0.1)], CUT, [s])
-    # The top edge: the first MMCX port; the second with the GNSS antenna's SMA in one opening, its roof at 45°.
-    prism(c, 'MMCX port', 'y', KY1 + GAP - 0.1, SY1 + 0.1, [('circle', 16.0, -7.25, 7.0)], CUT, [s])
-    prism(c, 'Antenna and MMCX port', 'y', KY1 + GAP - 0.1, SY1 + 0.1,
-          [('poly', [(61.0, -21.35), (57.1, -19.74), (55.5, -15.85), (55.5, -11.5), (65.0, -2.0), (68.0, -5.0),
-                     (68.0, -13.0), (66.5, -15.85), (64.9, -19.74)])], CUT, [s])
-    # Edges: 45° round the back (on the bed), 0.6 round the rim.
-    chamfer_face_loops(c, s, BACK, BACK_CHAMFER, True)
-    chamfer_face_loops(c, s, RIM, 0.6, False)
-    look(s, 'ASA natural', (240, 230, 205))
-    return s
+def ring(c, name, axis, v0, v1, outer, inner, bodies):
+    """Adds the band between two outlines (a tongue), from v0 to v1."""
+    prism(c, name, axis, v0, v1, [outer], JOIN, bodies)
+    prism(c, name + ' (inside)', axis, v0 - 0.1, v1, [inner], CUT, bodies_of(c))
 
 
-def port_door():
-    c = component('Port door (TPU 95A)')
-    # A flange 1.2 over the notch, a plug 2.0 into it (0.4 short of the Tab5), a pull tab in the flange's plane
-    # standing 2 in front of the rim.
-    d = prism(c, 'Port door (TPU 95A)', 'x', SX0 - 1.2, SX0,
-              [rect(6.0, -15.0, 62.0, RIM, 1.0), rect(30.0, -1.0, 40.0, RIM + 2.0, 1.0)])[0]
-    prism(c, 'Plug', 'x', SX0, KX0 - 0.4, [rect(7.65, -13.35, 61.9, RIM, 0.8)], JOIN, [d])
-    chamfer_face_loops(c, d, SX0 - 1.2, 0.4, True, 'x')
-    look(d, 'TPU 95A orange, light', (240, 140, 80))
+def outline(inset, r=None):
+    return rect(X0 + inset, Y0 + inset, X1 - inset, Y1 - inset, (R_OUT - inset) if r is None else r)
+
+
+def front_housing():
+    c = component('Case front housing (ASA)')
+    h = prism(c, 'Case front housing (ASA)', 'z', PART, FRONT, [outline(0)])[0]
+    chamfer_face_loops(c, h, FRONT, FRONT_CHAMFER, 'outer')
+    # The room for the kit: the gap round its sides, the foam's gap in front.
+    room = rect(-SIDE_GAP, -52 - SIDE_GAP, 128 + SIDE_GAP, 80 + SIDE_GAP, R_ROOM)
+    prism(c, 'Room for the kit', 'z', PART - 0.1, FOAM_GAP, [room], CUT, [h])
+    chamfer_face_loops(c, h, PART, REVEAL, 'outer')
+    # The front: the screen's opening, the keys' opening, chamfered; the grille over the keyboard's speaker slot.
+    m = SCREEN_MARGIN
+    scr = rect(SCREEN[0] - m, SCREEN[1] - m, SCREEN[2] + m, SCREEN[3] + m, 2.0)
+    prism(c, 'Screen opening', 'z', FOAM_GAP - 0.1, FRONT + 0.1, [scr, rect(*KEY_FIELD, 2.0)], CUT, [h])
+    chamfer_face_loops(c, h, FRONT, OPENING_CHAMFER, 'inner')
+    prism(c, 'Speaker grille', 'z', FOAM_GAP - 0.1, FRONT + 0.1,
+          [rect(91.0 + 4.2 * i, -2.0, 93.0 + 4.2 * i, -0.2, 0.9) for i in range(5)], CUT, [h])
+    # Bosses for the inserts, inside the walls below the kit; the inserts from the parting line.
+    prism(c, 'Insert bosses', 'z', PART, BOSS_TOP, [('circle', x, y, BOSS_D) for x, y in HOUSING_SCREWS], JOIN, [h])
+    prism(c, 'Insert seats', 'z', PART - 0.1, PART + INSERT_DEPTH,
+          [('circle', x, y, M3_INSERT) for x, y in HOUSING_SCREWS], CUT, [h])
+    # The tongue under the walls, into the back cover's groove: 0.8 wide, 0.8 deep, in the wall's middle.
+    mid = WALL / 2
+    ring(c, 'Tongue', 'z', PART - 0.8, PART, outline(mid - 0.4), outline(mid + 0.4), [h])
+    # Drains, at the parting line: two at the bottom edge's corners, two at the top's.
+    for x in (8.0, 112.0):
+        prism(c, 'Drain', 'y', Y0 - 0.1, -52 - SIDE_GAP + 0.1, [rect(x, PART - 0.9, x + 8.0, PART + 1.0)], CUT, [h])
+        prism(c, 'Drain', 'y', 80 + SIDE_GAP - 0.1, Y1 + 0.1, [rect(x, PART - 0.9, x + 8.0, PART + 1.0)], CUT, [h])
+    # USB-C: a rounded opening, the door's pocket 1.2 deep round it with the tab for its tether, a nail notch.
+    uy, uz = USB_C
+    w_in, w_out = X0 + 1.2, -SIDE_GAP
+    prism(c, 'USB-C opening', 'x', w_in - 0.1, w_out + 0.1, [rect(uy - 6.0, -11.8, uy + 6.0, -5.2, 3.2)], CUT, [h])
+    prism(c, 'USB-C door pocket', 'x', X0 - 0.1, w_in,
+          [rect(uy - 8.0, -13.8, uy + 8.0, -3.2, 5.2), rect(uy + 6.0, -10.0, uy + 12.2, -7.0, 1.5)], CUT, [h])
+    prism(c, 'USB-C door nail notch', 'x', X0 - 0.1, X0 + 0.8, [rect(uy - 9.2, -9.6, uy - 7.0, -7.4, 0.8)], CUT, [h])
+    prism(c, 'USB-C door tether hole', 'x', w_in - 0.1, w_out + 0.1, [('circle', uy + 10.5, uz, 2.0)], CUT, [h])
+    # The power button: a rounded hole, and the recess on the inside for the cap's flange.
+    by, bz = POWER_BUTTON
+    prism(c, 'Power button hole', 'x', X0 - 0.1, -1.4, [rect(by - 3.4, -8.6, by + 3.4, -4.6, 1.9)], CUT, [h])
+    prism(c, 'Power button recess', 'x', -1.4, w_out + 0.1, [rect(by - 3.8, -9.8, by + 3.8, -3.4, 2.4)], CUT, [h])
+    # The antenna's SMA bulkhead, through the top wall.
+    if ANTENNA == 'outside':
+        prism(c, 'SMA bulkhead hole', 'y', 80 + SIDE_GAP - 0.1, Y1 + 0.1, [('circle', SMA[0], SMA[1], 6.5)], CUT, [h])
+    look(h, *ASA)
+    return h
+
+
+def back_cover():
+    c = component('Case back cover (ASA)')
+    b = prism(c, 'Case back cover (ASA)', 'z', BACK, PART, [outline(0)])[0]
+    chamfer_face_loops(c, b, BACK, BACK_CHAMFER, 'outer')
+    chamfer_face_loops(c, b, PART, REVEAL, 'outer')
+    # The groove for the housing's tongue (a sealed case puts an O-ring cord in it).
+    mid = WALL / 2
+    prism(c, 'Groove', 'z', PART - 1.0, PART + 0.1, [outline(mid - 0.4 - TONGUE_GAP)], CUT, [b])
+    prism(c, 'Groove (inside)', 'z', PART - 1.0, PART, [outline(mid + 0.4 + TONGUE_GAP)], JOIN, bodies_of(c))
+    b = bodies_of(c)[0]
+    # The block: up inside the housing's walls to the kit's back, solid at a low infill.
+    g = SIDE_GAP - BLOCK_GAP
+    top = -12.0 - BACK_GAP
+    block = rect(-g, -52 - g, 128 + g, 80 + g, R_ROOM - BLOCK_GAP)
+    prism(c, 'Block', 'z', PART - 0.1, top, [block], JOIN, [b])
+    # Under the keyboard's thinner part (its back at -9.8) the block comes up to 0.2 behind it, round its feet.
+    prism(c, 'Under the keyboard', 'z', top, -9.8 - BACK_GAP, [rect(0.6, -51.4, 127.4, -18.2, 4.4)], JOIN, [b])
+    prism(c, 'Keyboard feet', 'z', top - 0.2, -9.6,
+          [rect(6.8, -49.4, 25.2, -44.6, 1.4), rect(102.8, -49.4, 121.2, -44.6, 1.4)], CUT, [b])
+    # Lands under the kit's screws: the only places the kit's back touches.
+    prism(c, 'Lands', 'z', top, -12.0, [('circle', x, y, LAND_D.get((x, y), 8.0)) for x, y in KIT_SCREWS], JOIN, [b])
+    # Pockets: the GNSS module and its SMA, the battery, the battery's release button.
+    gg = GNSS_GAP
+    prism(c, 'GNSS pocket', 'z', -20.0, top + 0.1, [rect(27 - gg, 13 - gg, 81 + gg, 67 + gg, 5 + gg)], CUT, [b])
+    # The SMA's bracket is 16 wide; past it, room for the plug or a bulkhead adapter.
+    prism(c, 'SMA pocket', 'z', -21.4, top + 0.1, [rect(SMA[0] - 8.3, 66.0, SMA[0] + 8.3, 80 + g + 0.1, 1.0)], CUT, [b])
+    bg = BATTERY_GAP
+    prism(c, 'Battery pocket', 'z', FLOOR, top + 0.1, [rect(81.08 - bg, 9.49 - bg, 119.48 + bg, 80 + g + 0.1, 1.0)],
+          CUT, [b])
+    prism(c, 'Release button pocket', 'z', -26.6, top + 0.1, [rect(121.1, 46.1, 126.3, 53.9, 1.0)], CUT, [b])
+    # Notches for the housing's insert bosses.
+    prism(c, 'Boss notches', 'z', PART, BOSS_TOP + 0.2,
+          [('circle', x, y, BOSS_D + 0.6) for x, y in HOUSING_SCREWS], CUT, [b])
+    # The kit's screws: a bore from the back for the head, the stacked bridge layers, the hole through the web.
+    seat = -12.0 - WEB
+    prism(c, 'Kit screw bores', 'z', BACK - 0.1, seat, [('circle', x, y, M3_HEAD_BORE) for x, y in KIT_SCREWS], CUT, [b])
+    prism(c, 'Kit screw bridge 1', 'z', seat, seat + 0.2,
+          [rect(x - 3.1, y - M3_CLEAR / 2, x + 3.1, y + M3_CLEAR / 2) for x, y in KIT_SCREWS], CUT, [b])
+    prism(c, 'Kit screw bridge 2', 'z', seat + 0.2, seat + 0.4,
+          [rect(x - M3_CLEAR / 2, y - M3_CLEAR / 2, x + M3_CLEAR / 2, y + M3_CLEAR / 2) for x, y in KIT_SCREWS],
+          CUT, [b])
+    prism(c, 'Kit screw holes', 'z', seat + 0.4, -11.9, [('circle', x, y, M3_CLEAR) for x, y in KIT_SCREWS], CUT, [b])
+    # The housing's screws: counterbore, bridge layers, the hole up to the parting line.
+    cb = BACK + 1.8
+    prism(c, 'Housing screw counterbores', 'z', BACK - 0.1, cb,
+          [('circle', x, y, M3_BUTTON_CB) for x, y in HOUSING_SCREWS], CUT, [b])
+    prism(c, 'Housing screw bridge 1', 'z', cb, cb + 0.2,
+          [rect(x - 3.0, y - M3_CLEAR / 2, x + 3.0, y + M3_CLEAR / 2) for x, y in HOUSING_SCREWS], CUT, [b])
+    prism(c, 'Housing screw bridge 2', 'z', cb + 0.2, cb + 0.4,
+          [rect(x - M3_CLEAR / 2, y - M3_CLEAR / 2, x + M3_CLEAR / 2, y + M3_CLEAR / 2) for x, y in HOUSING_SCREWS],
+          CUT, [b])
+    prism(c, 'Housing screw holes', 'z', cb + 0.4, PART + 0.1, [('circle', x, y, M3_CLEAR) for x, y in HOUSING_SCREWS],
+          CUT, [b])
+    chamfer_face_loops(c, b, BACK, 0.4, 'inner')
+    look(b, *ASA)
+    return b
+
+
+def usb_c_door():
+    """A flush plug: its face in the pocket, the plug in the opening, a pin through the tether hole with a knob behind
+    the wall, so the door hangs on it when open."""
+    c = component('Case USB-C door (TPU 95A)')
+    uy, uz = USB_C
+    w_in = X0 + 1.2
+    d = prism(c, 'Case USB-C door (TPU 95A)', 'x', X0, w_in,
+              [rect(uy - 7.8, -13.6, uy + 7.8, -3.4, 5.0), rect(uy + 6.0, -9.8, uy + 12.0, -7.2, 1.3)])[0]
+    prism(c, 'Plug', 'x', w_in, -0.8, [rect(uy - 5.85, -11.65, uy + 5.85, -5.35, 3.05)], JOIN, [d])
+    prism(c, 'Tether pin', 'x', w_in, -SIDE_GAP, [('circle', uy + 10.5, uz, 1.8)], JOIN, [d])
+    prism(c, 'Tether knob', 'x', -SIDE_GAP, -0.4, [('circle', uy + 10.5, uz, 2.4)], JOIN, [d])
+    prism(c, 'Tether knob rim', 'x', -0.4, -0.2, [('circle', uy + 10.5, uz, 3.0)], JOIN, [d])
+    chamfer_face_loops(c, d, X0, 0.4, 'outer', 'x')
+    look(d, *TPU)
     return d
+
+
+def power_button():
+    """A cap flush in the wall; its flange inside, in the wall's recess, held there by the kit."""
+    c = component('Case power button (TPU 95A)')
+    by, bz = POWER_BUTTON
+    k = prism(c, 'Case power button (TPU 95A)', 'x', -1.4, -BUTTON_GAP, [rect(by - 3.6, -9.6, by + 3.6, -3.6, 2.2)])[0]
+    prism(c, 'Cap', 'x', X0, -1.4, [rect(by - 3.25, -8.45, by + 3.25, -4.75, 1.75)], JOIN, [k])
+    chamfer_face_loops(c, k, -BUTTON_GAP, 0.4, 'outer', 'x')
+    look(k, *TPU)
+    return k
 
 
 def show_screen(png='screen_35.2_stage.png'):
@@ -139,11 +273,16 @@ def show_screen(png='screen_35.2_stage.png'):
 
 
 def build_case():
-    for occ in [o for o in root.occurrences if o.component.name.startswith(('Case ', 'Port door'))]:
+    for occ in [o for o in root.occurrences if o.component.name.startswith(('Case', 'Port door'))]:
         occ.deleteMe()
-    shell()
-    print('built the shell')
-    port_door()
-    print('built the port door')
+    front_housing()
+    print('built the front housing')
+    back_cover()
+    print('built the back cover')
+    usb_c_door()
+    power_button()
+    print('built the USB-C door and the power button')
     show_screen()
     print("the screen shows the station's stage")
+    print('kit screws: M3 x %.0f into the Tab5, M3 x %.0f into the keyboard (socket heads)'
+          % (WEB + TAB5_SCREW_DEPTH, WEB + KEYBOARD_SCREW_DEPTH))

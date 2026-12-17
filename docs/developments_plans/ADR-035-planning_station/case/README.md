@@ -125,12 +125,10 @@ For a measurement on a real Tab5, keyboard and module:
 - Sizes read off a picture's pixels (the Tab5's screen area, the battery's undimensioned details) are good to about
   0.3. For a fit, measure the real part.
 
-## The case (2026-12-17)
+## The case (2026-12-18)
 
-ADR-035 step 7, drawn around these parts: an ASA shell that closes round the whole kit and a TPU 95A door over the
-left edge's ports. `build_station_case.py` builds them in the parts' design; `case_shell_asa.step` and
-`case_port_door_tpu95a.step` are the parts alone. What it is,
-why, how it goes together and prints, and what is still to measure: [plan.md](plan.md).
-
-The first concept (an ASA plate under a stretched TPU sleeve) was replaced as too hard to print; it is in this
-folder's history before 2026-12-17's shell.
+ADR-035 step 7, drawn around these parts: a front housing and a back cover in ASA, a USB-C door and a power button
+in TPU 95A. `build_station_case.py` builds them in the parts' design, the kit's unmeasured numbers named at its top;
+`case_front_housing_asa.step`, `case_back_cover_asa.step`, `case_usb_c_door_tpu95a.step` and
+`case_power_button_tpu95a.step` are the parts alone. What it is, why, how it goes together and prints, and what is
+still to measure: [plan.md](plan.md).
