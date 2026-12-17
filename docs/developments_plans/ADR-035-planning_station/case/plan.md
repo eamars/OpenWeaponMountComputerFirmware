@@ -50,7 +50,8 @@ cover** closes it from behind. Both are ASA, natural.
   USB-C door and the power button sit flush in pockets.
 - **Two colours, with meaning:** natural ASA for the housing; the two things a hand works (the USB-C door and the power
   button) in orange TPU 95A.
-- **No screw on the front or the sides.** All screws enter from the back, their heads in counterbores.
+- **No screw on the front.** The kit's eight enter from the back, deep in their bores; the housing's six are flush
+  countersunk heads in a row just above the reveal, three on each side (see Holding the housing on).
 - **The parting line is 7.8 mm above the back** (23.8 mm behind the front face), below the GNSS antenna's SMA, so
   every opening in the sides is in the front housing and the SMA bulkhead's nut clamps a whole wall. The back cover is a
   plate with a block rising from it inside the housing's walls (0.2 mm off them) up to the kit's back. The skin lies
@@ -84,8 +85,9 @@ Every step is done face down, on a soft cloth: the front housing is the tray the
 
 ![4. Closed: six screws into the housing](assembly_4_closed.png)
 
-4. **Close it.** Six M3 × 10 button heads through the back cover into the housing's corbels. They cut their own
-   thread the first time: snug, not tight (ASA strips). With the antenna outside, the O-ring and nut on the adapter's
+4. **Close it.** Six M3 × 8 countersunk (ISO 10642), three a side, through the side walls just above the reveal
+   into the back cover's block. They cut their own thread the first time: turn until the head sits flush, no
+   further (ASA strips). With the antenna outside, the O-ring and nut on the adapter's
    bulkhead thread outside, then the antenna or the dust cap.
 
 **Taking it apart** is the same backwards: six screws out, lift the kit on its cover out of the housing. The battery
@@ -109,7 +111,7 @@ Each opening of the kit, and what each option does with it. Closed means a solid
 | GNSS antenna | Inside or out | Either way below: outside, a U-slot under the bulkhead, filled by the back cover's key | The same, the bulkhead's O-ring |
 | microSD, tripod nut, battery | No | Inside | Inside |
 | Parting line | | Tongue in groove, 0.2 mm a side: a labyrinth, and the drains below | A silicone O-ring cord, Ø1.5, in the groove, 25% squeezed |
-| Screw holes | | Counterbores, open | The kit's eight screws with bonded sealing washers; the housing's six screws outside the O-ring, into the corbels' blind holes |
+| Screw holes | | Counterbores, open | The kit's eight screws with bonded sealing washers; the housing's six side screws with a dab of sealant under their heads |
 | Breathing | | The drains | An adhesive ePTFE vent on the back: a sealed box must breathe, or it pumps water in as it warms and cools |
 
 **Water that gets in drains out** (splash-resistant): it enters at the keys and the grille, runs down the gaps
@@ -133,7 +135,7 @@ chamfered edges, so rain runs off it when the station is tilted.
 No test prints. The fit holds for the printer's and the parts' whole spread, by these rules:
 - **One datum.** The kit is located by its eight screws into the back cover, its back on the back cover's flat lands.
   Nowhere else does rigid meet rigid on the kit: the sides have clearance, the front meets foam.
-- **Printed parts mate with printed parts** at the tongue, the corbels and the antenna's key. Both halves are ASA from
+- **Printed parts mate with printed parts** at the tongue, the side screws' holes and the antenna's key. Both halves are ASA from
   the same printer, so they shrink alike and these fits hold whatever ASA's shrink is.
 - **The shrink is taken out where printed meets bought.** ASA shrinks 0.4 to 0.7% across the bed and the profile does
   not compensate: across the kit's screws (120 mm apart) the end holes would land up to 0.42 mm off, more than an M3
@@ -158,7 +160,6 @@ side (not yet measured), the kit's float on its screws ±0.2 (Ø3.4 holes), the 
 | Screen opening to the active area | 1.0 a side | 0.4 (float 0.4, the drawing ±0.2) | The pixels stay uncovered |
 | Skin to the screen's border | Foam 1.0 squeezed to 0.6 | 0.4 to 0.8 (the kit's thickness ±0.2) | Foam works from 0.2 to 0.6 squeeze |
 | Tongue in groove | 0.2 a side | 0.15 to 0.25 | Both parts shrink alike |
-| Corbel in the cover's block | 0.3 round it | 0.25 | Both parts shrink alike |
 | Battery in its pocket | 0.6 a side | 0.3 | The latch holds it |
 | USB-C plug in its opening | 0.05 interference a side | 0 to 0.1 | TPU 95A gives; the tether keeps the door anyway |
 | USB-C door in its pocket | 0.1 a side, on 45° sides | 0 to 0.15 | TPU 95A gives |
@@ -173,8 +174,8 @@ need them: see Printability, by the slicer, below.
 
 | Part | On the bed | Time, filament | Notes |
 |---|---|---|---|
-| Front housing, ASA | Its front face | 1 h 42 min, 38 g | The face is the cleanest surface the printer makes; the front edge's and the openings' chamfers are on the bed. The walls rise straight; the corbels grow out of them at 45°; the tongue is on top. No support |
-| Back cover, ASA | Its back | 2 h 12 min, 138 g at 40% infill (95 g at 15%) | Counterbores on the bed with stacked bridge layers; the pockets rise from it; the groove is on top. The block is a spacer: 15% infill is plenty |
+| Front housing, ASA | Its front face | 1 h 32 min, 36 g | The face is the cleanest surface the printer makes; the front edge's and the openings' chamfers are on the bed. The walls rise straight, nothing inside them; the side screws' holes and countersinks are side holes under 7 mm; the tongue is on top. No support |
+| Back cover, ASA | Its back | 2 h 4 min, 138 g at 40% infill | Counterbores on the bed with stacked bridge layers; the pockets rise from it; the side screws' pilots are side holes; the groove is on top. The block is a spacer: 15% infill saves about 40 g, not time |
 | USB-C door, TPU 95A | Its outer face | 2 min, 0.5 g | Main nozzle, 0.4; the tapered edge narrows upward |
 | Power button, TPU 95A | Its flange | 2 min, 0.2 g | |
 | Keyboard skin (sealed), TPU 95A | Its inside face | | Each key's pocket is a 9 mm bridge |
@@ -188,7 +189,7 @@ turning and no shrink setting.
 | | Splash-resistant | Sealed adds |
 |---|---|---|
 | Printed | Front housing, back cover (with drains), USB-C door, power button | A back cover without drains, a keyboard skin |
-| Bought | 8 M3 × 8 socket heads (the kit; length from the kit), 6 M3 × 10 button heads (the housing), closed-cell foam strip 1.0 × 4 mm, about 0.7 m | Silicone O-ring cord Ø1.5, 8 M3 bonded sealing washers, an acoustic membrane, an ePTFE vent, a brush-on coat |
+| Bought | 8 M3 × 8 socket heads (the kit; length from the kit), 6 M3 × 8 countersunk, ISO 10642 (the housing), closed-cell foam strip 1.0 × 4 mm, about 0.7 m | Silicone O-ring cord Ø1.5, 8 M3 bonded sealing washers, an acoustic membrane, an ePTFE vent, a brush-on coat |
 | Antenna, outside | SMA male to bulkhead female adapter, straight, with its O-ring and nut; a dust cap | |
 | Antenna, inside | Ceramic active patch with its cable | |
 
@@ -219,16 +220,48 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
   the screen's active area, the key field, how deep the Tab5's and the keyboard's screw holes go, where the USB-C
   port, the power button and the SMA are, and the antenna inside or out. The clearances and ASA's shrink are named
   under FIT. A measurement changes a number there and the builder is run again.
-- **Screws** at today's numbers: 8 × M3 × 8 socket heads for the kit (3 mm web plus 5 mm into the kit), 6 × M3 × 10
-  button heads for the housing (6 mm through the back cover, 4 mm into the corbel).
+- **Screws** at today's numbers: 8 × M3 × 8 socket heads for the kit (3 mm web plus 5 mm into the kit), 6 × M3 × 8
+  countersunk for the housing (through the 2.4 mm wall and the 0.2 gap, 5.4 mm into the block).
+- **The way in is checked too:** `assembly_check()` walks step 3, the kit on its cover sliding into the housing, and
+  lists anything in the way. The case goes in clear.
 - **Checked in Fusion:** no part of the case touches the kit or another part of the case, but the door's plug in its
   opening (the press fit). The keep-outs it covers are the closed ones (Port A, jack, USB-A, the MMCX ports, camera,
   microphones, the battery's way out), the USB-C port and the power button under their door and cap, the speaker
   slot under its grille.
 - **The `design-for-3dp` checker,** each part in its print orientation: no failure. It warns of sharp small vertical
-  edges (the corbels, drains, the key) and of the door's tether knob, which steps out 0.3 mm in TPU; the slicer
+  edges (drains, the key) and of the door's tether knob, which steps out 0.3 mm in TPU; the slicer
   prints both without support.
 - **Volumes:** front housing 38 cm³, back cover 239 cm³, door and button under 1 cm³.
+
+## Holding the housing on (2026-12-18)
+
+**The dead end.** The kit and the back cover's block go into the housing through the parting line, and the kit fills
+the room in plan. Walking step 3 in Fusion (the kit on its cover moved in a few mm at a time) showed the corbels in
+the way: from 18 mm short of home the Tab5 and the keyboard hit four of them, from 10 mm the block hits all six. The
+insert bosses before them had the same fault. The checks until then only looked at the case closed.
+
+**The rule:** whatever holds the housing to the cover lies outside the kit's outline, in the 2.4 mm wall and the
+0.6 mm gap.
+
+Screened against it and left out: M2 screws from the back into the 2.4 mm wall (0.3 mm round a Ø1.8 hole; the skill
+asks 1.9); hooks on one wall and screws on the other (tilting in with 0.6 mm to spare leaves under 0.4 mm of hook, and
+screws still show); a sleeve sliding on from the top edge (a seam across the face, an end cap); bonding tape (the
+battery could not be reached); magnets (weak at Ø2 mm, and the GNSS module carries a magnetometer). Built as
+`FASTENING` in the builder and checked the same way (the way in, closed, the checker, the slicer on the owner's
+profile):
+
+| | Side screws (built) | Snap beads | Thick walls, screws from the back |
+|---|---|---|---|
+| Size | 134 × 138 × 31.6 | 134 × 138 × 31.6 | 145.6 × 149.6 × 31.6 |
+| The way in | Clear | Clear for the kit; the block springs the walls 0.2 mm past the beads, by design | Clear |
+| Closed, checker, slicer | No contact, no failure, no support but the bores' bridge layers | The same | The same, and its own counterbores' bridge layers |
+| Print, ASA at 40% | 3 h 37 min, 174 g | 3 h 34 min, 174 g | 4 h 57 min, 239 g |
+| How well it holds | 6 × M3, 5.4 mm in the block | About 100 N for all four by hand calculation (the wall a plate held by the skin, E 2 GPa, 0.2 mm spring, 45° ramp); 50 to 200 N with the wall's stiffness and the fit's ±0.1 mm. Only a print would tell | 6 × M3, 4 mm in the wall |
+| Opening it | Six screws | Prying at the drains; the beads wear | Six screws |
+| Looks | Six flush heads above the reveal, three a side | Nothing shows | Nothing shows; a border 6 mm wider |
+| Knock-on | None | None | USB-C at the end of a 9 mm tunnel; the antenna bulkhead's thread cannot pass the wall |
+
+The owner chose the side screws (2026-12-18). The other two stay as `FASTENING = 'snaps'` and `'wall_screws'`.
 
 ## Printability, by the slicer (2026-12-18)
 
@@ -239,7 +272,7 @@ only, at the profile's 30° threshold; then where the G-code lays support was ma
 
 | Part | Before | Now |
 |---|---|---|
-| Front housing | Support towers 17 mm tall from the bed, through the screen's and keys' openings, under four of the six insert bosses (each a ledge 7 mm out from its wall, held on one side); the other two have only the skin under them, so they would print in the air. Support at the USB-C door pocket's top edge, a 1.2 mm ledge | No support. The bosses are corbels at 45°; the pocket's sides are at 45° under a 0.4 rim. Three short overhang walls remain (the pocket's rim, the button's hole), each under 0.5 mm |
+| Front housing | Support towers 17 mm tall from the bed, through the screen's and keys' openings, under four of the six insert bosses (each a ledge 7 mm out from its wall, held on one side); the other two have only the skin under them, so they would print in the air. Support at the USB-C door pocket's top edge, a 1.2 mm ledge | No support. The bosses became corbels at 45°, then went (they blocked the way in: Holding the housing on); the pocket's sides are at 45° under a 0.4 rim. Short overhang walls remain at the pocket's rim, the button's hole and the side screws' holes, each under 0.5 mm |
 | Back cover | Support in the kit's eight screw bores, under their stacked bridge layers | The same, and only there: with supports off, as the owner prints, these are the stacked bridge layers the skill describes, which need none |
 | USB-C door, power button | None | None |
 

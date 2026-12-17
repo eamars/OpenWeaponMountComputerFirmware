@@ -41,13 +41,18 @@ TONGUE_GAP = 0.2        # the tongue in its groove, a side
 BUTTON_GAP = 0.2        # the power button's inner face to the Tab5's side: its dead travel
 DOOR_GAP = 0.1          # the USB-C door's edge in its pocket, a side
 PLUG_FIT = 0.05         # the door's plug over the opening, a side: a light press fit in TPU
-CORBEL_GAP = 0.3        # the back cover's block round the housing's corbels
 KEY_GAP = 0.15          # the back cover's key in the antenna slot, a side
 SHRINK_XY = 0.0055      # ASA's shrink across the bed with the profile's no compensation (0.4-0.7 %): the print files
                         # for the ASA parts are made this much larger in X and Y, not in Z (the layer grid)
 
 # ---- SHAPE ----------------------------------------------------------------------------------------------------------
-WALL = 2.4              # walls, 5 lines
+# How the housing is held to the back cover. Whatever holds it must lie outside the kit's outline: the kit and the
+# back cover's block go in through the parting line, so anything inside their outline below the kit is in their way.
+# That leaves the wall and the gap. 'side_screws': flush countersunk M3 through the side walls into the block.
+# 'snaps': 45° beads inside the walls in a groove round the block. 'wall_screws': walls thick enough to take M3
+# from the back (8.2 mm: the counterbore clear of the back chamfer, the thread 1.9 mm from the room).
+FASTENING = globals().get('FASTENING', 'side_screws')
+WALL = 8.2 if FASTENING == 'wall_screws' else 2.4   # walls; 2.4 is 5 lines
 SKIN = 1.6              # the front skin, 8 layers
 FRONT = FOAM_GAP + SKIN  # the front face: 2.2 in front of the kit
 PART = -21.6            # the parting line: below the SMA's nut, so the housing holds every side opening
@@ -63,17 +68,25 @@ BACK_CHAMFER = 1.5      # 45°, round the back (on the bed), as the front
 REVEAL = 0.4            # the V at the parting line: a 45° chamfer on each half's outer edge
 
 # Screws. The kit to the back cover: six M3 into the Tab5's own back screw holes, two into the keyboard's; their
-# heads (socket, Ø5.5) deep in Ø6.2 bores, on a 3.0 web under the land. The housing to the back cover: six M3 button
-# heads from the back, cutting their thread in Ø2.8 holes in corbels inside the housing's walls, below the kit. A
-# corbel grows out of its wall at 45° (no support, printed face down); an insert would need a boss standing 7 mm
-# out from the wall with nothing under it.
+# heads (socket, Ø5.5) deep in Ø6.2 bores, on a 3.0 web under the land. The housing to the back cover: see
+# FASTENING; each screw cuts its own thread in a Ø2.8 hole.
 KIT_SCREWS = [(4, 4), (4, 76), (77, 4), (77, 76), (124, 4), (124, 76), (16, -8), (112, -8)]
 LAND_D = {(77, 76): 6.8, (124, 76): 7.6}   # the lands are Ø8; these two stand beside the battery
 WEB = 3.0
-HOUSING_SCREWS = [(1.9, -40), (1.9, 50), (126.1, -40), (126.1, 30), (64.0, -50.1), (20.0, 78.1)]
-CORBEL_W = 6.8            # along the wall: the hole and 2.0 a side
 M3_CLEAR, M3_HEAD_BORE, M3_TAP, M3_BUTTON_CB = 3.4, 6.2, 2.8, 6.0
+# 'wall_screws': M3 x 10 button heads from the back, 4.9 from the outside (the counterbore 0.4 inside the chamfer).
+HOUSING_SCREWS = [(X0 + 4.9, -40), (X0 + 4.9, 50), (X1 - 4.9, -40), (X1 - 4.9, 30), (64.0, Y0 + 4.9), (20.0, Y1 - 4.9)]
 TAP_DEPTH = 5.0           # the tapped hole's depth from the parting line; an M3 x 10 goes 4.0 in
+# 'side_screws': M3 x 8 countersunk (ISO 10642), on the left and right walls, (wall, along); centred 4.0 above the
+# parting line, so the head (its Ø6.8 countersink) is wholly in the housing's wall and the screw in the block's solid.
+SIDE_SCREWS = [('L', -35), ('L', 15), ('L', 65), ('R', -35), ('R', 15), ('R', 65)]
+SIDE_Z = PART + 4.0
+SIDE_DEPTH = 6.0          # the pilot's depth in the block
+M3_CSK = 6.8              # the countersink: ISO 10642 allows the head 6.72 across, so it sits flush or just below
+# 'snaps': (wall, middle, length) of each bead; the bead 0.4 high at 45° both sides, so it prints face down and
+# lets go to a firm pull. It stands 0.2 into the block's 0.2 gap: the wall springs 0.2 as the block passes.
+BEADS = [('L', 15, 30), ('R', 15, 30), ('B', 64, 30), ('T', 37, 24)]
+BEAD_Z, BEAD_H = PART + 3.6, 0.4
 
 ASA = ('ASA natural', (240, 230, 205))
 TPU = ('TPU 95A orange, light', (240, 140, 80))
@@ -120,21 +133,15 @@ def ring(c, name, axis, v0, v1, outer, inner, bodies):
     prism(c, name + ' (inside)', axis, v0 - 0.1, v1, [inner], CUT, bodies_of(c))
 
 
-def corbel(x, y, grow=0.0):
-    """A corbel's section, for a prism along its wall: (axis, along, poly). grow widens it all round (a cut for it)."""
-    top = -12.0 - BACK_GAP
-    if abs(x - (X0 + 4.9)) < 1e-6 or abs(x - (X1 - 4.9)) < 1e-6:
-        axis, along, c = 'y', y, x
-        wall, sign = (-SIDE_GAP, 1) if x < 64 else (128 + SIDE_GAP, -1)
-    else:
-        axis, along, c = 'x', x, y
-        wall, sign = (-52 - SIDE_GAP, 1) if y < 0 else (80 + SIDE_GAP, -1)
-    reach = abs(c - wall) + M3_TAP / 2 + 2.0 + grow
-    s = grow * 2 ** 0.5
-    k = lambda r: wall + sign * r
-    poly = [(k(-1.0), top + (0.1 if grow else 0)), (k(s), top + (0.1 if grow else 0)),
-            (k(reach), top - reach + s), (k(reach), PART), (k(-1.0), PART)]
-    return axis, along, poly
+def wall_frame(wall):
+    """A wall's frame: (its normal axis, the axis along it, its inside face, its outside face, the sign into the room)."""
+    return {'L': ('x', 'y', -SIDE_GAP, X0, 1), 'R': ('x', 'y', 128 + SIDE_GAP, X1, -1),
+            'B': ('y', 'x', -52 - SIDE_GAP, Y0, 1), 'T': ('y', 'x', 80 + SIDE_GAP, Y1, -1)}[wall]
+
+
+def through(axis, a, b, shapes, comp, name, bodies, op=CUT):
+    """A prism between a and b along axis, whichever is larger."""
+    return prism(comp, name, axis, min(a, b), max(a, b), shapes, op, bodies)
 
 
 def outline(inset, r=None):
@@ -156,12 +163,23 @@ def front_housing():
     chamfer_face_loops(c, h, FRONT, OPENING_CHAMFER, 'inner')
     prism(c, 'Speaker grille', 'z', FOAM_GAP - 0.1, FRONT + 0.1,
           [rect(91.0 + 4.2 * i, -2.0, 93.0 + 4.2 * i, -0.2, 0.9) for i in range(5)], CUT, [h])
-    # Corbels for the back cover's screws, inside the walls below the kit; the screws tap their own thread.
-    for x, y in HOUSING_SCREWS:
-        axis, along, poly = corbel(x, y)
-        prism(c, 'Corbel', axis, along - CORBEL_W / 2, along + CORBEL_W / 2, [('poly', poly)], JOIN, [h])
-    prism(c, 'Corbel holes', 'z', PART - 0.1, PART + TAP_DEPTH,
-          [('circle', x, y, M3_TAP) for x, y in HOUSING_SCREWS], CUT, [h])
+    # What holds it to the back cover (FASTENING).
+    if FASTENING == 'wall_screws':
+        prism(c, 'Housing screw holes', 'z', PART - 0.1, PART + TAP_DEPTH,
+              [('circle', x, y, M3_TAP) for x, y in HOUSING_SCREWS], CUT, [h])
+    elif FASTENING == 'side_screws':
+        for wall, a in SIDE_SCREWS:
+            n, _, inside, outside, s = wall_frame(wall)
+            through(n, outside - 0.1 * s, inside + 0.1 * s, [('circle', a, SIDE_Z, M3_CLEAR)], c, 'Side screw hole', [h])
+            near = (outside, a, SIDE_Z) if n == 'x' else (a, outside, SIDE_Z)
+            chamfer_face_loops(c, h, outside, (M3_CSK - M3_CLEAR) / 2, 'inner', n, near=near)
+    elif FASTENING == 'snaps':
+        for wall, a, length in BEADS:
+            n, along, w, _, s = wall_frame(wall)
+            k = lambda r: w + s * r
+            z = BEAD_Z
+            poly = [(k(-0.5), z - BEAD_H), (k(0), z - BEAD_H), (k(BEAD_H), z), (k(0), z + BEAD_H), (k(-0.5), z + BEAD_H)]
+            prism(c, 'Snap bead', along, a - length / 2, a + length / 2, [('poly', poly)], JOIN, [h])
     # The tongue under the walls, into the back cover's groove: 0.8 wide, 0.8 deep, in the wall's middle.
     mid = WALL / 2
     ring(c, 'Tongue', 'z', PART - 0.8, PART, outline(mid - 0.4), outline(mid + 0.4), [h])
@@ -230,11 +248,19 @@ def back_cover():
     prism(c, 'Battery pocket', 'z', FLOOR, top + 0.1, [rect(81.08 - bg, 9.49 - bg, 119.48 + bg, 80 + g + 0.1, 1.0)],
           CUT, [b])
     prism(c, 'Release button pocket', 'z', -26.6, top + 0.1, [rect(121.1, 46.1, 126.3, 53.9, 1.0)], CUT, [b])
-    # Room for the housing's corbels.
-    for x, y in HOUSING_SCREWS:
-        axis, along, poly = corbel(x, y, CORBEL_GAP)
-        w = CORBEL_W / 2 + CORBEL_GAP
-        prism(c, 'Room for a corbel', axis, along - w, along + w, [('poly', poly)], CUT, [b])
+    # What holds the housing (FASTENING): the side screws' pilots, the beads' grooves.
+    if FASTENING == 'side_screws':
+        for wall, a in SIDE_SCREWS:
+            n, _, inside, _, s = wall_frame(wall)
+            through(n, inside, inside + s * (BLOCK_GAP + SIDE_DEPTH), [('circle', a, SIDE_Z, M3_TAP)], c,
+                    'Side screw pilot', [b])
+    elif FASTENING == 'snaps':
+        for wall, a, length in BEADS:
+            n, along, w, _, s = wall_frame(wall)
+            k = lambda r: w + s * r
+            z = BEAD_Z
+            poly = [(k(0.1), z - BEAD_H - 0.15), (k(BEAD_H + 0.15), z), (k(0.1), z + BEAD_H + 0.15)]
+            prism(c, 'Snap groove', along, a - length / 2 - 0.5, a + length / 2 + 0.5, [('poly', poly)], CUT, [b])
     # The key that fills the antenna's slot below the bulkhead.
     if ANTENNA == 'outside':
         sx, sz = SMA
@@ -250,17 +276,15 @@ def back_cover():
           [rect(x - M3_CLEAR / 2, y - M3_CLEAR / 2, x + M3_CLEAR / 2, y + M3_CLEAR / 2) for x, y in KIT_SCREWS],
           CUT, [b])
     prism(c, 'Kit screw holes', 'z', seat + 0.4, -11.9, [('circle', x, y, M3_CLEAR) for x, y in KIT_SCREWS], CUT, [b])
-    # The housing's screws: counterbore, bridge layers, the hole up to the parting line.
-    cb = BACK + 1.8
-    prism(c, 'Housing screw counterbores', 'z', BACK - 0.1, cb,
-          [('circle', x, y, M3_BUTTON_CB) for x, y in HOUSING_SCREWS], CUT, [b])
-    prism(c, 'Housing screw bridge 1', 'z', cb, cb + 0.2,
-          [rect(x - 3.0, y - M3_CLEAR / 2, x + 3.0, y + M3_CLEAR / 2) for x, y in HOUSING_SCREWS], CUT, [b])
-    prism(c, 'Housing screw bridge 2', 'z', cb + 0.2, cb + 0.4,
-          [rect(x - M3_CLEAR / 2, y - M3_CLEAR / 2, x + M3_CLEAR / 2, y + M3_CLEAR / 2) for x, y in HOUSING_SCREWS],
-          CUT, [b])
-    prism(c, 'Housing screw holes', 'z', cb + 0.4, PART + 0.1, [('circle', x, y, M3_CLEAR) for x, y in HOUSING_SCREWS],
-          CUT, [b])
+    # The housing's screws from the back ('wall_screws'): counterbore, bridge layers, the hole up to the parting line.
+    if FASTENING == 'wall_screws':
+        cb, hs = BACK + 1.8, HOUSING_SCREWS
+        prism(c, 'Housing screw counterbores', 'z', BACK - 0.1, cb, [('circle', x, y, M3_BUTTON_CB) for x, y in hs], CUT, [b])
+        prism(c, 'Housing screw bridge 1', 'z', cb, cb + 0.2,
+              [rect(x - 3.0, y - M3_CLEAR / 2, x + 3.0, y + M3_CLEAR / 2) for x, y in hs], CUT, [b])
+        prism(c, 'Housing screw bridge 2', 'z', cb + 0.2, cb + 0.4,
+              [rect(x - M3_CLEAR / 2, y - M3_CLEAR / 2, x + M3_CLEAR / 2, y + M3_CLEAR / 2) for x, y in hs], CUT, [b])
+        prism(c, 'Housing screw holes', 'z', cb + 0.4, PART + 0.1, [('circle', x, y, M3_CLEAR) for x, y in hs], CUT, [b])
     chamfer_face_loops(c, b, BACK, 0.4, 'inner')
     look(b, *ASA)
     return b
@@ -335,11 +359,11 @@ PRINT = [('Case front housing (ASA)', 'case_front_housing_asa', '-Z', True),
          ('Case power button (TPU 95A)', 'case_power_button_tpu95a', '-X', False)]
 
 
-def export_parts():
+def export_parts(folder=None):
     """Writes each part twice: <file>.step at its true size in the model's frame, for CAD; print/<file>.stl turned
     to its print orientation on z = 0, the ASA parts made larger by SHRINK_XY in X and Y, for the slicer as it is."""
     import struct, tempfile
-    folder = os.path.dirname(os.path.abspath(CASE_FILE))
+    folder = folder or os.path.dirname(os.path.abspath(CASE_FILE))
     os.makedirs(os.path.join(folder, 'print'), exist_ok=True)
     em = des.exportManager
     turn = {'+Z': lambda x, y, z: (x, y, z), '-Z': lambda x, y, z: (x, -y, -z),
@@ -369,6 +393,46 @@ def export_parts():
         open(os.path.join(folder, 'print', f + '.stl'), 'wb').write(out)
         os.remove(tmp)
         print('exported', f, up, 'x %.4f' % k)
+
+
+def assembly_check(steps=(24, 20, 16, 12, 10, 8, 6, 4, 3, 2, 1, 0.5, 0)):
+    """Walks assembly step 3: the kit on its back cover slides into the housing (with its door and button) along the
+    kit's axis, and at each distance short of home lists what touches. Something touching on the way in is a dead end
+    (or, for 'snaps', the beads springing the walls). Keep-outs are left out; the transforms are put back."""
+    house, moving, movocc = [], [], []
+    for o in root.occurrences:
+        bs = [b for b in o.bRepBodies if not b.name.startswith('Keep-out')]
+        if o.component.name.startswith(('Case front', 'Case USB', 'Case power')):
+            house += bs
+        else:
+            moving += bs
+            movocc.append(o)
+    names, found = set(b.name for b in house), {}
+    try:
+        for off in steps:
+            m = adsk.core.Matrix3D.create()
+            m.translation = adsk.core.Vector3D.create(0, 0, -off / 10)
+            for o in movocc:
+                o.transform = m
+            coll = adsk.core.ObjectCollection.create()
+            for b in house + moving:
+                coll.add(b)
+            res = des.analyzeInterference(des.createInterferenceInput(coll))
+            for i in range(res.count):
+                it = res.item(i)
+                a, b = it.entityOne.name, it.entityTwo.name
+                if (a in names) != (b in names):
+                    k = (a, b) if a in names else (b, a)
+                    vol = it.interferenceBody.volume * 1000
+                    if k not in found or vol > found[k][1]:
+                        found[k] = (off, vol)
+    finally:
+        for o in movocc:
+            o.transform = adsk.core.Matrix3D.create()
+    for (a, b), (off, vol) in sorted(found.items()):
+        print('step 3: %s touches %s, %.2f mm3 at %g mm short of home' % (a, b, vol, off))
+    print('step 3: the kit and cover go in clear' if not found else 'step 3: %d contacts on the way in' % len(found))
+    return found
 
 
 def build_case():

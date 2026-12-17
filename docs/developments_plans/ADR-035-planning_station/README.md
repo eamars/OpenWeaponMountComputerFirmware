@@ -704,7 +704,8 @@ the front face and its door stood out of the side.
    when open, and the power button, a flush TPU 95A cap.
 2. **The back cover, ASA:** a plate and a block rising inside the housing's walls to the kit's back, solid at a low
    infill, with pockets for the battery and the GNSS module. The kit is screwed to it by the Tab5's six back screw
-   holes and the keyboard's two; the housing by six screws that tap their own thread in corbels inside its walls.
+   holes and the keyboard's two; the housing by six flush countersunk screws through its side walls into the
+   cover's block (whatever holds it must stay out of the kit's way in; three ways were built and compared).
    The parting line, a tongue in a groove, has four drains hidden in its V-line.
 3. **Splash-resistant, built; sealed, explored.** No IP rating is claimed. The sealed option keeps the same housing
    and adds an O-ring in the groove, a keyboard skin, an acoustic membrane, a breather vent and a coat.
