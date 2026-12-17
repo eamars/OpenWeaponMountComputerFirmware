@@ -95,6 +95,19 @@ caption is 1.6 mm, about 60% of a phone's body text. So the station's floor is 2
 40 px, and the holds 48 px; what doesn't fit at those sizes leaves the screen for the page it belongs to. The cheapest
 check without a Tab5: a board's screen shown full height on a phone in landscape is within a few percent of real size.
 
+**The type checked against a standard** (2026-12-17). The station is read in the hand, about 40 cm away, in most
+cases (the owner, 2026-12-17); on a tripod is another mode, for later. The FAA's displays standard (DOT/FAA/TC-07/11,
+5.1.8.10, from HFES, DoD and ISO) asks a character to subtend at least 10 minutes of arc where it is not critical, 16
+where it is critical or readability matters, 22 to 24 preferred, at the longest viewing distance. Montserrat's
+capitals are 0.70 of its size (measured on the font), so at 40 cm: 24 px is 12', 28 px 15', 36 px 19', 48 px 25'; 16'
+needs 31 px and 22 to 24' needs 42 to 46 px. So the captions (24 px) pass as not critical, the values pass the
+minimum and the holds the preferred size; what is critical at 28 px (a button's label, a row's name, a tag) is short of
+16'. To settle before the boards are approved: the sizes (critical words at 32 px or more, 17'), and the font. Four
+are drawn at the Tab5's own pixels for the owner to judge on a phone at real size: Montserrat (the unit's), Inter,
+Atkinson Hyperlegible (made for low vision; its 0 is slashed, its I and l differ) and B612 (made for cockpit
+displays; wider, so less fits). In Montserrat and Inter, I, l and 1 are close, and the station shows "1.1" and "T1".
+A font changes the height by a tenth at most: size is the larger lever.
+
 ## What we do
 
 ### 1. Where the code goes: one repository, two projects
