@@ -10,6 +10,8 @@ splashes; waterproof is not required (the owner, 2026-12-17).
 ![The case, back](case_back.png)
 ![How it goes together](case_exploded.png)
 
+The screen in the pictures is the station's stage screen (35.2), cut from its board (`screen_35.2_stage.png`).
+
 ## What it must do
 
 - **Held in both hands** at about 40 cm, thumbs on the keys, or laid on a bag or a table. A tripod is a later mode.
@@ -43,23 +45,25 @@ splashes, and none gives print settings.
 |---|---|---|---|
 | [Back cover with sliding storage](https://www.printables.com/model/1617277-m5stack-tab5-back-cover-with-sliding-storage-compa) | A rigid back box and a sliding lid, 6 × M3 × 16 into the Tab5's six back screws. It closes over the battery; a maker thinned the tight lid by 0.1 mm | The Tab5's own back screws as the mount | Closing over the battery: it cannot be changed with the case on |
 | [Back plate with keyboard](https://www.printables.com/model/1847555-back-plate-for-m5stack-tab5-with-keyboard) | A work in progress: a back plate with a perforated grid for modules and a C-shaped spacer; the battery bare, the ports open | A grid on the back for add-on modules, for later | A mesh with no notes or fits, not a source |
-| [Open back case](https://www.printables.com/model/1791811-m5stack-tab5-open-back-case) | One TPU 85A shell around the edges and the bezel, 6 × M3 × 8 through the back, open around the battery for any NP-F size. A maker: "it doesn't fit"; the author: take the battery out and bend the shell on | An open back that leaves the battery's slot free | A whole shell bent on with the battery out; here the bumpers go on last |
+| [Open back case](https://www.printables.com/model/1791811-m5stack-tab5-open-back-case) | One TPU 85A shell around the edges and the bezel, 6 × M3 × 8 through the back, open around the battery for any NP-F size. A maker: "it doesn't fit"; the author: take the battery out and bend the shell on | An open back that leaves the battery's slot free | A whole shell bent on with the battery out; here the kit drops into a rigid shell |
 
-## The design: a closed shell with TPU corners
+## The design: one closed shell
 
 | Part | Material | How many | Size | What it does |
 |---|---|---|---|---|
-| Rear shell | ASA | 1 | 132.8 × 136.8 × 29.4 mm, 79 cm³ | The back and all four walls in one piece, 2.4 mm thick. The whole kit drops in from the front: the Tab5, the keyboard, the battery and the GNSS module all inside, 0.3 mm round, the floor 0.5 mm behind the battery |
-| Corner bumpers | TPU 95A | 4 | 20 mm along each edge, 2.0 thick, 2.5 cm³ each | Pushed onto the shell's corners, where drops land; a lip 3 mm over the kit's front corner, 1.6 mm proud of the screen, so the station can lie face down. A bead inside catches in a groove round the shell |
-| Port door | TPU 95A | 1 | 56 × 15 mm, 2.5 cm³ | A plug strip over the left edge's four ports, with a pull tab |
+| Shell | ASA, natural | 1 | 132.8 × 136.8 × 30.4 mm, 80 cm³ | The back and all four walls in one piece, 2.4 mm thick. The whole kit drops in from the front: the Tab5, the keyboard, the battery and the GNSS module all inside, 0.3 mm round, the floor 0.5 mm behind the battery. Its rim stands 1.0 mm in front of the screen, so the station can lie face down |
+| Port door | TPU 95A, orange | 1 | 56 × 16 mm, 2.6 cm³ | A plug strip over the left edge's four ports, with a pull tab |
 | Screws | M3 button head (ISO 7380) | 8 | | All six of the Tab5's own back screw holes and the keyboard's two M3 holes, through bosses from the shell's floor |
 
 - **A closed box:** with the back, four walls and eight screws, the shell is far stiffer than a plate with windows, and
   it holds the keyboard's joint.
-- **The look:** a graphite shell with orange TPU corners. The back's edge is a 2 mm 45° chamfer; the groove round the
-  shell is the line between back and rim, drawn on purpose. Two tones are the rugged-device look, and they hide the
-  small steps that printing leaves.
-- **Overall:** 136.8 × 140.8 × 31.0 mm with the bumpers, against the bare kit's 128 × 132 × 26.5.
+- **No corner bumpers** (the owner, 2026-12-18: the case is disposable, so it need not be protected). The shell's
+  rim keeps the screen off the ground face down; its R6 corners and the 2 mm chamfer round the back take the knocks,
+  and a cracked shell is printed again.
+- **The look:** light colours only, never dark: a dark part is hard to see and to tell from its surroundings (the
+  owner, 2026-12-18). The shell in natural ASA, as the owner's natural ABS parts; the door orange, the one thing to
+  find by eye.
+- **Overall:** 132.8 × 136.8 × 30.4 mm, against the bare kit's 128 × 132 × 26.5.
 
 ## What covers what
 
@@ -67,20 +71,19 @@ Positions in the parts model's frame (mm; x along the long edge, y up from the k
 
 | Opening or part | Where | The case there |
 |---|---|---|
-| Screen | Front | Open; the bumpers' lips cover 3 mm of the bezel at each corner, outside the screen |
+| Screen | Front | Open; the rim stands 1.0 mm in front of it, 0.3 mm outside the kit's edge |
 | Keys | Keyboard front | Open |
 | Camera, 2 microphones | Front, right and top | Open |
 | Port A, jack, USB-C, USB-A | Left edge, y 9 to 62 | One notch in the shell, open to the front so it prints without a bridge, closed by the TPU port door |
-| Power button | Left edge, y 64 to 72 | Open, in the same notch and through the top-left bumper |
+| Power button | Left edge, y 64 to 72 | Open, in the same notch |
 | Battery | Back, right half | Inside, behind the shell's floor and top wall |
 | Battery release button | Back, beside the battery | Inside; reached with the case off |
 | GNSS module | Back, left half | Inside |
 | GNSS antenna's SMA and the second MMCX port | Top edge, x 56 to 68 | One opening in the top wall, its roof at 45° |
-| First MMCX port | Top edge, x 16 | A 7 mm hole in the top wall and the top-left bumper |
+| First MMCX port | Top edge, x 16 | A 7 mm hole in the top wall |
 | Slot on the right edge | Right edge, y 40 to 60 | Covered (its purpose is not known) |
 | Keyboard's speaker slots | Keyboard front | Open |
 | microSD, tripod nut | Tab5 bottom edge | Behind the keyboard; not reachable with or without a case |
-| Corners | All four | TPU bumpers |
 
 ## How it goes together
 
@@ -89,8 +92,7 @@ Positions in the parts model's frame (mm; x along the long edge, y up from the k
 3. Drop the kit into the shell from the front.
 4. Screw it in from the back: six longer M3 button heads into the Tab5, two into the keyboard.
 5. Connect the antenna to the SMA through the top wall.
-6. Press the four TPU corner bumpers onto the shell's corners until their beads click into the groove, and the port
-   door into the left edge.
+6. Press the port door into the left edge.
 
 No glue; every step is undone in reverse.
 
@@ -100,8 +102,7 @@ Every part prints without supports on the X2D. The `design-for-3dp` skill's chec
 
 | Part | On the bed | Nozzle | Main risk | How it is handled |
 |---|---|---|---|---|
-| Rear shell, ASA | Its back; walls rise straight up | 0.4 | Warping: 133 × 137 mm with no heated chamber | R6 outside corners, the 2 mm chamfer round the back, even 2.4 mm walls; a test print of one corner first |
-| Corner bumpers, TPU 95A | Their front lip | 0.4, main hotend | A loose or tight fit on the shell | The bead 0.4 into a 0.6 groove, steps of one layer; a test bumper on a test corner first |
+| Shell, ASA | Its back; walls rise straight up | 0.4 | Warping: 133 × 137 mm with no heated chamber | R6 outside corners, the 2 mm chamfer round the back, even 2.4 mm walls; a test print of one corner first |
 | Port door, TPU 95A | Its flange | 0.4, main hotend | The plug falls out | Plug 0.15 mm a side; set from the test piece |
 
 The screws' counterbores are on the bed side, with stacked bridge layers. Every level is on the 0.2 mm layer grid.
@@ -114,12 +115,12 @@ Each step ends in a check on something real.
 1. **Read the three Printables Tab5 cases,** as reference only (done 2026-12-17, above). The owner also passed the
    sliding-storage cover's STEP files and the open-back case's OpenSCAD source; they confirm the battery's release
    button and speaker as the parts model has them.
-2. **Model the shell, corners and door in Fusion** around the parts model (done 2026-12-17): Fusion finds no part
+2. **Model the shell and door in Fusion** around the parts model (done 2026-12-17): Fusion finds no part
    touching the kit, only the meant keep-outs covered (the ports under the door, the battery's way out under the top
    wall), and the checker fails nothing.
 3. **The owner approves this design,** or asks for changes.
-4. **Print the test pieces:** one shell corner in ASA with its bumper in TPU 95A, and a port-door strip. Done when the
-   bumper holds and comes off by hand, the door plugs and stays, and the corner did not lift.
+4. **Print the test pieces:** one shell corner in ASA, with a stretch of the left wall's notch, and the port door.
+   Done when the corner did not lift and the door plugs and stays.
 5. **Print the whole case** with the fits the test pieces gave.
 6. **Fit it to the real kit, in the owner's hands.** Done when:
    - the kit drops in and the eight screws pull it home;

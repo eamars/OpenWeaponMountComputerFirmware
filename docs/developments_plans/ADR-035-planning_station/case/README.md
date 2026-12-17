@@ -127,9 +127,9 @@ For a measurement on a real Tab5, keyboard and module:
 
 ## The case (2026-12-17)
 
-ADR-035 step 7, drawn around these parts: an ASA shell that closes round the whole kit, four TPU 95A corner bumpers and
-a TPU 95A door over the left edge's ports. `build_station_case.py` builds them in the parts' design;
-`case_shell_asa.step`, `case_corners_tpu95a.step` and `case_port_door_tpu95a.step` are the parts alone. What it is,
+ADR-035 step 7, drawn around these parts: an ASA shell that closes round the whole kit and a TPU 95A door over the
+left edge's ports. `build_station_case.py` builds them in the parts' design; `case_shell_asa.step` and
+`case_port_door_tpu95a.step` are the parts alone. What it is,
 why, how it goes together and prints, and what is still to measure: [plan.md](plan.md).
 
 The first concept (an ASA plate under a stretched TPU sleeve) was replaced as too hard to print; it is in this

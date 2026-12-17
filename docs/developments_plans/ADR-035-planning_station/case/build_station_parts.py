@@ -172,7 +172,7 @@ def tab5():
     # two microphones, Ø1, 3 below the top edge at x 23.5 and 57.2 (drawing).
     scr = ('rect', 5.9, 8.85, 116.6, 71.15)
     prism(c, 'Screen recess', 'z', 0, -0.2, [scr], CUT, tb)
-    look(prism(c, 'Screen (active area)', 'z', -0.2, 0, [scr])[0], 'Screen', (12, 12, 14))
+    look(prism(c, 'Screen (active area)', 'z', -0.2, 0, [scr])[0], 'Screen, light', (160, 190, 225))
     prism(c, 'Camera', 'z', 0, -1, [('circle', 123.55, 40, 5)], CUT, tb)
     prism(c, 'Microphones', 'z', 0, -1, [('circle', 23.5, 77, 1), ('circle', 57.2, 77, 1)], CUT, tb)
 
@@ -236,7 +236,7 @@ def tab5():
           [('rect', 13.5, -9.25, 18.5, -5.25), ('rect', 62.5, -9.25, 67.5, -5.25)], CUT, tb)
     prism(c, 'Openings (purpose not known)', 'y', 81, 77,
           [('rect', 48.25, -10, 52.25, -5.25), ('rect', 53.75, -10, 57.75, -5.25)], CUT, tb)
-    look(body, 'Tab5 shell', (232, 232, 228))
+    look(body, 'Tab5 shell, light', (214, 214, 222))
 
     # Keep-outs: what the case must leave open. 10 out from each face.
     keep_out(c, 'screen', 'z', 0, 10, [scr])
@@ -292,7 +292,7 @@ def battery():
     # The two contacts, Ø2.5 ±0.1 (drawing), in the contact end, 3 in from each side and 2.4 from the rail side.
     prism(c, 'Contacts', 'y', Y0 - 0.1, Y0 + 2,
           [('circle', X0 + 3, F - 2.4, 2.5), ('circle', X1 - 3, F - 2.4, 2.5)], CUT, [b])
-    look(b, 'Battery', (95, 98, 106))
+    look(b, 'Battery, light', (222, 192, 150))
 
 
 # ---- the GNSS module ----------------------------------------------------------------------------------------------
@@ -342,7 +342,7 @@ def gnss():
           [('rect', Y + 34.91, ax, Y + 39.41, F + 1), ('circle', Y + 37.16, ax, 4.5)], CUT, [body])
     prism(c, 'Side holes', 'x', X - 1, X + 1, [('circle', Y + 31.16, ax, 1.6), ('circle', Y + 43.16, ax, 1.6)],
           CUT, [body])
-    look(body, 'GNSS', (72, 74, 80))
+    look(body, 'GNSS, light', (150, 202, 206))
     # Keep-out: the antenna's plug and cable, Ø10, out past the Tab5's top edge. Its size is an allowance for an
     # SMA plug, not a measurement.
     keep_out(c, 'antenna plug and cable', 'y', Y + 63.6, 100, [('circle', xs, ax, 10)])
@@ -386,7 +386,7 @@ def keyboard():
     prism(c, 'M2 screws of its case', 'z', -12.1, -11, [('circle', 4, k(4), 1.6), ('circle', 124, k(4), 1.6),
                                                        ('circle', 5.5, k(49), 4.0), ('circle', 122.5, k(49), 4.0)],
           CUT, [body])
-    look(body, 'Keyboard', (44, 44, 48))
+    look(body, 'Keyboard, light', (184, 206, 184))
     # The 2 x 5 header into Ext.Port1: pins 0.64 square, 2.54 apart, x 20.60 to 31.40, 5.45 above the edge. One row
     # at 6.73..7.37 from the front (drawing); the second row 2.54 behind it.
     pins = [('rect', 20.60 + 2.54 * i, z0, 21.24 + 2.54 * i, z0 - 0.64) for i in range(5) for z0 in (-6.73, -9.27)]
@@ -396,7 +396,7 @@ def keyboard():
     keys = [('rect', 5.52 + 8.5 * i, k(5.87 + 9 * j), 11.98 + 8.5 * i, k(10.13 + 9 * j), 0.98)
             for j in range(5) for i in range(14)]
     for b in prism(c, 'Keys', 'z', 0, 1.2, keys):
-        look(b, 'Keys', (128, 128, 136))
+        look(b, 'Keys, light', (248, 248, 244))
     keep_out(c, 'keys', 'z', 1.2, 10, [('rect', 4.5, k(4.87), 123.5, k(47.13))])
     keep_out(c, 'speaker slot', 'z', 0, 10, [('rect', 90.19, -1.32, 111.01, -0.81)])
 

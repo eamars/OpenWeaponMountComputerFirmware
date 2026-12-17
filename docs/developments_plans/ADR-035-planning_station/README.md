@@ -43,6 +43,8 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
 - 2026-12-17, on that first concept: "the current design might be too hard to print"; others' cases for reference
   only, "A lot of them are poorly modelled"; "the splash resistance is good enough"; "make it look good". Then: "If the
   Tab 5 can charge the battery itself then I don't need a removable battery."
+- 2026-12-18: no dark colour for any part, never black: "VERY HARD TO READ"; natural ABS for the base printed part.
+  On corner protection: "Considering the enclosure are disposable, protection against the case is unnecessary."
 
 ## What we know
 
@@ -686,23 +688,23 @@ charges again; for that, and a new pack, the case comes off with its eight screw
 hard to print. Its sleeve's two lips face each other, so one always prints as an overhang, and a stiff kit is hard to
 stretch a TPU ring over.
 
-**The design proposed: a closed ASA shell with TPU 95A corners** (modelled 2026-12-17 in
+**The design proposed: one closed ASA shell and a TPU 95A port door** (modelled 2026-12-18 in
 `case/build_station_case.py`; [case/plan.md](case/plan.md) has what covers what, how it goes together and prints).
 1. **The shell, ASA:** the back and four walls in one print, 2.4 mm thick, on its back with no supports. The whole kit
    drops in from the front, the battery and GNSS module inside, and eight M3 button heads from the back hold it: the
    Tab5's six own back screw holes and the keyboard's two, so the shell holds the keyboard's joint. ASA prints as the
    owner's ABS does but takes the sun; PETG yellows and goes brittle in it.
-2. **Four corner bumpers, TPU 95A:** pushed on, a bead in a groove round the shell, a lip over the front corner 1.6 mm
-   proud of the screen. They take the drops; the shell stays on. 95A prints on the X2D's main nozzle at 0.4 mm; 85A
-   needs a 0.6 or 0.8 nozzle and a feed from the top, and no source found shows it protecting better.
-3. **A port door, TPU 95A,** plugged into the one notch over the left edge's four ports. With the battery's way out,
+2. **No corner bumpers:** the case is disposable. The shell's rim stands 1 mm in front of the screen, so the station
+   lies face down on it; the R6 corners and a 2 mm chamfer round the back take the knocks. In natural ASA, never a
+   dark colour.
+3. **A port door, TPU 95A** (on the X2D's main nozzle at 0.4 mm; 85A needs a 0.6 or 0.8 nozzle), plugged into the one notch over the left edge's four ports. With the battery's way out,
    the GNSS module and the release button now inside, the station is open only at the front, the antenna's opening
    and the power button: splash-resistant, as the owner asked, not waterproof.
 
 **In this order, with the owner:**
 1. The owner approves the design, or asks for changes.
-2. Test pieces on the X2D: one shell corner in ASA with its bumper in TPU 95A (the bead's fit, the corner's warp), and
-   a port-door strip. Their numbers go into the skill as measured.
+2. Test pieces on the X2D: one shell corner in ASA (its warp) and the port door (its plug's fit). Their numbers go
+   into the skill as measured.
 3. The whole case printed with those fits.
 4. The case on the real kit, in the owner's hands: the checks under How the unit shows it works.
 
