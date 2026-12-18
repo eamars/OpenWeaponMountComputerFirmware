@@ -138,3 +138,6 @@ After a change, in Fusion with the case built: `fastener_check()` and `assembly_
 and the kit into place; `contact_check.py` lists every touch with everything home (today only the inserts' knurls and
 the door's plug); `edge_audit.py` lists the sharp edges left; `render_case.py` draws this folder's pictures of the case
 and of the assembly manual's steps. Each says at its top how to run it.
+
+The design canvas the case was worked out on, with its pictures, is copied in [canvas/](canvas/README.md), which
+says how the canvas is stored and changed.

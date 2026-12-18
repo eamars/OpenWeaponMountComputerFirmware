@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DFM analysis</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#9a3f1c}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.35}
+th{text-align:left;font-weight:600;color:#6B6F75;font-size:13px;letter-spacing:.04em;text-transform:uppercase;padding:6px 10px;border-bottom:1.5px solid #D6D3CC}
+td{padding:7px 10px;border-bottom:1px solid #E4E1DA;vertical-align:top}
+.card{background:#fff;border:1px solid #E4E1DA;border-radius:10px;padding:16px 20px}
+.k{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#6B6F75}
+.ok{color:#2F6B3A;font-weight:600} .bad{color:#9a3f1c;font-weight:600}
+h2{margin:0 0 8px;font-size:22px;font-weight:600}
+ul{margin:4px 0 0;padding-left:20px} li{margin:3px 0}
+</style>
+</helmet>
+<div style="width: 1200px; height: 1840px; box-sizing: border-box; padding: 44px 64px; background: #F6F5F2; color: #1D1F22; font-family: 'IBM Plex Sans Condensed', sans-serif; display: flex; flex-direction: column; gap: 18px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<div class="k">Design for manufacture · 2026-12-18 · checked by the slicer, refined, checked again</div>
+<h1 style="margin:0;font-size:36px;font-weight:600;line-height:1.1">Every part now prints with no support on the owner's profile</h1>
+</div>
+<div style="display:grid;grid-template-columns:1.25fr 1fr;gap:18px">
+<div class="card"><h2>How it was checked</h2><ul>
+<li><b>The slicer, on the real profile.</b> Bambu Studio 2.9 from the command line, the owner's X2D 0.4, 0.2 mm process (4 walls, 5 top and bottom, 40% grid) and filaments (ASA, TPU 95A). Sliced once as printed (supports off) for time and weight, once with supports on from the bed at the profile's 30°, so every place it lays support is an overhang to design out. The G-code's support lines are mapped back onto the model.</li>
+<li><b>The geometry checker</b> in <code>design-for-3dp</code>: layer grid, hole table, bed chamfers, bridge layers.</li>
+<li><b>Fusion interference</b>: the case against the kit and itself.</li>
+<li><b>The assembly path</b>: step 3 walked in Fusion, the kit and cover moved into the housing a few mm at a time, looking for anything in the way (<code>assembly_check()</code> in the builder).</li><li><b>A worst-case stack</b> of every fit, shrink and float at their limits.</li></ul></div>
+<div class="card"><h2>Why the slicer</h2><p style="margin:0;font-size:15px;line-height:1.4">The checker reads every face that points down as a bridge, so it passed the insert bosses: ledges held on one side only. The slicer built 17 mm towers under them. The know-how is now a script in the skill (<code>slice_check.py</code>).</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><svg viewBox="0 0 300 250" style="width:100%;display:block">
+<rect width="300" height="250" fill="#fff"/>
+<path d="M40,196 L64,196 L64,80 L128,80 L128,20 L40,20 Z" fill="#E9DFC6" stroke="#8A7F66" stroke-width="1.5"/><line x1="64" y1="80" x2="128" y2="80" stroke="#9a3f1c" stroke-width="4"/><line x1="78" y1="196" x2="78" y2="82" stroke="#9a3f1c" stroke-width="2" stroke-dasharray="5 4"/><line x1="94" y1="196" x2="94" y2="82" stroke="#9a3f1c" stroke-width="2" stroke-dasharray="5 4"/><line x1="110" y1="196" x2="110" y2="82" stroke="#9a3f1c" stroke-width="2" stroke-dasharray="5 4"/><line x1="124" y1="196" x2="124" y2="82" stroke="#9a3f1c" stroke-width="2" stroke-dasharray="5 4"/>
+<rect x="89" y="20" width="14" height="36" fill="#fff" stroke="#8A7F66"/>
+<line x1="20" y1="196" x2="280" y2="196" stroke="#6B6F75" stroke-width="3"/>
+<text x="150" y="216" font-size="15" fill="#6B6F75" text-anchor="middle">the bed (front face down)</text>
+<text x="150" y="242" font-size="16" fill="#9a3f1c" text-anchor="middle" font-weight="600">a ledge held on one side: needs support</text>
+<text x="140" y="44" font-size="15" fill="#1D1F22">insert boss</text>
+<text x="110" y="16" font-size="14" fill="#6B6F75">screw</text>
+<text x="8" y="120" font-size="14" fill="#6B6F75">wall</text>
+</svg><svg viewBox="0 0 300 250" style="width:100%;display:block">
+<rect width="300" height="250" fill="#fff"/>
+<path d="M40,196 L64,196 L64,144 L128,80 L128,20 L40,20 Z" fill="#E9DFC6" stroke="#8A7F66" stroke-width="1.5"/><line x1="64" y1="144" x2="128" y2="80" stroke="#2F6B3A" stroke-width="4"/>
+<rect x="89" y="20" width="14" height="36" fill="#fff" stroke="#8A7F66"/>
+<line x1="20" y1="196" x2="280" y2="196" stroke="#6B6F75" stroke-width="3"/>
+<text x="150" y="216" font-size="15" fill="#6B6F75" text-anchor="middle">the bed (front face down)</text>
+<text x="150" y="242" font-size="16" fill="#2F6B3A" text-anchor="middle" font-weight="600">45°: prints, but blocks the way in</text>
+<text x="140" y="44" font-size="15" fill="#1D1F22">corbel</text>
+<text x="110" y="16" font-size="14" fill="#6B6F75">screw</text>
+<text x="8" y="120" font-size="14" fill="#6B6F75">wall</text>
+</svg></div></div>
+</div>
+<div class="card"><h2>What was found, and what changed</h2>
+<table><tr><th style="width:20%">Finding</th><th style="width:32%">Evidence</th><th style="width:30%">Change</th><th>Now</th></tr>
+<tr><td>Insert bosses hang in the air</td><td>Slicer: support towers from the bed, through the screen's and keys' openings, under 4 bosses; the other 2 have only the skin under them and would print in the air</td><td>Corbels growing out of the wall at 45°, M3 tapping Ø2.8; then replaced (next row)</td><td class="ok">No support</td></tr>
+<tr><td>The corbels block the way in</td><td>Step 3 walked in Fusion: from 18 mm short, the Tab5 and keyboard hit 4 corbels; from 10 mm, the cover's block hits all 6. The checks had only looked at the case closed; the bosses before them had the same fault</td><td>Whatever holds the housing stays in the 3 mm of wall and gap: flush countersunk M3 through the side walls into the cover's block (three options built and compared)</td><td class="ok">Goes in clear</td></tr>
+<tr><td>Countersinks at the seam</td><td>First at 4.0 mm above the seam: one layer (0.2 mm) between the countersink and the seam's chamfer. The head pushes outward on its cone, across the layers, into it</td><td>Screws 5.8 mm above the seam: 2.0 mm of face; the pilots keep 1.9 mm of solid all round, the thread the same</td><td class="ok">Edge 2.0 mm</td></tr>
+<tr><td>The screws</td><td>All 14 modelled at their standards' largest heads and walked in along their axes, step 2 and step 4</td><td>None needed: each touches only what it threads into, over its last millimetres (the kit's own holes, drawn 2 deep; the cover's Ø2.8 pilots)</td><td class="ok">Go in clear</td></tr>
+<tr><td>Threads that last</td><td>A heat-set insert in the block had 1.25 mm over its seat (rule 1.9), 0.2 mm under the Tab5: melt would press on it</td><td>The seam 0.8 mm toward the back, the case as thick; Voron inserts in Ø4.7 seats 6.0 deep</td><td class="ok">2.05 mm over each, 1.9 all round</td></tr>
+<tr><td>USB-C door pocket's top edge</td><td>Slicer: support at its 1.2 mm ledge, face down</td><td>Pocket sides at 45° under a 0.4 rim; the door tapered to match; diamond nail notch</td><td class="ok">Overhang wall only, under 0.5</td></tr>
+<tr><td>Screw holes and ASA's shrink</td><td>0.4–0.7% with no compensation: the kit's end holes 120 mm apart land up to 0.42 off; an M3 hole has 0.2 play</td><td>Print files made 0.55% larger in X and Y (not Z, the layer grid); STEP kept at true size</td><td class="ok">0.09 left; worst case still starts</td></tr>
+<tr><td>The outside antenna cannot go together</td><td>The adapter is on the module before the housing; a round hole cannot pass over it. No room for a pigtail (4 mm)</td><td>A U-slot open at the parting line; a key on the back cover fills it under the thread; the nut covers both</td><td class="ok">Assembles face down</td></tr>
+<tr><td>Back chamfer broken by counterbores</td><td>Checker: 6 bed edges sharp, where the Ø6 counterbores cut the 2.0 chamfer</td><td>Back chamfer 1.5, as the front</td><td class="ok">All bed edges chamfered</td></tr>
+<tr><td>Door plug, button cap</td><td>Plug 0.15 loose a side (falls out); button flange 0.2 over its hole, 0.4 dead travel</td><td>Plug a 0.05 press fit with a lead-in; flange 0.3 over, 0.2 dead travel</td><td class="ok">Held without glue</td></tr>
+</table></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+<div class="card"><h2>The slicer, part by part</h2>
+<table><tr><th>Part</th><th>On the bed</th><th>Time · filament</th><th>Support</th></tr>
+<tr><td>Front housing, ASA</td><td>Front face</td><td>1 h 38 min · 37 g</td><td class="ok">None</td></tr>
+<tr><td>Back cover, ASA</td><td>Back</td><td>2 h 2 min · 138 g</td><td>Only in the screw bores, under the stacked bridge layers that need none</td></tr>
+<tr><td>USB-C door, TPU 95A</td><td>Outer face</td><td>2 min · 0.5 g</td><td class="ok">None</td></tr>
+<tr><td>Power button, TPU 95A</td><td>Flange</td><td>2 min · 0.2 g</td><td class="ok">None</td></tr></table>
+<p style="margin:10px 0 0;font-size:14px;color:#6B6F75">HIPS on the second nozzle as the interface crashes the command line either way round, so support was checked in the part's own filament. Nothing needs support now, so the interface never comes into it.</p></div>
+<div class="card"><h2>Fits at their worst</h2>
+<table><tr><th>Fit</th><th>Nominal</th><th>Worst</th></tr>
+<tr><td>Kit screws in their holes</td><td>0.2 radial</td><td>0.01, every screw starts</td></tr>
+<tr><td>Wall to the kit's side</td><td>0.6</td><td>0.0, touches, nothing forced</td></tr>
+<tr><td>Screen opening past the pixels</td><td>1.0</td><td>0.4</td></tr>
+<tr><td>Foam on the screen border</td><td>1.0 → 0.6</td><td>squeezed 0.2 to 0.6</td></tr>
+<tr><td>Tongue in groove</td><td>0.2</td><td>alike: same ASA</td></tr>
+<tr><td>USB-C plug</td><td>0.05 press</td><td>0 to 0.1, TPU gives</td></tr></table>
+<p style="margin:10px 0 0;font-size:14px;color:#6B6F75">Still open, on the real kit: the kit's outline and screw depths; whether an SMA plug's nut clears the Tab5's back (drawn 0.75 mm past it).</p></div>
+</div>
+</div>
+</x-dc>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design for printing</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#9a3f1c}a:hover{color:#6e2c13}
+</style>
+</helmet>
+<div style="width: 1200px; height: 840px; box-sizing: border-box; padding: 48px 64px; background: #F6F5F2; color: #1D1F22; font-family: 'IBM Plex Sans Condensed', sans-serif; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: #6B6F75">Design for printing</div>
+<h1 style="margin: 0; font-size: 38px; font-weight: 600; line-height: 1.1">Rigid inside, TPU outside, printed apart</h1>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #D6D3CC; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 18px; font-weight: 600">Split rigid and soft</div>
+<div style="font-size: 24px; font-weight: 600; color: #9a3f1c">2 materials, 2 prints</div>
+<div style="font-size: 15px; line-height: 1.4; color: #3C4046">A rigid back printed face down, TPU around it; buttons as separate parts.</div>
+<a href="https://makerworld.com/models/2679784" style="font-size: 14px">Printed phone case</a>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6D3CC; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 18px; font-weight: 600">Walls rise from the bed</div>
+<div style="font-size: 24px; font-weight: 600; color: #9a3f1c">≤ 45° overhang</div>
+<div style="font-size: 15px; line-height: 1.4; color: #3C4046">Print the rigid part on its largest flat face. Walls go straight up; no support.</div>
+<span style="font-size: 14px; color: #6B6F75">design-for-3dp skill</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6D3CC; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 18px; font-weight: 600">TPU fit</div>
+<div style="font-size: 24px; font-weight: 600; color: #9a3f1c">0.2–0.3 mm a side</div>
+<div style="font-size: 15px; line-height: 1.4; color: #3C4046">Start there for a snap or stretch fit; prove it on a short test ring first.</div>
+<a href="https://qidi3d.com/blogs/print-lab/tpu-phone-cases" style="font-size: 14px">QIDI, TPU cases</a>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6D3CC; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 18px; font-weight: 600">TPU walls</div>
+<div style="font-size: 24px; font-weight: 600; color: #9a3f1c">1.5–2.5 mm, corners 3–4</div>
+<div style="font-size: 15px; line-height: 1.4; color: #3C4046">Thicker at the corners, where drops land; wall and corner matter more than hardness.</div>
+<a href="https://qidi3d.com/blogs/print-lab/tpu-phone-cases" style="font-size: 14px">QIDI, TPU cases</a>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6D3CC; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 18px; font-weight: 600">TPU on the X2D</div>
+<div style="font-size: 24px; font-weight: 600; color: #9a3f1c">95A at 0.4 mm</div>
+<div style="font-size: 15px; line-height: 1.4; color: #3C4046">Main nozzle only. 85A needs a 0.6 or 0.8 nozzle and a feed from the top.</div>
+<a href="https://wiki.bambulab.com/en/x2d/manual/tpu-printing-guide" style="font-size: 14px">Bambu X2D TPU guide</a>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6D3CC; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 18px; font-weight: 600">Flaps and hinges</div>
+<div style="font-size: 24px; font-weight: 600; color: #9a3f1c">0.4–0.8 mm thick</div>
+<div style="font-size: 15px; line-height: 1.4; color: #3C4046">At this size, a separate TPU part beats one printed in place.</div>
+<a href="https://print3dbuddy.pages.dev/posts/how-to-print-tpu-hinges-living-hinges/" style="font-size: 14px">TPU hinge guide</a>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6D3CC; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 18px; font-weight: 600">ASA, not PETG</div>
+<div style="font-size: 24px; font-weight: 600; color: #9a3f1c">UV-stable, warps</div>
+<div style="font-size: 15px; line-height: 1.4; color: #3C4046">Prints like ABS and takes the sun; round corners R5+, 0.3 mm bottom chamfer.</div>
+<a href="https://qidi3d.com/blogs/print-lab/asa-vs-petg-filament-direct-sunlight" style="font-size: 14px">QIDI, ASA vs PETG</a>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6D3CC; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 18px; font-weight: 600">Waterproof costs a box</div>
+<div style="font-size: 24px; font-weight: 600; color: #9a3f1c">O-ring: 10–40% squeeze</div>
+<div style="font-size: 15px; line-height: 1.4; color: #3C4046">Needs a closed rigid shell and flange; FDM walls leak unless coated.</div>
+<a href="https://formlabs.com/uk/white-papers/3d-printing-watertight-enclosures-and-pressure-testing-results/" style="font-size: 14px">Formlabs</a>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #D6D3CC; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 18px; font-weight: 600">ASA and TPU do bond</div>
+<div style="font-size: 24px; font-weight: 600; color: #9a3f1c">4.7 MPa lap shear</div>
+<div style="font-size: 15px; line-height: 1.4; color: #3C4046">One print in two materials is possible; not confirmed on the X2D, so not relied on.</div>
+<a href="https://www.frontiersin.org/journals/mechanical-engineering/articles/10.3389/fmech.2019.00037/epub" style="font-size: 14px">Multi-material study</a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":840}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

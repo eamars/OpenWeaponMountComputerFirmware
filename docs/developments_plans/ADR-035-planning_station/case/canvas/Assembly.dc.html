@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Assembly manual</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#9a3f1c}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.35}
+th{text-align:left;font-weight:600;color:#6B6F75;font-size:13px;letter-spacing:.04em;text-transform:uppercase;padding:6px 10px;border-bottom:1.5px solid #D6D3CC}
+td{padding:7px 10px;border-bottom:1px solid #E4E1DA;vertical-align:top}
+.card{background:#fff;border:1px solid #E4E1DA;border-radius:10px;padding:16px 20px}
+.k{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#6B6F75}
+.ok{color:#2F6B3A;font-weight:600} .bad{color:#9a3f1c;font-weight:600}
+h2{margin:0 0 8px;font-size:22px;font-weight:600}
+ul{margin:4px 0 0;padding-left:20px} li{margin:3px 0}
+</style>
+</helmet>
+<div style="width: 1200px; height: 2380px; box-sizing: border-box; padding: 44px 64px; background: #F6F5F2; color: #1D1F22; font-family: 'IBM Plex Sans Condensed', sans-serif; display: flex; flex-direction: column; gap: 18px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<div class="k">Assembly manual · face down on a soft cloth · nothing glued</div>
+<h1 style="margin:0;font-size:36px;font-weight:600;line-height:1.1">Putting the station in its case</h1>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px">
+<div class="card"><h2>Printed</h2><ul><li>Front housing, ASA</li><li>Back cover, ASA</li><li>USB-C door, TPU 95A</li><li>Power button, TPU 95A</li></ul><p style="margin:8px 0 0;font-size:14px;color:#6B6F75">From <code>case/print/</code>: already turned for the bed, ASA already scaled. No shrink setting in the slicer.</p></div>
+<div class="card"><h2>Bought</h2><ul><li>8 × M3 × 16 socket head (the kit)</li><li>6 × M3 × 8 countersunk, ISO 10642 (the housing, through its sides)</li><li>6 × heat-set inserts, Voron M3 × 5 × 4 (in the back cover)</li><li>Closed-cell foam strip, 1.0 × 4 mm, about 0.7 m</li><li>Antenna outside: straight SMA adapter, male to bulkhead female, with O-ring and nut; dust cap</li></ul></div>
+<div class="card"><h2>Tools</h2><ul><li>2.5 mm hex key (the kit's screws)</li><li>2 mm hex key (the countersunk heads)</li><li>Soldering iron with an M3 insert tip</li><li>Scissors; a soft cloth</li></ul></div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+<div class="card"><img src="/_blob/86c4f8b482b89befdca05fb356faf3c7" alt="Step 1" style="width:100%;border-radius:8px;display:block"><h2 style="margin-top:12px">1 · The housing</h2><ul>
+<li>Lay it face down.</li><li>Stick the foam inside the skin, round the screen's opening and round the keys' opening.</li>
+<li>Press the button cap into its hole from inside, its flange in the recess.</li>
+<li>Push the door's pin through its hole from outside until the knob pops through; press the plug home.</li></ul></div>
+<div class="card"><img src="/_blob/970a1f5883cac23da3af90dfec403864" alt="Step 2" style="width:100%;border-radius:8px;display:block"><h2 style="margin-top:12px">2 · The inserts into the back cover</h2><ul><li>Cover on the bench, block up, a long side toward you; wedge it so it can't slide.</li><li>Soldering iron with an M3 insert tip, at the heat you use for inserts in ASA or ABS.</li><li>Stand an insert in a seat's chamfered mouth, narrow end in; set the tip in it.</li><li>Press straight in, slowly, letting the heat work, until the insert is flush with the block's face. Lift the iron straight out.</li><li>A straight edge across the face: none proud. The housing's wall passes 0.2 mm away at step 4.</li><li>Turn the cover for the other three. Let all six cool before any screw.</li></ul></div>
+<div class="card"><img src="/_blob/901ec2925d5aecc94f70d4704aa22b09" alt="Step 3" style="width:100%;border-radius:8px;display:block"><h2 style="margin-top:12px">3 · The kit onto the back cover</h2><ul>
+<li>Latch the keyboard, fit the GNSS module, slide the battery in, as without a case.</li>
+<li>Antenna outside: screw the adapter's male end onto the module's SMA, finger tight.</li>
+<li>Take out the Tab5's six back screws. Kit face down; the cover on its back, battery and module in their pockets.</li>
+<li>Eight M3 × 16 into the cover's back, heads just under its face: six into the Tab5, two into the keyboard.</li></ul></div>
+<div class="card"><img src="/_blob/1e804d9f02f640c4a8d72f11ac951976" alt="Step 4" style="width:100%;border-radius:8px;display:block"><h2 style="margin-top:12px">4 · Into the housing</h2><ul>
+<li>Hold the kit by its cover, face down; USB-C to the door's side.</li>
+<li>Lower it in: the adapter into the top wall's slot, the cover's key under it; the tongue into the groove.</li>
+<li>The kit's side now holds the button's flange.</li></ul></div>
+<div class="card"><img src="/_blob/0042b9d2d61ce7420564578f4d004431" alt="Step 5" style="width:100%;border-radius:8px;display:block"><h2 style="margin-top:12px">5 · Close it</h2><ul>
+<li>Six M3 × 8 countersunk through the side walls, three a side, into the inserts. Snug: the head sits flush.</li>
+<li>Antenna outside: O-ring and nut on the bulkhead thread, then the antenna or the dust cap.</li>
+<li>Turn it over: the button clicks, the door opens and hangs on its tether.</li></ul></div>
+</div>
+<div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
+<div><h2>Taking it apart</h2><p style="margin:0;font-size:15px;line-height:1.4">Backwards: the six side screws out, lift the kit out by its cover. The battery comes out only with the kit off its cover; it charges in the case through USB-C.</p></div>
+<div><h2>Charging in the case</h2><p style="margin:0;font-size:15px;line-height:1.4">The Tab5 charges the battery only while it is switched on. A pack run below 6 V must be taken out and put back to wake, which means opening the case.</p></div>
+</div>
+</div>
+</x-dc>
+</body>
+</html>

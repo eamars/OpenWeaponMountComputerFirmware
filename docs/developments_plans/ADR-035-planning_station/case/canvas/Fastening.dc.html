@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fastening options</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#9a3f1c}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.35}
+th{text-align:left;font-weight:600;color:#6B6F75;font-size:13px;letter-spacing:.04em;text-transform:uppercase;padding:6px 10px;border-bottom:1.5px solid #D6D3CC}
+td{padding:7px 10px;border-bottom:1px solid #E4E1DA;vertical-align:top}
+.card{background:#fff;border:1px solid #E4E1DA;border-radius:10px;padding:16px 20px}
+.k{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#6B6F75}
+.ok{color:#2F6B3A;font-weight:600} .bad{color:#9a3f1c;font-weight:600}
+h2{margin:0 0 8px;font-size:22px;font-weight:600}
+ul{margin:4px 0 0;padding-left:20px} li{margin:3px 0}
+</style>
+</helmet>
+<div style="width: 1200px; height: 1720px; box-sizing: border-box; padding: 44px 64px; background: #F6F5F2; color: #1D1F22; font-family: 'IBM Plex Sans Condensed', sans-serif; display: flex; flex-direction: column; gap: 18px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<div class="k">Holding the housing to the back cover · 2026-12-18 · three options built, each checked the same way</div>
+<h1 style="margin:0;font-size:36px;font-weight:600;line-height:1.1">Flush side screws: the only option both predictable and serviceable at the same size</h1>
+</div>
+<div class="card"><h2>The rule the corbels broke</h2><p style="margin:0;font-size:16px;line-height:1.45">The kit and the back cover's block go into the housing through the parting line, and the kit fills the room in plan. So whatever holds the housing to the cover must lie outside the kit's outline: in the 2.4 mm wall and the 0.6 mm gap. Anything inside that outline below the kit stands in their way. Every option below was screened against this, then built and checked: the way in (step 3 walked in Fusion), the fit when closed, the geometry checker, the slicer on the owner's profile.</p></div>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px">
+<div class="card"><img src="/_blob/21fab569c7970eeccd704ac6be6d3462" style="width:100%;border-radius:8px;display:block"><h2 style="margin-top:12px">A · Flush side screws <span class="ok">chosen</span></h2><p style="margin:0;font-size:15px;line-height:1.4">Six M3 × 8 countersunk, three a side, 5.8 mm above the seam, into the back cover's solid block.</p></div>
+<div class="card"><img src="/_blob/6e89449828739f1cbfe9c31ab17c7246" style="width:100%;border-radius:8px;display:block"><h2 style="margin-top:12px">B · Snap beads</h2><p style="margin:0;font-size:15px;line-height:1.4">A 0.4 mm bead at 45° inside each wall, a groove round the block; no screws. Opened with a spudger at the drains.</p></div>
+<div class="card"><img src="/_blob/3bea36be636e69be4d1fe5e49ed910cf" style="width:100%;border-radius:8px;display:block"><h2 style="margin-top:12px">C · Thick walls, back screws</h2><p style="margin:0;font-size:15px;line-height:1.4">Walls 8.2 mm so M3 from the back go into them: the counterbore clear of the back chamfer, the thread 1.9 mm from the room.</p></div>
+</div>
+<div class="card"><h2>Checked the same way</h2>
+<table><tr><th style="width:19%"></th><th style="width:27%">A · Side screws</th><th style="width:27%">B · Snap beads</th><th>C · Thick walls</th></tr>
+<tr><td>Size</td><td>134 × 138 × 31.6</td><td>134 × 138 × 31.6</td><td class="bad">145.6 × 149.6 × 31.6</td></tr>
+<tr><td>Step 3, the way in</td><td class="ok">Clear all the way</td><td>Clear for the kit; the block springs the walls 0.2 mm past the beads, by design</td><td class="ok">Clear all the way</td></tr>
+<tr><td>Closed</td><td class="ok">No contact</td><td class="ok">No contact</td><td class="ok">No contact</td></tr>
+<tr><td>Checker</td><td class="ok">No failure</td><td class="ok">No failure</td><td class="ok">No failure</td></tr>
+<tr><td>Slicer: support</td><td class="ok">None, but the kit's bores' bridge layers</td><td class="ok">The same</td><td>The same, and its own six counterbores' bridge layers</td></tr>
+<tr><td>Print, ASA, 40% infill</td><td>3 h 37 min · 174 g</td><td>3 h 34 min · 174 g</td><td class="bad">4 h 57 min · 239 g</td></tr>
+<tr><td>How well it holds</td><td class="ok">6 × M3 into brass inserts in the block (the seam moved 0.8 mm back to make room): known</td><td class="bad">About 100 N for all four, by hand calculation; 50 to 200 N with the wall's stiffness and the 0.1 mm the fit can vary. Only a test print would say</td><td class="ok">6 × M3, 4 mm of thread in the wall: known</td></tr>
+<tr><td>Opening it</td><td class="ok">Six screws, any time</td><td>Prying; the beads wear and the edge may mark</td><td class="ok">Six screws from the back</td></tr>
+<tr><td>Looks</td><td>Six flush heads in a row 5.8 mm above the seam, three a side</td><td class="ok">Nothing shows</td><td>Nothing shows; a border 6 mm wider all round</td></tr>
+<tr><td>Knock-on</td><td>None</td><td>None</td><td class="bad">USB-C sits at the end of a 9 mm tunnel (a cable's moulding must go in); the antenna bulkhead's thread cannot pass 8.2 mm</td></tr>
+<tr><td>Bought</td><td>6 × M3 × 8 countersunk, 6 heat-set inserts</td><td>Nothing</td><td>6 × M3 × 10 button head</td></tr></table></div>
+<div class="card"><h2>Screened out before building</h2>
+<table><tr><th style="width:28%">Option</th><th>Why not</th></tr>
+<tr><td>M2 screws from the back into the 2.4 mm wall</td><td>A Ø1.8 hole leaves 0.3 mm round it; the skill asks for 1.9</td></tr>
+<tr><td>Hooks on one wall, screws on the other</td><td>Tilting the kit in with 0.6 mm to spare leaves a hook under 0.4 mm; screws still show</td></tr>
+<tr><td>A sleeve that slides on from the top edge</td><td>A seam across the face and an extra end cap</td></tr>
+<tr><td>Bonding tape in the groove</td><td>The battery could not be reached again</td></tr>
+<tr><td>Magnets in the wall</td><td>Weak at Ø2 mm, and the GNSS module carries a magnetometer</td></tr></table></div>
+</div>
+</x-dc>
+</body>
+</html>

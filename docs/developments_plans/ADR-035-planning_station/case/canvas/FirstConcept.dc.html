@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The first concept</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#9a3f1c}a:hover{color:#6e2c13}
+</style>
+</helmet>
+<div style="width: 1200px; height: 780px; box-sizing: border-box; padding: 48px 64px; background: #F6F5F2; color: #1D1F22; font-family: 'IBM Plex Sans Condensed', sans-serif; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: #6B6F75">The first concept, modelled in Fusion</div>
+<h1 style="margin: 0; font-size: 38px; font-weight: 600; line-height: 1.1">It fits the kit, but it does not print</h1>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px"><img src="/_blob/06c1cdf6a1970541184e1bc1b40b2b3c" alt="Front of the first concept: orange TPU sleeve around the Tab5 and keyboard" style="width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px"><div style="font-size: 14px; color: #6B6F75">Front: the sleeve's lip, 1.6 mm proud of the screen</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><img src="/_blob/677bb151ada4098711912a64ab9e46cb" alt="Back of the first concept: blue ASA plate under the sleeve, battery and GNSS module standing through it" style="width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px"><div style="font-size: 14px; color: #6B6F75">Back: the plate stops at the battery and the module</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><img src="/_blob/c471eaf24b75f99b0c62aacb38df1dcc" alt="Exploded view of the first concept: sleeve, Tab5, keyboard, plate, GNSS module and battery" style="width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px"><div style="font-size: 14px; color: #6B6F75">Exploded: sleeve, kit, plate, module, battery</div></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<div style="border-top: 3px solid #D85A30; padding-top: 10px; display: flex; flex-direction: column; gap: 4px"><div style="font-size: 18px; font-weight: 600">Lips that face each other</div><div style="font-size: 15px; line-height: 1.4; color: #3C4046">Whichever side is down, the other lip prints as a 5 mm overhang.</div></div>
+<div style="border-top: 3px solid #D85A30; padding-top: 10px; display: flex; flex-direction: column; gap: 4px"><div style="font-size: 18px; font-weight: 600">Too stiff to stretch</div><div style="font-size: 15px; line-height: 1.4; color: #3C4046">A 2.5 mm TPU 95A ring over a rigid 128 × 132 mm kit is a fight.</div></div>
+<div style="border-top: 3px solid #D85A30; padding-top: 10px; display: flex; flex-direction: column; gap: 4px"><div style="font-size: 18px; font-weight: 600">A plate full of holes</div><div style="font-size: 15px; line-height: 1.4; color: #3C4046">Windows for the battery and module leave a U: little stiffness for the joint.</div></div>
+</div>
+<div style="font-size: 15px; color: #3C4046">Kept for the shell: the seven screws, the battery's open channel, the windows for the module, the release button and the antenna. Checked in Fusion: no part touches the kit.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

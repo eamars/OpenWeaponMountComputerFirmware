@@ -1,0 +1,106 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-17T11:10:00Z"
+ },
+ "title": "Station case research",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1200,
+   "h": 880,
+   "title": "The brief and three options"
+  },
+  "Dfm.dc.html": {
+   "x": 1280,
+   "y": 0,
+   "w": 1200,
+   "h": 840,
+   "title": "Design for printing: what the research says"
+  },
+  "References.dc.html": {
+   "x": 0,
+   "y": 1000,
+   "w": 1200,
+   "h": 900,
+   "title": "How others build cases"
+  },
+  "Look.dc.html": {
+   "x": 1280,
+   "y": 1000,
+   "w": 1200,
+   "h": 840,
+   "title": "Industrial design: the look"
+  },
+  "FirstConcept.dc.html": {
+   "x": 0,
+   "y": 2020,
+   "w": 1200,
+   "h": 780,
+   "title": "The first concept, and why it is replaced"
+  },
+  "Design.dc.html": {
+   "x": 1280,
+   "y": 2020,
+   "w": 1200,
+   "h": 900,
+   "title": "The single shell (superseded)"
+  },
+  "Next.dc.html": {
+   "x": 2560,
+   "y": 2020,
+   "w": 1200,
+   "h": 1180,
+   "title": "The case: a front housing and a back cover (modelled)"
+  },
+  "CaseDfm.dc.html": {
+   "x": 3840,
+   "y": 2020,
+   "w": 1200,
+   "h": 1840,
+   "title": "DFM analysis: the slicer, the fixes, the fits"
+  },
+  "Assembly.dc.html": {
+   "x": 5120,
+   "y": 2020,
+   "w": 1200,
+   "h": 2380,
+   "title": "Assembly manual"
+  },
+  "Fastening.dc.html": {
+   "x": 6400,
+   "y": 2020,
+   "w": 1200,
+   "h": 1720,
+   "title": "Fastening options, built and checked"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Dfm.dc.html",
+  "References.dc.html",
+  "Look.dc.html",
+  "FirstConcept.dc.html",
+  "Design.dc.html",
+  "Next.dc.html",
+  "CaseDfm.dc.html",
+  "Assembly.dc.html",
+  "Fastening.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "Station case: research and design direction",
+   "kind": "title1",
+   "maxW": 2480
+  }
+ },
+ "designSystems": []
+}
