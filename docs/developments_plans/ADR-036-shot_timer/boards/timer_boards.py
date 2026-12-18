@@ -28,7 +28,7 @@ DEV = D + 2 * BEZEL
 # The type at the timer's distances, by the FAA's visual angles (as the station, ADR-035): in the hand at 40 cm a word
 # that is acted on or warns is 28 px at 16', so 32; captions 24. The PRS countdown is read from the rifle, 1 to 1.5 m:
 # its figures are the largest that fit inside the time ring.
-CAP, BODY, VALUE, BIG, HUGE = 24, 32, 48, 128, 150
+CAP, BODY, VALUE, NUM = 24, 32, 48, 140
 FONT = sb.FONT
 CAPTION, SOFT, TAG_BG, LIVE, AMBER = sb.CAPTION, sb.SOFT, sb.TAG_BG, sb.LIVE, sb.AMBER
 ORANGE = "#ff9800"
@@ -102,6 +102,17 @@ def tc(y, words, size=BODY, colour="#fff", lh=None, x=0, w=D):
             f'line-height:{lh}px;color:{colour};white-space:nowrap">{words}</div>')
 
 
+# Every timer's face has one layout: the number at one size, its figures centred on the screen's centre both ways
+# (Plex's figures sit 0.53 of the size down a line as tall as the size, so the line starts 4 px higher), a caption
+# above it and one line under it, the name at the foot.
+NUM_TOP = R - NUM // 2 - 4
+CAP_Y, LINE_Y, PILL_Y = 124, 298, 348
+
+
+def number(words, colour="#fff"):
+    return tc(NUM_TOP, words, NUM, colour, lh=NUM)
+
+
 def tag(words, size=BODY):
     return sb.tag(words, size)
 
@@ -118,7 +129,7 @@ def centred(words, size=BODY, colour="#fff", sub="", sub_colour=CAPTION):
 
 def pill(words):
     """The one way into the menu: the timer's name at the foot of the screen, a tap opens what it can change."""
-    return tap(R - 110, 344, 220, 96, centred(f"{words}{DOWN}"), radius=48)
+    return tap(R - 110, PILL_Y, 220, 96, centred(f"{words}{DOWN}"), radius=48)
 
 
 ROW_H, ROW_GAP, ROW_Y0, ROW_MAX = 96, 8, 104, 330
@@ -196,26 +207,26 @@ def splits(times):
 # ---- IPSC ------------------------------------------------------------------------------------------------------------
 
 def ipsc_ready():
-    inner = (tc(118, "IPSC", CAP, CAPTION) + tc(156, "0.00", BIG) + tc(290, "the beep 1 to 4 s after Start", CAP,
+    inner = (tc(CAP_Y, "IPSC", CAP, CAPTION) + number("0.00") + tc(LINE_Y, "the beep 1 to 4 s after Start", CAP,
                                                                        CAPTION) + pill("IPSC"))
     return device(inner, blue="Start")
 
 
 def ipsc_standby():
-    inner = (tc(150, "Standby", 64) + tc(236, f"the beep in 1 to 4 s{WORKING}", CAP, CAPTION))
+    inner = (tc(R - 40, "Standby", 64, lh=80) + tc(LINE_Y, f"the beep in 1 to 4 s{WORKING}", CAP, CAPTION))
     return device(inner, blue="Cancel")
 
 
 def ipsc_running(n=9):
     t = IPSC[:n]
-    inner = (tc(118, f"Listening{WORKING}", CAP, CAPTION) + tc(156, f"{t[-1]:.2f}", BIG) +
-             tc(290, f"{n} shots · split {splits(t)[-1]:.2f}", BODY))
+    inner = (tc(CAP_Y, f"Listening{WORKING}", CAP, CAPTION) + number(f"{t[-1]:.2f}") +
+             tc(LINE_Y, f"{n} shots · split {splits(t)[-1]:.2f}", BODY))
     return device(inner, blue="Stop")
 
 
 def ipsc_result():
-    inner = (tc(118, "String 3", CAP, CAPTION) + tc(156, f"{IPSC[-1]:.2f}", BIG) +
-             tc(290, f"{len(IPSC)} shots · first {IPSC[0]:.2f}", BODY) + pill("IPSC"))
+    inner = (tc(CAP_Y, "String 3", CAP, CAPTION) + number(f"{IPSC[-1]:.2f}") +
+             tc(LINE_Y, f"{len(IPSC)} shots · first {IPSC[0]:.2f}", BODY) + pill("IPSC"))
     return device(inner, yellow="Review", blue="Start")
 
 
@@ -324,36 +335,35 @@ def prs_counts(at):
 
 
 def prs_ready():
-    inner = (tc(118, "Stage time", CAP, CAPTION) + tc(156, mmss(PRS_STAGE), BIG) +
-             tc(290, "warns at 30 s and 10 s left", CAP, CAPTION) + pill("PRS"))
+    inner = (tc(CAP_Y, "Stage time", CAP, CAPTION) + number(mmss(PRS_STAGE)) +
+             tc(LINE_Y, "warns at 30 s and 10 s left", CAP, CAPTION) + pill("PRS"))
     return device(inner, blue="Start")
 
 
 def prs_running(at=43.0):
     left = PRS_STAGE - at
     n, h = prs_counts(at)
-    inner = (tc(124, "time left", CAP, CAPTION) + tc(164, mmss(left), HUGE) +
-             tc(314, f"{n} shots · {h} hits", BODY))
+    inner = (tc(CAP_Y, "time left", CAP, CAPTION) + number(mmss(left)) +
+             tc(LINE_Y, f"{n} shots · {h} hits", BODY))
     return device(inner, yellow="Hit", blue="Stop", status="", svg=time_ring(left, PRS_STAGE))
 
 
 def prs_last(at=82.0):
     left = PRS_STAGE - at
     n, h = prs_counts(at)
-    big = (f'<div style="position:absolute;left:{R - 150}px;top:160px;width:300px;height:160px;background:{TAG_BG};'
-           f'border-radius:26px;display:flex;align-items:center;justify-content:center;font-size:{HUGE}px;'
-           f'line-height:150px">{mmss(left)}</div>')
-    inner = tc(118, "time left", CAP, CAPTION) + big + tc(326, f"{n} shots · {h} hits", BODY)
+    # the tag behind the figures, which stay where every face has them
+    back = box(R - 150, R - 68, 300, 128, "", f"background:{TAG_BG};border-radius:26px")
+    inner = (tc(CAP_Y, "time left", CAP, CAPTION) + back + number(mmss(left)) +
+             tc(LINE_Y, f"{n} shots · {h} hits", BODY))
     return device(inner, yellow="Hit", blue="Stop", status="", svg=time_ring(left, PRS_STAGE, AMBER))
 
 
 def prs_time():
     n, h = prs_counts(PRS_STAGE)
     last = [p for p in PRS if p[1] is not None][-1][0]
-    inner = (tc(104, f"Time · stage {mmss(PRS_STAGE)}", CAP, CAPTION) + tc(140, f"{h} hits", 96) +
-             tc(244, f"of {n} shots, the last at {mmss(last, True)}", CAP, CAPTION) +
-             f'<div style="position:absolute;left:0;top:286px;width:{D}px;text-align:center">'
-             f'{tag("1 shot after the time")}</div>' + pill("PRS"))
+    inner = (f'<div style="position:absolute;left:0;top:{CAP_Y - 8}px;width:{D}px;text-align:center">'
+             f'{tag("Time · 1 shot late")}</div>' + number(str(h)) +
+             tc(LINE_Y, f"hits of {n} · last {mmss(last, True)}", BODY) + pill("PRS"))
     return device(inner, yellow="Review", blue="Start")
 
 
@@ -568,21 +578,21 @@ def station_page():
 
 
 def none_heard():
-    inner = (tc(118, "String 4", CAP, CAPTION) + tc(156, "0.00", BIG, "#9a9a96") +
+    inner = (tc(CAP_Y, "String 4", CAP, CAPTION) + number("0.00", "#9a9a96") +
              f'<div style="position:absolute;left:0;top:290px;width:{D}px;text-align:center">'
              f'{tag("No shots heard")}</div>' + pill("IPSC"))
     return device(inner, yellow="Listening", blue="Start")
 
 
 def kept():
-    inner = (tc(118, "String 3, kept", CAP, CAPTION) + tc(156, "8.41", BIG) +
-             tc(290, "12 shots, then a restart", BODY) + pill("IPSC"))
+    inner = (tc(CAP_Y, "String 3, kept", CAP, CAPTION) + number("8.41") +
+             tc(LINE_Y, "12 shots, then a restart", BODY) + pill("IPSC"))
     return device(inner, yellow="Review", blue="Start")
 
 
 def low_battery():
-    inner = (tc(118, "String 3", CAP, CAPTION) + tc(156, f"{IPSC[-1]:.2f}", BIG) +
-             tc(290, f"{len(IPSC)} shots · first {IPSC[0]:.2f}", BODY) + pill("IPSC"))
+    inner = (tc(CAP_Y, "String 3", CAP, CAPTION) + number(f"{IPSC[-1]:.2f}") +
+             tc(LINE_Y, f"{len(IPSC)} shots · first {IPSC[0]:.2f}", BODY) + pill("IPSC"))
     top = f'<div style="position:absolute;left:0;top:18px;width:{D}px;text-align:center">{tag("9%", BODY)}</div>'
     return device(inner + top, yellow="Review", blue="Start", status="")
 
@@ -626,8 +636,8 @@ def zones():
 
 
 def ipsc_result_inner():
-    return (tc(118, "String 3", CAP, CAPTION) + tc(156, f"{IPSC[-1]:.2f}", BIG) +
-            tc(290, f"{len(IPSC)} shots · first {IPSC[0]:.2f}", BODY) + pill("IPSC"))
+    return (tc(CAP_Y, "String 3", CAP, CAPTION) + number(f"{IPSC[-1]:.2f}") +
+            tc(LINE_Y, f"{len(IPSC)} shots · first {IPSC[0]:.2f}", BODY) + pill("IPSC"))
 
 
 def B1():
@@ -635,13 +645,14 @@ def B1():
              ["A touch target", "at least 100 px", "9.5 mm, the unit's thumb size; rows 300 x 96"],
              ["Captions", "24 px", "2.3 mm: 10' and more at 40 cm"],
              ["Words acted on or warned by", "32 px", "3.0 mm: 16' at 40 cm, the station's rule"],
-             ["The time", "128 px", "12 mm, read across a bay"],
-             ["The PRS countdown", "150 px", "14 mm: 24' at 1.5 m, from the rifle"]]
+             ["Every timer's number", "140 px", "13 mm: 22' at 1.5 m, from the rifle; its figures centred on the "
+                                                "screen's centre, on every face"]]
     return (proposal(B1_TITLE, "The M5Stack StopWatch: a 52 mm round case, a 1.75 inch AMOLED with touch, a yellow "
                                "and a blue button on its upper rim, the red power button low on the left, a speaker "
                                "and a microphone behind, a magnet in the back. Drawn at the screen's real pixels.") +
             row(cell(zones(), "One face for every timer",
-                     "The top: the battery. The middle: the one number that matters, and one line under it. The foot: "
+                     "The top: the battery. The middle: the one number that matters, at one size on every timer, its "
+                     "figures centred on the screen's centre; a caption over it, one line under it. The foot: "
                      "the timer's name, the way into its menu. Beside each button, on the rim, its job now, in an "
                      "arc of the button's colour; inside the dashed circle, everything else."),
                 col(600, head("WHY BUTTONS FIRST"),
@@ -666,28 +677,28 @@ SW_NAME = "Timer-7654321"
 
 
 def listen_idle():
-    inner = (tc(118, "The rifle's stage time", CAP, CAPTION) + tc(156, "1:30", BIG) +
-             tc(290, "arm it on the rifle", CAP, CAPTION) + pill("Listen"))
+    inner = (tc(CAP_Y, "The rifle's stage time", CAP, CAPTION) + number("1:30") +
+             tc(LINE_Y, "arm it on the rifle", CAP, CAPTION) + pill("Listen"))
     return device(inner, blue="Arm")
 
 
 def listen_armed():
-    inner = (tc(118, f"Listening for the beep{WORKING}", CAP, CAPTION) + tc(156, "1:30", BIG) +
-             tc(290, "2 far beeps passed by", CAP, CAPTION) + pill("Listen"))
+    inner = (tc(CAP_Y, f"Listening for the beep{WORKING}", CAP, CAPTION) + number("1:30") +
+             tc(LINE_Y, "2 far beeps passed by", CAP, CAPTION) + pill("Listen"))
     return device(inner, blue="Start")
 
 
 def listen_running(at=38.0):
     left = PRS_STAGE - at
     n = sum(1 for t, h in PRS if t <= at and h is not None)
-    inner = (tc(124, "the beep heard", CAP, CAPTION) + tc(164, mmss(left), HUGE) + tc(314, f"{n} shots", BODY))
+    inner = (tc(CAP_Y, "the beep heard", CAP, CAPTION) + number(mmss(left)) + tc(LINE_Y, f"{n} shots", BODY))
     return device(inner, blue="Stop", status="", svg=time_ring(left, PRS_STAGE))
 
 
 def listen_time():
     shots = [t for t, h in PRS if h is not None]
-    inner = (tc(104, "Time · the last shot", CAP, CAPTION) + tc(140, mmss(shots[-1], True), 96) +
-             tc(250, f"{len(shots)} shots · {PRS_STAGE - shots[-1]:.1f} s to spare", BODY) + pill("Listen"))
+    inner = (tc(CAP_Y, "Time · seconds to spare", CAP, CAPTION) + number(f"{PRS_STAGE - shots[-1]:.1f}") +
+             tc(LINE_Y, f"{len(shots)} shots · the last {mmss(shots[-1], True)}", BODY) + pill("Listen"))
     return device(inner, yellow="Review", blue="Arm")
 
 
@@ -725,7 +736,8 @@ def B6():
                      "The beep starts this countdown and the unit's together, back-dated by the moment it took to "
                      "know the beep. Nothing to press while shooting; its own shots are counted."),
                 cell(listen_time(), "Time",
-                     "From the beep to the last shot, and the time to spare: the pace the shooter learns from. "
+                     "The time to spare, big: the pace the shooter learns from; under it the shots and the last "
+                     "shot's time from the beep. "
                      "Review has every shot and split; with the station linked the run goes to it."), gap=80) +
             row(cell(learn_beep(), "The officer's beep, learned",
                      "Once a match: the officer sounds the timer beside it. Its tone and its loudness are kept; the "
