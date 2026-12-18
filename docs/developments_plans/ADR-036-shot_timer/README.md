@@ -18,6 +18,8 @@ loudness and whether the microphone can tell this bay's shots from the next bay'
 - 2026-12-18: "design the UI for the https://docs.m5stack.com/en/products/sku/C152 on a different canvas. The core
   function is the timer, but I want you to accommodate different shooting displine, optimized the onboard audio codec,
   and the speaker for beep. Initial function to support includes the IPSC shot timer, PRS shot timer."
+- 2026-12-18, asked for a proposal to fit the timer into the system (the unit, the station): "Companion first", the
+  shooter's own StopWatch that starts the unit on the officer's beep, before the squad's timer and the station.
 
 ## What we know
 
@@ -161,7 +163,29 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
      - yellow marks the spotter's hit;
      - a shot later than the 0.3 s grace is said apart.
    - The look is the unit's and the station's state language on black, in the station's IBM Plex Sans Condensed.
-2. **Measured before building**, on a StopWatch at a range, the owner holding it:
+2. **The companion first** (boards 36.6 and 36.7, proposals). The shooter's own StopWatch, a third timer on the
+   face ("Listen"), started by the officer's beep, whatever timer the officer uses:
+   - **Arming:** the unit is armed as now, by a tap on a preset. Arming also arms the StopWatch, with the unit's stage
+     time.
+   - **The beep:** the StopWatch listens for the officer's beep, learned once a match (its tone and its loudness
+     beside the shooter). A quieter beep from another bay passes by, and is counted on the screen.
+   - **The start:** the StopWatch starts its countdown and the unit's together, back-dated by the time it took to
+     recognise the beep.
+   - **The record:** it keeps the shooter's own shots, the last shot's time and the time to spare.
+   - **Nothing is lost:** every start the unit has today stays. A tap starts it when the beep was missed, and the
+     StopWatch follows the unit. A hold on the bar arms it again after a false start.
+   - **The link:**
+     - the StopWatch connects to the unit's Bluetooth service, as the Kestrel and the station do;
+     - only while the unit's timer is armed or running;
+     - it is paired from the StopWatch, and the unit asks once before it takes the link.
+   - **On the unit:**
+     - one mark beside the band's time: orange while it listens, grey and slashed when the StopWatch is out of reach;
+     - a StopWatch page under Settings › Stage, shown only while one is linked.
+
+   The unit's side is its own ADR after this one. It is measured first: two Bluetooth links at once, and their memory.
+   After the companion come the squad's timer and the station as the hub (35.15), which reads this timer and the
+   commercial ones whose protocols are documented (AMG, SG, Special Pie).
+3. **Measured before building**, on a StopWatch at a range, the owner holding it:
    - the beep's level at 1 m and at the shooter's ear, against a commercial timer if one is at hand;
    - the speaker's curve, as the tone finder will see it;
    - shots from this bay and the next as the microphone hears them, clipped or not, to see whether a level, a rise or a
@@ -172,9 +196,10 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
 
    Each gives a verdict. If the beep is too quiet, the fallback is a louder beeper on the HY2.0 port, or the vibration
    for the officer. That is drawn only if needed.
-3. **Where the code goes:** a project of its own in this repository, as the station's is (ADR-035), sharing its
+4. **Where the code goes:** a project of its own in this repository, as the station's is (ADR-035), sharing its
    components. Decided with the owner before code.
-4. **Built in order, each proven on the device:**
+5. **Built in order, each proven on the device:**
+   - the companion: the beep learned and heard, the start sent to the unit, its own shots;
    - the IPSC timer: the beep and the shots on one codec clock, each string kept across a restart;
    - the PRS timer;
    - Sound and Listening, with the tone finder and the setting from the range;
@@ -187,3 +212,5 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
   it cannot tell them apart.
 - The beep is heard through passive and electronic earmuffs at the shooter's place.
 - A restart in the middle of a string keeps the shots heard so far.
+- The companion starts the unit on an officer's beep within a tenth of a second of the officer's timer, and a beep
+  from the next bay does not start it.

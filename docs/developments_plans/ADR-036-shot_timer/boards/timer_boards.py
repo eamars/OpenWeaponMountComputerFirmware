@@ -17,7 +17,7 @@ sys.path.insert(0, str(STATION))
 import station_boards as sb                                                     # noqa: E402
 import build                                                                    # noqa: E402
 from layout import col, head, note, row, table, title                           # noqa: E402
-from screens import CHECK, DANGER, GREY, box                                    # noqa: E402
+from screens import CHECK, DANGER, GREY, box, confirm as unit_confirm, level as level_screen, page_p                                    # noqa: E402
 
 # ---- the device ------------------------------------------------------------------------------------------------------
 # A 1.75 inch round AMOLED, 466 x 466 px: 44.45 mm across, so 0.095 mm a pixel (266 ppi). The case is 52 mm across.
@@ -658,6 +658,161 @@ def B1():
                          "does not jump as it changes, and I, l, 1 and 0, O are told apart.")), gap=80))
 
 
+# ---- the companion: the shooter's own StopWatch, started by the officer's beep ----------------------------------------
+B6_TITLE = "36.6 The companion: started by the officer's beep"
+B7_TITLE = "36.7 The unit, started by the companion"
+UNIT_NAME = "HUD-1234567"                # placeholders, as the station's boards use
+SW_NAME = "Timer-7654321"
+
+
+def listen_idle():
+    inner = (tc(118, "The rifle's stage time", CAP, CAPTION) + tc(156, "1:30", BIG) +
+             tc(290, "arm it on the rifle", CAP, CAPTION) + pill("Listen"))
+    return device(inner, blue="Arm")
+
+
+def listen_armed():
+    inner = (tc(118, f"Listening for the beep{WORKING}", CAP, CAPTION) + tc(156, "1:30", BIG) +
+             tc(290, "2 far beeps passed by", CAP, CAPTION) + pill("Listen"))
+    return device(inner, blue="Start")
+
+
+def listen_running(at=38.0):
+    left = PRS_STAGE - at
+    n = sum(1 for t, h in PRS if t <= at and h is not None)
+    inner = (tc(124, "the beep heard", CAP, CAPTION) + tc(164, mmss(left), HUGE) + tc(314, f"{n} shots", BODY))
+    return device(inner, blue="Stop", status="", svg=time_ring(left, PRS_STAGE))
+
+
+def listen_time():
+    shots = [t for t, h in PRS if h is not None]
+    inner = (tc(104, "Time · the last shot", CAP, CAPTION) + tc(140, mmss(shots[-1], True), 96) +
+             tc(250, f"{len(shots)} shots · {PRS_STAGE - shots[-1]:.1f} s to spare", BODY) + pill("Listen"))
+    return device(inner, yellow="Review", blue="Arm")
+
+
+def listen_menu():
+    inner = (menu_title("Listen") + list_row(0, "The officer's beep", "1.5 kHz, learned") +
+             list_row(1, "The rifle's unit", UNIT_NAME) + list_row(2, "Timer", "Change to PRS"))
+    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 4))
+
+
+def learn_beep():
+    inner = (menu_title("The officer's beep") + tc(190, "Heard: 1.5 kHz", BODY) +
+             tc(238, "white: the beep · grey: far beeps", CAP, CAPTION) + tc(284, "it starts on this tone, as loud",
+                                                                          CAP, CAPTION))
+    return device(inner, yellow="Back", blue="Keep", status="", svg=meter(0.0, [0.42], 0.62, shot=0.9))
+
+
+def pick_unit():
+    inner = (menu_title("Your rifle's unit") + choice_row(0, UNIT_NAME, "the nearest") +
+             choice_row(1, "HUD-2345678", "farther") + choice_row(2, "HUD-3456789", "farther still"))
+    return device(inner, yellow="Back", status="")
+
+
+def B6():
+    return (proposal(B6_TITLE, "The shooter's own StopWatch, on the bag or the barricade by its magnet. It listens for "
+                               "the officer's beep, whatever timer the officer uses, starts the rifle's unit on it and "
+                               "keeps the shooter's own shots. The officer's timer stays the official one.") +
+            row(cell(listen_idle(), "Listen, between stages",
+                     "A third timer on the face, beside IPSC and PRS. Its stage time is the rifle's: arming the "
+                     "timer on the unit arms this too, so the shooter's hands stay where they are now."),
+                cell(listen_armed(), "Armed: listening",
+                     "It waits for the learned beep, as loud as the officer's beside the shooter; a beep from "
+                     "another bay is quieter, and passes by, counted so it is seen. Blue starts both by hand."),
+                gap=80) +
+            row(cell(listen_running(), "Heard: the stage runs",
+                     "The beep starts this countdown and the unit's together, back-dated by the moment it took to "
+                     "know the beep. Nothing to press while shooting; its own shots are counted."),
+                cell(listen_time(), "Time",
+                     "From the beep to the last shot, and the time to spare: the pace the shooter learns from. "
+                     "Review has every shot and split; with the station linked the run goes to it."), gap=80) +
+            row(cell(learn_beep(), "The officer's beep, learned",
+                     "Once a match: the officer sounds the timer beside it. Its tone and its loudness are kept; the "
+                     "far beeps heard meanwhile are the grey mark. Common timers beep near 1.5 kHz."),
+                cell(pick_unit(), "Your rifle's unit",
+                     "Paired once, from the StopWatch: the units in reach, nearest first, by the name on the unit's "
+                     "Wi-Fi page. The unit asks before it takes the link (36.7)."), gap=80) +
+            row(cell(listen_menu(), "The menu",
+                     "Listen's own rows: the beep learned, the unit paired, and the other timers."),
+                col(600, head("A STAGE, WITH THE COMPANION"),
+                    note("<b>Make ready:</b> tap the preset on the unit, as now. The unit is armed, and tells the "
+                         "StopWatch the stage time; the StopWatch listens."),
+                    note("<b>Stand by, the beep:</b> the StopWatch hears it and starts the unit. If it missed it, a "
+                         "tap on the unit starts it, as now, and the StopWatch follows the unit."),
+                    note("<b>A beep from the next bay</b> is quieter than the officer's beside you and passes by. If "
+                         "one did start it, holding the unit's bar arms it again, as now."),
+                    note("<b>The link:</b> the StopWatch connects to the unit's Bluetooth service, as the Kestrel and "
+                         "the station do, only while the unit's timer is armed or running.")), gap=80))
+
+
+def unit_icon(colour, slash=False, waves=False):
+    """The StopWatch on the unit's band: a round face with its two buttons, in the link's colour; slashed when it is
+    out of reach (the station's link language: grey slashed, orange connected)."""
+    body = (f'<circle cx="12" cy="13" r="8" fill="none" stroke="{colour}" stroke-width="2.6"/>'
+            f'<path d="M6 4 L8.5 6.5 M18 4 L15.5 6.5" stroke="{colour}" stroke-width="2.6" stroke-linecap="round"/>'
+            f'<path d="M12 13 L12 9" stroke="{colour}" stroke-width="2.4" stroke-linecap="round"/>')
+    if slash:
+        body += f'<path d="M3 3 L21 22" stroke="{colour}" stroke-width="2.6" stroke-linecap="round"/>'
+    return f'<svg width="24" height="24" viewBox="0 0 24 24" style="display:block">{body}</svg>'
+
+
+def unit_band(kind, timer, colour, slash=False):
+    out = level_screen(kind, "level_right", "match", "2", timer=timer)
+    x, y = (178, 277) if kind == "P" else (330, 169)
+    return out[:-6] + box(x, y, 24, 24, unit_icon(colour, slash)) + "</div>"
+
+
+def unit_snap(html_, caption):
+    return f'<div class="unit">{html_}<div class="h" style="margin-top:14px">{caption}</div></div>'
+
+
+def unit_stage_page():
+    return page_p("Stage", [("Timer step", "5 s"), {"label": "Start timer on a shot", "toggle": False},
+                            ("StopWatch", "Linked")])
+
+
+def unit_sw_page():
+    return page_p("StopWatch", [{"label": "Start timer on its beep", "toggle": True},
+                                {"info": f"{SW_NAME}, linked"},
+                                {"label": "Forget the StopWatch", "reset": True}])
+
+
+def unit_allow():
+    return unit_confirm("P", f"Link {SW_NAME}? It starts your stage timer on the beep.", "Link", "Not now", "#f57c00")
+
+
+def B7():
+    tbl = table(["When", "The StopWatch on the band"],
+                [["Armed, it listens", "Orange"], ["Armed, out of reach", "Grey, slashed: a tap starts, as now"],
+                 ["Running", "Orange, as armed"], ["No StopWatch linked", "Nothing: the band as today"]],
+                width=600, widths=[230, 370])
+    return (proposal(B7_TITLE, "The unit's stage timer as it is (board 3.5 of the manual), with one more way to "
+                               "start: the companion's beep. Drawn in the unit's look, at its pixels. Every start it "
+                               "has today stays.") +
+            row(unit_snap(unit_band("P", True, ORANGE), "Armed, the StopWatch listening"),
+                unit_snap(unit_band("P", ("running", 0.87, "1:18"), ORANGE), "Started by the beep"),
+                unit_snap(unit_band("P", True, "#9e9e9e", slash=True), "Armed, the StopWatch out of reach"),
+                unit_snap(unit_allow(), "The first link asks"), gap=48) +
+            row(unit_snap(unit_band("L", True, ORANGE), "Armed, in landscape"),
+                col(600, head("ONE MARK, BESIDE THE TIME"),
+                    note("While a StopWatch is linked, the band shows it beside the timer's time: orange while it "
+                         "listens or the stage runs, grey and slashed when it is out of reach. The bar, the beeps "
+                         "and the taps are as the manual's board 3.5 has them."),
+                    tbl), gap=48) +
+            row(unit_snap(unit_stage_page(), "Settings › Stage: one more row"),
+                unit_snap(unit_sw_page(), "Settings › Stage › StopWatch"),
+                col(600, head("ON THE UNIT"),
+                    note("The StopWatch row is shown only while one is linked (the unit's rule: a row only while it "
+                         "does something). Its page: start on its beep, on by default; its name; Forget, red, asks "
+                         "first."),
+                    note("Nothing else changes. The StopWatch is linked from the StopWatch (36.6), and the unit asks "
+                         "once, as a phone does, so nobody's timer can start yours unasked."),
+                    note("Its own ADR, after ADR-036: the unit's Bluetooth service gains the timer's state (armed, "
+                         "the stage time) and its start; measured first: two links at once, and the memory they "
+                         "take.")), gap=48))
+
+
 # ---- the menu tree ----------------------------------------------------------------------------------------------------
 tn, tch, ttree = sb.tn, sb.tch, sb.ttree
 
@@ -691,6 +846,27 @@ PRS_TREE = ttree(
        tn("Timer", tch(note="change to IPSC")),
        tn("Settings"), k="page"))
 
+LISTEN_TREE = ttree(
+    "Listen",
+    tn("Between stages", tch(note="the rifle's stage time; Arm (blue)"), k="root", board="36.6"),
+    tn("Armed: listening", tch(note="armed on the unit or by blue; far beeps passed by, counted; Start (blue) by hand"),
+       tn("The stage", tch(note="started by the beep, with the unit; its own shots; Stop (blue)")),
+       tn("Time", tch(note="the beep to the last shot, the time to spare")), k="page"),
+    tn("Review (yellow)", tch(note="every shot and split"), k="page"),
+    tn("The menu (the name at the foot)", "",
+       tn("The officer's beep", tch(note="Learn: the officer sounds it beside it; Keep"), k="page"),
+       tn("The rifle's unit", tch(note="the units in reach, nearest first"), k="page"),
+       tn("Timer", tch(note="change to IPSC or PRS")), k="page"))
+
+UNIT_TREE = ttree(
+    "On the unit",
+    tn("The band", tch(note="the StopWatch beside the timer's time: orange, or grey and slashed"), board="36.7"),
+    tn("Settings › Stage › StopWatch", tch(note="while one is linked"),
+       tn("Start timer on its beep", tch("On", "Off", d="On")),
+       tn("Its name", k="info"),
+       tn("Forget the StopWatch", tch(note="asks first"), k="reset"), k="page", cond=True, board="36.7"),
+    tn("Link this StopWatch?", tch("Link", "Not now", note="once, the first time"), cond=True))
+
 TIMER_SETTINGS_TREE = ttree(
     "Settings",
     tn("Sound", "",
@@ -718,7 +894,9 @@ TIMER_LATER = ttree(
     tn("Par drills for practice", tch(note="a start, pars, repeats"), k="later"),
     tn("The hit factor on the timer", tch(note="the station scores it today (35.15)"), k="later"),
     tn("Hits heard", tch(note="steel's ring, timed by its range: a probe first"), k="later"),
-    tn("The squad from the station", tch(note="who shoots next, on the face"), k="later"))
+    tn("The squad from the station", tch(note="who shoots next, on the face"), k="later"),
+    tn("Past strings", tch(note="the last 50, compared side by side"), k="later"),
+    tn("The walkthrough", tch(note="a countdown that counts no shots"), k="later"))
 
 TREE_LEGEND = sb.TREE_LEGEND.replace("35.n", "36.n").replace(
     '<span><b style="border:1.5px dashed #6e6e73;border-radius:6px;padding:0 6px">Dashed box</b>: a '
@@ -726,12 +904,15 @@ TREE_LEGEND = sb.TREE_LEGEND.replace("35.n", "36.n").replace(
 
 
 def B0():
-    return (sb.TREE_CSS + proposal(B0_TITLE, "Two timers, IPSC and PRS, on one face; each has a menu at the foot "
-                                             "of its screen, and the timer's own settings under it. A run is worked "
+    return (sb.TREE_CSS + proposal(B0_TITLE, "Three timers on one face: IPSC and PRS for the officer, Listen for "
+                                             "the shooter; each has a menu at the foot of its screen, and the "
+                                             "timer's own settings under it. A run is worked "
                                              "on the two buttons alone. Every change is kept the moment it is made.") +
             row(col(1264, TREE_LEGEND), top=20) +
-            row(col(620, IPSC_TREE, '<div style="height:22px"></div>', PRS_TREE),
-                col(620, TIMER_SETTINGS_TREE, '<div style="height:22px"></div>', TIMER_LATER), top=24) +
+            row(col(620, IPSC_TREE, '<div style="height:22px"></div>', PRS_TREE, '<div style="height:22px"></div>',
+                    LISTEN_TREE),
+                col(620, TIMER_SETTINGS_TREE, '<div style="height:22px"></div>', UNIT_TREE,
+                    '<div style="height:22px"></div>', TIMER_LATER), top=24) +
             row(col(400, head("A TIMER, A FACE"),
                     note("Each discipline is a timer: its start, what it counts, what it shows big. They share "
                          "the face, the buttons and the settings, so a new one (Steel Challenge, IDPA) is a few "
@@ -749,7 +930,9 @@ BOARDS = [("36.0_timer_tree", "TimerTree", B0_TITLE, B0),
           ("36.2_timer_ipsc", "TimerIpsc", B2_TITLE, B2),
           ("36.3_timer_prs", "TimerPrs", B3_TITLE, B3),
           ("36.4_timer_sound", "TimerSound", B4_TITLE, B4),
-          ("36.5_timer_settings", "TimerSettings", B5_TITLE, B5)]
+          ("36.5_timer_settings", "TimerSettings", B5_TITLE, B5),
+          ("36.6_timer_companion", "TimerCompanion", B6_TITLE, B6),
+          ("36.7_timer_unit", "TimerUnit", B7_TITLE, B7)]
 
 
 # ---- the check: the station's, and the round's own ------------------------------------------------------------------
@@ -810,7 +993,8 @@ def checks(chrome, html_path):
     return found
 
 
-EXTRA = "<style>.sb .rnd{box-shadow:none}.sb td:first-child{color:#161616!important}</style>"
+EXTRA = ("<style>.sb .rnd{box-shadow:none}.sb td:first-child{color:#161616!important}"
+         ".sb .unit .scr{font-family:Montserrat,sans-serif;font-weight:400;box-shadow:0 0 0 3px #c8c8cc}</style>")
 
 
 def main():
