@@ -158,6 +158,52 @@ def outline(inset, r=None):
     return rect(X0 + inset, Y0 + inset, X1 - inset, Y1 - inset, (R_OUT - inset) if r is None else r)
 
 
+def sharp_edges(body, pred):
+    """The body's convex edges where two faces meet at a corner (90 degrees or so, not a chamfer's 45), for which
+    pred(mid, n1, n2, edge) holds; mid in mm, n1 and n2 the faces' normals there."""
+    out = adsk.core.ObjectCollection.create()
+    for e in body.edges:
+        if e.faces.count != 2:
+            continue
+        ok, ps, pe = e.evaluator.getParameterExtents()
+        ok, mid = e.evaluator.getPointAtParameter((ps + pe) / 2)
+        ns = []
+        for f in e.faces:
+            ok, prm = f.evaluator.getParameterAtPoint(mid)
+            ok, n = f.evaluator.getNormalAtParameter(prm)
+            ns.append((n.x, n.y, n.z))
+        dot = sum(a * b for a, b in zip(*ns))
+        if dot > math.cos(math.radians(50)):
+            continue
+        # n1 - n2 leaves a convex corner into the air and goes into the solid at a concave one
+        d = [a - b for a, b in zip(*ns)]
+        k = math.sqrt(sum(v * v for v in d)) or 1
+        q = adsk.core.Point3D.create(mid.x + d[0] / k * 0.002, mid.y + d[1] / k * 0.002, mid.z + d[2] / k * 0.002)
+        if body.pointContainment(q) == adsk.fusion.PointContainment.PointInsidePointContainment:
+            continue
+        if pred((mid.x * 10, mid.y * 10, mid.z * 10), ns[0], ns[1], e):
+            out.add(e)
+    return out
+
+
+def soften(c, body, groups):
+    """Chamfers each group of edges: groups = [(name, distance mm, pred)], one chamfer each, in order."""
+    for name, dist, pred in groups:
+        edges = sharp_edges(body, pred)
+        if edges.count == 0:
+            raise RuntimeError('soften: no edges for ' + name)
+        inp = c.features.chamferFeatures.createInput2()
+        inp.chamferEdgeSets.addEqualDistanceChamferEdgeSet(edges, adsk.core.ValueInput.createByReal(dist / 10), False)
+        try:
+            c.features.chamferFeatures.add(inp).name = name
+        except RuntimeError as err:
+            raise RuntimeError('soften: %s (%d edges, %.1f mm) failed: %s' % (name, edges.count, dist, str(err)[:80]))
+
+
+def _near(a, b):
+    return abs(a - b) < 1e-3
+
+
 def front_housing():
     c = component('Case front housing (ASA)')
     h = prism(c, 'Case front housing (ASA)', 'z', PART, FRONT, [outline(0)])[0]
@@ -223,6 +269,20 @@ def front_housing():
         sx, sz = SMA
         prism(c, 'SMA bulkhead slot', 'y', 80 + SIDE_GAP - 0.1, Y1 + 0.1,
               [('circle', sx, sz, 6.5), rect(sx - 3.25, PART - 1.0, sx + 3.25, sz)], CUT, bodies_of(c))
+    # The edges left sharp by the cuts above: softened where they show or where a part slides past them. Left sharp:
+    # hole exits on inside faces, the USB-C plug's seat (its seal line), the skin's inside round the openings (the foam).
+    drains = [(8, 16), (112, 120)]
+    soften(c, h, [
+        ('Speaker grille mouth', 0.4, lambda m, n1, n2, e: _near(m[2], FRONT) and 90 < m[0] < 112 and -2.2 < m[1] < 0),
+        ('Power button hole', 0.3, lambda m, n1, n2, e: _near(m[0], X0) and 60 < m[1] < 73 and -13.6 < m[2] < -3.2),
+        # the door pocket's rim, its nail notch left as cut (its edges are too short to chamfer)
+        ('Door pocket rim', 0.3, lambda m, n1, n2, e: _near(m[0], X0) and 28 < m[1] < 56 and -13.6 < m[2] < -3.2
+         and e.length * 10 > 1.5),
+        ('Antenna slot and drains', 0.3, lambda m, n1, n2, e: (_near(m[1], Y1) or _near(m[1], Y0)) and (
+            (ANTENNA == 'outside' and 55 < m[0] < 67) or any(a - 0.1 < m[0] < b + 0.1 for a, b in drains))),
+        ('Tongue tip', 0.2, lambda m, n1, n2, e: _near(m[2], PART - 0.8)),
+        ('Wall ends, inside', 0.4, lambda m, n1, n2, e: _near(m[2], PART) and -0.7 < m[0] < 128.7 and -52.7 < m[1] < 80.7),
+    ])
     look(h, *ASA)
     return h
 
@@ -301,6 +361,22 @@ def back_cover():
               [rect(x - M3_CLEAR / 2, y - M3_CLEAR / 2, x + M3_CLEAR / 2, y + M3_CLEAR / 2) for x, y in hs], CUT, [b])
         prism(c, 'Housing screw holes', 'z', cb + 0.4, PART + 0.1, [('circle', x, y, M3_CLEAR) for x, y in hs], CUT, [b])
     chamfer_face_loops(c, b, BACK, 0.4, 'inner')
+    # Lead-ins where the kit and the inserts meet the cover; hidden steps in the pockets and the bores' bridge layers
+    # stay sharp. Not the groove's mouth: 0.2 mm from the seam's V, a chamfer there leaves a knife edge; the tongue's
+    # chamfered tip is its lead-in.
+    groups = [
+        ('Block top and pocket mouths', 0.4, lambda m, n1, n2, e: _near(m[2], -12.2)),
+        ('Lands', 0.2, lambda m, n1, n2, e: _near(m[2], -12.0)),
+        ('Keyboard plateau', 0.4, lambda m, n1, n2, e: _near(m[2], -10.0)),
+    ]
+    if FASTENING == 'side_screws':
+        groups.append(('Insert seat mouths', 0.4, lambda m, n1, n2, e: (_near(m[0], -SIDE_GAP + BLOCK_GAP) or
+                       _near(m[0], 128 + SIDE_GAP - BLOCK_GAP)) and abs(m[2] - SIDE_Z) < M3_INSERT / 2 + 0.1))
+    if ANTENNA == 'outside':
+        kt = BACK + 0.2 * int((SMA[1] - 3.25 - 0.1 - BACK) / 0.2)   # the key's top, as cut above
+        groups.append(('Antenna key', 0.2, lambda m, n1, n2, e: 55 < m[0] < 67 and m[1] > 80.2 and (
+            _near(m[2], kt) or (_near(m[1], Y1) and abs(n1[2]) < 0.01 and abs(n2[2]) < 0.01))))
+    soften(c, b, groups)
     look(b, *ASA)
     return b
 
@@ -331,6 +407,7 @@ def power_button():
     k = prism(c, 'Case power button (TPU 95A)', 'x', -1.4, -BUTTON_GAP, [rect(by - 3.7, -9.6, by + 3.7, -3.6, 2.3)])[0]
     prism(c, 'Cap', 'x', X0, -1.4, [rect(by - 3.25, -8.45, by + 3.25, -4.75, 1.75)], JOIN, [k])
     chamfer_face_loops(c, k, -BUTTON_GAP, 0.4, 'outer', 'x')
+    chamfer_face_loops(c, k, X0, 0.3, 'outer', 'x')   # the cap's face, flush in the wall
     look(k, *TPU)
     return k
 
@@ -416,7 +493,7 @@ ISO10642_M3 = {'head_d': 6.72, 'head_h': 1.86, 'socket': 2.0, 'socket_depth': 1.
 SCREW_LEN = 8.0
 KIT_SCREW_COMP = 'Case screws, kit (M3 x 8 ISO 4762)'
 HOUSING_SCREW_COMP = 'Case screws, housing %s (M3 x 8 ISO 10642)'
-INSERT_COMP = 'Case inserts (M3 x 5 x 4 heat-set)'
+INSERT_COMP = 'Case inserts, %s (M3 x 5 x 4 heat-set)'
 
 
 def screw_body(tbm, origin, axis, sign, countersunk):
@@ -483,7 +560,7 @@ def fasteners():
                                 for x, y in KIT_SCREWS])
     if FASTENING == 'side_screws':
         # the head sits where its Ø6.72 meets the Ø6.8 countersink: (6.8 - 6.72) / 2 in from the face
-        inserts = []
+        inserts = {'L': [], 'R': []}
         for wall, a in SIDE_SCREWS:
             n, _, inside, _, s = wall_frame(wall)
             face = inside + s * BLOCK_GAP
@@ -496,13 +573,14 @@ def fasteners():
             # its bore at the thread's minor diameter, so the check sees the screw take the thread
             tbm.booleanOperation(ins, tbm.createCylinderOrCone(pt(-0.1), 0.125, pt(INSERT_L + 0.1), 0.125),
                                  adsk.fusion.BooleanTypes.DifferenceBooleanType)
-            inserts.append(ins)
-        c = add_bodies(INSERT_COMP, inserts)
+            inserts[wall].append(ins)
         lib = app.materialLibraries.itemByName('Fusion Appearance Library')
         brass = lib.appearances.itemByName('Brass - Polished') if lib else None
-        for b in c.bRepBodies:
-            if brass:
-                b.appearance = brass
+        for wall, side in (('L', 'left'), ('R', 'right')):
+            c = add_bodies(INSERT_COMP % side, inserts[wall])
+            for b in c.bRepBodies:
+                if brass:
+                    b.appearance = brass
         for wall in ('L', 'R'):
             n, along, inside, outside, s = wall_frame(wall)
             sink = (M3_CSK - ISO10642_M3['head_d']) / 2
@@ -561,7 +639,7 @@ def fastener_check():
         if not first:
             report.append('%s: touches nothing on the way in' % label)
     steps = (20, 12, 8, 6, 5, 4, 3, 2, 1, 0.5, 0)
-    # step 2: the kit screws from the back, through the cover, into the kit (the housing not yet on)
+    # step 3: the kit screws from the back, through the cover, into the kit (the housing not yet on)
     walk(KIT_SCREW_COMP, 'z', 1, steps,
          lambda n: not n.startswith(('Case front', 'Case USB', 'Case power', 'Case screws', 'Screen')), 'kit screws')
     for side in ('left', 'right'):
@@ -575,13 +653,13 @@ def fastener_check():
 
 
 def assembly_check(steps=(24, 20, 16, 12, 10, 8, 6, 4, 3, 2, 1, 0.5, 0)):
-    """Walks assembly step 3: the kit on its back cover slides into the housing (with its door and button) along the
+    """Walks assembly step 4: the kit on its back cover slides into the housing (with its door and button) along the
     kit's axis, and at each distance short of home lists what touches. Something touching on the way in is a dead end
     (or, for 'snaps', the beads springing the walls). Keep-outs are left out; the transforms are put back."""
     house, moving, movocc = [], [], []
     for o in root.occurrences:
         if o.component.name.startswith('Case screws, housing'):
-            continue   # they go in at step 4
+            continue   # they go in at step 5
         bs = [b for b in o.bRepBodies if not b.name.startswith('Keep-out')]
         if o.component.name.startswith(('Case front', 'Case USB', 'Case power')):
             house += bs
@@ -611,8 +689,8 @@ def assembly_check(steps=(24, 20, 16, 12, 10, 8, 6, 4, 3, 2, 1, 0.5, 0)):
         for o in movocc:
             o.transform = adsk.core.Matrix3D.create()
     for (a, b), (off, vol) in sorted(found.items()):
-        print('step 3: %s touches %s, %.2f mm3 at %g mm short of home' % (a, b, vol, off))
-    print('step 3: the kit and cover go in clear' if not found else 'step 3: %d contacts on the way in' % len(found))
+        print('step 4: %s touches %s, %.2f mm3 at %g mm short of home' % (a, b, vol, off))
+    print('step 4: the kit and cover go in clear' if not found else 'step 4: %d contacts on the way in' % len(found))
     return found
 
 

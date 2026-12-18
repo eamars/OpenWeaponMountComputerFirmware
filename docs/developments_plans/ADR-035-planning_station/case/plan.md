@@ -69,27 +69,36 @@ Every step is done face down, on a soft cloth: the front housing is the tray the
    inside, its flange in the recess. Push the USB-C door's pin through its hole from outside until the knob pops
    through; press the plug home.
 
-![2. The kit face down; the back cover onto its back](assembly_2_cover_on_kit.png)
+![2. The back cover, block up: the six inserts into its sides](assembly_2_inserts.png)
 
-2. **The kit.** First set the six brass inserts (Voron M3 × 5 × 4) into the back cover's block, three in each side:
-   a soldering iron with an M3 insert tip, pressed square into each Ø4.7 seat until the insert is
-   flush with the block's face. Let them cool. Then latch the keyboard onto the Tab5, fit the GNSS module and slide
-   the battery in, as without a case.
-   With the antenna outside, screw the SMA adapter's male end onto the module's SMA, finger tight. Take out the
-   Tab5's six back screws. Lay the kit face down; set the back cover on its back, the battery and the module in their
-   pockets; eight M3 × 8 socket heads through the cover's bores: six into the Tab5's own holes, two into the
-   keyboard's. These hold the keyboard's joint too.
+2. **The inserts.** Six brass heat-set inserts (Voron M3 × 5 × 4), three in each side of the back cover's block.
+   - Lay the cover on the bench, block up, one long side toward you; wedge it so it can't slide.
+   - A soldering iron with an M3 insert tip, at the heat you use for inserts in ASA or ABS.
+   - Stand an insert in a seat's chamfered mouth, its narrow end in; set the tip in it.
+   - Press straight in, slowly, letting the heat do the work, until the insert's face is flush with the block's
+     face. Lift the iron straight out.
+   - Check each with a straight edge across the block's face: none may stand proud. The housing's wall passes
+     0.2 mm from that face at step 4.
+   - Turn the cover round for the other side. Let all six cool before any screw goes in.
 
-![3. The kit on its cover into the housing](assembly_3_into_housing.png)
+![3. The kit face down; the back cover onto its back](assembly_3_cover_on_kit.png)
 
-3. **Into the housing.** Hold the kit by its cover, face down, and lower it into the housing: the USB-C port to the
+3. **The kit onto the cover.** Latch the keyboard onto the Tab5, fit the GNSS module and slide the battery in, as
+   without a case. With the antenna outside, screw the SMA adapter's male end onto the module's SMA, finger tight.
+   Take out the Tab5's six back screws. Lay the kit face down; set the back cover on its back, the battery and the
+   module in their pockets; eight M3 × 8 socket heads through the cover's bores: six into the Tab5's own holes, two
+   into the keyboard's. These hold the keyboard's joint too.
+
+![4. The kit on its cover into the housing](assembly_4_into_housing.png)
+
+4. **Into the housing.** Hold the kit by its cover, face down, and lower it into the housing: the USB-C port to the
    door's side, the adapter into the top wall's slot. The cover's tongue-groove meets the housing's tongue, its key
    drops into the slot under the adapter. The kit's side holds the button's flange in place.
 
-![4. Closed: six screws into the housing](assembly_4_closed.png)
+![5. Closed: six screws into the housing](assembly_5_closed.png)
 
-4. **Close it.** Six M3 × 8 countersunk (ISO 10642), three a side, through the side walls, 5.8 mm above the seam,
-   into the inserts in the back cover's block. Snug: the head sits flush. With the antenna outside, the O-ring and nut on the adapter's
+5. **Close it.** Six M3 × 8 countersunk (ISO 10642), three a side, through the side walls, 5.8 mm above the seam,
+   into the inserts. Snug: the head sits flush. With the antenna outside, the O-ring and nut on the adapter's
    bulkhead thread outside, then the antenna or the dust cap.
 
 **Taking it apart** is the same backwards: six screws out, lift the kit on its cover out of the housing. The battery
@@ -225,10 +234,10 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
 - **Screws** at today's numbers: 8 × M3 × 8 socket heads for the kit (3 mm web plus 5 mm into the kit), 6 × M3 × 8
   countersunk for the housing (through the 2.4 mm wall and the 0.2 gap, through the whole 3.85 mm insert; its tip
   stops 1.0 mm short of the seat's floor).
-- **The way in is checked too:** `assembly_check()` walks step 3, the kit on its cover sliding into the housing, and
+- **The way in is checked too:** `assembly_check()` walks step 4, the kit on its cover sliding into the housing, and
   lists anything in the way. The case goes in clear.
 - **The screws are modelled and walked in:** the kit's eight ISO 4762 and the housing's six ISO 10642, at their
-  standards' largest heads. `fastener_check()` moves each in along its axis (step 2 for the kit's, step 4 for the
+  standards' largest heads. `fastener_check()` moves each in along its axis (step 3 for the kit's, step 5 for the
   housing's) and lists what it touches. Each touches only what it threads into, over its last millimetres: the kit's
   screws the Tab5 or keyboard from 2 mm short of home (their holes are drawn 2 deep, the real depth not known), the
   housing's their brass inserts from 5 mm short, over the insert's whole 3.85 mm. The kit's heads sit 11.4 mm down
@@ -237,6 +246,16 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
   opening (the press fit). The keep-outs it covers are the closed ones (Port A, jack, USB-A, the MMCX ports, the battery's
   way out), the USB-C port and the power button under their door and cap, the speaker slot under its grille. The
   camera's and the microphones' keep-outs are clear.
+- **Every edge looked at** (2026-12-18): every place two faces meet at a corner, sorted by where it is and
+  whether it faces out. Chamfered now (`soften()` in the builder): the speaker grille's mouth (0.4); the door
+  pocket's rim, the button's hole, the antenna slot's and the drains' outside edges (0.3), with the key's outside
+  corners (0.2) and the button cap's face (0.3) to match; the tongue's tip (0.2); the housing wall's inside edge at
+  the seam, the block's top and its pockets' mouths, the keyboard plateau and the insert seats' mouths (0.4, lead-ins
+  for the kit, the housing and the inserts); the lands (0.2). Left sharp on purpose: hole exits on inside faces, the
+  kit screw bores' stacked bridge layers, the USB-C plug's seat (its seal line), the door knob's lip, the button's
+  flange, the skin's inside round the openings (it presses the foam; a chamfer would thin the 1.6 mm skin) and
+  slivers under a millimetre where two chamfers end. The groove's mouth is not chamfered: it is 0.2 mm from the
+  seam's V, and a chamfer there leaves a knife edge.
 - **The `design-for-3dp` checker,** each part in its print orientation: no failure. It notes the camera's Ø7 and the
   microphones' Ø1.5 as holes outside the table: openings, not fits. It warns of sharp small vertical
   edges (drains, the key) and of the door's tether knob, which steps out 0.3 mm in TPU; the slicer
@@ -246,7 +265,7 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
 ## Holding the housing on (2026-12-18)
 
 **The dead end.** The kit and the back cover's block go into the housing through the parting line, and the kit fills
-the room in plan. Walking step 3 in Fusion (the kit on its cover moved in a few mm at a time) showed the corbels in
+the room in plan. Walking the step that puts the kit into the housing in Fusion (the kit on its cover moved in a few mm at a time) showed the corbels in
 the way: from 18 mm short of home the Tab5 and the keyboard hit four of them, from 10 mm the block hits all six. The
 insert bosses before them had the same fault. The checks until then only looked at the case closed.
 
