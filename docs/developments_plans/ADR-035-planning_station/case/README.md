@@ -133,3 +133,8 @@ in TPU 95A. `build_station_case.py` builds them in the parts' design, the kit's 
 `case_power_button_tpu95a.step` are the parts alone, at true size; `print/` holds their print files, each turned to
 how it prints and the ASA parts made larger for their shrink. What it is, why, how it goes together and prints, and
 what is still to measure: [plan.md](plan.md).
+
+After a change, in Fusion with the case built: `fastener_check()` and `assembly_check()` in the builder walk each screw
+and the kit into place; `contact_check.py` lists every touch with everything home (today only the inserts' knurls and
+the door's plug); `edge_audit.py` lists the sharp edges left; `render_case.py` draws this folder's pictures of the case
+and of the assembly manual's steps. Each says at its top how to run it.
