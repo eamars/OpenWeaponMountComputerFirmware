@@ -272,7 +272,7 @@ The owner chose the side screws (2026-12-18). The other two stay as `FASTENING =
 
 **How high on the wall.** First drawn 4.0 mm above the seam, the countersink ended 0.2 mm (one layer) above the seam's
 chamfer. It prints, but a countersunk head pushes outward on its cone, across the layers, into that edge: it would
-chip on the first tightening. At 5.8 mm there is 2.2 mm of face between them, and the pilot keeps 2.2 mm of the block
+chip on the first tightening. At 5.8 mm there is 2.0 mm of face between them, and the pilot keeps 2.2 mm of the block
 above it and at least 1.9 mm of solid all round (checked in Fusion against every pocket); the thread in the block is
 the same 5.4 mm.
 

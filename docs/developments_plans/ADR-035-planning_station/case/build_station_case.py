@@ -85,7 +85,7 @@ M3_CLEAR, M3_HEAD_BORE, M3_TAP, M3_BUTTON_CB = 3.4, 6.2, 2.8, 6.0
 HOUSING_SCREWS = [(X0 + 4.9, -40), (X0 + 4.9, 50), (X1 - 4.9, -40), (X1 - 4.9, 30), (64.0, Y0 + 4.9), (20.0, Y1 - 4.9)]
 TAP_DEPTH = 5.0           # the tapped hole's depth from the parting line; an M3 x 10 goes 4.0 in
 # 'side_screws': M3 x 8 countersunk (ISO 10642), on the left and right walls, (wall, along); centred 5.8 above the
-# parting line: the countersink (Ø6.8) ends 2.2 above the seam's chamfer, and the pilot 2.2 under the block's top.
+# parting line: the countersink (Ø6.8) ends 2.0 above the seam's chamfer, and the pilot 2.2 under the block's top.
 SIDE_SCREWS = [('L', -35), ('L', 15), ('L', 65), ('R', -35), ('R', 15), ('R', 65)]
 SIDE_Z = PART + 5.8
 SIDE_DEPTH = 6.0          # the pilot's depth in the block
