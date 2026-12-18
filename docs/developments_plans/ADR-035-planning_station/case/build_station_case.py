@@ -23,8 +23,8 @@ import os
 # ---- KIT: the kit's numbers still to measure (plan.md, Not known yet) -----------------------------------------------
 SCREEN = (5.9, 8.85, 116.6, 71.15)      # the active area, from M5Stack's drawing
 KEY_FIELD = (4.5, -47.13, 123.5, -4.87)  # round the keys, 1.0 outside them (the keyboard's drawing)
-TAB5_SCREW_DEPTH = 5.0                  # how far an M3 may go into a Tab5 back screw hole
-KEYBOARD_SCREW_DEPTH = 5.0              # the same, into the keyboard's M3 holes
+TAB5_SCREW_DEPTH = 3.0                  # how far an M3 goes into a Tab5 back screw hole: at least 3 assumed (not given)
+KEYBOARD_SCREW_DEPTH = 3.0              # the same, into the keyboard's M3 holes
 POWER_BUTTON = (68.0, -6.6)             # the Tab5's power button: its centre (y, z) on the left edge
 USB_C = (40.0, -8.5)                    # the USB-C port's centre (y, z) on the left edge
 SMA = (61.0, -15.85)                    # the GNSS module's SMA axis (x, z), through the top edge
@@ -79,7 +79,10 @@ REVEAL = 0.4            # the V at the parting line: a 45° chamfer on each half
 # FASTENING; each screw cuts its own thread in a Ø2.8 hole.
 KIT_SCREWS = [(4, 4), (4, 76), (77, 4), (77, 76), (124, 4), (124, 76), (16, -8), (112, -8)]
 LAND_D = {(77, 76): 6.8, (124, 76): 7.6}   # the lands are Ø8; these two stand beside the battery
-WEB = 3.0
+# The kit's screws: the longest standard M3 whose head stays under the back with the assumed thread, so the head sits in
+# a shallow counterbore at the back (1.4 under it) and not down a deep bore; one length for all eight.
+KIT_SCREW_LEN = 16.0
+WEB = KIT_SCREW_LEN - min(TAB5_SCREW_DEPTH, KEYBOARD_SCREW_DEPTH)   # under the head, up to the kit's back: 13
 M3_CLEAR, M3_HEAD_BORE, M3_TAP, M3_BUTTON_CB = 3.4, 6.2, 2.8, 6.0
 # 'wall_screws': M3 x 10 button heads from the back, 4.9 from the outside (the counterbore 0.4 inside the chamfer).
 HOUSING_SCREWS = [(X0 + 4.9, -40), (X0 + 4.9, 50), (X1 - 4.9, -40), (X1 - 4.9, 30), (64.0, Y0 + 4.9), (20.0, Y1 - 4.9)]
@@ -595,13 +598,14 @@ def export_parts(folder=None):
 # end seats, as measured there); otherwise modelled here to the standards' largest sizes, so the checks still see what
 # goes in.
 LIBRARY = ('Admin Project', 'Fasterners')
-LIB_KIT_SCREW, LIB_HOUSING_SCREW, LIB_INSERT = 'M3x8 SHCS', 'M3x8 FHCS', 'VORON2.4_Assembly_M3 Threaded Insert'
+LIB_KIT_SCREW = 'M3x%d SHCS' % KIT_SCREW_LEN
+LIB_HOUSING_SCREW, LIB_INSERT = 'M3x8 FHCS', 'VORON2.4_Assembly_M3 Threaded Insert'
 LIB_FHCS_HEAD_D, LIB_FHCS_HEAD_H = 6.0, 1.86   # the library's countersunk head: its top 1.86 behind its origin
 LIB_FHCS_BAND = LIB_FHCS_HEAD_H - (LIB_FHCS_HEAD_D - 3.0) / 2   # the straight band above its 90° cone
 ISO4762_M3 = {'head_d': 5.5, 'head_h': 3.0, 'socket': 2.5, 'socket_depth': 1.3}    # socket head cap screw
 ISO10642_M3 = {'head_d': 6.72, 'head_h': 1.86, 'socket': 2.0, 'socket_depth': 1.1}  # countersunk socket head
 SCREW_LEN = 8.0
-KIT_SCREW_COMP = 'Case screws, kit (M3 x 8 ISO 4762)'
+KIT_SCREW_COMP = 'Case screws, kit (M3 x %d ISO 4762)' % KIT_SCREW_LEN
 HOUSING_SCREW_COMP = 'Case screws, housing %s (M3 x 8 ISO 10642)'
 INSERT_COMP = 'Case inserts, %s (M3 x 5 x 4 heat-set)'
 
@@ -622,7 +626,7 @@ def screw_body(tbm, origin, axis, sign, countersunk):
     else:
         body = tbm.createCylinderOrCone(pt(0), s['head_d'] / 20, pt(s['head_h']), s['head_d'] / 20)
     shank_from = s['head_h'] - 0.05 if countersunk else s['head_h'] - 0.05
-    shank_to = SCREW_LEN if countersunk else s['head_h'] + SCREW_LEN
+    shank_to = SCREW_LEN if countersunk else s['head_h'] + KIT_SCREW_LEN
     tbm.booleanOperation(body, tbm.createCylinderOrCone(pt(shank_from), 0.15, pt(shank_to), 0.15),
                          adsk.fusion.BooleanTypes.UnionBooleanType)
     # the hex socket: three boxes, 60 degrees apart, the size across flats
@@ -910,5 +914,4 @@ def build_case():
     fasteners()
     print('the screws are in')
     print('vertical edges no fillet fits: ' + ('; '.join(left_sharp) if left_sharp else 'none'))
-    print('kit screws: M3 x %.0f into the Tab5, M3 x %.0f into the keyboard (socket heads)'
-          % (WEB + TAB5_SCREW_DEPTH, WEB + KEYBOARD_SCREW_DEPTH))
+    print('kit screws: M3 x %.0f (socket heads), %.0f into the Tab5 and the keyboard' % (KIT_SCREW_LEN, KIT_SCREW_LEN - WEB))

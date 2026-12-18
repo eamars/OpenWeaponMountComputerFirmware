@@ -86,7 +86,7 @@ Every step is done face down, on a soft cloth: the front housing is the tray the
 3. **The kit onto the cover.** Latch the keyboard onto the Tab5, fit the GNSS module and slide the battery in, as
    without a case. With the antenna outside, screw the SMA adapter's male end onto the module's SMA, finger tight.
    Take out the Tab5's six back screws. Lay the kit face down; set the back cover on its back, the battery and the
-   module in their pockets; eight M3 × 8 socket heads through the cover's bores: six into the Tab5's own holes, two
+   module in their pockets; eight M3 × 16 socket heads into the counterbores on the cover's back: six into the Tab5's own holes, two
    into the keyboard's. These hold the keyboard's joint too.
 
 ![4. The kit on its cover into the housing](assembly_4_into_housing.png)
@@ -200,7 +200,7 @@ turning and no shrink setting.
 | | Splash-resistant | Sealed adds |
 |---|---|---|
 | Printed | Front housing, back cover (with drains), USB-C door, power button | A back cover without drains, a keyboard skin |
-| Bought | 8 M3 × 8 socket heads (the kit; length from the kit), 6 M3 × 8 countersunk, ISO 10642, and 6 heat-set inserts M3 × 5 × 4 (the housing), closed-cell foam strip 1.0 × 4 mm, about 0.7 m | Silicone O-ring cord Ø1.5, 8 M3 bonded sealing washers, an acoustic membrane, an ePTFE vent, a brush-on coat |
+| Bought | 8 M3 × 16 socket heads (the kit), 6 M3 × 8 countersunk, ISO 10642, and 6 heat-set inserts M3 × 5 × 4 (the housing), closed-cell foam strip 1.0 × 4 mm, about 0.7 m | Silicone O-ring cord Ø1.5, 8 M3 bonded sealing washers, an acoustic membrane, an ePTFE vent, a brush-on coat |
 | Antenna, outside | SMA male to bulkhead female adapter, straight, with its O-ring and nut; a dust cap | |
 | Antenna, inside | Ceramic active patch with its cable | |
 
@@ -213,7 +213,7 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
 
 | Question | What the answer changes |
 |---|---|
-| How deep the Tab5's back screws and the keyboard's M3 holes go | The eight kit screws' lengths |
+| How deep the Tab5's back screws and the keyboard's M3 holes go (at least 3 is assumed) | Nothing while they give 3: the kit screws take 3 of thread |
 | The keys' height above the keyboard, and the screen border's real width | The skin's thickness over the keys; the screen opening |
 | How warm the Tab5 gets charging inside a closed housing | Sealed: whether it needs a heat path or is charged open |
 | Whether the GNSS fix is good with an antenna inside | The antenna inside or outside, and the top-edge bay |
@@ -231,7 +231,7 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
   the screen's active area, the key field, how deep the Tab5's and the keyboard's screw holes go, where the USB-C
   port, the power button and the SMA are, and the antenna inside or out. The clearances and ASA's shrink are named
   under FIT. A measurement changes a number there and the builder is run again.
-- **Screws** at today's numbers: 8 × M3 × 8 socket heads for the kit (3 mm web plus 5 mm into the kit), 6 × M3 × 8
+- **Screws** at today's numbers: 8 × M3 × 16 socket heads for the kit, 6 × M3 × 8
   countersunk for the housing (through the 2.4 mm wall and the 0.2 gap, through the whole 3.85 mm insert; its tip
   stops 1.0 mm short of the seat's floor).
 - **The way in is checked too:** `assembly_check()` walks step 4, the kit on its cover sliding into the housing, and
@@ -243,8 +243,14 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
   along its axis (step 3 for the kit's, step 5 for the housing's) and lists what it touches. Each touches only what it
   threads into, over its last millimetres: the kit's screws the Tab5 or keyboard from 2 mm short of home (their holes
   are drawn 2 deep, the real depth not known), the housing's their inserts from 4 mm short (the insert's bore is
-  Ø2.9). The kit's heads sit 11.4 mm down
-  their bores: a hex key's long arm reaches them.
+  Ø2.9).
+- **The kit's screws** (2026-12-18): the kit's holes give at least 3 mm of thread (assumed: neither drawing gives their
+  depth; the Tab5's own screws are M3 × 10), so each screw takes 3. With that, M3 × 16 is the longest standard screw
+  whose head stays under the back: it sits in a Ø6.2 counterbore 4.4 deep, its top 1.4 under the back, on 13 mm of
+  the cover's block, and any 2.5 mm hex key reaches it. (Drawn first as M3 × 8 on a 3 mm web, the heads sat 11.4 down
+  deep bores; 5 mm of thread put the keyboard's two screws under its top row of keys, and the Tab5's corner screws
+  clipped the keyboard's latch arms in the model.) The kit's holes are modelled 2 deep, so the check shows each
+  screw's last 1 mm as a touch.
 - **Checked in Fusion:** no part of the case touches the kit or another part of the case, but the door's plug in its
   opening (the press fit). The keep-outs it covers are the closed ones (Port A, jack, USB-A, the MMCX ports, the battery's
   way out), the USB-C port and the power button under their door and cap, the speaker slot under its grille. The
