@@ -267,6 +267,11 @@ The boards:
   everything), each step switched between dial and hold, the holds worked out, what to dial before the start.
 - **35.11 States and motion:** one look for each state on every page, and where motion carries something.
 
+Proposals, drawn for the owner to judge and marked so on each board (2026-12-18; step 8 says what each holds):
+- **35.12 Settings**, **35.13 Practice and the dope card**, **35.14 An IPSC stage: the plan, with the agent's help**,
+  **35.15 The timer and the squad**, **35.16 Truing from hits**, **35.17 Ideas: the rifle's rounds, the match as
+  shot, the squad's updates**.
+
 The left rail moves between the station's parts: Match, Weather, Rifles and Settings. It is always shown, so nothing is
 hidden behind a swipe. Under it, the links (the rifle's unit, the Kestrel) and the battery.
 
@@ -742,6 +747,40 @@ approved.
   the card's rows; saved to the card as a picture for printing.
 - The owner's approval then covers 35.0 to 35.13.
 
+**Drawn as proposals (2026-12-18).** The owner asked for every feature above mapped on boards, each marked a proposal
+and not approved, and for a look at other ballistic calculators first. Drawn on 35.12 to 35.17, in the menu tree
+(35.0) in dashed boxes:
+- **35.12 Settings** as planned above, in five pages: Links, Wi-Fi, Screen and keys, The card, This station. Keys are
+  "as they come" or "keypad always", for gloves.
+- **35.13 Practice and the dope card** as planned above. With no match, the Match page offers Load a match, Practice
+  and Dope card. The dope card's table has the wind across at 1 to 4 m/s, as a printed range card; Send puts its
+  ranges on the unit's card with one wind.
+- **35.14 An IPSC stage.** For all divisions (the owner); the rifle's unit has no part in it. The match file's
+  discipline turns the stage page into its plan: the places in order, the targets from each, the rounds, where the
+  magazine runs out. The agent, which already writes the match file from the match book, also writes the bay as a
+  drawing and one to three plans with their reasons and a time (the owner asked for the agent's help, 2026-12-18).
+  **Walk it** shows the plan a place at a time for the walkthrough; the plan has no Aim, as the rules allow no sighting
+  aid but the hands (IPSC 8.7.2), and nothing is read during the run (8.6).
+- **35.15 The timer and the squad.** From a stage, Time the squad: the shooters in order, Next sends a name to the
+  timer, the timer times and keeps each run, the station shows the shots as they come; hits for PRS, the zones and
+  the hit factor for IPSC. The timer is the rail's third link.
+- **35.16 Truing from hits.** After a stage, each target's call (Hit, Low, High, by how much). Over a match, the
+  velocity the calls fit is offered with its change, Keep or Not now; at one range, guided as the Kestrel does it.
+- **35.17 Ideas:** each rifle's rounds and barrel life, from what was sent; the match as shot (each stage's time,
+  wind and hits); the station updating the squad's older units where there is no internet.
+
+**What was learned, and used** (2026-12-18; summarised, with the sources the boards' notes give):
+- **The IPSC rules** (the combined rules of January 2024): a medium handgun course has at most 24 rounds and 9 hits
+  from one place; the hit factor is points less penalties over the time; a walkthrough allows no sighting aid but the
+  hands; only the range officer's timer is official. No app was found that keeps a shooter's own plan: the scoring
+  apps show results, the stage apps are for the match's staff.
+- **Timers:** the AMG Commander's Bluetooth link is documented (each shot's time and split), so a commercial timer
+  could fill the station's timer link.
+- **Ballistic calculators** (Kestrel with Applied Ballistics, Applied Ballistics' app, Garmin, Hornady, Shooter,
+  BallisticARC): the boards already have what they do best (one wind on every target's own line, the average and
+  the gust side by side, aiming into the wind); 35.16 borrows the Kestrel's guided velocity truing. None of them
+  keeps round counts or barrel life, and a dope card that can't be printed is a common complaint.
+
 **After this ADR, one ADR each, in this order, each closed by its proof on the real device:**
 1. **The unit's heading for Line up with the rifle** (already the next ADR's first step, under Not in this ADR).
 2. **The external timer.** What is known (the M5Stack page, 2026-12-17): the StopWatch is an ESP32-S3, the unit's
@@ -778,7 +817,7 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 
 ## How the unit shows it works
 
-- [ ] The owner approves boards 35.0 to 35.13 (35.12 and 35.13 still to draw, step 8). What only hands and a real panel judge, each in the owner's hands:
+- [ ] The owner approves boards 35.0 to 35.11, and decides on each proposal, 35.12 to 35.17 (step 8). What only hands and a real panel judge, each in the owner's hands:
   - the type at arm's length: a screen's picture full height on a 6.1" phone in landscape is close to real size, so
     this one can be done before a Tab5 arrives;
   - on a Tab5: the light theme in full sun; gloves on the 96 px rows and the wind's ring; aiming the station at a
@@ -828,5 +867,5 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
   tripod mode.
 - The station's screens beyond what step 6 needs: built in the ADRs after this one, to the approved boards.
 - A match file written by the station itself from a photo or a PDF: the agent writes it, off the station.
-- The unit showing which row is dialled, or the turret's setting; and any help in choosing a plan (an agent's or the
-  station's).
+- The unit showing which row is dialled, or the turret's setting; and any help in choosing how to shoot a PRS stage
+  (an agent's or the station's). An IPSC stage's plans written by the agent are proposed on 35.14.

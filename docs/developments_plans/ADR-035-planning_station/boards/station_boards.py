@@ -19,6 +19,7 @@ import re
 import sys
 
 TOOLS = pathlib.Path(__file__).resolve().parents[3] / "user_manual" / "tools"
+sys.modules.setdefault("station_boards", sys.modules[__name__])   # run as a script, still one module to import
 sys.path.insert(0, str(TOOLS))
 
 import build                                                                    # noqa: E402
@@ -247,7 +248,7 @@ def link_line(name, state):
             f'<div style="font-size:{CAP}px;line-height:28px;color:{words};margin-left:4px">{name}</div></div>')
 
 
-def rail(current, lost=(), battery=82, live=("Kestrel",)):
+def rail(current, lost=(), battery=82, live=("Kestrel",), links=("Rifle", "Kestrel")):
     """The station's parts, always on the left; the one you are in filled. Under them, the links and the battery:
     information, not buttons. Each link by its icon's colour and shape; the battery a tag when low."""
     out = []
@@ -259,10 +260,11 @@ def rail(current, lost=(), battery=82, live=("Kestrel",)):
 
     state = lambda n: "off" if n in lost else "live" if n in live else "quiet"
     shown = tag(f"{battery}%", CAP, pad=8) if battery <= 15 else f'<div style="font-size:{CAP}px;line-height:28px">{battery}%</div>'
-    links = (link_line("Rifle", state("Rifle")) + link_line("Kestrel", state("Kestrel")) +
+    lines = ("".join(link_line(n, state(n)) for n in links) +
              f'<div style="display:flex;align-items:center;gap:4px;height:36px">{_svg(26, rail_icon("battery"))}'
              f'<div style="width:14px"></div><div style="margin-left:4px">{shown}</div></div>')
-    out.append(box(EDGE + 4, 590, RAIL_W - 4, 114, links))
+    top = 704 - 36 * (len(links) + 1) if len(links) > 2 else 590      # a third link (the timer) sits higher
+    out.append(box(EDGE + 4, top, RAIL_W - 4, 704 - top, lines))
     return "".join(out)
 
 
@@ -277,6 +279,12 @@ def page_title(x, y, words, sub="", w=720, size=32):
     return box(x, y, w, 96, f'<div style="height:100%;display:flex;flex-direction:column;justify-content:center">'
                             f'<div style="font-size:{size}px;line-height:{round(size * 1.18)}px;white-space:nowrap;'
                             f'overflow:hidden;text-overflow:ellipsis">{words}</div>{s}</div>')
+
+
+def say_line(x, y, w, words, h=48):
+    """A line of caption words on a screen: information, so no fill."""
+    return box(x, y, w, h, f'<div style="height:100%;display:flex;align-items:center;font-size:{CAP}px;'
+                           f'line-height:30px;color:{CAPTION}">{words}</div>')
 
 
 def head2(label):
@@ -904,13 +912,14 @@ def B3():
           gap=40))
 
 
-def keypad(x, y, w, kh=104):
+def keypad(x, y, w, kh=104, main=True):
+    """The screen's number keys; Next is the main action unless the screen has its own (main=False)."""
     kw = (w - 2 * GAP) // 3
     keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Next"]
     out = []
     for i, k in enumerate(keys):
         kx, ky = x + (i % 3) * (kw + GAP), y + (i // 3) * (kh + GAP)
-        if k == "Next":
+        if k == "Next" and main:
             out.append(action(kx, ky, kw, kh, "Next", size=30))
         else:
             out.append(card(kx, ky, kw, kh, centred(k, 40 if k.isdigit() else BODY)))
@@ -1814,12 +1823,30 @@ MATCH_TREE = ttree(
           tn("Change the stage", tch(note="pull a target, move shots"),
              tn("Why", tch("Target damaged", "Shortened for time", "Match director's call", "Other: type it")),
              k="page", board="35.7"),
+          tn("Time the squad", tch(note="the timer paired"),
+             tn("Next: a name", tch(note="sent to the timer; the start is on the timer")),
+             tn("A run", tch(note="the shots as the timer hears them"), k="info"),
+             tn("Its hits", tch(note="PRS: by target"), k="page"),
+             tn("Its score", tch(note="IPSC: A · C · D · Miss · No-shoot · Procedural; the hit factor"),
+                k="page", cond=True),
+             tn("Time again", tch(note="asks first"), k="reset"),
+             k="todo", cond=True, board="35.15 proposal"),
+          tn("The calls", tch("Hit", "Low", "High", note="by how much, as the spotter said"),
+             k="todo", board="35.16 proposal"),
           k="page", board="35.2"),
+       tn("An IPSC stage", tch(note="the match's discipline: a plan, no dope"),
+          tn("Walk it", tch(note="a place at a time: Next · Back"), k="page"),
+          tn("Plans", tch(note="the agent's, from the match file"),
+             tn("Use this plan"), tn("Make my own", tch(note="from a plan, a target moved by touch")), k="page"),
+          tn("The brief", tch(note="as printed"), k="page"),
+          k="todo", cond=True, board="35.14 proposal"),
+       tn("The match, as shot", tch(note="each stage's time, wind, hits; Save"), k="todo", board="35.17 proposal"),
        k="root", board="35.1"),
-    tn("Practice", tch(note="with no match loaded"),
-       tn("Targets", tch(note="a stage made by hand, on 35.3's screens")),
-       tn("Dope card", tch(note="from, to, a step; Send; saved as a picture")),
-       k="todo", cond=True, board="35.13, to draw"))
+    tn("No match loaded", "",
+       tn("Load a match", tch(note="the main action")),
+       tn("Practice", tch(note="a stage made by hand on 35.3's screens; Send to the rifle"), k="page"),
+       tn("Dope card", tch(note="From · To · Step · Wind; Send to the rifle; Save, to print"), k="page"),
+       k="todo", cond=True, board="35.13 proposal"))
 
 SIDE_TREE = ttree(
     "Weather",
@@ -1838,39 +1865,46 @@ RIFLE_TREE = ttree(
        tn("Velocity · Zero · Sight height · Twist · Drag · Bullet", tch(note="a tap opens the number editor")),
        tn("Duplicate", tch(note="for a new load or barrel")),
        tn("Rename"),
-       tn("Remove", tch(note="asks nothing: it can be undone")), k="page"),
+       tn("Remove", tch(note="asks nothing: it can be undone")),
+       tn("Rounds · Barrel", tch(note="counted from what was sent"), k="todo", board="35.17 proposal"),
+       tn("The log", tch(note="matches, practice, truing"), k="todo", board="35.17 proposal"),
+       tn("Truing", "",
+          tn("From the match's calls", tch("Keep", "Not now")),
+          tn("At one range, guided", tch("Keep", "Not now")), k="todo", board="35.16 proposal"), k="page"),
     tn("Removed rifles", tch(note="while any is there"),
        tn("Put back"),
        tn("Remove for good…", tch(note="asks first"), k="reset"), k="page", cond=True), board="35.5")
 
 SETTINGS_TREE = ttree(
     "Settings",
-    tn("Update available", tch(note="only when a newer firmware is found"), k="found", cond=True),
     tn("Links", "",
-       tn("Rifle", tch(note="its state; Pair · Forget")),
-       tn("Kestrel", tch(note="its state; Pair · Forget")),
-       tn("Timer", tch(note="the external timer"), k="later"), k="page"),
-    tn("Wi-Fi", tch(note="the network; the station's name for match files"), k="page"),
-    tn("Display", "",
+       tn("Rifle · Kestrel · Timer", tch(note="each its icon as on the rail; Forget · Pair")), k="page"),
+    tn("Wi-Fi", tch(note="for match files and updates"), k="page"),
+    tn("Screen and keys", "",
        tn("Theme", tch("Light", "Dark", d="Light")),
-       tn("Brightness"), tn("Sleep"), k="page"),
-    tn("Keyboard", "", tn("Always the keypad", tch("On", "Off", note="for gloves")), k="page"),
-    tn("Date and time", k="page"),
-    tn("Storage", tch(note="the card's space, matches, rifles"), k="info"),
-    tn("Version and update", "", tn("Check for update"), tn("Version", k="info"), k="page"),
-    board="35.12, to draw: proposed")
+       tn("Brightness"), tn("Sleep after"),
+       tn("Keys", tch("As they come", "Keypad always", d="As they come", note="for gloves")), k="page"),
+    tn("The card", tch(note="its space, matches, rifles"), k="page"),
+    tn("This station", "",
+       tn("Name", tch(note="on Wi-Fi, for match files")), tn("Date and time", tch(note="from the Kestrel")),
+       tn("Version", tch(note="Check for an update, from GitHub")),
+       tn("The squad's units", tch(note="older ones updated from the station"), k="todo", cond=True,
+          board="35.17 proposal"), k="page"),
+    board="35.12 proposal")
 
 RAIL_TREE = ttree(
     "Always on the rail",
     tn("Match · Weather · Rifles · Settings", tch(note="the part you are in, filled")),
-    tn("Rifle · Kestrel", tch(note="each link's state: grey and slashed, orange, green with waves"), k="info"),
+    tn("Rifle · Kestrel · Timer", tch(note="each link's state: grey and slashed, orange, green with waves; the timer "
+                                           "once paired"), k="info"),
     tn("Battery", tch(note="a tag when low"), k="info"))
 
 LATER_TREE = ttree(
-    "After this ADR",
-    tn("Timer", tch(note="the StopWatch timing a squad: shooters in order, times, hits"), k="later"),
-    tn("Disciplines", tch(note="IPSC: the stage's plan, then scoring"), k="later"),
-    tn("Truing", tch(note="hits and misses, a velocity correction"), k="later"))
+    "Not drawn yet",
+    tn("Line up with the rifle", tch(note="the unit's heading: the next ADR"), k="later"),
+    tn("North from a GNSS module", tch(note="once one is fitted"), k="later"),
+    tn("Truing the drag", tch(note="past the guided range: the Kestrel's drop scale"), k="later"),
+    tn("On a tripod", tch(note="its own reading distance"), k="later"))
 
 TREE_LEGEND = ('<div class="legend">'
                '<span><b>A line</b>: a tap opens it</span>'
@@ -1879,9 +1913,9 @@ TREE_LEGEND = ('<div class="legend">'
                '<span><b>Dashed line</b>: shown only when it applies</span>'
                '<span><b style="color:#c62828">Red</b>: asks first, it cannot be undone</span>'
                '<span><i>Grey</i>: information</span>'
-               '<span><b style="border:1.5px dashed #6e6e73;border-radius:6px;padding:0 6px">Dashed box</b>: still '
-               'to draw</span>'
-               '<span><b style="color:#9a9a96">Pale</b>: a later ADR</span>'
+               '<span><b style="border:1.5px dashed #6e6e73;border-radius:6px;padding:0 6px">Dashed box</b>: a '
+               'proposal, not approved</span>'
+               '<span><b style="color:#9a9a96">Pale</b>: not drawn yet</span>'
                '<span><span style="font-size:12px;border:1px solid #c4c4c0;border-radius:6px;padding:0 5px">35.n'
                '</span>: the board that draws it</span></div>')
 
@@ -1900,10 +1934,10 @@ def B0():
               note("The match first: it is what a station is for. The stage is where everything for a stage is: "
                    "its dope, its targets, its plan, the step to the rifle. Weather and Rifles are the station's, "
                    "not a stage's.")),
-          col(400, head("TO DRAW"),
-              note("<b>Settings</b> (35.12) and <b>Practice</b> with the dope card (35.13), each proposed before "
-                   "it is drawn. Settings holds nothing the unit owns: the rifle's card size is read from the unit "
-                   "at sync.")),
+          col(400, head("PROPOSALS, NOT APPROVED"),
+              note("In dashed boxes, drawn on 35.12 to 35.17 for the owner to judge (2026-12-18): Settings, "
+                   "practice and the dope card, an IPSC stage's plan with the agent's help, the timer and the "
+                   "squad, truing from hits, and the ideas. Each is built in its own ADR once approved.")),
           col(400, head("AS THE UNIT"),
               note("The unit's tree is the manual's board 3.6, drawn the same way. Where the station does what the "
                    "unit does (a target, the wind, a rifle), its rows have the unit's names."),
@@ -2025,7 +2059,8 @@ def main():
     chrome = build.find_chrome()
     build.OUT.mkdir(exist_ok=True)
     sizes = {}
-    for file, canvas_name, title_text, make in BOARDS:
+    import proposal_boards
+    for file, canvas_name, title_text, make in BOARDS + proposal_boards.BOARDS:
         if args.only and not file.startswith(args.only + "_"):
             continue
         SMALL.clear()

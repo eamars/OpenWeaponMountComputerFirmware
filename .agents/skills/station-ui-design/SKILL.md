@@ -35,6 +35,7 @@ The station: an M5Stack Tab5, 1280 x 720 px on 5" (about 0.0865 mm a pixel, 110.
 ## Checks before a board is shown
 
 - A page added, moved or renamed changes 35.0, the menu tree, in the same change: the tree is every page and row, each with the board that draws it.
+- A page not yet approved is a proposal: drawn in `proposal_boards.py` with `proposal()` (its title marked "Proposal, not approved"), and in the menu tree in a dashed box with its board. Approved, it moves to `station_boards.py` and loses both marks.
 - Run `station_boards.py` (and `match_render.py` on the samples, the extremes and the owner's match files in `logs/matchbooks/all/`). Each board's line must show nothing after its height: no word under 24 px, nothing clipped, spilling or outside its box, no button under 96 px. The probe measures in Chrome once the fonts have loaded, with "…" turned off and exact widths; a board that fills the 12000 px window stops the build.
 - Look at the board yourself as someone who hasn't read the notes: does each state look like the rule says, and only that?
 - A board change redraws the canvas from its live copy, and the ADR's words beside it.
