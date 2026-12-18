@@ -487,7 +487,14 @@ def export_parts(folder=None):
         print('exported', f, up, 'x %.4f' % k)
 
 
-# ---- The bought screws, modelled to their standards' largest sizes, so the checks see what goes in -------------------
+# ---- The bought screws and inserts ------------------------------------------------------------------------------------
+# From the owner's Fusion fastener library when this account can reach it (each part's origin where its head or its wide
+# end seats, as measured there); otherwise modelled here to the standards' largest sizes, so the checks still see what
+# goes in.
+LIBRARY = ('Admin Project', 'Fasterners')
+LIB_KIT_SCREW, LIB_HOUSING_SCREW, LIB_INSERT = 'M3x8 SHCS', 'M3x8 FHCS', 'VORON2.4_Assembly_M3 Threaded Insert'
+LIB_FHCS_HEAD_D, LIB_FHCS_HEAD_H = 6.0, 1.86   # the library's countersunk head: its top 1.86 behind its origin
+LIB_FHCS_BAND = LIB_FHCS_HEAD_H - (LIB_FHCS_HEAD_D - 3.0) / 2   # the straight band above its 90° cone
 ISO4762_M3 = {'head_d': 5.5, 'head_h': 3.0, 'socket': 2.5, 'socket_depth': 1.3}    # socket head cap screw
 ISO10642_M3 = {'head_d': 6.72, 'head_h': 1.86, 'socket': 2.0, 'socket_depth': 1.1}  # countersunk socket head
 SCREW_LEN = 8.0
@@ -551,17 +558,85 @@ def add_bodies(name, bodies):
     return c
 
 
+_library = {}
+
+
+def library_files():
+    """{name: [data files]} in the owner's fastener library, or {} when this account has no such folder."""
+    if not _library:
+        for proj in app.data.dataProjects:
+            if proj.name != LIBRARY[0]:
+                continue
+            for f in proj.rootFolder.dataFolders:
+                if f.name == LIBRARY[1]:
+                    for d in f.dataFiles:
+                        _library.setdefault(d.name, []).append(d)
+        _library.setdefault(None, [])
+    return _library
+
+
+def _frame(origin, ax_x, ax_y, ax_z):
+    m = adsk.core.Matrix3D.create()
+    m.setWithCoordinateSystem(adsk.core.Point3D.create(*[v / 10 for v in origin]),
+                              adsk.core.Vector3D.create(*ax_x), adsk.core.Vector3D.create(*ax_y),
+                              adsk.core.Vector3D.create(*ax_z))
+    return m
+
+
+def link_parts(name, part, frames):
+    """A component holding one linked copy of the library's part at each frame; None when the library lacks it. Of
+    two files of one name, the one whose origin is on the part (where it seats) is taken."""
+    files = library_files().get(part, [])
+    if not files:
+        return None
+    c = component(name)
+    o = frames[0].getAsCoordinateSystem()[0]
+    for df in files:
+        first = c.occurrences.addByInsert(df, frames[0], True)
+        bodies = _occ_bodies(first)
+        if bodies and bodies[0].boundingBox.contains(o):
+            for m in frames[1:]:
+                c.occurrences.addByInsert(df, m, True)
+            return c
+        first.deleteMe()
+    [x for x in root.occurrences if x.component.name == name][0].deleteMe()
+    return None
+
+
 def fasteners():
     """The kit's eight socket heads, seated on the web in their bores, and the housing's six countersunk heads, flush
     in their countersinks, one component a wall, so each step of the assembly can move them as they go in."""
     tbm = adsk.fusion.TemporaryBRepManager.get()
     seat = -12.0 - WEB
-    add_bodies(KIT_SCREW_COMP, [screw_body(tbm, (x, y, seat - ISO4762_M3['head_h']), 'z', 1, False)
-                                for x, y in KIT_SCREWS])
+    used = []
+    # the library's screws lie along their x, the head's underside at the origin: x to +z, under the kit
+    if link_parts(KIT_SCREW_COMP, LIB_KIT_SCREW,
+                  [_frame((x, y, seat), (0, 0, 1), (1, 0, 0), (0, 1, 0)) for x, y in KIT_SCREWS]):
+        used.append('kit screws')
+    else:
+        add_bodies(KIT_SCREW_COMP, [screw_body(tbm, (x, y, seat - ISO4762_M3['head_h']), 'z', 1, False)
+                                    for x, y in KIT_SCREWS])
     if FASTENING == 'side_screws':
         # the head sits where its Ø6.72 meets the Ø6.8 countersink: (6.8 - 6.72) / 2 in from the face
+        for wall, side in (('L', 'left'), ('R', 'right')):
+            n, _, inside, _, s = wall_frame(wall)
+            face = inside + s * BLOCK_GAP
+            # the library's insert lies along its z, pilot end at the origin and its wide end 3.85 behind: z inward
+            if link_parts(INSERT_COMP % side, LIB_INSERT,
+                          [_frame((face + s * INSERT_L, a, SIDE_Z), (0, 0, 1), (0, -s, 0), (s, 0, 0))
+                           for w, a in SIDE_SCREWS if w == wall]):
+                used.append('inserts, ' + side)
+            # its cone seats on the 90° countersink: the cone's Ø6.0 where the countersink is Ø6.0, (6.8 - 6.0) / 2 in,
+            # and the head's top a band's height above that; x inward
+            top = (M3_CSK - LIB_FHCS_HEAD_D) / 2 - LIB_FHCS_BAND
+            if link_parts(HOUSING_SCREW_COMP % side, LIB_HOUSING_SCREW,
+                          [_frame((wall_frame(wall)[3] + s * (top + LIB_FHCS_HEAD_H), a, SIDE_Z), (s, 0, 0),
+                                  (0, s, 0), (0, 0, 1)) for w, a in SIDE_SCREWS if w == wall]):
+                used.append('housing screws, ' + side)
         inserts = {'L': [], 'R': []}
         for wall, a in SIDE_SCREWS:
+            if ('inserts, ' + ('left' if wall == 'L' else 'right')) in used:
+                continue
             n, _, inside, _, s = wall_frame(wall)
             face = inside + s * BLOCK_GAP
             k = AX[n]
@@ -577,39 +652,69 @@ def fasteners():
         lib = app.materialLibraries.itemByName('Fusion Appearance Library')
         brass = lib.appearances.itemByName('Brass - Polished') if lib else None
         for wall, side in (('L', 'left'), ('R', 'right')):
+            if not inserts[wall]:
+                continue
             c = add_bodies(INSERT_COMP % side, inserts[wall])
             for b in c.bRepBodies:
                 if brass:
                     b.appearance = brass
         for wall in ('L', 'R'):
+            if ('housing screws, ' + ('left' if wall == 'L' else 'right')) in used:
+                continue
             n, along, inside, outside, s = wall_frame(wall)
             sink = (M3_CSK - ISO10642_M3['head_d']) / 2
             add_bodies(HOUSING_SCREW_COMP % ('left' if wall == 'L' else 'right'),
                        [screw_body(tbm, (outside + s * sink, a, SIDE_Z), n, s, True)
                         for w, a in SIDE_SCREWS if w == wall])
+    print('from the fastener library: ' + (', '.join(used) if used else 'none (modelled here)'))
+
+
+def _label(b):
+    """A body by where it is: its own name, or for a part linked inside a group, the group and the part's number."""
+    o = b.assemblyContext
+    if o is None or o.assemblyContext is None:
+        return b.name
+    return '%s, #%s' % (o.assemblyContext.component.name.split(' (')[0], o.name.rsplit(':', 1)[-1])
+
+
+def _occ_bodies(o):
+    """Every body under an occurrence, linked parts inside it included; keep-outs left out."""
+    out = [b for b in o.bRepBodies if not b.name.startswith('Keep-out')]
+    for c in o.childOccurrences:
+        out += _occ_bodies(c)
+    return out
+
+
+def _holding(bodies, p):
+    """The body of bodies that p lies in or on."""
+    out = adsk.fusion.PointContainment.PointOutsidePointContainment
+    for b in bodies:
+        if b.boundingBox.contains(p) and b.pointContainment(p) != out:
+            return b
+    return None
 
 
 def _clashes(moving, still):
-    """Every touch between a body in moving and one in still: {(moving name, still name): mm3}."""
+    """Every touch between a body in moving and one in still: {(moving label, still label): mm3}. Fusion gives a linked
+    part's body back without the occurrence it is in, so each touch is matched to its two bodies by where it is."""
     coll = adsk.core.ObjectCollection.create()
     for b in moving + still:
         coll.add(b)
     res = des.analyzeInterference(des.createInterferenceInput(coll))
-    mv, out = set(id(b) for b in moving), {}
-    names_m = set(b.name for b in moving)
+    out = {}
     for i in range(res.count):
-        it = res.item(i)
-        a, b = it.entityOne.name, it.entityTwo.name
-        if (a in names_m) == (b in names_m):
+        ib = res.item(i).interferenceBody
+        p = ib.faces.item(0).pointOnFace
+        one, two = _holding(moving, p), _holding(still, p)
+        if one is None or two is None:
             continue
-        key = (a, b) if a in names_m else (b, a)
-        out[key] = out.get(key, 0) + it.interferenceBody.volume * 1000
+        key = (_label(one), _label(two))
+        out[key] = out.get(key, 0) + ib.volume * 1000
     return out
 
 
 def _bodies(pred):
-    return [b for o in root.occurrences if pred(o.component.name) for b in o.bRepBodies
-            if not b.name.startswith('Keep-out')]
+    return [b for o in root.occurrences if pred(o.component.name) for b in _occ_bodies(o)]
 
 
 def fastener_check():
@@ -619,7 +724,7 @@ def fastener_check():
     report = []
     def walk(comp_name, axis, sign, steps, still_pred, label):
         occ = [o for o in root.occurrences if o.component.name == comp_name][0]
-        screws = list(occ.bRepBodies)
+        screws = _occ_bodies(occ)
         still = _bodies(still_pred)
         first = {}
         try:
@@ -660,31 +765,23 @@ def assembly_check(steps=(24, 20, 16, 12, 10, 8, 6, 4, 3, 2, 1, 0.5, 0)):
     for o in root.occurrences:
         if o.component.name.startswith('Case screws, housing'):
             continue   # they go in at step 5
-        bs = [b for b in o.bRepBodies if not b.name.startswith('Keep-out')]
+        bs = _occ_bodies(o)
         if o.component.name.startswith(('Case front', 'Case USB', 'Case power')):
             house += bs
         else:
             moving += bs
             movocc.append(o)
-    names, found = set(b.name for b in house), {}
+    found = {}
     try:
         for off in steps:
             m = adsk.core.Matrix3D.create()
             m.translation = adsk.core.Vector3D.create(0, 0, -off / 10)
             for o in movocc:
                 o.transform = m
-            coll = adsk.core.ObjectCollection.create()
-            for b in house + moving:
-                coll.add(b)
-            res = des.analyzeInterference(des.createInterferenceInput(coll))
-            for i in range(res.count):
-                it = res.item(i)
-                a, b = it.entityOne.name, it.entityTwo.name
-                if (a in names) != (b in names):
-                    k = (a, b) if a in names else (b, a)
-                    vol = it.interferenceBody.volume * 1000
-                    if k not in found or vol > found[k][1]:
-                        found[k] = (off, vol)
+            for (b, a), vol in _clashes(moving, house).items():
+                k = (a, b)
+                if k not in found or vol > found[k][1]:
+                    found[k] = (off, vol)
     finally:
         for o in movocc:
             o.transform = adsk.core.Matrix3D.create()

@@ -236,11 +236,14 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
   stops 1.0 mm short of the seat's floor).
 - **The way in is checked too:** `assembly_check()` walks step 4, the kit on its cover sliding into the housing, and
   lists anything in the way. The case goes in clear.
-- **The screws are modelled and walked in:** the kit's eight ISO 4762 and the housing's six ISO 10642, at their
-  standards' largest heads. `fastener_check()` moves each in along its axis (step 3 for the kit's, step 5 for the
-  housing's) and lists what it touches. Each touches only what it threads into, over its last millimetres: the kit's
-  screws the Tab5 or keyboard from 2 mm short of home (their holes are drawn 2 deep, the real depth not known), the
-  housing's their brass inserts from 5 mm short, over the insert's whole 3.85 mm. The kit's heads sit 11.4 mm down
+- **The screws and inserts are the owner's fastener library's, walked in:** the builder links the library's
+  M3x8 SHCS, M3x8 FHCS and Voron M3 insert where they seat (or, where the library can't be reached, models them to
+  the standards' largest heads). The library's countersunk head has a 0.36 mm straight band above its cone, as ISO
+  10642 heads do, so it sits by its cone, its top 0.04 mm under the wall's face. `fastener_check()` moves each in
+  along its axis (step 3 for the kit's, step 5 for the housing's) and lists what it touches. Each touches only what it
+  threads into, over its last millimetres: the kit's screws the Tab5 or keyboard from 2 mm short of home (their holes
+  are drawn 2 deep, the real depth not known), the housing's their inserts from 4 mm short (the insert's bore is
+  Ø2.9). The kit's heads sit 11.4 mm down
   their bores: a hex key's long arm reaches them.
 - **Checked in Fusion:** no part of the case touches the kit or another part of the case, but the door's plug in its
   opening (the press fit). The keep-outs it covers are the closed ones (Port A, jack, USB-A, the MMCX ports, the battery's

@@ -10,7 +10,7 @@ FILE_DESCRIPTION(
 
 FILE_NAME(
 /* name */ 'case_front_housing_asa.step',
-/* time_stamp */ '2026-12-18T19:23:15+13:00',
+/* time_stamp */ '2026-12-18T19:37:35+13:00',
 /* author */ (''),
 /* organization */ (''),
 /* preprocessor_version */ 'ST-DEVELOPER v20.2',
@@ -9387,7 +9387,7 @@ SOLID_ANGLE_UNIT()
 #9228=PRODUCT_DEFINITION_SHAPE('',$,#9231);
 #9229=SHAPE_REPRESENTATION('',(#5543),#9221);
 #9230=PRODUCT_DEFINITION_CONTEXT('part definition',#9235,'design');
-#9231=PRODUCT_DEFINITION('2026-12-18-19-23-15-092',
+#9231=PRODUCT_DEFINITION('2026-12-18-19-37-35-867',
 'Case front housing (ASA)',#9232,#9230);
 #9232=PRODUCT_DEFINITION_FORMATION('',$,#9237);
 #9233=PRODUCT_RELATED_PRODUCT_CATEGORY('Case front housing (ASA)',
@@ -9397,7 +9397,7 @@ SOLID_ANGLE_UNIT()
 #9235=APPLICATION_CONTEXT(
 'Core Data for Automotive Mechanical Design Process');
 #9236=PRODUCT_CONTEXT('part definition',#9235,'mechanical');
-#9237=PRODUCT('2026-12-18-19-23-15-092','Case front housing (ASA)',$,(#9236));
+#9237=PRODUCT('2026-12-18-19-37-35-867','Case front housing (ASA)',$,(#9236));
 #9238=PRESENTATION_STYLE_ASSIGNMENT((#9240));
 #9239=PRESENTATION_STYLE_ASSIGNMENT((#9241));
 #9240=SURFACE_STYLE_USAGE(.BOTH.,#9242);
