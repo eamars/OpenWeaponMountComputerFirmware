@@ -250,15 +250,28 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
   way out), the USB-C port and the power button under their door and cap, the speaker slot under its grille. The
   camera's and the microphones' keep-outs are clear.
 - **Every edge looked at** (2026-12-18): every place two faces meet at a corner, sorted by where it is and
-  whether it faces out. Chamfered now (`soften()` in the builder): the speaker grille's mouth (0.4); the door
-  pocket's rim, the button's hole, the antenna slot's and the drains' outside edges (0.3), with the key's outside
-  corners (0.2) and the button cap's face (0.3) to match; the tongue's tip (0.2); the housing wall's inside edge at
-  the seam, the block's top and its pockets' mouths, the keyboard plateau and the insert seats' mouths (0.4, lead-ins
-  for the kit, the housing and the inserts); the lands (0.2). Left sharp on purpose: hole exits on inside faces, the
-  kit screw bores' stacked bridge layers, the USB-C plug's seat (its seal line), the door knob's lip, the button's
-  flange, the skin's inside round the openings (it presses the foam; a chamfer would thin the 1.6 mm skin) and
-  slivers under a millimetre where two chamfers end. The groove's mouth is not chamfered: it is 0.2 mm from the
-  seam's V, and a chamfer there leaves a knife edge.
+  whether it faces out.
+  - **Vertical edges** (along the print's Z; `round_vertical()` in the builder): every one is filleted, outside
+    corners r0.8, inside r0.3, smaller where the faces beside it are narrow (never more than half the narrower face,
+    so the tongue's 0.8 rib keeps its ends). A fillet follows the edges tangent to it, so a hole's mouth is rounded all
+    round. Left sharp on purpose: the USB-C opening, both its mouths (the door's plug presses in it the whole way; the
+    contact check showed rounding its inside mouth halving that press); the antenna slot's outer mouth is r0.3, not
+    more (the bulkhead's O-ring seals on that face); the kit screw bores' stacked bridge layers (one layer each, in the
+    bore); the button recess's two inside corners, a 0.5 ring the cap's flange seats on, where no fillet fits (the
+    nozzle rounds them to about r0.25).
+  - **Knife edges found and removed at their cause:** the GNSS, SMA and battery pockets ran only 0.1 past the face or
+    pocket they open into, so the ends of their rounded corners were cut off and left edges 26° thin (the corner by the
+    antenna). Each now runs on past it by its corner radius, its walls meet the face square, and the corner is filleted.
+  - **The other edges** (`soften()`): chamfered where they show or where a part slides past them: the speaker grille's
+    mouth (0.4), the door pocket's rim, the button's hole and the drains' outside edges (0.3), the antenna key's top
+    (0.2) and the button cap's face (0.3), the tongue's tip (0.2), the housing wall's inside edge at the seam, the
+    block's top and its pockets' mouths, the keyboard plateau and the insert seats' mouths (0.4, lead-ins), the lands
+    (0.2). Left sharp: hole exits on inside faces, the USB-C plug's seat, the door knob's lip, the button's flange, the
+    skin's inside round the openings (it presses the foam; a chamfer would thin the 1.6 mm skin). The groove's mouth is
+    not chamfered: it is 0.2 mm from the seam's V, and a chamfer there leaves a knife edge.
+  - **Checked after:** every contact with everything home is as before (each insert's knurl in its seat, the door's
+    plug), the kit goes in clear, each screw touches only what it threads into, and the slicer's time, weight and
+    support are as before.
 - **The `design-for-3dp` checker,** each part in its print orientation: no failure. It notes the camera's Ø7 and the
   microphones' Ø1.5 as holes outside the table: openings, not fits. It warns of sharp small vertical
   edges (drains, the key) and of the door's tether knob, which steps out 0.3 mm in TPU; the slicer

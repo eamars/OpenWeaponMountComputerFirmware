@@ -158,9 +158,9 @@ def outline(inset, r=None):
     return rect(X0 + inset, Y0 + inset, X1 - inset, Y1 - inset, (R_OUT - inset) if r is None else r)
 
 
-def sharp_edges(body, pred):
-    """The body's convex edges where two faces meet at a corner (90 degrees or so, not a chamfer's 45), for which
-    pred(mid, n1, n2, edge) holds; mid in mm, n1 and n2 the faces' normals there."""
+def sharp_edges(body, pred, concave=False):
+    """The body's convex (or concave) edges where two faces meet at a corner (90 degrees or so, not a chamfer's 45),
+    for which pred(mid, n1, n2, edge) holds; mid in mm, n1 and n2 the faces' normals there."""
     out = adsk.core.ObjectCollection.create()
     for e in body.edges:
         if e.faces.count != 2:
@@ -179,19 +179,112 @@ def sharp_edges(body, pred):
         d = [a - b for a, b in zip(*ns)]
         k = math.sqrt(sum(v * v for v in d)) or 1
         q = adsk.core.Point3D.create(mid.x + d[0] / k * 0.002, mid.y + d[1] / k * 0.002, mid.z + d[2] / k * 0.002)
-        if body.pointContainment(q) == adsk.fusion.PointContainment.PointInsidePointContainment:
+        if (body.pointContainment(q) == adsk.fusion.PointContainment.PointInsidePointContainment) != concave:
             continue
         if pred((mid.x * 10, mid.y * 10, mid.z * 10), ns[0], ns[1], e):
             out.add(e)
     return out
 
 
-def soften(c, body, groups):
-    """Chamfers each group of edges: groups = [(name, distance mm, pred)], one chamfer each, in order."""
+ROUND_OUT, ROUND_IN = (0.8, 0.5, 0.3, 0.2), (0.3, 0.2)   # vertical edges' fillets, the first that fits
+left_sharp = []
+
+
+def _vertical(e):
+    g = e.geometry
+    if not isinstance(g, adsk.core.Line3D):
+        return False
+    a, b = g.startPoint, g.endPoint
+    d = math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2)
+    return d > 0 and abs(a.z - b.z) / d > 0.999
+
+
+def _fillet(c, edges, r, name):
+    inp = c.features.filletFeatures.createInput()
+    inp.addConstantRadiusEdgeSet(edges, adsk.core.ValueInput.createByReal(r / 10), True)
+    try:
+        c.features.filletFeatures.add(inp).name = name
+        return True
+    except RuntimeError:
+        return False
+
+
+def _face_width(f, e):
+    """How wide face f is across the vertical edge e at the edge's height, in mm: to the nearest other vertical edge of
+    the face beside it, or the face's box where it has none."""
+    def span(x):
+        return min(x.startVertex.geometry.z, x.endVertex.geometry.z), max(x.startVertex.geometry.z, x.endVertex.geometry.z)
+    lo, hi = span(e)
+    p = e.startVertex.geometry
+    best = None
+    for x in f.edges:
+        if x == e or not _vertical(x):
+            continue
+        a, b = span(x)
+        if b <= lo + 1e-4 or a >= hi - 1e-4:
+            continue
+        q = x.startVertex.geometry
+        d = math.hypot(q.x - p.x, q.y - p.y) * 10
+        if d > 1e-3 and (best is None or d < best):
+            best = d
+    if best is not None:
+        return best
+    bb = f.boundingBox
+    return max(bb.maxPoint.x - bb.minPoint.x, bb.maxPoint.y - bb.minPoint.y) * 10
+
+
+def round_vertical(c, body, limit, part):
+    """Fillets every sharp vertical edge (along the print's Z), with the edges tangent to it (a hole's mouth all
+    round): outside corners at the first of ROUND_OUT that fits, inside ones at ROUND_IN, never more than half the
+    narrower face beside the edge (a 0.8 rib keeps its ends). limit(mid) gives an edge's largest radius on purpose (0:
+    left sharp), or None. An edge no radius fits is listed in left_sharp."""
+    for concave, radii, kind in ((False, ROUND_OUT, 'outside'), (True, ROUND_IN, 'inside')):
+        edges = sharp_edges(body, lambda m, n1, n2, e: _vertical(e) and limit(m) != 0, concave)
+        spots = []   # (mid in mm, the radii that fit); edges go stale as their neighbours are filleted
+        for i in range(edges.count):
+            e = edges.item(i)
+            cap = 0.5 * min(_face_width(f, e) for f in e.faces)
+            ok, ps, pe = e.evaluator.getParameterExtents()
+            ok, m = e.evaluator.getPointAtParameter((ps + pe) / 2)
+            most = limit((m.x * 10, m.y * 10, m.z * 10))
+            cap = min(cap, most) if most is not None else cap
+            spots.append(((m.x * 10, m.y * 10, m.z * 10), [r for r in radii if r <= cap + 1e-6]))
+        def at(spot):
+            return lambda mm, n1, n2, e: _vertical(e) and all(abs(a - b) < 1e-3 for a, b in zip(mm, spot))
+        # first all of a radius together, then the ones that failed one at a time down their ladder
+        rest = []
+        for r in radii:
+            group = [s for s, fit in spots if fit and fit[0] == r]
+            if not group:
+                continue
+            es = adsk.core.ObjectCollection.create()
+            for s in group:
+                for e in sharp_edges(body, at(s), concave):
+                    es.add(e)
+            if es.count and _fillet(c, es, r, 'Vertical edges, %s, r%.1f' % (kind, r)):
+                continue
+            rest += [(s, fit) for s, fit in spots if fit and fit[0] == r]
+        rest += [(s, fit) for s, fit in spots if not fit]
+        for s, fit in rest:
+            done = False
+            for r in fit:
+                es = sharp_edges(body, at(s), concave)
+                if es.count == 0 or _fillet(c, es, r, 'Vertical edge, %s, r%.1f' % (kind, r)):
+                    done = True
+                    break
+            if not done and sharp_edges(body, at(s), concave).count:
+                left_sharp.append('%s %s at (%.1f, %.1f, %.1f), widest fit %s' % (
+                    part, kind, s[0], s[1], s[2], fit[0] if fit else 'under %.1f' % radii[-1]))
+
+
+def soften(c, body, groups, vertical=lambda m: None, part=''):
+    """Fillets the vertical edges (round_vertical), then chamfers each group of edges: groups = [(name, distance mm,
+    pred)], one chamfer each, in order."""
+    round_vertical(c, body, vertical, part)
     for name, dist, pred in groups:
         edges = sharp_edges(body, pred)
         if edges.count == 0:
-            raise RuntimeError('soften: no edges for ' + name)
+            continue   # rounded already with a vertical edge's mouth
         inp = c.features.chamferFeatures.createInput2()
         inp.chamferEdgeSets.addEqualDistanceChamferEdgeSet(edges, adsk.core.ValueInput.createByReal(dist / 10), False)
         try:
@@ -272,6 +365,13 @@ def front_housing():
     # The edges left sharp by the cuts above: softened where they show or where a part slides past them. Left sharp:
     # hole exits on inside faces, the USB-C plug's seat (its seal line), the skin's inside round the openings (the foam).
     drains = [(8, 16), (112, 120)]
+    uy = USB_C[0]
+    def housing_vertical(m):
+        if _near(m[1], Y1) and 55 < m[0] < 67:
+            return 0.3   # the antenna slot's outer mouth: the bulkhead's O-ring seals on this face
+        if X0 - 0.01 < m[0] < w_out + 0.01 and uy - 6.1 < m[1] < uy + 6.1 and -10.6 < m[2] < -6.4:
+            return 0     # the USB-C opening, both its mouths: the door's plug presses in it the whole way
+        return None
     soften(c, h, [
         ('Speaker grille mouth', 0.4, lambda m, n1, n2, e: _near(m[2], FRONT) and 90 < m[0] < 112 and -2.2 < m[1] < 0),
         ('Power button hole', 0.3, lambda m, n1, n2, e: _near(m[0], X0) and 60 < m[1] < 73 and -13.6 < m[2] < -3.2),
@@ -282,7 +382,7 @@ def front_housing():
             (ANTENNA == 'outside' and 55 < m[0] < 67) or any(a - 0.1 < m[0] < b + 0.1 for a, b in drains))),
         ('Tongue tip', 0.2, lambda m, n1, n2, e: _near(m[2], PART - 0.8)),
         ('Wall ends, inside', 0.4, lambda m, n1, n2, e: _near(m[2], PART) and -0.7 < m[0] < 128.7 and -52.7 < m[1] < 80.7),
-    ])
+    ], vertical=housing_vertical, part='front housing')
     look(h, *ASA)
     return h
 
@@ -314,13 +414,15 @@ def back_cover():
           [rect(6.8, -49.4, 25.2, -44.6, 1.4), rect(102.8, -49.4, 121.2, -44.6, 1.4)], CUT, [b])
     # Lands under the kit's screws: the only places the kit's back touches.
     prism(c, 'Lands', 'z', top, -12.0, [('circle', x, y, LAND_D.get((x, y), 8.0)) for x, y in KIT_SCREWS], JOIN, [b])
-    # Pockets: the GNSS module and its SMA, the battery, the battery's release button.
-    gg = GNSS_GAP
-    prism(c, 'GNSS pocket', 'z', -20.0, top + 0.1, [rect(27 - gg, 13 - gg, 81 + gg, 67 + gg, 5 + gg)], CUT, [b])
+    # Pockets: the GNSS module and its SMA, the battery, the battery's release button. A pocket that opens into another
+    # or through the block's face runs on past it by its corner radius, so its walls meet that face square (filleted
+    # after) and not at the end of a corner's arc, which leaves a knife edge.
+    gg, bg = GNSS_GAP, BATTERY_GAP
+    prism(c, 'GNSS pocket', 'z', -20.0, top + 0.1, [rect(27 - gg, 13 - gg, 81 + gg + 5 + gg, 67 + gg, 5 + gg)], CUT,
+          [b])   # its right end inside the battery's pocket
     # The SMA's bracket is 16 wide; past it, room for the plug or a bulkhead adapter.
-    prism(c, 'SMA pocket', 'z', -21.4, top + 0.1, [rect(SMA[0] - 8.3, 66.0, SMA[0] + 8.3, 80 + g + 0.1, 1.0)], CUT, [b])
-    bg = BATTERY_GAP
-    prism(c, 'Battery pocket', 'z', FLOOR, top + 0.1, [rect(81.08 - bg, 9.49 - bg, 119.48 + bg, 80 + g + 0.1, 1.0)],
+    prism(c, 'SMA pocket', 'z', -21.4, top + 0.1, [rect(SMA[0] - 8.3, 66.0, SMA[0] + 8.3, 80 + g + 1.1, 1.0)], CUT, [b])
+    prism(c, 'Battery pocket', 'z', FLOOR, top + 0.1, [rect(81.08 - bg, 9.49 - bg, 119.48 + bg, 80 + g + 1.1, 1.0)],
           CUT, [b])
     prism(c, 'Release button pocket', 'z', -26.6, top + 0.1, [rect(121.1, 46.1, 126.3, 53.9, 1.0)], CUT, [b])
     # What holds the housing (FASTENING): the side screws' insert seats, the beads' grooves.
@@ -376,7 +478,8 @@ def back_cover():
         kt = BACK + 0.2 * int((SMA[1] - 3.25 - 0.1 - BACK) / 0.2)   # the key's top, as cut above
         groups.append(('Antenna key', 0.2, lambda m, n1, n2, e: 55 < m[0] < 67 and m[1] > 80.2 and (
             _near(m[2], kt) or (_near(m[1], Y1) and abs(n1[2]) < 0.01 and abs(n2[2]) < 0.01))))
-    soften(c, b, groups)
+    # the bores' stacked bridge layers: one layer each, inside the bore
+    soften(c, b, groups, vertical=lambda m: 0 if seat - 0.01 < m[2] < seat + 0.41 else None, part='back cover')
     look(b, *ASA)
     return b
 
@@ -794,6 +897,7 @@ def assembly_check(steps=(24, 20, 16, 12, 10, 8, 6, 4, 3, 2, 1, 0.5, 0)):
 def build_case():
     for occ in [o for o in root.occurrences if o.component.name.startswith(('Case', 'Port door'))]:
         occ.deleteMe()
+    del left_sharp[:]
     front_housing()
     print('built the front housing')
     back_cover()
@@ -805,5 +909,6 @@ def build_case():
     print("the screen shows the station's stage")
     fasteners()
     print('the screws are in')
+    print('vertical edges no fillet fits: ' + ('; '.join(left_sharp) if left_sharp else 'none'))
     print('kit screws: M3 x %.0f into the Tab5, M3 x %.0f into the keyboard (socket heads)'
           % (WEB + TAB5_SCREW_DEPTH, WEB + KEYBOARD_SCREW_DEPTH))
