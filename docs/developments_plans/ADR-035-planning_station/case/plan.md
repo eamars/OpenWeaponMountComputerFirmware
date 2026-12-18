@@ -51,7 +51,7 @@ cover** closes it from behind. Both are ASA, natural.
 - **Two colours, with meaning:** natural ASA for the housing; the two things a hand works (the USB-C door and the power
   button) in orange TPU 95A.
 - **No screw on the front.** The kit's eight enter from the back, deep in their bores; the housing's six are flush
-  countersunk heads in a row just above the reveal, three on each side (see Holding the housing on).
+  countersunk heads in a row 5.8 mm above the seam, three on each side (see Holding the housing on).
 - **The parting line is 7.8 mm above the back** (23.8 mm behind the front face), below the GNSS antenna's SMA, so
   every opening in the sides is in the front housing and the SMA bulkhead's nut clamps a whole wall. The back cover is a
   plate with a block rising from it inside the housing's walls (0.2 mm off them) up to the kit's back. The skin lies
@@ -85,7 +85,7 @@ Every step is done face down, on a soft cloth: the front housing is the tray the
 
 ![4. Closed: six screws into the housing](assembly_4_closed.png)
 
-4. **Close it.** Six M3 × 8 countersunk (ISO 10642), three a side, through the side walls just above the reveal
+4. **Close it.** Six M3 × 8 countersunk (ISO 10642), three a side, through the side walls, 5.8 mm above the seam,
    into the back cover's block. They cut their own thread the first time: turn until the head sits flush, no
    further (ASA strips). With the antenna outside, the O-ring and nut on the adapter's
    bulkhead thread outside, then the antenna or the dust cap.
@@ -259,10 +259,16 @@ profile):
 | Print, ASA at 40% | 3 h 37 min, 174 g | 3 h 34 min, 174 g | 4 h 57 min, 239 g |
 | How well it holds | 6 × M3, 5.4 mm in the block | About 100 N for all four by hand calculation (the wall a plate held by the skin, E 2 GPa, 0.2 mm spring, 45° ramp); 50 to 200 N with the wall's stiffness and the fit's ±0.1 mm. Only a print would tell | 6 × M3, 4 mm in the wall |
 | Opening it | Six screws | Prying at the drains; the beads wear | Six screws |
-| Looks | Six flush heads above the reveal, three a side | Nothing shows | Nothing shows; a border 6 mm wider |
+| Looks | Six flush heads 5.8 mm above the seam, three a side | Nothing shows | Nothing shows; a border 6 mm wider |
 | Knock-on | None | None | USB-C at the end of a 9 mm tunnel; the antenna bulkhead's thread cannot pass the wall |
 
 The owner chose the side screws (2026-12-18). The other two stay as `FASTENING = 'snaps'` and `'wall_screws'`.
+
+**How high on the wall.** First drawn 4.0 mm above the seam, the countersink ended 0.2 mm (one layer) above the seam's
+chamfer. It prints, but a countersunk head pushes outward on its cone, across the layers, into that edge: it would
+chip on the first tightening. At 5.8 mm there is 2.2 mm of face between them, and the pilot keeps 2.2 mm of the block
+above it and at least 1.9 mm of solid all round (checked in Fusion against every pocket); the thread in the block is
+the same 5.4 mm.
 
 ## Printability, by the slicer (2026-12-18)
 
