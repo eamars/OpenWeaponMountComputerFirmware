@@ -106,7 +106,7 @@ Each opening of the kit, and what each option does with it. Closed means a solid
 | USB-C | Yes, to charge | Flush TPU door: a rounded plug pressed into a rounded opening (0.05 mm a side), its face flush in a 1.2 mm pocket with 45° sides, a diamond nail notch at its end; a pin at its other end through the wall, a knob behind it, so open it hangs beside the port and is never lost | The same door, its plug 0.3 mm larger than the opening all round: TPU takes the interference |
 | Power button | Yes | A TPU cap flush in the wall, its inside 0.2 mm off the Tab5's button; its flange, 0.3 mm wider than the hole, held inside by the kit | The same, its flange squeezed as a gasket |
 | Port A, jack, USB-A | No | Closed | Closed |
-| Microphones, camera | No | Closed (the skin over them) | Closed |
+| Microphones, camera | Yes (the ADR keeps them open) | Two Ø1.5 holes over the microphones; a Ø7 opening round the camera's Ø5 window, 1.0 past it each side; both with the screen's 0.8 mm 45° chamfer. `OPEN_MICS` and `OPEN_CAMERA` close them | The microphones under an adhesive acoustic membrane (ePTFE), as the speaker; the camera behind a clear window bonded in the opening |
 | MMCX ports | No | Closed | Closed |
 | GNSS antenna | Inside or out | Either way below: outside, a U-slot under the bulkhead, filled by the back cover's key | The same, the bulkhead's O-ring |
 | microSD, tripod nut, battery | No | Inside | Inside |
@@ -225,10 +225,11 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
 - **The way in is checked too:** `assembly_check()` walks step 3, the kit on its cover sliding into the housing, and
   lists anything in the way. The case goes in clear.
 - **Checked in Fusion:** no part of the case touches the kit or another part of the case, but the door's plug in its
-  opening (the press fit). The keep-outs it covers are the closed ones (Port A, jack, USB-A, the MMCX ports, camera,
-  microphones, the battery's way out), the USB-C port and the power button under their door and cap, the speaker
-  slot under its grille.
-- **The `design-for-3dp` checker,** each part in its print orientation: no failure. It warns of sharp small vertical
+  opening (the press fit). The keep-outs it covers are the closed ones (Port A, jack, USB-A, the MMCX ports, the battery's
+  way out), the USB-C port and the power button under their door and cap, the speaker slot under its grille. The
+  camera's and the microphones' keep-outs are clear.
+- **The `design-for-3dp` checker,** each part in its print orientation: no failure. It notes the camera's Ø7 and the
+  microphones' Ø1.5 as holes outside the table: openings, not fits. It warns of sharp small vertical
   edges (drains, the key) and of the door's tether knob, which steps out 0.3 mm in TPU; the slicer
   prints both without support.
 - **Volumes:** front housing 38 cm³, back cover 239 cm³, door and button under 1 cm³.

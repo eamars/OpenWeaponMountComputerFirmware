@@ -28,11 +28,17 @@ POWER_BUTTON = (68.0, -6.6)             # the Tab5's power button: its centre (y
 USB_C = (40.0, -8.5)                    # the USB-C port's centre (y, z) on the left edge
 SMA = (61.0, -15.85)                    # the GNSS module's SMA axis (x, z), through the top edge
 ANTENNA = 'outside'                     # 'outside': an SMA bulkhead hole in the top wall; 'inside': no hole
+CAMERA = (123.55, 40.0, 5.0)            # the camera's centre (x, y) and Ø on the front (drawing)
+MICS = [(23.5, 77.0), (57.2, 77.0)]     # the two microphones' centres (x, y) on the front (drawing), Ø1
+OPEN_CAMERA = True                      # False closes the camera behind the front skin
+OPEN_MICS = True                        # False closes the microphones behind the front skin
 
 # ---- FIT: clearances, by design (plan.md, Fit by design) ------------------------------------------------------------
 SIDE_GAP = 0.6          # wall to the kit's sides: still open at 0.7% shrink
 FOAM_GAP = 0.6          # skin to the kit's face: a 1.0 foam strip squeezed to 0.6
 SCREEN_MARGIN = 1.0     # the screen's opening outside the active area: still clear at full shrink and screw play
+CAMERA_MARGIN = 1.0     # the camera's opening, a side, past its Ø5 window
+MIC_HOLE = 1.5          # each microphone's hole, over its Ø1 port
 BLOCK_GAP = 0.2         # the back cover's block to the housing's walls (printed to printed)
 BACK_GAP = 0.2          # the block's top to the kit's back, outside the lands
 BATTERY_GAP = 0.6       # round the battery (its drawing: ±0.2)
@@ -156,10 +162,15 @@ def front_housing():
     room = rect(-SIDE_GAP, -52 - SIDE_GAP, 128 + SIDE_GAP, 80 + SIDE_GAP, R_ROOM)
     prism(c, 'Room for the kit', 'z', PART - 0.1, FOAM_GAP, [room], CUT, [h])
     chamfer_face_loops(c, h, PART, REVEAL, 'outer')
-    # The front: the screen's opening, the keys' opening, chamfered; the grille over the keyboard's speaker slot.
+    # The front: the screen's, the keys', the camera's and the microphones' openings, chamfered; the grille over the keyboard's speaker slot.
     m = SCREEN_MARGIN
     scr = rect(SCREEN[0] - m, SCREEN[1] - m, SCREEN[2] + m, SCREEN[3] + m, 2.0)
-    prism(c, 'Screen opening', 'z', FOAM_GAP - 0.1, FRONT + 0.1, [scr, rect(*KEY_FIELD, 2.0)], CUT, [h])
+    front = [scr, rect(*KEY_FIELD, 2.0)]
+    if OPEN_CAMERA:
+        front.append(('circle', CAMERA[0], CAMERA[1], CAMERA[2] + 2 * CAMERA_MARGIN))
+    if OPEN_MICS:
+        front += [('circle', x, y, MIC_HOLE) for x, y in MICS]
+    prism(c, 'Screen opening', 'z', FOAM_GAP - 0.1, FRONT + 0.1, front, CUT, [h])
     chamfer_face_loops(c, h, FRONT, OPENING_CHAMFER, 'inner')
     prism(c, 'Speaker grille', 'z', FOAM_GAP - 0.1, FRONT + 0.1,
           [rect(91.0 + 4.2 * i, -2.0, 93.0 + 4.2 * i, -0.2, 0.9) for i in range(5)], CUT, [h])

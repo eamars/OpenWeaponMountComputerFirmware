@@ -10,7 +10,7 @@ FILE_DESCRIPTION(
 
 FILE_NAME(
 /* name */ 'case_back_cover_asa.step',
-/* time_stamp */ '2026-12-18T01:14:54+13:00',
+/* time_stamp */ '2026-12-18T18:14:16+13:00',
 /* author */ (''),
 /* organization */ (''),
 /* preprocessor_version */ 'ST-DEVELOPER v20.2',
@@ -9429,7 +9429,7 @@ SOLID_ANGLE_UNIT()
 #9325=PRODUCT_DEFINITION_SHAPE('',$,#9328);
 #9326=SHAPE_REPRESENTATION('',(#5530),#9318);
 #9327=PRODUCT_DEFINITION_CONTEXT('part definition',#9332,'design');
-#9328=PRODUCT_DEFINITION('2026-12-18-01-14-54-208',
+#9328=PRODUCT_DEFINITION('2026-12-18-18-14-16-665',
 'Case back cover (ASA)',#9329,#9327);
 #9329=PRODUCT_DEFINITION_FORMATION('',$,#9334);
 #9330=PRODUCT_RELATED_PRODUCT_CATEGORY('Case back cover (ASA)',
@@ -9439,7 +9439,7 @@ SOLID_ANGLE_UNIT()
 #9332=APPLICATION_CONTEXT(
 'Core Data for Automotive Mechanical Design Process');
 #9333=PRODUCT_CONTEXT('part definition',#9332,'mechanical');
-#9334=PRODUCT('2026-12-18-01-14-54-208','Case back cover (ASA)',$,(#9333));
+#9334=PRODUCT('2026-12-18-18-14-16-665','Case back cover (ASA)',$,(#9333));
 #9335=PRESENTATION_STYLE_ASSIGNMENT((#9337));
 #9336=PRESENTATION_STYLE_ASSIGNMENT((#9338));
 #9337=SURFACE_STYLE_USAGE(.BOTH.,#9339);
