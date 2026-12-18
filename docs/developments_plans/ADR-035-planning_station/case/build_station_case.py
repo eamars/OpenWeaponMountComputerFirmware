@@ -17,6 +17,7 @@ face (-Z up), the back cover on its back (+Z up), the door on its outer face (+X
 
 The numbers under KIT are the kit's, not yet measured on a real one: measure them and change them here.
 """
+import math
 import os
 
 # ---- KIT: the kit's numbers still to measure (plan.md, Not known yet) -----------------------------------------------
@@ -406,12 +407,157 @@ def export_parts(folder=None):
         print('exported', f, up, 'x %.4f' % k)
 
 
+# ---- The bought screws, modelled to their standards' largest sizes, so the checks see what goes in -------------------
+ISO4762_M3 = {'head_d': 5.5, 'head_h': 3.0, 'socket': 2.5, 'socket_depth': 1.3}    # socket head cap screw
+ISO10642_M3 = {'head_d': 6.72, 'head_h': 1.86, 'socket': 2.0, 'socket_depth': 1.1}  # countersunk socket head
+SCREW_LEN = 8.0
+KIT_SCREW_COMP = 'Case screws, kit (M3 x 8 ISO 4762)'
+HOUSING_SCREW_COMP = 'Case screws, housing %s (M3 x 8 ISO 10642)'
+
+
+def screw_body(tbm, origin, axis, sign, countersunk):
+    """One M3 x 8 as a temporary body: its head's top face at origin (mm), the shank going sign along axis."""
+    k = AX[axis]
+    def pt(d, u=0.0, v=0.0):
+        q = list(origin)
+        q[k] += sign * d
+        o = [i for i in range(3) if i != k]
+        q[o[0]] += u
+        q[o[1]] += v
+        return adsk.core.Point3D.create(q[0] / 10, q[1] / 10, q[2] / 10)
+    s = ISO10642_M3 if countersunk else ISO4762_M3
+    if countersunk:
+        body = tbm.createCylinderOrCone(pt(0), s['head_d'] / 20, pt(s['head_h']), 0.15)
+    else:
+        body = tbm.createCylinderOrCone(pt(0), s['head_d'] / 20, pt(s['head_h']), s['head_d'] / 20)
+    shank_from = s['head_h'] - 0.05 if countersunk else s['head_h'] - 0.05
+    shank_to = SCREW_LEN if countersunk else s['head_h'] + SCREW_LEN
+    tbm.booleanOperation(body, tbm.createCylinderOrCone(pt(shank_from), 0.15, pt(shank_to), 0.15),
+                         adsk.fusion.BooleanTypes.UnionBooleanType)
+    # the hex socket: three boxes, 60 degrees apart, the size across flats
+    af, dep = s['socket'], s['socket_depth']
+    o = [i for i in range(3) if i != k]
+    hexa = None
+    for i in range(3):
+        a = math.radians(60 * i)
+        d1 = [0.0, 0.0, 0.0]; d1[o[0]] = math.cos(a); d1[o[1]] = math.sin(a)
+        d2 = [0.0, 0.0, 0.0]; d2[k] = 1.0
+        c = pt(dep / 2)
+        box = tbm.createBox(adsk.core.OrientedBoundingBox3D.create(
+            c, adsk.core.Vector3D.create(*d1), adsk.core.Vector3D.create(*d2), af / 10, (dep + 0.2) / 10,
+            af / math.sqrt(3) * 2 / 10))
+        if hexa is None:
+            hexa = box
+        else:
+            tbm.booleanOperation(hexa, box, adsk.fusion.BooleanTypes.IntersectionBooleanType)
+    tbm.booleanOperation(body, hexa, adsk.fusion.BooleanTypes.DifferenceBooleanType)
+    return body
+
+
+def add_bodies(name, bodies):
+    c = component(name)
+    bf = c.features.baseFeatures.add()
+    bf.startEdit()
+    for b in bodies:
+        c.bRepBodies.add(b, bf)
+    bf.finishEdit()
+    lib = app.materialLibraries.itemByName('Fusion Appearance Library')
+    steel = lib.appearances.itemByName('Steel - Satin') if lib else None
+    for b in c.bRepBodies:
+        b.name = name.split(' (')[0]
+        if steel:
+            b.appearance = steel
+    return c
+
+
+def fasteners():
+    """The kit's eight socket heads, seated on the web in their bores, and the housing's six countersunk heads, flush
+    in their countersinks, one component a wall, so each step of the assembly can move them as they go in."""
+    tbm = adsk.fusion.TemporaryBRepManager.get()
+    seat = -12.0 - WEB
+    add_bodies(KIT_SCREW_COMP, [screw_body(tbm, (x, y, seat - ISO4762_M3['head_h']), 'z', 1, False)
+                                for x, y in KIT_SCREWS])
+    if FASTENING == 'side_screws':
+        # the head sits where its Ø6.72 meets the Ø6.8 countersink: (6.8 - 6.72) / 2 in from the face
+        for wall in ('L', 'R'):
+            n, along, inside, outside, s = wall_frame(wall)
+            sink = (M3_CSK - ISO10642_M3['head_d']) / 2
+            add_bodies(HOUSING_SCREW_COMP % ('left' if wall == 'L' else 'right'),
+                       [screw_body(tbm, (outside + s * sink, a, SIDE_Z), n, s, True)
+                        for w, a in SIDE_SCREWS if w == wall])
+
+
+def _clashes(moving, still):
+    """Every touch between a body in moving and one in still: {(moving name, still name): mm3}."""
+    coll = adsk.core.ObjectCollection.create()
+    for b in moving + still:
+        coll.add(b)
+    res = des.analyzeInterference(des.createInterferenceInput(coll))
+    mv, out = set(id(b) for b in moving), {}
+    names_m = set(b.name for b in moving)
+    for i in range(res.count):
+        it = res.item(i)
+        a, b = it.entityOne.name, it.entityTwo.name
+        if (a in names_m) == (b in names_m):
+            continue
+        key = (a, b) if a in names_m else (b, a)
+        out[key] = out.get(key, 0) + it.interferenceBody.volume * 1000
+    return out
+
+
+def _bodies(pred):
+    return [b for o in root.occurrences if pred(o.component.name) for b in o.bRepBodies
+            if not b.name.startswith('Keep-out')]
+
+
+def fastener_check():
+    """Each screw on its way in and home: what it touches. A screw should touch only what it threads into, and only
+    over its last few millimetres: the kit (its own holes, modelled 2 deep, so the rest shows as a touch) or, for the
+    housing's, the back cover's Ø2.8 pilot, where it cuts its thread."""
+    report = []
+    def walk(comp_name, axis, sign, steps, still_pred, label):
+        occ = [o for o in root.occurrences if o.component.name == comp_name][0]
+        screws = list(occ.bRepBodies)
+        still = _bodies(still_pred)
+        first = {}
+        try:
+            for off in steps:
+                m = adsk.core.Matrix3D.create()
+                v = [0.0, 0.0, 0.0]; v[AX[axis]] = -sign * off / 10
+                m.translation = adsk.core.Vector3D.create(*v)
+                occ.transform = m
+                for (a, b), vol in _clashes(screws, still).items():
+                    first[b] = max(first.get(b, 0), off)
+                    if off == 0:
+                        report.append('%s home: touches %s, %.1f mm3' % (label, b, vol))
+        finally:
+            occ.transform = adsk.core.Matrix3D.create()
+        for b, off in sorted(first.items()):
+            report.append('%s: first touches %s %g mm short of home' % (label, b, off))
+        if not first:
+            report.append('%s: touches nothing on the way in' % label)
+    steps = (20, 12, 8, 6, 5, 4, 3, 2, 1, 0.5, 0)
+    # step 2: the kit screws from the back, through the cover, into the kit (the housing not yet on)
+    walk(KIT_SCREW_COMP, 'z', 1, steps,
+         lambda n: not n.startswith(('Case front', 'Case USB', 'Case power', 'Case screws', 'Screen')), 'kit screws')
+    for side in ('left', 'right'):
+        name = HOUSING_SCREW_COMP % side
+        if any(o.component.name == name for o in root.occurrences):
+            sgn = 1 if side == 'left' else -1
+            walk(name, 'x', sgn, steps, lambda n: not n.startswith('Case screws'), 'housing screws, ' + side)
+    for line in report:
+        print(line)
+    return report
+
+
 def assembly_check(steps=(24, 20, 16, 12, 10, 8, 6, 4, 3, 2, 1, 0.5, 0)):
     """Walks assembly step 3: the kit on its back cover slides into the housing (with its door and button) along the
     kit's axis, and at each distance short of home lists what touches. Something touching on the way in is a dead end
     (or, for 'snaps', the beads springing the walls). Keep-outs are left out; the transforms are put back."""
     house, moving, movocc = [], [], []
     for o in root.occurrences:
+        if o.component.name.startswith('Case screws, housing'):
+            continue   # they go in at step 4
         bs = [b for b in o.bRepBodies if not b.name.startswith('Keep-out')]
         if o.component.name.startswith(('Case front', 'Case USB', 'Case power')):
             house += bs
@@ -458,5 +604,7 @@ def build_case():
     print('built the USB-C door and the power button')
     show_screen()
     print("the screen shows the station's stage")
+    fasteners()
+    print('the screws are in')
     print('kit screws: M3 x %.0f into the Tab5, M3 x %.0f into the keyboard (socket heads)'
           % (WEB + TAB5_SCREW_DEPTH, WEB + KEYBOARD_SCREW_DEPTH))

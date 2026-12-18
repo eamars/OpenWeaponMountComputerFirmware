@@ -224,6 +224,12 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
   countersunk for the housing (through the 2.4 mm wall and the 0.2 gap, 5.4 mm into the block).
 - **The way in is checked too:** `assembly_check()` walks step 3, the kit on its cover sliding into the housing, and
   lists anything in the way. The case goes in clear.
+- **The screws are modelled and walked in:** the kit's eight ISO 4762 and the housing's six ISO 10642, at their
+  standards' largest heads. `fastener_check()` moves each in along its axis (step 2 for the kit's, step 4 for the
+  housing's) and lists what it touches. Each touches only what it threads into, over its last millimetres: the kit's
+  screws the Tab5 or keyboard from 2 mm short of home (their holes are drawn 2 deep, the real depth not known), the
+  housing's the cover's Ø2.8 pilot from 5 mm short, where it cuts its thread. The kit's heads sit 11.4 mm down
+  their bores: a hex key's long arm reaches them.
 - **Checked in Fusion:** no part of the case touches the kit or another part of the case, but the door's plug in its
   opening (the press fit). The keep-outs it covers are the closed ones (Port A, jack, USB-A, the MMCX ports, the battery's
   way out), the USB-C port and the power button under their door and cap, the speaker slot under its grille. The
@@ -269,6 +275,12 @@ chamfer. It prints, but a countersunk head pushes outward on its cone, across th
 chip on the first tightening. At 5.8 mm there is 2.2 mm of face between them, and the pilot keeps 2.2 mm of the block
 above it and at least 1.9 mm of solid all round (checked in Fusion against every pocket); the thread in the block is
 the same 5.4 mm.
+
+**Heat-set inserts** in place of the cut thread were measured in Fusion at the side screws. The block's side has
+room, but its top is close: the pilot's centre is 3.6 mm under it, so a Ø4.7 seat (the Voron M3 × 5 × 4) leaves
+1.25 mm above it and a Ø4.0 seat (a short M3 insert) 1.6 mm, both under the 1.9 mm the skill asks. The block's top
+is 0.2 mm under the Tab5's back, so melt pushed up by the insert would press on the kit. Lowering the screws trades
+that edge for the countersink's edge at the seam: with the Ø4.0 seat both come to 1.9 mm exactly, no margin.
 
 ## Printability, by the slicer (2026-12-18)
 

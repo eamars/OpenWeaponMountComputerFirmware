@@ -22,7 +22,7 @@ battery's details are judged from its photos, and marked so too.
 
 | Part | Source | What it gives |
 |---|---|---|
-| Tab5 | M5Stack's dimension drawing (`C145_Model_Size`), its page | 128 × 80 × 12, R4 corners, the four M3 × 10 holes on the back (4, 51, 124 across; 4, 76 down), the module's square (44 × 44 at 52 and 96 across from the edge, 18 and 62 down), the 1/4" nut, two Ø2 holes 114 apart |
+| Tab5 | M5Stack's dimension drawing (`C145_Model_Size`), its page | 128 × 80 × 12, R4 corners, the six M3 × 10 holes on the back (4, 51, 124 across; 4, 76 down, seen from the back: 4, 77, 124 in the model), the module's square (44 × 44 at 52 and 96 across from the edge, 18 and 62 down), the 1/4" nut, two Ø2 holes 114 apart |
 | Tab5 | M5Stack's mesh (`M5_Hardware/Products/C145_Tab5/Structures/Tab5.stl`) | the housing in six pieces: two 128 × 80 × 12 shells (with and without the back plate on the module side), that 79 × 76 plate, the bay's cover (38.2 × 70.4), and two pieces of the release button. Every opening in its walls and its back |
 | Tab5 kit | its page | 26.7 thick with the battery fitted |
 | NP-F550 | FB-NP-F550-B specification (in M5Stack's battery report): its mechanical drawing and photos | 70.4 × 38.4 × 20.5 (± 0.2); the end's D shape; the contacts, Ø2.5; the latch notch, 32.75 from the contact end |
