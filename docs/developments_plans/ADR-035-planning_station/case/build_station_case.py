@@ -62,7 +62,7 @@ FASTENING = globals().get('FASTENING', 'side_screws')
 WALL = 8.2 if FASTENING == 'wall_screws' else 2.4   # walls; 2.4 is 5 lines
 SKIN = 1.6              # the front skin, 8 layers
 FRONT = FOAM_GAP + SKIN  # the front face: 2.2 in front of the kit
-PART = -21.6            # the parting line: below the SMA's nut, so the housing holds every side opening
+PART = -22.4            # the parting line: below the SMA's nut, and low enough for the side screws' inserts
 BACK = -29.4            # the back: 2.4 behind the battery's pocket floor
 FLOOR = -27.0           # the battery pocket's floor: 0.5 behind the battery (-26.5)
 X0, X1 = -SIDE_GAP - WALL, 128 + SIDE_GAP + WALL      # outside: -3.0 .. 131.0
@@ -85,10 +85,13 @@ M3_CLEAR, M3_HEAD_BORE, M3_TAP, M3_BUTTON_CB = 3.4, 6.2, 2.8, 6.0
 HOUSING_SCREWS = [(X0 + 4.9, -40), (X0 + 4.9, 50), (X1 - 4.9, -40), (X1 - 4.9, 30), (64.0, Y0 + 4.9), (20.0, Y1 - 4.9)]
 TAP_DEPTH = 5.0           # the tapped hole's depth from the parting line; an M3 x 10 goes 4.0 in
 # 'side_screws': M3 x 8 countersunk (ISO 10642), on the left and right walls, (wall, along); centred 5.8 above the
-# parting line: the countersink (Ø6.8) ends 2.0 above the seam's chamfer, and the pilot 2.2 under the block's top.
+# parting line: the countersink (Ø6.8) ends 2.0 above the seam's chamfer. Each goes into a brass insert in the
+# block's side, whose seat keeps 2.05 to the block's top and 1.9 all round.
 SIDE_SCREWS = [('L', -35), ('L', 15), ('L', 65), ('R', -35), ('R', 15), ('R', 65)]
 SIDE_Z = PART + 5.8
-SIDE_DEPTH = 6.0          # the pilot's depth in the block
+SIDE_DEPTH = 6.0          # the insert's seat, deep in the block: the M3 x 8's tip stops 1.0 short of its floor
+M3_INSERT = 4.7           # the seat for the Voron M3 x 5 x 4 heat-set insert
+INSERT_D, INSERT_L = 5.0, 3.85   # the insert itself (the owner's model): pressed in flush with the block's face
 M3_CSK = 6.8              # the countersink: ISO 10642 allows the head 6.72 across, so it sits flush or just below
 # 'snaps': (wall, middle, length) of each bead; the bead 0.4 high at 45° both sides, so it prints face down and
 # lets go to a firm pull. It stands 0.2 into the block's 0.2 gap: the wall springs 0.2 as the block passes.
@@ -260,12 +263,12 @@ def back_cover():
     prism(c, 'Battery pocket', 'z', FLOOR, top + 0.1, [rect(81.08 - bg, 9.49 - bg, 119.48 + bg, 80 + g + 0.1, 1.0)],
           CUT, [b])
     prism(c, 'Release button pocket', 'z', -26.6, top + 0.1, [rect(121.1, 46.1, 126.3, 53.9, 1.0)], CUT, [b])
-    # What holds the housing (FASTENING): the side screws' pilots, the beads' grooves.
+    # What holds the housing (FASTENING): the side screws' insert seats, the beads' grooves.
     if FASTENING == 'side_screws':
         for wall, a in SIDE_SCREWS:
             n, _, inside, _, s = wall_frame(wall)
-            through(n, inside, inside + s * (BLOCK_GAP + SIDE_DEPTH), [('circle', a, SIDE_Z, M3_TAP)], c,
-                    'Side screw pilot', [b])
+            through(n, inside, inside + s * (BLOCK_GAP + SIDE_DEPTH), [('circle', a, SIDE_Z, M3_INSERT)], c,
+                    'Side screw insert seat', [b])
     elif FASTENING == 'snaps':
         for wall, a, length in BEADS:
             n, along, w, _, s = wall_frame(wall)
@@ -413,6 +416,7 @@ ISO10642_M3 = {'head_d': 6.72, 'head_h': 1.86, 'socket': 2.0, 'socket_depth': 1.
 SCREW_LEN = 8.0
 KIT_SCREW_COMP = 'Case screws, kit (M3 x 8 ISO 4762)'
 HOUSING_SCREW_COMP = 'Case screws, housing %s (M3 x 8 ISO 10642)'
+INSERT_COMP = 'Case inserts (M3 x 5 x 4 heat-set)'
 
 
 def screw_body(tbm, origin, axis, sign, countersunk):
@@ -479,6 +483,26 @@ def fasteners():
                                 for x, y in KIT_SCREWS])
     if FASTENING == 'side_screws':
         # the head sits where its Ø6.72 meets the Ø6.8 countersink: (6.8 - 6.72) / 2 in from the face
+        inserts = []
+        for wall, a in SIDE_SCREWS:
+            n, _, inside, _, s = wall_frame(wall)
+            face = inside + s * BLOCK_GAP
+            k = AX[n]
+            def pt(d, r=0.0):
+                q = [0.0, a, SIDE_Z] if n == 'x' else [a, 0.0, SIDE_Z]
+                q[k] = face + s * d
+                return adsk.core.Point3D.create(q[0] / 10, q[1] / 10, q[2] / 10)
+            ins = tbm.createCylinderOrCone(pt(0), INSERT_D / 20, pt(INSERT_L), INSERT_D / 20)
+            # its bore at the thread's minor diameter, so the check sees the screw take the thread
+            tbm.booleanOperation(ins, tbm.createCylinderOrCone(pt(-0.1), 0.125, pt(INSERT_L + 0.1), 0.125),
+                                 adsk.fusion.BooleanTypes.DifferenceBooleanType)
+            inserts.append(ins)
+        c = add_bodies(INSERT_COMP, inserts)
+        lib = app.materialLibraries.itemByName('Fusion Appearance Library')
+        brass = lib.appearances.itemByName('Brass - Polished') if lib else None
+        for b in c.bRepBodies:
+            if brass:
+                b.appearance = brass
         for wall in ('L', 'R'):
             n, along, inside, outside, s = wall_frame(wall)
             sink = (M3_CSK - ISO10642_M3['head_d']) / 2
@@ -513,7 +537,7 @@ def _bodies(pred):
 def fastener_check():
     """Each screw on its way in and home: what it touches. A screw should touch only what it threads into, and only
     over its last few millimetres: the kit (its own holes, modelled 2 deep, so the rest shows as a touch) or, for the
-    housing's, the back cover's Ø2.8 pilot, where it cuts its thread."""
+    housing's, its brass insert (modelled at the thread's minor diameter). The inserts go in with the cover."""
     report = []
     def walk(comp_name, axis, sign, steps, still_pred, label):
         occ = [o for o in root.occurrences if o.component.name == comp_name][0]

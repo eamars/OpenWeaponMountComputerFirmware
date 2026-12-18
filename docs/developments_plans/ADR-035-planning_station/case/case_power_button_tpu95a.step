@@ -10,7 +10,7 @@ FILE_DESCRIPTION(
 
 FILE_NAME(
 /* name */ 'case_power_button_tpu95a.step',
-/* time_stamp */ '2026-12-18T18:44:43+13:00',
+/* time_stamp */ '2026-12-18T19:05:52+13:00',
 /* author */ (''),
 /* organization */ (''),
 /* preprocessor_version */ 'ST-DEVELOPER v20.2',
@@ -860,7 +860,7 @@ SOLID_ANGLE_UNIT()
 #807=PRODUCT_DEFINITION_SHAPE('',$,#810);
 #808=SHAPE_REPRESENTATION('',(#478),#800);
 #809=PRODUCT_DEFINITION_CONTEXT('part definition',#814,'design');
-#810=PRODUCT_DEFINITION('2026-12-18-18-44-43-946',
+#810=PRODUCT_DEFINITION('2026-12-18-19-05-52-750',
 'Case power button (TPU 95A)',#811,#809);
 #811=PRODUCT_DEFINITION_FORMATION('',$,#816);
 #812=PRODUCT_RELATED_PRODUCT_CATEGORY('Case power button (TPU 95A)',
@@ -870,7 +870,7 @@ SOLID_ANGLE_UNIT()
 #814=APPLICATION_CONTEXT(
 'Core Data for Automotive Mechanical Design Process');
 #815=PRODUCT_CONTEXT('part definition',#814,'mechanical');
-#816=PRODUCT('2026-12-18-18-44-43-946','Case power button (TPU 95A)',$,
+#816=PRODUCT('2026-12-18-19-05-52-750','Case power button (TPU 95A)',$,
 (#815));
 #817=PRESENTATION_STYLE_ASSIGNMENT((#819));
 #818=PRESENTATION_STYLE_ASSIGNMENT((#820));

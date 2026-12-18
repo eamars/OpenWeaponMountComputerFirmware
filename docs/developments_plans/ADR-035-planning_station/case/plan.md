@@ -71,7 +71,10 @@ Every step is done face down, on a soft cloth: the front housing is the tray the
 
 ![2. The kit face down; the back cover onto its back](assembly_2_cover_on_kit.png)
 
-2. **The kit.** Latch the keyboard onto the Tab5, fit the GNSS module and slide the battery in, as without a case.
+2. **The kit.** First set the six brass inserts (Voron M3 × 5 × 4) into the back cover's block, three in each side:
+   a soldering iron with an M3 insert tip, pressed square into each Ø4.7 seat until the insert is
+   flush with the block's face. Let them cool. Then latch the keyboard onto the Tab5, fit the GNSS module and slide
+   the battery in, as without a case.
    With the antenna outside, screw the SMA adapter's male end onto the module's SMA, finger tight. Take out the
    Tab5's six back screws. Lay the kit face down; set the back cover on its back, the battery and the module in their
    pockets; eight M3 × 8 socket heads through the cover's bores: six into the Tab5's own holes, two into the
@@ -86,8 +89,7 @@ Every step is done face down, on a soft cloth: the front housing is the tray the
 ![4. Closed: six screws into the housing](assembly_4_closed.png)
 
 4. **Close it.** Six M3 × 8 countersunk (ISO 10642), three a side, through the side walls, 5.8 mm above the seam,
-   into the back cover's block. They cut their own thread the first time: turn until the head sits flush, no
-   further (ASA strips). With the antenna outside, the O-ring and nut on the adapter's
+   into the inserts in the back cover's block. Snug: the head sits flush. With the antenna outside, the O-ring and nut on the adapter's
    bulkhead thread outside, then the antenna or the dust cap.
 
 **Taking it apart** is the same backwards: six screws out, lift the kit on its cover out of the housing. The battery
@@ -175,7 +177,7 @@ need them: see Printability, by the slicer, below.
 | Part | On the bed | Time, filament | Notes |
 |---|---|---|---|
 | Front housing, ASA | Its front face | 1 h 32 min, 36 g | The face is the cleanest surface the printer makes; the front edge's and the openings' chamfers are on the bed. The walls rise straight, nothing inside them; the side screws' holes and countersinks are side holes under 7 mm; the tongue is on top. No support |
-| Back cover, ASA | Its back | 2 h 4 min, 138 g at 40% infill | Counterbores on the bed with stacked bridge layers; the pockets rise from it; the side screws' pilots are side holes; the groove is on top. The block is a spacer: 15% infill saves about 40 g, not time |
+| Back cover, ASA | Its back | 2 h 4 min, 138 g at 40% infill | Counterbores on the bed with stacked bridge layers; the pockets rise from it; the inserts' Ø4.7 seats are side holes; the groove is on top. The block is a spacer: 15% infill saves about 40 g, not time |
 | USB-C door, TPU 95A | Its outer face | 2 min, 0.5 g | Main nozzle, 0.4; the tapered edge narrows upward |
 | Power button, TPU 95A | Its flange | 2 min, 0.2 g | |
 | Keyboard skin (sealed), TPU 95A | Its inside face | | Each key's pocket is a 9 mm bridge |
@@ -189,7 +191,7 @@ turning and no shrink setting.
 | | Splash-resistant | Sealed adds |
 |---|---|---|
 | Printed | Front housing, back cover (with drains), USB-C door, power button | A back cover without drains, a keyboard skin |
-| Bought | 8 M3 × 8 socket heads (the kit; length from the kit), 6 M3 × 8 countersunk, ISO 10642 (the housing), closed-cell foam strip 1.0 × 4 mm, about 0.7 m | Silicone O-ring cord Ø1.5, 8 M3 bonded sealing washers, an acoustic membrane, an ePTFE vent, a brush-on coat |
+| Bought | 8 M3 × 8 socket heads (the kit; length from the kit), 6 M3 × 8 countersunk, ISO 10642, and 6 heat-set inserts M3 × 5 × 4 (the housing), closed-cell foam strip 1.0 × 4 mm, about 0.7 m | Silicone O-ring cord Ø1.5, 8 M3 bonded sealing washers, an acoustic membrane, an ePTFE vent, a brush-on coat |
 | Antenna, outside | SMA male to bulkhead female adapter, straight, with its O-ring and nut; a dust cap | |
 | Antenna, inside | Ceramic active patch with its cable | |
 
@@ -221,14 +223,15 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
   port, the power button and the SMA are, and the antenna inside or out. The clearances and ASA's shrink are named
   under FIT. A measurement changes a number there and the builder is run again.
 - **Screws** at today's numbers: 8 × M3 × 8 socket heads for the kit (3 mm web plus 5 mm into the kit), 6 × M3 × 8
-  countersunk for the housing (through the 2.4 mm wall and the 0.2 gap, 5.4 mm into the block).
+  countersunk for the housing (through the 2.4 mm wall and the 0.2 gap, through the whole 3.85 mm insert; its tip
+  stops 1.0 mm short of the seat's floor).
 - **The way in is checked too:** `assembly_check()` walks step 3, the kit on its cover sliding into the housing, and
   lists anything in the way. The case goes in clear.
 - **The screws are modelled and walked in:** the kit's eight ISO 4762 and the housing's six ISO 10642, at their
   standards' largest heads. `fastener_check()` moves each in along its axis (step 2 for the kit's, step 4 for the
   housing's) and lists what it touches. Each touches only what it threads into, over its last millimetres: the kit's
   screws the Tab5 or keyboard from 2 mm short of home (their holes are drawn 2 deep, the real depth not known), the
-  housing's the cover's Ø2.8 pilot from 5 mm short, where it cuts its thread. The kit's heads sit 11.4 mm down
+  housing's their brass inserts from 5 mm short, over the insert's whole 3.85 mm. The kit's heads sit 11.4 mm down
   their bores: a hex key's long arm reaches them.
 - **Checked in Fusion:** no part of the case touches the kit or another part of the case, but the door's plug in its
   opening (the press fit). The keep-outs it covers are the closed ones (Port A, jack, USB-A, the MMCX ports, the battery's
@@ -263,7 +266,7 @@ profile):
 | The way in | Clear | Clear for the kit; the block springs the walls 0.2 mm past the beads, by design | Clear |
 | Closed, checker, slicer | No contact, no failure, no support but the bores' bridge layers | The same | The same, and its own counterbores' bridge layers |
 | Print, ASA at 40% | 3 h 37 min, 174 g | 3 h 34 min, 174 g | 4 h 57 min, 239 g |
-| How well it holds | 6 × M3, 5.4 mm in the block | About 100 N for all four by hand calculation (the wall a plate held by the skin, E 2 GPa, 0.2 mm spring, 45° ramp); 50 to 200 N with the wall's stiffness and the fit's ±0.1 mm. Only a print would tell | 6 × M3, 4 mm in the wall |
+| How well it holds | 6 × M3 in brass inserts (first drawn cutting 5.4 mm of thread in the block) | About 100 N for all four by hand calculation (the wall a plate held by the skin, E 2 GPa, 0.2 mm spring, 45° ramp); 50 to 200 N with the wall's stiffness and the fit's ±0.1 mm. Only a print would tell | 6 × M3, 4 mm in the wall |
 | Opening it | Six screws | Prying at the drains; the beads wear | Six screws |
 | Looks | Six flush heads 5.8 mm above the seam, three a side | Nothing shows | Nothing shows; a border 6 mm wider |
 | Knock-on | None | None | USB-C at the end of a 9 mm tunnel; the antenna bulkhead's thread cannot pass the wall |
@@ -281,6 +284,12 @@ room, but its top is close: the pilot's centre is 3.6 mm under it, so a Ø4.7 se
 1.25 mm above it and a Ø4.0 seat (a short M3 insert) 1.6 mm, both under the 1.9 mm the skill asks. The block's top
 is 0.2 mm under the Tab5's back, so melt pushed up by the insert would press on the kit. Lowering the screws trades
 that edge for the countersink's edge at the seam: with the Ø4.0 seat both come to 1.9 mm exactly, no margin.
+
+**So the seam moved instead** (the owner's choice, 2026-12-18): 0.8 mm toward the back, to -22.4, the screws still
+5.8 mm above it. The case is as thick as before (31.6 mm); the housing is 0.8 mm deeper and the cover's rim 0.8 mm
+shallower, the antenna's slot and key 0.8 mm longer. The Voron insert's Ø4.7 seat, 6.0 deep, now keeps 2.05 mm to
+the block's top and at least 1.9 mm all round (checked in Fusion); the countersink keeps its 2.0 mm to the seam.
+The screws thread into brass, which outlasts any number of battery changes.
 
 ## Printability, by the slicer (2026-12-18)
 
