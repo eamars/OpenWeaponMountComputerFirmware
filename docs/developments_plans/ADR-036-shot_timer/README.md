@@ -134,6 +134,9 @@ loudness and whether the microphone can tell this bay's shots from the next bay'
    - shots from this bay and the next as the microphone hears them, clipped or not, to see whether a level, a rise or a
      clipped length tells them apart.
 
+   This starts when a StopWatch is at hand: there is none yet (2026-12-18), so until then only the boards are
+   judged, and nothing is built.
+
    Each gives a verdict. If the beep is too quiet, the fallback is a louder beeper on the HY2.0 port, or the vibration
    for the officer. That is drawn only if needed.
 3. **Where the code goes:** a project of its own in this repository, as the station's is (ADR-035), sharing its
