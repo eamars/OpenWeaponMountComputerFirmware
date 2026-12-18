@@ -185,8 +185,8 @@ need them: see Printability, by the slicer, below.
 
 | Part | On the bed | Time, filament | Notes |
 |---|---|---|---|
-| Front housing, ASA | Its front face | 1 h 32 min, 36 g | The face is the cleanest surface the printer makes; the front edge's and the openings' chamfers are on the bed. The walls rise straight, nothing inside them; the side screws' holes and countersinks are side holes under 7 mm; the tongue is on top. No support |
-| Back cover, ASA | Its back | 2 h 4 min, 138 g at 40% infill | Counterbores on the bed with stacked bridge layers; the pockets rise from it; the inserts' Ø4.7 seats are side holes; the groove is on top. The block is a spacer: 15% infill saves about 40 g, not time |
+| Front housing, ASA | Its front face | 1 h 38 min, 37 g | The face is the cleanest surface the printer makes; the front edge's and the openings' chamfers are on the bed. The walls rise straight, nothing inside them; the side screws' holes and countersinks are side holes under 7 mm; the tongue is on top. No support |
+| Back cover, ASA | Its back | 2 h 2 min, 138 g at 40% infill | The kit screws' Ø6.0 counterbores on the bed, 4.4 deep, with stacked bridge layers; the pockets rise from it; the inserts' Ø4.7 seats are side holes; the groove is on top. The block is a spacer: 15% infill saves about 40 g, not time |
 | USB-C door, TPU 95A | Its outer face | 2 min, 0.5 g | Main nozzle, 0.4; the tapered edge narrows upward |
 | Power button, TPU 95A | Its flange | 2 min, 0.2 g | |
 | Keyboard skin (sealed), TPU 95A | Its inside face | | Each key's pocket is a 9 mm bridge |
@@ -246,7 +246,7 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
   Ø2.9).
 - **The kit's screws** (2026-12-18): the kit's holes give at least 3 mm of thread (assumed: neither drawing gives their
   depth; the Tab5's own screws are M3 × 10), so each screw takes 3. With that, M3 × 16 is the longest standard screw
-  whose head stays under the back: it sits in a Ø6.2 counterbore 4.4 deep, its top 1.4 under the back, on 13 mm of
+  whose head stays under the back: it sits in a Ø6.0 counterbore 4.4 deep (Ø5.5 head: a smooth fit), its top 1.4 under the back, on 13 mm of
   the cover's block, and any 2.5 mm hex key reaches it. (Drawn first as M3 × 8 on a 3 mm web, the heads sat 11.4 down
   deep bores; 5 mm of thread put the keyboard's two screws under its top row of keys, and the Tab5's corner screws
   clipped the keyboard's latch arms in the model.) The kit's holes are modelled 2 deep, so the check shows each
@@ -279,9 +279,10 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
     plug), the kit goes in clear, each screw touches only what it threads into, and the slicer's time, weight and
     support are as before.
 - **The `design-for-3dp` checker,** each part in its print orientation: no failure. It notes the camera's Ø7 and the
-  microphones' Ø1.5 as holes outside the table: openings, not fits. It warns of sharp small vertical
-  edges (drains, the key) and of the door's tether knob, which steps out 0.3 mm in TPU; the slicer
-  prints both without support.
+  microphones' Ø1.5 as holes outside the table: openings, not fits. It warns of the housing's four sharp
+  vertical edges, the USB-C opening's, kept for the door's plug, and of the door's tether knob, which steps out 0.3 mm
+  from its pin in TPU (it reads the step as a hole in a ceiling); the slicer prints the door without support. The
+  back cover and the power button pass.
 - **Volumes:** front housing 38 cm³, back cover 239 cm³, door and button under 1 cm³.
 
 ## Holding the housing on (2026-12-18)
@@ -342,7 +343,7 @@ only, at the profile's 30° threshold; then where the G-code lays support was ma
 | Part | Before | Now |
 |---|---|---|
 | Front housing | Support towers 17 mm tall from the bed, through the screen's and keys' openings, under four of the six insert bosses (each a ledge 7 mm out from its wall, held on one side); the other two have only the skin under them, so they would print in the air. Support at the USB-C door pocket's top edge, a 1.2 mm ledge | No support. The bosses became corbels at 45°, then went (they blocked the way in: Holding the housing on); the pocket's sides are at 45° under a 0.4 rim. Short overhang walls remain at the pocket's rim, the button's hole and the side screws' holes, each under 0.5 mm |
-| Back cover | Support in the kit's eight screw bores, under their stacked bridge layers | The same, and only there: with supports off, as the owner prints, these are the stacked bridge layers the skill describes, which need none |
+| Back cover | Support in the kit's eight screw bores, under their stacked bridge layers | The same, and only there (since the M3 × 16 screws, 4.0 to 4.8 above the bed, in place of about 15): with supports off, as the owner prints, these are the stacked bridge layers the skill describes, which need none |
 | USB-C door, power button | None | None |
 
 The support interface was to be HIPS on the second nozzle, as the owner prints. The command-line slicer crashes when

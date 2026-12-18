@@ -75,15 +75,15 @@ BACK_CHAMFER = 1.5      # 45°, round the back (on the bed), as the front
 REVEAL = 0.4            # the V at the parting line: a 45° chamfer on each half's outer edge
 
 # Screws. The kit to the back cover: six M3 into the Tab5's own back screw holes, two into the keyboard's; their
-# heads (socket, Ø5.5) deep in Ø6.2 bores, on a 3.0 web under the land. The housing to the back cover: see
-# FASTENING; each screw cuts its own thread in a Ø2.8 hole.
+# heads (socket, Ø5.5) in Ø6.0 counterbores at the back (the owner's fit: smooth, clear enough). The housing to the
+# back cover: see FASTENING.
 KIT_SCREWS = [(4, 4), (4, 76), (77, 4), (77, 76), (124, 4), (124, 76), (16, -8), (112, -8)]
 LAND_D = {(77, 76): 6.8, (124, 76): 7.6}   # the lands are Ø8; these two stand beside the battery
 # The kit's screws: the longest standard M3 whose head stays under the back with the assumed thread, so the head sits in
 # a shallow counterbore at the back (1.4 under it) and not down a deep bore; one length for all eight.
 KIT_SCREW_LEN = 16.0
 WEB = KIT_SCREW_LEN - min(TAB5_SCREW_DEPTH, KEYBOARD_SCREW_DEPTH)   # under the head, up to the kit's back: 13
-M3_CLEAR, M3_HEAD_BORE, M3_TAP, M3_BUTTON_CB = 3.4, 6.2, 2.8, 6.0
+M3_CLEAR, M3_HEAD_BORE, M3_TAP, M3_BUTTON_CB = 3.4, 6.0, 2.8, 6.0
 # 'wall_screws': M3 x 10 button heads from the back, 4.9 from the outside (the counterbore 0.4 inside the chamfer).
 HOUSING_SCREWS = [(X0 + 4.9, -40), (X0 + 4.9, 50), (X1 - 4.9, -40), (X1 - 4.9, 30), (64.0, Y0 + 4.9), (20.0, Y1 - 4.9)]
 TAP_DEPTH = 5.0           # the tapped hole's depth from the parting line; an M3 x 10 goes 4.0 in
@@ -451,7 +451,8 @@ def back_cover():
     seat = -12.0 - WEB
     prism(c, 'Kit screw bores', 'z', BACK - 0.1, seat, [('circle', x, y, M3_HEAD_BORE) for x, y in KIT_SCREWS], CUT, [b])
     prism(c, 'Kit screw bridge 1', 'z', seat, seat + 0.2,
-          [rect(x - 3.1, y - M3_CLEAR / 2, x + 3.1, y + M3_CLEAR / 2) for x, y in KIT_SCREWS], CUT, [b])
+          [rect(x - M3_HEAD_BORE / 2, y - M3_CLEAR / 2, x + M3_HEAD_BORE / 2, y + M3_CLEAR / 2) for x, y in KIT_SCREWS],
+          CUT, [b])
     prism(c, 'Kit screw bridge 2', 'z', seat + 0.2, seat + 0.4,
           [rect(x - M3_CLEAR / 2, y - M3_CLEAR / 2, x + M3_CLEAR / 2, y + M3_CLEAR / 2) for x, y in KIT_SCREWS],
           CUT, [b])
