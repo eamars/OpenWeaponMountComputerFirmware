@@ -80,6 +80,39 @@ loudness and whether the microphone can tell this bay's shots from the next bay'
   - suppressed rifles missed;
   - beeps not heard through electronic earmuffs, which compress above about 82 dB.
 
+### What timers have in common, and connecting to them (survey, 2026-12-18)
+
+Read from the makers' manuals and reviews: AMG Commander, CED7000 and CED8000, Pocket Pro II, PACT, Special Pie,
+SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps).
+- **What nearly every timer has:**
+  - an instant or random start;
+  - a par beep;
+  - the total, first shot, split and count, with a review of each shot;
+  - sensitivity and an echo gap;
+  - the beep's volume;
+  - an automatic power-off;
+  - the time stopped on the last shot.
+- **Rare, and valued:**
+  - comparing strings (AMG, three side by side);
+  - a large memory (Kestrel, 50 strings);
+  - a countdown for the walkthrough (Special Pie, CED);
+  - a listen ("spy") mode that starts on another timer's beep (CED, SG);
+  - a remote display (CED's BigBoard);
+  - weather sealing (Kestrel IP67, Special Pie IPX4);
+  - vibration (wrist timers only).
+- **No timer scores the hit factor itself;** PractiScore does it on the phone.
+- **Bluetooth protocols documented by third parties:**
+  - AMG: the Nordic UART service, ASCII commands, shots pushed in hundredths
+    ([DenisZhadan/AmgLabCommander](https://github.com/DenisZhadan/AmgLabCommander));
+  - SG's API v3.2: sessions, the beep's moment, each shot in ms, a shot list read back, and the par and the delay set
+    remotely ([jkesseler/sg-timer-led-display](https://github.com/jkesseler/sg-timer-led-display));
+  - Special Pie: start, stop and shots; it cannot be started remotely.
+- **PractiScore** reads about a dozen timers (the string, every shot, the splits) and says a timer imitating another
+  brand's protocol is not supported.
+- **Starting other things:** CED has a 5 V pulse with its beep and an RF link to its display; SG and SHOTSYNC send the
+  beep to Bluetooth earmuffs. The ESP32-S3 has no Classic Bluetooth, so this timer cannot send audio to earmuffs.
+- **No hit sensor on steel** was found feeding a timer.
+
 ### Sound, from sources and one calculation
 
 - The ES8311: a 24-bit ADC and DAC at 8 to 96 kHz, 100 dB SNR on the ADC. It has an ALC with a noise gate, and range
