@@ -88,7 +88,7 @@ static int work_out(const st_stage_t *st, row_holds_t *rows) {
         memset(r, 0, sizeof *r);
         const st_target_t *t = &st->t[i];
         double line = t->has_bearing ? t->bearing_deg : ref;
-        if (!w.known || !t->range.set ||
+        if (!w.known || !t->range.set || t->pulled ||
             !st_holds_for(match_range_m(t->range), w.speed_ms, w.gust_ms, w.from_deg - line, &r->h)) {
             continue;
         }
@@ -112,6 +112,37 @@ static lv_obj_t *cell(lv_obj_t *row, int x, int w, int h) {
     return st_stacked(c, 16);
 }
 
+/* A target pulled at the match: kept in the table, struck through, with no row on the rifle */
+static void pulled_row(lv_obj_t *list, int y, int table_w, const st_target_t *t, const bool cols[N_COLS]) {
+    lv_obj_t *row = st_box(list, 0, y, table_w, ROW_H);
+    int cx = 0;
+    for (int c = 0; c < N_COLS; c++) {
+        if (!cols[c]) {
+            continue;
+        }
+        if (c >= COL_SIZE) {                    /* the rest of the row says why */
+            lv_obj_t *col = cell(row, cx, table_w - cx, ROW_H);
+            st_tag(col, "Pulled at the match", ST_CAP);
+            break;
+        }
+        lv_obj_t *col = cell(row, cx, COL_W[c], ROW_H);
+        lv_obj_t *l = NULL;
+        char r[24];
+        if (c == COL_RIFLE) {
+            l = st_line(col, "\xe2\x80\x93", ST_VALUE, st_c->caption, 0);
+        } else if (c == COL_TARGET) {
+            l = st_line(col, t->t->id, ST_VALUE, st_c->caption, 0);
+        } else if (c == COL_RANGE && t->range.set) {
+            snprintf(r, sizeof r, "%g %s", t->range.value, t->range.yards ? "yd" : "m");
+            l = st_line(col, r, 32, st_c->caption, 0);
+        }
+        if (l && c != COL_RIFLE) {
+            lv_obj_set_style_text_decor(l, LV_TEXT_DECOR_STRIKETHROUGH, 0);
+        }
+        cx += COL_W[c];
+    }
+}
+
 static void table(lv_obj_t *scr, const st_stage_t *st, const row_holds_t *holds, bool cols[N_COLS]) {
     static const char *const HEAD[N_COLS] = {"Rifle", "Target", "Range", "Size, mil", "Drop and wind, mil", ""};
     int x = ST_X0;
@@ -132,6 +163,10 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const row_holds_t *holds,
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
     for (int i = 0; i < st->n; i++) {
         const st_target_t *t = &st->t[i];
+        if (t->pulled) {
+            pulled_row(list, i * ROW_STEP, table_w, t, cols);
+            continue;
+        }
         lv_obj_t *row = st_card(list, 0, i * ROW_STEP, table_w, ROW_H, st_c->card, false);
         int cx = 0;
         char s[32];
@@ -192,6 +227,14 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const row_holds_t *holds,
 
 static void open_targets(void *arg) {
     st_nav_go(&st_page_targets, (int)(intptr_t)arg);
+}
+
+static void open_plan(void *arg) {
+    st_nav_go(&st_page_plan, (int)(intptr_t)arg);
+}
+
+static void open_change(void *arg) {
+    st_nav_go(&st_page_change, (int)(intptr_t)arg);
 }
 
 static void open_wind(void *arg) {
@@ -267,7 +310,11 @@ static const char *send_action(lv_obj_t *scr, int x, const st_stage_t *st, int m
         snprintf(t, sizeof t, "since %s", st->sent_at);
         st_line(col, t, ST_CAP, st_c->caption, 0);
     } else if (st->state == ST_STATE_AGAIN) {
-        snprintf(t, sizeof t, "holds moved %.1f", moved_tenths / 10.0);
+        if (st->change_unsent) {
+            snprintf(t, sizeof t, "the change, then Pull");
+        } else {
+            snprintf(t, sizeof t, "holds moved %.1f", moved_tenths / 10.0);
+        }
         b = st_action(scr, x, ST_EDGE, 300, 96, "Send again", t);
         enter = "send again";
     } else {
@@ -311,7 +358,12 @@ static void build(lv_obj_t *scr, int stage) {
     st_page_title(scr, ST_X0 + 96 + ST_GAP, ST_EDGE, tw, title, sub, 32);
     if (holds_here) {
         lv_obj_t *how = st_card(scr, ST_X0 + ST_CW - 300 - ST_GAP - 220, ST_EDGE, 220, 96, st_c->card, true);
-        st_centred(how, "How to shoot", ST_BODY, st_c->ink, "no plan yet", st_c->caption, ST_CAP);
+        static const char *const WAY_WORDS[ST_WAYS] = {"dial each", "dial once, then hold", "hold everything"};
+        bool dial[ST_SHOTS_MAX];
+        st_way_t way = st_data_plan(stage, dial, ST_SHOTS_MAX);
+        st_centred(how, "How to shoot", ST_BODY, st_c->ink, way == ST_WAY_NONE ? "no plan yet" : WAY_WORDS[way],
+                   st_c->caption, ST_CAP);
+        st_on_tap(how, open_plan, (void *)(intptr_t)stage);
     }
     const char *enter = send_action(scr, ST_X0 + ST_CW - 300, &st, moved_tenths(&st), stage);
 
@@ -379,10 +431,19 @@ static void build(lv_obj_t *scr, int stage) {
     int clip = (bh - 72) / 32 * 32;
     lv_obj_t *words = st_box(brief, 20, 14, bw - 40, clip);
     lv_obj_set_event_bubble(words, true);
-    lv_obj_t *g = st_spans(words, bw - 40, ST_CAP, clip / 32);
+    lv_obj_set_flex_flow(words, LV_FLEX_FLOW_COLUMN);
+    /* the matchbook's words as printed; a change made at the match under them, never in their place */
+    lv_obj_t *g = st_spans(words, bw - 40, ST_CAP, st.changed ? clip / 32 - 4 : clip / 32);
     lv_obj_set_style_text_line_space(g, 32 - lv_font_get_line_height(st_font(ST_CAP)), 0);
     st_span(g, "Course of fire\n", st_c->caption, ST_CAP);
     st_span(g, st.s->brief ? st.s->brief : "", st_c->soft, ST_CAP);
+    if (st.changed) {
+        char at[24];
+        snprintf(at, sizeof at, "Changed %s", st.changed_at);
+        lv_obj_set_style_margin_top(st_tag(words, at, ST_CAP), 10, 0);
+        lv_obj_t *note = st_text(words, 0, 0, bw - 40, st.change_note, ST_CAP, st_c->ink, LV_TEXT_ALIGN_LEFT, 30);
+        lv_obj_set_style_max_height(note, 60, 0);
+    }
     lv_obj_t *whole = st_line(brief, "Read it whole", ST_CAP, st_c->ink, 0);
     lv_obj_align(whole, LV_ALIGN_BOTTOM_RIGHT, -20, -12 - 6);
     st_on_tap(brief, open_brief, (void *)(intptr_t)stage);
@@ -390,6 +451,7 @@ static void build(lv_obj_t *scr, int stage) {
     lv_obj_t *targets = st_button(scr, bx, TABLE_Y + bh + ST_GAP, half, 96, "Targets", "range, aim");
     st_on_tap(targets, open_targets, (void *)(intptr_t)stage);
     lv_obj_t *change = st_button(scr, bx + half + ST_GAP, TABLE_Y + bh + ST_GAP, half, 96, "Change", "the stage");
+    st_on_tap(change, open_change, (void *)(intptr_t)stage);
     st_focus_add(brief, false);
     st_focus_add(targets, false);
     st_focus_add(change, false);

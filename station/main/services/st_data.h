@@ -29,6 +29,7 @@ typedef struct {
     bool has_bearing;
     double bearing_deg;         /* from north, as the unit's compass gives it */
     bool aimed;                 /* aimed with the station; else typed */
+    bool pulled;                /* taken out at the match (35.7): kept in the table, struck through, not on the rifle */
 } st_target_t;
 
 typedef struct {
@@ -38,7 +39,23 @@ typedef struct {
     st_state_t state;
     char sent_at[8];            /* when it was last sent, "" when never */
     double sent_wind_ms, sent_gust_ms, sent_from_deg;
+    bool changed;               /* changed at the match (35.7) */
+    bool change_unsent;         /* changed since it was sent: it goes again */
+    char changed_at[8];
+    char change_note[128];      /* the change in words, under the matchbook's */
 } st_stage_t;
+
+/* One shot of a stage's order: where from, at what, how many rounds; `was` the target it replaced at a change */
+typedef struct {
+    char label[24];
+    char target[12];
+    int rounds;
+    char was[12];
+} st_shot_t;
+
+#define ST_SHOTS_MAX 32
+#define ST_REASONS 4
+extern const char *const st_reasons[ST_REASONS];   /* why a stage is changed, as 35.7 offers them */
 
 /* Loads the match in the card's matches/<name>/; false, with why, when it can't be read */
 bool st_data_load(const char *name, char *problem, int len);
@@ -80,3 +97,22 @@ int st_data_matches(st_summary_t *out, int max);
 
 /* The match in use's folder, "" with none */
 const char *st_data_in_use(void);
+
+/* The stage's shot order: as changed at the match, else as printed (its steps, one shot an engagement) */
+int st_data_shots(int stage, st_shot_t *out, int max);
+
+/* The order as printed, ignoring a change */
+int st_data_printed_shots(int stage, st_shot_t *out, int max);
+
+/* Keeps a change made at the match: the targets pulled, the new order, why (one of st_reasons) */
+bool st_data_set_change(int stage, const char *const *pulled, int n_pulled, const st_shot_t *shots, int n_shots,
+                        int reason);
+
+/* Back to the stage as printed */
+bool st_data_clear_change(int stage);
+
+/* How to shoot a stage (35.10): the way chosen, and for each shot of its order whether it is dialled (else held) */
+typedef enum { ST_WAY_NONE = -1, ST_WAY_EACH, ST_WAY_ONCE, ST_WAY_HOLD, ST_WAYS } st_way_t;
+extern const char *const st_way_names[ST_WAYS];
+st_way_t st_data_plan(int stage, bool *dial, int max);
+bool st_data_set_plan(int stage, st_way_t way, const bool *dial, int n);

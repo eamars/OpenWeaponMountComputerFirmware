@@ -18,6 +18,8 @@ void st_ui_start(void) {
     st_nav_register(&st_page_north);
     st_nav_register(&st_page_removed);
     st_nav_register(&st_page_load);
+    st_nav_register(&st_page_change);
+    st_nav_register(&st_page_plan);
     char name[96];
     if (st_platform_setting("match", name, sizeof name)) {
         char problem[160];

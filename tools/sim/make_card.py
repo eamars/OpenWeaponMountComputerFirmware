@@ -32,6 +32,9 @@ def stage(n, name, ranges):
                  f"each.")
     steps = [dict(engage=[dict(target=t["id"]) for t in targets], order="any")]
     places = []
+    if n == 3:                  # prone at the mat, near to far, two rounds each: 35.10's shots
+        places = [dict(id="mat", label="The mat", look="area")]
+        steps = [dict(place="mat", engage=[dict(target=t["id"], rounds=2) for t in targets])]
     if n == 4:                  # five port holes, the next plate down from each, two rounds: 35.7's shot order
         places = [dict(id=f"P{i + 1}", label=f"Position {i + 1}", look="point") for i in range(5)]
         steps = [dict(place=f"P{i + 1}", engage=[dict(target=f"T{i + 1}", rounds=2)]) for i in range(5)]
@@ -111,6 +114,9 @@ def main():
         if state == "ready":
             rec = {"added": {"targets": {t: {"bearing_deg": sb.PORT_T1 + 2 * i, "aimed": True}
                                          for i, (t, _, _) in enumerate(sb.PORT)}}}
+        if n == 3:              # its plates aimed on stage 4's line, as 35.10 draws their winds
+            rec.setdefault("added", {})["targets"] = {t: {"bearing_deg": sb.PORT_T1, "aimed": True}
+                                                      for t, _, _ in sb.PRONE}
         if rec:
             stages[str(n)] = rec
     (folder / "plan.json").write_text(json.dumps({"stages": stages}, indent=1), encoding="utf-8")
@@ -138,6 +144,21 @@ def main():
     stages3["9"] = {"added": {"targets": added}}
     (card3 / "plan.json").write_text(json.dumps({"stages": stages3}, indent=1), encoding="utf-8")
     write_rifles(HERE / "card_targets" / "rifles")
+
+    # 35.7's card: stage 4 sent before the match, then T5 damaged at 10:40 and its rounds moved to T4
+    card7 = HERE / "card_changed" / "matches" / MATCH
+    card7.mkdir(parents=True, exist_ok=True)
+    (card7 / "match.json").write_text((folder / "match.json").read_text(encoding="utf-8"), encoding="utf-8")
+    stages7 = json.loads(json.dumps(stages))
+    shots = [dict(label=f"Position {i + 1}", target=f"T{i + 1}", rounds=2) for i in range(4)]
+    shots.append(dict(label="Position 5", target="T4", rounds=2, was="T5"))
+    stages7["4"] = {"added": stages["4"]["added"],
+                    "record": {"sent": [{"at": "08:55", "wind": {"speed_ms": 2.0, "gust_ms": 3.5, "from_deg": 290}}],
+                               "on_rifle": False},
+                    "changed": {"at": "10:40", "reason": "Target damaged", "pulled": ["T5"], "shots": shots,
+                                "note": sb.CHANGE_NOTE}}
+    (card7 / "plan.json").write_text(json.dumps({"stages": stages7}, indent=1), encoding="utf-8")
+    write_rifles(HERE / "card_changed" / "rifles")
     print(folder)
 
 

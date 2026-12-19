@@ -124,6 +124,25 @@ void st_data_stage(int i, st_stage_t *out) {
         missing |= !o->range.set;
     }
 
+    const cJSON *change = cJSON_GetObjectItemCaseSensitive(ps, "changed");
+    if (change) {
+        out->changed = true;
+        const cJSON *at = cJSON_GetObjectItemCaseSensitive(change, "at");
+        const cJSON *note = cJSON_GetObjectItemCaseSensitive(change, "note");
+        st_copy(out->changed_at, sizeof out->changed_at, cJSON_IsString(at) ? at->valuestring : "");
+        st_copy(out->change_note, sizeof out->change_note, cJSON_IsString(note) ? note->valuestring : "");
+        const cJSON *p;
+        cJSON_ArrayForEach(p, cJSON_GetObjectItemCaseSensitive(change, "pulled")) {
+            for (int k = 0; k < out->n && cJSON_IsString(p); k++) {
+                out->t[k].pulled |= strcmp(out->t[k].t->id, p->valuestring) == 0;
+            }
+        }
+    }
+    missing = false;
+    for (int k = 0; k < out->n; k++) {
+        missing |= !out->t[k].range.set && !out->t[k].pulled;
+    }
+
     const cJSON *sent = cJSON_GetObjectItemCaseSensitive(record, "sent");
     const cJSON *last = cJSON_IsArray(sent) ? cJSON_GetArrayItem(sent, cJSON_GetArraySize(sent) - 1) : NULL;
     if (last) {
@@ -135,6 +154,10 @@ void st_data_stage(int i, st_stage_t *out) {
         out->sent_from_deg = num(w, "from_deg", 0);
     }
     bool on_rifle = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(record, "on_rifle"));
+    const cJSON *sent_change = cJSON_GetObjectItemCaseSensitive(record, "sent_change");
+    bool change_unsent = out->changed && !(cJSON_IsString(sent_change) &&
+                                           strcmp(sent_change->valuestring, out->changed_at) == 0);
+    out->change_unsent = change_unsent && out->sent_at[0];
 
     if (out->n == 0) {
         out->state = ST_STATE_TARGETS;
@@ -143,16 +166,18 @@ void st_data_stage(int i, st_stage_t *out) {
     } else if (on_rifle) {
         /* Send again when the wind now gives the rifle other holds than it was sent */
         st_wind_t w = st_platform_wind();
-        out->state = ST_STATE_ON;
-        for (int k = 0; k < out->n && w.known; k++) {
+        out->state = change_unsent ? ST_STATE_AGAIN : ST_STATE_ON;
+        for (int k = 0; k < out->n && w.known && !change_unsent; k++) {
             char then[32], now[32];
             holds_key(out, k, out->sent_wind_ms, out->sent_gust_ms, out->sent_from_deg, then, sizeof then);
             holds_key(out, k, w.speed_ms, w.gust_ms, w.from_deg, now, sizeof now);
-            if (strcmp(then, now) != 0) {
+            if (!out->t[k].pulled && strcmp(then, now) != 0) {
                 out->state = ST_STATE_AGAIN;
                 break;
             }
         }
+    } else if (out->sent_at[0] && change_unsent) {
+        out->state = ST_STATE_AGAIN;                    /* changed at the match since it was sent */
     } else if (out->sent_at[0]) {
         out->state = ST_STATE_SENT;
     } else if (missing) {
@@ -396,4 +421,171 @@ int st_data_matches(st_summary_t *out, int max) {
     }
     qsort(out, (size_t)kept, sizeof *out, newest);
     return kept;
+}
+
+/* ---- a stage changed at the match (35.7) ------------------------------------------------------------------------- */
+
+const char *const st_reasons[ST_REASONS] = {"Target damaged", "Shortened for time", "Match director's call",
+                                            "Other: type it"};
+
+int st_data_printed_shots(int stage, st_shot_t *out, int max) {
+    if (!s_match || stage < 0 || stage >= s_match->n_stages) {
+        return 0;
+    }
+    const match_stage_t *s = &s_match->stages[stage];
+    int n = 0;
+    for (int i = 0; i < s->n_steps; i++) {
+        const match_step_t *step = &s->steps[i];
+        const match_place_t *place = step->place ? match_find_place(s, step->place) : NULL;
+        for (int k = 0; k < step->n_engage && n < max; k++) {
+            st_shot_t *o = &out[n++];
+            memset(o, 0, sizeof *o);
+            if (place && place->label) {
+                st_copy(o->label, sizeof o->label, place->label);
+            } else {
+                snprintf(o->label, sizeof o->label, "Shot %d", n);
+            }
+            st_copy(o->target, sizeof o->target, step->engage[k].target);
+            o->rounds = step->engage[k].rounds > 0 ? step->engage[k].rounds : 1;
+        }
+    }
+    return n;
+}
+
+int st_data_shots(int stage, st_shot_t *out, int max) {
+    if (!s_match || stage < 0 || stage >= s_match->n_stages) {
+        return 0;
+    }
+    const cJSON *change = cJSON_GetObjectItemCaseSensitive(plan_stage(s_match->stages[stage].id), "changed");
+    const cJSON *shots = cJSON_GetObjectItemCaseSensitive(change, "shots");
+    if (!cJSON_IsArray(shots)) {
+        return st_data_printed_shots(stage, out, max);
+    }
+    int n = 0;
+    const cJSON *sh;
+    cJSON_ArrayForEach(sh, shots) {
+        if (n >= max) {
+            break;
+        }
+        st_shot_t *o = &out[n++];
+        memset(o, 0, sizeof *o);
+        const cJSON *v;
+        if (cJSON_IsString(v = cJSON_GetObjectItemCaseSensitive(sh, "label"))) {
+            st_copy(o->label, sizeof o->label, v->valuestring);
+        }
+        if (cJSON_IsString(v = cJSON_GetObjectItemCaseSensitive(sh, "target"))) {
+            st_copy(o->target, sizeof o->target, v->valuestring);
+        }
+        if (cJSON_IsString(v = cJSON_GetObjectItemCaseSensitive(sh, "was"))) {
+            st_copy(o->was, sizeof o->was, v->valuestring);
+        }
+        o->rounds = (int)num(sh, "rounds", 1);
+    }
+    return n;
+}
+
+/* The change in words: "T5 damaged: pulled, its two rounds on T4." */
+static void change_words(char *out, size_t len, const char *const *pulled, int n_pulled, const st_shot_t *shots,
+                         int n_shots, int reason) {
+    static const char *const COUNT[] = {"no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"};
+    out[0] = 0;
+    for (int i = 0; i < n_pulled; i++) {
+        int rounds = 0;
+        const char *on = NULL;
+        for (int k = 0; k < n_shots; k++) {
+            if (strcmp(shots[k].was, pulled[i]) == 0) {
+                rounds += shots[k].rounds;
+                on = shots[k].target;
+            }
+        }
+        size_t at = strlen(out);
+        char moved[48] = "";
+        if (on) {
+            snprintf(moved, sizeof moved, ", its %s round%s on %s", rounds < 10 ? COUNT[rounds] : "the",
+                     rounds == 1 ? "" : "s", on);
+        }
+        snprintf(out + at, len - at, "%s%s %s: pulled%s.", at ? " " : "", pulled[i],
+                 reason == 0 ? "damaged" : "out", moved);
+    }
+    if (!out[0]) {
+        snprintf(out, len, "%s: the shot order changed.", st_reasons[reason]);
+    }
+}
+
+bool st_data_set_change(int stage, const char *const *pulled, int n_pulled, const st_shot_t *shots, int n_shots,
+                        int reason) {
+    if (!s_match || stage < 0 || stage >= s_match->n_stages) {
+        return false;
+    }
+    cJSON *ps = child(child(s_plan, "stages"), s_match->stages[stage].id);
+    cJSON_DeleteItemFromObjectCaseSensitive(ps, "changed");
+    cJSON *c = cJSON_AddObjectToObject(ps, "changed");
+    char now[8], note[128];
+    st_platform_clock(now);
+    cJSON_AddStringToObject(c, "at", now);
+    cJSON_AddStringToObject(c, "reason", st_reasons[reason]);
+    cJSON *p = cJSON_AddArrayToObject(c, "pulled");
+    for (int i = 0; i < n_pulled; i++) {
+        cJSON_AddItemToArray(p, cJSON_CreateString(pulled[i]));
+    }
+    cJSON *list = cJSON_AddArrayToObject(c, "shots");
+    for (int i = 0; i < n_shots; i++) {
+        cJSON *sh = cJSON_CreateObject();
+        cJSON_AddStringToObject(sh, "label", shots[i].label);
+        cJSON_AddStringToObject(sh, "target", shots[i].target);
+        cJSON_AddNumberToObject(sh, "rounds", shots[i].rounds);
+        if (shots[i].was[0]) {
+            cJSON_AddStringToObject(sh, "was", shots[i].was);
+        }
+        cJSON_AddItemToArray(list, sh);
+    }
+    change_words(note, sizeof note, pulled, n_pulled, shots, n_shots, reason);
+    cJSON_AddStringToObject(c, "note", note);
+    return save();
+}
+
+bool st_data_clear_change(int stage) {
+    if (!s_match || stage < 0 || stage >= s_match->n_stages) {
+        return false;
+    }
+    cJSON *ps = child(child(s_plan, "stages"), s_match->stages[stage].id);
+    cJSON_DeleteItemFromObjectCaseSensitive(ps, "changed");
+    return save();
+}
+
+/* ---- how to shoot (35.10) ----------------------------------------------------------------------------------------- */
+
+const char *const st_way_names[ST_WAYS] = {"Dial each target", "Dial once, then hold", "Hold everything"};
+static const char *const WAY_KEYS[ST_WAYS] = {"each", "once", "hold"};
+
+st_way_t st_data_plan(int stage, bool *dial, int max) {
+    if (!s_match || stage < 0 || stage >= s_match->n_stages) {
+        return ST_WAY_NONE;
+    }
+    const cJSON *plan = cJSON_GetObjectItemCaseSensitive(plan_stage(s_match->stages[stage].id), "plan");
+    const cJSON *way = cJSON_GetObjectItemCaseSensitive(plan, "way");
+    st_way_t w = ST_WAY_NONE;
+    for (int i = 0; i < ST_WAYS && cJSON_IsString(way); i++) {
+        w = strcmp(way->valuestring, WAY_KEYS[i]) == 0 ? (st_way_t)i : w;
+    }
+    const cJSON *d = cJSON_GetObjectItemCaseSensitive(plan, "dial");
+    for (int i = 0; i < max; i++) {
+        dial[i] = cJSON_IsTrue(cJSON_GetArrayItem(d, i));
+    }
+    return w;
+}
+
+bool st_data_set_plan(int stage, st_way_t way, const bool *dial, int n) {
+    if (!s_match || stage < 0 || stage >= s_match->n_stages || way < 0 || way >= ST_WAYS) {
+        return false;
+    }
+    cJSON *ps = child(child(s_plan, "stages"), s_match->stages[stage].id);
+    cJSON_DeleteItemFromObjectCaseSensitive(ps, "plan");
+    cJSON *plan = cJSON_AddObjectToObject(ps, "plan");
+    cJSON_AddStringToObject(plan, "way", WAY_KEYS[way]);
+    cJSON *d = cJSON_AddArrayToObject(plan, "dial");
+    for (int i = 0; i < n; i++) {
+        cJSON_AddItemToArray(d, cJSON_CreateBool(dial[i]));
+    }
+    return save();
 }

@@ -25,6 +25,7 @@ logs/
 build_sim/
 tools/sim/card/
 tools/sim/card_targets/
+tools/sim/card_changed/
 # The station's own ESP-IDF build (station/)
 station/build/
 station/sdkconfig

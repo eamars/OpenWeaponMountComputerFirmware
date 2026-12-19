@@ -10,6 +10,8 @@ extern const st_page_t st_page_targets;    /* 35.3 a stage's targets: range and 
 extern const st_page_t st_page_aim;        /* 35.3 aiming at the open target */
 extern const st_page_t st_page_wind;       /* 35.3 the wind, typed or picked on the clock at T1 */
 extern const st_page_t st_page_north;      /* 35.3 north, given to the station */
+extern const st_page_t st_page_plan;       /* 35.10 how to shoot a stage (arg: the stage) */
+extern const st_page_t st_page_change;     /* 35.7 changing a stage at the match (arg: the stage) */
 extern const st_page_t st_page_weather;    /* 35.4 */
 extern const st_page_t st_page_rifles;     /* 35.5 the rifles, and the open one's page */
 extern const st_page_t st_page_removed;    /* 35.5 the rifles removed, until removed for good */
