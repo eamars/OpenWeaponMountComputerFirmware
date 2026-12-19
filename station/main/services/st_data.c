@@ -12,7 +12,8 @@
 
 static match_t *s_match;
 static char s_name[96];             /* its folder under the card's matches/ */
-static int s_waiting = -1, s_landed = -1;  /* the stage offered to the rifle; the one that just landed */
+static int s_waiting = -1, s_landed = -1;  /* the stage offered to the rifle (plan.json "offered"); the one that
+                                             * just landed */
 static cJSON *s_plan;               /* the station's record of it: plan.json, {} when there is none yet */
 
 static char *read_file(const char *path, size_t *len) {
@@ -52,7 +53,6 @@ bool st_data_load(const char *name, char *problem, int len) {
     }
     match_free(s_match);
     s_match = m;
-    s_waiting = s_landed = -1;          /* an offer is of the match it was made from */
     st_copy(s_name, sizeof s_name, name);
     cJSON_Delete(s_plan);
     snprintf(path, sizeof path, "%s/matches/%s/plan.json", st_platform_card(), name);
@@ -61,6 +61,12 @@ bool st_data_load(const char *name, char *problem, int len) {
     free(text);
     if (!s_plan) {
         s_plan = cJSON_CreateObject();
+    }
+    /* a stage sent waits on the station until the rifle's Pull, across a restart (ADR-035 step 6) */
+    s_waiting = s_landed = -1;
+    const cJSON *offered = cJSON_GetObjectItemCaseSensitive(s_plan, "offered");
+    for (int i = 0; i < m->n_stages && cJSON_IsString(offered); i++) {
+        s_waiting = strcmp(m->stages[i].id, offered->valuestring) == 0 ? i : s_waiting;
     }
     return true;
 }
@@ -311,6 +317,7 @@ static cJSON *added_target(int stage, const char *target) {
 }
 
 static void (*s_on_change)(void);
+static bool save(void);
 
 void st_data_on_change(void (*cb)(void)) {
     s_on_change = cb;
@@ -320,8 +327,10 @@ bool st_data_send(int stage) {
     if (!s_match || stage < 0 || stage >= s_match->n_stages || !st_platform_rifle_offer(stage)) {
         return false;
     }
-    s_waiting = stage;
-    return true;
+    s_waiting = stage;                  /* the rifle holds one stage: a new offer replaces the last */
+    cJSON_DeleteItemFromObjectCaseSensitive(s_plan, "offered");
+    cJSON_AddStringToObject(s_plan, "offered", s_match->stages[stage].id);
+    return save();
 }
 
 int st_data_waiting(void) {
@@ -333,8 +342,6 @@ int st_data_landed(void) {
     s_landed = -1;
     return l;
 }
-
-static bool save(void);
 
 void st_data_pulled(void) {
     if (!s_match || s_waiting < 0) {
@@ -374,6 +381,7 @@ void st_data_pulled(void) {
         cJSON_DeleteItemFromObjectCaseSensitive(record, "sent_change");
         cJSON_AddStringToObject(record, "sent_change", changed_at->valuestring);
     }
+    cJSON_DeleteItemFromObjectCaseSensitive(s_plan, "offered");
     save();
     s_landed = s_waiting;
     s_waiting = -1;

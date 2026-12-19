@@ -845,6 +845,8 @@ paper.
 `station/components/match` (the match file read) and the station's pages build on a PC with `tools/sim` and draw any
 page of a match file to a picture (the first renderer done 2026-12-19, for format 2; the pages to the boards since).
 Every change to the format or the rules is drawn here first, on the samples and the owner's 48 files, and looked at.
+Each page was built to its board and looked at beside it (2026-12-20): boards 35.1 to 35.11, the files written to
+break the rules (`tools/sim/samples/extremes_*`), the motion at its moments (`--settle`), and both girls' skins.
 
 ### 5. On a Tab5: the first hour
 
@@ -1074,7 +1076,9 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 - [x] Format 2 decoded blind from three kinds format 1 could not hold (pistol stage drawings, a fullbore programme,
       a service rifle score sheet): each passes the schema, and its pages were looked at beside the paper
       (agent.md, 2026-12-19).
-- [ ] The renderer's pages measured against boards 35.1 to 35.11 once approved; the boards then drawn from format 2.
+- [x] The station's pages measured against boards 35.1 to 35.11, each screen beside its board on a PC, and in the
+      Claude and DeepSeek skins beside the editions' (2026-12-20); the Tab5 build clean.
+- [ ] The boards drawn from format 2.
 - [x] The guide's decode part, tried blind by the card's door: a small model, a real matchbook, the file checked
       against the paper; what it found changed the reading and the guide, and a second run took the change
       (agent.md, 2026-12-19).

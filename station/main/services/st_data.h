@@ -109,8 +109,9 @@ int st_data_matches(st_summary_t *out, int max);
  * the line the wind was read against. *known false when there is none (a wind typed as a bearing, nothing aimed). */
 double st_data_line(const st_stage_t *st, int i, bool *known);
 
-/* Send a stage to the rifle: offered until the rifle's Pull reads it (35.11 "Waiting for Pull"). False when the
- * rifle can't be reached. The wait is not kept across a restart: the rifle can't pull from a station that restarted. */
+/* Send a stage to the rifle: offered until the rifle's Pull reads it (35.11 "Waiting for Pull"), kept beside the
+ * match (plan.json "offered") so a link that drops or a restart loses nothing; the rifle link offers it again when the
+ * rifle connects (ADR-035 step 6). False when the rifle can't be reached. */
 bool st_data_send(int stage);
 
 /* The stage waiting for the rifle's Pull, or -1 */

@@ -96,6 +96,38 @@ jobs:
           name: firmware-${{ steps.version.outputs.version }}
           path: dist/
 
+  # The planning station (ADR-035): its own ESP-IDF project in station/, built from the same checkout
+  station:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v6.1.1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: |
+          git config --global --add safe.directory '*'
+          . "$IDF_PATH/export.sh"
+          set -o pipefail
+          cd station
+          idf.py build 2>&1 | tee ../station.log
+
+      - name: No compiler warnings from our code
+        run: |
+          # The station's own code: station/main and station/components (its managed components' do not count)
+          if sed 's/\x1b\[[0-9;]*[mK]//g' station.log |
+             grep -E "^$GITHUB_WORKSPACE/station/(main|components)/[^:]+:[0-9]+:[0-9]+: warning:"; then
+            echo "::error::The station's build warns in our code (listed above)"
+            exit 1
+          fi
+          if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+            git status --short --untracked-files=no
+            echo "::error::The station's build changed tracked files"
+            exit 1
+          fi
+
   release:
     needs: build
     if: github.ref_type == 'tag'
