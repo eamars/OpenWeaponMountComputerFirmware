@@ -41,11 +41,15 @@ The unit has three skins (Settings › Screen › Skin, ADR-026, ADR-028): Stand
 ```
 venv/Scripts/python docs/user_manual/editions/girl_boards.py claude              # the manual's boards in her skin
 venv/Scripts/python docs/user_manual/editions/girl_boards.py deepseek --resolver # ADR-027's resolver boards
+venv/Scripts/python docs/user_manual/editions/girl_boards.py claude --station    # ADR-035's planning station
+venv/Scripts/python docs/user_manual/editions/girl_boards.py claude --timer      # ADR-036's shot timer (its branch)
 ```
+
+The station and the timer wear the skins too (ADR-035, ADR-036): their own scripts draw a screen in her skin (`set_skin`), and `girl_boards.py` puts each board on her page with her words.
 
 A board that changes is drawn again in both girls' skins in the same change, and her words checked against what the screen now does (AGENTS.md); `--canvas DIR` writes their files for the canvas's Editions page.
 
-- `editions/art/`: the girls' pictures, made on the local image service by `editions/make_girls.py`. They are not under the firmware's licence (the repo's README).
+- `editions/art/`: the girls' pictures, made on the local image service by `editions/make_girls.py`; `art/faces/` her round faces, cut by `make_girls.py --faces` from XiaomanHID's expression sets. They are not under the firmware's licence (the repo's README).
 - The firmware's skin pictures and button trims are cut from here by `tools/skins/make_level_pictures.py` and `make_button_trims.py` (`main/skins/README.md`).
 
 ## Design rules

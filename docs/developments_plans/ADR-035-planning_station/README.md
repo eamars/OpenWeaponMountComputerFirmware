@@ -64,6 +64,10 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   don't have strong opinion of using Kestrel protocol for our eco system communication." "If the rifle is dark then I
   don't expect the BLE to work. But that may subject to discussion. This is OWMC firmware change, not the protocol."
   The rest of the design taken as proposed, the boards brought in line with it.
+- 2026-12-19, on the girls' skins (ADR-028) for the station and the timer: real skins, each device's own setting
+  ("Real skins, own setting"); where her picture goes, "I want you to be smart and creative on this. You can use the
+  qwen image to generate more girls if needed. Xiaoman HID is also a project of storing those assets."; and the
+  editions drawn for every board, "Everything, proposals too".
 
 ## What we know
 
@@ -370,6 +374,20 @@ so it reads on pale (white words on it 4.2:1, big as they are; amber 4.6:1, ever
 screens, the same parts: each colour is chosen by its meaning, as the unit's theme does, so a dark theme stays one
 setting away for a tent at night. Whether the panel is bright enough for the light theme in full sun is looked at in
 step 5.
+
+**Skins** (the owner, 2026-12-19). The station wears the unit's three skins, Standard, Claude and DeepSeek (ADR-028),
+chosen on its own, in Settings, Screen and keys (35.12); it does not follow the unit's. A skin changes the colours, by
+their meaning as the light theme's (`SKINS` in `boards/station_boards.py`), and puts her trim on the main action, as
+on the unit's buttons. Two colours stay the same in every skin, because they mean the same thing: the yellow tag (look
+here) and green (messages flowing). Her picture goes only where it hides nothing to be read:
+- **She says the station's one-line words.** Each line of caption words on a screen gets her face beside it, a round
+  picture 44 px across, the words unchanged. Her faces are her expression set from XiaomanHID (the owner's desktop
+  companion, the same two girls), cut round, under the same terms as her other pictures (`main/skins/README.md`).
+- **The empty Match page.** With no match loaded (35.13), her picture fills the main action, Load a match, under its
+  words: she holds the station up to you.
+
+The editions draw every board in each girl's skin (`docs/user_manual/editions/girl_boards.py claude|deepseek
+--station`), on her own page with her words, as the unit's editions do; they are checked as the station's boards are.
 
 ### The screens are made from the match file
 
@@ -881,7 +899,8 @@ approved.
 and not approved, and for a look at other ballistic calculators first. Drawn on 35.12 to 35.17, in the menu tree
 (35.0) in dashed boxes:
 - **35.12 Settings** as planned above, in five pages: Links, Wi-Fi, Screen and keys, The card, This station. Keys are
-  "as they come" or "keypad always", for gloves.
+  "as they come" or "keypad always", for gloves. The skin (Standard, Claude or DeepSeek) is on the same page, beside
+  Light and Dark.
 - **35.13 Practice and the dope card** as planned above. With no match, the Match page offers Load a match, Practice
   and Dope card. The dope card's table has the wind across at 1 to 4 m/s, as a printed range card; Send puts its
   ranges on the unit's card with one wind.

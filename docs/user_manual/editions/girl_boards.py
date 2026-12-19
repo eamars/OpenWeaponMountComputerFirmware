@@ -13,6 +13,7 @@ On the level (boards 02 to 04) the levelled screen shows her flat redraw (art/<g
 by the image service's edit model) on her field colour, and each lean turns the screen one of her colours.
 
     venv/Scripts/python docs/user_manual/editions/girl_boards.py claude|deepseek [--resolver] [--canvas DIR]
+    venv/Scripts/python docs/user_manual/editions/girl_boards.py claude|deepseek --station|--timer [--only 35.2]
 
 Writes docs/user_manual/build/<girl>_<board>.png for each board (and its HTML); with --canvas, also the design
 canvas's <Girl><Name>.dc.html (build.CANVAS_NAMES) into DIR, for its "Editions" page. With --resolver, the
@@ -400,7 +401,16 @@ def reskin(html, t):
                                                             "font-weight:500")
     html = html.replace("border:1px dashed #4a4a4e;color:#6d6d72", f"border:2px dashed {dashed};color:{dashed_ink}")
     html = html.replace('<div class="h">&nbsp;</div>', '<div class="h" style="visibility:hidden">&nbsp;</div>')
+    html = level_screens(glossed(html, t), t)
+    lv = t["level"]
+    unit = dict(zip(ON_UNIT, t["unit"]))
+    level = {LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"], TIMER_RED: unit["#ff5252"]}
+    html = map_colours(html, {**unit, **t["page"], **level}, {**unit, **level})
+    return html.replace("Inter,sans-serif", "'Zen Maru Gothic',sans-serif")
 
+
+def glossed(html, t):
+    """The unit's buttons in her looks: each meaning's two colours, its trim, and her pressed look."""
     def gloss(m):
         colour = m.group(1).lower()
         if colour == PRESSED:
@@ -413,13 +423,7 @@ def reskin(html, t):
         edge = f",{t['neutral_edge']}" if colour == "#424242" else ""
         return (f"background:{trim + ',' if trim else ''}linear-gradient(180deg,{top} 0%,{bottom} 100%);"
                 f"box-shadow:inset 0 3px 0 rgba(255,255,255,.25),inset 0 -5px 0 rgba(0,0,20,.22){edge}{ink}")
-    html = re.sub(r"background:\s*(#[0-9a-fA-F]{6})(?![0-9a-fA-F])", gloss, html)
-    html = level_screens(html, t)
-    lv = t["level"]
-    unit = dict(zip(ON_UNIT, t["unit"]))
-    level = {LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"], TIMER_RED: unit["#ff5252"]}
-    html = map_colours(html, {**unit, **t["page"], **level}, {**unit, **level})
-    return html.replace("Inter,sans-serif", "'Zen Maru Gothic',sans-serif")
+    return re.sub(r"background:\s*(#[0-9a-fA-F]{6})(?![0-9a-fA-F])", gloss, html)
 
 
 PAGE_TEXT = "#f0f0f0"          # the real boards' text colour, made for their dark page
@@ -640,17 +644,17 @@ def css(t):
     return out
 
 
-def page(t, file, inner, height):
-    style = f"height:{height}px" if height else ""
-    pic = sticker(t["art"][file], 270)
+def page(t, file, inner, height, say=None, art=None, width=None):
+    style = (f"height:{height}px;" if height else "") + (f"width:{width}px" if width else "")
+    pic = sticker(art or t["art"][file], 270)
     band = (f'<div class="band"><div class="ribbon">{t["icon"]} {t["title"]}</div>'
-            f'<div class="speak"><div class="bubble">{t["say"][file]}</div><img class="pic" src="{pic}" height="270"></div></div>')
+            f'<div class="speak"><div class="bubble">{say or t["say"][file]}</div><img class="pic" src="{pic}" height="270"></div></div>')
     return f'<div class="girl" style="{style}">{t["deco"](height or 1800)}<div class="content">{band}{inner}</div></div>'
 
 
-def html_of(t, title, root):
+def html_of(t, title, root, extra=""):
     return (f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>{title}</title>{FONTS}'
-            f'<style>{reskin(layout.CSS, t)}{css(t)}</style></head><body>{root}</body></html>\n')
+            f'<style>{reskin(layout.CSS, t)}{css(t)}{extra}</style></head><body>{root}</body></html>\n')
 
 
 def measure(png):
@@ -661,12 +665,12 @@ def measure(png):
     raise RuntimeError("no page found")
 
 
-def canvas_html(t, title, root, height):
+def canvas_html(t, title, root, height, extra="", width=1360):
     """The board as the design canvas's .dc.html, as build.py writes the real ones."""
-    props = json.dumps({"$preview": {"width": 1360, "height": height}})
+    props = json.dumps({"$preview": {"width": width, "height": height}})
     return ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             f"<title>{title}</title>\n<script src=\"./support.js\"></script>\n</head>\n<body>\n<x-dc>\n<helmet>\n"
-            f"{FONTS}\n<style>\n{reskin(layout.CSS, t)}{css(t)}\n</style>\n</helmet>\n{root}\n</x-dc>\n"
+            f"{FONTS}\n<style>\n{reskin(layout.CSS, t)}{css(t)}{extra}\n</style>\n</helmet>\n{root}\n</x-dc>\n"
             f"<script type=\"text/x-dc\" data-dc-script data-props='{props}'>\n"
             "class Component extends DCLogic {\n  renderVals() {\n    return {};\n  }\n}\n</script>\n</body>\n</html>\n")
 
@@ -773,6 +777,188 @@ def with_boot_screens(file, inner, t):
     return inner
 
 
+# ---- the planning station (ADR-035) ---------------------------------------------------------------------------------
+# Its boards are drawn in her skin by the station's own script (station_boards.set_skin: the colours by role, her face
+# beside the station's one-line words, her picture on the empty Match page); here they get her page and her words.
+STATION = HERE.parents[2] / "docs" / "developments_plans" / "ADR-035-planning_station" / "boards"
+STATION_ART = {
+    "claude": ["teach", "tablet", "explain_2", "sight", "kestrel", "wink_0", "tablet", "focus", "tap", "worried",
+               "teach", "explain_2", "wink_0", "binoculars", "focus", "stopwatch", "cheer", "explain_2"],
+    "deepseek": ["teach", "tablet", "rifle_screen", "aim", "wink_2", "rifle_up", "tablet", "focus", "explain_2",
+                 "worried", "teach", "explain_2", "wink_2", "cheer", "focus", "stopwatch", "cheer", "explain_2"],
+}
+STATION_SAY = {
+    "claude": [
+        "Four parts on my rail, each named for what you came to do ♪ Every change is kept the moment you make it: "
+        "there's no Save to forget.",
+        "The whole match on one page, a card a stage ♪ Each says how far its targets are and where it stands with the "
+        "rifle. A yellow tag means look here!",
+        "The holds are the biggest thing I show, so you can read them at arm's length ♪ <b>Send to the rifle</b>, then "
+        "Pull on the rifle.",
+        "My resolver, as the unit has it, just bigger ♪ Each target's range and direction, typed from paper or aimed "
+        "in the field; then the wind, and north.",
+        "Where my weather comes from, its values, and ten minutes of wind ♪ The wind in use is taken from those "
+        "readings.",
+        "Keep as many rifles as you like ♪ Type to find one; the one you use most comes first. Removed one by "
+        "mistake? It can be undone.",
+        "A match comes as a match file, on my card or over Wi-Fi ♪ Before you use it, I tell you what it holds and "
+        "what it lacks.",
+        "The match director changed a stage? Change it here as they say ♪ The matchbook stays as printed; I keep the "
+        "change beside it, with why.",
+        "My keyboard stays on ♪ The keys the field needs are one key each along the edges, where a gloved thumb "
+        "finds them by feel.",
+        "Too many stages, words too long, a file written badly, or no match file at all? I have a rule for each, "
+        "drawn here ♪",
+        "How to shoot is your call: dial the first and hold the rest, dial each, or hold them all ♪ I keep your plan "
+        "and do the sums; I never choose.",
+        "One look for each state, on every page ♪ And I only move where it tells you something you'd otherwise miss.",
+        "My own settings: the list on the left, the page on the right ♪ My skin is in <b>Screen and keys</b>: "
+        "Standard, Claude or DeepSeek.",
+        "No match today? Practise on a target or a few typed by hand, or make a dope card to send or print ♪",
+        "IPSC has no dope, so the stage page is its plan ♪ The agent writes plans from the brief; you pick one or make "
+        "your own, then walk it.",
+        "Pair the StopWatch as my third link and it times the squad, stage by stage ♪ Each run's shots as it heard "
+        "them, then the hits.",
+        "Where your shots went tells me how fast the rifle really is ♪ I always offer the correction, and never use "
+        "it without your yes.",
+        "Ideas nobody asked for, drawn so you can judge them ♪ Each from what I already know, a small step on a page "
+        "I already have.",
+    ],
+    "deepseek": [
+        "Four doors on my rail, one for each thing you came to do~ Every change is kept right away, so there's no "
+        "Save to forget ♡",
+        "Your whole match, one card a stage~ Each shows how far its targets are and where it stands with the rifle. "
+        "A yellow tag means look here ♡",
+        "The holds are my biggest numbers, read from arm's length~ Tap <b>Send to the rifle</b>, then Pull on the "
+        "rifle, and they swim across ♡",
+        "Each target's range and direction, typed from paper or aimed out in the field~ The same resolver as the "
+        "unit, just bigger ♡",
+        "Where my weather comes from, and the wind of the last ten minutes~ The wind I use is taken from those "
+        "readings ♡",
+        "As many rifles as you like, the most used first~ Type to find one, edit it right where it is, and a removed "
+        "rifle can come back ♡",
+        "Bring me a match file on my card or over Wi-Fi~ Before we use it, I tell you what it holds and what's "
+        "missing ♡",
+        "Stage changed on the day? Change it as the director says~ The matchbook stays as printed; I keep the change "
+        "beside it, with why ♡",
+        "My keyboard stays on~ The keys you need in the field sit along the edges, one each, where a gloved thumb "
+        "finds them ♡",
+        "More than a page holds, words too long, a broken file~ I have a rule for each, drawn here from files made to "
+        "break me ♡",
+        "Dial the first and hold the rest, dial each, or hold them all? Your call~ I keep your plan and do the sums, "
+        "but I never choose ♡",
+        "Every state has one look, on every page~ I only move when it tells you something you might miss ♡",
+        "My settings: the list on the left, the page on the right~ Pick my skin in <b>Screen and keys</b>: Standard, "
+        "Claude or DeepSeek ♡",
+        "No match today? Type a target or a few to practise, or make a dope card to send to the rifle or print~ ♡",
+        "No dope in IPSC, so the stage is its plan~ The agent writes plans from the brief; pick one or make your own, "
+        "then walk it ♡",
+        "Pair the StopWatch as my third link~ It times the squad stage by stage: each run's shots as heard, then its "
+        "hits ♡",
+        "Where your shots went tells me the rifle's real speed~ I always offer the correction, and never apply it "
+        "without your yes ♡",
+        "Some ideas nobody asked for, drawn so you can judge~ Each from what I already know, a small step on a page I "
+        "already have ♡",
+    ],
+}
+STATION_CSS = """
+.girl .sb .scr{border-radius:6px!important;background-image:none!important;
+  box-shadow:0 0 0 3px {edge},0 12px 26px {shadow}!important}
+.girl .sb{font-family:'Zen Maru Gothic',sans-serif}
+.girl .sb .scr{font-family:'IBM Plex Sans Condensed',sans-serif;font-weight:500}
+"""
+
+
+def station_boards(girl):
+    """ADR-035's boards in her skin: file, canvas name, title and HTML, with her words and picture for each."""
+    sys.path.insert(0, str(STATION))
+    import station_boards as sb     # noqa: E402
+    import proposal_boards as pb    # noqa: E402
+    sb.set_theme("light")
+    sb.set_skin(girl)
+    out = []
+    for i, (file, canvas_name, title, make) in enumerate(sb.BOARDS + pb.BOARDS):
+        sb.SMALL.clear()
+        art = f"{girl}_{STATION_ART[girl][i]}.png"
+        if not (ART / art).exists():          # a picture still to be made: her explaining one stands in
+            art = f"{girl}_explain_2.png"
+        out.append((file, canvas_name, title, sb.skinned(make()), STATION_SAY[girl][i], art))
+    return out, sb
+
+
+# ---- the shot timer (ADR-036) ---------------------------------------------------------------------------------------
+# Its screens are put in her skin by the timer's own script (timer_boards.skin_timer: no yellow or blue but a button's
+# arc, her face while it waits for the beep); here the boards' frame and the unit's screens on them take her colours
+# (the frame as the station's, the unit's as the unit wears her), and she gets her page and her words.
+TIMER = HERE.parents[2] / "docs" / "developments_plans" / "ADR-036-shot_timer" / "boards"
+TIMER_ART = {
+    "claude": ["teach", "stopwatch", "focus", "stopwatch", "explain_2", "wink_0", "binoculars", "tap", "teach",
+               "explain_2"],
+    "deepseek": ["teach", "stopwatch", "aim", "stopwatch", "explain_2", "wink_2", "rifle_up", "rifle_screen", "teach",
+                 "explain_2"],
+}
+TIMER_SAY = {
+    "claude": [
+        "Three timers on one face: IPSC and PRS for the officer, the Companion for you ♪ A run is worked on my two "
+        "buttons alone.",
+        "One face for every timer ♪ The number that matters in the middle, and on my rim, beside each button, what it "
+        "does right now.",
+        "Blue starts, then I close my eyes and wait with you for the random beep ♪ Every shot I hear is timed; the "
+        "last one is your time.",
+        "I count your stage time down where you can see it, warn you before the end, and call time with a long beep ♪ "
+        "Yellow marks a hit.",
+        "I beep at the tone you hear best through earmuffs, and learn to hear your bay, not the next one ♪ My speaker "
+        "is small, so it's measured first.",
+        "Few settings: I'm a timer ♪ My skin is in <b>Screen</b>. And the times you shouldn't trust me are drawn here, "
+        "so you see them.",
+        "On your bag or the barricade, I listen for the officer's beep and start your rifle's unit on it ♪ Their "
+        "timer stays the official one.",
+        "The unit's stage timer, just as it is, with one more start: when I hear the officer's beep ♪ Every start it "
+        "has today stays.",
+        "I'm always in one state, and that state alone says what my face shows and what each button does ♪",
+        "The unit and I share one armed state and one stage ♪ Whichever of us moves it, the other follows over the "
+        "link.",
+    ],
+    "deepseek": [
+        "Three timers, one face~ IPSC and PRS for the officer, the Companion just for you. A run needs only my two "
+        "buttons ♡",
+        "One face for every timer~ The number in the middle, and on my rim, beside each button, what it does right "
+        "now ♡",
+        "Press blue and I hold my breath with you for the beep~ Every shot I hear is timed, and the last one is your "
+        "time ♡",
+        "I count the stage down where you can see me, warn you near the end, then a long beep for time~ Yellow marks "
+        "each hit ♡",
+        "I beep at the tone that carries best through earmuffs, and learn to hear your bay, not the next~ My speaker "
+        "is small, so it's measured first ♡",
+        "Just a few settings, I'm a timer~ Pick my skin in <b>Screen</b>. When you shouldn't trust me, I show it ♡",
+        "Stick me on your bag~ I listen for the officer's beep, start your rifle's unit on it, and keep your own "
+        "shots ♡",
+        "The unit's timer stays as it is~ It just gets one more way to start: when I hear the officer's beep ♡",
+        "I'm always in exactly one state~ It alone says what my face shows and what each button does ♡",
+        "The unit and I share one armed state and one stage~ Whoever moves it, the other follows over the link ♡",
+    ],
+}
+
+
+def timer_boards(girl, t):
+    """ADR-036's boards in her skin: file, canvas name, title and HTML, with her words and picture for each."""
+    sys.path.insert(0, str(TIMER))
+    import timer_boards as tb       # noqa: E402
+    sb = tb.sb
+    sb.set_theme("light")
+    sb.set_skin(girl)
+    frame = {k: v for k, v in zip(sb.ROLES, sb.SKINS[girl]["colours"])}
+    lv = t["level"]
+    unit = {**dict(zip(ON_UNIT, t["unit"])), LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"]}
+    out = []
+    for i, (file, canvas_name, title, make) in enumerate(tb.BOARDS):
+        sb.SMALL.clear()
+        inner = level_screens(glossed(tb.EXTRA + make(), t), t)
+        out.append((file, canvas_name, title, map_colours(inner, frame, unit), TIMER_SAY[girl][i],
+                    f"{girl}_{TIMER_ART[girl][i]}.png"))
+    return out, tb
+
+
 def main():
     ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("girl", choices=sorted(THEMES))
@@ -780,10 +966,17 @@ def main():
     ap.add_argument("--resolver", action="store_true", help="the resolver's boards (ADR-027) instead of the manual's")
     ap.add_argument("--boot", action="store_true", help="the boot screen's board (ADR-032) instead of the manual's")
     ap.add_argument("--charging", action="store_true", help="the charging boards (ADR-034) instead of the manual's")
+    ap.add_argument("--station", action="store_true", help="the planning station's boards (ADR-035)")
+    ap.add_argument("--timer", action="store_true", help="the shot timer's boards (ADR-036; on its branch)")
+    ap.add_argument("--only", help="with --station or --timer: only the boards whose file name starts with this")
     args = ap.parse_args()
     t = THEMES[args.girl]
     chrome = build.find_chrome()
     OUT.mkdir(exist_ok=True)
+    if args.station:
+        return station_main(args, t, chrome)
+    if args.timer:
+        return timer_main(args, t, chrome)
     chosen = (resolver_boards() if args.resolver else boot_boards() if args.boot else
               charging_boards() if args.charging else manual_boards())
     for file, canvas_name, title, inner in chosen:
@@ -806,6 +999,43 @@ def main():
             (args.canvas / f"{t['canvas']}{canvas_name}.dc.html").write_text(
                 canvas_html(t, title, root, height), encoding="utf-8")
         print(png, height)
+
+
+def station_main(args, t, chrome):
+    boards, sb = station_boards(args.girl)
+    boards_main(args, t, chrome, boards, sb.FONT_LINK, sb.overflows)
+
+
+def timer_main(args, t, chrome):
+    boards, tb = timer_boards(args.girl, t)
+    boards_main(args, t, chrome, boards, tb.sb.FONT_LINK, tb.checks)
+
+
+def boards_main(args, t, chrome, boards, head, check):
+    """ADR-035's or ADR-036's boards in her skin, on her page: 1280 px screens, so her page is wider; each checked as
+    that ADR's own boards are (words under 24 px, words cut or spilling, and on the timer, off the round)."""
+    extra = STATION_CSS
+    for k, v in t["vars"].items():
+        extra = extra.replace("{" + k + "}", v)
+    width = 1376
+    for file, canvas_name, title, inner, say, art in boards:
+        if args.only and not file.startswith(args.only + "_"):
+            continue
+        inner = f'{head}<div class="sb">{inner}</div>'
+        html = OUT / f"{args.girl}_{file}.html"
+        png = OUT / f"{args.girl}_{file}.png"
+        html.write_text(html_of(t, title, page(t, file, inner, None, say, art, width), extra), encoding="utf-8")
+        build.shoot(chrome, html, png, 9000, width)
+        height = measure(png)
+        root = page(t, file, inner, height, say, art, width)
+        html.write_text(html_of(t, title, root, extra), encoding="utf-8")
+        build.shoot(chrome, html, png, height, width)
+        if args.canvas:
+            args.canvas.mkdir(parents=True, exist_ok=True)
+            (args.canvas / f"{t['canvas']}{canvas_name}.dc.html").write_text(
+                canvas_html(t, title, root, height, extra, width), encoding="utf-8")
+        over = check(chrome, html)
+        print(png, height, f"flags: {len(over)} {over[:6]}" if over else "")
 
 
 if __name__ == "__main__":

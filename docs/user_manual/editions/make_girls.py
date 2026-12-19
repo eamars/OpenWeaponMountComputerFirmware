@@ -3,6 +3,7 @@
     venv/Scripts/python docs/user_manual/editions/make_girls.py claude|deepseek [pose ...]
     venv/Scripts/python docs/user_manual/editions/make_girls.py claude|deepseek --mood focus|worried|cheer|teach
     venv/Scripts/python docs/user_manual/editions/make_girls.py --extend art/<name>.png [left top right]
+    venv/Scripts/python docs/user_manual/editions/make_girls.py --faces <XiaomanHID checkout>
 
 A pose is drawn new by her character route (Anima Turbo with her LoRA): art/<girl>_<pose>_<n>.png. A mood is her
 explaining picture (art/<girl>_explain_2.png) edited by Qwen-Image's edit route, so her face, outfit and style stay
@@ -12,7 +13,12 @@ the rest.
 A board cuts her out as a sticker: everything near white joined to the edge goes, and she is kept from the top down
 to her gesture (girl_boards.KEEP). So nothing of her may touch the picture's top or sides, or the sticker ends in a
 straight cut: --extend grows a picture by Qwen's extend (default 128 px on top and 192 px each side) on the same
-white. Anything white she holds (a whiteboard) needs a closed frame and a grey face, or it is cut out too."""
+white. Anything white she holds (a whiteboard) needs a closed frame and a grey face, or it is cut out too.
+
+--faces cuts her round faces (art/faces/<girl>_<expression>.png, 512 px, still on their white paper) from the
+expression set of XiaomanHID, the owner's desktop companion with the same two girls
+(tools/face_bake/characters/<girl>/seeds): the station says its one-line words beside her smile (ADR-035), the timer
+shows her happy and her eyes closed (ADR-036)."""
 import json
 import pathlib
 import sys
@@ -96,6 +102,14 @@ MOODS.update({
            "stock, focused.",
 })
 
+# The planning station's and the shot timer's boards (ADR-035, ADR-036): her with each device
+MOODS.update({
+    "tablet": "Change her pose so she holds a small black tablet computer with a short keyboard below its screen in "
+              "both hands at chest height, turned a little towards the viewer, and smiles at the viewer.",
+    "stopwatch": "Change her pose so she holds a round black stopwatch up beside her cheek in one hand, her thumb on "
+                 "its top button, and winks at the viewer with a playful smile.",
+})
+
 
 def call(path, body=None):
     data = json.dumps(body).encode() if body is not None else None
@@ -133,8 +147,29 @@ def run(workflow, parameters, out):
         print(path)
 
 
+# Her head in her expression set's square pictures: its centre and side, as parts of the picture's side
+FACES = {"claude": (0.5, 0.36, 0.66), "deepseek": (0.5, 0.36, 0.62)}
+EXPRESSIONS = ("smile", "happy", "closed")
+
+
+def faces(xiaoman):
+    from PIL import Image
+    (ART / "faces").mkdir(parents=True, exist_ok=True)
+    for girl, (cx, cy, side) in FACES.items():
+        for e in EXPRESSIONS:
+            img = Image.open(pathlib.Path(xiaoman) / "tools" / "face_bake" / "characters" / girl / "seeds" / f"{e}.png")
+            n = img.width
+            x, y, s = (cx - side / 2) * n, (cy - side / 2) * n, side * n
+            out = ART / "faces" / f"{girl}_{e}.png"
+            img.convert("RGB").crop((round(x), round(y), round(x + s), round(y + s))).resize(
+                (512, 512), Image.LANCZOS).save(out, optimize=True)
+            print(out)
+
+
 def main():
     args = sys.argv[1:]
+    if args[0] == "--faces":
+        return faces(args[1])
     if args[0] == "--extend":
         png = pathlib.Path(args[1])
         left, top, right = (int(v) for v in args[2:5]) if len(args) >= 5 else (192, 128, 192)
