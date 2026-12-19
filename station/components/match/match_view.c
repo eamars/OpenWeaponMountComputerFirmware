@@ -28,7 +28,7 @@ lv_obj_t *mv_box(lv_obj_t *parent, int x, int y, int w, int h, lv_color_t bg, in
     lv_obj_set_style_bg_color(o, bg, 0);
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(o, radius, 0);
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(o, false);
     return o;
 }
 
@@ -206,7 +206,7 @@ static bool size_mil(const match_target_t *t, match_range_t r, char *out, size_t
     if (m <= 0) {
         return false;
     }
-    char a[16], b[16];
+    char a[12], b[12];                  /* a size in mil: a few digits */
     if (t->w_mm > 0) {
         number(a, sizeof a, t->w_mm / m);
         snprintf(out, n, "%s", a);
@@ -392,7 +392,7 @@ static void step_words(const match_stage_t *s, const match_step_t *st, char *wha
         snprintf(what + len, wn - len, "%s%s%s%s%s", j ? " · " : "", e->target ? e->target : "?",
                  e->part ? " " : "", e->part ? e->part : "", count);
     }
-    char t[48], exp[32], rep[16], sec[16];
+    char t[48], exp[32], rep[24], sec[16];
     const char *flags[8] = {0};
     int nf = 0;
     if (st->any_order) {
@@ -841,4 +841,18 @@ lv_obj_t *match_view_match_page(lv_obj_t *parent, const match_t *m, const match_
     static const char *const KEYS[] = {"Enter", "open the stage", "← → ↑ ↓", "stages", "Esc", "the matches"};
     key_strip(scr, o, KEYS, 6);
     return scr;
+}
+
+match_picture_t match_view_picture_kind(const match_stage_t *s) {
+    return mv_picture_kind(s);
+}
+
+void match_view_picture(lv_obj_t *panel, const match_stage_t *s, const match_view_opts_t *o) {
+    static const char *const TITLES[] = {"", "From above", "As drawn, no scale", "Along the range"};
+    match_picture_t kind = mv_picture_kind(s);
+    if (kind == MATCH_PICTURE_NONE) {
+        return;
+    }
+    mv_text(panel, 20, 10, lv_obj_get_width(panel) - 40, 0, TITLES[kind], o->fonts.caption, MV_CAPTION, false);
+    mv_picture(panel, s, o);
 }

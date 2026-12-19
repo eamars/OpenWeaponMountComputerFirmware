@@ -1,0 +1,57 @@
+/*
+ * Moving between the station's pages, and the keys (ADR-035, 35.8). A page is built whole into a screen-sized
+ * object each time it is shown; nothing on it is kept between visits but what the services hold. Every change of page
+ * runs after the event that asked for it, so a button is never deleted inside its own event.
+ *
+ * The keys: one focus, an orange ring outside the edge, shown only while keys are in use (a touch hides it). The
+ * arrows move it to the nearest focusable thing that way; Enter presses it; Esc goes back; Tab to the next part; a
+ * letter jumps to a part of the rail (M, W, R, S) and changes nothing.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "lvgl.h"
+
+typedef enum { ST_PART_MATCH, ST_PART_WEATHER, ST_PART_RIFLES, ST_PART_SETTINGS } st_part_t;
+
+typedef struct {
+    const char *name;                       /* for opening by path: "stage" in "stage/4" */
+    st_part_t part;                         /* the rail's part it belongs to */
+    void (*build)(lv_obj_t *scr, int arg);  /* makes the page in scr, 1280 x 720 */
+    bool (*key)(uint32_t key, int arg);     /* a key the page takes itself; NULL for none */
+} st_page_t;
+
+/* Starts on the page given, in the display's active screen */
+void st_nav_start(const st_page_t *first, int arg);
+
+/* Opens a page on top of this one; back returns here */
+void st_nav_go(const st_page_t *page, int arg);
+
+/* Back to the page before; on the part's first page, nothing */
+void st_nav_back(void);
+
+/* A part of the rail: its first page, alone */
+void st_nav_part(st_part_t part);
+
+/* The page made again from the services (after a change of data) */
+void st_nav_refresh(void);
+
+/* A key from the keyboard (LV_KEY_* or a character) */
+void st_nav_key(uint32_t key);
+
+/* Opens a page by its path ("match", "stage/4"): for a PC's snaps and the remote control */
+bool st_nav_open(const char *path);
+
+/* Registers a page for st_nav_open */
+void st_nav_register(const st_page_t *page);
+
+/* The page in view and its argument */
+const st_page_t *st_nav_current(int *arg);
+
+/* While a page is built: a thing the keys can reach, in reading order; `first` is where the focus starts */
+void st_focus_add(lv_obj_t *obj, bool first);
+
+/* The rail's part to open for a page part (used by the rail) */
+void st_rail(lv_obj_t *scr, st_part_t current);

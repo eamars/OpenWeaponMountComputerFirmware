@@ -1,0 +1,77 @@
+/*
+ * The station's parts, as the boards' kit draws them (station_boards.py: box, card, centred, action, stacked, tag,
+ * key_strip, back, page_title, say_line): each made at the board's position and size, so a page is written as its
+ * board is.
+ */
+#pragma once
+
+#include <stdbool.h>
+
+#include "lvgl.h"
+#include "st_theme.h"
+
+/* A plain area at a place: no fill, no scroll. A parent's child objects are placed in it by x and y */
+lv_obj_t *st_box(lv_obj_t *parent, int x, int y, int w, int h);
+
+/* A filled shape, the boards' card: a button when tap, else a row read, not pressed */
+lv_obj_t *st_card(lv_obj_t *parent, int x, int y, int w, int h, lv_color_t bg, bool tap);
+
+/* One line of words: cut with "…" in w (w 0: as wide as the words) */
+lv_obj_t *st_line(lv_obj_t *parent, const char *words, int size, lv_color_t colour, int w);
+
+/* Words wrapped in w at a place, lines lh apart (0: the size's own) */
+lv_obj_t *st_text(lv_obj_t *parent, int x, int y, int w, const char *words, int size, lv_color_t colour,
+                  lv_text_align_t align, int lh);
+
+/* A column centred in its parent: the label and under it the sub (the boards' centred) */
+void st_centred(lv_obj_t *parent, const char *label, int size, lv_color_t colour, const char *sub,
+                lv_color_t sub_colour, int sub_size);
+
+/* A column, centred in the height, its lines from the left, `pad` in from the sides (the boards' stacked) */
+lv_obj_t *st_stacked(lv_obj_t *parent, int pad);
+
+/* A grey button with its label and a caption under it */
+lv_obj_t *st_button(lv_obj_t *parent, int x, int y, int w, int h, const char *label, const char *sub);
+
+/* The one main action: solid orange, its words white */
+lv_obj_t *st_action(lv_obj_t *parent, int x, int y, int w, int h, const char *label, const char *sub);
+
+/* Look here: a filled yellow tag, never under BODY. Placed by its parent's layout, or moved after */
+lv_obj_t *st_tag(lv_obj_t *parent, const char *words, int size);
+
+/* The back button, 96 x 96 */
+lv_obj_t *st_back(lv_obj_t *parent, int x, int y);
+
+/* A page's title, its sub line under it, in 96 px */
+void st_page_title(lv_obj_t *parent, int x, int y, int w, const char *words, const char *sub, int size);
+
+/* A line of caption words (the boards' say_line) */
+lv_obj_t *st_say_line(lv_obj_t *parent, int x, int y, int w, const char *words);
+
+/* An icon in a colour */
+lv_obj_t *st_icon(lv_obj_t *parent, const lv_image_dsc_t *icon, lv_color_t colour);
+
+/* What each key does on this page, along the bottom: pairs of key and words, ended by NULL */
+void st_key_strip(lv_obj_t *parent, const char *const *keys);
+
+/* A tap on an object calls cb with the object's user data */
+void st_on_tap(lv_obj_t *obj, void (*cb)(void *arg), void *arg);
+
+/* Words in several colours on one run of lines (a spangroup): made empty, then filled span by span */
+lv_obj_t *st_spans(lv_obj_t *parent, int w, int size, int max_lines);
+void st_span(lv_obj_t *group, const char *words, lv_color_t colour, int size);
+
+/* How wide words are at a size, in pixels */
+int st_text_width(const char *words, int size);
+
+/* The screen's number keys, 3 across: 1 to 9, Clear, 0, Next (the main action unless the screen has its own).
+ * `key` gets '0'..'9', LV_KEY_BACKSPACE for Clear, LV_KEY_ENTER for Next. */
+void st_keypad(lv_obj_t *parent, int x, int y, int w, int kh, bool main, void (*key)(uint32_t key));
+
+/* A row with a caption on the left and a value on the right, its source under it (the boards' field_row); the
+ * value's words may carry an orange cursor where typing goes ("135|") */
+lv_obj_t *st_field_row(lv_obj_t *parent, int x, int y, int w, int h, const char *caption, const char *value,
+                       const char *sub, bool current, bool typing);
+
+/* A value with an orange cursor after it, at a size, in a column */
+lv_obj_t *st_typed(lv_obj_t *parent, const char *value, const char *after, int size, bool cursor);

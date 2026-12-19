@@ -1,0 +1,38 @@
+/*
+ * The station's pictures (35.3): drawn, not built of objects. Each sits on a panel, its own white surface with a thin
+ * edge, so it never looks like a button or a choice.
+ */
+#pragma once
+
+#include <stdbool.h>
+
+#include "lvgl.h"
+
+/* A panel at a place; the picture goes inside it */
+lv_obj_t *st_panel(lv_obj_t *parent, int x, int y, int w, int h);
+
+/* A target on From above: where it is from the shooter */
+typedef struct {
+    char id[12];
+    double range_m;
+    double bearing_deg;
+} st_mark_t;
+
+typedef struct {
+    st_mark_t marks[32];
+    int n;
+    double ref_deg;             /* T1's line: up the picture */
+    bool wind_known;
+    double wind_from_deg;
+    bool north;                 /* north known: the N drawn, its way from ref_deg */
+    bool needle;                /* the station's live direction while aiming */
+    st_mark_t aim;
+} st_above_t;
+
+/* The stage from above, down T1's line, as the unit's From above: each target placed, the wind coming in, north */
+void st_from_above(lv_obj_t *panel, const st_above_t *what);
+
+/* Where the wind is from, as the clock at T1: a ring round the shooter, T1's line at 12, the hours on the ring. The
+ * ring is the control: a press or a drag picks the hour (0:30 steps), and `picked` is called with the clock in
+ * degrees (0 down T1's line, clockwise). */
+void st_wind_ring(lv_obj_t *panel, double clock_deg, void (*picked)(double clock_deg));

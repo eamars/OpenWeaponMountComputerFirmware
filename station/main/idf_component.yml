@@ -1,0 +1,11 @@
+dependencies:
+  idf:
+    version: ">=6.1.0"
+  # The Tab5: its panel (either of the two M5Stack fits), touch, I/O expanders and power, and LVGL's port
+  espressif/m5stack_tab5: "~1.3.4"
+  # The same LVGL as the rifle's unit, so a screen draws the same on both and on a PC (tools/sim)
+  lvgl/lvgl: "9.6.0~1"
+  espressif/cjson: "^1.7.19"
+  # The C6 as the radio (ADR-035 step 2): Wi-Fi and Bluetooth through ESP-Hosted
+  espressif/esp_hosted: "^3.1.0"
+  espressif/esp_wifi_remote: "^1.6.5"

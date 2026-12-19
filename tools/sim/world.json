@@ -1,0 +1,29 @@
+{
+ "clock": "08:40",
+ "links": {
+  "rifle": "quiet",
+  "kestrel": "live"
+ },
+ "battery": 82,
+ "wind": {
+  "speed_ms": 2.0,
+  "gust_ms": 3.5,
+  "from_deg": 290,
+  "readings": 3,
+  "window_min": 2
+ },
+ "settings": {
+  "match": "2027-03-06_rimfire-prs-round-two",
+  "rifle": "TAC22-16"
+ },
+ "attitude": {
+  "yaw_deg": 24,
+  "inclination_deg": 2
+ },
+ "north": {
+  "offset_deg": 232,
+  "how": "rifle",
+  "at": "08:36"
+ },
+ "keyboard": true
+}

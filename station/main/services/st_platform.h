@@ -1,0 +1,63 @@
+/*
+ * What the station reads from its device: the card, the clock, the links, the battery, the wind as read, its own
+ * settings. The Tab5 implements it in st_platform_esp.c; a PC (tools/sim) with its stand-ins, so the screens built on
+ * it run on both unchanged.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+
+typedef enum { ST_LINK_OFF, ST_LINK_QUIET, ST_LINK_LIVE } st_link_t;
+typedef enum { ST_LINK_RIFLE, ST_LINK_KESTREL } st_link_which_t;
+
+typedef struct {
+    bool known;
+    double speed_ms, gust_ms, from_deg;     /* the wind in use: its average, its gust, where it comes from */
+    int readings;                           /* how many readings it is the average of */
+    int window_min;                         /* over the last 2, 5 or 10 minutes */
+} st_wind_t;
+
+/* The card's folder: "/sdcard" on the Tab5 */
+const char *st_platform_card(void);
+
+/* The time of day as "08:42", or "" while the clock is not set */
+void st_platform_clock(char out[8]);
+
+st_link_t st_platform_link(st_link_which_t which);
+
+/* The battery in percent, or -1 when not known */
+int st_platform_battery(void);
+
+/* The wind in use */
+st_wind_t st_platform_wind(void);
+
+/* The wind typed by hand (the weather By hand, 35.4; the stage's Wind, 35.3): it is the wind in use until the source
+ * gives another */
+void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg);
+
+/* Where the station points, from its own motion sensor: yaw in its own frame (degrees clockwise, its zero wherever it
+ * started) and the inclination of its back (up positive). North turns the yaw into a bearing. */
+typedef struct {
+    bool known;
+    double yaw_deg, inclination_deg;
+} st_attitude_t;
+st_attitude_t st_platform_attitude(void);
+
+/* North, given to the station (it has no compass): the bearing of its yaw's zero, how it was given ("rifle", "typed")
+ * and when ("08:36") */
+typedef struct {
+    bool set;
+    double offset_deg;
+    char how[16];
+    char at[8];
+} st_north_t;
+st_north_t st_platform_north(void);
+void st_platform_set_north(double offset_deg, const char *how);
+
+/* Whether the keyboard answers; when it does not, the screen's keypad takes its place */
+bool st_platform_keyboard(void);
+
+/* The station's own settings, kept off the card: a short string by name; false when not set */
+bool st_platform_setting(const char *name, char *out, size_t len);
+void st_platform_set_setting(const char *name, const char *value);

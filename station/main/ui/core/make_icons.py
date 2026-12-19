@@ -1,0 +1,90 @@
+"""Makes the station's icons (st_icons.c) from the boards' own drawings (ADR-035, station_boards.py and the manual's
+screens.py): each drawn by Chrome at its size, white on black, kept as an 8-bit alpha image the screens colour.
+
+    python station/main/ui/core/make_icons.py
+
+st_icons.c is generated: regenerate, do not edit. Python from the venv at the repo root; Chrome as the boards use it.
+"""
+import pathlib
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT / "docs" / "user_manual" / "tools"))
+import build                                                                    # noqa: E402
+from PIL import Image                                                           # noqa: E402
+
+C = "#fff"
+# name: (width, height, viewBox, body), as the boards draw them
+ICONS = {
+    "match": (40, 40, "0 0 24 24",
+              f'<circle cx="12" cy="12" r="8.5" fill="none" stroke="{C}" stroke-width="2.4"/>'
+              f'<circle cx="12" cy="12" r="3" fill="{C}"/>'
+              f'<path d="M12 1 L12 6 M12 18 L12 23 M1 12 L6 12 M18 12 L23 12" stroke="{C}" stroke-width="2.4" '
+              f'stroke-linecap="round"/>'),
+    "weather": (40, 40, "0 0 24 24",
+                f'<path d="M3 8 L14 8 Q18 8 18 5 Q18 2.5 15.5 2.5 M3 13 L19 13 Q22.5 13 22.5 16.5 Q22.5 19.5 19.5 '
+                f'19.5 M3 18 L11 18" fill="none" stroke="{C}" stroke-width="2.4" stroke-linecap="round"/>'),
+    "rifles": (40, 40, "0 0 24 24",
+               f'<path d="M4 19 L4 9 Q4 3 8 1.5 Q12 3 12 9 L12 19 Z" fill="none" stroke="{C}" stroke-width="2.4" '
+               f'stroke-linejoin="round"/><path d="M3 19 L13 19 L13 22.5 L3 22.5 Z" fill="{C}"/>'
+               f'<path d="M15 19 L15 13 Q15 9 17.5 8 Q20 9 20 13 L20 19 Z" fill="{C}"/>'),
+    "settings": (40, 40, "0 0 24 24",
+                 f'<circle cx="12" cy="12" r="7" fill="none" stroke="{C}" stroke-width="5" stroke-dasharray="3.4 2"/>'
+                 f'<circle cx="12" cy="12" r="5" fill="none" stroke="{C}" stroke-width="2.6"/>'),
+    "bluetooth": (26, 26, "0 0 24 24",
+                  f'<path d="M7 7 L17 16 L12 21 L12 3 L17 8 L7 17" fill="none" stroke="{C}" stroke-width="2.4" '
+                  f'stroke-linejoin="round"/>'),
+    "bluetooth_off": (26, 26, "0 0 24 24",
+                      f'<path d="M7 7 L17 16 L12 21 L12 3 L17 8 L7 17" fill="none" stroke="{C}" stroke-width="2.4" '
+                      f'stroke-linejoin="round"/><path d="M3 3 L21 21" stroke="{C}" stroke-width="2.6" '
+                      f'stroke-linecap="round"/>'),
+    "waves": (14, 26, "0 0 14 26",
+              f'<path d="M2 8 Q6 13 2 18 M7 5 Q13 13 7 21" fill="none" stroke="{C}" stroke-width="2.4" '
+              f'stroke-linecap="round"/>'),
+    "battery": (26, 26, "0 0 24 24",
+                f'<rect x="2" y="7" width="18" height="10" rx="2" fill="none" stroke="{C}" stroke-width="2"/>'
+                f'<rect x="4.5" y="9.5" width="11" height="5" fill="{C}"/><rect x="21" y="10" width="2" height="4" '
+                f'fill="{C}"/>'),
+    "chevron": (30, 36, "0 0 30 36",
+                f'<path d="M22 4 L8 18 L22 32" fill="none" stroke="{C}" stroke-width="5" stroke-linecap="round" '
+                f'stroke-linejoin="round"/>'),
+    "check": (26, 22, "0 0 26 22",
+              f'<path d="M3 11 L10 18 L23 4" fill="none" stroke="{C}" stroke-width="4" stroke-linecap="round" '
+              f'stroke-linejoin="round"/>'),
+}
+
+
+def main():
+    chrome = build.find_chrome()
+    pitch = 64
+    cells = "".join(f'<div style="position:absolute;left:{i * pitch}px;top:0"><svg width="{w}" height="{h}" '
+                    f'viewBox="{vb}" style="display:block">{body}</svg></div>'
+                    for i, (w, h, vb, body) in enumerate(ICONS.values()))
+    page = f'<html><body style="margin:0;background:#000">{cells}</body></html>'
+    with tempfile.TemporaryDirectory() as tmp:
+        html = pathlib.Path(tmp) / "icons.html"
+        png = pathlib.Path(tmp) / "icons.png"
+        html.write_text(page, encoding="utf-8")
+        build.shoot(chrome, html, png, 64, width=pitch * len(ICONS))
+        sheet = Image.open(png).convert("L")
+        out = ['/* The station\'s icons, from the boards\' drawings: made by make_icons.py; regenerate, do not edit. */',
+               '#include "st_icons.h"', '']
+        for i, (name, (w, h, _, _)) in enumerate(ICONS.items()):
+            px = sheet.crop((i * pitch, 0, i * pitch + w, h)).tobytes()
+            rows = [", ".join(f"0x{b:02x}" for b in px[r * w:(r + 1) * w]) for r in range(h)]
+            out.append(f"static const uint8_t {name}_px[] = {{\n    " + ",\n    ".join(rows) + "\n};")
+            out.append(f"const lv_image_dsc_t st_icon_{name} = {{\n"
+                       f"    .header = {{.magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_A8, .w = {w}, .h = {h}, "
+                       f".stride = {w}}},\n    .data_size = sizeof({name}_px),\n    .data = {name}_px,\n}};\n")
+        (HERE / "st_icons.c").write_text("\n".join(out), encoding="utf-8", newline="\n")
+        decl = "\n".join(f"extern const lv_image_dsc_t st_icon_{n};" for n in ICONS)
+        (HERE / "st_icons.h").write_text(
+            "/* The station's icons (make_icons.py): 8-bit alpha, drawn in the colour a screen gives them. */\n"
+            "#pragma once\n\n#include \"lvgl.h\"\n\n" + decl + "\n", encoding="utf-8", newline="\n")
+    print(len(ICONS), "icons")
+
+
+if __name__ == "__main__":
+    main()

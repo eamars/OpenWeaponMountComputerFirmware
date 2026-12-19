@@ -1,5 +1,5 @@
-/* LVGL's configuration for station_sim: the station's screens rendered on a PC, off screen. Everything not set here
- * takes LVGL's default. The station's firmware has its own (sdkconfig, through esp_lvgl_port). */
+/* LVGL's configuration for tools/sim: the devices' screens on a PC, in a window (SDL) or drawn to PNG files.
+ * Everything not set here takes LVGL's default. The devices have their own (sdkconfig, through esp_lvgl_port). */
 #ifndef LV_CONF_H
 #define LV_CONF_H
 
@@ -18,8 +18,17 @@
 #define LV_FONT_MONTSERRAT_14 1
 #define LV_FONT_DEFAULT &lv_font_montserrat_14
 #define LV_USE_FLOAT 1
+#define LV_USE_SPAN 1
 #define LV_DRAW_BUF_ALIGN 4
 #define LV_USE_DRAW_SW 1
 #define LV_DRAW_SW_COMPLEX 1
+
+#define LV_USE_SDL 1
+#define LV_SDL_INCLUDE_PATH <SDL.h>
+#define LV_SDL_RENDER_MODE LV_DISPLAY_RENDER_MODE_DIRECT
+#define LV_SDL_BUF_COUNT 1
+#define LV_SDL_FULLSCREEN 0
+#define LV_SDL_DIRECT_EXIT 1
+#define LV_SDL_MOUSEWHEEL_MODE LV_SDL_MOUSEWHEEL_MODE_ENCODER
 
 #endif

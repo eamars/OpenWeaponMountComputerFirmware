@@ -1,0 +1,59 @@
+/*
+ * The match in use and what the station keeps beside it (ADR-035, agent.md "One stage: four parts"): the match file
+ * as printed, the shooter's additions (ranges found, directions aimed or typed) and the record (what was sent, when,
+ * in what wind). From them each stage's targets as the station uses them, and where the stage stands.
+ */
+#pragma once
+
+#include <stdbool.h>
+
+#include "match_model.h"
+
+#define ST_TARGETS_MAX 32
+
+typedef enum {
+    ST_STATE_TARGETS,   /* the matchbook names no target: Targets? */
+    ST_STATE_FIND,      /* a target has no range: Ranges? */
+    ST_STATE_DROPS,     /* ranges in, holds worked out, targets still to aim: Drops ready */
+    ST_STATE_READY,     /* aimed too: Ready */
+    ST_STATE_ON,        /* the one stage the rifle holds */
+    ST_STATE_AGAIN,     /* on the rifle, and the wind moved its holds since: Send again */
+    ST_STATE_SENT,      /* sent before, shot and done */
+    ST_STATE_PLAN,      /* no holds to work out (no rifle, or no resolver): the stage as printed */
+} st_state_t;
+
+typedef struct {
+    const match_target_t *t;
+    match_range_t range;        /* in use: found at the stage, else as printed */
+    bool found;                 /* the range was added by the shooter, not printed */
+    bool has_bearing;
+    double bearing_deg;         /* from north, as the unit's compass gives it */
+    bool aimed;                 /* aimed with the station; else typed */
+} st_target_t;
+
+typedef struct {
+    const match_stage_t *s;
+    int n;                      /* its targets, no-shoots left out */
+    st_target_t t[ST_TARGETS_MAX];
+    st_state_t state;
+    char sent_at[8];            /* when it was last sent, "" when never */
+    double sent_wind_ms, sent_gust_ms, sent_from_deg;
+} st_stage_t;
+
+/* Loads the match in the card's matches/<name>/; false, with why, when it can't be read */
+bool st_data_load(const char *name, char *problem, int len);
+
+/* The match in use, or NULL */
+const match_t *st_data_match(void);
+
+/* Each stage of it, as the station uses it */
+void st_data_stage(int i, st_stage_t *out);
+
+/* The stage Enter opens: the first not yet sent */
+int st_data_next(void);
+
+/* A target's range, found at the stage (typed), kept beside the match file; false when it can't be saved */
+bool st_data_set_range(int stage, const char *target, double value, bool yards);
+
+/* A target's direction from north: aimed with the station (with its inclination), or typed */
+bool st_data_set_bearing(int stage, const char *target, double bearing_deg, bool aimed, double inclination_deg);

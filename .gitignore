@@ -21,6 +21,13 @@ __pycache__/
 # Device-test session logs (tools/remote_control/rc_run.py)
 logs/
 
-# The station's screens built on a PC (tools/station_sim): the build and its generated fonts
-build_station_sim/
-tools/station_sim/fonts/
+# The devices' screens built on a PC (tools/sim): the build, and the demo cards make_card.py writes
+build_sim/
+tools/sim/card/
+tools/sim/card_targets/
+# The station's own ESP-IDF build (station/)
+station/build/
+station/sdkconfig
+station/sdkconfig.old
+station/managed_components/
+

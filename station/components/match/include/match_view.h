@@ -49,6 +49,11 @@ lv_obj_t *match_view_match_page(lv_obj_t *parent, const match_t *m, const match_
 lv_obj_t *match_view_stage_page(lv_obj_t *parent, const match_t *m, int stage, const match_view_opts_t *o,
                                 match_view_layout_t *layout);
 
+/* A stage's picture of where things stand, in a panel the caller made: its kind (none when the stage has nothing
+ * to draw), then the picture with its title ("From above", "As drawn, no scale", "Along the range") */
+match_picture_t match_view_picture_kind(const match_stage_t *s);
+void match_view_picture(lv_obj_t *panel, const match_stage_t *s, const match_view_opts_t *o);
+
 #ifdef __cplusplus
 }
 #endif

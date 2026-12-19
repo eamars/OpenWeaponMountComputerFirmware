@@ -1,0 +1,193 @@
+/*
+ * The station on a PC (ADR-035): its own screens, in a 1280 x 720 window or drawn to PNG files.
+ *
+ *   station_sim [--card DIR] [--world FILE]                       a window: the mouse is a finger, the keys the Tab5's
+ *   station_sim [--card DIR] [--world FILE] --snap OUT PAGE...    each page ("match", "stage/3") to OUT/<page>.png
+ *
+ * A page may be followed by keys pressed once it is open, after a '+': "targets/8+{down}135" opens stage 9's
+ * targets, presses the down arrow, then types 135. Keys by name: {up} {down} {left} {right} {enter} {esc} {tab}
+ * {back}. Its picture is named by the page in view once the keys are pressed: OUT/<name>_<arg>.png.
+ *
+ * The keys: arrows, Enter, Esc, Tab and letters, as on the Tab5's keyboard.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <SDL.h>
+
+#include "libs/lodepng/lodepng.h"
+#include "lvgl.h"
+#include "sim_station.h"
+#include "st_nav.h"
+#include "st_ui.h"
+
+static void flush_none(lv_display_t *d, const lv_area_t *area, uint8_t *px) {
+    (void)area;
+    (void)px;
+    lv_display_flush_ready(d);
+}
+
+static uint32_t ticks(void) {
+    return SDL_GetTicks();
+}
+
+/* ---- the keys -------------------------------------------------------------------------------------------------- */
+
+/* Two objects take the keyboard, so Tab (which LVGL keeps for moving between them) is seen too */
+static void key_event(lv_event_t *e) {
+    if (lv_event_get_code(e) == LV_EVENT_KEY) {
+        st_nav_key(lv_event_get_key(e));
+    } else if (lv_event_get_code(e) == LV_EVENT_FOCUSED) {
+        lv_indev_t *indev = lv_indev_active();
+        if (indev && lv_indev_get_type(indev) == LV_INDEV_TYPE_KEYPAD) {
+            st_nav_key(lv_indev_get_key(indev) == LV_KEY_PREV ? LV_KEY_PREV : LV_KEY_NEXT);
+        }
+    }
+}
+
+static void keys_start(void) {
+    lv_group_t *g = lv_group_create();
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *catcher = lv_obj_create(lv_layer_sys());
+        lv_obj_remove_style_all(catcher);
+        lv_obj_set_size(catcher, 0, 0);
+        lv_obj_add_event_cb(catcher, key_event, LV_EVENT_KEY, NULL);
+        lv_obj_add_event_cb(catcher, key_event, LV_EVENT_FOCUSED, NULL);
+        lv_group_add_obj(g, catcher);
+    }
+    lv_indev_set_group(lv_sdl_keyboard_create(), g);
+}
+
+/* ---- snaps ------------------------------------------------------------------------------------------------------ */
+
+static int save_png(const char *path) {
+    lv_obj_update_layout(lv_screen_active());
+    lv_draw_buf_t *buf = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB888);
+    if (!buf) {
+        return 1;
+    }
+    unsigned w = buf->header.w, h = buf->header.h;
+    unsigned char *rgb = malloc((size_t)w * h * 3);
+    for (unsigned y = 0; y < h; y++) {
+        const uint8_t *row = buf->data + (size_t)y * buf->header.stride;
+        for (unsigned x = 0; x < w; x++) {          /* LVGL's RGB888 is blue, green, red in memory */
+            rgb[(y * w + x) * 3 + 0] = row[x * 3 + 2];
+            rgb[(y * w + x) * 3 + 1] = row[x * 3 + 1];
+            rgb[(y * w + x) * 3 + 2] = row[x * 3 + 0];
+        }
+    }
+    unsigned char *png = NULL;
+    size_t len = 0;
+    unsigned err = lodepng_encode24(&png, &len, rgb, w, h);
+    free(rgb);
+    lv_draw_buf_destroy(buf);
+    FILE *f = err ? NULL : fopen(path, "wb");
+    if (!f) {
+        lv_free(png);
+        return 1;
+    }
+    fwrite(png, 1, len, f);
+    fclose(f);
+    lv_free(png);
+    return 0;
+}
+
+/* Presses the keys after a page's '+', as the keyboard would */
+static void press(const char *keys) {
+    static const struct {
+        const char *name;
+        uint32_t key;
+    } NAMED[] = {{"{up}", LV_KEY_UP}, {"{down}", LV_KEY_DOWN}, {"{left}", LV_KEY_LEFT}, {"{right}", LV_KEY_RIGHT},
+                 {"{enter}", LV_KEY_ENTER}, {"{esc}", LV_KEY_ESC}, {"{tab}", LV_KEY_NEXT},
+                 {"{back}", LV_KEY_BACKSPACE}};
+    while (*keys) {
+        uint32_t key = (uint8_t)*keys;
+        size_t len = 1;
+        for (size_t i = 0; i < sizeof NAMED / sizeof NAMED[0]; i++) {
+            if (strncmp(keys, NAMED[i].name, strlen(NAMED[i].name)) == 0) {
+                key = NAMED[i].key;
+                len = strlen(NAMED[i].name);
+            }
+        }
+        st_nav_key(key);
+        for (int i = 0; i < 3; i++) {
+            lv_timer_handler();
+        }
+        keys += len;
+    }
+}
+
+static void settle(void) {
+    for (int i = 0; i < 5; i++) {
+        lv_timer_handler();
+    }
+}
+
+int main(int argc, char **argv) {
+    const char *card = "tools/sim/card", *world = "tools/sim/world.json", *snap = NULL;
+    int first_page = argc;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--card") == 0 && i + 1 < argc) {
+            card = argv[++i];
+        } else if (strcmp(argv[i], "--world") == 0 && i + 1 < argc) {
+            world = argv[++i];
+        } else if (strcmp(argv[i], "--snap") == 0 && i + 1 < argc) {
+            snap = argv[++i];
+            first_page = i + 1;
+            break;
+        }
+    }
+    sim_station_set(card, world);
+    lv_init();
+    lv_tick_set_cb(ticks);
+
+    if (snap) {
+        lv_display_t *d = lv_display_create(1280, 720);
+        static uint8_t buf[1280 * 72 * 4];
+        lv_display_set_buffers(d, buf, NULL, sizeof buf, LV_DISPLAY_RENDER_MODE_PARTIAL);
+        lv_display_set_flush_cb(d, flush_none);
+        st_ui_start();
+        int failed = 0;
+        for (int i = first_page; i < argc; i++) {
+            char page[128];
+            snprintf(page, sizeof page, "%s", argv[i]);
+            char *keys = strchr(page, '+');
+            if (keys) {
+                *keys++ = 0;
+            }
+            if (!st_nav_open(page)) {
+                fprintf(stderr, "no page %s\n", page);
+                failed++;
+                continue;
+            }
+            settle();
+            if (keys) {
+                press(keys);
+                settle();
+            }
+            /* named by the page in view at the end: its keys may have opened another */
+            int arg = 0;
+            const st_page_t *now = st_nav_current(&arg);
+            char path[600], name[64];
+            snprintf(name, sizeof name, "%s/%d", now->name, arg);
+            for (char *p = name; *p; p++) {
+                *p = *p == '/' ? '_' : *p;
+            }
+            snprintf(path, sizeof path, "%s/%s.png", snap, name);
+            failed += save_png(path);
+            printf("%s\n", path);
+        }
+        return failed ? 1 : 0;
+    }
+
+    lv_display_t *d = lv_sdl_window_create(1280, 720);
+    lv_sdl_window_set_title(d, "OWMC station");
+    lv_sdl_mouse_create();
+    keys_start();
+    st_ui_start();
+    for (;;) {
+        uint32_t wait = lv_timer_handler();
+        SDL_Delay(wait < 5 ? wait : 5);
+    }
+}

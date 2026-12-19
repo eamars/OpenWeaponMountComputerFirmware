@@ -1,6 +1,7 @@
 # ADR-035: the planning station, a second device for the match
 
-Status: **Draft**, not approved.
+Status: **Open**. Approved by the owner on 2026-12-19, as formal development: boards 35.0 to 35.11 are the spec the
+station is built to; the proposals 35.12 to 35.17 are left out until the owner decides on each.
 
 ## What we want
 
@@ -421,14 +422,12 @@ for a matchbook, but made from any match file by a few rules, so a new match nee
 - **Each stage's page, from its own data:** the dope, the brief, how to shoot, the main action. Ten stages
   show in two rows of five on the first page, fifteen in three, twenty in four; more go in pages.
 
-The rules are code since 2026-12-19: `station/components/match` reads a match file (format 2, below) and makes the
-match's first page and each stage's page in LVGL, as the station's firmware will. The same sources build on a PC:
-`tools/station_sim/station_sim.py` builds them with Visual Studio's compiler against the station's LVGL, and draws
-every page of any match file to a PNG, with a line a stage saying what the page chose to show. A stage's picture is
-part of it: from above when its places and targets are measured, as drawn (no scale) when read off a matchbook's
-drawing, along the range when it has only ranges. The fonts there are Montserrat (LVGL's), wider than IBM Plex Sans
-Condensed, until the station's font is fetched. Its pages follow these rules and the boards' sizes and colours; the
-pages of boards 35.1 to 35.11 are the reference, and the renderer is measured against them once they are approved.
+The rules are code since 2026-12-19: `station/components/match` reads a match file (format 2, below), and the
+station's firmware (`station/main/ui`) makes its pages to boards 35.1 to 35.11. The same sources build on a PC:
+`tools/sim/sim.py` builds them with Visual Studio's compiler against the station's LVGL and IBM Plex Sans
+Condensed, and shows them in a window, or draws any page of any match file to a PNG. A stage's picture
+(`match_view_picture`) is drawn where a stage has no dope: from above when its places and targets are measured, as
+drawn (no scale) when read off a matchbook's drawing, along the range when it has only ranges.
 
 `boards/match_render.py` runs these rules on any match file of format 1 and draws every screen of it, the first page and each
 stage, at about half size. Run on both real matchbooks (2026-12-17), all 25 stages came out whole, nothing clipped or
@@ -843,10 +842,9 @@ paper.
 
 ### 4c. The match's screens, built and drawn on a PC
 
-`station/components/match` (the match file read, its pages made in LVGL) builds on a PC with `tools/station_sim` and
-draws every page of a match file to a picture (done 2026-12-19, for format 2). It is the station firmware's own
-component: step 4's skeleton takes it as it is, and the Match page is it. Every change to the format or the rules is
-drawn here first, on the samples and the owner's 48 files, and looked at.
+`station/components/match` (the match file read) and the station's pages build on a PC with `tools/sim` and draw any
+page of a match file to a picture (the first renderer done 2026-12-19, for format 2; the pages to the boards since).
+Every change to the format or the rules is drawn here first, on the samples and the owner's 48 files, and looked at.
 
 ### 5. On a Tab5: the first hour
 
@@ -1050,7 +1048,9 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 
 ## How the unit shows it works
 
-- [ ] The owner approves boards 35.0 to 35.11, and decides on each proposal, 35.12 to 35.17 (step 8). What only hands and a real panel judge, each in the owner's hands:
+- [x] The owner approves boards 35.0 to 35.11 (2026-12-19).
+- [ ] The owner decides on each proposal, 35.12 to 35.17 (step 8).
+- [ ] What only hands and a real panel judge, each in the owner's hands:
   - the type at arm's length: a screen's picture full height on a 6.1" phone in landscape is close to real size, so
     this one can be done before a Tab5 arrives;
   - on a Tab5: the light theme in full sun; gloves on the 96 px rows and the wind's ring; aiming the station at a

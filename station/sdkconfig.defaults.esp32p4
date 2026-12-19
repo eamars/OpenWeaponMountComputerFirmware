@@ -1,0 +1,16 @@
+# The Tab5's ESP32-P4 (ADR-035). The target is in sdkconfig.defaults; everything else is here.
+# The chip's revision is checked on the owner's Tab5 at its first start (step 5)
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_FREERTOS_HZ=1000
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+# LVGL: the station's own fonts only (station/main/fonts), RGB565 as the panel takes it
+CONFIG_LV_COLOR_DEPTH_16=y
+CONFIG_LV_FONT_MONTSERRAT_14=y
+CONFIG_LV_USE_FLOAT=y
+CONFIG_LV_USE_OBSERVER=y

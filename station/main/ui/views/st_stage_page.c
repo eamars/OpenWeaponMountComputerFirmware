@@ -1,0 +1,425 @@
+/*
+ * 35.2 A stage: the dope in the matchbook's columns, each target's row on the rifle's card, the holds biggest; the
+ * course of fire as printed beside it; the step to the rifle in the corner. And the course of fire whole, a page of
+ * its own.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "st_data.h"
+#include "st_holds.h"
+#include "st_icons.h"
+#include "match_view.h"
+#include "st_kit.h"
+#include "st_pictures.h"
+#include "st_platform.h"
+#include "st_views.h"
+
+#define CARD_ROWS 12                /* the rifle's dope card: 10, 12 (its default) or 15 rows, named A, B, C... */
+#define TABLE_Y 192
+#define ROW0 224
+#define ROW_STEP 80
+#define ROW_H 72
+
+enum { COL_RIFLE, COL_TARGET, COL_RANGE, COL_SIZE, COL_DROP, COL_WIND, N_COLS };
+static const int COL_W_BOARD[N_COLS] = {76, 100, 128, 116, 120, 216};
+static int COL_W[N_COLS];             /* this page's: Range widens to hold its Range? tag */
+
+void st_stage_title(int stage, char *out, int len) {
+    const match_t *m = st_data_match();
+    const match_stage_t *s = &m->stages[stage];
+    snprintf(out, len, "%s %s", match_word(m), s->id);
+    if (s->name && s->name[0]) {
+        size_t n = strlen(out);
+        snprintf(out + n, len - n, " \xe2\x80\xa2 %s", s->name);
+    }
+}
+
+void st_clock_words(double rel_deg, char *out, int len) {
+    int halves = (int)lround(fmod(fmod(rel_deg, 360) + 360, 360) / 15) % 24;
+    int h = halves / 2;
+    snprintf(out, len, "%d:%s", h == 0 ? 12 : h, halves % 2 ? "30" : "00");
+}
+
+void st_wind_words(int stage, char *out, int len) {
+    st_wind_t w = st_platform_wind();
+    st_stage_t st;
+    st_data_stage(stage, &st);
+    if (!w.known) {
+        snprintf(out, len, "No wind yet");
+        return;
+    }
+    if (st.n > 0 && st.t[0].has_bearing) {
+        char clock[8];
+        st_clock_words(w.from_deg - st.t[0].bearing_deg, clock, sizeof clock);
+        snprintf(out, len, "Wind %.1f / %.1f m/s from %s at %s", w.speed_ms, w.gust_ms, clock, st.t[0].t->id);
+    } else {
+        snprintf(out, len, "Wind %.1f / %.1f m/s from %.0f\xc2\xb0", w.speed_ms, w.gust_ms, w.from_deg);
+    }
+}
+
+/* ---- the dope ------------------------------------------------------------------------------------------------------ */
+
+typedef struct {
+    bool has;
+    st_hold_t h;
+    char key[24];                   /* the holds as shown: targets with the same share a row of the rifle's card */
+    char letter;
+} row_holds_t;
+
+static double target_mm(const match_target_t *t) {
+    if (t->w_mm > 0) {
+        return t->w_mm;
+    }
+    double big = 0;
+    for (int i = 0; i < t->n_parts; i++) {
+        big = fmax(big, t->parts[i].w_mm);
+    }
+    return big;
+}
+
+static int work_out(const st_stage_t *st, row_holds_t *rows) {
+    st_wind_t w = st_platform_wind();
+    double ref = st->n > 0 && st->t[0].has_bearing ? st->t[0].bearing_deg : 0;
+    int used = 0;
+    for (int i = 0; i < st->n; i++) {
+        row_holds_t *r = &rows[i];
+        memset(r, 0, sizeof *r);
+        const st_target_t *t = &st->t[i];
+        double line = t->has_bearing ? t->bearing_deg : ref;
+        if (!w.known || !t->range.set ||
+            !st_holds_for(match_range_m(t->range), w.speed_ms, w.gust_ms, w.from_deg - line, &r->h)) {
+            continue;
+        }
+        r->has = true;
+        snprintf(r->key, sizeof r->key, "%.1f %c%.1f %.1f", r->h.drop, r->h.right ? 'R' : 'L', r->h.wind, r->h.gust);
+        for (int k = 0; k < i && !r->letter; k++) {
+            if (rows[k].has && strcmp(rows[k].key, r->key) == 0) {
+                r->letter = rows[k].letter;
+            }
+        }
+        if (!r->letter) {
+            r->letter = (char)('A' + used++);
+        }
+    }
+    return used;
+}
+
+static lv_obj_t *cell(lv_obj_t *row, int x, int w, int h) {
+    lv_obj_t *c = st_box(row, x, 0, w, h);
+    lv_obj_set_event_bubble(c, true);
+    return st_stacked(c, 16);
+}
+
+static void table(lv_obj_t *scr, const st_stage_t *st, const row_holds_t *holds, bool cols[N_COLS]) {
+    static const char *const HEAD[N_COLS] = {"Rifle", "Target", "Range", "Size, mil", "Drop and wind, mil", ""};
+    int x = ST_X0;
+    for (int c = 0; c < N_COLS; c++) {
+        if (!cols[c]) {
+            continue;
+        }
+        if (c != COL_WIND) {
+            int w = c == COL_DROP ? COL_W[COL_DROP] + COL_W[COL_WIND] - 16 : COL_W[c] - 16;
+            st_text(scr, x + 16, TABLE_Y, w, HEAD[c], ST_CAP, st_c->caption, LV_TEXT_ALIGN_LEFT, 30);
+        }
+        x += COL_W[c];
+    }
+    int table_w = x - ST_X0;
+    /* the rows scroll under the heads when there are more than fit */
+    lv_obj_t *list = st_box(scr, ST_X0, ROW0, table_w, 640 - ROW0);
+    lv_obj_set_scrollable(list, true);
+    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
+    for (int i = 0; i < st->n; i++) {
+        const st_target_t *t = &st->t[i];
+        lv_obj_t *row = st_card(list, 0, i * ROW_STEP, table_w, ROW_H, st_c->card, false);
+        int cx = 0;
+        char s[32];
+        for (int c = 0; c < N_COLS; c++) {
+            if (!cols[c]) {
+                continue;
+            }
+            /* a row with no range has no size or holds: its Range? takes the rest of the row */
+            int cw = COL_W[c];
+            lv_obj_t *col = cell(row, cx, cw, ROW_H);
+            switch (c) {
+            case COL_RIFLE:
+                snprintf(s, sizeof s, "%c", holds[i].has ? holds[i].letter : '-');
+                st_line(col, holds[i].has ? s : "\xe2\x80\x93", ST_VALUE, st_c->ink, 0);
+                break;
+            case COL_TARGET:
+                st_line(col, t->t->id, ST_VALUE, st_c->ink, COL_W[c] - 24);
+                break;
+            case COL_RANGE:
+                if (t->range.set) {
+                    snprintf(s, sizeof s, "%s%g %s", t->range.approx ? "\xe2\x89\x88" : "", t->range.value,
+                             t->range.yards ? "yd" : "m");
+                    st_line(col, s, 32, st_c->ink, 0);
+                } else {
+                    st_tag(col, "Range?", ST_CAP);
+                }
+                break;
+            case COL_SIZE:
+                if (t->range.set && target_mm(t->t) > 0) {
+                    snprintf(s, sizeof s, "%.2f", target_mm(t->t) / match_range_m(t->range));
+                    st_line(col, s, ST_BODY, st_c->caption, 0);
+                }
+                break;
+            case COL_DROP:
+                if (holds[i].has) {
+                    snprintf(s, sizeof s, "%.1f", holds[i].h.drop);
+                    st_line(col, s, ST_HOLD, st_c->ink, 0);
+                }
+                break;
+            case COL_WIND:
+                if (holds[i].has) {
+                    lv_obj_t *g = st_spans(col, COL_W[c] - 16, ST_HOLD, 1);
+                    snprintf(s, sizeof s, "%c%.1f", holds[i].h.right ? 'R' : 'L', holds[i].h.wind);
+                    st_span(g, s, st_c->ink, ST_HOLD);
+                    snprintf(s, sizeof s, " /%.1f", holds[i].h.gust);
+                    st_span(g, s, st_c->caption, ST_BODY);
+                }
+                break;
+            default:
+                break;
+            }
+            cx += COL_W[c];
+        }
+    }
+}
+
+/* ---- the header and the step to the rifle --------------------------------------------------------------------------- */
+
+static void open_targets(void *arg) {
+    st_nav_go(&st_page_targets, (int)(intptr_t)arg);
+}
+
+static void open_wind(void *arg) {
+    st_nav_go(&st_page_wind, (int)(intptr_t)arg);
+}
+
+/* How far the holds moved since the stage was sent, in tenths of a mil: the most any target's moved */
+static int moved_tenths(const st_stage_t *st) {
+    st_wind_t w = st_platform_wind();
+    double ref = st->n > 0 && st->t[0].has_bearing ? st->t[0].bearing_deg : 0, most = 0;
+    for (int i = 0; i < st->n && w.known; i++) {
+        const st_target_t *t = &st->t[i];
+        double line = t->has_bearing ? t->bearing_deg : ref;
+        st_hold_t then, now;
+        if (!t->range.set ||
+            !st_holds_for(match_range_m(t->range), st->sent_wind_ms, st->sent_gust_ms, st->sent_from_deg - line, &then) ||
+            !st_holds_for(match_range_m(t->range), w.speed_ms, w.gust_ms, w.from_deg - line, &now)) {
+            continue;
+        }
+        double sw = then.right ? then.wind : -then.wind, nw = now.right ? now.wind : -now.wind;
+        most = fmax(most, fmax(fabs(round(sw * 10) - round(nw * 10)), fabs(round(then.drop * 10) - round(now.drop * 10))));
+    }
+    return (int)most;
+}
+
+static void back_tap(void *arg) {
+    (void)arg;
+    st_nav_back();
+}
+
+static void open_brief(void *arg) {
+    st_nav_go(&st_page_brief, (int)(intptr_t)arg);
+}
+
+/* The step to the rifle, in each of the stage's states; none where the stage has nothing to send */
+static const char *send_action(lv_obj_t *scr, int x, const st_stage_t *st, int moved_tenths, int stage) {
+    lv_obj_t *b = NULL;
+    const char *enter = NULL;
+    char t[32];
+    if (st->state == ST_STATE_PLAN || st->state == ST_STATE_SENT) {
+        return NULL;
+    }
+    if (st->state == ST_STATE_TARGETS) {
+        b = st_action(scr, x, ST_EDGE, 300, 96, "Add targets", "the matchbook names none");
+        enter = "add targets";
+    } else if (st->state == ST_STATE_FIND) {
+        b = st_action(scr, x, ST_EDGE, 300, 96, "Find ranges", "at the stage");
+        enter = "find ranges";
+        st_on_tap(b, open_targets, (void *)(intptr_t)stage);
+    } else if (!st_platform_wind().known) {
+        b = st_action(scr, x, ST_EDGE, 300, 96, "Wind", "then Send");
+        enter = "the wind";
+        st_on_tap(b, open_wind, (void *)(intptr_t)stage);
+    } else if (st_platform_link(ST_LINK_RIFLE) == ST_LINK_OFF) {
+        b = st_card(scr, x, ST_EDGE, 300, 96, st_c->card, true);
+        lv_obj_t *col = st_stacked(b, 0);
+        lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        st_tag(col, "Rifle not connected", ST_CAP);
+        st_line(col, "Try again", ST_BODY, st_c->ink, 0);
+        enter = "try again";
+    } else if (st->state == ST_STATE_ON) {
+        b = st_card(scr, x, ST_EDGE, 300, 96, st_c->card, true);
+        lv_obj_t *col = st_stacked(b, 0);
+        lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_t *line = lv_obj_create(col);
+        lv_obj_remove_style_all(line);
+        lv_obj_set_size(line, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(line, 8, 0);
+        st_icon(line, &st_icon_check, st_c->ink);
+        st_line(line, "On the rifle", 28, st_c->ink, 0);
+        snprintf(t, sizeof t, "since %s", st->sent_at);
+        st_line(col, t, ST_CAP, st_c->caption, 0);
+    } else if (st->state == ST_STATE_AGAIN) {
+        snprintf(t, sizeof t, "holds moved %.1f", moved_tenths / 10.0);
+        b = st_action(scr, x, ST_EDGE, 300, 96, "Send again", t);
+        enter = "send again";
+    } else {
+        b = st_action(scr, x, ST_EDGE, 300, 96, "Send to the rifle", "then Pull on the rifle");
+        enter = "send to the rifle";
+    }
+    if (b) {
+        st_focus_add(b, true);
+    }
+    return enter;
+}
+
+static void build(lv_obj_t *scr, int stage) {
+    const match_t *m = st_data_match();
+    st_rail(scr, ST_PART_MATCH);
+    if (!m || stage < 0 || stage >= m->n_stages) {
+        return;
+    }
+    st_stage_t st;
+    st_data_stage(stage, &st);
+    row_holds_t holds[ST_TARGETS_MAX];
+    int used = work_out(&st, holds);
+
+    /* the header: back, the stage, How to shoot, the step to the rifle */
+    char title[96], sub[96] = "", t[48];
+    st_stage_title(stage, title, sizeof title);
+    if (st.s->rounds >= 0) {
+        snprintf(sub, sizeof sub, "%d rounds", st.s->rounds);
+    }
+    if (st.s->time.has_s) {
+        size_t n = strlen(sub);
+        snprintf(sub + n, sizeof sub - n, "%s%g s", n ? " \xe2\x80\xa2 " : "", st.s->time.s);
+    } else if (st.s->time.text) {
+        size_t n = strlen(sub);
+        snprintf(sub + n, sizeof sub - n, "%s%s", n ? " \xe2\x80\xa2 " : "", st.s->time.text);
+    }
+    lv_obj_t *back = st_back(scr, ST_X0, ST_EDGE);
+    st_on_tap(back, back_tap, NULL);
+    bool holds_here = st_holds_present() && st.state != ST_STATE_TARGETS;
+    int tw = ST_CW - 96 - 220 - 300 - 3 * ST_GAP;
+    st_page_title(scr, ST_X0 + 96 + ST_GAP, ST_EDGE, tw, title, sub, 32);
+    if (holds_here) {
+        lv_obj_t *how = st_card(scr, ST_X0 + ST_CW - 300 - ST_GAP - 220, ST_EDGE, 220, 96, st_c->card, true);
+        st_centred(how, "How to shoot", ST_BODY, st_c->ink, "no plan yet", st_c->caption, ST_CAP);
+    }
+    const char *enter = send_action(scr, ST_X0 + ST_CW - 300, &st, moved_tenths(&st), stage);
+
+    /* what the dope is worked out from, and how much of the rifle's card it takes */
+    lv_obj_t *wl = st_box(scr, ST_X0, 136, ST_CW, 44);
+    if (holds_here) {
+        char rifle[40] = "", line[64];
+        st_holds_rifle(rifle, sizeof rifle, line, sizeof line);
+        st_wind_t w = st_platform_wind();
+        st_wind_words(stage, t, sizeof t);
+        lv_obj_t *left = st_spans(wl, ST_CW - 220, ST_BODY, 1);
+        st_span(left, t, st_c->ink, ST_BODY);
+        char more[80];
+        snprintf(more, sizeof more, " \xe2\x80\xa2 %s \xe2\x80\xa2 the last %d min", rifle, w.window_min);
+        st_span(left, more, st_c->caption, ST_CAP);
+        lv_obj_align(left, LV_ALIGN_LEFT_MID, 0, 0);
+        if (used > CARD_ROWS) {
+            snprintf(t, sizeof t, "%d rows: the rifle's card takes %d", used, CARD_ROWS);
+            lv_obj_align(st_tag(wl, t, ST_CAP), LV_ALIGN_RIGHT_MID, 0, 0);
+        } else if (used > 0) {
+            snprintf(t, sizeof t, "%d of %d rows", used, CARD_ROWS);
+            lv_obj_align(st_line(wl, t, ST_CAP, st_c->caption, 0), LV_ALIGN_RIGHT_MID, 0, 0);
+        }
+    } else if (!st_holds_present() && st.n > 0) {
+        /* what the holds lack, said as it is */
+        const char *why = !st_holds_resolver() ? "Holds need the ballistic resolver" : "Holds need a rifle: choose one in Rifles";
+        lv_obj_align(st_line(wl, why, ST_CAP, st_c->caption, 0), LV_ALIGN_LEFT_MID, 0, 0);
+    }
+
+    /* the dope: a column only where the stage has its data */
+    bool cols[N_COLS] = {holds_here, true, false, false, holds_here, holds_here};
+    memcpy(COL_W, COL_W_BOARD, sizeof COL_W);
+    for (int i = 0; i < st.n; i++) {
+        if (!st.t[i].range.set) {
+            int tag = st_text_width("Range?", ST_BODY) + 24 + 32;
+            COL_W[COL_RANGE] = tag > COL_W[COL_RANGE] ? tag : COL_W[COL_RANGE];
+        }
+    }
+    for (int i = 0; i < st.n; i++) {
+        cols[COL_RANGE] = true;
+        cols[COL_SIZE] |= st.t[i].range.set && target_mm(st.t[i].t) > 0;
+    }
+    int table_w = 0;
+    for (int c = 0; c < N_COLS; c++) {
+        table_w += cols[c] ? COL_W[c] : 0;
+    }
+    /* the dope when its targets have ranges or sizes, else the stage's picture (match_file.md), else the words alone */
+    bool any_range = false;
+    for (int i = 0; i < st.n; i++) {
+        any_range |= st.t[i].range.set;
+    }
+    bool picture = !any_range && match_view_picture_kind(st.s) != MATCH_PICTURE_NONE;
+    if (picture) {
+        const match_view_opts_t opts = {.fonts = {st_font(24), st_font(32), st_font(40), st_font(48)}};
+        table_w = 756;
+        match_view_picture(st_panel(scr, ST_X0, TABLE_Y, table_w, 640 - TABLE_Y), st.s, &opts);
+    } else if (st.n > 0) {
+        table(scr, &st, holds, cols);
+    }
+
+    /* the matchbook's words, and what is done to it: its Targets and Change */
+    int bx = st.n > 0 || picture ? ST_X0 + table_w + ST_GAP : ST_X0;
+    int bw = ST_X0 + ST_CW - bx, bh = 640 - TABLE_Y - 96 - ST_GAP;
+    lv_obj_t *brief = st_card(scr, bx, TABLE_Y, bw, bh, st_c->card, true);
+    int clip = (bh - 72) / 32 * 32;
+    lv_obj_t *words = st_box(brief, 20, 14, bw - 40, clip);
+    lv_obj_set_event_bubble(words, true);
+    lv_obj_t *g = st_spans(words, bw - 40, ST_CAP, clip / 32);
+    lv_obj_set_style_text_line_space(g, 32 - lv_font_get_line_height(st_font(ST_CAP)), 0);
+    st_span(g, "Course of fire\n", st_c->caption, ST_CAP);
+    st_span(g, st.s->brief ? st.s->brief : "", st_c->soft, ST_CAP);
+    lv_obj_t *whole = st_line(brief, "Read it whole", ST_CAP, st_c->ink, 0);
+    lv_obj_align(whole, LV_ALIGN_BOTTOM_RIGHT, -20, -12 - 6);
+    st_on_tap(brief, open_brief, (void *)(intptr_t)stage);
+    int half = (bw - ST_GAP) / 2;
+    lv_obj_t *targets = st_button(scr, bx, TABLE_Y + bh + ST_GAP, half, 96, "Targets", "range, aim");
+    st_on_tap(targets, open_targets, (void *)(intptr_t)stage);
+    lv_obj_t *change = st_button(scr, bx + half + ST_GAP, TABLE_Y + bh + ST_GAP, half, 96, "Change", "the stage");
+    st_focus_add(brief, false);
+    st_focus_add(targets, false);
+    st_focus_add(change, false);
+
+    const char *keys[] = {"Enter", enter, "\xe2\x86\x91 \xe2\x86\x93", "targets", "Tab", "the next part", "Esc",
+                          "the match", NULL};
+    st_key_strip(scr, enter ? keys : keys + 2);
+}
+
+const st_page_t st_page_stage = {.name = "stage", .part = ST_PART_MATCH, .build = build};
+
+/* ---- the course of fire, whole --------------------------------------------------------------------------------------- */
+
+static void build_brief(lv_obj_t *scr, int stage) {
+    const match_t *m = st_data_match();
+    st_rail(scr, ST_PART_MATCH);
+    if (!m || stage < 0 || stage >= m->n_stages) {
+        return;
+    }
+    char title[96];
+    st_stage_title(stage, title, sizeof title);
+    lv_obj_t *back = st_back(scr, ST_X0, ST_EDGE);
+    st_on_tap(back, back_tap, NULL);
+    st_page_title(scr, ST_X0 + 96 + ST_GAP, ST_EDGE, ST_CW - 96 - ST_GAP, title, "the course of fire, as printed", 32);
+    lv_obj_t *box = st_box(scr, ST_X0, 128, ST_CW, 512);
+    lv_obj_set_scrollable(box, true);
+    lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_OFF);
+    st_text(box, 28, 20, ST_CW - 56, m->stages[stage].brief, ST_BODY, st_c->ink, LV_TEXT_ALIGN_LEFT, 43);
+    const char *keys[] = {"\xe2\x86\x91 \xe2\x86\x93", "scroll", "Esc", "back to the stage", NULL};
+    st_key_strip(scr, keys);
+}
+
+const st_page_t st_page_brief = {.name = "brief", .part = ST_PART_MATCH, .build = build_brief};

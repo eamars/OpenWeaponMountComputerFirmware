@@ -1,0 +1,24 @@
+/* The station's pages, one file each, as the boards draw them (ADR-035). */
+#pragma once
+
+#include "st_nav.h"
+
+extern const st_page_t st_page_match;      /* 35.1 the match */
+extern const st_page_t st_page_stage;      /* 35.2 a stage: its dope and the step to the rifle (arg: the stage) */
+extern const st_page_t st_page_brief;      /* 35.2 the course of fire, whole (arg: the stage) */
+extern const st_page_t st_page_targets;    /* 35.3 a stage's targets: range and direction (arg: the stage) */
+extern const st_page_t st_page_aim;        /* 35.3 aiming at the open target */
+extern const st_page_t st_page_wind;       /* 35.3 the wind, typed or picked on the clock at T1 */
+extern const st_page_t st_page_north;      /* 35.3 north, given to the station */
+extern const st_page_t st_page_weather;    /* 35.4 */
+extern const st_page_t st_page_rifles;     /* 35.5 */
+extern const st_page_t st_page_settings;   /* 35.12, a proposal: the page is empty until it is decided */
+
+/* "Stage 4 • Port holes": the stage's word, its id and its name */
+void st_stage_title(int stage, char *out, int len);
+
+/* "Wind 2.0 / 3.5 m/s from 3:00 at T1", against T1's line */
+void st_wind_words(int stage, char *out, int len);
+
+/* Where the wind is from against a line, as the unit says it: 0:30 steps, 12:00 down the range */
+void st_clock_words(double rel_deg, char *out, int len);
