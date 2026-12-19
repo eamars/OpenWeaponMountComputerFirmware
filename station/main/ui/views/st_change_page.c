@@ -204,7 +204,7 @@ static void build(lv_obj_t *scr, int stage) {
     st_on_tap(st_button(scr, ST_X0 + ST_CW - 240 - 2 * ST_GAP - 400, ST_EDGE, 200, 96, "As printed", NULL),
               printed_tap, NULL);
     st_on_tap(st_button(scr, ST_X0 + ST_CW - 240 - ST_GAP - 200, ST_EDGE, 200, 96, "Cancel", NULL), cancel_tap, NULL);
-    lv_obj_t *done = st_card(scr, ST_X0 + ST_CW - 240, ST_EDGE, 240, 96, st_c->main, true);
+    lv_obj_t *done = st_main(scr, ST_X0 + ST_CW - 240, ST_EDGE, 240, 96);
     st_centred(done, "Done", 30, st_c->on, NULL, st_c->on, ST_CAP);
     st_on_tap(done, done_tap, NULL);
     st_focus_add(done, true);

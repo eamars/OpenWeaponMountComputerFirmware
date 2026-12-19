@@ -46,5 +46,13 @@ typedef struct {
 
 extern const st_colours_t *st_c;    /* the colours in use */
 
+/* The skins (ADR-035 "Skins", the unit's three, ADR-028): her colours by their meaning, her trim on the main action.
+ * The yellow tag and green mean the same in every skin, so they stay. */
+typedef enum { ST_SKIN_STANDARD, ST_SKIN_CLAUDE, ST_SKIN_DEEPSEEK, ST_SKINS } st_skin_t;
+
+/* Wear a skin by its setting's name ("standard", "claude", "deepseek"); any other is Standard. Before the first page. */
+void st_theme_use(const char *skin);
+st_skin_t st_theme_skin(void);
+
 /* The font at a size the boards use (24, 28, 30, 32, 36, 40, 48); the nearest below for any other */
 const lv_font_t *st_font(int size);

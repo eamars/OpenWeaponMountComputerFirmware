@@ -2,6 +2,7 @@
 
 #include "st_data.h"
 #include "st_platform.h"
+#include "st_theme.h"
 #include "st_views.h"
 
 /* The wind in use changed: the pages that show holds made again, the numbers changing in place (35.11). Not the
@@ -26,6 +27,8 @@ static void data_changed(void) {
 }
 
 void st_ui_start(void) {
+    char skin[16];
+    st_theme_use(st_platform_setting("skin", skin, sizeof skin) ? skin : "standard");
     /* the parts' first pages first: each part opens on the first page registered for it */
     st_nav_register(&st_page_match);
     st_nav_register(&st_page_weather);

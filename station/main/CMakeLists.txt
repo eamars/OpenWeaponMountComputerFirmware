@@ -3,5 +3,5 @@
 # so they build on a PC too (tools/sim).
 file(GLOB_RECURSE SRC_FILES "*.c")  # a new file needs `idf.py reconfigure`
 idf_component_register(SRCS ${SRC_FILES}
-                       INCLUDE_DIRS app services ui ui/core ui/views fonts
+                       INCLUDE_DIRS app services ui ui/core ui/views fonts skins
                        REQUIRES lvgl match cjson resolver m5stack_tab5 nvs_flash)

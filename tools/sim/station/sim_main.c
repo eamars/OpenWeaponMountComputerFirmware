@@ -5,6 +5,7 @@
  *   station_sim [--card DIR] [--world FILE] --snap OUT PAGE...    each page ("match", "stage/3") to OUT/<page>.png
  *   --settle MS before --snap: how long each page and its keys run before the picture (450: its motion done)
  *   keys after '+' also take {wind} (the wind rises 1 m/s) and {pull} (the rifle's Pull)
+ *   --skin NAME before --snap: wear that skin (standard, claude, deepseek) in place of the world's
  *   --match NAME before --snap: that match folder in use in place of the world's (the world file is not changed)
  *
  * A page may be followed by keys pressed once it is open, after a '+': "targets/8+{down}135" opens stage 9's
@@ -170,7 +171,7 @@ static void settle(void) {
 }
 
 int main(int argc, char **argv) {
-    const char *card = "tools/sim/card", *world = "tools/sim/world.json", *snap = NULL, *match = NULL;
+    const char *card = "tools/sim/card", *world = "tools/sim/world.json", *snap = NULL, *match = NULL, *skin = NULL;
     int first_page = argc;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--card") == 0 && i + 1 < argc) {
@@ -179,6 +180,8 @@ int main(int argc, char **argv) {
             world = argv[++i];
         } else if (strcmp(argv[i], "--match") == 0 && i + 1 < argc) {
             match = argv[++i];
+        } else if (strcmp(argv[i], "--skin") == 0 && i + 1 < argc) {
+            skin = argv[++i];
         } else if (strcmp(argv[i], "--settle") == 0 && i + 1 < argc) {
             s_settle_ms = (uint32_t)atoi(argv[++i]);
         } else if (strcmp(argv[i], "--snap") == 0 && i + 1 < argc) {
@@ -190,6 +193,9 @@ int main(int argc, char **argv) {
     sim_station_set(card, world);
     if (match) {
         st_platform_set_setting("match", match);
+    }
+    if (skin) {
+        st_platform_set_setting("skin", skin);
     }
     lv_init();
     lv_tick_set_cb(ticks);

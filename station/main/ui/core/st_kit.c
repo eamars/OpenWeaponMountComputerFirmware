@@ -1,5 +1,7 @@
 #include "st_kit.h"
 
+#include "st_skin_art.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -93,8 +95,23 @@ lv_obj_t *st_button(lv_obj_t *parent, int x, int y, int w, int h, const char *la
     return b;
 }
 
-lv_obj_t *st_action(lv_obj_t *parent, int x, int y, int w, int h, const char *label, const char *sub) {
+lv_obj_t *st_main(lv_obj_t *parent, int x, int y, int w, int h) {
     lv_obj_t *b = st_card(parent, x, y, w, h, st_c->main, true);
+    const st_trim_t *t = &st_trims[st_theme_skin()];
+    int tw = (int)t->image.header.w, th = (int)t->image.header.h;
+    if (t->image.data && w >= tw + t->right + ST_RADIUS && h >= th + t->top) {
+        /* over the fill and under the words: the first child, placed in the corner */
+        lv_obj_t *img = lv_image_create(b);
+        lv_image_set_src(img, &t->image);
+        lv_obj_set_pos(img, w - t->right - tw, t->top);
+        lv_obj_set_clickable(img, false);
+        lv_obj_set_event_bubble(img, true);
+    }
+    return b;
+}
+
+lv_obj_t *st_action(lv_obj_t *parent, int x, int y, int w, int h, const char *label, const char *sub) {
+    lv_obj_t *b = st_main(parent, x, y, w, h);
     st_centred(b, label, ST_BODY, st_c->on, sub, st_c->on_soft, ST_CAP);
     return b;
 }
@@ -228,7 +245,7 @@ void st_keypad(lv_obj_t *parent, int x, int y, int w, int kh, bool main, void (*
         bool digit = KEYS[i][1] == 0;
         lv_obj_t *b;
         if (i == 11 && main) {
-            b = st_card(parent, kx, ky, kw, kh, st_c->main, true);
+            b = st_main(parent, kx, ky, kw, kh);
             st_centred(b, "Next", 30, st_c->on, NULL, st_c->on, ST_CAP);
         } else {
             b = st_card(parent, kx, ky, kw, kh, st_c->card, true);

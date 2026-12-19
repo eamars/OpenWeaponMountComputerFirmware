@@ -146,7 +146,7 @@ static void build(lv_obj_t *scr, int arg) {
             snprintf(more, sizeof more, "%d more to check", f->n_checks - shown);
             st_line(col, more, ST_BODY, st_c->ink, 0);
         }
-        lv_obj_t *use = st_card(scr, RX, 544, RW, 96, st_c->main, true);
+        lv_obj_t *use = st_main(scr, RX, 544, RW, 96);
         st_centred(use, "Use this match", 30, st_c->on, NULL, st_c->on, ST_CAP);
         st_on_tap(use, use_tap, NULL);
     }

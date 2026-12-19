@@ -1,5 +1,7 @@
 #include "st_theme.h"
 
+#include <string.h>
+
 LV_FONT_DECLARE(plex_24)
 LV_FONT_DECLARE(plex_28)
 LV_FONT_DECLARE(plex_30)
@@ -29,7 +31,37 @@ static const st_colours_t LIGHT_STANDARD = {
     .amber = LV_COLOR_MAKE(0x8f, 0x56, 0x00),
 };
 
+/* Her colours, each the light theme's by its role (station_boards.py, SKINS); the tag, green and amber stay */
+#define HEX(v) LV_COLOR_MAKE(((v) >> 16) & 0xff, ((v) >> 8) & 0xff, (v) & 0xff)
+static const st_colours_t LIGHT_CLAUDE = {
+    .screen = HEX(0xfffaf2), .card = HEX(0xf3e3cb), .current = HEX(0xffd2a3), .main = HEX(0xc4603f),
+    .accent = HEX(0xc8611e), .ink = HEX(0x2a2024), .caption = HEX(0x6e5a52), .soft = HEX(0x3d2f2c),
+    .on = HEX(0xfffdf8), .on_soft = HEX(0xffe9d9), .tag = HEX(0xffcf4d), .live = HEX(0x2e7d32), .line = HEX(0xa8907e),
+    .panel = HEX(0xfffdf8), .frame = HEX(0xe0c9a8), .danger = HEX(0xd9465f), .amber = HEX(0x8f5600),
+};
+static const st_colours_t LIGHT_DEEPSEEK = {
+    .screen = HEX(0xf5f9ff), .card = HEX(0xe3eaf7), .current = HEX(0xc9d8ff), .main = HEX(0x4361f0),
+    .accent = HEX(0x3651d6), .ink = HEX(0x1b2550), .caption = HEX(0x4f5d86), .soft = HEX(0x24305e),
+    .on = HEX(0xffffff), .on_soft = HEX(0xdfe8ff), .tag = HEX(0xffcf4d), .live = HEX(0x2e7d32), .line = HEX(0x8fa2d8),
+    .panel = HEX(0xffffff), .frame = HEX(0xb9c8f5), .danger = HEX(0xd9435f), .amber = HEX(0x8f5600),
+};
+
 const st_colours_t *st_c = &LIGHT_STANDARD;
+static st_skin_t s_skin = ST_SKIN_STANDARD;
+
+void st_theme_use(const char *skin) {
+    static const char *const NAMES[ST_SKINS] = {"standard", "claude", "deepseek"};
+    static const st_colours_t *const COLOURS[ST_SKINS] = {&LIGHT_STANDARD, &LIGHT_CLAUDE, &LIGHT_DEEPSEEK};
+    s_skin = ST_SKIN_STANDARD;
+    for (int i = 0; i < ST_SKINS && skin; i++) {
+        s_skin = strcmp(skin, NAMES[i]) == 0 ? (st_skin_t)i : s_skin;
+    }
+    st_c = COLOURS[s_skin];
+}
+
+st_skin_t st_theme_skin(void) {
+    return s_skin;
+}
 
 const lv_font_t *st_font(int size) {
     static const struct {

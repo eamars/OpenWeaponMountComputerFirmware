@@ -183,7 +183,7 @@ static void build(lv_obj_t *scr, int arg) {
     const st_rifle_t *r = &s_list[open];
     bool this_in_use = any_in_use && strcmp(r->name, in_use.name) == 0;
     if (!this_in_use) {                             /* for the rifle in use it is not drawn: the tick says it */
-        lv_obj_t *use = st_card(scr, ST_X0 + ST_CW - 220 - ST_GAP - 280, ST_EDGE, 280, 96, st_c->main, true);
+        lv_obj_t *use = st_main(scr, ST_X0 + ST_CW - 220 - ST_GAP - 280, ST_EDGE, 280, 96);
         st_centred(use, "Use this rifle", ST_BODY, st_c->on, NULL, st_c->on, ST_CAP);
         st_on_tap(use, use_tap, NULL);
     }

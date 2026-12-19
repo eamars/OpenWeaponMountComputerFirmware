@@ -159,7 +159,7 @@ static void build(lv_obj_t *scr, int stage) {
     }
     st_on_tap(st_back(scr, ST_X0, ST_EDGE), back_tap, NULL);
     st_page_title(scr, ST_X0 + 96 + ST_GAP, ST_EDGE, ST_CW - 96 - 240 - 3 * ST_GAP, title, sub, 32);
-    lv_obj_t *done = st_card(scr, ST_X0 + ST_CW - 240, ST_EDGE, 240, 96, st_c->main, true);
+    lv_obj_t *done = st_main(scr, ST_X0 + ST_CW - 240, ST_EDGE, 240, 96);
     st_centred(done, "Done", 30, st_c->on, NULL, st_c->on, ST_CAP);
     st_on_tap(done, done_tap, NULL);
 

@@ -33,12 +33,13 @@ target_include_directories(cjson PUBLIC ${CJSON_DIR})
 
 add_subdirectory(${STATION}/components/match ${CMAKE_BINARY_DIR}/match)
 
-file(GLOB_RECURSE STATION_SRCS ${STATION}/main/ui/*.c ${STATION}/main/services/*.c ${STATION}/main/fonts/*.c)
+file(GLOB_RECURSE STATION_SRCS ${STATION}/main/ui/*.c ${STATION}/main/services/*.c ${STATION}/main/fonts/*.c
+     ${STATION}/main/skins/*.c)
 list(FILTER STATION_SRCS EXCLUDE REGEX "_esp\\.c$")
 file(GLOB SIM_STATION_SRCS ${CMAKE_CURRENT_LIST_DIR}/station/*.c)
 add_executable(station_sim ${STATION_SRCS} ${SIM_STATION_SRCS})
 target_include_directories(station_sim PRIVATE ${STATION}/main/ui ${STATION}/main/ui/core ${STATION}/main/ui/views
-                           ${STATION}/main/services)
+                           ${STATION}/main/services ${STATION}/main/skins)
 target_link_libraries(station_sim PRIVATE match lvgl cjson)
 add_custom_command(TARGET station_sim POST_BUILD
                    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL2_DIR}/lib/x64/SDL2.dll $<TARGET_FILE_DIR:station_sim>)

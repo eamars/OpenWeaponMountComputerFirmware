@@ -422,7 +422,7 @@ static void build_targets(lv_obj_t *scr, int stage) {
         st_on_tap(nb, open_north, NULL);
         char then[24];
         snprintf(then, sizeof then, "then %s", st.t[(s_t.open + 1) % st.n].t->id);
-        lv_obj_t *next = st_card(scr, KX + 248 + ST_GAP, 544, KW - 248 - ST_GAP, 96, st_c->main, true);
+        lv_obj_t *next = st_main(scr, KX + 248 + ST_GAP, 544, KW - 248 - ST_GAP, 96);
         st_centred(next, "Next", 30, st_c->on, then, st_c->on_soft, ST_CAP);
         st_on_tap(next, next_tap, NULL);
         st_focus_add(next, true);
@@ -511,7 +511,7 @@ static void build_aim(lv_obj_t *scr, int stage) {
     }
     st_on_tap(st_back(scr, ST_X0, ST_EDGE), back_tap, NULL);
     st_page_title(scr, ST_X0 + 96 + ST_GAP, ST_EDGE, ST_CW - 96 - 300 - 2 * ST_GAP, title, sub, 32);
-    lv_obj_t *set = st_card(scr, ST_X0 + ST_CW - 300, ST_EDGE, 300, 96, st_c->main, true);
+    lv_obj_t *set = st_main(scr, ST_X0 + ST_CW - 300, ST_EDGE, 300, 96);
     st_centred(set, "Set", 30, st_c->on, NULL, st_c->on, ST_CAP);
     st_on_tap(set, set_aim, (void *)(intptr_t)stage);
     st_focus_add(set, true);
@@ -723,7 +723,7 @@ static void build_north(lv_obj_t *scr, int stage) {
     }
     st_on_tap(st_back(scr, ST_X0, ST_EDGE), back_tap, NULL);
     st_page_title(scr, ST_X0 + 96 + ST_GAP, ST_EDGE, LW - 96 - ST_GAP, "North", sub, 32);
-    lv_obj_t *set = st_card(scr, ST_X0 + ST_CW - 300, ST_EDGE, 300, 96, st_c->main, true);
+    lv_obj_t *set = st_main(scr, ST_X0 + ST_CW - 300, ST_EDGE, 300, 96);
     st_centred(set, "Set", 30, st_c->on, NULL, st_c->on, ST_CAP);
     st_on_tap(set, north_set, NULL);
     st_focus_add(set, true);

@@ -39,6 +39,9 @@ lv_obj_t *st_action(lv_obj_t *parent, int x, int y, int w, int h, const char *la
 /* Look here: a filled yellow tag, never under BODY. Placed by its parent's layout, or moved after */
 lv_obj_t *st_tag(lv_obj_t *parent, const char *words, int size);
 
+/* The one main action of a screen: filled in the main colour, her trim in its corner in her skin */
+lv_obj_t *st_main(lv_obj_t *parent, int x, int y, int w, int h);
+
 /* Work under way (35.11): three dots after words, one lit at a time, 400 ms each; the only thing that loops */
 lv_obj_t *st_dots(lv_obj_t *parent, int size, lv_color_t colour);
 
