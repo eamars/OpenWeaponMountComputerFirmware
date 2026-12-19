@@ -151,6 +151,26 @@ static void pulled_row(lv_obj_t *list, int y, int table_w, const st_target_t *t,
 
 static void open_targets(void *arg);
 
+static void fade_step(void *obj, int32_t v) {
+    lv_obj_set_style_bg_opa(obj, (lv_opa_t)v, 0);
+}
+
+/* A hold the wind moved, unasked: its cell lights and fades over 400 ms, so the change is seen (35.11) */
+static void light(lv_obj_t *row, int x, int w) {
+    lv_obj_t *l = st_box(row, x, 0, w, ROW_H);
+    lv_obj_set_style_bg_color(l, st_c->current, 0);
+    lv_obj_set_style_radius(l, ST_RADIUS, 0);
+    lv_obj_set_event_bubble(l, true);
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, l);
+    lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
+    lv_anim_set_duration(&a, 400);
+    lv_anim_set_path_cb(&a, lv_anim_path_linear);
+    lv_anim_set_exec_cb(&a, fade_step);
+    lv_anim_start(&a);
+}
+
 static void table(lv_obj_t *scr, int stage, const st_stage_t *st, const row_holds_t *holds, bool cols[N_COLS]) {
     static const char *const HEAD[N_COLS] = {"Rifle", "Target", "Range", "Size, mil", "Drop and wind, mil", ""};
     int x = ST_X0;
@@ -177,6 +197,14 @@ static void table(lv_obj_t *scr, int stage, const st_stage_t *st, const row_hold
         st_on_tap(more, open_targets, (void *)(intptr_t)stage);
         st_focus_add(more, false);
     }
+    /* the holds shown last time on this stage, to light the ones the wind moved since */
+    static char shown[ST_TARGETS_MAX][24];
+    static const match_stage_t *shown_stage;
+    bool same = shown_stage == st->s;
+    int hold_x = 0;
+    for (int c = 0; c < COL_DROP; c++) {
+        hold_x += cols[c] ? COL_W[c] : 0;
+    }
     for (int i = 0; i < st->n && i < fit; i++) {
         const st_target_t *t = &st->t[i];
         if (t->pulled) {
@@ -184,6 +212,9 @@ static void table(lv_obj_t *scr, int stage, const st_stage_t *st, const row_hold
             continue;
         }
         lv_obj_t *row = st_card(list, 0, i * ROW_STEP, table_w, ROW_H, st_c->card, false);
+        if (same && holds[i].has && shown[i][0] && strcmp(shown[i], holds[i].key) != 0) {
+            light(row, hold_x, COL_W[COL_DROP] + COL_W[COL_WIND]);
+        }
         int cx = 0;
         char s[32];
         for (int c = 0; c < N_COLS; c++) {
@@ -257,6 +288,10 @@ static void table(lv_obj_t *scr, int stage, const st_stage_t *st, const row_hold
             cx += COL_W[c];
         }
     }
+    shown_stage = st->s;
+    for (int i = 0; i < st->n && i < ST_TARGETS_MAX; i++) {
+        st_copy(shown[i], sizeof shown[i], holds[i].has ? holds[i].key : "");
+    }
 }
 
 /* ---- the header and the step to the rifle --------------------------------------------------------------------------- */
@@ -305,6 +340,11 @@ static void open_brief(void *arg) {
     st_nav_go(&st_page_brief, (int)(intptr_t)arg);
 }
 
+static void send_tap(void *arg) {
+    st_data_send((int)(intptr_t)arg);           /* not reached: the button stays and says so */
+    st_nav_refresh();
+}
+
 /* The step to the rifle, in each of the stage's states; none where the stage has nothing to send */
 static const char *send_action(lv_obj_t *scr, int x, const st_stage_t *st, int moved_tenths, int stage) {
     lv_obj_t *b = NULL;
@@ -338,6 +378,20 @@ static const char *send_action(lv_obj_t *scr, int x, const st_stage_t *st, int m
         b = st_action(scr, x, ST_EDGE, 300, 96, "Wind", "then Send");
         enter = "the wind";
         st_on_tap(b, open_wind, (void *)(intptr_t)stage);
+    } else if (st_data_waiting() == stage) {
+        /* offered: the rifle reads it at its Pull. The dots run, so the wait reads as work, not as stuck */
+        b = st_card(scr, x, ST_EDGE, 300, 96, st_c->card, true);
+        lv_obj_t *col = st_stacked(b, 0);
+        lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_t *line = lv_obj_create(col);
+        lv_obj_remove_style_all(line);
+        lv_obj_set_size(line, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        st_line(line, "Waiting for Pull", ST_BODY, st_c->ink, 0);
+        st_dots(line, ST_BODY, st_c->ink);
+        st_line(col, "press Pull on the rifle", ST_CAP, st_c->caption, 0);
+        return NULL;
     } else if (st_platform_link(ST_LINK_RIFLE) == ST_LINK_OFF) {
         b = st_card(scr, x, ST_EDGE, 300, 96, st_c->card, true);
         lv_obj_t *col = st_stacked(b, 0);
@@ -345,6 +399,7 @@ static const char *send_action(lv_obj_t *scr, int x, const st_stage_t *st, int m
         st_tag(col, "Rifle not connected", ST_CAP);
         st_line(col, "Try again", ST_BODY, st_c->ink, 0);
         enter = "try again";
+        st_on_tap(b, send_tap, (void *)(intptr_t)stage);
     } else if (st->state == ST_STATE_ON) {
         b = st_card(scr, x, ST_EDGE, 300, 96, st_c->card, true);
         lv_obj_t *col = st_stacked(b, 0);
@@ -355,7 +410,10 @@ static const char *send_action(lv_obj_t *scr, int x, const st_stage_t *st, int m
         lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_column(line, 8, 0);
-        st_icon(line, &st_icon_check, st_c->ink);
+        lv_obj_t *tick = st_icon(line, &st_icon_check, st_c->ink);
+        if (st_data_landed() == stage) {
+            st_fade_in(tick, 200);                  /* Pull pressed: the tick draws in, once */
+        }
         st_line(line, "On the rifle", 28, st_c->ink, 0);
         snprintf(t, sizeof t, "since %s", st->sent_at);
         st_line(col, t, ST_CAP, st_c->caption, 0);
@@ -367,9 +425,11 @@ static const char *send_action(lv_obj_t *scr, int x, const st_stage_t *st, int m
         }
         b = st_action(scr, x, ST_EDGE, 300, 96, "Send again", t);
         enter = "send again";
+        st_on_tap(b, send_tap, (void *)(intptr_t)stage);
     } else {
         b = st_action(scr, x, ST_EDGE, 300, 96, "Send to the rifle", "then Pull on the rifle");
         enter = "send to the rifle";
+        st_on_tap(b, send_tap, (void *)(intptr_t)stage);
     }
     if (b) {
         st_focus_add(b, true);

@@ -4,6 +4,27 @@
 #include "st_platform.h"
 #include "st_views.h"
 
+/* The wind in use changed: the pages that show holds made again, the numbers changing in place (35.11). Not the
+ * pages where something is typed: nothing moves while typing. */
+static void wind_watch(lv_timer_t *t) {
+    (void)t;
+    static st_wind_t last;
+    static bool seen;
+    st_wind_t w = st_platform_wind();
+    bool moved = seen && (w.known != last.known || w.speed_ms != last.speed_ms || w.gust_ms != last.gust_ms ||
+                          w.from_deg != last.from_deg);
+    last = w;
+    seen = true;
+    const st_page_t *p = st_nav_current(NULL);
+    if (moved && (p == &st_page_stage || p == &st_page_match || p == &st_page_plan)) {
+        st_nav_refresh();
+    }
+}
+
+static void data_changed(void) {
+    st_nav_refresh();
+}
+
 void st_ui_start(void) {
     /* the parts' first pages first: each part opens on the first page registered for it */
     st_nav_register(&st_page_match);
@@ -20,6 +41,8 @@ void st_ui_start(void) {
     st_nav_register(&st_page_load);
     st_nav_register(&st_page_change);
     st_nav_register(&st_page_plan);
+    st_data_on_change(data_changed);
+    lv_timer_create(wind_watch, 1000, NULL);
     char name[96];
     if (st_platform_setting("match", name, sizeof name)) {
         char problem[160];

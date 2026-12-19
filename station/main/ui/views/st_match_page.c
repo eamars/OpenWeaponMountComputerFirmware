@@ -157,8 +157,9 @@ static void open_load(void *arg) {
     st_nav_go(&st_page_load, 0);
 }
 
-static void open_stage(void *arg) {
-    st_nav_go(&st_page_stage, (int)(intptr_t)arg);
+static void open_stage(lv_event_t *e) {
+    /* the card grows into the stage's page (35.11) */
+    st_nav_go_from(&st_page_stage, (int)(intptr_t)lv_event_get_user_data(e), lv_event_get_current_target(e));
 }
 
 static void stage_card(lv_obj_t *scr, int x, int y, int h, int i, const st_stage_t *st, int far, int step) {
@@ -200,7 +201,7 @@ static void stage_card(lv_obj_t *scr, int x, int y, int h, int i, const st_stage
     lv_obj_set_event_bubble(bottom, true);
     lv_obj_set_flex_flow(bottom, LV_FLEX_FLOW_COLUMN);
     state_words(bottom, st);
-    st_on_tap(c, open_stage, (void *)(intptr_t)i);
+    lv_obj_add_event_cb(c, open_stage, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     st_focus_add(c, i == st_data_next());
 }
 

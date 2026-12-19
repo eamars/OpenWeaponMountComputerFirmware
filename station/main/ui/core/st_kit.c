@@ -313,3 +313,53 @@ lv_obj_t *st_tag_tight(lv_obj_t *parent, const char *words, int size) {
     lv_obj_set_width(t, st_text_width(words, size < ST_BODY ? ST_BODY : size) + 12);
     return t;
 }
+
+/* ---- motion (35.11) ------------------------------------------------------------------------------------------------ */
+
+static void dots_step(lv_timer_t *t) {
+    lv_obj_t *row = lv_timer_get_user_data(t);
+    int lit = (int)(intptr_t)lv_obj_get_user_data(row);
+    lit = (lit + 1) % 3;
+    lv_obj_set_user_data(row, (void *)(intptr_t)lit);
+    for (int i = 0; i < 3; i++) {
+        lv_obj_set_style_text_opa(lv_obj_get_child(row, i), i == lit ? LV_OPA_COVER : (lv_opa_t)(0.25 * 255), 0);
+    }
+}
+
+static void dots_gone(lv_event_t *e) {
+    lv_timer_delete(lv_event_get_user_data(e));
+}
+
+lv_obj_t *st_dots(lv_obj_t *parent, int size, lv_color_t colour) {
+    lv_obj_t *row = lv_obj_create(parent);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_left(row, 6, 0);
+    lv_obj_set_style_pad_column(row, 2, 0);
+    lv_obj_set_event_bubble(row, true);
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *d = st_line(row, "\xe2\x80\xa2", size, colour, 0);
+        lv_obj_set_style_text_opa(d, i == 0 ? LV_OPA_COVER : (lv_opa_t)(0.25 * 255), 0);
+    }
+    lv_obj_set_user_data(row, (void *)(intptr_t)0);
+    lv_timer_t *t = lv_timer_create(dots_step, 400, row);
+    lv_obj_add_event_cb(row, dots_gone, LV_EVENT_DELETE, t);
+    return row;
+}
+
+static void fade_step(void *obj, int32_t v) {
+    lv_obj_set_style_opa(obj, (lv_opa_t)v, 0);
+}
+
+void st_fade_in(lv_obj_t *obj, int ms) {
+    lv_obj_set_style_opa(obj, LV_OPA_TRANSP, 0);
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, obj);
+    lv_anim_set_values(&a, LV_OPA_TRANSP, LV_OPA_COVER);
+    lv_anim_set_duration(&a, (uint32_t)ms);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_set_exec_cb(&a, fade_step);
+    lv_anim_start(&a);
+}

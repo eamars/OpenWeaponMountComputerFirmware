@@ -39,6 +39,12 @@ lv_obj_t *st_action(lv_obj_t *parent, int x, int y, int w, int h, const char *la
 /* Look here: a filled yellow tag, never under BODY. Placed by its parent's layout, or moved after */
 lv_obj_t *st_tag(lv_obj_t *parent, const char *words, int size);
 
+/* Work under way (35.11): three dots after words, one lit at a time, 400 ms each; the only thing that loops */
+lv_obj_t *st_dots(lv_obj_t *parent, int size, lv_color_t colour);
+
+/* Something that lands once (35.11): faded in over 200 ms, eased */
+void st_fade_in(lv_obj_t *obj, int ms);
+
 /* A tag cut tighter, 6 px each side, for a narrow card */
 lv_obj_t *st_tag_tight(lv_obj_t *parent, const char *words, int size);
 

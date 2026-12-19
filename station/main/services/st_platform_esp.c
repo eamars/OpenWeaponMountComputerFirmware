@@ -29,6 +29,11 @@ st_link_t st_platform_link(st_link_which_t which) {
     return ST_LINK_OFF;
 }
 
+bool st_platform_rifle_offer(int stage) {
+    (void)stage;
+    return false;                       /* no rifle link yet */
+}
+
 int st_platform_battery(void) {
     return -1;
 }

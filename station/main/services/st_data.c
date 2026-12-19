@@ -12,6 +12,7 @@
 
 static match_t *s_match;
 static char s_name[96];             /* its folder under the card's matches/ */
+static int s_waiting = -1, s_landed = -1;  /* the stage offered to the rifle; the one that just landed */
 static cJSON *s_plan;               /* the station's record of it: plan.json, {} when there is none yet */
 
 static char *read_file(const char *path, size_t *len) {
@@ -51,6 +52,7 @@ bool st_data_load(const char *name, char *problem, int len) {
     }
     match_free(s_match);
     s_match = m;
+    s_waiting = s_landed = -1;          /* an offer is of the match it was made from */
     st_copy(s_name, sizeof s_name, name);
     cJSON_Delete(s_plan);
     snprintf(path, sizeof path, "%s/matches/%s/plan.json", st_platform_card(), name);
@@ -306,6 +308,78 @@ static void set_num(cJSON *o, const char *key, double v) {
 static cJSON *added_target(int stage, const char *target) {
     cJSON *ps = child(child(s_plan, "stages"), s_match->stages[stage].id);
     return child(child(child(ps, "added"), "targets"), target);
+}
+
+static void (*s_on_change)(void);
+
+void st_data_on_change(void (*cb)(void)) {
+    s_on_change = cb;
+}
+
+bool st_data_send(int stage) {
+    if (!s_match || stage < 0 || stage >= s_match->n_stages || !st_platform_rifle_offer(stage)) {
+        return false;
+    }
+    s_waiting = stage;
+    return true;
+}
+
+int st_data_waiting(void) {
+    return s_waiting;
+}
+
+int st_data_landed(void) {
+    int l = s_landed;
+    s_landed = -1;
+    return l;
+}
+
+static bool save(void);
+
+void st_data_pulled(void) {
+    if (!s_match || s_waiting < 0) {
+        return;
+    }
+    char at[8];
+    st_platform_clock(at);
+    st_wind_t w = st_platform_wind();
+    cJSON *stages = child(s_plan, "stages");
+    for (int i = 0; i < s_match->n_stages; i++) {           /* the rifle holds one stage */
+        cJSON *r = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(stages, s_match->stages[i].id),
+                                                    "record");
+        if (r) {
+            cJSON_DeleteItemFromObjectCaseSensitive(r, "on_rifle");
+            cJSON_AddFalseToObject(r, "on_rifle");
+        }
+    }
+    cJSON *ps = child(stages, s_match->stages[s_waiting].id);
+    cJSON *record = child(ps, "record");
+    cJSON *sent = cJSON_GetObjectItemCaseSensitive(record, "sent");
+    if (!cJSON_IsArray(sent)) {
+        cJSON_DeleteItemFromObjectCaseSensitive(record, "sent");
+        sent = cJSON_AddArrayToObject(record, "sent");
+    }
+    cJSON *one = cJSON_CreateObject();
+    cJSON_AddStringToObject(one, "at", at);
+    cJSON *wind = cJSON_AddObjectToObject(one, "wind");
+    cJSON_AddNumberToObject(wind, "speed_ms", w.speed_ms);
+    cJSON_AddNumberToObject(wind, "gust_ms", w.gust_ms);
+    cJSON_AddNumberToObject(wind, "from_deg", w.from_deg);
+    cJSON_AddItemToArray(sent, one);
+    cJSON_DeleteItemFromObjectCaseSensitive(record, "on_rifle");
+    cJSON_AddTrueToObject(record, "on_rifle");
+    const cJSON *change = cJSON_GetObjectItemCaseSensitive(ps, "changed");
+    const cJSON *changed_at = cJSON_GetObjectItemCaseSensitive(change, "at");
+    if (cJSON_IsString(changed_at)) {                       /* the change goes with it */
+        cJSON_DeleteItemFromObjectCaseSensitive(record, "sent_change");
+        cJSON_AddStringToObject(record, "sent_change", changed_at->valuestring);
+    }
+    save();
+    s_landed = s_waiting;
+    s_waiting = -1;
+    if (s_on_change) {
+        s_on_change();
+    }
 }
 
 static bool save(void) {

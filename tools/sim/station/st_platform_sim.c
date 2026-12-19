@@ -66,6 +66,11 @@ st_link_t st_platform_link(st_link_which_t which) {
                                                                                                          : ST_LINK_OFF;
 }
 
+bool st_platform_rifle_offer(int stage) {
+    (void)stage;
+    return st_platform_link(ST_LINK_RIFLE) != ST_LINK_OFF;     /* the sim's {pull} key is the rifle's Pull */
+}
+
 int st_platform_battery(void) {
     const cJSON *b = get("battery", NULL);
     return cJSON_IsNumber(b) ? b->valueint : -1;
@@ -118,6 +123,12 @@ static cJSON *obj(const char *key) {
 static void put(cJSON *o, const char *key, double v) {
     cJSON_DeleteItemFromObjectCaseSensitive(o, key);
     cJSON_AddNumberToObject(o, key, v);
+}
+
+void sim_wind_rise(double by) {
+    cJSON *w = obj("wind");
+    put(w, "speed_ms", cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(w, "speed_ms")) + by);
+    put(w, "gust_ms", cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(w, "gust_ms")) + by);
 }
 
 void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg) {

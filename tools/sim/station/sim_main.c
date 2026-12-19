@@ -3,6 +3,8 @@
  *
  *   station_sim [--card DIR] [--world FILE]                       a window: the mouse is a finger, the keys the Tab5's
  *   station_sim [--card DIR] [--world FILE] --snap OUT PAGE...    each page ("match", "stage/3") to OUT/<page>.png
+ *   --settle MS before --snap: how long each page and its keys run before the picture (450: its motion done)
+ *   keys after '+' also take {wind} (the wind rises 1 m/s) and {pull} (the rifle's Pull)
  *   --match NAME before --snap: that match folder in use in place of the world's (the world file is not changed)
  *
  * A page may be followed by keys pressed once it is open, after a '+': "targets/8+{down}135" opens stage 9's
@@ -20,6 +22,7 @@
 #include "libs/lodepng/lodepng.h"
 #include "lvgl.h"
 #include "sim_station.h"
+#include "st_data.h"
 #include "st_platform.h"
 #include "st_nav.h"
 #include "st_ui.h"
@@ -79,6 +82,24 @@ static int save_png(const char *path) {
             rgb[(y * w + x) * 3 + 2] = row[x * 3 + 0];
         }
     }
+    /* what is on the top layer (a card growing into its page) over it, as the panel shows both */
+    lv_draw_buf_t *top = lv_obj_get_child_count(lv_layer_top()) ?
+                             lv_snapshot_take(lv_layer_top(), LV_COLOR_FORMAT_ARGB8888) : NULL;
+    if (top && top->header.w == w && top->header.h == h) {
+        for (unsigned y = 0; y < h; y++) {
+            const uint8_t *row = top->data + (size_t)y * top->header.stride;
+            for (unsigned x = 0; x < w; x++) {      /* blue, green, red, alpha */
+                unsigned a = row[x * 4 + 3];
+                for (int c = 0; c < 3; c++) {
+                    unsigned char *px = &rgb[(y * w + x) * 3 + c];
+                    *px = (unsigned char)((row[x * 4 + 2 - c] * a + *px * (255 - a)) / 255);
+                }
+            }
+        }
+    }
+    if (top) {
+        lv_draw_buf_destroy(top);
+    }
     unsigned char *png = NULL;
     size_t len = 0;
     unsigned err = lodepng_encode24(&png, &len, rgb, w, h);
@@ -104,6 +125,23 @@ static void press(const char *keys) {
                  {"{enter}", LV_KEY_ENTER}, {"{esc}", LV_KEY_ESC}, {"{tab}", LV_KEY_NEXT},
                  {"{back}", LV_KEY_BACKSPACE}};
     while (*keys) {
+        if (strncmp(keys, "{wind}", 6) == 0) {         /* the wind rises by 1 m/s, as a reading would bring */
+            sim_wind_rise(1);
+            st_nav_refresh();
+            for (int i = 0; i < 3; i++) {
+                lv_timer_handler();
+            }
+            keys += 6;
+            continue;
+        }
+        if (strncmp(keys, "{pull}", 6) == 0) {         /* the rifle's Pull */
+            st_data_pulled();
+            for (int i = 0; i < 3; i++) {
+                lv_timer_handler();
+            }
+            keys += 6;
+            continue;
+        }
         uint32_t key = (uint8_t)*keys;
         size_t len = 1;
         for (size_t i = 0; i < sizeof NAMED / sizeof NAMED[0]; i++) {
@@ -120,9 +158,14 @@ static void press(const char *keys) {
     }
 }
 
+/* Long enough for a page's motion to finish (35.11: at most 400 ms), or --settle MS to catch it under way */
+static uint32_t s_settle_ms = 450;
+
 static void settle(void) {
-    for (int i = 0; i < 5; i++) {
+    uint32_t start = lv_tick_get();
+    while (lv_tick_elaps(start) < s_settle_ms) {
         lv_timer_handler();
+        SDL_Delay(10);
     }
 }
 
@@ -136,6 +179,8 @@ int main(int argc, char **argv) {
             world = argv[++i];
         } else if (strcmp(argv[i], "--match") == 0 && i + 1 < argc) {
             match = argv[++i];
+        } else if (strcmp(argv[i], "--settle") == 0 && i + 1 < argc) {
+            s_settle_ms = (uint32_t)atoi(argv[++i]);
         } else if (strcmp(argv[i], "--snap") == 0 && i + 1 < argc) {
             snap = argv[++i];
             first_page = i + 1;

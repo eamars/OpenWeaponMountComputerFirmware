@@ -44,6 +44,10 @@ void st_platform_clock(char out[8]);
 
 st_link_t st_platform_link(st_link_which_t which);
 
+/* Offer the rifle the stage in st_data's hands; it reads it when its Pull is pressed, and the link then calls
+ * st_data_pulled(). False when the rifle can't be reached. What is offered is the rifle link's (ADR-035 step 6). */
+bool st_platform_rifle_offer(int stage);
+
 /* The battery in percent, or -1 when not known */
 int st_platform_battery(void);
 
