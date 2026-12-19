@@ -10,6 +10,7 @@
 #include "st_holds.h"
 #include "st_kit.h"
 #include "st_platform.h"
+#include "st_skin_art.h"
 #include "st_views.h"
 
 #define HEAD_W (ST_CW - 220 - ST_GAP)
@@ -283,11 +284,45 @@ static void lead_card(lv_obj_t *scr, int slot, int h, const char *words, const i
     st_on_tap(c, lead_tap, (void *)(intptr_t)page);
 }
 
+/* No match loaded (35.13): Load a match is the page's main action, a third of it; in her skin her picture fills it,
+ * under its words, for the page has nothing else to read. Practice and the dope card beside it are a proposal. */
+static void empty(lv_obj_t *scr, int n_checks) {
+    st_page_title(scr, ST_X0, ST_EDGE, ST_CW, "Match", "none loaded", 32);
+    int cw = (ST_CW - 2 * ST_GAP) / 3;
+    lv_obj_t *load = st_main(scr, ST_X0, 128, cw, 400);
+    const lv_image_dsc_t *art = &st_art[st_theme_skin()].load;
+    if (art->data) {
+        lv_obj_set_style_clip_corner(load, true, 0);
+        lv_obj_t *her = lv_image_create(load);
+        lv_image_set_src(her, art);
+        lv_obj_align(her, LV_ALIGN_BOTTOM_MID, 0, 0);
+        lv_obj_set_clickable(her, false);
+        lv_obj_set_event_bubble(her, true);
+        lv_obj_align(st_line(load, "Load a match", 40, st_c->on, 0), LV_ALIGN_TOP_MID, 0, 28);
+        lv_obj_align(st_line(load, "from the card or Wi-Fi", ST_BODY, st_c->on, 0), LV_ALIGN_TOP_MID, 0, 28 + 46);
+    } else {
+        st_centred(load, "Load a match", 40, st_c->on, "from the card or Wi-Fi", st_c->on_soft, ST_BODY);
+    }
+    if (n_checks > 0) {                         /* files on the card that could not be read: said, as the button does */
+        char n[24];
+        snprintf(n, sizeof n, "%d to check", n_checks);
+        lv_obj_align(st_tag(load, n, ST_CAP), LV_ALIGN_TOP_MID, 0, 28 + 46 + 42);
+    }
+    st_on_tap(load, open_load, NULL);
+    st_focus_add(load, true);
+    const char *keys[] = {"Enter", "load a match", "W R S", "the other parts", NULL};
+    st_key_strip(scr, keys);
+}
+
 static void build(lv_obj_t *scr, int arg) {
     st_rail(scr, ST_PART_MATCH);
     const match_t *m = st_data_match();
     static st_summary_t checks;
     st_data_checks(&checks);
+    if (!m) {
+        empty(scr, checks.n_checks);
+        return;
+    }
     lv_obj_t *load = st_card(scr, ST_X0 + ST_CW - 220, ST_EDGE, 220, 96, st_c->card, true);
     lv_obj_t *lc = st_stacked(load, 0);
     lv_obj_set_flex_align(lc, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -298,9 +333,6 @@ static void build(lv_obj_t *scr, int arg) {
         st_tag(lc, n, ST_CAP);
     }
     st_on_tap(load, open_load, NULL);
-    if (!m) {
-        return;
-    }
     int rounds = 0;
     double farthest = 0;
     st_stage_t st;

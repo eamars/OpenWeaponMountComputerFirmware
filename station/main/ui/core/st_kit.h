@@ -57,7 +57,12 @@ lv_obj_t *st_back(lv_obj_t *parent, int x, int y);
 /* A page's title, its sub line under it, in 96 px */
 void st_page_title(lv_obj_t *parent, int x, int y, int w, const char *words, const char *sub, int size);
 
-/* A line of caption words (the boards' say_line) */
+/* A value: its caption left, the value right, marked (a second line) where its source differs (the boards'
+ * value_row); a card, 96 px high */
+lv_obj_t *st_value_row(lv_obj_t *parent, int x, int y, int w, const char *caption, const char *value,
+                       const char *mark);
+
+/* A line of caption words (the boards' say_line); in her skin, her face beside it */
 lv_obj_t *st_say_line(lv_obj_t *parent, int x, int y, int w, const char *words);
 
 /* An icon in a colour */

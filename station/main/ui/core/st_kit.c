@@ -97,12 +97,12 @@ lv_obj_t *st_button(lv_obj_t *parent, int x, int y, int w, int h, const char *la
 
 lv_obj_t *st_main(lv_obj_t *parent, int x, int y, int w, int h) {
     lv_obj_t *b = st_card(parent, x, y, w, h, st_c->main, true);
-    const st_trim_t *t = &st_trims[st_theme_skin()];
-    int tw = (int)t->image.header.w, th = (int)t->image.header.h;
-    if (t->image.data && w >= tw + t->right + ST_RADIUS && h >= th + t->top) {
+    const st_art_t *t = &st_art[st_theme_skin()];
+    int tw = (int)t->trim.header.w, th = (int)t->trim.header.h;
+    if (t->trim.data && w >= tw + t->right + ST_RADIUS && h >= th + t->top) {
         /* over the fill and under the words: the first child, placed in the corner */
         lv_obj_t *img = lv_image_create(b);
-        lv_image_set_src(img, &t->image);
+        lv_image_set_src(img, &t->trim);
         lv_obj_set_pos(img, w - t->right - tw, t->top);
         lv_obj_set_clickable(img, false);
         lv_obj_set_event_bubble(img, true);
@@ -150,10 +150,42 @@ void st_page_title(lv_obj_t *parent, int x, int y, int w, const char *words, con
     }
 }
 
+lv_obj_t *st_value_row(lv_obj_t *parent, int x, int y, int w, const char *caption, const char *value,
+                       const char *mark) {
+    lv_obj_t *r = st_card(parent, x, y, w, 96, st_c->card, true);
+    lv_obj_align(st_line(r, caption, ST_CAP, st_c->caption, 0), LV_ALIGN_LEFT_MID, 20, 0);
+    lv_obj_t *right = lv_obj_create(r);
+    lv_obj_remove_style_all(right);
+    lv_obj_set_size(right, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_clickable(right, false);
+    lv_obj_set_event_bubble(right, true);
+    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(right, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
+    st_line(right, value, 32, st_c->ink, 0);
+    if (mark) {
+        st_line(right, mark, ST_CAP, st_c->caption, 0);
+    }
+    lv_obj_align(right, LV_ALIGN_RIGHT_MID, -20, 0);
+    return r;
+}
+
 lv_obj_t *st_say_line(lv_obj_t *parent, int x, int y, int w, const char *words) {
     lv_obj_t *b = st_box(parent, x, y, w, 48);
-    lv_obj_t *l = st_line(b, words, ST_CAP, st_c->caption, w);
-    lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
+    const lv_image_dsc_t *face = &st_art[st_theme_skin()].face;
+    int fx = 0;
+    if (face->data) {
+        /* in her skin she says it: her face beside the words, ringed in her accent; the words keep size and colour */
+        lv_obj_t *img = lv_image_create(b);
+        lv_image_set_src(img, face);
+        lv_obj_align(img, LV_ALIGN_LEFT_MID, 2, 0);
+        lv_obj_set_style_radius(img, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_outline_width(img, 2, 0);
+        lv_obj_set_style_outline_color(img, st_c->accent, 0);
+        lv_obj_set_style_outline_pad(img, 0, 0);
+        fx = 2 + (int)face->header.w + 12;
+    }
+    lv_obj_t *l = st_line(b, words, ST_CAP, st_c->caption, w - fx);
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, fx, 0);
     return b;
 }
 

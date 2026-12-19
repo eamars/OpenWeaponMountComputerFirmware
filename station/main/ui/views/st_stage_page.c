@@ -492,7 +492,7 @@ static void build(lv_obj_t *scr, int stage) {
     } else if (!st_holds_present() && st.n > 0) {
         /* what the holds lack, said as it is */
         const char *why = !st_holds_resolver() ? "Holds need the ballistic resolver" : "Holds need a rifle: choose one in Rifles";
-        lv_obj_align(st_line(wl, why, ST_CAP, st_c->caption, 0), LV_ALIGN_LEFT_MID, 0, 0);
+        st_say_line(scr, ST_X0, 136 + 22 - 24, ST_CW, why);   /* a one-line words line: in her skin, she says it */
     }
 
     /* the dope: a column only where the stage has its data */

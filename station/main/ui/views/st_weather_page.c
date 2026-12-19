@@ -37,24 +37,6 @@ static void source_tap(void *arg) {
     st_nav_refresh();
 }
 
-/* A value of the weather: its caption left, the value right, marked only where its source differs from the page's */
-static void value_row(lv_obj_t *scr, int x, int y, int w, const char *caption, const char *value, const char *mark) {
-    lv_obj_t *r = st_card(scr, x, y, w, 96, st_c->card, true);
-    lv_obj_align(st_line(r, caption, ST_CAP, st_c->caption, 0), LV_ALIGN_LEFT_MID, 20, 0);
-    lv_obj_t *right = lv_obj_create(r);
-    lv_obj_remove_style_all(right);
-    lv_obj_set_size(right, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_clickable(right, false);
-    lv_obj_set_event_bubble(right, true);
-    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(right, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
-    st_line(right, value, 32, st_c->ink, 0);
-    if (mark) {
-        st_line(right, mark, ST_CAP, st_c->caption, 0);
-    }
-    lv_obj_align(right, LV_ALIGN_RIGHT_MID, -20, 0);
-}
-
 static void build(lv_obj_t *scr, int arg) {
     (void)arg;
     st_rail(scr, ST_PART_WEATHER);
@@ -92,7 +74,7 @@ static void build(lv_obj_t *scr, int arg) {
             default: snprintf(v, sizeof v, "%.1f\xc2\xb0 %s", x < 0 ? -x : x, x < 0 ? "S" : "N"); break;
             }
         }
-        value_row(scr, ST_X0 + (i % 3) * (vw + ST_GAP), 128 + (i / 3) * (96 + ST_GAP), vw, CAPS[i], v,
+        st_value_row(scr, ST_X0 + (i % 3) * (vw + ST_GAP), 128 + (i / 3) * (96 + ST_GAP), vw, CAPS[i], v,
                   wx.kestrel && wx.by_hand[i] ? "by hand" : NULL);
     }
     lv_obj_t *da = st_stacked(st_box(scr, ST_X0 + vw + ST_GAP, 240, 2 * vw + ST_GAP, 96), 20);

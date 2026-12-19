@@ -1,7 +1,9 @@
 # ADR-035: the planning station, a second device for the match
 
 Status: **Open**. Approved by the owner on 2026-12-19, as formal development: boards 35.0 to 35.11 are the spec the
-station is built to; the proposals 35.12 to 35.17 are left out until the owner decides on each.
+station is built to; the proposals 35.12 to 35.17 are left out until the owner decides on each. On 2026-12-20 the
+owner approved the girls' parts of them: the Skin row of 35.12, her picture on the empty Match page of 35.13, and her
+face beside the one-line words.
 
 ## What we want
 
@@ -78,6 +80,10 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   widgets", the agent "serialized data", rendered by the station from the file ("like the draw.io", an analogy, not an
   instruction). And: a renderer written now to verify the interface, to "become the foundation of the part of the
   station firmware".
+- 2026-12-20, on the girls' version of the station: "build the skins for girls' version"; asked which parts, as the
+  approved boards already had her colours and trim, the girls' parts of the proposals, approved as recommended: the
+  Skin row (35.12), her picture filling Load a match on the empty Match page (35.13), her face beside the one-line
+  words. The rest of 35.12 and 35.13 stays a proposal.
 
 ## What we know
 
@@ -398,6 +404,8 @@ here) and green (messages flowing). Her picture goes only where it hides nothing
 
 The editions draw every board in each girl's skin (`docs/user_manual/editions/girl_boards.py claude|deepseek
 --station`), on her own page with her words, as the unit's editions do; they are checked as the station's boards are.
+Her face and her picture are the boards' own, made by `station_boards.face` and `station_boards.picture` and written
+for the firmware by `tools/skins/make_station_skins.py`, so the station shows what the editions draw.
 
 ### The screens are made from the match file
 
@@ -1080,6 +1088,10 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
       (agent.md, 2026-12-19).
 - [x] The station's pages measured against boards 35.1 to 35.11, each screen beside its board on a PC, and in the
       Claude and DeepSeek skins beside the editions' (2026-12-20); the Tab5 build clean.
+- [x] The girls' parts of 35.12 and 35.13, approved 2026-12-20, built and measured beside the editions' boards: the
+      Skin row in Settings (the page holds only it, the rest of 35.12 being a proposal), her picture filling Load a
+      match on the empty Match page (Practice and the dope card left out), her face beside the one-line words (on the
+      stage page's "Holds need ..." line, the one such line built). The Tab5 build clean.
 - [ ] The boards drawn from format 2.
 - [x] The guide's decode part, tried blind by the card's door: a small model, a real matchbook, the file checked
       against the paper; what it found changed the reading and the guide, and a second run took the change
