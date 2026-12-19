@@ -4,8 +4,10 @@
 
 RUN.json says what the agent gets and hears:
     {"paper": "<the matchbook, a PDF or a picture>", "port": 8101, "card": "tools/sim/card", "in_use": "<a match>",
-     "model": "sonnet", "effort": "low", "undo_after": 5, "turns": ["<what the shooter says>", ...]}
-A turn's words may name {address} (the stand-in's) and {paper} (the matchbook's file name).
+     "model": "sonnet", "effort": "low", "undo_after": 5, "turns": ["<what the shooter says>", ...],
+     "paper_errors": ["<an error in the matchbook, listed from the paper before the run>", ...]}
+A turn's words may name {address} (the stand-in's) and {paper} (the matchbook's file name). paper_errors goes into
+summary.json beside the replies and the errors the station read from the agent's file, to judge each was told.
 
 The agent works in DIR/agent, which holds only the matchbook (and a PDF's pages as pictures), outside this repository, with Claude Code's
 customisations off (--safe-mode) and only Read, Write, Glob and curl, python, pdftotext, ls and cat in its shell. Each turn
@@ -72,7 +74,7 @@ def main():
     port = run["port"]
     address = f"http://127.0.0.1:{port}"
     log = open(out / "station.log", "w", encoding="utf-8")
-    server = subprocess.Popen([sys.executable, str(HERE / "station_api.py"), "--card", str(card), "--port", str(port)],
+    server = subprocess.Popen([sys.executable, "-u", str(HERE / "station_api.py"), "--card", str(card), "--port", str(port)],
                               stdout=log, stderr=subprocess.STDOUT)
     summary = {"paper": paper.name, "model": run["model"], "effort": run["effort"], "turns": []}
     try:
@@ -112,6 +114,9 @@ def main():
                 print("PUT BACK:", json.dumps(turn["put_back"]))
             sys.stdout.flush()
         summary["events"] = get(address + "/api/v1/events?after=0")["events"]
+        summary["paper_errors"] = run.get("paper_errors", [])
+        summary["errors_in_files"] = {m["name"]: get(address + f"/api/v1/matches/{m['name']}/stages")["errors"]
+                                      for m in get(address + "/api/v1/matches")["matches"]}
     finally:
         server.terminate()
         log.close()

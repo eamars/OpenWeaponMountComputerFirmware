@@ -53,6 +53,13 @@
           "items": {
             "type": "string"
           }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/error"
+          },
+          "description": "What is wrong with the matchbook as a whole: a stage numbered twice or skipped, a summary table that disagrees with the stages."
         }
       },
       "description": "The match, as the cover gives it.",
@@ -927,7 +934,14 @@
           "items": {
             "type": "string"
           },
-          "description": "What the writer worked out rather than read, one line each; and anything printed twice with different values."
+          "description": "What the writer worked out rather than read, one line each: a count added up, a unit supplied. What is wrong with the paper goes in errors."
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/error"
+          },
+          "description": "What is wrong with the matchbook here (an error each), apart from the notes."
         }
       },
       "description": "One part of the match the shooter shoots as one: a stage, a serial, a match at one distance, as the matchbook divides it.",
@@ -935,6 +949,33 @@
         "id",
         "steps_complete",
         "brief"
+      ]
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "what": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What it is about, by the matchbook's names: \"rounds\", \"T3's range\", \"stage number 5\"."
+        },
+        "printed": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the paper says, each place it says it: \"8 on the stage page, 10 in the summary table\"."
+        },
+        "did": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the file holds for it, and why: \"left out, both kept in the brief\", \"8, the stage page's\"."
+        }
+      },
+      "description": "Something wrong with the matchbook, for the shooter to check on the paper: a value printed twice with different values, a count that does not add up, a number printed twice or skipped, a line that cannot be read. The station lists every one before the stages; tell the shooter each.",
+      "required": [
+        "what",
+        "printed",
+        "did"
       ]
     }
   }

@@ -683,7 +683,7 @@ class Handler(BaseHTTPRequestHandler):
         tmp.replace(st.file(name))
         reading = st.reading(name)
         st.event("match_stored", match=name, replaced=bool(replaced))
-        out = {k: reading[k] for k in ("ignored", "cant_plan", "checks")}
+        out = {k: reading[k] for k in ("ignored", "cant_plan", "checks", "errors")}
         out.update({"stored": f"matches/{name}/match.json",
                     "replaced": f"matches/removed/{replaced.name}/match.json" if replaced else None,
                     "record": {"kept": (folder / "plan.json").exists(), "to_decide": to_decide,

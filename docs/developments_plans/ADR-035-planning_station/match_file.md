@@ -68,8 +68,12 @@ its words.
   shows what is missing, and with a rifle asks for it. A wrong range is worse than none.
 - **Keep the matchbook's own words** in `brief` (whole), `time.text`, `start`, `ready`, `equipment` and each `label`,
   as printed, so the shooter can check the file against the paper.
-- **Say what you worked out** in the stage's `notes`, one line each: a count added up, a unit supplied, a reading of
-  an unclear table. A value printed twice with different values is left out, both kept in the words.
+- **Say what you worked out** in the stage's `notes`, one line each: a count added up, a unit supplied.
+- **Say what is wrong with the paper** in `errors`, the stage's or the match's, one each: what it is about, what the
+  paper prints (each place it prints it), and what the file holds for it. A value printed twice with different
+  values, a count that does not add up, a number printed twice or skipped, a line that cannot be read. A value
+  printed twice is left out, both kept in the words. The station lists every error before the stages, and the
+  writer tells the shooter each: they are what the shooter checks on the paper.
 - **Count against the matchbook.** Where it lists the targets ("11 targets, 2 no-shoots, 2 plates"), the stage holds
   that many of each. A no-shoot is a target of its own (`role: no_shoot`).
 - **Names as printed:** `T1`, `NL`, `Pig`, `PL1`, `Box A`. With none printed, the brief's own short words, else the
@@ -81,7 +85,7 @@ its words.
   the words in `size_text`. Several plates on one stand: `parts`, largest first.
 - **The course of fire** is spelled out where the brief fixes it. Where it leaves choices, write what is fixed and
   set `steps_complete` to `false`. The brief stays the authority.
-- **Stage ids as printed** (`4`, `A`, `MM`). One printed twice or skipped: put it right and say so in notes.
+- **Stage ids as printed** (`4`, `A`, `MM`). One printed twice or skipped: put it right and say so in `errors`.
 
 ## A stage, in short
 
@@ -100,7 +104,9 @@ its words.
     "steps": [{"place": "P1", "engage": [{"target": "T1", "rounds": 2}, {"target": "T2", "part": "2", "until_hit": true}]}],
     "steps_complete": false,
     "brief": "At the start signal, go to the first port and shoot the largest plate twice...",
-    "notes": ["The brief leaves the order of P2 to P5 to the shooter."]
+    "notes": ["The brief leaves the order of P2 to P5 to the shooter."],
+    "errors": [{"what": "the ports", "printed": "five in the brief, four on the drawing",
+                "did": "five places, as the brief says: the brief is the authority"}]
   }]
 }
 ```

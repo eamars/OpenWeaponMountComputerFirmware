@@ -837,8 +837,10 @@ same).
 with the guide and the schemas the firmware will compile in, and no resolver. Fresh agents, each in an empty folder
 with `curl` and a shooter's sentence, put three of the owner's real matchbooks on it and keep their records, as
 agent.md lays out. What they trip on changes the interface or the guide, never the sentence they are given. Done when
-no agent is stopped, none acts on a false belief, and every number the station would use from their files matches the
-paper. Done 2026-12-20: what the agents found and what changed is in agent.md.
+no agent is stopped, none acts on a false belief, every number the station would use from their files matches the
+paper, and every error in the matchbook (listed from the paper before the run) reaches the shooter and the file's
+`errors`. Passed 2026-12-20 on the first three; what the agents found and what changed is in agent.md. The errors'
+part, added after, is still to rehearse.
 
 ### 4c. The match's screens, built and drawn on a PC
 
@@ -1082,10 +1084,11 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 - [x] The guide's decode part, tried blind by the card's door: a small model, a real matchbook, the file checked
       against the paper; what it found changed the reading and the guide, and a second run took the change
       (agent.md, 2026-12-19).
-- [x] Rehearsed on the PC stand-in (step 4b): blind agents put three real matchbooks on it and keep their records; no
+- [ ] Rehearsed on the PC stand-in (step 4b): blind agents put three real matchbooks on it and keep their records; no
       agent stopped, none acting on a false belief, every number the station would use matching the paper, the
-      card's folder as it was after "put it all back" (agent.md, 2026-12-20: ten runs, Sonnet 5.5 at low effort; the
-      reading is the firmware's own, `st_reading.c`).
+      card's folder as it was after "put it all back" (passed 2026-12-20: ten runs, Sonnet 5.5 at low effort; the
+      reading is the firmware's own, `st_reading.c`; agent.md), and every error in each matchbook, listed from the
+      paper first, reaching the shooter and the file's `errors` (to rehearse).
 - [ ] `station/` builds in CI next to the unit, with no warning from our code. The unit's build is unchanged: the same
       version and the same `sdkconfig`.
 - [ ] On a Tab5: the station starts on the ESP-IDF in use, draws its Match page, finds the Kestrel through the C6 and

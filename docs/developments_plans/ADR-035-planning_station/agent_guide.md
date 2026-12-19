@@ -17,6 +17,8 @@ The index of this API is `GET /api/v1`. Every field, the match file's format and
 5. Read each reply from the top: it opens with what was not done or not read.
 6. Show the shooter, stage by stage, the numbers the station will use and what you worked out rather than read.
    They check them against the paper.
+7. Tell the shooter every error you found in the matchbook, each with what the paper prints and what you did,
+   before you say the match is on. Write each in the file's `errors` too, so the station keeps it.
 
 ## First
 
@@ -61,12 +63,15 @@ The rules of copying:
 - **Copy, never guess.** A range, a size or a time not printed is left out. A table printed empty is left for the
   shooter to fill in at the match: put the match on without it, and the station asks them for what is missing.
 - **Keep the matchbook's words** in `brief`, `time.text`, `start`, `ready`, `equipment` and each `label`.
-- **Say what you worked out** in the stage's `notes`, one line each: a count added up, a unit supplied, a reading of
-  an unclear table, a value printed twice with different values (then the number is left out, both kept in words).
+- **Say what you worked out** in the stage's `notes`, one line each: a count added up, a unit supplied.
+- **Say what is wrong with the paper** in `errors` (the stage's, or the match's for the whole), one each with `what`,
+  `printed` (each place it prints it) and `did` (what your file holds for it): a value printed twice with different
+  values (then left out, both kept in the words), a count that does not add up, a number printed twice or skipped, a
+  line that cannot be read.
 - **Names** as printed (`T1`, `NL`, `Pig`, `P1`); else the brief's own short words, else the look and a number (`NS1`).
 - **A range** in `m` or `yd`, never converted; `approx: true` for "appx 488m" or "681m TBC". A number without a unit, a
   bound ("700+m") or a range that differs by class is no range: keep it in the label.
-- **Stage ids** as printed. One printed twice or skipped: put it right and say so in notes.
+- **Stage ids** as printed. One printed twice or skipped: put it right and say so in `errors`.
 - **Count against the matchbook.** Where it lists the targets ("11 targets, 2 no-shoots, 2 plates", "4 poppers"),
   your stage holds that many of each. A no-shoot is a target of its own, beside the one it covers. A mark on a drawing
   is a place only where the matchbook calls it one.
@@ -84,7 +89,8 @@ PNG: `PUT /api/v1/matches/NAME/pictures/<file>`, named in the stage's `pictures`
 
 The reply is the station's reading, and opens with what matters most:
 - `ignored`: fields or looks it does not know, read without them (a look it does not know is drawn plain);
-- `cant_plan`: stages it cannot plan, and why; `checks`: what is wrong with the match as a whole;
+- `cant_plan`: stages it cannot plan, and why; `checks`: what the station finds wrong with the match as a whole;
+- `errors`: every error your file says the matchbook has, in full: what you tell the shooter (Must do 7);
 - `record.to_decide`: stages changed at the match that also read differently now. Ask the shooter whether to keep
   each change, and pass on the answer: `POST .../stages/ID/change` with `{"keep": true}` or `false`;
 - then each stage: what the station will use (each target's range and size, `?` where there is none), what it lacks,

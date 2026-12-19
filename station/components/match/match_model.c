@@ -308,6 +308,21 @@ static void read_step(reader_t *r, const cJSON *v, const cJSON *defs, match_step
 
 /* ---- a stage, the match ---------------------------------------------------------------------------------------- */
 
+static void read_errors(reader_t *r, const cJSON *v, match_error_t **out, int *n) {
+    static const char *const KNOWN[] = {"what", "printed", "did", NULL};
+    const cJSON *arr = cJSON_GetObjectItemCaseSensitive(v, "errors");
+    *out = array_of(arr, sizeof **out, n);
+    for (int i = 0; i < *n; i++) {
+        const cJSON *e = cJSON_GetArrayItem(arr, i);
+        char saved[sizeof r->path];
+        push_path(r, saved, "errors[%d]", i);
+        check_keys(r, e, KNOWN);
+        strcpy(r->path, saved);
+        (*out)[i] = (match_error_t){.what = get_text(e, "what"), .printed = get_text(e, "printed"),
+                                    .did = get_text(e, "did")};
+    }
+}
+
 #define EACH(arr_key, field, n_field, type, reader)                                          \
     do {                                                                                          \
         const cJSON *arr_ = cJSON_GetObjectItemCaseSensitive(v, arr_key);                         \
@@ -323,7 +338,7 @@ static void read_step(reader_t *r, const cJSON *v, const cJSON *defs, match_step
 static void read_stage(reader_t *r, const cJSON *v, const cJSON *defs, match_stage_t *s) {
     static const char *const KNOWN[] = {"id", "name", "group", "time", "rounds", "points", "start", "ready",
                                         "equipment", "places_text", "frame", "places", "targets", "props", "steps",
-                                        "steps_complete", "variants", "pictures", "brief", "notes", NULL};
+                                        "steps_complete", "variants", "pictures", "brief", "notes", "errors", NULL};
     static const char *const FRAMES[] = {"", "m", "yd", "drawing", NULL};
     check_keys(r, v, KNOWN);
     s->id = get_text(v, "id");
@@ -360,6 +375,7 @@ static void read_stage(reader_t *r, const cJSON *v, const cJSON *defs, match_sta
     }
     const cJSON *notes = cJSON_GetObjectItemCaseSensitive(v, "notes");
     s->n_notes = cJSON_IsArray(notes) ? cJSON_GetArraySize(notes) : 0;
+    read_errors(r, v, &s->errors, &s->n_errors);
 }
 
 static void set_problem(char problem[MATCH_PROBLEM_LEN], const char *fmt, ...) {
@@ -404,10 +420,11 @@ match_t *match_read(const char *json_text, size_t len, char problem[MATCH_PROBLE
     m->ignored = calloc(IGNORED_MAX, sizeof *m->ignored);
     reader_t r = {.m = m};
     static const char *const KNOWN[] = {"format", "match", "defs", "stages", NULL};
-    static const char *const MATCH_KNOWN[] = {"name", "date", "word", "classes", "rules", "notes", NULL};
+    static const char *const MATCH_KNOWN[] = {"name", "date", "word", "classes", "rules", "notes", "errors", NULL};
     check_keys(&r, root, KNOWN);
     strcpy(r.path, "match");
     check_keys(&r, match, MATCH_KNOWN);
+    read_errors(&r, match, &m->errors, &m->n_errors);
     r.path[0] = 0;
     m->name = get_text(match, "name");
     m->date = get_text(match, "date");
@@ -451,7 +468,9 @@ void match_free(match_t *m) {
         free(s->steps);
         free(s->variants);
         free(s->pictures);
+        free(s->errors);
     }
+    free(m->errors);
     for (int i = 0; i < m->n_ignored; i++) {
         free(m->ignored[i]);
     }

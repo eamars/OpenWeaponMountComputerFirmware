@@ -121,6 +121,11 @@ typedef struct {
     const char *shooter, *firearm, *text;
 } match_step_t;
 
+/* Something wrong with the matchbook, for the shooter to check on the paper */
+typedef struct {
+    const char *what, *printed, *did;
+} match_error_t;
+
 typedef struct {
     const char *who;
     match_time_t time;
@@ -150,6 +155,8 @@ typedef struct {
     const char **pictures;
     int n_pictures;
     int n_notes;
+    match_error_t *errors;
+    int n_errors;
 } match_stage_t;
 
 typedef struct {
@@ -157,6 +164,8 @@ typedef struct {
     const char *name, *date, *word;
     match_stage_t *stages;
     int n_stages;
+    match_error_t *errors;      /* the match's as a whole; each stage has its own */
+    int n_errors;
     char **ignored;             /* where each unknown field or look was, "stages[2].targets[0].look: hexapod" */
     int n_ignored;
 } match_t;

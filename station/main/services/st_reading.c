@@ -1,5 +1,6 @@
 #include "st_reading.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -77,6 +78,16 @@ static void add_time(cJSON *o, const match_stage_t *s) {
     }
 }
 
+/* "stage 3, rounds: printed 8 on the stage page, 10 in the summary table; the file: left out" */
+static void add_errors(cJSON *list, const char *where, const match_error_t *e, int n) {
+    for (int i = 0; i < n; i++) {
+        char w[512];
+        snprintf(w, sizeof w, "%s, %s: printed %s; the file: %s", where, e[i].what ? e[i].what : "?",
+                 e[i].printed ? e[i].printed : "?", e[i].did ? e[i].did : "?");
+        cJSON_AddItemToArray(list, cJSON_CreateString(w));
+    }
+}
+
 static void of(cJSON *o, const char *key, int n, int of_n) {
     char w[24];
     snprintf(w, sizeof w, "%d of %d", n, of_n);
@@ -103,6 +114,9 @@ cJSON *st_reading(void) {
         snprintf(w, sizeof w, "%s: %s", sum.checks[i].words, sum.checks[i].detail);
         cJSON_AddItemToArray(checks, cJSON_CreateString(w));
     }
+    /* what the writer found wrong with the paper, every one: the agent tells the shooter each, to check on the paper */
+    cJSON *errors = cJSON_AddArrayToObject(r, "errors");
+    add_errors(errors, "the match", m->errors, m->n_errors);
 
     cJSON *match = cJSON_AddObjectToObject(r, "match");
     cJSON *holds = cJSON_AddObjectToObject(r, "holds");
@@ -116,6 +130,10 @@ cJSON *st_reading(void) {
         int i = order[k];
         st_data_stage(i, &st);
         const match_stage_t *s = st.s;
+        char where[48];
+        snprintf(where, sizeof where, "%s %s", match_word(m), s->id);
+        where[0] = (char)tolower((unsigned char)where[0]);     /* "stage 3", "serial B" */
+        add_errors(errors, where, s->errors, s->n_errors);
         if (st.cant[0]) {
             cJSON *c = cJSON_CreateObject();
             cJSON_AddStringToObject(c, "stage", s->id);
@@ -134,6 +152,7 @@ cJSON *st_reading(void) {
         }
         cJSON_AddStringToObject(o, "state", st_reading_state(st.state));
         cJSON_AddNumberToObject(o, "notes", s->n_notes);
+        cJSON_AddNumberToObject(o, "errors", s->n_errors);
         if (st_data_to_decide(i)) {
             char w[200];
             snprintf(w, sizeof w, "keep or drop the change made at the match: POST /api/v1/matches/%s/stages/%s/change",

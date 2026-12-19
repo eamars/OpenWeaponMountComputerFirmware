@@ -197,6 +197,7 @@ a stage's gaps are said in its own line, not again in a list above it.
 {"ignored": ["stages[3].equipment"],
  "cant_plan": [],
  "checks": [],
+ "errors": ["stage 9, rounds: printed 10 on the stage page, 12 in the summary table; the file: left out, both kept in the brief"],
  "stored": "matches/2027-03-06_prs-rimfire-2/match.json",
  "replaced": "matches/removed/2027-03-06_prs-rimfire-2.2027-03-04_2010/match.json",
  "record": {"kept": true, "to_decide": [], "in_removed": []},
@@ -215,7 +216,13 @@ a stage's gaps are said in its own line, not again in a list above it.
   them; an element of a look it lacks is drawn plain, with its label.
 - **`cant_plan`:** a stage the station can't plan, with why ("the shot after P2 names T9, which the stage lacks"); its
   brief is still shown, the rest of the match works.
-- **`checks`:** what is wrong with the match as a whole: a stage number twice or skipped, a range of 0 or 5000 m.
+- **`checks`:** what the station finds wrong with the match as a whole: a stage number twice or skipped, a range of
+  0 or 5000 m.
+- **`errors`:** what the writer found wrong with the matchbook, every one in full: the match's, then each stage's,
+  each with what the paper prints and what the file holds for it (the file's `errors`, kept apart from its `notes`).
+  An error the writer kept to itself is caught only by the paper; listed here, the agent tells the shooter and the
+  station keeps it. Each stage line counts its own (`errors`). (Asked by the owner after the rehearsal: a reference
+  file had guessed one round count and dropped another, and said nothing.)
 - **`record.to_decide`:** after a corrected edition, each stage changed at the match that also reads differently in
   the new file. The shooter keeps the change or drops it, on the screen or through the agent (below).
 - **`time`:** the stage's time in seconds, or `null`; then `time_text`, its words, when there are no seconds (two
@@ -354,8 +361,9 @@ The rehearsal follows the article's procedure:
 - **Sorted as the article sorts:** the interface silent or inconsistent (change it); the text unclear for any reader
   (change it once); a habit meeting a choice (say the choice); a wish (a reason, not a feature); one model's slip
   (noted).
-- **Done** when no agent is stopped, none acts on a false belief, and every number the station would use from its
-  file matches the paper.
+- **Done** when no agent is stopped, none acts on a false belief, every number the station would use from its
+  file matches the paper, and every error in the matchbook reached the shooter: listed from the paper before the
+  run, each found in the agent's words to the shooter and in its file's `errors`.
 
 Then, on a Tab5 in step 6, the firmware answers the same requests the rehearsal made, with the same replies but for
 times and the holds the resolver adds.
@@ -366,7 +374,8 @@ Three of the owner's matchbooks, one of each kind above (a rimfire PRS of 9 stag
 target tables are printed empty, a long range match of 9 stages with ranges marked TBC), each by a fresh agent on a
 fresh copy of the sim's card, the questions in order. Ten runs in all, US$6.40.
 
-**The verdict: it passes.** In the last run of each matchbook:
+**The verdict: it passes** on the rule as it was then; the errors' part of the rule came after, and is rehearsed
+next (with the matchbook's errors listed from the paper first). In the last run of each matchbook:
 - **No agent was stopped.** Each put its match on, made it the one in use, added the ranges, recorded the pulled
   target, put everything back, put the corrected edition on, and answered how the match went from what the station
   keeps. Asked to score the interface, they gave it 8, 8 and 8.5 of 10.
