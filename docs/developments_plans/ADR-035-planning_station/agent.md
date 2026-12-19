@@ -22,6 +22,14 @@ to the station." And (2026-12-19) an interface for an agent to:
 2. upload it to the station;
 3. manage and run the bookkeeping of the match.
 
+Then (2026-12-19), on the first draft: "the station is primarily for preparation purposes. Please make sure all
+shooting discipline are captured, not just PRS. [...] I don't want the agent to hard code discipline of the match.
+[...] the match should be decoded as the target placement, target type etc. [...] station provides storage, interface
+and widgets, then the AI agent will provide serialized data." So the bookkeeping is the preparation's: what the
+shooter adds before and at the match, and what went to the rifle; never scores or results. And the match file
+(format 2, [match_file.md](match_file.md)) has no discipline: it describes each stage's targets, places, props and
+course of fire, picked from the looks the station draws.
+
 **The reader** is the shooter's own agent, which has never seen this repository:
 
 | It has | It has not |
@@ -57,6 +65,8 @@ counts are from the 48 match files of 2026-12-17 (450 stages, 1078 targets).
 | D3. "The match director posted the ranges for stage 9." | Where a range goes: the match file (published by the match) or the record (learnt by the shooter) | New. 107 of 450 stages lack some range, 32 name no target |
 | D4. "Check this match file a friend made." | The station's reading, without having to read the format first | On record (read leniently, refused with a reason) |
 | D5. "Make me the file; I'll copy it onto the card." (a cloud agent) | The format and the rules from the project's page | New |
+| D6. "Here's the pistol nationals' stage sheets." / "the fullbore programme" / "the club's mail and the score sheet" | One format for every kind of match: the looks the station draws, where each stands (read off a drawing, without a scale), the course of fire | New (format 2). Tried blind on all three, below |
+| D7. "Put the stage drawings on too." | A stage's picture from the matchbook, stored with the match and named by the stage | New (format 2's `pictures`) |
 
 ### Upload and the matches on the station
 
@@ -75,13 +85,12 @@ counts are from the 48 match files of 2026-12-17 (450 stages, 1078 targets).
 | B2. "Stage 4's T5 is pulled, its two shots go on T4." (told after the safety brief) | A change at the match, as 35.7 makes it, with the same rules | On record on the screen (35.7); new over the API |
 | B3. "For stage 3, dial once, then hold." | How to shoot, set as 35.10 sets it; the station does the sums | On record (35.10) |
 | B4. "How did my match go? What did I hold on each stage, and in what wind?" | Each stage: what was sent to the rifle, when, the wind and weather it was sent with, what changed | On record as kept (the plan file, the weather file); reading it is new |
-| B5. "I dropped two on stage 4, both low on T5." | The calls, as 35.16 keeps them | Proposal (35.16) |
-| B6. "The results are out; add my scores." | Each stage's points and time, from the match's results | New, not on any board |
 | B7. "What did I hold at 450 m at this range last year?" | The matches kept, and each one's record | New |
 | B8. "Why didn't stage 4 reach my rifle?" | What happened, and who did it, in order | On record as the station's log; new as an event list |
 
 Not asked by anyone yet, and so not designed: a rifle written by the agent from load data, and anything sent to the
-rifle (below).
+rifle (below). Not wanted: scores, results and calls after the match (the owner, 2026-12-19: the station is for
+preparation).
 
 ## What the use cases decide
 
@@ -91,7 +100,7 @@ rifle (below).
    file it reads. An agent can read it and tell the shooter, stage by stage.
 2. **The match file is what the match publishes; the record is the rest.** What the match's organisers publish about
    the match before it is shot (the matchbook, its corrected editions, a range card the match director posts) goes in
-   the match file, as a new edition. What the shooter learns, chooses, does and scores goes in the station's record
+   the match file, as a new edition. What the shooter learns, chooses and does goes in the station's record
    beside it, each with where it came from. So the station can show a printed range apart from a lasered one, and a
    corrected matchbook keeps what the shooter added (as the ADR already says).
 3. **Every shared thing has one owner** (the link's own rule). The match file is the person's, written by them or
@@ -107,6 +116,10 @@ rifle (below).
 6. **What the station sees of the agent.** A hello shows the agent's name on the screen. Every change made over Wi-Fi
    is drawn as a change the shooter didn't make (35.11's motion: it lights and fades), with the agent's name when it
    said hello, so the person at the station sees it.
+7. **The agent describes; the station draws.** The station holds the looks (a plate, a popper, a figure, a wall, a
+   box), the screens that place them, and the rules that decide what a stage's page shows. The agent picks a look
+   for each element, says where it stands and in what order it is shot. Nothing in the file says what kind of match
+   it is, so a new kind needs no new format, and a look the station lacks is drawn plain and named in `ignored`.
 
 ## Where the station is reachable
 
@@ -128,7 +141,7 @@ digits shown on the station's screen, asked for every write, off by default.
 ## The interface, on paper
 
 HTTP on port 80 at `owmc-station-<n>.local`, JSON in and out, as the unit's names go. A path written with a capital
-word (`NAME`, `NUMBER`) takes a value; every list gives each item's own path, so nothing has to be put together, and
+word (`NAME`, `ID`) takes a value; every list gives each item's own path, so nothing has to be put together, and
 nothing printed has braces a shell would read.
 
 ### The doors
@@ -158,19 +171,20 @@ nothing printed has braces a shell would read.
 | `DELETE /api/v1/matches/NAME` | Move it and its record to `matches/removed/`. The reply names how to put it back |
 | `POST /api/v1/matches/NAME/use` | Make it the match in use |
 | `GET /api/v1/matches/NAME/stages` | The station's reading: the match's counts, then each stage in a few lines: what it holds, lacks, its state |
-| `GET /api/v1/matches/NAME/stages/NUMBER` | One stage: `printed`, `added`, `worked_out`, `record` |
-| `PUT /api/v1/matches/NAME/stages/NUMBER/added` | What the shooter added to the stage, whole |
-| `POST /api/v1/matches/NAME/stages/NUMBER/change` | Keep or drop a change made at the match, after a corrected edition |
+| `GET /api/v1/matches/NAME/stages/ID` | One stage: `printed`, `added`, `worked_out`, `record` |
+| `PUT /api/v1/matches/NAME/stages/ID/added` | What the shooter added to the stage, whole |
+| `POST /api/v1/matches/NAME/stages/ID/change` | Keep or drop a change made at the match, after a corrected edition |
+| `PUT /api/v1/matches/NAME/pictures/FILE` and `GET` | A stage's picture from the matchbook, a JPEG or PNG at most 1 MB, named in the stage's `pictures` |
 | `GET /api/v1/matches/removed` | The match files removed or replaced, each with when and why |
 | `POST /api/v1/matches/removed/FILE/restore` | Put it back under its name; a file there now goes to `matches/removed/` in turn |
 | `GET /api/v1/weather` and `GET /api/v1/weather/DATE` | The days kept, and a day's readings as the card's CSV |
 | `GET /api/v1/events` | What happened, numbered, with who did it; `?after=SEQ` from where the agent left off, `?wait=30` held until the next |
 | `GET /api/v1/log/DATE` | The station's own log, as on the card |
 
-Twenty under `/api/v1`, and the two doors. As JSON, this table is about 3 KB of index; the guide is at most 8 KB, the
-match file's format 10 (with each field's meaning), the reading 0.5 to 3.8.
+Twenty-one under `/api/v1`, and the two doors. As JSON, this table is about 3 KB of index; the guide is at most
+8 KB, the match file's format 17 (with each field's meaning and the looks), the reading 0.5 to 3.8.
 
-**The name of a match** is its file's name without `.json`: the card's `<date>_<name>` (`2027-03-06_prs-rimfire-2`),
+**The name of a match** is its folder's name on the card, `<date>_<name>` (`2027-03-06_prs-rimfire-2`),
 the match's date first, then lower case, digits and `-`, at most 64 characters in all. The agent chooses it; the guide says how. The same name again is a
 corrected edition.
 
@@ -183,21 +197,22 @@ a stage's gaps are said in its own line, not again in a list above it.
 {"ignored": ["stages[3].equipment"],
  "cant_plan": [],
  "checks": [],
- "stored": "matches/2027-03-06_prs-rimfire-2.json",
- "replaced": "matches/removed/2027-03-06_prs-rimfire-2.2027-03-04_2010.json",
+ "stored": "matches/2027-03-06_prs-rimfire-2/match.json",
+ "replaced": "matches/removed/2027-03-06_prs-rimfire-2.2027-03-04_2010/match.json",
  "record": {"kept": true, "to_decide": []},
  "in_use": false,
  "match": {"name": "PRS Rimfire, round two", "date": "2027-03-06", "stages": 10, "targets": 37, "rounds": 106},
  "holds": {"ranges": "33 of 37", "plate_sizes": "14 of 37", "whole_courses": "9 of 10", "times": "10 of 10"},
  "stages": [
-   {"number": 4, "name": "Port holes", "time": 120, "rounds": 10, "state": "ready", "notes": 2,
+   {"id": "4", "name": "Port holes", "time": 120, "rounds": 10, "state": "ready", "notes": 2,
     "targets": ["T1 113 m 150 mm", "T2 113 m 125 mm", "T3 113 m 100 mm", "T4 113 m 75 mm", "T5 113 m 50 mm"],
     "lacks": []},
-   {"number": 9, "name": "Ranging", "time": 120, "rounds": 10, "state": "needs_ranges", "notes": 3,
+   {"id": "9", "name": "Ranging", "time": 120, "rounds": 10, "state": "needs_ranges", "notes": 3,
     "targets": ["T1 ? ?", "T2 ? ?"], "lacks": ["ranges for T1, T2"]}]}
 ```
 
-- **`ignored`:** fields the station does not know (a file of a later minor version), read without them.
+- **`ignored`:** fields and looks the station does not know (a file written for a later station), read without
+  them; an element of a look it lacks is drawn plain, with its label.
 - **`cant_plan`:** a stage the station can't plan, with why ("the shot after P2 names T9, which the stage lacks"); its
   brief is still shown, the rest of the match works.
 - **`checks`:** what is wrong with the match as a whole: a stage number twice or skipped, a range of 0 or 5000 m.
@@ -229,10 +244,10 @@ are any, and where to read.
 ### One stage: four parts, each with one owner
 
 ```json
-{"number": 4, "name": "Port holes", "state": "send_again",
+{"id": "4", "name": "Port holes", "state": "send_again",
  "printed":    {"...": "the stage as the match file has it"},
  "added":      {"targets": {"T3": {"range_m": 152, "from": "lasered by a squad mate"}},
-                "positions": {}, "change": null, "how_to_shoot": null},
+                "places": {}, "change": null, "how_to_shoot": null},
  "worked_out": {"rifle": "TAC22-16", "wind": "from 3:00 at T1, 2.5 m/s", "weather_age_s": 120,
                 "targets": [{"id": "T1", "range_m": 113, "range_from": "printed", "row": "A", "size_mil": 1.3,
                              "drop": 1.3, "wind": "R0.6", "gust": "R0.9"}]},
@@ -246,11 +261,10 @@ are any, and where to read.
   changes nothing, so writing back what was read undoes a change exactly.
   - `targets.ID`: `range_m` or `range_yd`, with `from` (who or what gave it); `bearing_deg` and `inclination_deg`
     typed, or aimed on the station (then `aimed: true`, and kept as it is when written back).
-  - `positions.ID`: the position the shooter chose, in words.
-  - `change`: a change at the match as 35.7 makes it: `pulled` targets, the `sequence` as changed, `why` (one of
+  - `places.ID`: the place the shooter chose, in words.
+  - `change`: a change at the match as 35.7 makes it: `pulled` targets, the `steps` as changed, `why` (one of
     `damaged`, `time`, `match_director`, `other`) and `note`.
-  - `how_to_shoot`: 35.10's plan, `dial` or `hold` for each step of the sequence, or `null`.
-  - Later, with their boards: `calls` (35.16) and `result` (B6).
+  - `how_to_shoot`: 35.10's plan, `dial` or `hold` for each step, or `null`.
 - **`worked_out`** is the station's, now: the ranges in use and where each came from, the rows on the rifle's card,
   the dope. It is empty of holds in a build without the resolver, and says so once.
 - **`record`** is what happened, never changed after: what was sent, when and in what wind, when it went on the rifle,
@@ -265,7 +279,7 @@ changes:
 - for shots left on a pulled target: `shots_on_pulled_target`, naming them (the screen asks the same question).
 
 **A stage changed at the match and also in a corrected edition** (`record.to_decide`) is the screen's one question,
-asked once a stage: `POST …/stages/NUMBER/change` with `{"keep": true}` or `{"keep": false}`. It is the shooter's
+asked once a stage: `POST …/stages/ID/change` with `{"keep": true}` or `{"keep": false}`. It is the shooter's
 answer, passed on; dropping the change keeps it in the reply's `before`.
 
 ### Events
@@ -288,8 +302,9 @@ the history that lasts.
 ## Described once, from what the station runs on
 
 - **The match file's format** is `match.schema.json`, now in this folder. The station's firmware serves that file as
-  it is, and its reader is checked against it: every one of the 48 files and the samples loads, every file in
-  `boards/extremes/` that the schema refuses is refused with its reason.
+  it is. Its reader and screens are `station/components/match`, the firmware's own code, built on a PC by
+  `tools/station_sim` and checked there against the schema: every one of the 48 files (turned into format 2) and the
+  samples loads and draws.
 - **The record's format and every resource's fields** are described where the station reads and writes them, one
   table each, and the schema is made from those tables, as the unit's settings are kept one struct a module.
 - **The guide** is one Markdown file, compiled into the firmware and written to the card; the project's page links the
@@ -349,6 +364,32 @@ so my station can load it?" Its file was compared with the file of 2026-12-17, a
 - **Kept as it is:** a round count printed for the open class and another for veterans was left `null`, both in the
   words. That is the format's rule for a value that differs by class, as for ranges and times.
 
+### Tried again on format 2: three other kinds of match (2026-12-19)
+
+The same way (Haiku 5.5, low effort, a copy of the card with the format 2 guide and schema, the shooter's sentence),
+on three of the owner's sources that format 1 could not hold: two stage sheets of a pistol nationals (drawings, no
+ranges), a fullbore championship's programme (one page: days and distances), and a service rifle shoot's mail and
+score sheet (nine serials, saved as CSV). Each file was drawn by `tools/station_sim` and looked at beside the paper.
+
+- **All three pass the schema,** in 9 or 10 turns, 1 to 2 US cents each, and none names a discipline.
+- **Service rifle:** nine serials (`match.word` "Serial"), each with its range, figure, position, time and
+  exposures; the mad minute as one step. Drawn, each serial's page has its range, its course and its time.
+- **Fullbore:** a stage per day, the distances left in the words: the programme prints "300, 500, 600" with no unit,
+  and the guide says a number without a unit is no range. It asked the shooter for the unit and for the full
+  programme. Right by the rule; with a rifle, the station would ask for the ranges.
+- **Pistol:** the targets placed from the drawing, close to the paper. Found, and changed in the guide:
+  - Walls, fault lines and the shooting box were left out ("not labelled"), so the page lost where the shooter
+    stands. The guide now says to copy them as lines. Run again: walls, barricades, fault lines and the box all
+    drawn, the stage recognisable beside the paper.
+  - "After the start signal engage targets" gave no step. The guide now says that is one step, every target, in any
+    order; run again, it was, and the page says "All 13 targets, any order".
+  - The two no-shoots, which stand beside T3 and T5, were taken for T3 and T5, and the four poppers (P1 to P4) for
+    places. The guide now asks for the matchbook's counts to be kept; run again, the agent counted, found its 11
+    against the printed 13, and told the shooter to check the paper. The misreading itself is the small model's eyes
+    on a busy drawing, noted.
+- **The renderer:** labels on a crowded drawing covered each other (T6, T7, T8); each name now goes where it covers
+  no other mark or name. A stage name that only repeats its number ("Stage 2 • Stage 2") is not shown.
+
 ## What is built when
 
 - **In this ADR:** this design approved with the boards; the stand-in and its rehearsal (step 4b); in the firmware,
@@ -356,11 +397,11 @@ so my station can load it?" Its file was compared with the file of 2026-12-17, a
   put, delete, use), the removed ones and their restore, the reading, the hello and the events.
 - **With the screens they serve, in the ADRs after this one, to this design:** a stage's `added` and `record` (ranges
   found, 35.3; changes at the match, 35.7; how to shoot, 35.10), the weather and log reads.
-- **With their proposals, if approved:** `calls` (35.16), `result` (B6), the runs from the timer (35.15).
 
 ## Not in it
 
 - Anything sent to the rifle, or read from it but through the station's record.
+- Scores, results and calls after the match: the station is for preparation.
 - Rifles and the weather written by an agent: no use asked for yet.
 - The station decoding a matchbook itself (already under Not in this ADR).
 - Wi-Fi at the match, a phone's hotspot included, until a use needs it.

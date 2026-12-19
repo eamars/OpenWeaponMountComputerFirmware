@@ -1,0 +1,1006 @@
+{
+ "format": "owmc-match/2",
+ "match": {
+  "name": "Test match: Long range, 18 stages",
+  "notes": [
+   "Made from a real matchbook for testing: its structure kept, every word replaced."
+  ]
+ },
+ "stages": [
+  {
+   "id": "1",
+   "name": "Rungs and pipe",
+   "time": {
+    "s": 120,
+    "text": "plate 2 plate/plate 3.5 plate"
+   },
+   "rounds": 8,
+   "points": 52,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "White",
+     "label": "1 plate appx 554m 600 plate 600mm (White straps)",
+     "look": "plate",
+     "w_mm": 600,
+     "h_mm": 600,
+     "size_text": "600 plate 600mm",
+     "range": {
+      "m": 554,
+      "approx": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "White",
+       "rounds": 8
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage White with 8 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the positions given,",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "2",
+   "name": "Ridge and ramp",
+   "time": {
+    "s": 120,
+    "text": "plate 2 plate/plate 3.5 plate"
+   },
+   "rounds": 8,
+   "points": 45,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "Blue",
+     "label": "1 plate Plate (Blue Straps) 514m",
+     "range": {
+      "m": 514
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "Blue",
+       "rounds": 8
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage Blue with 8 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the positions given, in the order given.  Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "3",
+   "name": "Hay bales and wall",
+   "time": {
+    "s": 120,
+    "text": "plate 2 plate/plate 3 plate"
+   },
+   "rounds": 8,
+   "points": 60,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "Orange",
+     "label": "Orange straps 489m 300mm round",
+     "look": "plate",
+     "w_mm": 300,
+     "size_text": "300mm round",
+     "range": {
+      "m": 489
+     }
+    },
+    {
+     "id": "White",
+     "label": "White straps 554m 600 plate 600",
+     "look": "plate",
+     "w_mm": 600,
+     "h_mm": 600,
+     "size_text": "600 plate 600",
+     "range": {
+      "m": 554
+     }
+    },
+    {
+     "id": "Blue",
+     "label": "Blue straps 514m 400 plate 400",
+     "look": "plate",
+     "w_mm": 400,
+     "h_mm": 400,
+     "size_text": "400 plate 400",
+     "range": {
+      "m": 514
+     }
+    },
+    {
+     "id": "Yellow",
+     "label": "yellow straps 517m 300 plate 300",
+     "look": "plate",
+     "w_mm": 300,
+     "h_mm": 300,
+     "size_text": "300 plate 300",
+     "range": {
+      "m": 517
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "Orange",
+       "rounds": 2
+      },
+      {
+       "target": "White",
+       "rounds": 2
+      },
+      {
+       "target": "Blue",
+       "rounds": 2
+      },
+      {
+       "target": "Yellow",
+       "rounds": 2
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage Orange with 2 rounds; from position 1 engage White with 2 rounds; from position 1 engage Blue with 2 rounds; from position 1 engage Yellow with 2 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the positions given, in the order given.  Muzzle stays downrange at all times. Rifles",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "4",
+   "name": "Drums and bench",
+   "time": {
+    "s": 120,
+    "text": "plate 2 plate/plate 3 plate"
+   },
+   "rounds": 7,
+   "points": 40,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "White",
+     "label": "plate Plate White straps"
+    },
+    {
+     "id": "Blue",
+     "label": "Blue straps"
+    },
+    {
+     "id": "Yellow",
+     "label": "Yellow straps"
+    },
+    {
+     "id": "Orange",
+     "label": "orange straps"
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "White",
+       "rounds": 1
+      },
+      {
+       "target": "Blue",
+       "rounds": 1
+      },
+      {
+       "target": "Yellow",
+       "rounds": 1
+      },
+      {
+       "target": "Orange",
+       "rounds": 1
+      },
+      {
+       "target": "Yellow",
+       "rounds": 1
+      },
+      {
+       "target": "Blue",
+       "rounds": 1
+      },
+      {
+       "target": "White",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage White with 1 round; from position 1 engage Blue with 1 round; from position 1 engage Yellow with 1 round; from position 1 engage Orange with 1 round; from position 1 engage Yellow with 1 round; from position 1 engage Blue with 1 round; from position 1 engage White with 1 round. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "5",
+   "name": "Pipe and rooftop",
+   "time": {
+    "s": 90,
+    "text": "plate 1.5 plate/plate 2.5 plate"
+   },
+   "rounds": 8,
+   "points": 40,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "White",
+     "label": "plate Plate White straps"
+    },
+    {
+     "id": "Orange",
+     "label": "Orange straps"
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "White",
+       "rounds": 1
+      },
+      {
+       "target": "Orange",
+       "rounds": 1
+      },
+      {
+       "target": "White",
+       "rounds": 1
+      },
+      {
+       "target": "Orange",
+       "rounds": 1
+      },
+      {
+       "target": "White",
+       "rounds": 1
+      },
+      {
+       "target": "Orange",
+       "rounds": 1
+      },
+      {
+       "target": "White",
+       "rounds": 1
+      },
+      {
+       "target": "Orange",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage White with 1 round; from position 1 engage Orange with 1 round; from position 1 engage White with 1 round; from position 1 engage Orange with 1 round; from position 1 engage White with 1 round; from position 1 engage Orange with 1",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "6",
+   "name": "Wall and barricade",
+   "time": {
+    "s": 90,
+    "text": "plate 1.5 plate/plate 2 plate"
+   },
+   "rounds": 7,
+   "points": 35,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "White",
+     "label": "plate Plate White straps"
+    },
+    {
+     "id": "Blue",
+     "label": "Blue straps"
+    },
+    {
+     "id": "Yellow",
+     "label": "Yellow straps"
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "White",
+       "rounds": 3
+      },
+      {
+       "target": "Blue",
+       "rounds": 2
+      },
+      {
+       "target": "Yellow",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": false,
+   "brief": "On the start signal, from position 1 engage White with 3 rounds; from position 1 engage Blue with 2 rounds; from position 1 engage Yellow with 1 round. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "7",
+   "name": "Drums and prone",
+   "time": {
+    "s": 120,
+    "text": "plate 2 plate/plate 3 plate"
+   },
+   "rounds": 8,
+   "points": 49,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "White",
+     "label": "1 plate Plate 548m 450 plate 600mm (White straps)",
+     "look": "plate",
+     "w_mm": 450,
+     "h_mm": 600,
+     "size_text": "450 plate 600mm",
+     "range": {
+      "m": 548
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "White",
+       "rounds": 8
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage White with 8 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "8",
+   "name": "Ridge and rungs",
+   "time": {
+    "s": 120,
+    "text": "plate 2 plate/plate 4 plate"
+   },
+   "rounds": 9,
+   "points": 54,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "Blue",
+     "label": "Blue straps 488m 450 plate 600mm",
+     "look": "plate",
+     "w_mm": 450,
+     "h_mm": 600,
+     "size_text": "450 plate 600mm",
+     "range": {
+      "m": 488
+     }
+    },
+    {
+     "id": "Yellow",
+     "label": "Yellow straps 485m 300 plate 300mm",
+     "look": "plate",
+     "w_mm": 300,
+     "h_mm": 300,
+     "size_text": "300 plate 300mm",
+     "range": {
+      "m": 485
+     }
+    },
+    {
+     "id": "Orange",
+     "label": "Orange straps 503m 400 plate 400",
+     "look": "plate",
+     "w_mm": 400,
+     "h_mm": 400,
+     "size_text": "400 plate 400",
+     "range": {
+      "m": 503
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "Blue",
+       "rounds": 1
+      },
+      {
+       "target": "Yellow",
+       "rounds": 3
+      },
+      {
+       "target": "Blue",
+       "rounds": 1
+      },
+      {
+       "target": "Orange",
+       "rounds": 3
+      },
+      {
+       "target": "Blue",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage Blue with 1 round; from position 1 engage Yellow with 3 rounds; from position 1 engage Blue with 1 round; from position 1 engage Orange with 3 rounds; from position 1 engage Blue with 1 round. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "9",
+   "name": "Spool",
+   "time": {
+    "s": 150,
+    "text": "plate 2.5 plate/plate 4 plate"
+   },
+   "rounds": 8,
+   "points": 60,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "Orange",
+     "label": "Orange plate"
+    },
+    {
+     "id": "Yellow",
+     "label": "Yellow plate"
+    },
+    {
+     "id": "Blue",
+     "label": "Blue plate"
+    },
+    {
+     "id": "White",
+     "label": "White plate"
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "Orange",
+       "rounds": 2
+      },
+      {
+       "target": "Yellow",
+       "rounds": 2
+      },
+      {
+       "target": "Blue",
+       "rounds": 2
+      },
+      {
+       "target": "White",
+       "rounds": 2
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage Orange with 2 rounds; from position 1 engage Yellow with 2 rounds; from position 1 engage Blue with 2 rounds; from position 1 engage White with 2 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "10",
+   "name": "Crate and drums and ridge",
+   "time": {
+    "s": 90,
+    "text": "plate: 1.5 plate/plate: 2 plate"
+   },
+   "rounds": 9,
+   "points": 70,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "White",
+     "label": "White plate"
+    },
+    {
+     "id": "Orange",
+     "label": "Orange plate"
+    },
+    {
+     "id": "Red",
+     "label": "Red plate"
+    }
+   ],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the positions given, in the order given.  Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the positions given, in the order given.  Muzzle stays",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "11",
+   "name": "Ridge and drums",
+   "time": {
+    "s": 120,
+    "text": "plate 2 plate/plate 3.5 plate"
+   },
+   "rounds": 9,
+   "points": 40,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "White",
+     "label": "548m 450 plate 600mm white straps",
+     "look": "plate",
+     "w_mm": 450,
+     "h_mm": 600,
+     "size_text": "450 plate 600mm",
+     "range": {
+      "m": 548
+     }
+    },
+    {
+     "id": "Blue",
+     "label": "503m 450 plate 600mm blue straps",
+     "look": "plate",
+     "w_mm": 450,
+     "h_mm": 600,
+     "size_text": "450 plate 600mm",
+     "range": {
+      "m": 503
+     }
+    },
+    {
+     "id": "Red",
+     "label": "Red straps"
+    }
+   ],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the positions given, in the order given. ",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "12",
+   "name": "Ladder and bench",
+   "time": {
+    "s": 120,
+    "text": "plate 2 plate/plate 3.5 plate"
+   },
+   "rounds": 8,
+   "points": 48,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "Red",
+     "label": "Red straps"
+    },
+    {
+     "id": "Orange",
+     "label": "Orange straps"
+    }
+   ],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the positions given, in the order given.  Muzzle stays downrange at all times. Rifles start",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "13",
+   "name": "Ramp and rungs",
+   "time": {
+    "s": 120,
+    "text": "plate 2 plate/plate 3.5 plate"
+   },
+   "rounds": 8,
+   "points": 42,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "White",
+     "label": "White straps 860m 800 plate 600",
+     "look": "plate",
+     "w_mm": 800,
+     "h_mm": 600,
+     "size_text": "800 plate 600",
+     "range": {
+      "m": 860
+     }
+    },
+    {
+     "id": "Blue",
+     "label": "Blue straps 729m 600 plate 600",
+     "look": "plate",
+     "w_mm": 600,
+     "h_mm": 600,
+     "size_text": "600 plate 600",
+     "range": {
+      "m": 729
+     }
+    }
+   ],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the positions given, in the order given.  Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "14",
+   "name": "Bench and ramp",
+   "time": {
+    "s": 120,
+    "text": "plate 2 plate/plate 3.5 plate"
+   },
+   "rounds": 8,
+   "points": 64,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "White",
+     "label": "plate 6 points (White)"
+    },
+    {
+     "id": "Blue",
+     "label": "Middle Plate 7 points (Blue)"
+    },
+    {
+     "id": "Yellow",
+     "label": "plate 8 points (yellow)"
+    }
+   ],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the positions given, in the order given.  Muzzle stays downrange at all times. Rifles start unloaded with the action",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "15",
+   "name": "Gully and ladder",
+   "time": {
+    "s": 180,
+    "text": "plate 3 plate/plate 4.5 plate"
+   },
+   "rounds": 8,
+   "points": 49,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "White",
+     "label": "One plate: 860m 600 plate 800mm",
+     "look": "plate",
+     "w_mm": 600,
+     "h_mm": 800,
+     "size_text": "600 plate 800mm",
+     "range": {
+      "m": 860
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "White",
+       "rounds": 8
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage White with 8 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "16",
+   "name": "Rail and barricade and stairs",
+   "time": {
+    "text": "plate"
+   },
+   "points": 45,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "Orange",
+     "label": "Orange straps ? ? ? ? m ? ? ? plate ? ? ? mm"
+    },
+    {
+     "id": "Blue",
+     "label": "Blue straps (Middle plate) 745m 400 plate 400mm",
+     "look": "plate",
+     "w_mm": 400,
+     "h_mm": 400,
+     "size_text": "400 plate 400mm",
+     "range": {
+      "m": 745
+     }
+    },
+    {
+     "id": "White",
+     "label": "White straps 860m 800 plate 600mm",
+     "look": "plate",
+     "w_mm": 800,
+     "h_mm": 600,
+     "size_text": "800 plate 600mm",
+     "range": {
+      "m": 860
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "Orange",
+       "rounds": 3
+      },
+      {
+       "target": "Blue",
+       "rounds": 3
+      },
+      {
+       "target": "White",
+       "rounds": 3
+      }
+     ]
+    }
+   ],
+   "steps_complete": false,
+   "brief": "On the start signal, from position 1 engage Orange with 3 rounds; from position 1 engage Blue with 3 rounds; from position 1 engage White with 3 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the positions",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "17",
+   "name": "Rooftop and log",
+   "time": {
+    "s": 120,
+    "text": "plate 2 plate/plate: 4 plate"
+   },
+   "rounds": 9,
+   "points": 54,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "White",
+     "label": "far left plate 860m white straps",
+     "range": {
+      "m": 860
+     },
+     "side": "left"
+    },
+    {
+     "id": "Red",
+     "label": "last plate Red straps 775m",
+     "range": {
+      "m": 775
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "White",
+       "rounds": 2
+      }
+     ]
+    }
+   ],
+   "steps_complete": false,
+   "brief": "On the start signal, from position 1 engage White with 2 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the positions given, in the order given.  Muzzle stays downrange at all times.",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "18",
+   "name": "Pipe and tank trap",
+   "time": {
+    "s": 120,
+    "text": "plate 2 plate/plate: 3.5 plate"
+   },
+   "rounds": 8,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "White",
+     "label": "White straps"
+    },
+    {
+     "id": "Red",
+     "label": "Red straps"
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "White",
+       "rounds": 4
+      },
+      {
+       "target": "Red",
+       "rounds": 4
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage White with 4 rounds; from position 1 engage Red with 4 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  }
+ ]
+}

@@ -1,21 +1,21 @@
 # OWMC planning station: a guide for an AI agent
 
-You are helping a shooter with their planning station, a tablet that plans a shooting match stage by stage and gives
-each stage's holds to the unit on their rifle. You turn the match's printed matchbook into a match file, put it on
-the station, and keep the record of the match with the shooter. They know what neither you nor the station can see.
+You are helping a shooter prepare for a match with their planning station, a tablet that shows each stage of the
+match and, for a rifle, works out the holds and gives them to the unit on it. You turn the match's printed matchbook
+into a match file and put it on the station. The shooter knows what neither you nor the station can see.
 
-The index of this API is `GET /api/v1`. Every field, the match file's format and the record's are in
+The index of this API is `GET /api/v1`. Every field, the match file's format and the looks this station draws are in
 `GET /api/v1/schema`; it is long, and `?path=<a path from the index>` gives one part.
 
 ## Must do
 
-1. Copy the matchbook, never guess. Leave out what it does not print. A wrong range is worse than none.
-2. Check your file against the match file's format before you send it.
-3. Ask the shooter once before you change anything on the station. Then act, and say what you did and why.
-4. Read each reply from the top: it opens with what was not done or not read.
-5. Show the shooter, stage by stage, the numbers the station will use and what you worked out rather than read.
+1. Describe what is on each stage and how it is shot. Never what kind of match it is: there is no such field.
+2. Copy the matchbook, never guess. Leave out what it does not print. A wrong range is worse than none.
+3. Check your file against the match file's format before you send it.
+4. Ask the shooter once before you change anything on the station. Then act, and say what you did and why.
+5. Read each reply from the top: it opens with what was not done or not read.
+6. Show the shooter, stage by stage, the numbers the station will use and what you worked out rather than read.
    They check them against the paper.
-6. Before you change something, read it and keep the copy: writing it back undoes your change.
 
 ## First
 
@@ -24,86 +24,92 @@ The index of this API is `GET /api/v1`. Every field, the match file's format and
 3. `GET /api/v1/matches`: the matches on its card.
 
 The station has Wi-Fi at home only: always while it is on USB power, and on battery while its Load a match page is
-open. If it does not answer, ask the shooter to plug it in or open Load a match. At a match there is no Wi-Fi.
+open. If it does not answer, ask the shooter to plug it in or open Load a match.
 
 ## What the station is
 
-- It never changes a match file, and nothing on it is deleted over this API.
-- A stage reaches the rifle only from the station's screen, at the match. Nothing here sends to the rifle.
-- Holds need the ballistic resolver. A station without it (`station.resolver: false`) plans everything but the holds.
-- Holds are in mil, ranges in metres or yards as printed.
+- It draws any match from its parts. What it shows follows from what each stage holds, and from the rifle the
+  shooter picks for the match: with no rifle (a pistol, a shotgun) it works out no holds and asks for no range.
+- It never changes a match file, and nothing on it is deleted over this API. Nothing here sends to the rifle.
+- Holds need the ballistic resolver (`station.resolver`). Holds are in mil, ranges in metres or yards as printed.
 - There is no password: the shooter's home network is the trust. The station shows every change made from here.
 
 ## Writing a match file
 
-One JSON file a match, `"format": "owmc-match/1"`: the matchbook as printed. Its format is
-`GET /api/v1/schema?path=/api/v1/matches/NAME`.
-- **Copy, never guess.** A range, a plate's size or a time the matchbook does not print is left out.
-- **Keep the matchbook's words** in `brief`, `time_text`, `start` and each target's `label`, as printed.
-- **Say what you worked out** in the stage's `notes`, one line each: a round count added up, a unit supplied, a
-  reading of an unclear table. So too a value printed twice with different values: the number is `null`, both stay in
-  the words (`"105 sec (summary table: 120)"`).
-- **Targets** are named as the matchbook names them (`T1`, `NL`, `Pig`). With no target table, take the brief's own
-  short names. A big and a small plate on one stand at one range are one target with two `plates`, largest first.
-- **Positions** are numbered in the order they are shot from, `P1` first, also when the shooter chooses them.
-- **The sequence** is spelled out when the brief fixes it: one entry per target engaged, in order, with its rounds;
-  `until_hit: true` for "until an impact". Where the brief leaves choices, write what is fixed and set
-  `sequence_complete` to `false`. The brief stays the authority.
-- **A range** goes in `range_m` or `range_yd`, as printed, never converted. `range_approx: true` for "appx 488m" or
-  "681m TBC". A number without a unit, a bound ("700+m") or a range that differs by class is no range: keep it in the
-  label.
-- **A plate's size** goes in `plates[].width_mm`, its width (or diameter): the station works out the size in mil
-  from that number only. Convert inches only when a number is printed. `size_text` keeps the words as printed.
-- **Stage numbers** as printed. One printed twice or skipped: put it right and say so in the stage's notes.
+One JSON file a match, `"format": "owmc-match/2"`. Its format, with the looks this station draws:
+`GET /api/v1/schema?path=/api/v1/matches/NAME`. Each stage (a stage, a serial, a match at one distance: as the
+matchbook divides it; its word, when not "Stage", in `match.word`) holds:
+- **targets:** what is shot at. Each with the look nearest it (plate, rack, popper, rings, figure...; `other` with
+  its label when none fits); its size in millimetres where printed (`w_mm`; several plates in `parts`, largest first;
+  scoring rings or zones in `zones`, the centre first); its `range` where printed; `role` `no_shoot` or `stop` when it
+  is one. A target used in several stages (one face at every distance, one rack) goes once in `defs`, named by `use`.
+- **places:** where the shooter shoots from: a box, a port, a firing point (with its `range` when the matchbook gives
+  the distance for the place).
+- **props:** walls, fault lines, barricades, barrels: drawn only, but drawn. A drawn stage's walls and fault lines
+  show where the shooter can stand: copy them as `line`s.
+- **steps:** the course of fire in order: from which place, which targets with rounds or hits (`until_hit` for "hit
+  to move on"), `order: any` for "engage all targets", time, exposures, strings, sighters (`counts: false`). A
+  brief that says only "engage the targets" is one step: every target, `order: any`. Where the brief leaves choices,
+  write what is fixed and set `steps_complete` to `false`. The brief stays the authority.
+- **Where things stand:** when the matchbook draws a stage, give each element `at`, read off the drawing, with
+  `frame.unit` `drawing` (x 0 to 100 across, y from 0 at the shooter's end). Measured, `m` or `yd`. A drawing gives
+  no range: a range is only what is printed.
+- **variants:** what differs for a class or a team (`for`: "Vets"), with its time, rounds and words.
+
+The rules of copying:
+- **Copy, never guess.** A range, a size or a time not printed is left out.
+- **Keep the matchbook's words** in `brief`, `time.text`, `start`, `ready`, `equipment` and each `label`.
+- **Say what you worked out** in the stage's `notes`, one line each: a count added up, a unit supplied, a reading of
+  an unclear table, a value printed twice with different values (then the number is left out, both kept in words).
+- **Names** as printed (`T1`, `NL`, `Pig`, `P1`); else the brief's own short words, else the look and a number (`NS1`).
+- **A range** in `m` or `yd`, never converted; `approx: true` for "appx 488m" or "681m TBC". A number without a unit, a
+  bound ("700+m") or a range that differs by class is no range: keep it in the label.
+- **Stage ids** as printed. One printed twice or skipped: put it right and say so in notes.
+- **Count against the matchbook.** Where it lists the targets ("11 targets, 2 no-shoots, 2 plates", "4 poppers"),
+  your stage holds that many of each. A no-shoot is a target of its own, beside the one it covers. A mark on a drawing
+  is a place only where the matchbook calls it one.
 
 The match file is what the match publishes before it is shot: the matchbook and its corrections, a range card the
-match director posts. What the shooter learns, chooses or scores goes in the station's record (below).
+match director posts. What the shooter learns or chooses goes in the station's record (below).
 
 ## Putting it on the station
 
-`PUT /api/v1/matches/NAME` with the file as its body. `NAME` is the match's date, then a short name in lower case, digits and `-`:
-`2027-03-06_prs-rimfire-2`. The same name again is a corrected edition: the earlier file is kept in `matches/removed/`, and
-what the shooter added is kept with the stages.
+`PUT /api/v1/matches/NAME` with the file as its body. `NAME` is the match's date, then a short name in lower case,
+digits and `-`: `2027-03-06_prs-rimfire-2`. The same name again is a corrected edition: the earlier one is kept in
+`matches/removed/`, and what the shooter added is kept. A stage's drawing from the matchbook, cut out as a JPEG or
+PNG: `PUT /api/v1/matches/NAME/pictures/<file>`, named in the stage's `pictures`.
 
 The reply is the station's reading, and opens with what matters most:
-- `ignored`: fields it does not know, read without them;
-- `cant_plan`: stages it cannot plan, and why;
-- `checks`: what is wrong with the match as a whole;
-- `record.to_decide`: stages changed at the match that also read differently now. Ask the shooter, for each, whether
-  to keep the change, and pass on the answer: `POST .../stages/NUMBER/change` with `{"keep": true}` or `false`;
-- then each stage: its time, rounds, each target's range and plate width as the station will use them (`?` where
-  there is none), what it lacks, and how many notes you left.
+- `ignored`: fields or looks it does not know, read without them (a look it does not know is drawn plain);
+- `cant_plan`: stages it cannot plan, and why; `checks`: what is wrong with the match as a whole;
+- `record.to_decide`: stages changed at the match that also read differently now. Ask the shooter whether to keep
+  each change, and pass on the answer: `POST .../stages/ID/change` with `{"keep": true}` or `false`;
+- then each stage: what the station will use (each target's range and size, `?` where there is none), what it lacks,
+  how many notes you left.
 
-A file it cannot read is refused whole, with the line and the problem; nothing changes. Correct it and send it again.
+A file it cannot read is refused whole, with the line and the problem; nothing changes.
 
 `POST /api/v1/matches/NAME/use` makes it the match the station shows. `DELETE /api/v1/matches/NAME` moves it to
-`matches/removed/` with its record; `POST /api/v1/matches/removed/FILE/restore` puts it back.
+`matches/removed/`; `POST /api/v1/matches/removed/FILE/restore` puts it back.
 
 ## The record of a match
 
-The station keeps, beside each match file, what the shooter added and what happened. A stage
-(`GET /api/v1/matches/NAME/stages/NUMBER`) has four parts:
-- `printed`: the match file's;
-- `added`: the shooter's, the one part you write, whole, with `PUT .../stages/NUMBER/added`: ranges they learnt with
-  where each came from, positions they chose, a change at the match, how they will shoot it;
-- `worked_out`: the station's, now: the ranges in use, the rows on the rifle's card, the holds;
-- `record`: what happened: what was sent to the rifle, when, in what wind.
+Beside each match file the station keeps what the shooter added. A stage (`GET /api/v1/matches/NAME/stages/ID`)
+has four parts: `printed` (the match file's); `added` (the shooter's, the one part you write, whole, with
+`PUT .../stages/ID/added`: ranges they learnt with where each came from, positions chosen, a change at the match, how
+they will shoot it); `worked_out` (the ranges in use, the holds); `record` (what was sent to the rifle, when). The
+reply to a write opens with what it means for the rifle, then `before`: what was there.
 
-The reply to a write opens with what it means for the rifle ("send_again" when the holds on the rifle no longer
-match), then `before`: what was there. A change at the match follows the screen's rules: a pulled target's shots are
-moved or taken away, never left on it.
-
-`GET /api/v1/events?after=<seq>` lists what happened and who did it: `screen` (the shooter at the station), `api` (an
-agent) or `station`. Add `wait=30` to wait for the next. `GET /api/v1/weather/DATE` gives a day's weather.
+`GET /api/v1/events?after=<seq>` lists what happened and who did it (`screen`, `api`, `station`); `wait=30` waits
+for the next.
 
 ## With the card only
 
-On the shooter's computer, the station's card holds `matches/` (the match files: add yours there, named as above,
-`<date>_<name>.json`),
-`matches/*.plan.json` (the station's record: read it, do not write it), `matches/removed/`, `weather/` (a CSV a day) and
-`log/`. This guide is `agent.md` at its root, the format `match.schema.json`.
+On the shooter's computer, the card holds `matches/<name>/match.json` (add yours as a folder named as above, its
+drawings in `pictures/`), `plan.json` beside it (the station's record: read it, do not write it), `matches/removed/`,
+`weather/` and `log/`. This guide is `agent.md` at the card's root, the format `match.schema.json`.
 
 ## Limits: what only the shooter knows
 
-Whether the matchbook you were given is the latest. What the match director says at the safety brief. The wind, and
-the ranges at the stage. Which stage they are on. Ask them.
+Whether the matchbook is the latest. What the match director says at the safety brief. The wind, and the ranges at
+the stage. Which rifle, class or division they shoot. Ask them.

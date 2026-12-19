@@ -1,0 +1,349 @@
+{
+ "format": "owmc-match/2",
+ "match": {
+  "name": "Test match: Service rifle, 7 stages",
+  "notes": [
+   "Made from a real matchbook for testing: its structure kept, every word replaced."
+  ]
+ },
+ "stages": [
+  {
+   "id": "1",
+   "name": "Wall",
+   "time": {
+    "s": 90,
+    "text": "90 sec"
+   },
+   "rounds": 10,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "label": "1 plate 11",
+     "size_text": "plate 11",
+     "range": {
+      "m": 300
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 10
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 10 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "2",
+   "name": "Prone",
+   "time": {
+    "text": "5 plate 3 sec, 1 rd per plate"
+   },
+   "rounds": 5,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "label": "1 plate 11",
+     "size_text": "plate 11",
+     "range": {
+      "m": 300
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 1 round; from position 1 engage T1 with 1 round; from position 1 engage T1 with 1 round; from position 1 engage",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "3",
+   "name": "Rail",
+   "time": {
+    "s": 30,
+    "text": "30 sec"
+   },
+   "rounds": 5,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "label": "1 plate 11",
+     "size_text": "plate 11",
+     "range": {
+      "m": 300
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 5
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 5 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "4",
+   "name": "Hay bales",
+   "time": {
+    "s": 90,
+    "text": "90 sec"
+   },
+   "rounds": 10,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "label": "1 plate 11",
+     "size_text": "plate 11",
+     "range": {
+      "m": 400
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 10
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 10 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "5",
+   "name": "Crate",
+   "time": {
+    "text": "5 plate 3 sec, 1 rd per plate"
+   },
+   "rounds": 5,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "label": "1 plate 11",
+     "size_text": "plate 11",
+     "range": {
+      "m": 400
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 1 round; from position 1 engage T1 with 1 round; from position 1 engage T1 with 1 round; from position 1 engage",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "6",
+   "name": "Rail",
+   "time": {
+    "s": 90,
+    "text": "90 sec"
+   },
+   "rounds": 10,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "label": "1 plate 11",
+     "size_text": "plate 11",
+     "range": {
+      "m": 500
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 10
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 10 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "7",
+   "name": "Bench",
+   "time": {
+    "text": "5 plate 3 sec, 1 rd per plate"
+   },
+   "rounds": 5,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "label": "1 plate 11",
+     "size_text": "plate 11",
+     "range": {
+      "m": 500
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 1 round; from position 1 engage T1 with 1 round; from position 1 engage T1 with 1 round; from position 1 engage",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  }
+ ]
+}

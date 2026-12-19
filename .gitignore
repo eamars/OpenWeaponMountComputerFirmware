@@ -20,3 +20,7 @@ __pycache__/
 
 # Device-test session logs (tools/remote_control/rc_run.py)
 logs/
+
+# The station's screens built on a PC (tools/station_sim): the build and its generated fonts
+build_station_sim/
+tools/station_sim/fonts/

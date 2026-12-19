@@ -1,0 +1,2121 @@
+{
+ "format": "owmc-match/2",
+ "match": {
+  "name": "Test match: PRS, 16 stages",
+  "notes": [
+   "Made from a real matchbook for testing: its structure kept, every word replaced."
+  ]
+ },
+ "stages": [
+  {
+   "id": "1",
+   "name": "Ladder and fence line",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 10,
+   "points": 10,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "5 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    },
+    {
+     "id": "P5"
+    }
+   ],
+   "targets": [
+    {
+     "id": "Near",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "big",
+       "w_mm": 200
+      },
+      {
+       "name": "small",
+       "w_mm": 150
+      }
+     ],
+     "size_text": "200/150mm",
+     "range": {
+      "m": 382
+     }
+    },
+    {
+     "id": "Middle",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "big",
+       "w_mm": 250
+      },
+      {
+       "name": "small",
+       "w_mm": 200
+      }
+     ],
+     "size_text": "250/200mm",
+     "range": {
+      "m": 465
+     }
+    },
+    {
+     "id": "Far",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "big",
+       "w_mm": 300
+      },
+      {
+       "name": "small",
+       "w_mm": 200
+      }
+     ],
+     "size_text": "300/200mm",
+     "range": {
+      "m": 562
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "Near",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "Near",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "Middle",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "Middle",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "Far",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "Far",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "Middle",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "Middle",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P5",
+     "engage": [
+      {
+       "target": "Far",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "Far",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": false,
+   "brief": "On the start signal, from position 1 engage Near with 1 round; from position 1 engage Near with 1 round; from position 2 engage Middle with 1 round; from position 2 engage Middle with 1 round; from position 3 engage Far with 1 round; from position 3 engage Far with 1 round; from position 4 engage",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "2",
+   "name": "Tank trap and prone",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 10,
+   "points": 10,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "LEFT",
+     "label": "plate - 454m",
+     "look": "plate",
+     "w_mm": 250,
+     "size_text": "250mm",
+     "range": {
+      "m": 454
+     }
+    },
+    {
+     "id": "T1",
+     "look": "plate",
+     "w_mm": 200,
+     "size_text": "200mm",
+     "range": {
+      "m": 345
+     }
+    },
+    {
+     "id": "T2",
+     "look": "plate",
+     "w_mm": 200,
+     "size_text": "200mm",
+     "range": {
+      "m": 406
+     }
+    },
+    {
+     "id": "T3",
+     "look": "plate",
+     "w_mm": 250,
+     "size_text": "250mm",
+     "range": {
+      "m": 455
+     }
+    },
+    {
+     "id": "T4",
+     "look": "plate",
+     "w_mm": 300,
+     "size_text": "300mm",
+     "range": {
+      "m": 547
+     }
+    },
+    {
+     "id": "T5",
+     "look": "plate",
+     "w_mm": 300,
+     "size_text": "300mm",
+     "range": {
+      "m": 608
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "LEFT",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "LEFT",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      },
+      {
+       "target": "LEFT",
+       "rounds": 1
+      },
+      {
+       "target": "T3",
+       "rounds": 1
+      },
+      {
+       "target": "LEFT",
+       "rounds": 1
+      },
+      {
+       "target": "T4",
+       "rounds": 1
+      },
+      {
+       "target": "LEFT",
+       "rounds": 1
+      },
+      {
+       "target": "T5",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage LEFT with 1 round; from position 1 engage T1 with 1 round; from position 1 engage LEFT with 1 round; from position 1 engage",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "3",
+   "name": "Gully and drums",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 12,
+   "points": 12,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "look": "plate",
+     "w_mm": 250,
+     "size_text": "250mm",
+     "range": {
+      "m": 428
+     }
+    },
+    {
+     "id": "T2",
+     "look": "plate",
+     "w_mm": 300,
+     "size_text": "300mm",
+     "range": {
+      "m": 527
+     }
+    },
+    {
+     "id": "T3",
+     "look": "plate",
+     "w_mm": 400,
+     "size_text": "400mm",
+     "range": {
+      "m": 646
+     }
+    },
+    {
+     "id": "T4",
+     "look": "plate",
+     "w_mm": 450,
+     "size_text": "450mm",
+     "range": {
+      "m": 731
+     }
+    },
+    {
+     "id": "T5",
+     "look": "plate",
+     "w_mm": 450,
+     "size_text": "450mm",
+     "range": {
+      "m": 831
+     }
+    },
+    {
+     "id": "T6",
+     "look": "plate",
+     "w_mm": 450,
+     "size_text": "450mm",
+     "range": {
+      "m": 929
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      },
+      {
+       "target": "T3",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      },
+      {
+       "target": "T3",
+       "rounds": 1
+      },
+      {
+       "target": "T4",
+       "rounds": 1
+      },
+      {
+       "target": "T3",
+       "rounds": 1
+      },
+      {
+       "target": "T4",
+       "rounds": 1
+      },
+      {
+       "target": "T5",
+       "rounds": 1
+      },
+      {
+       "target": "T4",
+       "rounds": 1
+      },
+      {
+       "target": "T5",
+       "rounds": 1
+      },
+      {
+       "target": "T6",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 1 round; from position 1 engage T2 with 1 round; from position 1 engage T3 with 1 round; from position 1 engage T2 with 1 round; from position 1",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "4",
+   "name": "Ladder and skills",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 12,
+   "points": 12,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "5 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    },
+    {
+     "id": "P5"
+    }
+   ],
+   "targets": [
+    {
+     "id": "NL",
+     "label": "plate - 384",
+     "look": "plate",
+     "w_mm": 200,
+     "size_text": "200mm"
+    },
+    {
+     "id": "FL",
+     "label": "plate - 598m",
+     "look": "plate",
+     "w_mm": 300,
+     "size_text": "300mm",
+     "range": {
+      "m": 598
+     }
+    },
+    {
+     "id": "FR",
+     "label": "plate - 589m",
+     "look": "plate",
+     "w_mm": 300,
+     "size_text": "300mm",
+     "range": {
+      "m": 589
+     }
+    },
+    {
+     "id": "NR",
+     "label": "plate - 364m",
+     "look": "plate",
+     "w_mm": 150,
+     "size_text": "150mm",
+     "range": {
+      "m": 364
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "NL",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "FL",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "FR",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "NR",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P5",
+     "engage": [
+      {
+       "target": "NL",
+       "rounds": 1
+      },
+      {
+       "target": "FL",
+       "rounds": 1
+      },
+      {
+       "target": "FR",
+       "rounds": 1
+      },
+      {
+       "target": "NR",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage NL with 2 rounds; from position 2 engage FL with 2 rounds; from position 3 engage FR with 2 rounds; from position 4 engage NR with 2 rounds; from position 5 engage NL with 1 round; from position 5 engage FL with 1 round; from position 5 engage FR with 1 round; from position 5",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "5",
+   "name": "Drums and hay bales",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 10,
+   "points": 10,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "4 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "look": "plate",
+     "w_mm": 300,
+     "size_text": "300mm",
+     "range": {
+      "m": 542
+     }
+    },
+    {
+     "id": "T2",
+     "look": "plate",
+     "w_mm": 250,
+     "size_text": "250mm",
+     "range": {
+      "m": 495
+     }
+    },
+    {
+     "id": "T3",
+     "look": "plate",
+     "w_mm": 230,
+     "size_text": "230mm",
+     "range": {
+      "m": 457
+     }
+    },
+    {
+     "id": "T4",
+     "look": "plate",
+     "w_mm": 200,
+     "size_text": "200mm",
+     "range": {
+      "m": 378
+     }
+    },
+    {
+     "id": "T5",
+     "look": "plate",
+     "w_mm": 150,
+     "size_text": "150mm",
+     "range": {
+      "m": 365
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "T2",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "T3",
+       "rounds": 1
+      },
+      {
+       "target": "T4",
+       "rounds": 1
+      },
+      {
+       "target": "T5",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "T3",
+       "rounds": 1
+      },
+      {
+       "target": "T4",
+       "rounds": 1
+      },
+      {
+       "target": "T5",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 2 rounds; from position 2 engage T2 with 2 rounds; from position 3 engage T3 with 1 round; from position 3 engage T4 with 1",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "6",
+   "name": "Pipe and spool",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 10,
+   "points": 10,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "3 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    }
+   ],
+   "targets": [
+    {
+     "id": "KYL1",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "1",
+       "w_mm": 250
+      },
+      {
+       "name": "2"
+      },
+      {
+       "name": "3"
+      },
+      {
+       "name": "4"
+      },
+      {
+       "name": "5",
+       "w_mm": 100
+      }
+     ],
+     "size_text": "KYL 250 - 100mm",
+     "range": {
+      "m": 421
+     }
+    },
+    {
+     "id": "KYL2",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "big",
+       "w_mm": 400
+      },
+      {
+       "name": "middle",
+       "w_mm": 300
+      },
+      {
+       "name": "small",
+       "w_mm": 200
+      }
+     ],
+     "size_text": "400/300/200mm",
+     "range": {
+      "m": 598
+     }
+    },
+    {
+     "id": "KYL3",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "big",
+       "w_mm": 500
+      },
+      {
+       "name": "middle",
+       "w_mm": 400
+      },
+      {
+       "name": "small",
+       "w_mm": 300
+      }
+     ],
+     "size_text": "500/400/300mm",
+     "range": {
+      "m": 824
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "KYL1",
+       "rounds": 4
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "KYL2",
+       "rounds": 3
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "KYL3",
+       "rounds": 3
+      }
+     ]
+    }
+   ],
+   "steps_complete": false,
+   "brief": "On the start signal, from position 1 engage KYL1 with 4 rounds; from position 2 engage KYL2 with 3 rounds; from position 3 engage KYL3 with 3 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the positions",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "7",
+   "name": "Gully and ramp and skills",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 10,
+   "points": 10,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "4 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    }
+   ],
+   "targets": [
+    {
+     "id": "L",
+     "label": "plate - 425m",
+     "look": "plate",
+     "w_mm": 250,
+     "size_text": "250mm",
+     "range": {
+      "m": 425
+     }
+    },
+    {
+     "id": "R",
+     "label": "plate - 424m",
+     "look": "plate",
+     "w_mm": 250,
+     "size_text": "250mm",
+     "range": {
+      "m": 424
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "L",
+       "rounds": 1
+      },
+      {
+       "target": "R",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "L",
+       "rounds": 1
+      },
+      {
+       "target": "R",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "L",
+       "rounds": 1
+      },
+      {
+       "target": "R",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "L",
+       "rounds": 1
+      },
+      {
+       "target": "R",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "engage": [
+      {
+       "target": "L",
+       "rounds": 1
+      },
+      {
+       "target": "R",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": false,
+   "brief": "On the start signal, from position 1 engage L with 1 round; from position 1 engage R with 1 round; from position 2 engage L with 1 round; from position 2 engage R with 1 round; from position 3 engage L with 1 round; from position 3 engage R with 1 round; from position",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "8",
+   "name": "Ramp and tyre stack",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 10,
+   "points": 10,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "5 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    },
+    {
+     "id": "P5"
+    }
+   ],
+   "targets": [
+    {
+     "id": "Near",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "big",
+       "w_mm": 250
+      },
+      {
+       "name": "small",
+       "w_mm": 200
+      }
+     ],
+     "size_text": "250/200mm",
+     "range": {
+      "m": 429
+     }
+    },
+    {
+     "id": "Far",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "big",
+       "w_mm": 450
+      },
+      {
+       "name": "small",
+       "w_mm": 300
+      }
+     ],
+     "size_text": "450/300mm",
+     "range": {
+      "m": 586
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "Near",
+       "part": "big",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "Far",
+       "part": "big",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "Near",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "Near",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "Far",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "Far",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P5",
+     "engage": [
+      {
+       "target": "Near",
+       "part": "small",
+       "rounds": 1
+      },
+      {
+       "target": "Far",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage Near with 2 rounds; from position 2 engage Far with 2 rounds; from position 3 engage Near with 1 round; from position 3 engage Near with 1 round; from position 4 engage Far",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "9",
+   "name": "Wall",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 12,
+   "points": 12,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "6 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    },
+    {
+     "id": "P5"
+    },
+    {
+     "id": "P6"
+    }
+   ],
+   "targets": [
+    {
+     "id": "Left"
+    },
+    {
+     "id": "Right"
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "Left",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "Right",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "Left",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "Right",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P5",
+     "engage": [
+      {
+       "target": "Left",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P6",
+     "engage": [
+      {
+       "target": "Right",
+       "rounds": 2
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage Left with 2 rounds; from position 2 engage Right with 2 rounds; from position 3 engage Left with 2 rounds; from position 4 engage Right with 2 rounds; from position 5 engage Left with 2",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "10",
+   "name": "Prone and ridge",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 12,
+   "points": 12,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "3 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "big",
+       "w_mm": 300
+      },
+      {
+       "name": "small",
+       "w_mm": 250
+      }
+     ],
+     "size_text": "300/250mm",
+     "range": {
+      "m": 510
+     }
+    },
+    {
+     "id": "T2",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "big",
+       "w_mm": 400
+      },
+      {
+       "name": "small",
+       "w_mm": 300
+      }
+     ],
+     "size_text": "400/300mm",
+     "range": {
+      "m": 641
+     }
+    },
+    {
+     "id": "T3",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "big",
+       "w_mm": 500
+      },
+      {
+       "name": "small",
+       "w_mm": 400
+      }
+     ],
+     "size_text": "500/400mm",
+     "range": {
+      "m": 851
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "T3",
+       "part": "big",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "T3",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "T3",
+       "part": "small",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "part": "small",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "T1",
+       "part": "small",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "part": "small",
+       "rounds": 1
+      },
+      {
+       "target": "T3",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 1 round; from position 1 engage T2 with 1 round; from position 1 engage T3 with 1 round; from position 2 engage T3 with 1 round; from position 2 engage T3 with 1 round; from",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "11",
+   "name": "Crate and wall",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 10,
+   "points": 10,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "4 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    }
+   ],
+   "targets": [
+    {
+     "id": "Near",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "big",
+       "w_mm": 250
+      },
+      {
+       "name": "small",
+       "w_mm": 200
+      }
+     ],
+     "size_text": "250/200mm",
+     "range": {
+      "m": 430
+     }
+    },
+    {
+     "id": "Middle",
+     "look": "plate",
+     "w_mm": 300,
+     "size_text": "300mm",
+     "range": {
+      "m": 504
+     }
+    },
+    {
+     "id": "Far",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "big",
+       "w_mm": 450
+      },
+      {
+       "name": "small",
+       "w_mm": 300
+      }
+     ],
+     "size_text": "450/300mm",
+     "range": {
+      "m": 590
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "Near",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "Near",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "Far",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "Far",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "Far",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "Middle",
+       "rounds": 1
+      },
+      {
+       "target": "Near",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "Near",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "Middle",
+       "rounds": 1
+      },
+      {
+       "target": "Far",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage Near with 1 round; from position 1 engage Near with 1 round; from position 2 engage Far with 1 round; from position 2 engage Far with 1 round; from position 3 engage Far",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "12",
+   "name": "Ramp and skills",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 12,
+   "points": 12,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "2 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "size_text": "KYL 300 - 100mm",
+     "range": {
+      "m": 424
+     }
+    },
+    {
+     "id": "T2",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "big",
+       "w_mm": 500
+      },
+      {
+       "name": "middle",
+       "w_mm": 400
+      },
+      {
+       "name": "small",
+       "w_mm": 300
+      }
+     ],
+     "size_text": "500/400/300mm",
+     "range": {
+      "m": 826
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 3
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "T2",
+       "rounds": 2
+      },
+      {
+       "target": "T2",
+       "rounds": 2
+      },
+      {
+       "target": "T2",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 3
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 3 rounds; from position 2 engage T2 with 2 rounds; from position 2 engage T2 with 2 rounds; from position 2 engage T2 with 2 rounds; from position 1 engage T1 with 3 rounds. Muzzle stays downrange at all times. Rifles start unloaded with the",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "13",
+   "name": "Tyre stack",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 10,
+   "points": 10,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "4 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "look": "plate",
+     "w_mm": 200,
+     "size_text": "200mm",
+     "range": {
+      "m": 408
+     }
+    },
+    {
+     "id": "T2",
+     "look": "plate",
+     "w_mm": 250,
+     "size_text": "250mm",
+     "range": {
+      "m": 454
+     }
+    },
+    {
+     "id": "T3",
+     "look": "plate",
+     "w_mm": 300,
+     "size_text": "300mm",
+     "range": {
+      "m": 538
+     }
+    },
+    {
+     "id": "T4",
+     "look": "plate",
+     "w_mm": 300,
+     "size_text": "300mm",
+     "range": {
+      "m": 608
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      },
+      {
+       "target": "T3",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      },
+      {
+       "target": "T3",
+       "rounds": 1
+      },
+      {
+       "target": "T4",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 1 round; from position 2 engage T1 with 1 round; from position 2 engage T2 with 1 round; from position 3 engage T1",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "14",
+   "name": "Rail and rooftop",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 12,
+   "points": 12,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "look": "plate",
+     "w_mm": 300,
+     "size_text": "300mm",
+     "range": {
+      "m": 507
+     }
+    },
+    {
+     "id": "T2",
+     "look": "plate",
+     "w_mm": 300,
+     "size_text": "300mm",
+     "range": {
+      "m": 526
+     }
+    },
+    {
+     "id": "T3",
+     "look": "plate",
+     "w_mm": 400,
+     "size_text": "400mm",
+     "range": {
+      "m": 598
+     }
+    },
+    {
+     "id": "T4",
+     "look": "plate",
+     "w_mm": 400,
+     "size_text": "400mm",
+     "range": {
+      "m": 642
+     }
+    },
+    {
+     "id": "T5",
+     "look": "plate",
+     "w_mm": 450,
+     "size_text": "450mm",
+     "range": {
+      "m": 842
+     }
+    },
+    {
+     "id": "T6",
+     "look": "plate",
+     "w_mm": 450,
+     "size_text": "450mm",
+     "range": {
+      "m": 932
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 2
+      },
+      {
+       "target": "T2",
+       "rounds": 2
+      },
+      {
+       "target": "T3",
+       "rounds": 2
+      },
+      {
+       "target": "T4",
+       "rounds": 2
+      },
+      {
+       "target": "T5",
+       "rounds": 2
+      },
+      {
+       "target": "T6",
+       "rounds": 2
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 2 rounds; from position 1 engage T2 with 2 rounds; from position 1 engage T3 with 2",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "15",
+   "name": "Stairs and culvert",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 12,
+   "points": 12,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "6 positions on the prop",
+   "places": [
+    {
+     "id": "P1",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P2",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P3",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P4",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P5",
+     "text": "shooter's choice"
+    },
+    {
+     "id": "P6",
+     "text": "shooter's choice"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "big",
+       "w_mm": 200
+      },
+      {
+       "name": "small",
+       "w_mm": 150
+      }
+     ],
+     "size_text": "200/150mm",
+     "range": {
+      "m": 370
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "T1",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "T1",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "T1",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P5",
+     "engage": [
+      {
+       "target": "T1",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P6",
+     "engage": [
+      {
+       "target": "T1",
+       "part": "big",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "part": "small",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": false,
+   "brief": "On the start signal, from position 1 engage T1 with 1 round; from position 1 engage T1 with 1 round; from position 2 engage T1 with 1 round; from position 2 engage T1 with 1 round; from position 3 engage T1 with 1 round",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "16",
+   "name": "Drums and ridge",
+   "time": {
+    "s": 105,
+    "text": "105 sec"
+   },
+   "rounds": 10,
+   "points": 10,
+   "start": "At the start box, rifle unloaded",
+   "places_text": "5 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    },
+    {
+     "id": "P5"
+    }
+   ],
+   "targets": [
+    {
+     "id": "Near",
+     "look": "plate",
+     "w_mm": 400,
+     "size_text": "400mm",
+     "range": {
+      "m": 593
+     }
+    },
+    {
+     "id": "Far",
+     "look": "plate",
+     "w_mm": 600,
+     "size_text": "600mm",
+     "range": {
+      "m": 818
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "Near",
+       "rounds": 1
+      },
+      {
+       "target": "Far",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "Near",
+       "rounds": 1
+      },
+      {
+       "target": "Far",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "Near",
+       "rounds": 1
+      },
+      {
+       "target": "Far",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "Near",
+       "rounds": 1
+      },
+      {
+       "target": "Far",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P5",
+     "engage": [
+      {
+       "target": "Near",
+       "rounds": 1
+      },
+      {
+       "target": "Far",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage Near with 1 round; from position 1 engage Far with 1 round; from position 2 engage Near with 1 round; from",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  }
+ ]
+}

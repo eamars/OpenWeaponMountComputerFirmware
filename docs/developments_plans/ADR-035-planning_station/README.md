@@ -71,6 +71,12 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
 - 2026-12-19, on the AI agent: an interface for an agent to "1. Decode the match book. 2. Upload match book to the
   station. 3. Manage and run the book keeping of the match book", designed on paper now, "I don't have the Tab 5
   hardware yet", with "all use cases that an AI agent will need to interface with the station" mapped first.
+- 2026-12-19, on that design: "the station is primarily for preparation purposes", so no scores or results; "make
+  sure all shooting discipline are captured, not just PRS"; "I don't want the agent to hard code discipline of the
+  match": the match decoded "as the target placement, target type etc", the station providing "storage, interface and
+  widgets", the agent "serialized data", rendered by the station from the file ("like the draw.io", an analogy, not an
+  instruction). And: a renderer written now to verify the interface, to "become the foundation of the part of the
+  station firmware".
 
 ## What we know
 
@@ -415,7 +421,16 @@ for a matchbook, but made from any match file by a few rules, so a new match nee
 - **Each stage's page, from its own data:** the dope, the brief, how to shoot, the main action. Ten stages
   show in two rows of five on the first page, fifteen in three, twenty in four; more go in pages.
 
-`boards/match_render.py` runs these rules on any match file and draws every screen of it, the first page and each
+The rules are code since 2026-12-19: `station/components/match` reads a match file (format 2, below) and makes the
+match's first page and each stage's page in LVGL, as the station's firmware will. The same sources build on a PC:
+`tools/station_sim/station_sim.py` builds them with Visual Studio's compiler against the station's LVGL, and draws
+every page of any match file to a PNG, with a line a stage saying what the page chose to show. A stage's picture is
+part of it: from above when its places and targets are measured, as drawn (no scale) when read off a matchbook's
+drawing, along the range when it has only ranges. The fonts there are Montserrat (LVGL's), wider than IBM Plex Sans
+Condensed, until the station's font is fetched. Its pages follow these rules and the boards' sizes and colours; the
+pages of boards 35.1 to 35.11 are the reference, and the renderer is measured against them once they are approved.
+
+`boards/match_render.py` runs these rules on any match file of format 1 and draws every screen of it, the first page and each
 stage, at about half size. Run on both real matchbooks (2026-12-17), all 25 stages came out whole, nothing clipped or
 guessed, after the rules were put right from what the first run showed (notes overflowing the brief, a narrow range
 column, "your pick" on every card). Every matchbook added later is run through it before its screens are trusted;
@@ -425,6 +440,17 @@ what it shows wrong changes the rules, not the match file.
 
 How a match reaches the station, written by a person or an agent from the matchbook: [match_file.md](match_file.md),
 checked by [match.schema.json](match.schema.json).
+- **Format 2, no discipline** (2026-12-19, the owner's direction above): each stage is its elements, `targets`,
+  `places` and `props`, each with a look from the station's catalogue (a plate, a rack, a popper, rings, a figure, a
+  clay; a box, a firing point; a wall, a fault line, a barrel...), where it stands (measured, or read off the
+  matchbook's drawing), and `steps`, the course of fire that ties them. Kinds of target used in several stages are
+  written once (`defs`); what differs by class or team is a `variant`. A look the station lacks is drawn plain and
+  named. What format 1 kept only in the brief's words now has a place: any order, sighters, exposures, strings,
+  teams, a pistol string, moving targets, angles, colours, points per hit, firing points at several distances,
+  headings ("Range 2"), stage ids that are not numbers. The 48 files below were turned into format 2 by
+  `boards/match_v1_to_v2.py`, every one passing; three kinds of source format 1 could not hold were decoded blind
+  into it (agent.md: a pistol nationals' stage drawings, a fullbore programme, a service rifle shoot's score sheet).
+  The boards and `match_render.py` are still drawn from format 1 (`match_v1.schema.json`).
 - **One JSON file a match,** the matchbook as printed: stages, targets, plates, positions, the course of fire spelled
   out where the brief fixes it, and the brief's own words. What the matchbook does not say is left out; what the writer
   inferred, or found printed twice with different values, goes in `notes`.
@@ -450,13 +476,14 @@ checked by [match.schema.json](match.schema.json).
   ranges printed differently. Stage numbers printed twice or skipped are put right by the writer and said in the
   stage's notes. The brief is always shown, so nothing is lost; the station just plans no more of it than the
   file holds.
-- **Who it is for:** PRS, rimfire PRS and long range: several plates a stage, real ranges, a time. Service rifle and
-  fullbore use it as a list of distances with a hold for each. Pistol and IPSC have nothing to plan (10 to 25 yards,
-  targets given as counts): their files load and show their briefs, and no more is built for them.
+- **Who it is for:** every kind of match, by what each stage holds rather than by name. With a rifle for the match,
+  the station works out holds: several plates a stage, real ranges, a time (PRS, rimfire, long range), or a list of
+  distances (service rifle, fullbore). With none (a pistol, a shotgun), it shows the stage, its drawing and its
+  course of fire, and asks for no range.
 - **Two ways in:** `PUT http://owmc-station-<n>.local/api/v1/matches/<date>_<name>` over Wi-Fi, answered with what
   the station read or the first problem; or copied into `matches/` on the card from a PC. Both are the agent's
   interface, below.
-- **The station never changes a match file.** What the shooter adds (ranges found at the stage, positions chosen, each
+- **The station never changes a match file.** What the shooter adds (ranges found at the stage, places chosen, each
   stage's wind, when it went to the rifle, changes made at the match) is kept beside it, so a corrected matchbook
   loaded again keeps them.
 
@@ -661,11 +688,12 @@ the station would serve. In short:
 - **The agent decodes, the station reads:** the station serves the format and the writer's rules, and answers a match
   file with its reading, what must not be missed first; measured on the 48 files by a prototype, 0.5 to 3.8 KB.
 - **The match file is what the match publishes; the record is the rest.** A corrected matchbook or a range card the
-  match director posts is a new edition of the match file. What the shooter learns, chooses, does and scores is the
-  station's record beside it, changed by asking the station, never by writing it on the card.
+  match director posts is a new edition of the match file. What the shooter learns, chooses and does is the
+  station's record beside it, changed by asking the station, never by writing it on the card. No scores or results:
+  the station is for preparation.
 - **Three doors, one guide:** the station over Wi-Fi, its card (the guide at its root) and the project's page on
   GitHub, for an agent in the cloud that cannot reach the home network.
-- **Twenty paths, each with one job;** every write whole and with a way back (a replaced or removed match file kept in
+- **Twenty-one paths, each with one job** (a stage's pictures among them); every write whole and with a way back (a replaced or removed match file kept in
   `matches/removed/`, a stage's additions answered with what was there before); nothing deleted for good and nothing
   sent to the rifle over Wi-Fi; one error body; an event list with who did each thing.
 - **Reachable at home:** recommended, the station keeps Wi-Fi while on USB power, and on battery while Load a match or
@@ -673,7 +701,9 @@ the station would serve. In short:
 - **Rehearsed before it is built** (step 4b), on a PC stand-in, by agents that know nothing, with the owner's real
   matchbooks. The decode, which needs no station, was tried already: a small model given only the card's guide and a
   real rimfire matchbook wrote a file whose every range matches the paper, and told the shooter what to check; the
-  plate sizes it left in words changed the reading and the guide (agent.md, Tried already).
+  plate sizes it left in words changed the reading and the guide (agent.md, Tried already). Then, on format 2, three
+  other kinds: all three files pass, a pistol stage drawn recognisably from its sheet once the guide said to copy walls
+  and fault lines and to keep the matchbook's counts.
 
 ### Storage: the microSD card
 
@@ -681,15 +711,16 @@ The card holds what the user makes, as plain files a PC or an agent can read; th
 and the settings, as on the unit.
 
 ```
-matches/<date>_<name>.json          a match file, as it came; never changed by the station
-matches/<date>_<name>.plan.json     what the shooter added to it: ranges, each target's direction (typed or aimed)
+matches/<date>_<name>/match.json   a match file, as it came; never changed by the station
+matches/<date>_<name>/pictures/     the stages' pictures from the matchbook, as they came
+matches/<date>_<name>/plan.json     what the shooter added to it: ranges, each target's direction (typed or aimed)
                                     and inclination, north (how and when it was set), winds, changes at the match,
                                     how each stage is to be shot, what went to the rifle
 rifles/<name>.json                  a rifle: its values, where it came from (the Kestrel's 430-byte record kept in
                                     it when it came from one), when it was last used; one file each, no limit
 rifles/removed/<name>.json          a rifle removed, until Put back or Remove for good
-matches/removed/<name>.<time>.json  a match file removed or replaced by a corrected edition, with its record, until
-                                    Put back
+matches/removed/<name>.<time>/     a match removed or replaced by a corrected edition, with its pictures and
+                                    record, until Put back
 agent.md  match.schema.json         the agent's guide and the match file's format, as the firmware has them
 weather/<date>.csv                  every reading of the day: time, temperature, pressure, humidity, wind, direction
 log/<date>.txt                      the station's own log
@@ -809,6 +840,13 @@ with `curl` and a shooter's sentence, put three of the owner's real matchbooks o
 agent.md lays out. What they trip on changes the interface or the guide, never the sentence they are given. Done when
 no agent is stopped, none acts on a false belief, and every number the station would use from their files matches the
 paper.
+
+### 4c. The match's screens, built and drawn on a PC
+
+`station/components/match` (the match file read, its pages made in LVGL) builds on a PC with `tools/station_sim` and
+draws every page of a match file to a picture (done 2026-12-19, for format 2). It is the station firmware's own
+component: step 4's skeleton takes it as it is, and the Match page is it. Every change to the format or the rules is
+drawn here first, on the samples and the owner's 48 files, and looked at.
 
 ### 5. On a Tab5: the first hour
 
@@ -948,8 +986,9 @@ and not approved, and for a look at other ballistic calculators first. Drawn on 
 - **35.13 Practice and the dope card** as planned above. With no match, the Match page offers Load a match, Practice
   and Dope card. The dope card's table has the wind across at 1 to 4 m/s, as a printed range card; Send puts its
   ranges on the unit's card with one wind.
-- **35.14 An IPSC stage.** For all divisions (the owner); the rifle's unit has no part in it. The match file's
-  discipline turns the stage page into its plan: the places in order, the targets from each, the rounds, where the
+- **35.14 An IPSC stage.** For all divisions (the owner); the rifle's unit has no part in it. With no rifle for the
+  match, the stage's own places, targets and course of fire turn the stage page into its plan (format 2 has no
+  discipline; the board's words are from before it): the places in order, the targets from each, the rounds, where the
   magazine runs out. The agent, which already writes the match file from the match book, also writes the bay as a
   drawing and one to three plans with their reasons and a time (the owner asked for the agent's help, 2026-12-18).
   **Walk it** shows the plan a place at a time for the walkthrough; the plan has no Aim, as the rules allow no sighting
@@ -989,11 +1028,11 @@ and not approved, and for a look at other ballistic calculators first. Drawn on 
    microphone hears shots well enough to count them (a .22 and a centre-fire), else the time stops on a button (the
    unit's recoil start proved unreliable, and its timer starts on its button, ADR-006); and whether the station holds
    three Bluetooth links at once through the C6.
-3. **Other disciplines.** The match file already has `match.discipline`; the screens would follow its rules as they
-   follow the file. PRS and NRL22 keep the dope. IPSC and USPSA have no dope: the stage page becomes the stage's plan
+3. **Other disciplines.** The match file (format 2) has no discipline: what a stage holds decides its page, and the
+   rifle chosen decides whether there are holds. PRS and NRL22 keep the dope. IPSC and USPSA have no dope: the stage page becomes the stage's plan
    (the minimum rounds, the order targets are shot in, positions and reloads, steel and no-shoots, the course of fire
    as printed beside it), and with the timer, scoring (points over time, the hit factor). 35.10's plan is its seed.
-   This changes "Pistol and IPSC have nothing to plan" above for that ADR, not this one. Its sources: the matchbooks
+   Format 2 already holds such a stage (its drawing, steel, no-shoots, the course of fire) and draws it. Its sources: the matchbooks
    researched for this ADR (outside the repository) hold one IPSC match book with its stage maps, an interclub match
    book and an action shoot's course of fire; most IPSC match books are behind a members' sign-in and were not
    collected. The rules themselves are to be read before any board is drawn.
@@ -1026,6 +1065,16 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 - [x] The match file holds both real matchbooks, written by an agent given only the format, and passes its
       schema; what a matchbook leaves out reads as missing, not guessed (2026-12-17).
 - [ ] The owner approves the agent's interface on paper ([agent.md](agent.md)): its use cases, and the guide.
+- [ ] The owner approves format 2 ([match_file.md](match_file.md)): no discipline, the catalogue of looks, where
+      things stand, the course of fire.
+- [x] The match's screens as the firmware's own code (`station/components/match`), drawn on a PC by
+      `tools/station_sim`: the 7 samples and the 48 files in format 2 draw, 450 stage pages, none refused; each
+      stage's main action follows from its data alone (Add targets on 32, Find ranges on 107, as counted from the
+      files) (2026-12-19).
+- [x] Format 2 decoded blind from three kinds format 1 could not hold (pistol stage drawings, a fullbore programme,
+      a service rifle score sheet): each passes the schema, and its pages were looked at beside the paper
+      (agent.md, 2026-12-19).
+- [ ] The renderer's pages measured against boards 35.1 to 35.11 once approved; the boards then drawn from format 2.
 - [x] The guide's decode part, tried blind by the card's door: a small model, a real matchbook, the file checked
       against the paper; what it found changed the reading and the guide, and a second run took the change
       (agent.md, 2026-12-19).

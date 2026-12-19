@@ -30,7 +30,7 @@ from station_boards import (AMBER, CAP, BODY, CAPTION, EDGE, GAP, INFO_RING, MAI
 
 PAGE = 20
 FORMAT_MAJOR = 1
-SCHEMA = json.loads((pathlib.Path(__file__).parents[1] / "match.schema.json").read_text(encoding="utf-8"))
+SCHEMA = json.loads((pathlib.Path(__file__).parents[1] / "match_v1.schema.json").read_text(encoding="utf-8"))
 
 
 def esc(s):

@@ -1,0 +1,915 @@
+{
+ "format": "owmc-match/2",
+ "match": {
+  "name": "Test match: PRS, 12 stages",
+  "notes": [
+   "Made from a real matchbook for testing: its structure kept, every word replaced."
+  ]
+ },
+ "stages": [
+  {
+   "id": "1",
+   "name": "Ramp and pipe",
+   "rounds": 8,
+   "points": 8,
+   "places_text": "5 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    },
+    {
+     "id": "P5"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1"
+    },
+    {
+     "id": "T2"
+    },
+    {
+     "id": "T3"
+    },
+    {
+     "id": "T4"
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "T2",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "T3",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "T4",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P5",
+     "engage": [
+      {
+       "target": "T4",
+       "rounds": 1
+      },
+      {
+       "target": "T3",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 1 round; from position 2 engage T2 with 1 round; from position 3 engage T3 with 1 round; from position 4 engage T4 with 1 round",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "2",
+   "name": "Rooftop",
+   "rounds": 6,
+   "points": 6,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "label": "plate Plate"
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 6
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 6 rounds. Muzzle stays downrange at all times. Rifles",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "3",
+   "name": "Prone",
+   "points": 8,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "label": "600m",
+     "range": {
+      "m": 600
+     }
+    },
+    {
+     "id": "T2",
+     "label": "700m",
+     "range": {
+      "m": 700
+     }
+    },
+    {
+     "id": "T3",
+     "label": "800m",
+     "range": {
+      "m": 800
+     }
+    },
+    {
+     "id": "T4",
+     "label": "900m",
+     "range": {
+      "m": 900
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "until_hit": true,
+       "hits": 2
+      },
+      {
+       "target": "T2",
+       "until_hit": true,
+       "hits": 2
+      },
+      {
+       "target": "T3",
+       "until_hit": true,
+       "hits": 2
+      },
+      {
+       "target": "T4",
+       "until_hit": true,
+       "hits": 2
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 2 rounds until a hit; from position 1 engage",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "4",
+   "name": "Tyre stack and drums",
+   "rounds": 10,
+   "points": 10,
+   "places_text": "5 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    },
+    {
+     "id": "P5"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "label": "plate 1: 400m",
+     "range": {
+      "m": 400
+     }
+    },
+    {
+     "id": "T2",
+     "label": "plate 2: 500m",
+     "range": {
+      "m": 500
+     }
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P5",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 1 round; from position 1 engage T2 with 1",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "5",
+   "name": "Trailer",
+   "rounds": 10,
+   "points": 10,
+   "places_text": "5 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    },
+    {
+     "id": "P5"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "label": "15 \" round plate in plate.",
+     "look": "plate",
+     "w_mm": 381,
+     "size_text": "15 \" round plate"
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 2
+      }
+     ]
+    },
+    {
+     "place": "P5",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 2
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "6",
+   "name": "Drums and bench",
+   "rounds": 10,
+   "points": 10,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "label": "plate 1: KYL",
+     "size_text": "KYL"
+    },
+    {
+     "id": "T2",
+     "label": "plate 2: Blue plate in plate",
+     "size_text": "Blue plate"
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": false,
+   "brief": "On the start signal, from position 1 engage T1 with 1 round; from position 1 engage T2 with 1 round; from a position of choice engage T1 with 1 round; from a position",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "7",
+   "name": "Ladder and spool",
+   "rounds": 8,
+   "points": 8,
+   "places_text": "4 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    }
+   ],
+   "targets": [
+    {
+     "id": "Big",
+     "label": "Big & small plates"
+    },
+    {
+     "id": "Small",
+     "label": "Big & small plates"
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "Big",
+       "rounds": 1
+      },
+      {
+       "target": "Small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "Big",
+       "rounds": 1
+      },
+      {
+       "target": "Small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "Big",
+       "rounds": 1
+      },
+      {
+       "target": "Small",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "Big",
+       "rounds": 1
+      },
+      {
+       "target": "Small",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": false,
+   "brief": "On the start signal, from position 1 engage Big with 1 round; from position 1 engage Small with 1 round; from position 2 engage Big with 1 round; from position 2 engage",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "8",
+   "name": "Tyre stack",
+   "rounds": 6,
+   "points": 6,
+   "places_text": "6 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    },
+    {
+     "id": "P5"
+    },
+    {
+     "id": "P6"
+    }
+   ],
+   "targets": [
+    {
+     "id": "Target",
+     "label": "36 \" yellow round",
+     "look": "plate",
+     "w_mm": 914,
+     "size_text": "36 \" yellow round"
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "Target",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "Target",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P3",
+     "engage": [
+      {
+       "target": "Target",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P4",
+     "engage": [
+      {
+       "target": "Target",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P5",
+     "engage": [
+      {
+       "target": "Target",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P6",
+     "engage": [
+      {
+       "target": "Target",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage Target with 1 round",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "9",
+   "name": "Drums",
+   "rounds": 6,
+   "points": 6,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "Spinner",
+     "look": "rack",
+     "parts": [
+      {
+       "name": "bottom"
+      },
+      {
+       "name": "top"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "Spinner",
+       "part": "bottom",
+       "rounds": 1
+      },
+      {
+       "target": "Spinner",
+       "part": "top",
+       "rounds": 1
+      },
+      {
+       "target": "Spinner",
+       "part": "bottom",
+       "rounds": 1
+      },
+      {
+       "target": "Spinner",
+       "part": "top",
+       "rounds": 1
+      },
+      {
+       "target": "Spinner",
+       "part": "bottom",
+       "rounds": 1
+      },
+      {
+       "target": "Spinner",
+       "part": "top",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage Spinner with 1 round; from",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "10",
+   "name": "Barricade",
+   "rounds": 8,
+   "points": 8,
+   "places_text": "2 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    }
+   ],
+   "targets": [
+    {
+     "id": "T1",
+     "label": "plate"
+    },
+    {
+     "id": "T2",
+     "label": "plate"
+    },
+    {
+     "id": "T3",
+     "label": "plate"
+    },
+    {
+     "id": "T4",
+     "label": "plate"
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      },
+      {
+       "target": "T3",
+       "rounds": 1
+      },
+      {
+       "target": "T4",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "place": "P2",
+     "engage": [
+      {
+       "target": "T4",
+       "rounds": 1
+      },
+      {
+       "target": "T3",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      },
+      {
+       "target": "T1",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage T1 with 1 round; from position 1 engage T2 with 1 round; from position 1",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "11",
+   "name": "Ladder",
+   "points": 6,
+   "places_text": "4 positions on the prop",
+   "places": [
+    {
+     "id": "P1"
+    },
+    {
+     "id": "P2"
+    },
+    {
+     "id": "P3"
+    },
+    {
+     "id": "P4"
+    }
+   ],
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "12",
+   "name": "Fence line",
+   "rounds": 9,
+   "points": 9,
+   "places_text": "1 position on the prop",
+   "places": [
+    {
+     "id": "P1"
+    }
+   ],
+   "targets": [
+    {
+     "id": "KYL",
+     "label": "KYL rack",
+     "size_text": "KYL"
+    }
+   ],
+   "steps": [
+    {
+     "place": "P1",
+     "engage": [
+      {
+       "target": "KYL",
+       "rounds": 9
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from position 1 engage KYL with 9 rounds. Muzzle stays downrange at all times. Rifles",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read."
+   ]
+  }
+ ]
+}
