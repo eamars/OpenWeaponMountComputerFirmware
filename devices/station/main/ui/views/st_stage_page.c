@@ -608,6 +608,7 @@ static void build_brief(lv_obj_t *scr, int stage) {
     lv_obj_set_scrollable(box, true);
     lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_OFF);
     st_text(box, 28, 20, ST_CW - 56, m->stages[stage].brief, ST_BODY, st_c->ink, LV_TEXT_ALIGN_LEFT, 43);
+    st_nav_list(box, NULL);
     const char *keys[] = {"\xe2\x86\x91 \xe2\x86\x93", "scroll", "Esc", "back to the stage", NULL};
     st_key_strip(scr, keys);
 }

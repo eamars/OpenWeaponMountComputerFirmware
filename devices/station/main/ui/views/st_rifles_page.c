@@ -145,6 +145,7 @@ static void build(lv_obj_t *scr, int arg) {
     lv_obj_set_scrollable(list, true);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
     int y = 0;
+    lv_obj_t *open_row = NULL;
     for (int k = 0; k < n_shown; k++, y += 104) {
         const st_rifle_t *r = &s_list[shown[k]];
         char line[64], day[16];
@@ -157,6 +158,7 @@ static void build(lv_obj_t *scr, int arg) {
                                   shown[k] == open);
         st_on_tap(row, open_tap, (void *)(intptr_t)shown[k]);
         st_focus_add(row, shown[k] == open);
+        open_row = shown[k] == open ? row : open_row;
     }
     if (n_removed > 0 && !s_r.find[0]) {           /* the list's last row while any is there */
         char line[32];
@@ -164,15 +166,7 @@ static void build(lv_obj_t *scr, int arg) {
         lv_obj_t *row = rifle_row(list, y, "Removed rifles", line, false, false);
         st_on_tap(row, removed_tap, NULL);
     }
-    if (open >= 0) {
-        lv_obj_t *head = lv_obj_get_child(list, 0);
-        for (int k = 0; k < n_shown; k++) {
-            if (shown[k] == open && k >= 4) {
-                lv_obj_scroll_to_y(list, (k - 3) * 104, LV_ANIM_OFF);
-            }
-        }
-        (void)head;
-    }
+    st_nav_list(list, open_row);
 
     if (open < 0) {
         const char *keys[] = {"a \xe2\x80\xa6 z", "find", "\xe2\x86\x91 \xe2\x86\x93", "rifles", NULL};
@@ -295,6 +289,7 @@ static void build_removed(lv_obj_t *scr, int arg) {
         lv_obj_t *put = st_button(list, ST_CW - 220, i * 104, 220, 96, "Put back", NULL);
         st_on_tap(put, put_back_tap, (void *)(intptr_t)i);
     }
+    st_nav_list(list, NULL);
     if (n > 0) {
         lv_obj_t *forget = st_card(scr, ST_X0, 544, 360, 96, st_c->danger, true);
         st_centred(forget, "Remove for good\xe2\x80\xa6", ST_BODY, st_c->on, "asks first", st_c->on_soft, ST_CAP);

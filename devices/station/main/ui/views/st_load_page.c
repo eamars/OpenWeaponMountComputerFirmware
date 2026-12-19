@@ -62,6 +62,7 @@ static void build(lv_obj_t *scr, int arg) {
     lv_obj_t *list = st_box(scr, ST_X0, 128, LW, 3 * 120 - ST_GAP);
     lv_obj_set_scrollable(list, s_n > 3);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_t *open_row = NULL;
     for (int i = 0; i < s_n; i++) {
         const st_summary_t *f = &s_files[i];
         lv_obj_t *r = st_card(list, 0, i * 120, LW, 104, i == s_open ? st_c->current : st_c->card, true);
@@ -85,10 +86,9 @@ static void build(lv_obj_t *scr, int arg) {
         st_line(col, line, ST_CAP, st_c->caption, 0);
         st_on_tap(r, open_tap, (void *)(intptr_t)i);
         st_focus_add(r, i == s_open);
+        open_row = i == s_open ? r : open_row;
     }
-    if (s_open >= 3) {
-        lv_obj_scroll_to_y(list, (s_open - 2) * 120, LV_ANIM_OFF);
-    }
+    st_nav_list(list, open_row);
     char host[64];
     st_platform_host(host);
     lv_obj_t *wait = st_stacked(st_box(scr, ST_X0, 488, LW, 152), 20);

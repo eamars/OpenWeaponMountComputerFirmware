@@ -29,7 +29,6 @@ void st_nav_start(const st_page_t *first, int arg);
 /* Opens a page on top of this one; back returns here */
 void st_nav_go(const st_page_t *page, int arg);
 
-
 /* Back to the page before; on the part's first page, nothing */
 void st_nav_back(void);
 
@@ -53,6 +52,11 @@ void st_nav_register(const st_page_t *page);
 
 /* The page in view and its argument */
 const st_page_t *st_nav_current(int *arg);
+
+/* While a page is built, once its rows are in it: a list that scrolls. Made again in place (a tap, a key, new data),
+ * it stays where it was scrolled; `shown`, the row open or picked (or NULL), is then brought into view by as little
+ * as it takes. Opened anew, it starts at its top. */
+void st_nav_list(lv_obj_t *list, lv_obj_t *shown);
 
 /* While a page is built: a thing the keys can reach, in reading order; `first` is where the focus starts */
 void st_focus_add(lv_obj_t *obj, bool first);

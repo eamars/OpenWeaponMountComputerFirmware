@@ -29,6 +29,14 @@ static lv_obj_t *s_focus[FOCUS_MAX];
 static int s_n_focus, s_at;
 static bool s_keys_in_use;
 
+#define LISTS_MAX 4
+static struct {
+    lv_obj_t *list;
+    lv_obj_t *shown;            /* the row that must be in view, or NULL */
+    int32_t x, y;               /* where it was scrolled, kept across the page made again in place */
+} s_lists[LISTS_MAX];
+static int s_n_lists;
+
 /* ---- the focus ring ----------------------------------------------------------------------------------------------- */
 
 static void ring(bool on) {
@@ -40,6 +48,17 @@ static void ring(bool on) {
     lv_obj_set_style_outline_pad(o, 4, 0);
     lv_obj_set_style_outline_color(o, st_c->accent, 0);
     lv_obj_set_style_outline_opa(o, LV_OPA_COVER, 0);
+    if (on) {
+        lv_obj_scroll_to_view(o, LV_ANIM_OFF);      /* the keys' place is always seen: a list scrolls to it */
+    }
+}
+
+void st_nav_list(lv_obj_t *list, lv_obj_t *shown) {
+    if (s_n_lists < LISTS_MAX) {
+        s_lists[s_n_lists].list = list;
+        s_lists[s_n_lists].shown = shown;
+        s_n_lists++;
+    }
 }
 
 void st_focus_add(lv_obj_t *obj, bool first) {
@@ -107,6 +126,13 @@ static void build_now(void) {
     static int last_arg;
     bool again = last_page == top->page && last_arg == top->arg;
     int keep = again ? s_at : -1;
+    /* and its lists where they were scrolled: a tap, a key or new data must not move what is read */
+    int kept = again ? s_n_lists : 0;
+    for (int i = 0; i < kept; i++) {
+        s_lists[i].x = lv_obj_get_scroll_x(s_lists[i].list);
+        s_lists[i].y = lv_obj_get_scroll_y(s_lists[i].list);
+    }
+    s_n_lists = 0;
     if (s_scr) {
         lv_obj_delete(s_scr);
     }
@@ -127,6 +153,14 @@ static void build_now(void) {
     last_page = top->page;
     last_arg = top->arg;
     lv_obj_update_layout(s_scr);
+    for (int i = 0; i < s_n_lists; i++) {
+        if (i < kept) {
+            lv_obj_scroll_to(s_lists[i].list, s_lists[i].x, s_lists[i].y, LV_ANIM_OFF);
+        }
+        if (s_lists[i].shown) {
+            lv_obj_scroll_to_view(s_lists[i].shown, LV_ANIM_OFF);  /* as little as it takes */
+        }
+    }
     ring(s_keys_in_use);
 }
 

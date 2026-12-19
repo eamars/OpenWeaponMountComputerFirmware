@@ -324,9 +324,7 @@ static void build_targets(lv_obj_t *scr, int stage) {
     for (int i = 0; i < st.n; i++) {
         target_row(list, i * ROW_STEP, &st, i, ref, has_ref);
     }
-    if (s_t.open >= 4) {
-        lv_obj_scroll_to_y(list, (s_t.open - 3) * ROW_STEP, LV_ANIM_OFF);
-    }
+    st_nav_list(list, s_t.open >= 0 && s_t.open < st.n ? lv_obj_get_child(list, s_t.open) : NULL);
     char wv[32] = "", ws[32] = "";
     if (w.known) {
         snprintf(wv, sizeof wv, "%.1f / %.1f m/s", w.speed_ms, w.gust_ms);

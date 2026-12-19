@@ -257,6 +257,7 @@ static void build(lv_obj_t *scr, int stage) {
             st_line(st_stacked(cells[3], 12), h, ST_VALUE, hold[i] == 0 ? st_c->caption : st_c->ink, COLS[3] - 24);
         }
     }
+    st_nav_list(list, NULL);
     const char *keys[] = {"\xe2\x86\x91 \xe2\x86\x93", "the ways, then the shots", "Enter",
                           "pick the way, or dial or hold the shot", "Esc", "back", NULL};
     st_key_strip(scr, keys);

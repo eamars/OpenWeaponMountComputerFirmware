@@ -234,6 +234,7 @@ static void build(lv_obj_t *scr, int stage) {
     lv_obj_t *order = st_box(scr, ST_X0, 268, ST_CW, 96);
     lv_obj_set_scrollable(order, s_c.n > 5);
     lv_obj_set_scrollbar_mode(order, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_t *picked = NULL;
     for (int k = 0; k < s_c.n; k++) {
         const st_shot_t *sh = &s_c.shots[k];
         lv_obj_t *chip = st_card(order, k * (TW + ST_GAP), 0, TW, 96, k == s_c.picked ? st_c->current : st_c->card, true);
@@ -249,10 +250,9 @@ static void build(lv_obj_t *scr, int stage) {
         snprintf(what, sizeof what, "%s \xc3\x97%d", sh->target, sh->rounds);
         st_line(col, what, ST_BODY, st_c->ink, 0);
         st_on_tap(chip, shot_tap, (void *)(intptr_t)k);
+        picked = k == s_c.picked ? chip : picked;
     }
-    if (s_c.picked >= 5) {
-        lv_obj_scroll_to_x(order, (s_c.picked - 4) * (TW + ST_GAP), LV_ANIM_OFF);
-    }
+    st_nav_list(order, picked);
 
     /* the picked shot: its target and rounds, and Add a shot */
     if (s_c.n > 0) {
