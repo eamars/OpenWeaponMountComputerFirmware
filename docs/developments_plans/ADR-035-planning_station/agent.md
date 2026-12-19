@@ -323,7 +323,7 @@ the history that lasts.
 ## Described once, from what the station runs on
 
 - **The match file's format** is `match.schema.json`, now in this folder. The station's firmware serves that file as
-  it is. Its reader and screens are `station/components/match`, the firmware's own code, built on a PC by
+  it is. Its reader and screens are `devices/station/components/match`, the firmware's own code, built on a PC by
   `tools/station_sim` and checked there against the schema: every one of the 48 files (turned into format 2) and the
   samples loads and draws.
 - **The record's format and every resource's fields** are described where the station reads and writes them, one
@@ -339,7 +339,7 @@ None of this needs a Tab5 to be tried. A stand-in on a PC serves the interface f
 guide and the schemas from the files the firmware will compile in, keeps match files and records as the station
 would, and has no resolver, as a CI build has none: `worked_out` has no holds, which is a case to rehearse too.
 
-The station's reading in the replies is the firmware's own: `station/main/services/st_reading.c`, built into the
+The station's reading in the replies is the firmware's own: `devices/station/main/services/st_reading.c`, built into the
 station and run on the PC by the station's PC build (`tools/sim`, `--read`, `--worked-out`, `--check`), so the
 reading rehearsed is the reading step 6 serves. `tools/station_api/rehearse.py` runs one rehearsal: a blind agent, a
 fresh stand-in on a copy of the card, the questions in order, the card compared after the undo.

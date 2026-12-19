@@ -5,8 +5,8 @@
 For each girl, her flat picture (docs/user_manual/editions/art/<girl>_flat.png) cut as her edition's boards cut it
 (girl_boards.THEMES: `crop` in portrait, `land` in landscape) to the top half of the screen: 280 x 228 in portrait,
 456 x 140 in landscape. Written as LVGL RGB565A8 data (the colours, then one alpha byte a pixel), her white paper
-made clear so she sits on whatever levelled colour the user picks: main/skins/<girl>_level_<portrait|landscape>.bin,
-embedded by main/CMakeLists.txt and described in main/skins/skin_pictures.c. Regenerate; do not edit them.
+made clear so she sits on whatever levelled colour the user picks: devices/rifle/main/skins/<girl>_level_<portrait|landscape>.bin,
+embedded by the unit's main/CMakeLists.txt and described in its skins/skin_pictures.c. Regenerate; do not edit them.
 """
 import pathlib
 import sys
@@ -17,7 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "docs" / "user_manual" / "editions"))
 import girl_boards  # noqa: E402
 
-OUT = ROOT / "main" / "skins"
+OUT = ROOT / "devices" / "rifle" / "main" / "skins"
 SCREEN = (280, 456)         # portrait, as the level view is laid out
 
 

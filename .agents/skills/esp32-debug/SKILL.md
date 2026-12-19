@@ -83,7 +83,7 @@ Build only after passive evidence shows the current firmware cannot answer the q
 
 1. Use the ESP-IDF paths discovered from workspace settings.
 2. Set `IDF_TOOLS_PATH` and `IDF_PYTHON_ENV_PATH` only to match the configured build environment.
-3. Run `idf.py build` before flashing.
+3. Run `idf.py build` in the device's folder (the unit's is `devices/rifle`) before flashing.
 4. Read the build output and stop on errors or diagnostic-relevant warnings.
 5. Flash only the intended port.
 

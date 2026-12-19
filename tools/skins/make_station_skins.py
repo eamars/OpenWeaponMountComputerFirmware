@@ -3,8 +3,8 @@
     venv/Scripts/python.exe tools/skins/make_station_skins.py
 
 For each girl, written as C arrays so the station builds them the same on the Tab5 and on a PC (tools/sim), into
-station/main/skins/st_skin_art.c:
-- her trim on the main action: the unit's action trim (ADR-026), main/skins/<girl>_action.bin, rendered by
+devices/station/main/skins/st_skin_art.c:
+- her trim on the main action: the unit's action trim (ADR-026), devices/rifle/main/skins/<girl>_action.bin, rendered by
   make_button_trims.py from the editions' drawings (run that first);
 - her face beside the one-line words: the boards' own (station_boards.face, her smile from XiaomanHID's expression
   set, cut round on her field colour), at its size on the screen;
@@ -20,12 +20,12 @@ import sys
 from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-UNIT = ROOT / "main" / "skins"
-OUT = ROOT / "station" / "main" / "skins" / "st_skin_art.c"
+UNIT = ROOT / "devices" / "rifle" / "main" / "skins"
+OUT = ROOT / "devices" / "station" / "main" / "skins" / "st_skin_art.c"
 sys.path.insert(0, str(ROOT / "docs" / "developments_plans" / "ADR-035-planning_station" / "boards"))
 import station_boards as kit                                                     # noqa: E402
 
-# Each trim's size and place, as the boards' CSS places it and main/skins/skin_trims.c draws it on the unit
+# Each trim's size and place, as the boards' CSS places it and the unit's skins/skin_trims.c draws it
 TRIMS = {"claude": (24, 24, 10, 8), "deepseek": (34, 20, 10, 10)}
 FACE = 44                                     # station_boards.say_line: her face, 44 px across
 LOAD_H = 260                                  # proposal_boards.no_match_screen: her picture, 260 px high

@@ -1,7 +1,7 @@
 """Makes the station's fonts: IBM Plex Sans Condensed Medium (plex/, SIL Open Font Licence) at the sizes the boards
 use (ADR-035, station_boards.py), as LVGL C fonts, with lv_font_conv.
 
-    python station/main/fonts/make_fonts.py
+    python devices/station/main/fonts/make_fonts.py
 
 The .c files are generated: regenerate, do not edit. Python from the venv at the repo root; lv_font_conv through npx.
 """

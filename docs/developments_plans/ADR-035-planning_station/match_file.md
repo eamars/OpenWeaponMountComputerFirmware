@@ -131,8 +131,8 @@ target id.
 
 ## How the station draws it
 
-The screens are made from the file by the station's firmware (`station/main/ui`, reading it with
-`station/components/match`), the same code on the station and on a PC, where `tools/sim` shows them in a window or
+The screens are made from the file by the station's firmware (`devices/station/main/ui`, reading it with
+`devices/station/components/match`), the same code on the station and on a PC, where `tools/sim` shows them in a window or
 draws them to pictures:
 - **A part is shown only when the stage holds its data:** no empty column, no blank box, no made-up value.
 - **The stage's page** puts first what it is planned from: the dope table when its targets have ranges or sizes,

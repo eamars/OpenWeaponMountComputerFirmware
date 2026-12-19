@@ -401,7 +401,7 @@ esp_err_t _bno085_sh2_init(bno085_ctx_t *ctx) {
         (void *) ctx, 
         BNO085_SENSOR_POLLER_TASK_PRIORITY,
         &ctx->sensor_poller_task_handle,
-        // Mirrors HEAPS_CAPS_ALLOC_DEFAULT_FLAGS (main/app_cfg.h); this component cannot see main/
+        // Mirrors HEAPS_CAPS_ALLOC_DEFAULT_FLAGS (the unit's main/app/app_cfg.h); this component cannot see main/
         MALLOC_CAP_SPIRAM
     );
     if (rtos_return != pdPASS) {

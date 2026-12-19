@@ -1,4 +1,4 @@
-"""The local OTA host: what the firmware's update check looks for (`main/services/ota_mode.c`).
+"""The local OTA host: what the firmware's update check looks for (`devices/rifle/main/services/ota_mode.c`).
 
 After its Wi-Fi connects at boot, the unit asks `owmc_update.local` port 8080 for `/p1/manifest.json`; when the
 manifest's version is newer than its own, or `ignore_version` is set, it offers the update, and Install downloads
@@ -45,7 +45,7 @@ HOSTNAME = "owmc_update.local"
 PORT = 8080
 MANIFEST_PATH = "/p1/manifest.json"
 PACKAGE_MANIFEST = "manifest.json"
-BUILD = Path(__file__).resolve().parents[1] / "build"
+BUILD = Path(__file__).resolve().parents[1] / "devices" / "rifle" / "build"  # the unit's build
 
 
 def image_version(image):

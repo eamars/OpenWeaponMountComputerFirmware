@@ -1,7 +1,7 @@
 """Makes the station's icons (st_icons.c) from the boards' own drawings (ADR-035, station_boards.py and the manual's
 screens.py): each drawn by Chrome at its size, white on black, kept as an 8-bit alpha image the screens colour.
 
-    python station/main/ui/core/make_icons.py
+    python devices/station/main/ui/core/make_icons.py
 
 st_icons.c is generated: regenerate, do not edit. Python from the venv at the repo root; Chrome as the boards use it.
 """
@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[3]
+ROOT = HERE.parents[4]
 sys.path.insert(0, str(ROOT / "docs" / "user_manual" / "tools"))
 import build                                                                    # noqa: E402
 from PIL import Image                                                           # noqa: E402

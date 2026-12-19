@@ -1,19 +1,19 @@
 # tools/sim: a device's screens on a PC, the device's own UI sources built against the same LVGL, in an SDL window or
 # drawn to PNG files. One host for every device of the repository; today the station (ADR-035). See sim.py.
-#   The station: station/main/ui and station/main/services (but *_esp.c, the Tab5's own), its fonts and the match
+#   The station: devices/station's main/ui and main/services (but *_esp.c, the Tab5's own), its fonts and the match
 #   component; tools/sim/station holds the PC's stand-ins for what the Tab5 reads from its hardware.
 cmake_minimum_required(VERSION 3.20)
 project(owmc_sim C)
 
 set(REPO ${CMAKE_CURRENT_LIST_DIR}/../..)
-set(STATION ${REPO}/station)
-# LVGL and cJSON as the station's build fetched them (idf.py set-target in station/), so a PC draws what the Tab5 does
+set(STATION ${REPO}/devices/station)
+# LVGL and cJSON as the station's build fetched them (idf.py set-target in devices/station), so a PC draws what the Tab5 does
 set(LVGL_DIR ${STATION}/managed_components/lvgl__lvgl CACHE PATH "LVGL's sources")
 set(CJSON_DIR ${STATION}/managed_components/espressif__cjson/cJSON CACHE PATH "cJSON's sources")
 set(SDL2_DIR "" CACHE PATH "SDL2's Visual Studio package (SDL2-devel-*-VC), unpacked")
 foreach(need ${LVGL_DIR}/lvgl.h ${CJSON_DIR}/cJSON.c ${SDL2_DIR}/include/SDL.h)
     if(NOT EXISTS ${need})
-        message(FATAL_ERROR "Missing ${need}: run idf.py set-target esp32p4 in station/ once, and pass -DSDL2_DIR")
+        message(FATAL_ERROR "Missing ${need}: run idf.py set-target esp32p4 in devices/station once, and pass -DSDL2_DIR")
     endif()
 endforeach()
 

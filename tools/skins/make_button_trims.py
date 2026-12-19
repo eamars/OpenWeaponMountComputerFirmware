@@ -4,8 +4,8 @@
 
 Each trim is taken as its edition's boards draw it (girl_boards.THEMES: `trims`, an SVG and where it sits on the
 button), rendered at its size by the same headless Chrome the boards are shot with, and written as LVGL RGB565A8 data
-(the colours, then one alpha byte a pixel): main/skins/<girl>_<meaning>.bin, embedded by main/CMakeLists.txt and
-placed on the buttons by main/skins/skin_trims.c. Regenerate; do not edit them.
+(the colours, then one alpha byte a pixel): devices/rifle/main/skins/<girl>_<meaning>.bin, embedded by the unit's main/CMakeLists.txt and
+placed on the buttons by its skins/skin_trims.c. Regenerate; do not edit them.
 """
 import pathlib
 import re
@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "docs" / "user_manual" / "tools"))
 import girl_boards  # noqa: E402
 from build import find_chrome  # noqa: E402
 
-OUT = ROOT / "main" / "skins"
+OUT = ROOT / "devices" / "rifle" / "main" / "skins"
 # Where skin_trims.c places each trim; the boards' CSS must say the same, or this stops
 PLACES = {"right 10px top 8px / 24px 24px no-repeat": (24, 24),
           "right 10px top 10px / 34px 20px no-repeat": (34, 20),

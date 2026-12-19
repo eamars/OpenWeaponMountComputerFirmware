@@ -3,9 +3,9 @@
     python tools/sim/sim.py                         the station in a 1280 x 720 window
     python tools/sim/sim.py --snap match stage/3    those pages as PNG files in logs/sim/ (pages by their path)
 
-The screens are the station's own sources (station/main/ui, station/main/services), built with Visual Studio's C
+The screens are the station's own sources (devices/station/main/ui and main/services), built with Visual Studio's C
 compiler, CMake and Ninja against the LVGL and cJSON the station's build fetched (run `idf.py set-target esp32p4`
-in station/ once) and SDL2's Visual Studio package (OWMC_SDL2_DIR, or --sdl2). The card is tools/sim/card (made by
+in devices/station once) and SDL2's Visual Studio package (OWMC_SDL2_DIR, or --sdl2). The card is tools/sim/card (made by
 make_card.py from the boards' match, made when missing; card_targets is 35.3's, card_changed 35.7's, card_extremes 35.9's: run
 station_sim with --card tools/sim/card_extremes --match forty_stages), the world (clock, links, battery, wind) tools/sim/world.json.
 Python from the venv at the repo root.

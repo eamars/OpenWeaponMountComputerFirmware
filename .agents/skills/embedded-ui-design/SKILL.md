@@ -49,16 +49,16 @@ Unit conversion for watch guidance: one watchOS point (2/326 inch) and one Wear 
 
 ## This project's design language (measured, ADR-006 and ADR-007)
 
-- Colours and buttons: `main/ui/core/ui_theme.h`, as the user manual's board 00 draws them (`docs/user_manual/tools/guide00.py`). A view names a colour by its meaning (`UI_COLOUR_ACCENT`, `UI_COLOUR_CAPTION`...) and never picks a palette colour itself; a new meaning is a new name there. Four button looks: main action orange, confirm a value blue, asks first red (cannot be undone, or can do harm), neutral grey; pressed dark grey, selected (`LV_STATE_CHECKED`) the action's orange with a tick, working grey with orange words. Never red words on grey, never a greyed-out button (hide it, or show the work under way).
+- Colours and buttons: `devices/rifle/main/ui/core/ui_theme.h`, as the user manual's board 00 draws them (`docs/user_manual/tools/guide00.py`). A view names a colour by its meaning (`UI_COLOUR_ACCENT`, `UI_COLOUR_CAPTION`...) and never picks a palette colour itself; a new meaning is a new name there. Four button looks: main action orange, confirm a value blue, asks first red (cannot be undone, or can do harm), neutral grey; pressed dark grey, selected (`LV_STATE_CHECKED`) the action's orange with a tick, working grey with orange words. Never red words on grey, never a greyed-out button (hide it, or show the work under way).
 - Buttons and labels: `ui_button_create(parent, look)` (shared styles, the concentric radius, no shadow), `ui_button_set_look()`, `ui_button_set_working()`, `ui_label_create()`.
 - Constants: `DISPLAY_MARGIN_PX` 8, `DISP_CORNER_RADIUS_PX` 30 (DO0164FMST05: R2.30 mm), gap 20 px (`UI_GAP_PX`), an action 122 px high (`UI_ACTION_PX`), a row and what starts something that cannot be undone 96 px in portrait (`UI_ROW_PX`).
 - Fonts: montserrat 20 (captions), 32 (button labels, names), 40 to 48 (values), `font_dope_digits_64/84` (numbers read at a glance).
 - Layout: grids per rotation (`set_rotation_*`), portrait stacks, landscape side by side; every UI is designed and shown in both orientations.
-- Shared pieces to reuse, not copy: `value_editor` (numbers), the confirmation `ui_confirm` (`main/ui/core/ui_confirm.h`), the timer tile's preset buttons.
+- Shared pieces to reuse, not copy: `value_editor` (numbers), the confirmation `ui_confirm` (`devices/rifle/main/ui/core/ui_confirm.h`), the timer tile's preset buttons.
 
 ## Relation to the other project skills
 
-`lvgl-layout` and `lvgl-widget` cover the LVGL mechanics (Flex, Grid, rotation handlers, widget events, text lifetime); `c-style` the code. They point here for how a view looks and behaves. Settings pages are built with `settings_ui` (`main/ui/core/settings_ui.h`: pages, rows, choice lists, the value editor, confirmations), one file per page in `main/ui/settings/`; the old `lv_menu` settings and their helpers were removed in ADR-008. If any guidance still disagrees, this skill wins.
+`lvgl-layout` and `lvgl-widget` cover the LVGL mechanics (Flex, Grid, rotation handlers, widget events, text lifetime); `c-style` the code. They point here for how a view looks and behaves. Settings pages are built with `settings_ui` (`devices/rifle/main/ui/core/settings_ui.h`: pages, rows, choice lists, the value editor, confirmations), one file per page in `devices/rifle/main/ui/settings/`; the old `lv_menu` settings and their helpers were removed in ADR-008. If any guidance still disagrees, this skill wins.
 
 ## Process
 

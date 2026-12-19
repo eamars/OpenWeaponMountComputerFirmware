@@ -84,6 +84,10 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   approved boards already had her colours and trim, the girls' parts of the proposals, approved as recommended: the
   Skin row (35.12), her picture filling Load a match on the empty Match page (35.13), her face beside the one-line
   words. The rest of 35.12 and 35.13 stays a proposal.
+- 2026-12-20, on the repository's structure: "take a serious look at the project structure, in particular, how to
+  manage different hardware platform and software stack", for the unit, the station and the shot timer; the change
+  "founded into the ADR-035", with a place reserved for ADR-036. Asked whether the unit moves out of the
+  repository's root into a folder of its own, as the other devices have: "Move it".
 
 ## What we know
 
@@ -125,6 +129,21 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   Target Card in Phone mode (ADR-007).
 - The release workflow builds one project and publishes one `manifest.json`, which every unit reads for its updates
   (ADR-015).
+
+**The layout, looked at again with the station built and the timer drafted** (2026-12-20):
+- The root was two things at once: the unit's project (`main/`, `sdkconfig.defaults*`, `partitions.csv`,
+  `dependencies.lock`) and the folder that holds every other device. A reader with no context took the repository for
+  one firmware.
+- `components/` held the unit's own drivers beside the shared parts, so the station named each shared part it used,
+  to keep the unit's patched copy of an ESP-IDF component out of its build. The timer would have done the same.
+- CI had one job a device, each a copy of the other with its own paths and its own rule for warnings.
+- The three boards are two families. The StopWatch is nearer the unit than the station: an ESP32-S3 driving a QSPI
+  AMOLED of the CO5300 family, as the unit's panel is (`bsp.c`), where the Tab5 is an ESP32-P4 on MIPI-DSI with
+  Espressif's board package. What two boards have in common is known only once the second is built.
+- The stack already agrees: both `dependencies.lock` pin ESP-IDF 6.1.1 and LVGL 9.6.0~1 (`esp_lvgl_port` 2.9.2 on
+  the unit, 2.9.3 on the station).
+- No branch but this one holds changes to the unit (`main` is not ahead of it), and ADR-036's holds only its README
+  and boards: moving the unit's files collides with nothing.
 
 **The radios, for a link between the devices** (checked 2026-12-19):
 - **All three carry Bluetooth LE and 2.4 GHz Wi-Fi on one radio:** the unit's and the StopWatch's ESP32-S3, the Tab5's
@@ -189,7 +208,7 @@ size the standard measures, and by the characters the station must tell apart. P
 words about 20% narrower than Montserrat, and its I (with serifs), l (with a tail) and 1 differ, where in Montserrat,
 Inter and Barlow the I and l are the same bar. Its 0 differs from O only by width; on the station a 0 is nearly always
 among figures ("R0.5", "110 m"). Its figures are all one width, so numbers shrink little (about 5%) but the holds line
-up in their columns. The firmware gets it from lv_font_conv at the sizes above, as `main/fonts/` gets Montserrat.
+up in their columns. The firmware gets it from lv_font_conv at the sizes above, as the unit's `main/fonts/` gets Montserrat.
 
 **The full kit, modelled** (`case/`, 2026-12-17; its README gives every source and check). The four parts are in one
 Fusion model, fitted as they are used, with keep-outs for what a case must leave open:
@@ -206,48 +225,88 @@ Fusion model, fitted as they are used, with keep-outs for what a case must leave
 
 ## What we do
 
-### 1. Where the code goes: one repository, two projects
+### 1. Where the code goes: one repository, a project for each device
 
-The station lives in this repository, as a second ESP-IDF project of its own. It is not the unit's firmware with a
-board switch: a different chip, screen, sensors and job would turn `main/` into two products tangled by `#if`.
+Every device lives in this repository, as an ESP-IDF project of its own in `devices/`. The station is not the unit's
+firmware with a board switch: a different chip, screen, sensors and job would turn `main/` into products tangled by
+`#if`.
 
-It belongs in this repository because both devices must agree on the data they exchange and on the holds. A stage sent
+They belong in one repository because the devices must agree on the data they exchange and on the holds. A stage sent
 by the station must read the same on the unit, and the same rifle and weather must give the same holds on both. In one
-repository the exchange's format and the resolver change in the same commit on both sides. In two, a shared submodule
+repository the exchange's format and the resolver change in the same commit on every side. In two, a shared submodule
 would carry them, and a station and its units could disagree in the field.
 
 ```
-CMakeLists.txt  main/  sdkconfig.defaults*      the rifle's unit, as today
-components/                                     shared parts, and the unit's own drivers
-  kestrel_link/  resolver/                      both devices (today)
-  bno08x/  esp_lcd_touch_ft3168/  ...           the unit only
-station/                                        the station: its own ESP-IDF project
-  CMakeLists.txt                                names each shared component it uses
-  main/{app,board,common,services,ui}           ADR-012's roles
-  sdkconfig.defaults  sdkconfig.defaults.esp32p4
-  idf_component.yml  dependencies.lock          the Tab5's board package, ESP-Hosted, LVGL
-  partitions.csv
-cmake/resolver.cmake                            the resolver's switch (ADR-023), included by both projects
+devices/
+  rifle/                                   the rifle's unit
+    CMakeLists.txt  main/  sdkconfig.defaults*  partitions.csv  dependencies.lock
+    components/                            its own drivers: bno08x, esp_lcd_touch_ft3168, XPowersLib, the patched
+                                           esp_driver_usb_serial_jtag
+  station/                                 the station: the Tab5
+    CMakeLists.txt  main/{app,services,ui,fonts,skins}  sdkconfig.defaults*  partitions.csv  dependencies.lock
+    components/match/                      the match file's reader, the station's own
+  timer/                                   reserved for the shot timer (ADR-036): no project yet
+components/                                the parts two devices or more use
+  resolver/  kestrel_link/                 today
+  owmc_link/                               reserved: the link's messages, written in step 6
+cmake/device.cmake                         what every device's project includes
+tools/                                     host tools
+  sim/<device>/                            a device's own screens on a PC, with the PC's stand-ins for its hardware
+  link/                                    reserved: a PC playing a station or a timer (step 6)
 ```
 
-- **The unit stays at the root.** Moving it into a folder of its own would change every path in CI, the scripts,
-  AGENTS.md and the release for symmetry alone.
-- **The station names each shared component** in its `EXTRA_COMPONENT_DIRS` instead of the whole `components/`. That
-  whole folder would bring the unit's patched copy of an ESP-IDF component into the station's build.
-- **The resolver's switch** (`OWMC_RESOLVER_DIR`, the `+resolver` version) moves into `cmake/resolver.cmake`, included
-  by both projects. It stays in one place and both devices build with the resolver or without it the same way.
-- **Shared parts move into `components/` when the station first needs them, not before.** The rifles, weather and
-  stage model comes out of `ballistics.c` without its calls into the unit's services, in the step that first uses it on
-  the station. The same goes for the settings' storage (`load_config` and `save_config`) and the unit's number. Until a
-  part is shared, it stays where it is.
-- **One version for both.** One tag and one release carry both images. The station reads its own manifest
-  (`station_manifest.json`), so neither device is ever offered the other's firmware. The unit's update path does not
-  change.
-- **CI builds both** in the same container, and fails on a warning from either's code.
-- **One ESP-IDF for both** if 6.1.1 runs the Tab5 (step 5 finds out). If it does not, the station pins its own version,
-  and CI runs two containers. That cost is known before anything else is built on the station.
+- **Every device has the same shape, the unit included** (the owner, 2026-12-20). On 2026-12-17 the unit was left at
+  the root: moving it "would change every path in CI, the scripts, AGENTS.md and the release for symmetry alone".
+  That was for two devices, before the station was built. Built, the cost of the root showed (What we know), and a
+  third device would have paid it again. The move is paid once, while one branch holds every change to the unit.
+- **The folders are named as the link names the kinds of device:** `rifle`, `station`, `timer`. One word names a
+  device in the tree, on the link and on the station's screens ("Send to the rifle").
+- **The unit's firmware is what it was.** Its project and its image keep their names, and `manifest.json` its name
+  and place, so units in the field update as before. Built before and after the move with the same `sdkconfig`,
+  the two images differ in 74 bytes: the version's `-dirty`, the build's time and the two checksums.
+- **A device's own parts are in its own `components/`; the shared ones in `components/` at the root,** which
+  `cmake/device.cmake` gives to every device whole. Only what a device's `main` requires is built, so a shared part
+  costs a device nothing until it uses it. The station no longer names each shared part: the reason it did, the
+  unit's patched copy of an ESP-IDF component, is now in the unit's folder.
+- **A part is shared when a second device first needs it, not before,** and moves in the step that needs it. A shared
+  part has no board in it and includes nothing from a device's folder. One with no ESP-IDF call in it (a protocol, a
+  file's format) builds on a PC too, as the station's `match` does. Where the sharing is expected, each decided in
+  the step named:
+
+  | Part | Where it is | The step that would move it |
+  |---|---|---|
+  | The link's messages (`owmc_link`) | not written | Step 6: written as a shared part |
+  | The rifles, the weather and the stage, out of `ballistics.c` without its calls into the unit's services | the unit's `main/services` | Step 6, when the station gives the resolver a rifle |
+  | The Kestrel's Bluetooth side (`kestrel_service`) | the unit's `main/services` | When the station reads a Kestrel (step 5 tries it, step 6 uses it) |
+  | The settings' storage and a device's number (`common`) | the unit's `main/common` | When the station keeps a settings record as the unit does |
+  | The remote control (`remote_control`, its transports, the snap) | the unit's `main/tools` | Step 5, if the station is to be driven and snapped on a Tab5 as a unit is |
+  | The QSPI AMOLED's flush and its LVGL port | the unit's `main/board` | ADR-036, if the StopWatch's panel takes the unit's path; measured there |
+  | IBM Plex Sans Condensed and its generator | the station's `main/fonts` | ADR-036: the timer's face is set in it, at its own sizes |
+
+- **A board is its device's own.** The unit brings its board up in `main/board`; the station through Espressif's
+  board package. Two boards that have a part in common share it as a component, never as a switch in one device's
+  code.
+- **A device's screens on a PC** are its own UI sources built against the same LVGL (`tools/sim`). What a device
+  reads from its hardware goes through one header (the station's `st_platform.h`), implemented on the device in
+  `*_esp.c` and on the PC in `tools/sim/<device>/`. The timer, which has no hardware yet, is drawn the same way.
+- **One stack.** One ESP-IDF for every device, the build workflow's container, if 6.1.1 runs the Tab5 (step 5 finds
+  out). If it does not, the station pins its own version and CI runs two containers. That cost is known before
+  anything else is built on the station. The same LVGL version in every device's `dependencies.lock`, so a screen
+  draws the same on each device and on a PC. Each device keeps its own `sdkconfig.defaults*`, partitions and lock.
+- **One version for all.** A device's version is the repository's, and one tag and one release carry every device's
+  image. The station reads its own manifest (`station_manifest.json`), so no device is ever offered another's
+  firmware. The unit's update path does not change.
+- **CI builds every device** from one job and a list of devices, in the same container, and fails on a warning from
+  a device's code or from the shared parts. A release is drafted only when every device builds.
+- **Host tools stay in `tools/`,** named for what they do. `scripts/ota_host.py` stays where the published release
+  notes say it is.
 - **Names:** the station goes by `owmc-station-<n>` on the network, by its own 7-digit number, as the unit's names do.
-- **AGENTS.md** gains a short part on the two projects once the station's skeleton is in.
+- **Reserved for the shot timer** (ADR-036, a Draft on its own branch): the folder `devices/timer/`, its line in
+  CI's list of devices, `tools/sim/timer/`, and its place in the table above. ADR-036 decides its project (its step
+  4) and what of the unit's board it shares. Nothing of it is built here.
+- **The ADRs before this one name the unit's files from the root** (`main/...`, `components/bno08x`). They are records
+  and are not rewritten: read them as under `devices/rifle/`.
+- **AGENTS.md** opens with the devices and this layout.
 
 ### 2. The P4 and the C6: who does what
 
@@ -398,7 +457,8 @@ on the unit's buttons. Two colours stay the same in every skin, because they mea
 here) and green (messages flowing). Her picture goes only where it hides nothing to be read:
 - **She says the station's one-line words.** Each line of caption words on a screen gets her face beside it, a round
   picture 44 px across, the words unchanged. Her faces are her expression set from XiaomanHID (the owner's desktop
-  companion, the same two girls), cut round, under the same terms as her other pictures (`main/skins/README.md`).
+  companion, the same two girls), cut round, under the same terms as her other pictures
+  (`devices/rifle/main/skins/README.md`).
 - **The empty Match page.** With no match loaded (35.13), her picture fills the main action, Load a match, under its
   words: she holds the station up to you.
 
@@ -430,8 +490,8 @@ for a matchbook, but made from any match file by a few rules, so a new match nee
 - **Each stage's page, from its own data:** the dope, the brief, how to shoot, the main action. Ten stages
   show in two rows of five on the first page, fifteen in three, twenty in four; more go in pages.
 
-The rules are code since 2026-12-19: `station/components/match` reads a match file (format 2, below), and the
-station's firmware (`station/main/ui`) makes its pages to boards 35.1 to 35.11. The same sources build on a PC:
+The rules are code since 2026-12-19: `devices/station/components/match` reads a match file (format 2, below), and the
+station's firmware (`devices/station/main/ui`) makes its pages to boards 35.1 to 35.11. The same sources build on a PC:
 `tools/sim/sim.py` builds them with Visual Studio's compiler against the station's LVGL and IBM Plex Sans
 Condensed, and shows them in a window, or draws any page of any match file to a PNG. A stage's picture
 (`match_view_picture`) is drawn where a stage has no dope: from above when its places and targets are measured, as
@@ -834,10 +894,13 @@ again**.
 
 ### 4. The station's skeleton, built without the device
 
-`station/` as laid out in step 1: it builds for the ESP32-P4 with the Tab5's board package and ESP-Hosted, starts
-LVGL, and draws the left rail and an empty Match page. CI builds it next to the unit. The resolver's switch moves into
-`cmake/resolver.cmake`, and the unit's build is checked to be unchanged (the same version string, and `sdkconfig` the
-same).
+`devices/station/` as laid out in step 1: it builds for the ESP32-P4 with the Tab5's board package and ESP-Hosted,
+starts LVGL, and draws the left rail and an empty Match page. CI builds it next to the unit. The resolver's switch
+moves into `cmake/device.cmake`, and the unit's build is checked to be unchanged (the same version string, and
+`sdkconfig` the same).
+
+The skeleton was first built as `station/` beside the unit at the root, with the switch in `cmake/resolver.cmake`.
+On 2026-12-20 both devices moved under `devices/` (step 1), and the unit's image was compared before and after.
 
 ### 4b. The agent's interface, rehearsed on a PC
 
@@ -852,7 +915,7 @@ part, added after, is still to rehearse.
 
 ### 4c. The match's screens, built and drawn on a PC
 
-`station/components/match` (the match file read) and the station's pages build on a PC with `tools/sim` and draw any
+`devices/station/components/match` (the match file read) and the station's pages build on a PC with `tools/sim` and draw any
 page of a match file to a picture (the first renderer done 2026-12-19, for format 2; the pages to the boards since).
 Every change to the format or the rules is drawn here first, on the samples and the owner's 48 files, and looked at.
 Each page was built to its board and looked at beside it (2026-12-20): boards 35.1 to 35.11, the files written to
@@ -1028,9 +1091,9 @@ and not approved, and for a look at other ballistic calculators first. Drawn on 
 2. **The external timer.** What is known (the M5Stack page, 2026-12-17): the StopWatch is an ESP32-S3, the unit's
    chip, with a 1.75" round touch AMOLED, two buttons and a power button, a 1 W speaker, a microphone, a vibration
    motor, a BMI270, a clock chip and a 450 mAh battery; the page lists Wi-Fi only, the S3 has Bluetooth too. Its
-   factory firmware's protocol is not published. Proposed: our own firmware on it, a third project beside `main/`
-   and `station/`; the station connecting out to it over Bluetooth, as to the unit and the Kestrel (a range has no
-   Wi-Fi network); the timer timing on its own, start beep, shots and the final time kept on it and sent after, so a
+   factory firmware's protocol is not published. Proposed: our own firmware on it, a third project, beside the
+   unit's and the station's (step 1: `devices/timer/`); the station connecting out to it over Bluetooth, as to the
+   unit and the Kestrel (a range has no Wi-Fi network); the timer timing on its own, start beep, shots and the final time kept on it and sent after, so a
    dropped link never loses a time; the OWMC link (above) carrying the stage's time and the next shooter to it and its
    runs back; on
    the station a "timer" link a commercial Bluetooth shot timer could fill later. Timing others brings a squad list:
@@ -1079,7 +1142,7 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 - [ ] The owner approves the agent's interface on paper ([agent.md](agent.md)): its use cases, and the guide.
 - [ ] The owner approves format 2 ([match_file.md](match_file.md)): no discipline, the catalogue of looks, where
       things stand, the course of fire.
-- [x] The match's screens as the firmware's own code (`station/components/match`), drawn on a PC by
+- [x] The match's screens as the firmware's own code (`devices/station/components/match`), drawn on a PC by
       `tools/station_sim`: the 7 samples and the 48 files in format 2 draw, 450 stage pages, none refused; each
       stage's main action follows from its data alone (Add targets on 32, Find ranges on 107, as counted from the
       files) (2026-12-19).
@@ -1101,8 +1164,11 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
       card's folder as it was after "put it all back" (passed 2026-12-20: ten runs, Sonnet 5.5 at low effort; the
       reading is the firmware's own, `st_reading.c`; agent.md), and every error in each matchbook, listed from the
       paper first, reaching the shooter and the file's `errors` (to rehearse).
-- [ ] `station/` builds in CI next to the unit, with no warning from our code. The unit's build is unchanged: the same
-      version and the same `sdkconfig`.
+- [ ] Every device builds in CI from `devices/`, with no warning from our code.
+- [x] The move under `devices/` left the unit's firmware as it was (2026-12-20): built before and after with the same
+      `sdkconfig`, the same size in every part, and an image the same byte for byte but for 74: the version's
+      `-dirty`, the build's time and the two checksums. The station builds from its new folder, and its pages draw
+      on a PC as before.
 - [ ] On a Tab5: the station starts on the ESP-IDF in use, draws its Match page, finds the Kestrel through the C6 and
       reads its weather, and is found by its name on the network.
 - [ ] The rimfire match, sent to the station as a match file over Wi-Fi by an agent given only the station's name,

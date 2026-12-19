@@ -5,7 +5,7 @@
 A stand-in for the station over Wi-Fi, to rehearse the interface before it is built into the Tab5. It serves the
 guide and the match file's format from the files the firmware compiles in, keeps match files and the record beside
 them in a folder laid out as the station's card (so tools/sim draws what an agent put there), and has no resolver,
-as a CI build has none. The station's reading of a match is the firmware's own code (station/main/services/
+as a CI build has none. The station's reading of a match is the firmware's own code (devices/station/main/services/
 st_reading.c), run through the PC build of the station (tools/sim, built by `tools/sim/sim.py --snap match`).
 
 Every path is in PATHS: the index, the schema's usage and the router are made from it, so none can name a path the

@@ -7,7 +7,7 @@ description: Select, implement, review, and debug LVGL 9.x widgets in this ESP-I
 
 Use this skill to reason about LVGL widgets from the user interaction down to the concrete widget API, event contract, text/data lifetime, and enabled project configuration. For layout structure, rotation behavior, `LV_SIZE_CONTENT`, Flex/Grid, scroll direction, and overlap issues, also use the repository `lvgl-layout` skill. When editing C/C++ files, also use the repository `c-style` skill.
 
-This project uses LVGL 9.x through `main/idf_component.yml` (`lvgl/lvgl: ^9.5.0`) with the common widget set enabled in `sdkconfig`, including labels, buttons, button matrices, arcs, bars, dropdowns, LEDs, lists, menus, rollers, sliders, spinboxes, switches, text areas, tables, tabviews, tileviews, windows, observer support, Flex, and Grid.
+This project uses LVGL 9.x through each device's `main/idf_component.yml` (the unit's is `devices/rifle/main/idf_component.yml`, `lvgl/lvgl: ^9.5.0`) with the common widget set enabled in `sdkconfig`, including labels, buttons, button matrices, arcs, bars, dropdowns, LEDs, lists, menus, rollers, sliders, spinboxes, switches, text areas, tables, tabviews, tileviews, windows, observer support, Flex, and Grid.
 
 ## First Pass
 
@@ -179,11 +179,11 @@ For `lv_dropdown`, newline-separated options are copied by `lv_dropdown_set_opti
 
 ## Project Patterns
 
-The firmware builds LVGL views directly in `main/*.c`:
+The unit's firmware builds LVGL views directly in `devices/rifle/main/`:
 
 - `create_*_view(parent)` creates widgets, styles them, attaches callbacks, and stores object pointers when later updates need them.
-- Settings pages are built with `settings_ui` (`main/ui/core/settings_ui.h`): a page per hub row, full-width rows (link, choice, colour, toggle, number, action, reset, status), shown only while they do something (`settings_row_shown_when`).
-- `main/ui/core/main_tileview.c` uses `lv_tileview_add_tile`, tile user data, and `LV_EVENT_VALUE_CHANGED` to enable/disable tile-specific behavior; `main_tileview_jump_to()` switches tiles from code.
+- Settings pages are built with `settings_ui` (`devices/rifle/main/ui/core/settings_ui.h`): a page per hub row, full-width rows (link, choice, colour, toggle, number, action, reset, status), shown only while they do something (`settings_row_shown_when`).
+- `devices/rifle/main/ui/core/main_tileview.c` uses `lv_tileview_add_tile`, tile user data, and `LV_EVENT_VALUE_CHANGED` to enable/disable tile-specific behavior; `main_tileview_jump_to()` switches tiles from code.
 - Status/value labels often use static buffers declared with `HEAPS_CAPS_ATTR` and `lv_label_set_text_static`.
 - Buttons often use `lv_obj_set_style_bg_image_src(button, LV_SYMBOL_..., 0)` for symbol-only controls.
 - Several views update LVGL objects from task-like flows; preserve the project's `esp_lvgl_port` locking pattern when touching cross-task UI updates.
