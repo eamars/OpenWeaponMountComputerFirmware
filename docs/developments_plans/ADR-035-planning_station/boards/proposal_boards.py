@@ -66,7 +66,7 @@ def links_page(x, w):
             device_row(x, 208, w, "Rifle", "quiet", "HUD-1234567 • connected", "Forget") +
             device_row(x, 312, w, "Kestrel", "live", "Kestrel 5700 • readings now", "Forget") +
             device_row(x, 416, w, "Timer", "off", "none paired", "Pair") +
-            say(x, 528, w, 96, "Pair one: hold the device's own pairing button, then Pair here."))
+            say(x, 528, w, 96, "Pair one: pick it from those in reach. A unit or a timer asks its owner once."))
 
 
 def screen_page(x, w):
