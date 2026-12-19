@@ -11,7 +11,8 @@
   "additionalProperties": false,
   "properties": {
     "format": {
-      "const": "owmc-match/1"
+      "const": "owmc-match/1",
+      "description": "Always owmc-match/1."
     },
     "match": {
       "type": "object",
@@ -22,35 +23,42 @@
       "properties": {
         "name": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "The match's name as printed. With no cover page, a name from what you were given (the file's name), said in match.notes."
         },
         "date": {
           "type": "string",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "The match's first day, YYYY-MM-DD."
         },
         "discipline": {
-          "type": "string"
+          "type": "string",
+          "description": "As printed: PRS, PRS Rimfire, NRL22, long range, service rifle, fullbore, IPSC."
         },
         "notes": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "What the writer worked out for the whole match, or found printed twice with different values; one line each."
         }
-      }
+      },
+      "description": "The match, as the matchbook's cover gives it."
     },
     "rules": {
       "type": "array",
       "items": {
         "type": "string"
-      }
+      },
+      "description": "The matchbook's general rules, one string each, as printed."
     },
     "stages": {
       "type": "array",
       "minItems": 1,
       "items": {
         "$ref": "#/$defs/stage"
-      }
+      },
+      "description": "Every stage, in the matchbook's order."
     }
   },
   "$defs": {
@@ -84,33 +92,40 @@
       "properties": {
         "number": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "description": "As printed. A number printed twice or skipped is put right, and said in notes."
         },
         "name": {
-          "$ref": "#/$defs/text"
+          "$ref": "#/$defs/text",
+          "description": "As printed."
         },
         "par_time_s": {
           "type": [
             "integer",
             "null"
           ],
-          "minimum": 1
+          "minimum": 1,
+          "description": "The stage's time in seconds when it is one number; null when it is not (a time per target, a time by class) or printed twice differently."
         },
         "time_text": {
-          "$ref": "#/$defs/text"
+          "$ref": "#/$defs/text",
+          "description": "How long the stage runs, as printed: '105 sec', '5 exposures x 3 sec'. Two printed values that disagree both stay here: '105 sec (summary table: 120)'. Not the start signal: that is start."
         },
         "rounds": {
-          "$ref": "#/$defs/count"
+          "$ref": "#/$defs/count",
+          "description": "The round count as printed. Added up from the brief only when not printed, and then said in notes."
         },
         "points": {
           "type": [
             "number",
             "null"
           ],
-          "minimum": 0
+          "minimum": 0,
+          "description": "The points available, as printed; may be a half (40.5)."
         },
         "start": {
-          "$ref": "#/$defs/text"
+          "$ref": "#/$defs/text",
+          "description": "The start position or signal, as printed."
         },
         "positions": {
           "type": "array",
@@ -122,43 +137,53 @@
             "additionalProperties": false,
             "properties": {
               "id": {
-                "$ref": "#/$defs/id"
+                "$ref": "#/$defs/id",
+                "description": "P1, P2, ... in the order they are shot from."
               },
               "text": {
-                "$ref": "#/$defs/text"
+                "$ref": "#/$defs/text",
+                "description": "The brief's words for this position; 'shooter's choice' where the brief says the shooter chooses it. Left out when the brief ties no words to it."
               }
             }
-          }
+          },
+          "description": "The positions in the order they are shot from, P1 first, also when the shooter chooses them; empty when the brief names none."
         },
         "positions_text": {
-          "$ref": "#/$defs/text"
+          "$ref": "#/$defs/text",
+          "description": "The matchbook's POSITIONS line, as printed."
         },
         "placards": {
-          "$ref": "#/$defs/text"
+          "$ref": "#/$defs/text",
+          "description": "The target placards' colour, when given."
         },
         "targets": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/target"
-          }
+          },
+          "description": "The stage's targets, in the target table's order."
         },
         "sequence": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/shot"
-          }
+          },
+          "description": "The course of fire spelled out where the brief fixes it: one entry per target engaged, in order."
         },
         "sequence_complete": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "true when the sequence is the whole course of fire; false when the brief leaves choices or is unfinished. The brief stays the authority."
         },
         "brief": {
-          "type": "string"
+          "type": "string",
+          "description": "The course of fire, as printed, whole."
         },
         "notes": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "What the writer worked out rather than read (a count added up, a unit supplied, a reading of an unclear table), and anything printed twice with different values; one line each."
         }
       }
     },
@@ -170,10 +195,12 @@
       "additionalProperties": false,
       "properties": {
         "id": {
-          "$ref": "#/$defs/id"
+          "$ref": "#/$defs/id",
+          "description": "The target's name as the brief uses it: T1, NL, Pig. With no target table, the brief's own short names, else one word of the brief (Near, Far), the same word each time."
         },
         "label": {
-          "$ref": "#/$defs/text"
+          "$ref": "#/$defs/text",
+          "description": "Its words in the target table, as printed: '1 (Left)'. A range printed with no unit, or as a bound, stays here."
         },
         "range_m": {
           "type": [
@@ -181,7 +208,8 @@
             "null"
           ],
           "minimum": 1,
-          "maximum": 3000
+          "maximum": 3000,
+          "description": "Its range in metres, when printed in metres. Never converted. Left out when not printed, printed as a bound (700+m), unknown (????m) or different by class."
         },
         "range_yd": {
           "type": [
@@ -189,10 +217,12 @@
             "null"
           ],
           "minimum": 1,
-          "maximum": 3300
+          "maximum": 3300,
+          "description": "Its range in yards, when printed in yards. Never converted. Never with range_m."
         },
         "range_approx": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "true when the matchbook prints the range as approximate or to be confirmed: 'appx 488m', '681m TBC'."
         },
         "plates": {
           "type": "array",
@@ -201,34 +231,40 @@
             "additionalProperties": false,
             "properties": {
               "name": {
-                "type": "string"
+                "type": "string",
+                "description": "big, small, or the matchbook's own word; used by sequence[].plate."
               },
               "width_mm": {
                 "type": [
                   "integer",
                   "null"
                 ],
-                "minimum": 1
+                "minimum": 1,
+                "description": "Its width in millimetres (its diameter, if round). Converted from inches only when a number is printed."
               },
               "height_mm": {
                 "type": [
                   "integer",
                   "null"
                 ],
-                "minimum": 1
+                "minimum": 1,
+                "description": "Its height in millimetres, when printed."
               }
             }
-          }
+          },
+          "description": "Its plates, largest first. A big and a small plate on one stand at one range are one target with two plates."
         },
         "size_text": {
-          "$ref": "#/$defs/text"
+          "$ref": "#/$defs/text",
+          "description": "Its size as printed: '125mm', 'KYL Rack', '3pl KYL', '100/50mm', '12\"'."
         },
         "side": {
           "enum": [
             "left",
             "right",
             null
-          ]
+          ],
+          "description": "left or right when the table says so."
         }
       }
     },
@@ -248,23 +284,28 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The position's id; null only where the brief leaves the position open (the same one or another)."
         },
         "target": {
-          "$ref": "#/$defs/id"
+          "$ref": "#/$defs/id",
+          "description": "A target's id of this stage."
         },
         "plate": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "description": "One of that target's plates by name, when the brief says which."
         },
         "rounds": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "description": "The rounds fired here; with until_hit, the hits needed (normally 1). Where the brief lists targets with no count, 1 each, said in notes."
         },
         "until_hit": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "true for 'until an impact is achieved'."
         }
       }
     }

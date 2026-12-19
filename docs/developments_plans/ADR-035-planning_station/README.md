@@ -68,6 +68,9 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   ("Real skins, own setting"); where her picture goes, "I want you to be smart and creative on this. You can use the
   qwen image to generate more girls if needed. Xiaoman HID is also a project of storing those assets."; and the
   editions drawn for every board, "Everything, proposals too".
+- 2026-12-19, on the AI agent: an interface for an agent to "1. Decode the match book. 2. Upload match book to the
+  station. 3. Manage and run the book keeping of the match book", designed on paper now, "I don't have the Tab 5
+  hardware yet", with "all use cases that an AI agent will need to interface with the station" mapped first.
 
 ## What we know
 
@@ -450,8 +453,9 @@ checked by [match.schema.json](match.schema.json).
 - **Who it is for:** PRS, rimfire PRS and long range: several plates a stage, real ranges, a time. Service rifle and
   fullbore use it as a list of distances with a hold for each. Pistol and IPSC have nothing to plan (10 to 25 yards,
   targets given as counts): their files load and show their briefs, and no more is built for them.
-- **Two ways in:** `PUT http://owmc-station-<n>.local/match` over Wi-Fi, answered with what the station read or the
-  first problem; or copied into `matches/` on the card from a PC.
+- **Two ways in:** `PUT http://owmc-station-<n>.local/api/v1/matches/<date>_<name>` over Wi-Fi, answered with what
+  the station read or the first problem; or copied into `matches/` on the card from a PC. Both are the agent's
+  interface, below.
 - **The station never changes a match file.** What the shooter adds (ranges found at the stage, positions chosen, each
   stage's wind, when it went to the rifle, changes made at the match) is kept beside it, so a corrected matchbook
   loaded again keeps them.
@@ -646,6 +650,31 @@ one row ("2 things to check"), which opens the list Load a match shows.
 | The keyboard fails | The screen's keypad (above) |
 | The battery runs low | The minutes left; everything kept is already on the card |
 
+### The agent's interface
+
+The owner's agent writes the match file from the matchbook, puts it on the station, and keeps the record of the
+match with the shooter: [agent.md](agent.md) designs it on paper, and [agent_guide.md](agent_guide.md) is the guide
+the station would serve. In short:
+- **Its use cases mapped first:** 17 sentences a shooter will say, in three groups (decode, upload, the bookkeeping),
+  each marked on record, a proposal or new, with the 48 real files' counts beside them (107 of 450 stages lack some
+  range, 32 name no target, the writers left 1588 notes).
+- **The agent decodes, the station reads:** the station serves the format and the writer's rules, and answers a match
+  file with its reading, what must not be missed first; measured on the 48 files by a prototype, 0.5 to 3.8 KB.
+- **The match file is what the match publishes; the record is the rest.** A corrected matchbook or a range card the
+  match director posts is a new edition of the match file. What the shooter learns, chooses, does and scores is the
+  station's record beside it, changed by asking the station, never by writing it on the card.
+- **Three doors, one guide:** the station over Wi-Fi, its card (the guide at its root) and the project's page on
+  GitHub, for an agent in the cloud that cannot reach the home network.
+- **Twenty paths, each with one job;** every write whole and with a way back (a replaced or removed match file kept in
+  `matches/removed/`, a stage's additions answered with what was there before); nothing deleted for good and nothing
+  sent to the rifle over Wi-Fi; one error body; an event list with who did each thing.
+- **Reachable at home:** recommended, the station keeps Wi-Fi while on USB power, and on battery while Load a match or
+  Settings, Wi-Fi is open, which settles 35.12's open question. No PIN, as the unit's remote control has none.
+- **Rehearsed before it is built** (step 4b), on a PC stand-in, by agents that know nothing, with the owner's real
+  matchbooks. The decode, which needs no station, was tried already: a small model given only the card's guide and a
+  real rimfire matchbook wrote a file whose every range matches the paper, and told the shooter what to check; the
+  plate sizes it left in words changed the reading and the guide (agent.md, Tried already).
+
 ### Storage: the microSD card
 
 The card holds what the user makes, as plain files a PC or an agent can read; the internal flash holds the firmware
@@ -659,6 +688,9 @@ matches/<date>_<name>.plan.json     what the shooter added to it: ranges, each t
 rifles/<name>.json                  a rifle: its values, where it came from (the Kestrel's 430-byte record kept in
                                     it when it came from one), when it was last used; one file each, no limit
 rifles/removed/<name>.json          a rifle removed, until Put back or Remove for good
+matches/removed/<name>.<time>.json  a match file removed or replaced by a corrected edition, with its record, until
+                                    Put back
+agent.md  match.schema.json         the agent's guide and the match file's format, as the firmware has them
 weather/<date>.csv                  every reading of the day: time, temperature, pressure, humidity, wind, direction
 log/<date>.txt                      the station's own log
 ```
@@ -769,6 +801,15 @@ LVGL, and draws the left rail and an empty Match page. CI builds it next to the 
 `cmake/resolver.cmake`, and the unit's build is checked to be unchanged (the same version string, and `sdkconfig` the
 same).
 
+### 4b. The agent's interface, rehearsed on a PC
+
+`tools/station_api/station_api.py` serves the interface of [agent.md](agent.md) from a folder laid out as the card,
+with the guide and the schemas the firmware will compile in, and no resolver. Fresh agents, each in an empty folder
+with `curl` and a shooter's sentence, put three of the owner's real matchbooks on it and keep their records, as
+agent.md lays out. What they trip on changes the interface or the guide, never the sentence they are given. Done when
+no agent is stopped, none acts on a false belief, and every number the station would use from their files matches the
+paper.
+
 ### 5. On a Tab5: the first hour
 
 The cheapest checks that would show the layout or the split wrong, in this order:
@@ -809,6 +850,9 @@ order, each proven before the next:
 - **Two kinds of link at once from the station:** the OWMC link to the unit, and the Kestrel's own to the real
   Kestrel, as a phone (its weather). Both are the station connecting out, which NimBLE allows; that it holds them,
   and a third for the timer, through ESP-Hosted is checked in step 5.
+- **The agent's part needed for it** (agent.md, What is built when): the doors, the guide, the index, the schema,
+  the station, the matches and their reading, the removed ones, the hello and the events. The rimfire match is sent
+  by an agent, and the firmware answers the requests of step 4b's rehearsal as the stand-in did.
 - **To settle in this step:** what drops the link most (the unit idle, or off), so **Rifle not connected** says what
   to do; and how long a unit that wakes takes to be connected again.
 
@@ -981,11 +1025,19 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
       count, a bad file refused with where and why, a bad stage marked alone (all six pass, 2026-12-17).
 - [x] The match file holds both real matchbooks, written by an agent given only the format, and passes its
       schema; what a matchbook leaves out reads as missing, not guessed (2026-12-17).
+- [ ] The owner approves the agent's interface on paper ([agent.md](agent.md)): its use cases, and the guide.
+- [x] The guide's decode part, tried blind by the card's door: a small model, a real matchbook, the file checked
+      against the paper; what it found changed the reading and the guide, and a second run took the change
+      (agent.md, 2026-12-19).
+- [ ] Rehearsed on the PC stand-in (step 4b): blind agents put three real matchbooks on it and keep their records; no
+      agent stopped, none acting on a false belief, every number the station would use matching the paper, the
+      card's folder as it was after "put it all back".
 - [ ] `station/` builds in CI next to the unit, with no warning from our code. The unit's build is unchanged: the same
       version and the same `sdkconfig`.
 - [ ] On a Tab5: the station starts on the ESP-IDF in use, draws its Match page, finds the Kestrel through the C6 and
       reads its weather, and is found by its name on the network.
-- [ ] The rimfire match, sent to the station as a match file over Wi-Fi, lands on the card and on its first page.
+- [ ] The rimfire match, sent to the station as a match file over Wi-Fi by an agent given only the station's name,
+      lands on the card and on its first page; the firmware answers step 4b's requests as the stand-in did.
 - [ ] On a unit, with the link open and two devices connected: free internal RAM and the largest DMA block as on the
       build before, `state_change` passes, `layer_tour` passes its memory mark; a unit with nothing linked never
       starts Bluetooth for the link; the owner's Kestrel still pulls and streams.
@@ -1031,5 +1083,8 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
   tripod mode.
 - The station's screens beyond what step 6 needs: built in the ADRs after this one, to the approved boards.
 - A match file written by the station itself from a photo or a PDF: the agent writes it, off the station.
+- The agent's writes to a stage's record (ranges found, changes at the match, how to shoot): designed in
+  [agent.md](agent.md), built with the screens they serve, in the ADRs after this one. Calls and results with their
+  proposals.
 - The unit showing which row is dialled, or the turret's setting; and any help in choosing how to shoot a PRS stage
   (an agent's or the station's). An IPSC stage's plans written by the agent are proposed on 35.14.

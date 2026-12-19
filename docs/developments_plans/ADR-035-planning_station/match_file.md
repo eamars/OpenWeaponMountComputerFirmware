@@ -98,8 +98,9 @@ the first problem named; a file it reads is never changed by the station.
 
 ## How a file reaches the station
 
-- **Over Wi-Fi:** `PUT http://owmc-station-<n>.local/match` with the file as its body. The station answers with what it
-  read (stages, targets, what is missing) or the first problem.
+- **Over Wi-Fi:** `PUT http://owmc-station-<n>.local/api/v1/matches/<date>_<name>` with the file as its body. The
+  station answers with what it read (stages, targets, what is missing) or the first problem. The rest of the agent's
+  interface is in [agent.md](agent.md).
 - **On the microSD card:** copy it into `matches/` from a PC; the station lists it under Load a match.
 
 ## What the station adds
