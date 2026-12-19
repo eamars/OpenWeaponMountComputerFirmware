@@ -46,6 +46,40 @@ TICK = CHECK.replace("<svg", '<svg style="display:inline-block;vertical-align:-2
 WORKING = sb.WORKING
 
 
+# ---- the skins (ADR-028 on the unit; on the timer, ADR-036 "Skins") ------------------------------------------------
+# Standard, Claude and DeepSeek, chosen in the timer's settings. Each colour of the screen, by its role, to hers, as
+# on the unit's dark screens; but no yellow or blue may be drawn but a button's arc, so Claude's gold and DeepSeek's
+# blue stay off: her orange line is Claude's orange and DeepSeek's mint. The buttons' arcs, the look-here tag, the
+# green of a live link and the case are the same in every skin. Her face (her expression set, cut round) shows only
+# while the timer waits for the beep, where nothing is read.
+TIMER_ROLES = ["#000", "#000000", "#fff", "#ffffff", CAPTION, GREY, "#3a3a3e", "#2c2c30", "#9a9a96", DANGER, ORANGE,
+               "#8a8a8e", "#5c5c60", "#55555a", SOFT, LIVE]
+TIMER_SKINS = {
+    "claude": ["#120e10", "#120e10", "#fffaf2", "#fffaf2", "#dccab0", "#463b40", "#3a2f33", "#2c2529", "#8f7f74",
+               "#f2627d", "#ffb36b", "#b39a7a", "#6a5a5e", "#6a5a5e", "#f0e2cc", "#8cc34a"],
+    "deepseek": ["#060a18", "#060a18", "#f5f9ff", "#f5f9ff", "#c4cde6", "#2b3150", "#262c48", "#1e2340", "#7a86a8",
+                 "#ff7f92", "#6fe8b4", "#8a94b8", "#4a5278", "#4a5278", "#e2e8f6", "#8cc34a"],
+}
+# The live link's green is the same in every skin; written one step off (#8cc34a) so the editions' map of the unit's
+# colours, where it is the level's green, leaves it alone
+FACE_FIELD = {"claude": "#2b1d18", "deepseek": "#0f1a3a"}      # her face's paper on the black: her darkest tone
+HEX36 = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])")
+
+
+def skin_timer(html_):
+    """A timer screen in her skin: each role colour to hers, in one pass."""
+    if sb.SKIN == "standard":
+        return html_
+    table = {k.lower(): v for k, v in zip(TIMER_ROLES, TIMER_SKINS[sb.SKIN])}
+    return HEX36.sub(lambda m: table.get(m.group(0).lower(), m.group(0)), html_)
+
+
+def her_face(expression, d, y):
+    """Her face, round, d across, centred across the screen from y."""
+    return (f'<img src="{sb.face(expression, d, FACE_FIELD[sb.SKIN])}" width="{d}" height="{d}" '
+            f'style="position:absolute;left:{R - d // 2}px;top:{y}px;border-radius:50%">')
+
+
 def polar(r, deg, c=R):
     a = math.radians(deg)
     return c + r * math.sin(a), c - r * math.cos(a)
@@ -82,11 +116,12 @@ def device(inner, yellow=None, blue=None, status="82%", svg="", label=""):
     hints = (_hint(Y_AT, YELLOW, yellow) if yellow else "") + (_hint(B_AT, BLUE, blue) if blue else "")
     top = tc(26, status, CAP, CAPTION) if status else ""
     marks = "y" * bool(yellow) + "b" * bool(blue)
-    scr = (f'<div class="scr rnd" data-hints="{marks}" style="position:absolute;left:{BEZEL}px;top:{BEZEL}px;'
-           f'width:{D}px;height:{D}px;border-radius:50%;overflow:hidden;background:#000;color:#fff;'
-           f'font-family:{FONT},sans-serif;font-weight:500;font-variant-numeric:tabular-nums">{inner}{top}'
-           f'<svg width="{D}" height="{D}" style="position:absolute;left:0;top:0;pointer-events:none">{svg}{hints}'
-           f'</svg></div>')
+    scr = skin_timer(
+        f'<div class="scr rnd" data-hints="{marks}" style="position:absolute;left:{BEZEL}px;top:{BEZEL}px;'
+        f'width:{D}px;height:{D}px;border-radius:50%;overflow:hidden;background:#000;color:#fff;'
+        f'font-family:{FONT},sans-serif;font-weight:500;font-variant-numeric:tabular-nums">{inner}{top}'
+        f'<svg width="{D}" height="{D}" style="position:absolute;left:0;top:0;pointer-events:none">{svg}{hints}'
+        f'</svg></div>')
     case = box(0, 0, DEV, DEV, "", "border-radius:50%;background:#2a2a2e;box-shadow:inset 0 0 0 2px #45454a")
     caps = cap_shape(Y_AT, YELLOW) + cap_shape(B_AT, BLUE) + cap_shape(P_AT, POWER)
     return (f'<div style="position:relative;width:{DEV}px;height:{DEV}px;flex:none">{caps}{case}{scr}</div>' +
@@ -220,6 +255,10 @@ def ipsc_ready():
 # The battery shows where a run can start (Ready, a result); from Start to the run's end it is hidden: a run never
 # stops for it, and the PRS ring takes the top.
 def ipsc_standby():
+    if sb.SKIN != "standard":       # her face, eyes closed, holding her breath for the beep; the words under it
+        inner = (her_face("closed", 196, 52) + tc(262, "Standby", 64, lh=80) +
+                 tc(352, f"the beep in 1 to 4 s{WORKING}", CAP, CAPTION))
+        return device(inner, blue="Cancel", status="")
     inner = (tc(R - 40, "Standby", 64, lh=80) + tc(LINE_Y, f"the beep in 1 to 4 s{WORKING}", CAP, CAPTION))
     return device(inner, blue="Cancel", status="")
 
@@ -656,8 +695,8 @@ def B5():
     return (proposal(B5_TITLE, "Settings are few: the timer is a timer. And the times it would be wrong to trust "
                                "it, drawn so they are seen.") +
             row(cell(settings_page(), "Settings",
-                     "Sound, Microphone, Station, Screen (brightness, stay on while timing), Power (off after) and "
-                     "Version (the timer's name, Timer- and its number, and Check for an update): the timer's own, "
+                     "Sound, Microphone, Station, Screen (brightness, stay on while timing, the skin), Power (off "
+                     "after) and Version (the timer's name, Timer- and its number, and Check for an update): the timer's own, "
                      "under the menu of every timer."),
                 cell(station_page(), "The station",
                      "The planning station's timer link (35.15), in the station's link look: orange, linked and "
@@ -1331,7 +1370,7 @@ TIMER_SETTINGS_TREE = ttree(
        board="36.4"),
     tn("Station", tch(note="the link's state"),
        tn("Forget the station", tch(note="asks first"), k="reset"), k="page", board="36.5"),
-    tn("Screen", tch(note="Brightness; Stay on while timing")),
+    tn("Screen", tch(note="Brightness; Stay on while timing; Skin: Standard, Claude, DeepSeek")),
     tn("Power", tch(note="Off after: 10 min · 30 min · Never")),
     tn("Version", tch(note="the timer's name; Check for an update")), board="36.5")
 

@@ -27,6 +27,10 @@ loudness and whether the microphone can tell this bay's shots from the next bay'
   time goes from the station to the timer; "In the absence of the station, the shot timer can communicate with OWMC on
   the rifle for synchronization". "Companion mode is the one I want to support." No Wi-Fi in the field, for power.
   This ADR and its boards brought in line with that link.
+- 2026-12-19, on the girls' skins (ADR-028) for the station and the timer: real skins, each device's own setting
+  ("Real skins, own setting"); where her picture goes, "I want you to be smart and creative on this. You can use the
+  qwen image to generate more girls if needed. Xiaoman HID is also a project of storing those assets."; and the
+  editions drawn for every board, "Everything, proposals too".
 
 ## What we know
 
@@ -188,6 +192,16 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    - The look is the unit's and the station's state language on black, in the station's IBM Plex Sans Condensed. The
      bar of what the microphone hears is one look everywhere: white counts, grey must not, orange is the line between,
      each mark named under it.
+   - **Skins** (the owner, 2026-12-19): the unit's three, Standard, Claude and DeepSeek (ADR-028), chosen on the timer
+     itself, in Settings › Screen; it does not follow the unit's or the station's. A skin changes the screen's
+     colours by their role, as on the unit's dark screens (`TIMER_SKINS` in `boards/timer_boards.py`), with one rule
+     of the timer's own: no yellow or blue is drawn but a button's arc, so Claude's gold and DeepSeek's blue stay off
+     the screen (her orange line is Claude's orange, DeepSeek's mint). The buttons' arcs, the look-here tag, the green
+     of a live link and the case are the same in every skin. Her face shows in one place only, Standby: while the
+     timer waits for the beep, nothing on it is read, so her face, eyes closed, holds its breath with the shooter
+     above the word. It is her expression set from XiaomanHID (the owner's desktop companion, the same two girls),
+     under the same terms as her other pictures (`main/skins/README.md`). The editions draw every board in each skin
+     (`docs/user_manual/editions/girl_boards.py claude|deepseek --timer`).
    - Two exceptions to the rules, on purpose:
      - the Microphone page shows its bar above the rows that change it, as the unit's Power page keeps its battery
        on top;

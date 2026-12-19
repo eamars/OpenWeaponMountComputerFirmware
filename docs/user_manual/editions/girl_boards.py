@@ -866,6 +866,9 @@ STATION_CSS = """
   box-shadow:0 0 0 3px {edge},0 12px 26px {shadow}!important}
 .girl .sb{font-family:'Zen Maru Gothic',sans-serif}
 .girl .sb .scr{font-family:'IBM Plex Sans Condensed',sans-serif;font-weight:500}
+.girl .sb .rnd{border-radius:50%!important;box-shadow:none!important}
+.girl .sb .unit .scr{font-family:Montserrat,sans-serif;font-weight:400;border-radius:32px!important;
+  box-shadow:0 0 0 7px {bezel},{rim},0 16px 30px {shadow}!important}
 """
 
 
