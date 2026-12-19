@@ -40,6 +40,10 @@ SETTINGS = [("Links", "rifle, Kestrel, timer"), ("Wi-Fi", "for match files and u
             ("This station", "name, time, version")]
 
 
+def skin_name():
+    return {"standard": "Standard", "claude": "Claude", "deepseek": "DeepSeek"}[kit.SKIN]
+
+
 def settings_frame(open_, inner, keys):
     rx = X0 + SET_LW + GAP
     head_ = page_title(X0, EDGE, "Settings", "the station's own; the rifle's unit keeps its", w=CW)
@@ -66,13 +70,15 @@ def links_page(x, w):
             device_row(x, 208, w, "Rifle", "quiet", "HUD-1234567 • connected", "Forget") +
             device_row(x, 312, w, "Kestrel", "live", "Kestrel 5700 • readings now", "Forget") +
             device_row(x, 416, w, "Timer", "off", "none paired", "Pair") +
-            say(x, 528, w, 96, "Pair one: hold the device's own pairing button, then Pair here."))
+            say(x, 528, w, 96, "Pair one: pick it from those in reach. A unit or a timer asks its owner once."))
 
 
 def screen_page(x, w):
     hw = (w - GAP) // 2
+    tw = 160                    # Light and Dark, then the skin the station wears (ADR-035 "Skins")
     return (page_head(x, 128, w, "Screen and keys", "") +
-            choice(x, 208, hw, 96, "Light", picked=True) + choice(x + hw + GAP, 208, hw, 96, "Dark") +
+            choice(x, 208, tw, 96, "Light", picked=True) + choice(x + tw + GAP, 208, tw, 96, "Dark") +
+            kit.value_row(x + 2 * (tw + GAP), 208, w - 2 * (tw + GAP), 96, "Skin", skin_name()) +
             kit.value_row(x, 312, w - 2 * (96 + GAP), 96, "Brightness", "80%") +
             card(x + w - 2 * 96 - GAP, 312, 96, 96, centred("−", 40)) +
             card(x + w - 96, 312, 96, 96, centred("+", 40)) +
@@ -127,7 +133,15 @@ def no_match_screen():
         action(X0 + i * (cw + GAP), 128, cw, 400, label, sub, size=40) if main else
         card(X0 + i * (cw + GAP), 128, cw, 400, centred(label, 40, sub=sub, sub_colour=CAPTION, sub_size=BODY)))
     keys = [("← →", "choose"), ("Enter", "open"), ("W R S", "the other parts")]
-    return screen(rail("match") + head_ + big(0, "Load a match", "from the card or Wi-Fi", True) +
+    load = big(0, "Load a match", "from the card or Wi-Fi", True)
+    if kit.SKIN != "standard":       # her picture fills the main action: the page has nothing else to read
+        load = card(X0, 128, cw, 400, f'<div data-clip style="height:100%;display:flex;flex-direction:column;align-items:center;'
+                    f'padding-top:28px;box-sizing:border-box;overflow:hidden;border-radius:22px">'
+                    f'<div style="font-size:40px;line-height:46px;color:{kit.ON}">Load a match</div>'
+                    f'<div style="font-size:{BODY}px;line-height:38px;color:{kit.ON}">from the card or Wi-Fi</div>'
+                    f'<img src="{kit.picture(kit.SKINS[kit.SKIN]["load_art"], 260)}" height="260" '
+                    f'style="margin-top:auto;display:block"></div>', bg=kit.MAIN)
+    return screen(rail("match") + head_ + load +
                   big(1, "Practice", "a target or a few, by hand") + big(2, "Dope card", "ranges from, to, a step") +
                   kit.say_line(X0, 560, CW, "Practice and the dope card use the rifle in use and the weather now.") +
                   key_strip(X0, 656, CW, keys))

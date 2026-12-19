@@ -138,6 +138,80 @@ def themed(html_):
     return re.sub(r"#fff(?![0-9a-fA-F])", "#161616", html_)
 
 
+# ---- the skins (ADR-028 on the unit; on the station, ADR-035 "Skins") ------------------------------------------------
+# Standard, Claude and DeepSeek, as on the unit: each light colour above, by its role, to hers. The yellow tag (look
+# here) and green (messages flowing) mean the same in every skin, so they stay; the keyboard drawn on 35.8 is the Tab5's
+# own and keeps its colours. In her skin she says the station's one-line words beside her face (say_line), and her
+# picture fills the main action where the page has nothing else to read (no match loaded).
+SKIN = "standard"
+EDITIONS = pathlib.Path(__file__).resolve().parents[3] / "user_manual" / "editions"
+ROLES = ["#e2e2df", "#f4f4f1", "#fbd9bb", "#d84f00", "#c62828", "#161616", "#5c5c5c", "#b34d00", "#2e2e2e",
+         "#9a9a96", "#9a9a9e", "#a8a8ad", "#c4c4c0", "#d8d8dc", "#6e6e73", "#55555a", "#3a3a3e", "#ffe9d9", "#ffffff",
+         "#f6f6f4", "#c8c8cc"]
+#        card       screen     current    main       danger     ink        caption    accent     soft
+#        lines...                                                          th         frame      note       on-soft
+#        panel      board      frame ring
+SKINS = {
+    "claude": dict(colours=["#f3e3cb", "#fffaf2", "#ffd2a3", "#c4603f", "#d9465f", "#2a2024", "#6e5a52", "#c8611e",
+                            "#3d2f2c", "#a8907e", "#a8907e", "#a8907e", "#e0c9a8", "#ecd5b4", "#b4652c", "#6e5a52",
+                            "#4a3a38", "#ffe9d9", "#fffdf8", "#fffaf2", "#f08a3c"],
+                   face_field="#f0c27a", load_art="claude_tablet.png"),
+    "deepseek": dict(colours=["#e3eaf7", "#f5f9ff", "#c9d8ff", "#4361f0", "#d9435f", "#1b2550", "#4f5d86", "#3651d6",
+                              "#24305e", "#8fa2d8", "#8fa2d8", "#8fa2d8", "#b9c8f5", "#d6e0fb", "#3651d6", "#4f5d86",
+                              "#2f3a66", "#dfe8ff", "#ffffff", "#f3f8ff", "#4d6bfe"],
+                     face_field="#c8ecff", load_art="deepseek_tablet.png"),
+}
+HEX6 = re.compile(r"#[0-9a-fA-F]{6}(?![0-9a-fA-F])")
+
+
+def set_skin(name):
+    global SKIN
+    SKIN = name
+
+
+def skinned(html_):
+    """A whole board in her skin: each role colour to hers, in one pass so no colour is mapped twice."""
+    if SKIN == "standard":
+        return html_
+    table = dict(zip(ROLES, SKINS[SKIN]["colours"]))
+    html_ = HEX6.sub(lambda m: table.get(m.group(0).lower(), m.group(0)), html_)
+    return html_.replace(f"background:{table['#d84f00']}", f"background:{main_trim()},{table['#d84f00']}")
+
+
+def main_trim():
+    """Her trim on the main action, as on the unit's action buttons (ADR-026): the same drawing, in the corner."""
+    sys.path.insert(0, str(EDITIONS))
+    import girl_boards as gb                                                    # noqa: E402
+    return gb.THEMES[SKIN]["trims"]["action"]
+
+
+def face(expression, size, field=None):
+    """Her face from her expression set (XiaomanHID's, cut round), its white paper her field colour; a data URI."""
+    import base64
+    import io
+    from PIL import Image, ImageChops, ImageDraw
+    img = Image.open(EDITIONS / "art" / "faces" / f"{SKIN}_{expression}.png").convert("RGB").resize(
+        (2 * size, 2 * size), Image.LANCZOS)
+    paper = None
+    for ch in img.split():
+        cut = ch.point(lambda v: 255 if v > 236 else 0)
+        paper = cut if paper is None else ImageChops.multiply(paper, cut)
+    img = Image.composite(Image.new("RGB", img.size, field or SKINS[SKIN]["face_field"]), img, paper)
+    round_ = Image.new("L", img.size, 0)
+    ImageDraw.Draw(round_).ellipse((0, 0, img.width - 1, img.height - 1), fill=255)
+    img.putalpha(round_)
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def picture(name, height):
+    """Her picture as a sticker (the editions' cut), a data URI."""
+    sys.path.insert(0, str(EDITIONS))
+    import girl_boards as gb                                                    # noqa: E402
+    return gb.sticker(name, height)
+
+
 SMALL = []                               # words drawn under the floor on the screens of the board being drawn
 
 
@@ -282,9 +356,14 @@ def page_title(x, y, words, sub="", w=720, size=32):
 
 
 def say_line(x, y, w, words, h=48):
-    """A line of caption words on a screen: information, so no fill."""
+    """A line of caption words on a screen: information, so no fill. In a girl's skin she says it: her face beside
+    the words, which keep their size and colour."""
+    her = ""
+    if SKIN != "standard":
+        her = (f'<img src="{face("smile", 44)}" width="44" height="44" style="flex:none;margin-right:12px;'
+               f'border-radius:50%;box-shadow:0 0 0 2px #b34d00">')
     return box(x, y, w, h, f'<div style="height:100%;display:flex;align-items:center;font-size:{CAP}px;'
-                           f'line-height:30px;color:{CAPTION}">{words}</div>')
+                           f'line-height:30px;color:{CAPTION}">{her}<div>{words}</div></div>')
 
 
 def head2(label):

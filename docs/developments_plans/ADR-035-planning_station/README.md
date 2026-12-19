@@ -10,9 +10,10 @@ stage by stage. The unit on the rifle stays what it is: the level, the timer and
 
 The station is an M5Stack Tab5. Its larger screen is for planning; it is never mounted on the rifle.
 
-This ADR settles three things before any code: where the station's code goes, which of the Tab5's two chips does what,
-and the station's screens, drawn on boards and approved. It then builds the smallest station that works end to end: one
-stage planned on the station arrives on the unit's dope card. It also plans the case that holds the station's full kit
+This ADR settles four things before any code: where the station's code goes, which of the Tab5's two chips does what,
+the station's screens, drawn on boards and approved, and how the unit, the station and the shot timer talk to each
+other. It then builds the smallest station that works end to end: one stage planned on the station arrives on the
+unit's dope card, with the stage's time. It also plans the case that holds the station's full kit
 together (the Tab5, its battery, the keyboard and the GNSS module), designed and printed once that plan is approved.
 
 ## Owner's direction
@@ -50,6 +51,23 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   USB-C kept in the field, water drained; two options, sealed (ideal, "less likely to take that path") and
   splash-resistant; "consider tolerance and fitment by design, not by test print". Approved, with the kit's
   unmeasured numbers as parameters: "we cannot make the design IP67 rated so let's do our best".
+- 2026-12-19, on how the devices talk: a protocol between the unit, the station and the shot timer, "to allow them to
+  talk in the same protocol, in a sort of mesh way, to work together, with minimum dependency"; "The OWMC is not
+  released so you can make breaking changes." The use intended: "1. Match info, or dope is calculated and stored in
+  the station. 2. Station is receiving the weather, wind information from the environment sensors etc. 3. Dope and
+  timer sent to the OWMC on rifle. 4. Timer is sent to shottimer." "In the absence of the station, the shot timer can
+  communicate with OWMC on the rifle for synchronization". "Companion mode is the one I want to support." Others'
+  devices are not supported for now, "but those should belong to one of the device category we are designing today,
+  rifle, station, or timer". "Firmware upgrades are not in the scope. I don't expect to use wifi in the field from
+  power perspective."
+- 2026-12-19, on the link as designed: "The station CAN imitates a Kestrel to fetch data from Kestrel LiNK, but I
+  don't have strong opinion of using Kestrel protocol for our eco system communication." "If the rifle is dark then I
+  don't expect the BLE to work. But that may subject to discussion. This is OWMC firmware change, not the protocol."
+  The rest of the design taken as proposed, the boards brought in line with it.
+- 2026-12-19, on the girls' skins (ADR-028) for the station and the timer: real skins, each device's own setting
+  ("Real skins, own setting"); where her picture goes, "I want you to be smart and creative on this. You can use the
+  qwen image to generate more girls if needed. Xiaoman HID is also a project of storing those assets."; and the
+  editions drawn for every board, "Everything, proposals too".
 
 ## What we know
 
@@ -91,6 +109,30 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   Target Card in Phone mode (ADR-007).
 - The release workflow builds one project and publishes one `manifest.json`, which every unit reads for its updates
   (ADR-015).
+
+**The radios, for a link between the devices** (checked 2026-12-19):
+- **All three carry Bluetooth LE and 2.4 GHz Wi-Fi on one radio:** the unit's and the StopWatch's ESP32-S3, the Tab5's
+  ESP32-C6. The StopWatch's page lists Wi-Fi only; ADR-036 (a Draft, on its own branch) checks its Bluetooth on the
+  device.
+- **What listening costs** (the ESP32-S3's datasheet, v2.2, tables 5-7 and 5-8): 88 mA while the Wi-Fi receiver is on,
+  93 mA while the Bluetooth one is. The difference is how long it is on. A device waiting for ESP-NOW, Espressif's
+  Wi-Fi with no access point, keeps the receiver on; two devices on a Bluetooth link meet at set moments and switch
+  the radio off between them. The unit's cell is 950 mAh, the StopWatch's 450 mAh.
+- **ESP-NOW through the Tab5's C6 is not Espressif's to promise:** ESP-Hosted's own pages (its README, features and
+  API reference; the newest version seen is 3.1.0) list Wi-Fi, Bluetooth and OpenThread, and no ESP-NOW. ESPHome says
+  its own build of the C6's firmware carries it. So it would rest on a C6 firmware that is not Espressif's, which
+  step 2 decides against.
+- **Bluetooth is the one radio others' devices share with ours:** the Kestrel, the Calypso wind meter, and the
+  commercial shot timers whose links are documented (AMG, SG).
+- **The unit's Bluetooth today** (`kestrel_service.c`, `sdkconfig.defaults.esp32s3`): NimBLE, one connection at a
+  time, started for a job (a pull, Stream, a receive from the Kestrel app) and stopped after it, off while the unit
+  idles; no bond is kept. The unit is a HUD the Kestrel connects to, a meter the Kestrel app connects to (from a
+  second address, so a Kestrel paired with the unit does not take that link), or it connects out to a Kestrel as a
+  phone does. With Stream's Bluetooth up, `layer_tour`'s memory mark fails (ADR-026).
+- **What the boards ask of a link** (35.2, 35.3, 35.12, 35.15, and ADR-036's 36.5 to 36.9), mapped in
+  [link.md](link.md): eight uses, each between two devices a few metres apart. The timer and the unit must work with
+  no station (the Companion), the station and the unit with no timer. None needs a message passed on by a third
+  device, or one device speaking to many.
 
 **What a matchbook holds** (two real ones read 2026-12-17: a rimfire match of 10 stages, a centre-fire match of 15):
 - Per stage: a name, the time (one number, or "10 sec per target set per shooter"), rounds and points, the positions in
@@ -200,7 +242,7 @@ the P4.**
 |---|---|
 | The screens (LVGL on the MIPI-DSI panel), the plan, the resolver | Wi-Fi |
 | The network stack, the update (the station's own, and the C6's) | Bluetooth LE's controller |
-| NimBLE: the Kestrel's link and the link to the unit | |
+| NimBLE: the Kestrel's link, and the OWMC link to the unit and the timer | |
 | Sensors on Port A and RS-485, the clock, the battery, storage | |
 
 Asked whether the C6 could take services such as the update or the Kestrel's link: it could. ESP-Hosted's firmware is
@@ -333,6 +375,20 @@ screens, the same parts: each colour is chosen by its meaning, as the unit's the
 setting away for a tent at night. Whether the panel is bright enough for the light theme in full sun is looked at in
 step 5.
 
+**Skins** (the owner, 2026-12-19). The station wears the unit's three skins, Standard, Claude and DeepSeek (ADR-028),
+chosen on its own, in Settings, Screen and keys (35.12); it does not follow the unit's. A skin changes the colours, by
+their meaning as the light theme's (`SKINS` in `boards/station_boards.py`), and puts her trim on the main action, as
+on the unit's buttons. Two colours stay the same in every skin, because they mean the same thing: the yellow tag (look
+here) and green (messages flowing). Her picture goes only where it hides nothing to be read:
+- **She says the station's one-line words.** Each line of caption words on a screen gets her face beside it, a round
+  picture 44 px across, the words unchanged. Her faces are her expression set from XiaomanHID (the owner's desktop
+  companion, the same two girls), cut round, under the same terms as her other pictures (`main/skins/README.md`).
+- **The empty Match page.** With no match loaded (35.13), her picture fills the main action, Load a match, under its
+  words: she holds the station up to you.
+
+The editions draw every board in each girl's skin (`docs/user_manual/editions/girl_boards.py claude|deepseek
+--station`), on her own page with her words, as the unit's editions do; they are checked as the station's boards are.
+
 ### The screens are made from the match file
 
 No two matchbooks print the same things: one gives every range and plate, another no range at all; one stage names its
@@ -449,8 +505,8 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
 - **A stage with a plan sends the plan's numbers** (the owner, 2026-12-17): the hold on a held step, its elevation
   0.0 on a dialled one, the wind held as the dope's in both. So the station and the rifle never disagree: a shooter
   who dials T1 and reads the rifle for T3 reads the 1.3 to hold, not the dope's 2.0. Targets merge into rows by
-  these numbers, and the stage's Rifle column and 35.10's show the same letters. The unit needs no change: the Target
-  Card carries a hold. The cost, accepted: the rifle can't say which row is dialled, so what to dial, and when, is
+  these numbers, and the stage's Rifle column and 35.10's show the same letters. The unit's card needs no change: a
+  row carries a hold. The cost, accepted: the rifle can't say which row is dialled, so what to dial, and when, is
   the shooter's, from 35.10's Turret column. A stage with no plan sends the dope.
 - **A hold is written as on the unit:** drop "1.3", wind "R0.6", the gust after it; the table says mil once.
 - **The station's own design rules** are a skill, `.agents/skills/station-ui-design`, beside the unit's
@@ -618,6 +674,94 @@ log/<date>.txt                      the station's own log
 - **The rifles** keep their Kestrel record as the unit does (ADR-023), one file each, so the station is not held to the
   unit's six.
 
+### The link between the unit, the station and the timer
+
+The three devices talk over one link of our own, the **OWMC link**. [link.md](link.md) defines it: the radio, the
+messages, and what each kind of device tells and can be asked. It takes the place of three plans: the station playing
+a Kestrel to the unit (step 6, as first written), the StopWatch on "the unit's Bluetooth service" (ADR-036), and a
+link still to be made between the station and the timer (step 8). What is decided, and why:
+
+- **Each device does its own job alone,** and a link only adds to it. With nothing linked the unit levels, times and
+  shows its card, the timer times, and the station plans.
+- **Any two link directly; no device is the centre.** This is what "mesh" comes to here. Every use on the boards is
+  between two devices a few metres apart, so nothing is passed on through a third, and nothing is broadcast. With the
+  station away, the timer and the unit work together as the Companion (the owner, 2026-12-19).
+- **Bluetooth LE, and no Wi-Fi in the field** (the owner, 2026-12-19: power). ESP-NOW was weighed and left: it is the
+  Wi-Fi radio with its receiver kept on, the Tab5's C6 would need a firmware that is not Espressif's, and nothing
+  outside our three devices could ever join. Wi-Fi stays for match files, at home.
+- **Who reaches out:** the station reaches for the timer and the unit, and the timer for the unit. The unit only
+  waits to be reached. Searching costs more than waiting, so the bigger battery searches.
+- **A device is of a kind:** `rifle` (the unit), `station`, `timer`, later `sensor`. A kind is a contract: what a
+  device of that kind tells, and what it can be asked. A device of another maker belongs to one of the kinds (the
+  owner, 2026-12-19) and joins through an adapter that keeps the contract; the station's Kestrel reader is the first.
+  None is built now.
+- **Every shared thing has one owner.** The owner tells it, whole, to whoever wants it, at each connection and at
+  each change; the others ask the owner to change it. So a dropped link loses nothing, and two screens disagree no
+  longer than the link is down.
+
+  | Thing | Owner | Taken by |
+  |---|---|---|
+  | `stage`: the rifle's rows and the stage's time, as sent | station | the unit (on Pull), the timer (the time) |
+  | `card`: its size, its rows' names, the stage it holds | unit | station |
+  | `countdown`: the unit's stage timer | unit | timer (the Companion) |
+  | `heading`: the bore's bearing | unit | station (Line up with the rifle) |
+  | `run`: a run's beep, shots and calls | timer | station |
+  | `shooter`: who shoots next | station | timer |
+
+- **The stage's time has one path.** The station gives it to the unit with the dope. A timer linked to a unit follows
+  the unit's `countdown`; only a timer with no unit takes the time from the station's `stage`. So the unit and the
+  timer cannot show two times.
+- **With no station the dope stays the unit's:** by hand, a Kestrel pull, its own resolver. The timer has no rifle, no
+  weather and no room to show a hold, so it is given none to work out (the owner asked, as a perhaps, 2026-12-19).
+- **Messages are lines of JSON:** `hello`, `want`, `tell`, `ask`, `ok`, `no`. A person or an agent can read a capture,
+  both projects already read JSON, and a stage is about 1 KB. Unknown keys are skipped, so a newer device can say
+  more to an older one.
+- **Linked once, by a person at both ends:** picked from a list on the device that reaches out, then **Link** or
+  **Not now** on the device reached (board 36.7's question, the same for every pair). Bluetooth's own pairing keeps
+  the bond and encrypts the link; before it, a device answers only who it is.
+- **A moment is sent as a moment,** on the sender's clock with the sender's "now" beside it, so the timer's beep
+  starts the unit's countdown back-dated. The lateness left is measured against the Companion's 0.1 s.
+- **It carries no files:** match files stay on Wi-Fi at home and on the card; firmware is not in scope (the owner).
+
+**What changes from the first plan:**
+- **The station does not play a Kestrel to the unit.** A Target Card carries no stage time, the Kestrel's side of the
+  HUD link was never written here, and a real Kestrel paired with the unit would compete for it. This reverses the
+  choice of 2026-12-17 (the Kestrel's protocol, the unit as the station's HUD); the owner, 2026-12-19, has no strong
+  opinion on the Kestrel's protocol between our own devices. The Kestrel's protocol stays where a Kestrel or its app
+  is on the other end: the station reads a Kestrel, a unit with no station pulls from one as today, and the station
+  may play a Kestrel to fetch data over Kestrel LiNK (the owner, 2026-12-19), as the unit does to take rifles from
+  the Kestrel app (ADR-027 step 5).
+- **The unit's Stream following the station's current target,** which came free with the Kestrel's link, is not
+  carried: the owner's use is the dope and the time. It would be one more thing to tell, when wanted.
+- **The unit does change:** its Pull gains the station as a source, and it asks before it links.
+
+**On the unit** (settled in step 6, measured first):
+- **Bluetooth gets one owner.** Today `kestrel_service` starts and stops the stack for each job, with one connection.
+  The Kestrel's jobs and the link become two users of one stack, with room for a station, a timer and a Kestrel.
+- **The link is open while the unit is awake and has a device linked,** and closed while it idles, as its radios are
+  today: a dark rifle is not expected to answer (the owner, 2026-12-19). Should that change, it is a change to the
+  unit's firmware, not to the protocol, which needs no standing link. A unit with nothing linked never starts
+  Bluetooth for it: a shooter with no station and no timer pays nothing.
+- **Its memory comes first.** With Stream's Bluetooth up, `layer_tour`'s mark fails today. Free internal RAM and the
+  largest DMA block are measured with the link open before anything is built on it. If the mark fails, the unit
+  opens the link only for a job (Pull, an armed timer, a linking page), which the protocol allows.
+- **The link advertises from the unit's second address,** as the receive from the Kestrel app does, so a Kestrel
+  paired with the unit as its HUD does not take it.
+- **Its screens are drawn first** (a board, 35.18): the question before a station links, the Station row under
+  Settings (shown only while one is linked, as 36.7's StopWatch row), what Pull says when a station is linked, and
+  how the stage's time shows on the timer.
+
+**Shared code:** `components/owmc_link`, with no Bluetooth, no task and no allocation in it, as `kestrel_link`: lines
+in and out, messages built and read. The unit, the station and later the timer each add a service that owns the
+Bluetooth side. `tools/link/link_run.py` plays a station or a timer from a PC, so the unit's side is proven before a
+Tab5 or a StopWatch is at hand.
+
+**Boards brought in line** (2026-12-19): 35.12's Links page paired by "hold the device's own pairing button"; it now
+pairs as the link does, by a pick and a question. ADR-036's README and its boards 36.6, 36.7 and 36.9 connected the
+StopWatch "only while the unit's timer is armed or running"; two linked devices now stay connected while both are
+awake. Board 35.2 stays as drawn: a dark rifle is not reached, so it reads **Rifle not connected**, with **Try
+again**.
+
 ### 4. The station's skeleton, built without the device
 
 `station/` as laid out in step 1: it builds for the ESP32-P4 with the Tab5's board package and ESP-Hosted, starts
@@ -632,7 +776,8 @@ The cheapest checks that would show the layout or the split wrong, in this order
 - The C6's ESP-Hosted version against the P4's. If they differ, the C6 is updated from the P4 over ESP-Hosted.
 - Bluetooth through the C6: a scan finds the Kestrel, and one read of its weather succeeds and is timed against the
   unit's.
-- Two Bluetooth links at once through the C6: the station connected out to the unit's HUD and to the Kestrel.
+- Three Bluetooth links at once through the C6: the station connected out to the Kestrel and to two units, which
+  stand in for the unit's and the timer's side of the link until it is built.
 - Wi-Fi joins a network, and the station is found as `owmc-station-<n>.local`.
 - The screen in landscape: the panel's own orientation, and how smoothly the match page scrolls.
 - The microSD card mounts, and a file written whole and renamed survives the battery pulled mid-write.
@@ -642,27 +787,30 @@ The cheapest checks that would show the layout or the split wrong, in this order
 ### 6. End to end: one stage from the station to the dope card
 
 A rifle fetched from the Kestrel, the weather from the Kestrel or typed, and the rimfire match loaded from its match
-file, sent over Wi-Fi. One stage's holds are worked out on the station and arrive on the unit's dope card.
+file, sent over Wi-Fi. One stage's holds are worked out on the station and arrive on the unit's dope card, with the
+stage's time on its timer.
 
-**How the stage reaches the unit: the Kestrel's HUD link, the unit as the station's HUD** (the owner, 2026-12-17). The
-station plays the Kestrel's part of HUD Connect: it connects to the unit's HUD service, as a Kestrel paired with the
-unit does. The unit's Pull, in HUD mode, then reads the stage's targets as it reads a Kestrel's Target Card, and its
-Stream foreground follows the station's current target.
-- It keeps the owner's direction of 2026-12-09: the hub "streams to other units as a Kestrel does".
-- The unit needs no change to take a stage: its Pull already reads a Target Card over the HUD link (ADR-007), and
-  Stream already reads the live solution (ADR-020).
-- **The station's side is new.** The unit has only ever been the HUD; the Kestrel's side of that link has not been
-  written here. ADR-027 step 5 built the Kestrel's side of the phone link (its GATT, its part of the authentication),
-  which this may reuse through `components/`; how much, this step finds.
-- **Two links at once:** the station is the Kestrel to the unit and the phone to the real Kestrel (its weather). Both
-  are the station connecting out, which NimBLE allows; that it holds both through ESP-Hosted is checked in step 5.
-- **Send to the rifle** makes the stage the station's Target Card. The unit takes it when Pull is pressed on it, and the
-  station then says when ("On the rifle 08:42").
-- **What it costs:** a Target Card carries each target's range and holds, not a stage's name, course of fire or
-  positions. When the unit should show more than its dope card does today, a link of our own is the next ADR.
-- **To settle in this step:** how many targets one Target Card carries, against the unit's card sizes (10, 12, 15);
-  what the unit does when a real Kestrel is paired with it too; and what drops the link most (the unit idle, or off),
-  so **Rifle not connected** says what to do.
+**How the stage reaches the unit: the OWMC link** (above, and [link.md](link.md); the owner, 2026-12-19). In this
+order, each proven before the next:
+1. **Measured on a unit, before any of it:** Bluetooth up while the unit is awake, with two devices connected: free
+   internal RAM and the largest DMA block against the build before, `state_change`, and `layer_tour` with its memory
+   mark. And the owner's Kestrel still taking the unit as its HUD with one more service beside the HUD's.
+2. **The unit's screens for it,** drawn on board 35.18 and approved.
+3. **The link's shared part and the unit's side,** proven with a PC as the station (`tools/link/link_run.py`): linked
+   once, with the question answered on the unit; a stage sent; Pull puts its rows on the card and its time on the
+   timer; the PC is told which stage the card holds. The Kestrel's pulls and Stream work as before.
+4. **The station's side, on a Tab5:** it finds and links its unit, and **Send to the rifle** makes the stage its
+   `stage`. The unit takes it when Pull is pressed on it, and the station then says when ("On the rifle 08:42").
+
+- **A stage sent waits on the station,** and is told again whenever the unit connects, so a link that drops between
+  Send and Pull loses nothing. A unit that is dark is not reached: the station reads **Rifle not connected**, with
+  **Try again**, as board 35.2 draws it.
+- **The card's size and its rows' names come from the unit** (`card`) at each connection: never set twice (35.12).
+- **Two kinds of link at once from the station:** the OWMC link to the unit, and the Kestrel's own to the real
+  Kestrel, as a phone (its weather). Both are the station connecting out, which NimBLE allows; that it holds them,
+  and a third for the timer, through ESP-Hosted is checked in step 5.
+- **To settle in this step:** what drops the link most (the unit idle, or off), so **Rifle not connected** says what
+  to do; and how long a unit that wakes takes to be connected again.
 
 ### 7. The case for the full kit
 
@@ -751,7 +899,8 @@ approved.
 and not approved, and for a look at other ballistic calculators first. Drawn on 35.12 to 35.17, in the menu tree
 (35.0) in dashed boxes:
 - **35.12 Settings** as planned above, in five pages: Links, Wi-Fi, Screen and keys, The card, This station. Keys are
-  "as they come" or "keypad always", for gloves.
+  "as they come" or "keypad always", for gloves. The skin (Standard, Claude or DeepSeek) is on the same page, beside
+  Light and Dark.
 - **35.13 Practice and the dope card** as planned above. With no match, the Match page offers Load a match, Practice
   and Dope card. The dope card's table has the wind across at 1 to 4 m/s, as a printed range card; Send puts its
   ranges on the unit's card with one wind.
@@ -789,7 +938,8 @@ and not approved, and for a look at other ballistic calculators first. Drawn on 
    factory firmware's protocol is not published. Proposed: our own firmware on it, a third project beside `main/`
    and `station/`; the station connecting out to it over Bluetooth, as to the unit and the Kestrel (a range has no
    Wi-Fi network); the timer timing on its own, start beep, shots and the final time kept on it and sent after, so a
-   dropped link never loses a time; a small link of our own carrying the next shooter to it and the times back; on
+   dropped link never loses a time; the OWMC link (above) carrying the stage's time and the next shooter to it and its
+   runs back; on
    the station a "timer" link a commercial Bluetooth shot timer could fill later. Timing others brings a squad list:
    shooters in order, each one's time and hits a stage. To prove on a range, in the owner's hands: whether its
    microphone hears shots well enough to count them (a .22 and a centre-fire), else the time stops on a button (the
@@ -836,8 +986,15 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 - [ ] On a Tab5: the station starts on the ESP-IDF in use, draws its Match page, finds the Kestrel through the C6 and
       reads its weather, and is found by its name on the network.
 - [ ] The rimfire match, sent to the station as a match file over Wi-Fi, lands on the card and on its first page.
-- [ ] A stage of it shows on a unit's dope card after a Pull in HUD mode, with holds equal to the station's, and
-      equal to the unit's own resolver for the same rifle, weather and targets, to 0.1 mil.
+- [ ] On a unit, with the link open and two devices connected: free internal RAM and the largest DMA block as on the
+      build before, `state_change` passes, `layer_tour` passes its memory mark; a unit with nothing linked never
+      starts Bluetooth for the link; the owner's Kestrel still pulls and streams.
+- [ ] With a PC as the station (`link_run.py`): a unit linked once, its question answered on the unit; a stage sent
+      shows on its dope card after a Pull, its time on the timer, and the PC is told which stage the card holds; with
+      the link dropped between Send and Pull, nothing is lost.
+- [ ] A stage of it shows on a unit's dope card after a Pull, over the link from the station, with holds equal to the
+      station's, and equal to the unit's own resolver for the same rifle, weather and targets, to 0.1 mil; the
+      stage's time is on the unit's timer.
 - [x] The full kit's four parts modelled from M5Stack's and the battery maker's drawings, fitted together and checked
       against them and M5Stack's meshes (`case/README.md`, 2026-12-17).
 - [ ] What the parts' drawings leave open, measured on the real kit: the window under the GNSS module, how deep the
@@ -854,11 +1011,18 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 
 - Sensors other than the Kestrel (a wind meter on RS-485, a barometer on Port A): their choice and drivers, one ADR
   each once the station works end to end.
-- A link of our own between the station and the unit, the unit showing a stage's names or bearings, a whole match sent
-  at once, more than one unit.
-- **Line up with the rifle** needs the unit to offer its compass heading on the link the station already connects
-  to: the first data from the unit to the station. It is the first step of the next ADR, the link's next step; until
-  it is built, north is set with **This way is ___°**.
+- On the link, beyond the stage: the unit showing a stage's names or bearings, the unit's Stream following the
+  station's current target, a whole match sent at once, more than one unit to a station, a message passed on by a
+  third device, one device speaking to many, firmware or any other file.
+- The timer's part of the link (`countdown`, `run`, `shooter`): defined in [link.md](link.md), built with the timer
+  (ADR-036, and the unit's side after it). The unit's side of it can be proven before a StopWatch is at hand, with
+  `link_run.py` as the timer.
+- **Line up with the rifle** needs the unit's `heading` on the link: defined in [link.md](link.md), built as the
+  first step of the next ADR. Until then, north is set with **This way is ___°**.
+- The station playing a Kestrel to fetch data over Kestrel LiNK, as the unit does for rifles from the Kestrel app
+  (ADR-027 step 5): allowed (the owner, 2026-12-19), not built here.
+- The unit's link kept open while it is dark: a change to the unit's firmware, open to discussion (the owner,
+  2026-12-19).
 - North from the M5Stack GNSS module's compass (its BMM150), once one is fitted: its own ADR, with its calibration
   done as the unit's (ADR-025).
 - The station as its units' update host at a match (ADR-015's local host).

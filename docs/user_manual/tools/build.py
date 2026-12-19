@@ -75,9 +75,9 @@ def canvas_html(title, root, height):
             "class Component extends DCLogic {\n  renderVals() {\n    return {};\n  }\n}\n</script>\n</body>\n</html>\n")
 
 
-def shoot(chrome, html_path, png_path, height):
+def shoot(chrome, html_path, png_path, height, width=1360):
     subprocess.run([chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--virtual-time-budget=8000",
-                    "--allow-file-access-from-files", f"--screenshot={png_path}", f"--window-size=1360,{height}",
+                    "--allow-file-access-from-files", f"--screenshot={png_path}", f"--window-size={width},{height}",
                     html_path.resolve().as_uri()], check=True, capture_output=True)
 
 
