@@ -68,13 +68,6 @@ void st_wind_words(int stage, char *out, int len) {
 
 /* ---- the dope ------------------------------------------------------------------------------------------------------ */
 
-typedef struct {
-    bool has;
-    st_hold_t h;
-    char key[24];                   /* the holds as shown: targets with the same share a row of the rifle's card */
-    char letter;
-} row_holds_t;
-
 static double target_mm(const match_target_t *t) {
     if (t->w_mm > 0) {
         return t->w_mm;
@@ -84,32 +77,6 @@ static double target_mm(const match_target_t *t) {
         big = fmax(big, t->parts[i].w_mm);
     }
     return big;
-}
-
-static int work_out(const st_stage_t *st, row_holds_t *rows) {
-    st_wind_t w = st_platform_wind();
-    int used = 0;
-    for (int i = 0; i < st->n; i++) {
-        row_holds_t *r = &rows[i];
-        memset(r, 0, sizeof *r);
-        const st_target_t *t = &st->t[i];
-        double line = st_data_line(st, i, NULL);
-        if (!w.known || !t->range.set || t->pulled ||
-            !st_holds_for(match_range_m(t->range), w.speed_ms, w.gust_ms, w.from_deg - line, &r->h)) {
-            continue;
-        }
-        r->has = true;
-        snprintf(r->key, sizeof r->key, "%.1f %c%.1f %.1f", r->h.drop, r->h.right ? 'R' : 'L', r->h.wind, r->h.gust);
-        for (int k = 0; k < i && !r->letter; k++) {
-            if (rows[k].has && strcmp(rows[k].key, r->key) == 0) {
-                r->letter = rows[k].letter;
-            }
-        }
-        if (!r->letter) {
-            r->letter = (char)('A' + used++);
-        }
-    }
-    return used;
 }
 
 static lv_obj_t *cell(lv_obj_t *row, int x, int w, int h) {
@@ -128,7 +95,13 @@ static void pulled_row(lv_obj_t *list, int y, int table_w, const st_target_t *t,
         }
         if (c >= COL_SIZE) {                    /* the rest of the row says why */
             lv_obj_t *col = cell(row, cx, table_w - cx, ROW_H);
-            st_tag(col, "Pulled at the match", ST_CAP);
+            /* the whole words where the row has room for them (the holds' columns), else the one that matters */
+            const char *why = "Pulled at the match";
+            if (st_text_width(why, ST_BODY) + 24 + 32 <= table_w - cx) {
+                st_tag(col, why, ST_CAP);
+            } else {
+                st_tag_tight(col, "Pulled", ST_CAP);
+            }
             break;
         }
         lv_obj_t *col = cell(row, cx, COL_W[c], ROW_H);
@@ -171,7 +144,7 @@ static void light(lv_obj_t *row, int x, int w) {
     lv_anim_start(&a);
 }
 
-static void table(lv_obj_t *scr, int stage, const st_stage_t *st, const row_holds_t *holds, bool cols[N_COLS]) {
+static void table(lv_obj_t *scr, int stage, const st_stage_t *st, const st_row_t *holds, bool cols[N_COLS]) {
     static const char *const HEAD[N_COLS] = {"Rifle", "Target", "Range", "Size, mil", "Drop and wind, mil", ""};
     int x = ST_X0;
     for (int c = 0; c < N_COLS; c++) {
@@ -445,8 +418,8 @@ static void build(lv_obj_t *scr, int stage) {
     }
     st_stage_t st;
     st_data_stage(stage, &st);
-    row_holds_t holds[ST_TARGETS_MAX];
-    int used = work_out(&st, holds);
+    st_row_t holds[ST_TARGETS_MAX];
+    int used = st_data_rows(&st, holds);
 
     /* the header: back, the stage, How to shoot, the step to the rifle */
     char title[96], sub[96] = "", t[48];

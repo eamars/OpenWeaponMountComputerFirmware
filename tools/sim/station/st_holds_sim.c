@@ -6,6 +6,7 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "sim_station.h"
 #include "st_holds.h"
 
 #ifndef M_PI
@@ -16,13 +17,15 @@ static const double ELEV[][2] = {{50, 0.0}, {75, 0.4}, {100, 0.95}, {125, 1.55},
                                  {225, 4.8}};
 #define REACH 300
 
+bool sim_no_resolver;
+
 bool st_holds_resolver(void) {
-    return true;
+    return !sim_no_resolver;
 }
 
 bool st_holds_present(void) {
     char name[40], line[64];
-    return st_holds_rifle(name, sizeof name, line, sizeof line);
+    return !sim_no_resolver && st_holds_rifle(name, sizeof name, line, sizeof line);
 }
 
 static double elev(double r) {
@@ -44,7 +47,7 @@ static double wind_hold(double r, double speed) {
 }
 
 bool st_holds_for(double range_m, double wind_ms, double gust_ms, double from_deg, st_hold_t *out) {
-    if (range_m <= 0 || range_m > REACH) {
+    if (sim_no_resolver || range_m <= 0 || range_m > REACH) {
         return false;
     }
     double cross = sin(from_deg * M_PI / 180);

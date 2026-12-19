@@ -667,7 +667,7 @@ static void file_checks(const match_t *m, st_summary_t *o) {
 }
 
 /* Why a file can't be used, in plain words: what the reader found, and that nothing changed */
-static void refusal_words(const char *problem, char *out, size_t len) {
+void st_data_refusal_words(const char *problem, char *out, size_t len) {
     int line;
     if (sscanf(problem, "line %d", &line) == 1) {
         snprintf(out, len, "Line %d: the file stops making sense there, so it can't be read. It may have been cut "
@@ -719,7 +719,7 @@ int st_data_matches(st_summary_t *out, int max) {
         memset(o, 0, sizeof *o);
         if (!m) {                       /* listed, and said why it can't be used (35.9) */
             o->refused = true;
-            refusal_words(why, o->refusal, sizeof o->refusal);
+            st_data_refusal_words(why, o->refusal, sizeof o->refusal);
             st_copy(o->name, sizeof o->name, names[i]);
             st_copy(o->folder, sizeof o->folder, names[i]);
             continue;
@@ -864,6 +864,14 @@ bool st_data_clear_change(int stage) {
     return save();
 }
 
+bool st_data_to_decide(int stage) {
+    if (!s_match || stage < 0 || stage >= s_match->n_stages) {
+        return false;
+    }
+    const cJSON *change = cJSON_GetObjectItemCaseSensitive(plan_stage(s_match->stages[stage].id), "changed");
+    return cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(change, "to_decide"));
+}
+
 /* ---- how to shoot (35.10) ----------------------------------------------------------------------------------------- */
 
 const char *const st_way_names[ST_WAYS] = {"Dial each target", "Dial once, then hold", "Hold everything"};
@@ -899,4 +907,30 @@ bool st_data_set_plan(int stage, st_way_t way, const bool *dial, int n) {
         cJSON_AddItemToArray(d, cJSON_CreateBool(dial[i]));
     }
     return save();
+}
+
+int st_data_rows(const st_stage_t *st, st_row_t *rows) {
+    st_wind_t w = st_platform_wind();
+    int used = 0;
+    for (int i = 0; i < st->n; i++) {
+        st_row_t *r = &rows[i];
+        memset(r, 0, sizeof *r);
+        const st_target_t *t = &st->t[i];
+        double line = st_data_line(st, i, NULL);
+        if (!w.known || !t->range.set || t->pulled || t->bad_range ||
+            !st_holds_for(match_range_m(t->range), w.speed_ms, w.gust_ms, w.from_deg - line, &r->h)) {
+            continue;
+        }
+        r->has = true;
+        snprintf(r->key, sizeof r->key, "%.1f %c%.1f %.1f", r->h.drop, r->h.right ? 'R' : 'L', r->h.wind, r->h.gust);
+        for (int k = 0; k < i && !r->letter; k++) {
+            if (rows[k].has && strcmp(rows[k].key, r->key) == 0) {
+                r->letter = rows[k].letter;
+            }
+        }
+        if (!r->letter) {
+            r->letter = (char)('A' + used++);
+        }
+    }
+    return used;
 }

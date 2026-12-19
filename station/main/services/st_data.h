@@ -6,8 +6,10 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #include "match_model.h"
+#include "st_holds.h"
 
 #define ST_TARGETS_MAX 32
 
@@ -102,6 +104,9 @@ typedef struct {
     int n_checks;
 } st_summary_t;
 
+/* Why a file can't be used, in plain words, from match_read's problem; ends "Nothing on the station changed." */
+void st_data_refusal_words(const char *problem, char *out, size_t len);
+
 /* The matches on the card, the newest first */
 int st_data_matches(st_summary_t *out, int max);
 
@@ -148,8 +153,23 @@ bool st_data_set_change(int stage, const char *const *pulled, int n_pulled, cons
 /* Back to the stage as printed */
 bool st_data_clear_change(int stage);
 
+/* A change made at the match on a stage that a corrected edition since changed too: kept until the shooter keeps or
+ * drops it (plan.json's changed.to_decide) */
+bool st_data_to_decide(int stage);
+
 /* How to shoot a stage (35.10): the way chosen, and for each shot of its order whether it is dialled (else held) */
 typedef enum { ST_WAY_NONE = -1, ST_WAY_EACH, ST_WAY_ONCE, ST_WAY_HOLD, ST_WAYS } st_way_t;
 extern const char *const st_way_names[ST_WAYS];
 st_way_t st_data_plan(int stage, bool *dial, int max);
 bool st_data_set_plan(int stage, st_way_t way, const bool *dial, int n);
+
+/* A target's row on the rifle's card: its holds now, and the row's letter; targets with the same holds share a row */
+typedef struct {
+    bool has;                   /* holds worked out (a resolver, a rifle, a wind, a range, not pulled) */
+    st_hold_t h;
+    char key[24];               /* the holds as shown */
+    char letter;
+} st_row_t;
+
+/* Each target's row; the number of rows the stage takes on the rifle's card */
+int st_data_rows(const st_stage_t *st, st_row_t *rows);

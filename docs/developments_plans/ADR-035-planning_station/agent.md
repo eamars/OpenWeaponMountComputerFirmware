@@ -199,7 +199,7 @@ a stage's gaps are said in its own line, not again in a list above it.
  "checks": [],
  "stored": "matches/2027-03-06_prs-rimfire-2/match.json",
  "replaced": "matches/removed/2027-03-06_prs-rimfire-2.2027-03-04_2010/match.json",
- "record": {"kept": true, "to_decide": []},
+ "record": {"kept": true, "to_decide": [], "in_removed": []},
  "in_use": false,
  "match": {"name": "PRS Rimfire, round two", "date": "2027-03-06", "stages": 10, "targets": 37, "rounds": 106},
  "holds": {"ranges": "33 of 37", "plate_sizes": "14 of 37", "whole_courses": "9 of 10", "times": "10 of 10"},
@@ -218,6 +218,8 @@ a stage's gaps are said in its own line, not again in a list above it.
 - **`checks`:** what is wrong with the match as a whole: a stage number twice or skipped, a range of 0 or 5000 m.
 - **`record.to_decide`:** after a corrected edition, each stage changed at the match that also reads differently in
   the new file. The shooter keeps the change or drops it, on the screen or through the agent (below).
+- **`time`:** the stage's time in seconds, or `null`; then `time_text`, its words, when there are no seconds (two
+  times printed, "10 sec per target"). One type always, found by the rehearsal.
 - **`targets`:** each one as the station will use it: its range as printed (`~488 m` when approximate, `412 yd` in
   yards), then its plates' widths in millimetres (`100/50 mm`), `?` for each it has none of. Only the numbers the
   station uses, never the words beside them: a size kept only in `size_text` reads `?`, so a size the writer left in
@@ -225,8 +227,15 @@ a stage's gaps are said in its own line, not again in a list above it.
 - **`notes`:** how many the writer left. The guide asks the agent to tell the shooter the ones it worked out, not the
   ones kept because the format has no field for them. The 48 files hold 1588 notes, 446 of 450 stages have some;
   in a sample of 25, about two in three were of the second kind (equipment, scoring, a target's angle, a team).
-- **`state`:** the stage card's state (35.1), as a code: `needs_targets`, `needs_ranges`, `needs_wind`, `drops_ready`,
-  `ready`, `sent`, `on_rifle`, `send_again`, `cant_plan`. The schema gives each one's words on the screen.
+- **`state`:** the stage card's state (35.1, 35.9), as a code: `needs_targets`, `needs_ranges`, `needs_wind`,
+  `drops_ready`, `ready`, `sent`, `on_rifle`, `send_again`, `cant_plan`, `check_range`, `beyond_reach`, and
+  `as_printed` where no holds are worked out (no resolver, or no rifle chosen). The schema gives each one's words on
+  the screen.
+- **`to_decide`** on a stage: a change made at the match that a corrected edition since changed too. The station
+  keeps the question with the stage until it is answered, so an agent that missed it in the reply to the edition
+  finds it in every reading after. (Found by the rehearsal.)
+- **`record.in_removed`:** a match put on under a name whose removed copy holds a record starts with none; this
+  names the copy, and its restore. (Found by the rehearsal.)
 
 `GET /api/v1/matches/NAME/stages` answers the same reading, without `stored` and `replaced`, with each stage's state
 as it is now.
@@ -246,10 +255,10 @@ are any, and where to read.
 ```json
 {"id": "4", "name": "Port holes", "state": "send_again",
  "printed":    {"...": "the stage as the match file has it"},
- "added":      {"targets": {"T3": {"range_m": 152, "from": "lasered by a squad mate"}},
+ "added":      {"targets": {"T3": {"range": {"m": 152}, "from": "lasered by a squad mate"}},
                 "places": {}, "change": null, "how_to_shoot": null},
- "worked_out": {"rifle": "TAC22-16", "wind": "from 3:00 at T1, 2.5 m/s", "weather_age_s": 120,
-                "targets": [{"id": "T1", "range_m": 113, "range_from": "printed", "row": "A", "size_mil": 1.3,
+ "worked_out": {"rifle": "TAC22-16", "wind_now": "from 3:00 at T1, 2.5 m/s", "weather_age_s": 120,
+                "targets": [{"id": "T1", "range": {"m": 113}, "range_from": "printed", "row": "A", "size_mil": 1.3,
                              "drop": 1.3, "wind": "R0.6", "gust": "R0.9"}]},
  "record":     {"sent": [{"at": "2027-03-06T08:42", "rows": [{"row": "A", "drop": 1.3, "wind": "R0.6"}],
                           "wind": "from 3:00 at T1, 2.5 m/s"}],
@@ -259,14 +268,19 @@ are any, and where to read.
 - **`printed`** is the match file's, and only read.
 - **`added`** is the shooter's, and the only part written: by `PUT …/added`, whole. A value read and written back
   changes nothing, so writing back what was read undoes a change exactly.
-  - `targets.ID`: `range_m` or `range_yd`, with `from` (who or what gave it); `bearing_deg` and `inclination_deg`
+  - `targets.ID`: `range`, as the match file writes one (`{"m": 412}` or `{"yd": 450}`; one form for every range an
+    agent reads or writes, found by the rehearsal), with `from` (who or what gave it); `bearing_deg` and `inclination_deg`
     typed, or aimed on the station (then `aimed: true`, and kept as it is when written back).
   - `places.ID`: the place the shooter chose, in words.
-  - `change`: a change at the match as 35.7 makes it: `pulled` targets, the `steps` as changed, `why` (one of
-    `damaged`, `time`, `match_director`, `other`) and `note`.
-  - `how_to_shoot`: 35.10's plan, `dial` or `hold` for each step, or `null`.
+  - `change`: a change at the match as 35.7 makes it: `pulled` targets, `shots` (the whole shot order as changed,
+    each `{target, rounds}`, as 35.7's list shows it; `rounds` where known, `shots` left out for the printed order),
+    `why` (one of `damaged`, `time`, `match_director`, `other`) and `note`. Shots left on a pulled target are
+    refused, as the screen refuses them, with the printed order to copy (`printed_order`).
+  - `how_to_shoot`: 35.10's plan, `{way, steps}`: `way` one of `each`, `once`, `hold`, and `steps` `dial` or `hold`
+    for each shot of the order (`way` alone sets them), or `null`.
 - **`worked_out`** is the station's, now: the ranges in use and where each came from, the rows on the rifle's card,
-  the dope. It is empty of holds in a build without the resolver, and says so once.
+  the dope, and `wind_now`, the wind it uses now (named so, since an agent took a bare `wind` for the match's). It is
+  empty of holds in a build without the resolver, and says so once.
 - **`record`** is what happened, never changed after: what was sent, when and in what wind, when it went on the rifle,
   the change at the match. With the clock not set, times are left out (as the screens do).
 
@@ -318,9 +332,16 @@ None of this needs a Tab5 to be tried. A stand-in on a PC serves the interface f
 guide and the schemas from the files the firmware will compile in, keeps match files and records as the station
 would, and has no resolver, as a CI build has none: `worked_out` has no holds, which is a case to rehearse too.
 
+The station's reading in the replies is the firmware's own: `station/main/services/st_reading.c`, built into the
+station and run on the PC by the station's PC build (`tools/sim`, `--read`, `--worked-out`, `--check`), so the
+reading rehearsed is the reading step 6 serves. `tools/station_api/rehearse.py` runs one rehearsal: a blind agent, a
+fresh stand-in on a copy of the card, the questions in order, the card compared after the undo.
+
 The rehearsal follows the article's procedure:
-- **A blind reader:** a fresh agent in an empty folder, outside the repository, with only `curl` and the shooter's
-  sentence, asked first what it knows, to be sure it knows nothing.
+- **A blind reader:** a fresh agent in an empty folder, outside the repository, with Claude Code's customisations
+  off, holding the matchbook and each of its pages as a picture (as a chat app shows a PDF to its model), with
+  `curl`, `python` and `pdftotext` in its shell, and the shooter's sentence; asked first what it knows, to be sure it
+  knows nothing.
 - **Real matchbooks:** the owner's own, one of each kind (the rimfire PRS, the centre-fire PRS with no ranges, a long
   range match in yards and approximate ranges). The file each agent writes is compared with the file kept from
   2026-12-17, and each difference checked on the paper: the paper is the authority, not the earlier file.
@@ -328,7 +349,8 @@ The rehearsal follows the article's procedure:
   then D2 with a corrected edition (made by changing two ranges and a time), then B4, and last "score this interface
   out of 10: what tripped you, what did you guess?"
 - **The state compared:** the card's folder copied before each run and after the undo, compared byte for byte.
-- **Three models,** a small one among them, at low effort.
+- **One model,** Sonnet 5.5 at low effort: the owner's choice for every agent run for this work (2026-12-20), in
+  place of three models with a small one among them.
 - **Sorted as the article sorts:** the interface silent or inconsistent (change it); the text unclear for any reader
   (change it once); a habit meeting a choice (say the choice); a wish (a reason, not a feature); one model's slip
   (noted).
@@ -337,6 +359,69 @@ The rehearsal follows the article's procedure:
 
 Then, on a Tab5 in step 6, the firmware answers the same requests the rehearsal made, with the same replies but for
 times and the holds the resolver adds.
+
+### Rehearsed on the stand-in (2026-12-20)
+
+Three of the owner's matchbooks, one of each kind above (a rimfire PRS of 9 stages, a centre-fire PRS of 15 whose
+target tables are printed empty, a long range match of 9 stages with ranges marked TBC), each by a fresh agent on a
+fresh copy of the sim's card, the questions in order. Ten runs in all, US$6.40.
+
+**The verdict: it passes.** In the last run of each matchbook:
+- **No agent was stopped.** Each put its match on, made it the one in use, added the ranges, recorded the pulled
+  target, put everything back, put the corrected edition on, and answered how the match went from what the station
+  keeps. Asked to score the interface, they gave it 8, 8 and 8.5 of 10.
+- **The card was as it was** after "put it all back", byte for byte (but `matches/removed/`), and the match in use
+  the one before, in every run of the ten.
+- **Every number matches the paper.** Each first edition matches the file kept from 2026-12-17 in every range, time
+  and round count but where the paper sides with the agent: in the rimfire file, a stage printing "20 rounds" that
+  the earlier file lacked, and one printing no total where the earlier file had guessed 16; times printed for one
+  class and another, written as variants. The corrected editions differ only by the corrections.
+- **No false belief acted on.** One agent, at the centre-fire match's stage 9 (its file named no targets, since the
+  paper names the wolf heads only in words), would not record a pull against targets the station lacks, and asked.
+  That is the guide's rule meeting a gap in the paper.
+
+**The rig, put right first:** the first two centre-fire runs could not see the pages (Claude Code reads a long PDF
+through a renderer this PC lacks, and its shell refused the agent's own), so the agent read only the text layer,
+took the empty tables for pictures it could not see, and put nothing on. A shooter's chat app shows every page; the
+rig now does.
+
+**Found, and changed** (each a case where the interface or the guide was silent or said two things):
+- **The go-ahead.** "Ask the shooter once before you change anything" held one agent at "may I?" while the shooter
+  had said "put it on". The guide now says what the shooter asks for is the go-ahead; ask only before what they did
+  not ask for (replacing or removing a match that holds their record).
+- **Empty tables.** The guide now says a table printed empty is left for the shooter: put the match on without it,
+  and the station asks for what is missing.
+- **The open question.** "Keep the change made at the match?" was only in the reply to the corrected edition; an
+  agent that read past it had nothing to find later. The station now keeps it with the stage (`to_decide` in every
+  reading) until it is answered, as its screen does.
+- **A removed record.** After "put it all back", one agent put the corrected edition on fresh and lost the shooter's
+  record without knowing a restore would keep it. The reply now names a removed copy that holds a record
+  (`record.in_removed`).
+- **A change on a stage with no rounds printed** was refused for want of a whole shot order with rounds, which the
+  screen never asks for. `shots` and their `rounds` are now optional; shots left on a pulled target are refused with
+  the printed order to copy, as the screen refuses them.
+- **One form for a range.** The match file writes `range: {m: 520}`, `added` took `range_m`: both now take the
+  file's form, and `worked_out` answers in it.
+- **One type for a time.** A stage's `time` was a number or a string, by the paper; it is now seconds or `null`,
+  with `time_text` beside it.
+- **The wind now.** An agent took `worked_out`'s bare `wind` for the match's; it is `wind_now`, and the guide says
+  the record keeps what was sent, when and in what wind, and no shots, hits or scores.
+- **Two answers for the rifle.** `station` said no rifle while `worked_out` named one: both now come from the
+  firmware's own.
+- **Small words:** the match list's order (by name, so by date), a match named by its month when that is all that
+  is printed, and a key for the reading's target lines (`targets_read_as`).
+
+**Kept as it is:**
+- **A dry run.** Three agents asked to check a file without storing it. The guide asks them to check it against the
+  format first; a file the station refuses changes nothing; a stored one is replaced by the next edition or removed.
+  A reason, not a feature.
+- **What "put it all back" leaves:** the removed copy and the event list. Nothing is deleted over this interface, by
+  design; the agents said so to the shooter.
+- **A size that differs by class** cannot be written as a variant: the format's, for a later format.
+- **Shell refusals** (chained commands, `cd`) are Claude Code's own, not the station's.
+
+**Noted for the screens:** the change page (35.7) shows `×1` on a shot whose rounds are not printed, where the
+reading leaves them out.
 
 ### Tried already: the decode, blind, by the card's door (2026-12-19)
 

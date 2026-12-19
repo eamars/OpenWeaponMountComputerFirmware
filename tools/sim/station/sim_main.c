@@ -3,6 +3,8 @@
  *
  *   station_sim [--card DIR] [--world FILE]                       a window: the mouse is a finger, the keys the Tab5's
  *   station_sim [--card DIR] [--world FILE] --snap OUT PAGE...    each page ("match", "stage/3") to OUT/<page>.png
+ *   --read NAME, --worked-out NAME ID, --check FILE, --station: the station's reading as JSON on stdout, for the agent's
+ *   interface stand-in (tools/station_api); --no-resolver before them for a station without the resolver
  *   --settle MS before --snap: how long each page and its keys run before the picture (450: its motion done)
  *   keys after '+' also take {wind} (the wind rises 1 m/s) and {pull} (the rifle's Pull)
  *   --skin NAME before --snap: wear that skin (standard, claude, deepseek) in place of the world's
@@ -23,7 +25,10 @@
 #include "libs/lodepng/lodepng.h"
 #include "lvgl.h"
 #include "sim_station.h"
+#include "cJSON.h"
+#include "match_model.h"
 #include "st_data.h"
+#include "st_reading.h"
 #include "st_platform.h"
 #include "st_nav.h"
 #include "st_ui.h"
@@ -170,6 +175,62 @@ static void settle(void) {
     }
 }
 
+/* ---- the station's reading, for the agent's interface stand-in (tools/station_api) ---------------------------- */
+
+static int print_json(cJSON *j) {
+    char *text = cJSON_PrintUnformatted(j);
+    fputs(text, stdout);
+    fputc('\n', stdout);
+    cJSON_free(text);
+    cJSON_Delete(j);
+    return 0;
+}
+
+/* --read NAME: the reading of matches/NAME, or its refusal. --worked-out NAME ID: one stage's worked_out.
+ * --check FILE: {"ok": true}, or the refusal of a file that is not a match file the station can use. */
+static int reading(const char *mode, const char *what, const char *id) {
+    if (strcmp(mode, "--station") == 0) {
+        return print_json(st_reading_station());
+    }
+    if (strcmp(mode, "--check") == 0) {
+        FILE *f = fopen(what, "rb");
+        if (!f) {
+            return 2;
+        }
+        fseek(f, 0, SEEK_END);
+        long n = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        char *text = malloc((size_t)n + 1);
+        size_t got = fread(text, 1, (size_t)n, f);
+        fclose(f);
+        char problem[MATCH_PROBLEM_LEN];
+        match_t *m = match_read(text, got, problem);
+        free(text);
+        if (!m) {
+            return print_json(st_reading_refusal(problem));
+        }
+        match_free(m);
+        cJSON *ok = cJSON_CreateObject();
+        cJSON_AddBoolToObject(ok, "ok", true);
+        return print_json(ok);
+    }
+    char problem[160];
+    if (!st_data_load(what, problem, sizeof problem)) {
+        return print_json(st_reading_refusal(problem));
+    }
+    if (strcmp(mode, "--read") == 0) {
+        return print_json(st_reading());
+    }
+    const match_t *m = st_data_match();
+    for (int i = 0; i < m->n_stages; i++) {
+        if (strcmp(m->stages[i].id, id) == 0) {
+            return print_json(st_reading_worked_out(i));
+        }
+    }
+    fprintf(stderr, "no stage %s\n", id);
+    return 3;
+}
+
 int main(int argc, char **argv) {
     const char *card = "tools/sim/card", *world = "tools/sim/world.json", *snap = NULL, *match = NULL, *skin = NULL;
     int first_page = argc;
@@ -180,6 +241,17 @@ int main(int argc, char **argv) {
             world = argv[++i];
         } else if (strcmp(argv[i], "--match") == 0 && i + 1 < argc) {
             match = argv[++i];
+        } else if (strcmp(argv[i], "--no-resolver") == 0) {
+            sim_no_resolver = true;
+        } else if ((strcmp(argv[i], "--read") == 0 || strcmp(argv[i], "--check") == 0) && i + 1 < argc) {
+            sim_station_set(card, world);
+            return reading(argv[i], argv[i + 1], NULL);
+        } else if (strcmp(argv[i], "--station") == 0) {
+            sim_station_set(card, world);
+            return reading(argv[i], NULL, NULL);
+        } else if (strcmp(argv[i], "--worked-out") == 0 && i + 2 < argc) {
+            sim_station_set(card, world);
+            return reading(argv[i], argv[i + 1], argv[i + 2]);
         } else if (strcmp(argv[i], "--skin") == 0 && i + 1 < argc) {
             skin = argv[++i];
         } else if (strcmp(argv[i], "--settle") == 0 && i + 1 < argc) {

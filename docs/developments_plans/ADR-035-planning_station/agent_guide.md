@@ -12,7 +12,8 @@ The index of this API is `GET /api/v1`. Every field, the match file's format and
 1. Describe what is on each stage and how it is shot. Never what kind of match it is: there is no such field.
 2. Copy the matchbook, never guess. Leave out what it does not print. A wrong range is worse than none.
 3. Check your file against the match file's format before you send it.
-4. Ask the shooter once before you change anything on the station. Then act, and say what you did and why.
+4. What the shooter asks for is their go-ahead: do it, then say what you did and why. Ask first only before what
+   they did not ask for, such as replacing or removing a match that holds their record.
 5. Read each reply from the top: it opens with what was not done or not read.
 6. Show the shooter, stage by stage, the numbers the station will use and what you worked out rather than read.
    They check them against the paper.
@@ -57,7 +58,8 @@ matchbook divides it; its word, when not "Stage", in `match.word`) holds:
 - **variants:** what differs for a class or a team (`for`: "Vets"), with its time, rounds and words.
 
 The rules of copying:
-- **Copy, never guess.** A range, a size or a time not printed is left out.
+- **Copy, never guess.** A range, a size or a time not printed is left out. A table printed empty is left for the
+  shooter to fill in at the match: put the match on without it, and the station asks them for what is missing.
 - **Keep the matchbook's words** in `brief`, `time.text`, `start`, `ready`, `equipment` and each `label`.
 - **Say what you worked out** in the stage's `notes`, one line each: a count added up, a unit supplied, a reading of
   an unclear table, a value printed twice with different values (then the number is left out, both kept in words).
@@ -74,8 +76,9 @@ match director posts. What the shooter learns or chooses goes in the station's r
 
 ## Putting it on the station
 
-`PUT /api/v1/matches/NAME` with the file as its body. `NAME` is the match's date, then a short name in lower case,
-digits and `-`: `2027-03-06_prs-rimfire-2`. The same name again is a corrected edition: the earlier one is kept in
+`PUT /api/v1/matches/NAME` with the file as its body. `NAME` is the match's date (its month or year when that is all
+the matchbook prints), then a short name in lower case, digits and `-`: `2027-03-06_prs-rimfire-2`. The station
+lists matches by name, so by that date. The same name again is a corrected edition: the earlier one is kept in
 `matches/removed/`, and what the shooter added is kept. A stage's drawing from the matchbook, cut out as a JPEG or
 PNG: `PUT /api/v1/matches/NAME/pictures/<file>`, named in the stage's `pictures`.
 
@@ -90,15 +93,18 @@ The reply is the station's reading, and opens with what matters most:
 A file it cannot read is refused whole, with the line and the problem; nothing changes.
 
 `POST /api/v1/matches/NAME/use` makes it the match the station shows. `DELETE /api/v1/matches/NAME` moves it to
-`matches/removed/`; `POST /api/v1/matches/removed/FILE/restore` puts it back.
+`matches/removed/`, with what the shooter added; `POST /api/v1/matches/removed/FILE/restore` puts both back. A match
+put on again under a removed one's name starts with no record: the reply's `record.in_removed` names the removed
+copy that holds one.
 
 ## The record of a match
 
 Beside each match file the station keeps what the shooter added. A stage (`GET /api/v1/matches/NAME/stages/ID`)
 has four parts: `printed` (the match file's); `added` (the shooter's, the one part you write, whole, with
 `PUT .../stages/ID/added`: ranges they learnt with where each came from, positions chosen, a change at the match, how
-they will shoot it); `worked_out` (the ranges in use, the holds); `record` (what was sent to the rifle, when). The
-reply to a write opens with what it means for the rifle, then `before`: what was there.
+they will shoot it); `worked_out` (the ranges in use, the holds, the wind now); `record` (what was sent to the rifle,
+when, in what wind). The station keeps no shots, hits or scores. The reply to a write opens with what it means for
+the rifle, then `before`: what was there.
 
 `GET /api/v1/events?after=<seq>` lists what happened and who did it (`screen`, `api`, `station`); `wait=30` waits
 for the next.

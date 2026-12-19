@@ -838,7 +838,7 @@ with the guide and the schemas the firmware will compile in, and no resolver. Fr
 with `curl` and a shooter's sentence, put three of the owner's real matchbooks on it and keep their records, as
 agent.md lays out. What they trip on changes the interface or the guide, never the sentence they are given. Done when
 no agent is stopped, none acts on a false belief, and every number the station would use from their files matches the
-paper.
+paper. Done 2026-12-20: what the agents found and what changed is in agent.md.
 
 ### 4c. The match's screens, built and drawn on a PC
 
@@ -1082,9 +1082,10 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 - [x] The guide's decode part, tried blind by the card's door: a small model, a real matchbook, the file checked
       against the paper; what it found changed the reading and the guide, and a second run took the change
       (agent.md, 2026-12-19).
-- [ ] Rehearsed on the PC stand-in (step 4b): blind agents put three real matchbooks on it and keep their records; no
+- [x] Rehearsed on the PC stand-in (step 4b): blind agents put three real matchbooks on it and keep their records; no
       agent stopped, none acting on a false belief, every number the station would use matching the paper, the
-      card's folder as it was after "put it all back".
+      card's folder as it was after "put it all back" (agent.md, 2026-12-20: ten runs, Sonnet 5.5 at low effort; the
+      reading is the firmware's own, `st_reading.c`).
 - [ ] `station/` builds in CI next to the unit, with no warning from our code. The unit's build is unchanged: the same
       version and the same `sdkconfig`.
 - [ ] On a Tab5: the station starts on the ESP-IDF in use, draws its Match page, finds the Kestrel through the C6 and
