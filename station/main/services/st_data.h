@@ -57,3 +57,26 @@ bool st_data_set_range(int stage, const char *target, double value, bool yards);
 
 /* A target's direction from north: aimed with the station (with its inclination), or typed */
 bool st_data_set_bearing(int stage, const char *target, double bearing_deg, bool aimed, double inclination_deg);
+
+/* What a match file holds and lacks (35.6), said before it is used: each check a heading, whether it is all there
+ * (when not, the heading is a tag), and a line of detail */
+typedef struct {
+    char words[64];
+    bool ok;
+    char detail[128];
+} st_check_t;
+
+typedef struct {
+    char name[96];              /* the match's own name */
+    char folder[64];            /* its folder under the card's matches/ */
+    char date[11];
+    int stages, rounds, targets, with_range;
+    st_check_t checks[4];
+    int n_checks;
+} st_summary_t;
+
+/* The matches on the card, the newest first */
+int st_data_matches(st_summary_t *out, int max);
+
+/* The match in use's folder, "" with none */
+const char *st_data_in_use(void);

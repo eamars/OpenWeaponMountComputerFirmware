@@ -74,7 +74,7 @@ static void above_from(const st_stage_t *st, st_above_t *a, bool only_aimed) {
             continue;
         }
         st_mark_t *m = &a->marks[a->n++];
-        snprintf(m->id, sizeof m->id, "%s", t->t->id);
+        st_copy(m->id, sizeof m->id, t->t->id);
         m->range_m = match_range_m(t->range);
         m->bearing_deg = t->bearing_deg;
     }
@@ -86,7 +86,7 @@ static void ago(const char *at, char *out, int len) {
     st_platform_clock(now);
     int h1, m1, h2, m2;
     if (sscanf(at, "%d:%d", &h1, &m1) != 2 || sscanf(now, "%d:%d", &h2, &m2) != 2) {
-        snprintf(out, len, "%s", at);
+        st_copy(out, len, at);
         return;
     }
     int d = (h2 * 60 + m2) - (h1 * 60 + m1);
@@ -150,7 +150,7 @@ static void target_row(lv_obj_t *parent, int y, const st_stage_t *st, int i, dou
     if (t->has_bearing && north.set) {
         snprintf(where, sizeof where, " \xe2\x80\xa2 %.0f\xc2\xb0", t->bearing_deg);
     }
-    snprintf(how, sizeof how, "%s", !t->has_bearing ? "not aimed" : t->aimed ? "aimed" : "typed");
+    st_copy(how, sizeof how, !t->has_bearing ? "not aimed" : t->aimed ? "aimed" : "typed");
     if (t->has_bearing && !north.set && has_ref) {
         double d = wrap360(t->bearing_deg - ref + 180) - 180;
         if (fabs(d) < 0.5) {
@@ -166,14 +166,14 @@ static void target_row(lv_obj_t *parent, int y, const st_stage_t *st, int i, dou
         lv_obj_set_size(g, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
         char value[16];
         if (s_t.typed[0]) {
-            snprintf(value, sizeof value, "%s", s_t.typed);
+            st_copy(value, sizeof value, s_t.typed);
         } else if (t->range.set) {
             snprintf(value, sizeof value, "%g", t->range.value);
         } else {
             value[0] = 0;
         }
         st_span(g, value, st_c->ink, ST_BODY);
-        st_span(g, "|", st_c->main, ST_BODY);
+        st_span(g, "|", st_c->accent, ST_BODY);
         snprintf(first, sizeof first, " %s%s", t->range.set && t->range.yards ? "yd" : "m", where);
         st_span(g, first, st_c->ink, ST_BODY);
     } else if (t->range.set) {
@@ -188,7 +188,7 @@ static void target_row(lv_obj_t *parent, int y, const st_stage_t *st, int i, dou
         st_clock_words(w.from_deg - line, clock, sizeof clock);
         snprintf(second, sizeof second, "%s \xe2\x80\xa2 Wind %s", how, clock);
     } else {
-        snprintf(second, sizeof second, "%s", how);
+        st_copy(second, sizeof second, how);
     }
     st_line(col, second, ST_CAP, st_c->caption, LW - 200);
 }
@@ -350,7 +350,7 @@ static void build_targets(lv_obj_t *scr, int stage) {
     st_line(fc, cap, ST_CAP, st_c->caption, 0);
     if (s_t.direction) {
         if (s_t.typed[0]) {
-            snprintf(value, sizeof value, "%s", s_t.typed);
+            st_copy(value, sizeof value, s_t.typed);
         } else if (t->has_bearing) {
             snprintf(value, sizeof value, "%.0f", north.set || !has_ref ? t->bearing_deg : wrap360(t->bearing_deg - ref));
         } else {
@@ -359,7 +359,7 @@ static void build_targets(lv_obj_t *scr, int stage) {
         st_typed(fc, value, "\xc2\xb0", 40, true);
     } else {
         if (s_t.typed[0]) {
-            snprintf(value, sizeof value, "%s", s_t.typed);
+            st_copy(value, sizeof value, s_t.typed);
         } else if (t->range.set) {
             snprintf(value, sizeof value, "%g", t->range.value);
         } else {
@@ -402,7 +402,7 @@ static void build_targets(lv_obj_t *scr, int stage) {
                 k++;
             }
             if (now.range.set && now.has_bearing && now.range.value > 0) {
-                snprintf(above.marks[k].id, sizeof above.marks[k].id, "%s", t->t->id);
+                st_copy(above.marks[k].id, sizeof above.marks[k].id, t->t->id);
                 above.marks[k].range_m = match_range_m(now.range);
                 above.marks[k].bearing_deg = now.bearing_deg;
                 above.n = k == above.n ? above.n + 1 : above.n;
@@ -539,7 +539,7 @@ static void build_aim(lv_obj_t *scr, int stage) {
     }
     if (a.known) {
         above.needle = true;
-        snprintf(above.aim.id, sizeof above.aim.id, "%s", t->t->id);
+        st_copy(above.aim.id, sizeof above.aim.id, t->t->id);
         above.aim.range_m = t->range.set ? match_range_m(t->range) : 100;
         above.aim.bearing_deg = bearing;
     }

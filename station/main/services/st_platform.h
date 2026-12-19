@@ -7,6 +7,22 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
+
+/* Copies words into a field of `size`, cut to fit on purpose (a long name shown short), never mid-character */
+static inline void st_copy(char *dst, size_t size, const char *src) {
+    size_t n = src ? strlen(src) : 0;
+    if (n >= size) {
+        n = size - 1;
+        while (n > 0 && ((unsigned char)src[n] & 0xC0) == 0x80) {
+            n--;                    /* back to the start of a UTF-8 character */
+        }
+    }
+    if (n > 0) {
+        memcpy(dst, src, n);
+    }
+    dst[n] = 0;
+}
 
 typedef enum { ST_LINK_OFF, ST_LINK_QUIET, ST_LINK_LIVE } st_link_t;
 typedef enum { ST_LINK_RIFLE, ST_LINK_KESTREL } st_link_which_t;
@@ -57,6 +73,39 @@ void st_platform_set_north(double offset_deg, const char *how);
 
 /* Whether the keyboard answers; when it does not, the screen's keypad takes its place */
 bool st_platform_keyboard(void);
+
+/* The weather in use (35.4): from a Kestrel set up as a weather station, or typed by hand */
+typedef enum { ST_W_TEMPERATURE, ST_W_PRESSURE, ST_W_HUMIDITY, ST_W_LATITUDE, ST_W_N } st_weather_value_t;
+typedef struct {
+    bool kestrel;               /* the source: the Kestrel; else by hand */
+    char device[24];            /* the Kestrel's model, "Kestrel 5700" */
+    int age_s;                  /* since its last reading; -1 never */
+    bool meter;                 /* the wind from a wind meter, a reading each second */
+    bool known[ST_W_N];
+    double value[ST_W_N];       /* degrees C, hPa (station pressure), %, degrees (south negative) */
+    bool by_hand[ST_W_N];       /* typed while the Kestrel gives the rest */
+} st_weather_t;
+st_weather_t st_platform_weather(void);
+void st_platform_set_weather_source(bool kestrel);
+
+/* The wind's readings of the last ten minutes, oldest first: how long ago, its speed, where it came from (a Kestrel's
+ * reading may have no bearing) */
+typedef struct {
+    double ago_min, speed_ms;
+    bool has_bearing;
+    double from_deg;
+} st_reading_t;
+int st_platform_wind_readings(st_reading_t *out, int max);
+
+/* Today's date, "2027-03-06", or "" while the clock is not set */
+void st_platform_date(char out[11]);
+
+/* The card's folders: the names in a folder (files or folders), and making one */
+int st_platform_list(const char *folder, char names[][64], int max);
+bool st_platform_mkdir(const char *folder);
+
+/* The station's name on the network, "owmc-station-1234567.local", or "" while it is not on Wi-Fi */
+void st_platform_host(char out[64]);
 
 /* The station's own settings, kept off the card: a short string by name; false when not set */
 bool st_platform_setting(const char *name, char *out, size_t len);

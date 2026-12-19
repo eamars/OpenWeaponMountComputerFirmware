@@ -19,6 +19,7 @@
 #include "libs/lodepng/lodepng.h"
 #include "lvgl.h"
 #include "sim_station.h"
+#include "st_platform.h"
 #include "st_nav.h"
 #include "st_ui.h"
 
@@ -151,7 +152,7 @@ int main(int argc, char **argv) {
         int failed = 0;
         for (int i = first_page; i < argc; i++) {
             char page[128];
-            snprintf(page, sizeof page, "%s", argv[i]);
+            st_copy(page, sizeof page, argv[i]);
             char *keys = strchr(page, '+');
             if (keys) {
                 *keys++ = 0;

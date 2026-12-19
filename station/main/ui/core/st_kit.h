@@ -75,3 +75,6 @@ lv_obj_t *st_field_row(lv_obj_t *parent, int x, int y, int w, int h, const char 
 
 /* A value with an orange cursor after it, at a size, in a column */
 lv_obj_t *st_typed(lv_obj_t *parent, const char *value, const char *after, int size, bool cursor);
+
+/* One of a set (the boards' choice): the chosen one has a tick, a shape and not only a colour; the fill stays grey */
+lv_obj_t *st_choice(lv_obj_t *parent, int x, int y, int w, int h, const char *label, bool picked, int size);

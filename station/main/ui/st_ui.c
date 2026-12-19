@@ -16,6 +16,8 @@ void st_ui_start(void) {
     st_nav_register(&st_page_aim);
     st_nav_register(&st_page_wind);
     st_nav_register(&st_page_north);
+    st_nav_register(&st_page_removed);
+    st_nav_register(&st_page_load);
     char name[96];
     if (st_platform_setting("match", name, sizeof name)) {
         char problem[160];

@@ -7,6 +7,7 @@
 #include <stdbool.h>
 
 #include "lvgl.h"
+#include "st_platform.h"
 
 /* A panel at a place; the picture goes inside it */
 lv_obj_t *st_panel(lv_obj_t *parent, int x, int y, int w, int h);
@@ -36,3 +37,11 @@ void st_from_above(lv_obj_t *panel, const st_above_t *what);
  * ring is the control: a press or a drag picks the hour (0:30 steps), and `picked` is called with the clock in
  * degrees (0 down T1's line, clockwise). */
 void st_wind_ring(lv_obj_t *panel, double clock_deg, void (*picked)(double clock_deg));
+
+/* Where the wind came from, north up: each reading a dot at its bearing, as far out as it was strong; those in the
+ * window in use solid, older ones faint; the average the orange line. It never joins readings. */
+void st_wind_dial(lv_obj_t *panel, const st_reading_t *r, int n, double window_min, bool mean_known, double mean_from);
+
+/* Speed over the last ten minutes: a meter's every second as a line, a Kestrel's readings as dots (hollow with no
+ * bearing); the window in use shaded */
+void st_speed_strip(lv_obj_t *box, const st_reading_t *r, int n, double window_min);

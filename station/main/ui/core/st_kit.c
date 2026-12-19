@@ -249,7 +249,7 @@ lv_obj_t *st_typed(lv_obj_t *parent, const char *value, const char *after, int s
     lv_obj_set_style_text_font(g, st_font(size), 0);
     st_span(g, value, st_c->ink, size);
     if (cursor) {
-        st_span(g, "|", st_c->main, size);
+        st_span(g, "|", st_c->accent, size);
     }
     if (after && after[0]) {
         st_span(g, after, st_c->ink, size);
@@ -287,4 +287,22 @@ lv_obj_t *st_field_row(lv_obj_t *parent, int x, int y, int w, int h, const char 
     }
     lv_obj_align(right, LV_ALIGN_RIGHT_MID, -20, 0);
     return r;
+}
+
+lv_obj_t *st_choice(lv_obj_t *parent, int x, int y, int w, int h, const char *label, bool picked, int size) {
+    lv_obj_t *b = st_card(parent, x, y, w, h, st_c->card, true);
+    lv_obj_t *row = lv_obj_create(b);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_clickable(row, false);
+    lv_obj_set_event_bubble(row, true);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row, 12, 0);
+    if (picked) {
+        st_icon(row, &st_icon_check, st_c->ink);
+    }
+    st_line(row, label, size, st_c->ink, 0);
+    lv_obj_center(row);
+    return b;
 }

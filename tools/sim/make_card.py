@@ -25,12 +25,70 @@ def stage(n, name, ranges):
         targets = [dict(id=t, look="plate", shape="round", w_mm=mm, range={"m": r}) for t, r, mm in sb.PRONE]
         brief = sb.PRONE_BRIEF
     else:
-        targets = [dict(id=f"T{i + 1}", look="plate", **({"range": {"m": r}} if r else {}))
+        targets = [dict(id=f"T{i + 1}", look="plate", **({"range": {"m": r}} if r else {}),
+                        **({"shape": "round", "w_mm": 100} if n == 2 else {}))
                    for i, r in enumerate(ranges)]
         brief = (f"At the start signal, engage T1 to T{len(ranges)} from the positions on the prop, two rounds "
                  f"each.")
+    steps = [dict(engage=[dict(target=t["id"]) for t in targets], order="any")]
+    places = []
+    if n == 4:                  # five port holes, the next plate down from each, two rounds: 35.7's shot order
+        places = [dict(id=f"P{i + 1}", label=f"Position {i + 1}", look="point") for i in range(5)]
+        steps = [dict(place=f"P{i + 1}", engage=[dict(target=f"T{i + 1}", rounds=2)]) for i in range(5)]
+    if n == 8:
+        steps.append(dict(text="its last position is the shooter's choice"))
     return dict(id=str(n), name=name, time={"s": 120, "text": "120sec"}, rounds=ROUNDS.get(n, 10),
-                targets=targets, steps_complete=False, brief=brief)
+                targets=targets, **({"places": places} if places else {}), steps=steps, steps_complete=n != 8,
+                brief=brief)
+
+
+# The rifles as 35.5 draws them: its five named, nine more so the list holds fourteen, and two removed. Dates are
+# last used (removed: when). Values are given for the rifle 35.5 opens; the others carry plausible ones.
+EXTRA_RIFLES = [("223-77-18", ".223 Rem", "2026-09-28"), ("223-69-20", ".223 Rem", "2026-09-12"),
+                ("22-sk-std", ".22 LR", "2026-08-30"), ("22-lapua-mm", ".22 LR", "2026-08-02"),
+                ("243-105-24", ".243 Win", "2026-07-19"), ("284-180-26", ".284 Win", "2026-06-07"),
+                ("300prc-225", ".300 PRC", "2026-05-24"), ("7mm-180-26", "7mm SAW", "2026-04-11"),
+                ("17hmr-20", ".17 HMR", "2026-03-01")]
+USED = {sb.RIFLE: "2027-03-06", "6.5cm-140-24": "2026-12-02", "6.5cm-147-24": "2026-11-14",
+        "6br-108-hnd": "2026-11-09", "308-175-20": "2026-10-03"}
+CALIBRE = {sb.RIFLE: ".22 LR", "6.5cm-140-24": "6.5 Creedmoor", "6.5cm-147-24": "6.5 Creedmoor",
+           "6br-108-hnd": "6 BR", "308-175-20": ".308 Win"}
+
+
+def write_rifles(folder):
+    removed = folder / "removed"
+    removed.mkdir(parents=True, exist_ok=True)
+    def rifle(name, calibre, used, **more):
+        r = {"name": name, "calibre": calibre, "source": "the Kestrel 5700", "added": used, "used": used,
+             "velocity_ms": 830, "zero_m": 100, "sight_height_mm": 50, "twist_in": 8, "twist": "right", "drag": "G7",
+             "bc": 0.3, "bullet_gr": 140, "diameter_in": 0.264}
+        r.update(more)
+        return r
+    rifles = [rifle(sb.RIFLE, ".22 LR", USED[sb.RIFLE], velocity_ms=sb.MV, zero_m=sb.ZERO_M,
+                    sight_height_mm=sb.SIGHT_MM, twist_in=16, drag="G1", bc=0.13, bullet_gr=40, diameter_in=0.223)]
+    rifles.append(rifle("6.5cm-140-24", "6.5 Creedmoor", "2026-12-02", velocity_ms=863, zero_m=97, sight_height_mm=48,
+                        twist_in=8, drag="G7", bc=0.311, bullet_gr=140, diameter_in=0.264))
+    for n in ("6.5cm-147-24", "6br-108-hnd", "308-175-20"):
+        rifles.append(rifle(n, CALIBRE[n], USED[n]))
+    rifles += [rifle(n, c, d) for n, c, d in EXTRA_RIFLES]
+    for r in rifles:
+        (folder / f"{r['name']}.json").write_text(json.dumps(r, indent=1), encoding="utf-8")
+    for (name, line), when in zip(sb.REMOVED, ("2026-11-30", "2026-09-02")):
+        r = rifle(name, line.split(" • ")[0], "2026-10-01", removed=when)
+        (removed / f"{name}.json").write_text(json.dumps(r, indent=1), encoding="utf-8")
+
+
+# The other matches 35.6 lists beside the boards' one: no real match, only their shape
+def write_matches(folder, main_match):
+    def plain(name, date, n, ranges):
+        stages = [dict(id=str(i + 1), name=f"Stage {i + 1}", time={"s": 105}, rounds=10, steps_complete=True,
+                       targets=[dict(id=f"T{k + 1}", look="plate", **({"range": {"m": 100 + 50 * k}} if ranges else {}))
+                                for k in range(3)]) for i in range(n)]
+        return {"format": "owmc-match/2", "match": {"name": name, "date": date}, "stages": stages}
+    for slug, m in (("2027-02-20_centre-fire-match", plain("Centre-fire match", "2027-02-20", 15, False)),
+                    ("2027-01-16_club-day", plain("Club day", "2027-01-16", 4, True))):
+        (folder / slug).mkdir(parents=True, exist_ok=True)
+        (folder / slug / "match.json").write_text(json.dumps(m, indent=1), encoding="utf-8")
 
 
 def main():
@@ -57,11 +115,8 @@ def main():
             stages[str(n)] = rec
     (folder / "plan.json").write_text(json.dumps({"stages": stages}, indent=1), encoding="utf-8")
 
-    rifles = HERE / "card" / "rifles"
-    rifles.mkdir(parents=True, exist_ok=True)
-    (rifles / f"{sb.RIFLE}.json").write_text(json.dumps(
-        {"name": sb.RIFLE, "calibre": ".22 LR", "velocity_ms": sb.MV, "zero_m": sb.ZERO_M,
-         "sight_height_mm": sb.SIGHT_MM}, indent=1), encoding="utf-8")
+    write_rifles(HERE / "card" / "rifles")
+    write_matches(HERE / "card" / "matches", match)
     # 35.3's card: the same match, stage 9's racks found as its board draws them (T2 being typed)
     card3 = HERE / "card_targets" / "matches" / MATCH
     card3.mkdir(parents=True, exist_ok=True)
@@ -82,9 +137,7 @@ def main():
     stages3 = dict(stages)
     stages3["9"] = {"added": {"targets": added}}
     (card3 / "plan.json").write_text(json.dumps({"stages": stages3}, indent=1), encoding="utf-8")
-    rifles3 = HERE / "card_targets" / "rifles"
-    rifles3.mkdir(parents=True, exist_ok=True)
-    (rifles3 / f"{sb.RIFLE}.json").write_text((rifles / f"{sb.RIFLE}.json").read_text(), encoding="utf-8")
+    write_rifles(HERE / "card_targets" / "rifles")
     print(folder)
 
 

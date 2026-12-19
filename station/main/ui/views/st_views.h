@@ -11,7 +11,9 @@ extern const st_page_t st_page_aim;        /* 35.3 aiming at the open target */
 extern const st_page_t st_page_wind;       /* 35.3 the wind, typed or picked on the clock at T1 */
 extern const st_page_t st_page_north;      /* 35.3 north, given to the station */
 extern const st_page_t st_page_weather;    /* 35.4 */
-extern const st_page_t st_page_rifles;     /* 35.5 */
+extern const st_page_t st_page_rifles;     /* 35.5 the rifles, and the open one's page */
+extern const st_page_t st_page_removed;    /* 35.5 the rifles removed, until removed for good */
+extern const st_page_t st_page_load;       /* 35.6 loading a match */
 extern const st_page_t st_page_settings;   /* 35.12, a proposal: the page is empty until it is decided */
 
 /* "Stage 4 • Port holes": the stage's word, its id and its name */

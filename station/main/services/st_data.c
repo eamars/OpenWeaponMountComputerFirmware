@@ -45,12 +45,12 @@ bool st_data_load(const char *name, char *problem, int len) {
     match_t *m = match_read(text, n, why);
     free(text);
     if (!m) {
-        snprintf(problem, len, "%s", why);
+        st_copy(problem, len, why);
         return false;
     }
     match_free(s_match);
     s_match = m;
-    snprintf(s_name, sizeof s_name, "%s", name);
+    st_copy(s_name, sizeof s_name, name);
     cJSON_Delete(s_plan);
     snprintf(path, sizeof path, "%s/matches/%s/plan.json", st_platform_card(), name);
     text = read_file(path, &n);
@@ -128,7 +128,7 @@ void st_data_stage(int i, st_stage_t *out) {
     const cJSON *last = cJSON_IsArray(sent) ? cJSON_GetArrayItem(sent, cJSON_GetArraySize(sent) - 1) : NULL;
     if (last) {
         const cJSON *at = cJSON_GetObjectItemCaseSensitive(last, "at");
-        snprintf(out->sent_at, sizeof out->sent_at, "%s", cJSON_IsString(at) ? at->valuestring : "");
+        st_copy(out->sent_at, sizeof out->sent_at, cJSON_IsString(at) ? at->valuestring : "");
         const cJSON *w = cJSON_GetObjectItemCaseSensitive(last, "wind");
         out->sent_wind_ms = num(w, "speed_ms", 0);
         out->sent_gust_ms = num(w, "gust_ms", 0);
@@ -233,4 +233,167 @@ bool st_data_set_bearing(int stage, const char *target, double bearing_deg, bool
         set_num(a, "inclination_deg", inclination_deg);
     }
     return save();
+}
+
+/* ---- the matches on the card ------------------------------------------------------------------------------------- */
+
+const char *st_data_in_use(void) {
+    return s_match ? s_name : "";
+}
+
+/* "stage 9", "stages 9 and 12", "stages 3, 9 and 12" */
+static void stage_list(char *out, size_t len, const char *const *ids, int n) {
+    snprintf(out, len, "%s ", n == 1 ? "stage" : "stages");
+    for (int i = 0; i < n; i++) {
+        size_t at = strlen(out);
+        snprintf(out + at, len - at, "%s%s", i == 0 ? "" : i == n - 1 ? " and " : ", ", ids[i]);
+    }
+}
+
+static void summarise(const match_t *m, st_summary_t *o) {
+    const char *no_range[64], *no_steps[64], *partial[64];
+    int n_no_range = 0, n_no_steps = 0, n_partial = 0, with_size = 0, with_time = 0, with_rounds = 0;
+    bool gives_none = true;             /* every stage lacking ranges lacks them all */
+    double same_time = -1;
+    bool one_time = true;
+    o->stages = m->n_stages;
+    for (int i = 0; i < m->n_stages; i++) {
+        const match_stage_t *st = &m->stages[i];
+        bool lacks = false, has = false;
+        for (int k = 0; k < st->n_targets; k++) {
+            const match_target_t *t = &st->targets[k];
+            if (t->role == MATCH_ROLE_NO_SHOOT) {
+                continue;
+            }
+            o->targets++;
+            o->with_range += t->range.set;
+            lacks |= !t->range.set;
+            has |= t->range.set;
+            bool sized = t->w_mm > 0;
+            for (int q = 0; q < t->n_parts; q++) {
+                sized |= t->parts[q].w_mm > 0;
+            }
+            with_size += sized;
+        }
+        if (lacks && n_no_range < 64) {
+            no_range[n_no_range++] = st->id;
+            gives_none &= !has;
+        }
+        if (st->n_steps == 0 && n_no_steps < 64) {
+            no_steps[n_no_steps++] = st->id;
+        } else if (!st->steps_complete && n_partial < 64) {
+            partial[n_partial++] = st->id;
+        }
+        if (st->rounds >= 0) {
+            o->rounds += st->rounds;
+            with_rounds++;
+        }
+        if (st->time.has_s) {
+            with_time++;
+            one_time &= same_time < 0 || same_time == st->time.s;
+            same_time = st->time.s;
+        }
+    }
+    char list[64];
+    st_check_t *c = o->checks;
+    /* ranges: a target with none has no dope */
+    if (o->with_range == o->targets) {
+        snprintf(c->words, sizeof c->words, "Ranges for all %d targets", o->targets);
+        c->ok = true;
+        c->detail[0] = 0;
+    } else {
+        snprintf(c->words, sizeof c->words, "Ranges for %d of %d targets", o->with_range, o->targets);
+        stage_list(list, sizeof list, no_range, n_no_range);
+        snprintf(c->detail, sizeof c->detail, "%s %s: find them at the stage", list,
+                 gives_none ? (n_no_range == 1 ? "gives none" : "give none") : "lack some");
+    }
+    c++;
+    /* the courses of fire */
+    if (n_no_steps == 0) {
+        snprintf(c->words, sizeof c->words, "Every course of fire spelled out");
+        c->ok = true;
+        c->detail[0] = 0;
+        if (n_partial == 1) {
+            const match_stage_t *st = NULL;
+            for (int i = 0; i < m->n_stages; i++) {
+                st = strcmp(m->stages[i].id, partial[0]) == 0 ? &m->stages[i] : st;
+            }
+            const char *why = st && st->n_steps > 0 && st->steps[st->n_steps - 1].text ? st->steps[st->n_steps - 1].text
+                                                                                   : "not every step is written";
+            snprintf(c->detail, sizeof c->detail, "but stage %s: %s", partial[0], why);
+        } else if (n_partial > 1) {
+            stage_list(list, sizeof list, partial, n_partial);
+            snprintf(c->detail, sizeof c->detail, "but %s: not every step is written", list);
+        }
+    } else {
+        snprintf(c->words, sizeof c->words, "Courses of fire for %d of %d stages", m->n_stages - n_no_steps,
+                 m->n_stages);
+        stage_list(list, sizeof list, no_steps, n_no_steps);
+        snprintf(c->detail, sizeof c->detail, "%s: only the brief", list);
+    }
+    c++;
+    /* plate sizes: a plate with none has no width in mil */
+    if (with_size == o->targets) {
+        snprintf(c->words, sizeof c->words, "Plate sizes for every target");
+        c->ok = true;
+        c->detail[0] = 0;
+    } else {
+        snprintf(c->words, sizeof c->words, "Plate sizes for %d of %d targets", with_size, o->targets);
+        snprintf(c->detail, sizeof c->detail, "the others have no size in mil");
+    }
+    c++;
+    /* times and round counts */
+    if (with_time == m->n_stages && with_rounds == m->n_stages) {
+        snprintf(c->words, sizeof c->words, "Times and round counts");
+        c->ok = true;
+        if (one_time && same_time >= 0) {
+            snprintf(c->detail, sizeof c->detail, "%g s each, %d rounds in all", same_time, o->rounds);
+        } else {
+            snprintf(c->detail, sizeof c->detail, "%d rounds in all", o->rounds);
+        }
+    } else {
+        snprintf(c->words, sizeof c->words, "Times for %d, round counts for %d of %d stages", with_time, with_rounds,
+                 m->n_stages);
+        snprintf(c->detail, sizeof c->detail, "as the matchbook gives them");
+    }
+    o->n_checks = 4;
+}
+
+static int newest(const void *a, const void *b) {
+    const st_summary_t *x = a, *y = b;
+    int c = strcmp(y->date, x->date);
+    return c ? c : strcmp(x->name, y->name);
+}
+
+int st_data_matches(st_summary_t *out, int max) {
+    static char names[64][64];
+    char folder[256];
+    snprintf(folder, sizeof folder, "%s/matches", st_platform_card());
+    int n = st_platform_list(folder, names, 64), kept = 0;
+    for (int i = 0; i < n && kept < max; i++) {
+        char path[400];
+        size_t len;
+        if (snprintf(path, sizeof path, "%s/%s/match.json", folder, names[i]) >= (int)sizeof path) {
+            continue;                   /* a path too long to open */
+        }
+        char *text = read_file(path, &len);
+        if (!text) {
+            continue;
+        }
+        char why[MATCH_PROBLEM_LEN];
+        match_t *m = match_read(text, len, why);
+        free(text);
+        if (!m) {
+            continue;                   /* a file that can't be used is said so when chosen (35.9) */
+        }
+        st_summary_t *o = &out[kept++];
+        memset(o, 0, sizeof *o);
+        st_copy(o->name, sizeof o->name, m->name ? m->name : names[i]);
+        st_copy(o->folder, sizeof o->folder, names[i]);
+        st_copy(o->date, sizeof o->date, m->date ? m->date : "");
+        summarise(m, o);
+        match_free(m);
+    }
+    qsort(out, (size_t)kept, sizeof *out, newest);
+    return kept;
 }

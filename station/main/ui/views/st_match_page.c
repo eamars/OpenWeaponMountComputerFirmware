@@ -142,6 +142,11 @@ static void state_words(lv_obj_t *parent, const st_stage_t *st) {
     }
 }
 
+static void open_load(void *arg) {
+    (void)arg;
+    st_nav_go(&st_page_load, 0);
+}
+
 static void open_stage(void *arg) {
     st_nav_go(&st_page_stage, (int)(intptr_t)arg);
 }
@@ -204,11 +209,11 @@ static void match_head(lv_obj_t *scr, const match_t *m, int rounds) {
     int n = 0;
     char rifle[40] = "", line[64];
     char word[24];
-    snprintf(word, sizeof word, "%s", match_word(m));
+    st_copy(word, sizeof word, match_word(m));
     word[0] = (char)(word[0] | 0x20);                  /* "10 stages", "7 serials" */
     snprintf(parts[n++], 64, "%d %ss", m->n_stages, word);
     if (st_holds_rifle(rifle, sizeof rifle, line, sizeof line)) {
-        snprintf(parts[n++], 64, "%s", rifle);
+        st_copy(parts[n++], 64, rifle);
     }
     st_wind_t w = st_platform_wind();
     if (w.known) {
@@ -239,7 +244,7 @@ static void build(lv_obj_t *scr, int arg) {
     st_rail(scr, ST_PART_MATCH);
     const match_t *m = st_data_match();
     lv_obj_t *load = st_button(scr, ST_X0 + ST_CW - 220, ST_EDGE, 220, 96, "Load a match", NULL);
-    (void)load;
+    st_on_tap(load, open_load, NULL);
     if (!m) {
         return;
     }

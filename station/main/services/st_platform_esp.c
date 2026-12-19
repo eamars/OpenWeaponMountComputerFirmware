@@ -1,14 +1,17 @@
 /*
  * The station's platform on the Tab5. The card is the BSP's mount; the station's own settings are in NVS. The links,
- * the battery, the clock, the motion sensor and the keyboard are not read yet (step 5 brings them up on a Tab5): until
+ * the battery, the clock, the motion sensor, the weather and the keyboard are not read yet (step 5 brings them up on a Tab5): until
  * then each says it does not know, and the screens show nothing for it rather than a made-up value. The keyboard not
  * answering, the screen's keypad is shown.
  */
+#include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "bsp/esp-bsp.h"
 #include "nvs.h"
+#include "sys/stat.h"
 #include "st_platform.h"
 
 #define NVS_SPACE "station"
@@ -53,7 +56,7 @@ st_north_t st_platform_north(void) {
 void st_platform_set_north(double offset_deg, const char *how) {
     s_north.set = true;
     s_north.offset_deg = offset_deg;
-    snprintf(s_north.how, sizeof s_north.how, "%s", how);
+    st_copy(s_north.how, sizeof s_north.how, how);
     st_platform_clock(s_north.at);
 }
 
@@ -80,4 +83,47 @@ void st_platform_set_setting(const char *name, const char *value) {
     nvs_set_str(h, name, value);
     nvs_commit(h);
     nvs_close(h);
+}
+
+/* ---- the weather, the date, the card's folders ------------------------------------------------------------------ */
+
+st_weather_t st_platform_weather(void) {
+    return (st_weather_t){.age_s = -1};
+}
+
+void st_platform_set_weather_source(bool kestrel) {
+    (void)kestrel;
+}
+
+int st_platform_wind_readings(st_reading_t *out, int max) {
+    (void)out;
+    (void)max;
+    return 0;
+}
+
+void st_platform_date(char out[11]) {
+    out[0] = 0;
+}
+
+int st_platform_list(const char *folder, char names[][64], int max) {
+    DIR *d = opendir(folder);
+    int n = 0;
+    struct dirent *e;
+    while (d && (e = readdir(d)) && n < max) {
+        if (e->d_name[0] != '.') {
+            st_copy(names[n++], 64, e->d_name);
+        }
+    }
+    if (d) {
+        closedir(d);
+    }
+    return n;
+}
+
+bool st_platform_mkdir(const char *folder) {
+    return mkdir(folder, 0775) == 0 || errno == EEXIST;
+}
+
+void st_platform_host(char out[64]) {
+    out[0] = 0;
 }

@@ -7,6 +7,7 @@
  *              "attitude": {"yaw_deg": 24, "inclination_deg": 2}, "north": {"offset_deg": 232, "how": "rifle",
  *              "at": "08:36"}, "keyboard": true, "settings": {"match": "...", "rifle": "..."}}
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,7 +20,7 @@ static char s_card[512] = "card";
 static cJSON *s_world;
 
 void sim_station_set(const char *card, const char *world_path) {
-    snprintf(s_card, sizeof s_card, "%s", card);
+    st_copy(s_card, sizeof s_card, card);
     FILE *f = fopen(world_path, "rb");
     if (!f) {
         fprintf(stderr, "no world file %s: everything off\n", world_path);
@@ -52,7 +53,7 @@ const char *st_platform_card(void) {
 
 void st_platform_clock(char out[8]) {
     const cJSON *c = get("clock", NULL);
-    snprintf(out, 8, "%s", cJSON_IsString(c) ? c->valuestring : "");
+    st_copy(out, 8, cJSON_IsString(c) ? c->valuestring : "");
 }
 
 st_link_t st_platform_link(st_link_which_t which) {
@@ -89,7 +90,7 @@ bool st_platform_setting(const char *name, char *out, size_t len) {
     if (!cJSON_IsString(v)) {
         return false;
     }
-    snprintf(out, len, "%s", v->valuestring);
+    st_copy(out, len, v->valuestring);
     return true;
 }
 
@@ -140,8 +141,8 @@ st_north_t st_platform_north(void) {
         n.set = true;
         n.offset_deg = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "offset_deg"));
         const cJSON *how = cJSON_GetObjectItemCaseSensitive(o, "how"), *at = cJSON_GetObjectItemCaseSensitive(o, "at");
-        snprintf(n.how, sizeof n.how, "%s", cJSON_IsString(how) ? how->valuestring : "");
-        snprintf(n.at, sizeof n.at, "%s", cJSON_IsString(at) ? at->valuestring : "");
+        st_copy(n.how, sizeof n.how, cJSON_IsString(how) ? how->valuestring : "");
+        st_copy(n.at, sizeof n.at, cJSON_IsString(at) ? at->valuestring : "");
     }
     return n;
 }
@@ -160,4 +161,137 @@ void st_platform_set_north(double offset_deg, const char *how) {
 bool st_platform_keyboard(void) {
     const cJSON *k = get("keyboard", NULL);
     return !cJSON_IsFalse(k);
+}
+
+/* ---- the weather, the wind's readings, the date, the card's folders ------------------------------------------- */
+
+static const char *const WEATHER_KEYS[ST_W_N] = {"temperature_c", "pressure_hpa", "humidity_pc", "latitude_deg"};
+
+st_weather_t st_platform_weather(void) {
+    st_weather_t w = {0};
+    const cJSON *o = get("weather", NULL);
+    if (!cJSON_IsObject(o)) {
+        w.age_s = -1;
+        return w;
+    }
+    const cJSON *src = cJSON_GetObjectItemCaseSensitive(o, "source");
+    w.kestrel = !cJSON_IsString(src) || strcmp(src->valuestring, "hand") != 0;
+    const cJSON *dev = cJSON_GetObjectItemCaseSensitive(o, "device");
+    st_copy(w.device, sizeof w.device, cJSON_IsString(dev) ? dev->valuestring : "Kestrel");
+    const cJSON *age = cJSON_GetObjectItemCaseSensitive(o, "age_s");
+    w.age_s = cJSON_IsNumber(age) ? age->valueint : -1;
+    w.meter = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(o, "meter"));
+    const cJSON *hand = cJSON_GetObjectItemCaseSensitive(o, "by_hand");
+    for (int i = 0; i < ST_W_N; i++) {
+        const cJSON *v = cJSON_GetObjectItemCaseSensitive(o, WEATHER_KEYS[i]);
+        w.known[i] = cJSON_IsNumber(v);
+        w.value[i] = w.known[i] ? v->valuedouble : 0;
+        const cJSON *h;
+        cJSON_ArrayForEach(h, hand) {
+            if (cJSON_IsString(h) && strcmp(h->valuestring, WEATHER_KEYS[i]) == 0) {
+                w.by_hand[i] = true;
+            }
+        }
+    }
+    return w;
+}
+
+void st_platform_set_weather_source(bool kestrel) {
+    cJSON *o = obj("weather");
+    cJSON_DeleteItemFromObjectCaseSensitive(o, "source");
+    cJSON_AddStringToObject(o, "source", kestrel ? "kestrel" : "hand");
+}
+
+/* A wind meter's ten minutes, a reading each second, as the boards draw it (station_boards.py _wind_record) */
+static int meter_readings(st_reading_t *out, int max) {
+    int n = 0;
+    for (int i = 0; i < 601 && n < max; i++) {
+        double t = i / 5.0;             /* the boards' 121 points, every 5 s, made every second */
+        int k = (int)lround(t);
+        double s = 2.2 + 0.5 * sin(t / 10.0) + 0.3 * sin(t / 3.4 + 1) +
+                   ((k == 28 || k == 29 || k == 66 || k == 104 || k == 105) && fabs(t - k) < 0.3 ? 1.2 : 0);
+        double d = 290 + 12 * sin(t / 16.0) + 5 * sin(t / 4.6);
+        out[n++] = (st_reading_t){.ago_min = 10 - t / 12, .speed_ms = s, .has_bearing = true, .from_deg = d};
+    }
+    return n;
+}
+
+int st_platform_wind_readings(st_reading_t *out, int max) {
+    const cJSON *o = get("weather", NULL);
+    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(o, "meter"))) {
+        return meter_readings(out, max);
+    }
+    const cJSON *r, *list = get("readings", NULL);
+    int n = 0;
+    cJSON_ArrayForEach(r, list) {
+        if (n >= max || cJSON_GetArraySize(r) < 2) {
+            break;
+        }
+        const cJSON *b = cJSON_GetArrayItem(r, 2);
+        out[n++] = (st_reading_t){.ago_min = cJSON_GetArrayItem(r, 0)->valuedouble,
+                                  .speed_ms = cJSON_GetArrayItem(r, 1)->valuedouble,
+                                  .has_bearing = cJSON_IsNumber(b),
+                                  .from_deg = cJSON_IsNumber(b) ? b->valuedouble : 0};
+    }
+    return n;
+}
+
+void st_platform_date(char out[11]) {
+    const cJSON *d = get("date", NULL);
+    st_copy(out, 11, cJSON_IsString(d) ? d->valuestring : "");
+}
+
+#ifdef _WIN32
+#include <direct.h>
+#include <windows.h>
+
+int st_platform_list(const char *folder, char names[][64], int max) {
+    char pattern[600];
+    snprintf(pattern, sizeof pattern, "%s/*", folder);
+    WIN32_FIND_DATAA f;
+    HANDLE h = FindFirstFileA(pattern, &f);
+    if (h == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    int n = 0;
+    do {
+        if (f.cFileName[0] != '.' && n < max) {
+            st_copy(names[n++], 64, f.cFileName);
+        }
+    } while (FindNextFileA(h, &f));
+    FindClose(h);
+    return n;
+}
+
+bool st_platform_mkdir(const char *folder) {
+    return _mkdir(folder) == 0 || GetLastError() == ERROR_ALREADY_EXISTS;
+}
+#else
+#include <dirent.h>
+#include <errno.h>
+#include <sys/stat.h>
+
+int st_platform_list(const char *folder, char names[][64], int max) {
+    DIR *d = opendir(folder);
+    int n = 0;
+    struct dirent *e;
+    while (d && (e = readdir(d)) && n < max) {
+        if (e->d_name[0] != '.') {
+            st_copy(names[n++], 64, e->d_name);
+        }
+    }
+    if (d) {
+        closedir(d);
+    }
+    return n;
+}
+
+bool st_platform_mkdir(const char *folder) {
+    return mkdir(folder, 0775) == 0 || errno == EEXIST;
+}
+#endif
+
+void st_platform_host(char out[64]) {
+    const cJSON *h = get("host", NULL);
+    st_copy(out, 64, cJSON_IsString(h) ? h->valuestring : "");
 }
