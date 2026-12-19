@@ -1,6 +1,6 @@
 # ADR-036: a shot timer on the M5Stack StopWatch
 
-Status: **Draft**, not approved. Its screens are drawn as proposals on boards 36.0 to 36.5.
+Status: **Draft**, not approved. Its screens are drawn as proposals on boards 36.0 to 36.9; 36.8 and 36.9 draw every state, what each button does in it, and what the timer keeps.
 
 ## What we want
 
@@ -20,6 +20,9 @@ loudness and whether the microphone can tell this bay's shots from the next bay'
   and the speaker for beep. Initial function to support includes the IPSC shot timer, PRS shot timer."
 - 2026-12-18, asked for a proposal to fit the timer into the system (the unit, the station): "Companion first", the
   shooter's own StopWatch that starts the unit on the officer's beep, before the squad's timer and the station.
+- 2026-12-19, after a review of the boards against the design rules: "Redraw. Also, I want you to design the
+  workflow in terms of the flow chart, on what each button is assigned and how the internal state machine is tracked
+  along with the design."
 
 ## What we know
 
@@ -137,36 +140,59 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    | 36.1 | The face |
    | 36.2 | The IPSC timer |
    | 36.3 | The PRS timer |
-   | 36.4 | The beep and the listening |
+   | 36.4 | The beep and the microphone |
    | 36.5 | Settings, and when things go wrong |
+   | 36.6 | The companion: started by the officer's beep |
+   | 36.7 | The unit, started by the companion |
+   | 36.8 | The states and the buttons: IPSC and PRS, and what the timer keeps |
+   | 36.9 | The states and the buttons: the Companion, and its link |
 
    They are drawn by `boards/timer_boards.py` in the station's frame and with its board check, plus a check of its own:
    no words or targets off the round or under a button's word. They sit on their own canvas.
 
    - One face for every timer:
-     - the battery at the top;
-     - the one number that matters in the middle, with one line under it;
+     - the battery at the top where a run can start, hidden from Start to the run's end;
+     - the one number that matters in the middle, with one line under it; before there is one, a word in its place
+       (Ready), never a time nobody shot;
      - the timer's name at the foot, which opens its menu;
-     - beside each button, on the rim, its job at that moment, in an arc of the button's colour.
-   - A run is worked on the two buttons alone. Blue is the step forward (Start, Stop, Done). Yellow is the other way
-     (Review, Back, and Hit while a PRS stage runs). Touch is for the review and the menus.
+     - beside each button, on the rim, its job at that moment, in an arc of the button's colour. No other yellow or
+       blue is drawn, so an arc is always a button's.
+   - A run is worked on the two buttons alone. Blue moves the run on (Start, Stop, Arm, and Done, Keep, Use it at a
+     routine's end). Yellow is the screen's other button (Back, Review, Hit, Disarm, or the way to what would help).
+     Where the time ends a run by itself (PRS, the companion), blue stops it only on a hold of 1 s: in PRS it is the
+     twin of Hit, pressed on every call. Touch is for the review and the menus.
+   - The states (36.8, 36.9): a timer is always in one state (Ready, Standby, Running; Armed for the companion), and
+     the state alone says what the face shows and what each button does. One task owns the state and the run's
+     record; the audio task, the buttons, the touch, the link and the timers post to it. The record is saved shot by
+     shot; the state is not: a restart comes back in Ready with the run as far as it was heard.
+   - A setting is kept the moment it is made; a number and a routine's result are kept on blue, and Back leaves
+     them, as on the unit.
    - IPSC:
      - a random start of 1 to 4 s;
      - each shot heard shown as the latest shot's time, the count and the split;
      - the last shot is the time;
-     - in review, any shot can be marked "Not a shot", and put back.
+     - in review, a row opens the shot, which can be marked "Not a shot", and put back; its row stays, struck.
    - PRS:
      - a random start of 1 to 3 s;
      - the time left as a ring and as figures read from the rifle;
-     - warnings at 30 s and 10 s;
+     - warnings at 30 s (the beep) and 10 s (the beep, and the figures in a tag; the ring stays white);
      - "Time" called with a long beep;
-     - yellow marks the spotter's hit;
+     - yellow marks the spotter's hit; in review, a row opens the shot, its call Hit or Miss, ticked;
      - a shot later than the 0.3 s grace is said apart.
-   - The look is the unit's and the station's state language on black, in the station's IBM Plex Sans Condensed.
+   - Which timer is in use is a choice of three (IPSC, PRS, Companion) from the Timer row of every timer's menu.
+   - The look is the unit's and the station's state language on black, in the station's IBM Plex Sans Condensed. The
+     bar of what the microphone hears is one look everywhere: white counts, grey must not, orange is the line between,
+     each mark named under it.
+   - Two exceptions to the rules, on purpose:
+     - the Microphone page shows its bar above the rows that change it, as the unit's Power page keeps its battery
+       on top;
+     - the unit asks before a StopWatch links, though Forget undoes a link: a link lets another device start the
+       timer. It asks only while its timer is not armed.
 2. **The companion first** (boards 36.6 and 36.7, proposals). The shooter's own StopWatch, a third timer on the
-   face ("Listen"), started by the officer's beep, whatever timer the officer uses:
-   - **Arming:** the unit is armed as now, by a tap on a preset. Arming also arms the StopWatch, with the unit's stage
-     time.
+   face ("Companion"), started by the officer's beep, whatever timer the officer uses:
+   - **Arming:** the unit is armed as now, by a tap on a preset. The unit and the StopWatch share one armed state:
+     arming or disarming on either moves both, and the StopWatch takes the unit's stage time. The unit owns it; with
+     no unit linked, the StopWatch is its own.
    - **The beep:** the StopWatch listens for the officer's beep, learned once a match (its tone and its loudness
      beside the shooter). A quieter beep from another bay passes by, and is counted on the screen.
    - **The start:** the StopWatch starts its countdown and the unit's together, back-dated by the time it took to
@@ -177,7 +203,8 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    - **The link:**
      - the StopWatch connects to the unit's Bluetooth service, as the Kestrel and the station do;
      - only while the unit's timer is armed or running;
-     - it is paired from the StopWatch, and the unit asks once before it takes the link.
+     - it is paired from the StopWatch, which shows its own name while it asks; the unit asks once before it takes
+       the link, and either end can forget it.
    - **On the unit:**
      - one mark beside the band's time: orange while it listens, grey and slashed when the StopWatch is out of reach;
      - a StopWatch page under Settings › Stage, shown only while one is linked.
@@ -202,7 +229,7 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    - the companion: the beep learned and heard, the start sent to the unit, its own shots;
    - the IPSC timer: the beep and the shots on one codec clock, each string kept across a restart;
    - the PRS timer;
-   - Sound and Listening, with the tone finder and the setting from the range;
+   - Sound and Microphone, with the tone finder and the setting from the range;
    - the station's link, once the station's link is built.
 
 ## How the device shows it works
