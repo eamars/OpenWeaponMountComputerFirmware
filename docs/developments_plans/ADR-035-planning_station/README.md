@@ -623,10 +623,12 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   an option chosen and a switch for on, and asks that a state never rest on colour alone. It also follows the
   unit's rule (`embedded-ui-design`) of a tick for what is selected. The earlier boards used the pale fill for
   chosen too; that is gone.
-- **Motion only where it tells something** (35.11): work under way (Waiting for Pull), a change the shooter didn't
-  make (a hold the wind moved lights and fades), and where a page came from (a stage grows from its card). 100 to
-  300 ms, never in the way, never the only sign, nothing looping but work under way. Readings are never slid between:
-  that would draw wind nobody read. Whole-screen slides at 1280 × 720 are measured on a Tab5 in step 5 first.
+- **Motion only where it tells something** (35.11): work under way (Waiting for Pull) and a change the shooter
+  didn't make here (the rifle took the stage; a hold the wind moved lights and fades), each on its own small part of
+  the screen, never in the way, never the only sign, nothing looping but work under way. Pages change at once, with
+  no slide, fade or grow between them (the owner, 2026-12-20: one rule for every page, and nothing that redraws the
+  whole screen to say nothing new; a stage first grew from its card, and that is gone). Readings are never slid
+  between: that would draw wind nobody read.
 - **Every button at least 96 px on its short side;** a row read, not pressed (the dope table), is drawn as such.
 - **The wind is drawn as it was read** (35.4). A Kestrel sends the wind set on it, or caught by its Wind Capture,
   when that is done; the unit reads it with the live solution once a second (`kestrel_service.c`), so it changes
@@ -921,6 +923,27 @@ Every change to the format or the rules is drawn here first, on the samples and 
 Each page was built to its board and looked at beside it (2026-12-20): boards 35.1 to 35.11, the files written to
 break the rules (`tools/sim/samples/extremes_*`), the motion at its moments (`--settle`), and both girls' skins.
 
+Checked again after the move under `devices/` (2026-12-20), each screen of 35.1 to 35.10 beside its board, cut from
+the board at the same scale and measured, in all three skins: the canvas's boards are the scripts' own, byte for
+byte. The match page's stage cards were 6 to 8 px low inside the card (the name took LVGL's 39 px line, not the
+board's 34; the state's words sat in a shorter block than the board's), and a card of the four-row match wrapped a
+name the board fits on one line; both now within 2 px of the boards. What still differs, on purpose:
+- the course of fire's preview shows the brief's own first lines, where boards 35.2 and 35.8 draw a shorter text
+  than the brief they print in full; on a changed stage it shows three lines and the change's note whole, where 35.7
+  cuts the note mid-line;
+- the key line says what Enter does there ("send again", "try again"), where 35.7 and 35.9 say "send to the rifle";
+- a file that can't be read says where it stops making sense, not why (35.9: "a comma is missing"): the station's
+  reader knows only where;
+- a three-row match's cards say their state without a range strip, which the renderer draws across a two-line name.
+
+The boards name these, but draw no screen for them, so they are not built: each is drawn and approved first.
+- **A value typed in place:** a rifle's values (35.5, "a tap opens the number editor") and the weather by hand
+  (35.4, "tap a value to type it").
+- **Words typed:** Rename (35.5) and the change's "Other: type it" (35.7), on the screen's text keyboard.
+- **Add a rifle** (35.5): from a Kestrel 5700, the Kestrel LiNK app, typed, or a file on the card.
+- **The question before what can't be undone:** Remove for good (35.5) and As printed (35.7) ask first; neither
+  asks yet, and As printed puts the stage back at once.
+
 ### 5. On a Tab5: the first hour
 
 The cheapest checks that would show the layout or the split wrong, in this order:
@@ -1150,7 +1173,10 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
       a service rifle score sheet): each passes the schema, and its pages were looked at beside the paper
       (agent.md, 2026-12-19).
 - [x] The station's pages measured against boards 35.1 to 35.11, each screen beside its board on a PC, and in the
-      Claude and DeepSeek skins beside the editions' (2026-12-20); the Tab5 build clean.
+      Claude and DeepSeek skins beside the editions' (2026-12-20); the Tab5 build clean. Measured again after the
+      move under `devices/`, the stage cards brought within 2 px (step 4c).
+- [ ] What 35.4, 35.5 and 35.7 name but do not draw (step 4c: a value typed in place, words typed, Add a rifle, the
+      question before what can't be undone): drawn, approved, built and measured as the rest.
 - [x] The girls' parts of 35.12 and 35.13, approved 2026-12-20, built and measured beside the editions' boards: the
       Skin row in Settings (the page holds only it, the rest of 35.12 being a proposal), her picture filling Load a
       match on the empty Match page (Practice and the dope card left out), her face beside the one-line words (on the

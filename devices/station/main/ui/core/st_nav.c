@@ -15,15 +15,7 @@
 typedef struct {
     const st_page_t *page;
     int arg;
-    bool from_card;             /* opened from a card: where it grew from, to shrink home on Back */
-    lv_area_t card;
 } entry_t;
-
-typedef enum { MOVE_NONE, MOVE_GROW, MOVE_SHRINK } move_t;
-static move_t s_move;                       /* asked for by the last step, done by the next build */
-static bool s_shape_grows;
-static lv_area_t s_move_card;
-static lv_obj_t *s_shape;                   /* the card's shape in motion, over the page; never in the way */
 
 static entry_t s_stack[STACK_MAX];
 static int s_depth;
@@ -108,53 +100,6 @@ static void touched(lv_event_t *e) {
 
 /* ---- pages -------------------------------------------------------------------------------------------------------- */
 
-/* ---- where a page came from (35.11): the card grows into the page, Back shrinks it home ---------------------------- */
-
-static void shape_step(void *obj, int32_t v) {
-    /* v from 0 to 1000: the card's place to the page's when growing, the reverse when shrinking */
-    int32_t k = s_shape_grows ? v : 1000 - v;
-    const lv_area_t page = {ST_X0, ST_EDGE, ST_X0 + ST_CW - 1, 640 - 1};
-    lv_obj_set_pos(obj, s_move_card.x1 + (page.x1 - s_move_card.x1) * k / 1000,
-                   s_move_card.y1 + (page.y1 - s_move_card.y1) * k / 1000);
-    lv_obj_set_size(obj, lv_area_get_width(&s_move_card) + (lv_area_get_width(&page) - lv_area_get_width(&s_move_card)) * k / 1000,
-                    lv_area_get_height(&s_move_card) + (lv_area_get_height(&page) - lv_area_get_height(&s_move_card)) * k / 1000);
-    /* it gives way at the end, faded over its last part; shrinking, it also comes in faded, as the page it leaves
-     * is already gone */
-    int32_t opa = v >= 700 ? 255 * (1000 - v) / 300 : s_shape_grows ? 255 : 255 * v / 700;
-    lv_obj_set_style_bg_opa(obj, (lv_opa_t)opa, 0);
-}
-
-static void shape_done(lv_anim_t *a) {
-    lv_obj_delete(a->var);
-    s_shape = NULL;
-}
-
-static void shape_stop(void) {
-    if (s_shape) {
-        lv_anim_delete(s_shape, NULL);
-        lv_obj_delete(s_shape);
-        s_shape = NULL;
-    }
-}
-
-static void shape_start(void) {
-    s_shape = lv_obj_create(lv_layer_top());
-    lv_obj_remove_style_all(s_shape);
-    lv_obj_set_clickable(s_shape, false);           /* a tap during it acts at once, on the page under it */
-    lv_obj_set_style_bg_color(s_shape, st_c->current, 0);
-    lv_obj_set_style_radius(s_shape, ST_RADIUS, 0);
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, s_shape);
-    lv_anim_set_values(&a, 0, 1000);
-    lv_anim_set_duration(&a, 200);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_set_exec_cb(&a, shape_step);
-    lv_anim_set_completed_cb(&a, shape_done);
-    shape_step(s_shape, 0);
-    lv_anim_start(&a);
-}
-
 static void build_now(void) {
     entry_t *top = &s_stack[s_depth - 1];
     /* the page made again in its place keeps the keys' place: a change of data must not move it */
@@ -162,7 +107,6 @@ static void build_now(void) {
     static int last_arg;
     bool again = last_page == top->page && last_arg == top->arg;
     int keep = again ? s_at : -1;
-    shape_stop();
     if (s_scr) {
         lv_obj_delete(s_scr);
     }
@@ -184,11 +128,6 @@ static void build_now(void) {
     last_arg = top->arg;
     lv_obj_update_layout(s_scr);
     ring(s_keys_in_use);
-    if (s_move != MOVE_NONE) {
-        s_shape_grows = s_move == MOVE_GROW;
-        s_move = MOVE_NONE;
-        shape_start();
-    }
 }
 
 static void build_later(void *unused) {
@@ -227,24 +166,11 @@ void st_nav_go(const st_page_t *page, int arg) {
     } else {
         s_stack[s_depth - 1] = (entry_t){.page = page, .arg = arg};
     }
-    s_move = MOVE_NONE;
     rebuild();
-}
-
-void st_nav_go_from(const st_page_t *page, int arg, lv_obj_t *card) {
-    st_nav_go(page, arg);
-    entry_t *top = &s_stack[s_depth - 1];
-    top->from_card = true;
-    lv_obj_get_coords(card, &top->card);
-    s_move = MOVE_GROW;
-    s_move_card = top->card;
 }
 
 void st_nav_back(void) {
     if (s_depth > 1) {
-        entry_t *gone = &s_stack[s_depth - 1];
-        s_move = gone->from_card ? MOVE_SHRINK : MOVE_NONE;
-        s_move_card = gone->card;
         s_depth--;
         rebuild();
     }
@@ -254,20 +180,17 @@ void st_nav_part(st_part_t part) {
     if (!s_has_part[part]) {
         return;
     }
-    s_move = MOVE_NONE;
     s_depth = 1;
     s_stack[0] = (entry_t){.page = &s_parts[part], .arg = 0};
     rebuild();
 }
 
 void st_nav_refresh(void) {
-    s_move = MOVE_NONE;
     rebuild();
 }
 
 void st_nav_replace(int arg) {
     s_stack[s_depth - 1].arg = arg;
-    s_move = MOVE_NONE;
     rebuild();
 }
 

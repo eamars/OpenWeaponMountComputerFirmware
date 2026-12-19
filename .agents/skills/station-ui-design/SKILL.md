@@ -28,7 +28,7 @@ The station: an M5Stack Tab5, 1280 x 720 px on 5" (about 0.0865 mm a pixel, 110.
 5. **Ask only before what can't be undone** (Apple, alerts). Removing a rifle asks nothing: it goes to a Removed list with Put back. The step that loses it for good is red, asks first, and sits away from the buttons used every day.
 6. **No words that explain the screen.** "Tap one to change it", "6 at most" belong in a board's notes. A screen's words name things and say what is so.
 7. **Draw only what was read or worked out.** A missing value reads missing ("Range?", "Line of fire?"); readings are never joined or animated between; a count says what an average is of ("average of 3 readings"). The rifle gets a stage whole or not at all, never a "?".
-8. **Motion only where it tells something:** work under way, a change the shooter didn't make, where a page came from. 100 to 300 ms, eased, never in the way of a tap, never the only sign, nothing looping but work under way. Whole-screen slides at 1280 x 720 are measured on a Tab5 before use; a fade is the fallback.
+8. **Motion only where it tells something, and never between pages:** work under way and a change the shooter didn't make, each on its own small part of the screen; eased, never in the way of a tap, never the only sign, nothing looping but work under way. A page changes at once: no slide, fade or grow, which would redraw the whole 1280 x 720 screen to say nothing new.
 9. **The keyboard and the finger reach everything.** Each screen's bottom line names its keys; every key action has a touch target and every touch target a key path. When the keyboard fails, the screen's keypad opens by itself and says so.
 10. **Write a hold as the unit does:** "1.3", "R0.6", the gust after it; a column says mil once.
 

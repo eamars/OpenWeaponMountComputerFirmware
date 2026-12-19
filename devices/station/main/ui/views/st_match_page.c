@@ -159,8 +159,7 @@ static void open_load(void *arg) {
 }
 
 static void open_stage(lv_event_t *e) {
-    /* the card grows into the stage's page (35.11) */
-    st_nav_go_from(&st_page_stage, (int)(intptr_t)lv_event_get_user_data(e), lv_event_get_current_target(e));
+    st_nav_go(&st_page_stage, (int)(intptr_t)lv_event_get_user_data(e));
 }
 
 static void stage_card(lv_obj_t *scr, int x, int y, int h, int i, const st_stage_t *st, int far, int step) {
@@ -173,15 +172,18 @@ static void stage_card(lv_obj_t *scr, int x, int y, int h, int i, const st_stage
     bool small = h < 160;                               /* four rows: the name at caption size (35.9) */
     lv_obj_set_style_pad_top(col, small ? 6 : 14, 0);
     lv_obj_set_style_pad_bottom(col, small ? 6 : 14, 0);
-    lv_obj_set_style_pad_left(col, small ? 12 : 18, 0);
-    lv_obj_set_style_pad_right(col, small ? 10 : 14, 0);
+    int pad_l = small ? 12 : 18, pad_r = small ? 10 : 14;
+    lv_obj_set_style_pad_left(col, pad_l, 0);
+    lv_obj_set_style_pad_right(col, pad_r, 0);
     lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
     if (st->state == ST_STATE_SENT) {
         lv_obj_set_style_opa(col, (lv_opa_t)(0.62 * 255), 0);      /* shot and done: drawn quieter */
     }
     int fs = small ? ST_CAP : ST_BODY;
-    lv_obj_t *name = st_spans(col, CARD_W - 32, fs, 2);
-    lv_obj_set_style_text_line_space(name, (small ? 28 : 34) - lv_font_get_line_height(st_font(fs)), 0);
+    lv_obj_t *name = st_spans(col, CARD_W - pad_l - pad_r, fs, 2);
+    int lh = small ? 28 : 34;                           /* the board's line: each line of the name takes lh */
+    lv_obj_set_style_text_line_space(name, lh - lv_font_get_line_height(st_font(fs)), 0);
+    lv_obj_set_style_margin_bottom(name, lh - lv_font_get_line_height(st_font(fs)), 0);
     st_span(name, st->s->id, st_c->caption, fs);
     char t[96];
     snprintf(t, sizeof t, "\xc2\xa0 %s", st->s->name ? st->s->name : "");
@@ -201,6 +203,7 @@ static void stage_card(lv_obj_t *scr, int x, int y, int h, int i, const st_stage
     lv_obj_set_size(bottom, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_set_event_bubble(bottom, true);
     lv_obj_set_flex_flow(bottom, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_bottom(bottom, 7, 0);              /* the board's words end 7 px above the padding */
     state_words(bottom, st);
     lv_obj_add_event_cb(c, open_stage, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     st_focus_add(c, i == st_data_next());

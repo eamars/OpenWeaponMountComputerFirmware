@@ -1781,13 +1781,9 @@ def motion_rows():
                                         f'opacity:{a}"></div><div style="position:relative;height:100%">' +
                       stacked([("1.4 • R0.7", HOLD, "#fff")], pad=20) + "</div>"))
     moved = [(f"{t} ms", cell(a)) for t, a in ((0, 1), (200, 0.5), (400, 0))]
-    grow = lambda w, h: card(8 + (300 - w) // 2, 8 + (96 - h) // 2, w, h, centred("4  Port holes", BODY), CURRENT,
-                             tap=False)
-    opened = [("0 ms", grow(180, 64)), ("100 ms", grow(240, 80)), ("200 ms", grow(300, 96))]
     return (_frames("Waiting for Pull: the dots run, so the wait reads as work, not as stuck", wait) +
             _frames("Pull pressed: the tick draws in, once", landed) +
-            _frames("A hold the wind moved, unasked: the cell lights and fades, so the change is seen", moved) +
-            _frames("A stage opened from its card: the card grows into the page; Back shrinks it home", opened))
+            _frames("A hold the wind moved, unasked: the cell lights and fades, so the change is seen", moved))
 
 
 B11_TITLE = "35.11 States and motion"
@@ -1811,15 +1807,16 @@ def B11():
               note("In a picture, orange draws the wind in use: a line, never a fill. No row carries a <b>›</b>: a "
                    "grey card is already a button.")),
           col(400, head("WHEN THINGS MOVE"),
-              note("Only for work under way, a change the shooter didn't make, and where a page came from. 100 to "
-                   "300 ms (Samsung: 100 to 500), eased, never in the way: a tap during it acts at once."),
+              note("Pages change at once: a tap, Enter, Back or the rail shows the next page whole. Inside a "
+                   "page, only for work under way and a change the shooter didn't make here, on that small part "
+                   "of the screen alone. Eased, never in the way: a tap during it acts at once."),
               note("Never the only sign: the words change too. Nothing loops but work under way. Nothing moves "
                    "while typing.")),
           col(400, head("WHAT MAY NOT MOVE"),
               note("Readings: a new wind reading appears, it is never slid between readings, which would draw wind "
                    "nobody read. The dope's numbers change in place."),
-              note("Whole-screen slides at 1280 × 720 are measured on the Tab5 (step 5) before any is used; a fade "
-                   "is the fallback.")), gap=40))
+              note("A page: no slide, fade or grow between pages. Each would redraw the whole 1280 × 720 screen "
+                   "to say nothing the page's title and the rail don't already say.")), gap=40))
 
 
 # ---- 35.0 the menu tree: every page and row, as the unit's (manual board 3.6) ------------------------------------------

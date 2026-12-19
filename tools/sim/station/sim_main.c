@@ -88,24 +88,6 @@ static int save_png(const char *path) {
             rgb[(y * w + x) * 3 + 2] = row[x * 3 + 0];
         }
     }
-    /* what is on the top layer (a card growing into its page) over it, as the panel shows both */
-    lv_draw_buf_t *top = lv_obj_get_child_count(lv_layer_top()) ?
-                             lv_snapshot_take(lv_layer_top(), LV_COLOR_FORMAT_ARGB8888) : NULL;
-    if (top && top->header.w == w && top->header.h == h) {
-        for (unsigned y = 0; y < h; y++) {
-            const uint8_t *row = top->data + (size_t)y * top->header.stride;
-            for (unsigned x = 0; x < w; x++) {      /* blue, green, red, alpha */
-                unsigned a = row[x * 4 + 3];
-                for (int c = 0; c < 3; c++) {
-                    unsigned char *px = &rgb[(y * w + x) * 3 + c];
-                    *px = (unsigned char)((row[x * 4 + 2 - c] * a + *px * (255 - a)) / 255);
-                }
-            }
-        }
-    }
-    if (top) {
-        lv_draw_buf_destroy(top);
-    }
     unsigned char *png = NULL;
     size_t len = 0;
     unsigned err = lodepng_encode24(&png, &len, rgb, w, h);

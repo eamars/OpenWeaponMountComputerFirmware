@@ -29,8 +29,6 @@ void st_nav_start(const st_page_t *first, int arg);
 /* Opens a page on top of this one; back returns here */
 void st_nav_go(const st_page_t *page, int arg);
 
-/* As st_nav_go, from a card: the card grows into the page, and Back shrinks it home (35.11) */
-void st_nav_go_from(const st_page_t *page, int arg, lv_obj_t *card);
 
 /* Back to the page before; on the part's first page, nothing */
 void st_nav_back(void);

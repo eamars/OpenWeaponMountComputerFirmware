@@ -33,8 +33,10 @@ def build(sdl2):
         args.append(f'-DCMAKE_MAKE_PROGRAM="{ninja}"')
     script = f'call "{VCVARS}" >nul && {" ".join(args)} >nul && "{CMAKE}" --build "{BUILD}"'
     result = subprocess.run(script, shell=True, capture_output=True, text=True)
-    ours = [l for l in result.stdout.splitlines()
-            if ("warning" in l or "error" in l) and ("station" in l.replace("\\", "/") or "tools/sim" in l.replace("\\", "/"))]
+    def ours_(line):  # our code: the station's and the sim's own, not the LVGL and cJSON fetched into managed_components
+        p = line.replace("\\", "/")
+        return ("devices/station/" in p or "components/" in p or "tools/sim" in p) and "managed_components" not in p
+    ours = [l for l in result.stdout.splitlines() if ("warning" in l or "error" in l) and ours_(l)]
     for line in ours:
         print(line)
     if result.returncode:
