@@ -28,6 +28,7 @@ static bool s_has_part[4];
 static lv_obj_t *s_focus[FOCUS_MAX];
 static int s_n_focus, s_at;
 static bool s_keys_in_use;
+static bool s_page_moved;                   /* the page's own key moved what is picked: the focus goes with it */
 
 #define LISTS_MAX 4
 static struct {
@@ -39,18 +40,36 @@ static int s_n_lists;
 
 /* ---- the focus ring ----------------------------------------------------------------------------------------------- */
 
+/* The ring is the page's own object, drawn around the thing in focus, so no list's edge cuts it: the thing in focus is
+ * always whole in view (the keys scroll a list to it, a touch puts the ring away) */
+static lv_obj_t *s_ring;
+
 static void ring(bool on) {
-    if (s_at < 0 || s_at >= s_n_focus) {
+    if (!s_ring) {
+        return;
+    }
+    if (!on || s_at < 0 || s_at >= s_n_focus) {
+        lv_obj_set_hidden(s_ring, true);
         return;
     }
     lv_obj_t *o = s_focus[s_at];
-    lv_obj_set_style_outline_width(o, on ? 4 : 0, 0);
-    lv_obj_set_style_outline_pad(o, 4, 0);
-    lv_obj_set_style_outline_color(o, st_c->accent, 0);
-    lv_obj_set_style_outline_opa(o, LV_OPA_COVER, 0);
-    if (on) {
-        lv_obj_scroll_to_view(o, LV_ANIM_OFF);      /* the keys' place is always seen: a list scrolls to it */
-    }
+    lv_obj_scroll_to_view(o, LV_ANIM_OFF);          /* the keys' place is always seen: a list scrolls to it */
+    lv_area_t a, page;
+    lv_obj_get_coords(o, &a);
+    lv_obj_get_coords(s_scr, &page);
+    lv_obj_set_pos(s_ring, a.x1 - page.x1, a.y1 - page.y1);
+    lv_obj_set_size(s_ring, lv_area_get_width(&a), lv_area_get_height(&a));
+    lv_obj_set_style_radius(s_ring, lv_obj_get_style_radius(o, 0), 0);
+    lv_obj_set_hidden(s_ring, false);
+}
+
+static void ring_make(void) {
+    s_ring = st_box(s_scr, 0, 0, 1, 1);             /* over the page, taking no touch */
+    lv_obj_set_style_outline_width(s_ring, 4, 0);   /* 4 px, a gap of 4 outside the edge */
+    lv_obj_set_style_outline_pad(s_ring, 4, 0);
+    lv_obj_set_style_outline_color(s_ring, st_c->accent, 0);
+    lv_obj_set_style_outline_opa(s_ring, LV_OPA_COVER, 0);
+    lv_obj_set_hidden(s_ring, true);
 }
 
 void st_nav_list(lv_obj_t *list, lv_obj_t *shown) {
@@ -121,11 +140,13 @@ static void touched(lv_event_t *e) {
 
 static void build_now(void) {
     entry_t *top = &s_stack[s_depth - 1];
-    /* the page made again in its place keeps the keys' place: a change of data must not move it */
+    /* the page made again in its place keeps the keys' place: a change of data, a tap or Enter must not move it;
+     * when the page's own key moved what is picked (the next rifle), the focus goes where the page puts it */
     static const st_page_t *last_page;
     static int last_arg;
     bool again = last_page == top->page && last_arg == top->arg;
-    int keep = again ? s_at : -1;
+    int keep = again && !s_page_moved ? s_at : -1;
+    s_page_moved = false;
     /* and its lists where they were scrolled: a tap, a key or new data must not move what is read */
     int kept = again ? s_n_lists : 0;
     for (int i = 0; i < kept; i++) {
@@ -135,6 +156,7 @@ static void build_now(void) {
     s_n_lists = 0;
     if (s_scr) {
         lv_obj_delete(s_scr);
+        s_ring = NULL;
     }
     s_n_focus = 0;
     s_at = -1;
@@ -144,6 +166,7 @@ static void build_now(void) {
     lv_obj_set_clickable(s_scr, true);
     lv_obj_add_event_cb(s_scr, touched, LV_EVENT_PRESSED, NULL);
     top->page->build(s_scr, top->arg);
+    ring_make();
     if (keep >= 0 && keep < s_n_focus) {
         s_at = keep;
     }
@@ -265,6 +288,7 @@ bool st_nav_open(const char *path) {
 void st_nav_key(uint32_t key) {
     entry_t *top = &s_stack[s_depth - 1];
     if (top->page->key && top->page->key(key, top->arg)) {
+        s_page_moved = true;
         return;                                 /* a page's own keys (digits typed, its rows) act at once */
     }
     if (!s_keys_in_use) {

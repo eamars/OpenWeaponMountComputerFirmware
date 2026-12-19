@@ -593,7 +593,11 @@ const st_page_t st_page_stage = {.name = "stage", .part = ST_PART_MATCH, .build 
 
 /* ---- the course of fire, whole --------------------------------------------------------------------------------------- */
 
+static lv_obj_t *s_brief;                       /* the course of fire's box, for its keys */
+#define BRIEF_LINE 43
+
 static void build_brief(lv_obj_t *scr, int stage) {
+    s_brief = NULL;
     const match_t *m = st_data_match();
     st_rail(scr, ST_PART_MATCH);
     if (!m || stage < 0 || stage >= m->n_stages) {
@@ -607,10 +611,21 @@ static void build_brief(lv_obj_t *scr, int stage) {
     lv_obj_t *box = st_box(scr, ST_X0, 128, ST_CW, 512);
     lv_obj_set_scrollable(box, true);
     lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_OFF);
-    st_text(box, 28, 20, ST_CW - 56, m->stages[stage].brief, ST_BODY, st_c->ink, LV_TEXT_ALIGN_LEFT, 43);
+    st_text(box, 28, 20, ST_CW - 56, m->stages[stage].brief, ST_BODY, st_c->ink, LV_TEXT_ALIGN_LEFT, BRIEF_LINE);
     st_nav_list(box, NULL);
+    s_brief = box;
     const char *keys[] = {"\xe2\x86\x91 \xe2\x86\x93", "scroll", "Esc", "back to the stage", NULL};
     st_key_strip(scr, keys);
 }
 
-const st_page_t st_page_brief = {.name = "brief", .part = ST_PART_MATCH, .build = build_brief};
+/* The arrows scroll it three lines at a time, as far as it goes */
+static bool key_brief(uint32_t k, int stage) {
+    (void)stage;
+    if (!s_brief || (k != LV_KEY_UP && k != LV_KEY_DOWN)) {
+        return false;
+    }
+    lv_obj_scroll_by_bounded(s_brief, 0, (k == LV_KEY_UP ? 1 : -1) * 3 * BRIEF_LINE, LV_ANIM_OFF);
+    return true;
+}
+
+const st_page_t st_page_brief = {.name = "brief", .part = ST_PART_MATCH, .build = build_brief, .key = key_brief};
