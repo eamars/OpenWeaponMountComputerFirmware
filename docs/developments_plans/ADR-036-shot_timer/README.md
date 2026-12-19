@@ -23,13 +23,18 @@ loudness and whether the microphone can tell this bay's shots from the next bay'
 - 2026-12-19, after a review of the boards against the design rules: "Redraw. Also, I want you to design the
   workflow in terms of the flow chart, on what each button is assigned and how the internal state machine is tracked
   along with the design."
+- 2026-12-19, on how the devices talk (ADR-035): one protocol for the unit, the station and the timer. The stage's
+  time goes from the station to the timer; "In the absence of the station, the shot timer can communicate with OWMC on
+  the rifle for synchronization". "Companion mode is the one I want to support." No Wi-Fi in the field, for power.
+  This ADR and its boards brought in line with that link.
 
 ## What we know
 
 ### The device (M5Stack's product page, checked 2026-12-18)
 
 - ESP32-S3R8, 16 MB flash, 8 MB PSRAM. The page lists 2.4 GHz Wi-Fi only. The ESP32-S3 has Bluetooth LE, but the
-  page does not say whether the board brings it out; checked on the device before the station link is planned.
+  page does not say whether the board brings it out; checked on the device before anything is built on the link,
+  which is Bluetooth (ADR-035).
 - A 1.75 inch round AMOLED, 466 x 466 (CO5300, QSPI), with touch (CST820B). By its size and resolution that is 0.095 mm
   a pixel (266 ppi).
 - From the front: a yellow button at 10:30 and a blue one at 1:30, both on the upper rim. A red power button is at about
@@ -200,18 +205,27 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    - **The record:** it keeps the shooter's own shots, the last shot's time and the time to spare.
    - **Nothing is lost:** every start the unit has today stays. A tap starts it when the beep was missed, and the
      StopWatch follows the unit. A hold on the bar arms it again after a false start.
-   - **The link:**
-     - the StopWatch connects to the unit's Bluetooth service, as the Kestrel and the station do;
-     - only while the unit's timer is armed or running;
-     - it is paired from the StopWatch, which shows its own name while it asks; the unit asks once before it takes
-       the link, and either end can forget it.
+   - **The link** is the OWMC link, one protocol for the unit, the station and the timer, defined in ADR-035's
+     [link.md](../ADR-035-planning_station/link.md):
+     - the StopWatch reaches for the unit, and the unit only waits to be reached;
+     - once linked, the two connect whenever both are awake and in reach, and stay connected: a connection kept
+       costs less than finding each other again. A dark unit is out of reach;
+     - it is linked from the StopWatch, which shows its own name while it asks; the unit asks once before it takes
+       the link, and either end can forget it;
+     - the unit owns its stage timer (the link's `countdown`): the StopWatch asks it to arm, to start from the
+       beep's moment, to stop and to disarm, and shows what the unit tells;
+     - with a unit linked and in reach, the StopWatch's stage time is the unit's; with none, the station's stage
+       gives it; with neither, its own setting.
    - **On the unit:**
      - one mark beside the band's time: orange while it listens, grey and slashed when the StopWatch is out of reach;
      - a StopWatch page under Settings › Stage, shown only while one is linked.
 
-   The unit's side is its own ADR after this one. It is measured first: two Bluetooth links at once, and their memory.
-   After the companion come the squad's timer and the station as the hub (35.15), which reads this timer and the
-   commercial ones whose protocols are documented (AMG, SG, Special Pie).
+   The unit's side is its own ADR after this one. It is measured first: two Bluetooth links at once, and their memory
+   (ADR-035's step 6 measures the unit's memory with the link open). It can be proven before a StopWatch is at hand,
+   with a PC playing the timer (ADR-035's `link_run.py`).
+   After the companion come the squad's timer and the station (35.15): the timer's runs go to the station over the
+   same link, with no device as the hub. A commercial timer whose protocol is documented (AMG, SG, Special Pie) would
+   join as a timer through an adapter on the station; not supported for now (the owner, 2026-12-19).
 3. **Measured before building**, on a StopWatch at a range, the owner holding it:
    - the beep's level at 1 m and at the shooter's ear, against a commercial timer if one is at hand;
    - the speaker's curve, as the tone finder will see it;
@@ -224,13 +238,13 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    Each gives a verdict. If the beep is too quiet, the fallback is a louder beeper on the HY2.0 port, or the vibration
    for the officer. That is drawn only if needed.
 4. **Where the code goes:** a project of its own in this repository, as the station's is (ADR-035), sharing its
-   components. Decided with the owner before code.
+   components, the link's `components/owmc_link` among them. Decided with the owner before code.
 5. **Built in order, each proven on the device:**
    - the companion: the beep learned and heard, the start sent to the unit, its own shots;
    - the IPSC timer: the beep and the shots on one codec clock, each string kept across a restart;
    - the PRS timer;
    - Sound and Microphone, with the tone finder and the setting from the range;
-   - the station's link, once the station's link is built.
+   - the timer's side of the link to the station (its runs, the stage's time), once ADR-035's link is built.
 
 ## How the device shows it works
 

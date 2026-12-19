@@ -661,7 +661,8 @@ def B5():
                      "under the menu of every timer."),
                 cell(station_page(), "The station",
                      "The planning station's timer link (35.15), in the station's link look: orange, linked and "
-                     "quiet; green with waves while a string goes. Forget asks first; pairing is from the station."),
+                     "quiet; green with waves while a string goes. Forget asks first. It is linked from the station, "
+                     "and the timer asks once before it takes the link."),
                 gap=80) +
             row(cell(timer_choice(), "Timer",
                      "Which timer this is: a choice of three, the one in use ticked, from the Timer row of every "
@@ -834,8 +835,9 @@ def B6():
                          "tap on the unit starts it, as now, and the StopWatch follows the unit."),
                     note("<b>A beep from the next bay</b> is quieter than the officer's beside you and passes by. If "
                          "one did start it, holding the unit's bar arms it again, as now, and the StopWatch with it."),
-                    note("<b>The link:</b> the StopWatch connects to the unit's Bluetooth service, as the Kestrel and "
-                         "the station do, only while the unit's timer is armed or running.")), gap=80))
+                    note("<b>The link:</b> one protocol for the unit, the station and the timer (ADR-035). The "
+                         "StopWatch reaches for the unit, and the two stay connected while both are awake and in "
+                         "reach. A dark unit is out of reach.")), gap=80))
 
 
 def unit_icon(colour, slash=False, waves=False):
@@ -905,8 +907,9 @@ def B7():
                     note("The question comes only while the unit's timer is not armed, so it never covers the level "
                          "in a stage; while it is armed, the StopWatch is told to wait. Not now, or no answer in "
                          "30 s, links nothing."),
-                    note("Its own ADR, after ADR-036: the unit's Bluetooth service gains the timer's state (armed, "
-                         "the stage time) and its start; measured first: two links at once, and the memory they "
+                    note("Its own ADR, after ADR-036: on the link the three devices share (ADR-035), the unit tells "
+                         "its stage timer as it changes (armed, the stage time, running) and takes the requests to "
+                         "arm, start, stop and disarm it; measured first: two links at once, and the memory they "
                          "take.")), gap=48))
 
 
@@ -1183,13 +1186,12 @@ def link_chart():
     """The link to the rifle's unit, seen from both ends; the unit's band says which state it is in."""
     c = Chart(1280, 340)
     w, h, y = 168, 104, 48
-    xs = [0, 278, 556, 834, 1112]
+    xs = [0, 371, 742, 1112]
     c.text("none", xs[0], y, w, h, "Not linked", "no unit; the band as today")
     c.text("ask", xs[1], y, w, h, "Asking", "Linking: this timer's name")
-    c.text("apart", xs[2], y, w, h, "Linked, apart", "the unit's timer idle: no radio")
-    c.text("conn", xs[3], y, w, h, "Connected", "the band: orange")
-    c.text("lost", xs[4], y, w, h, "Out of reach", "the band: grey, slashed")
-    group = box(xs[2] - 18, y - 30, xs[4] + w - xs[2] + 36, h + 56, "",
+    c.text("conn", xs[2], y, w, h, "Connected", "both awake, in reach; the band, armed: orange")
+    c.text("lost", xs[3], y, w, h, "Out of reach", "one dark, or too far; the band, armed: grey, slashed")
+    group = box(xs[2] - 18, y - 30, xs[3] + w - xs[2] + 36, h + 56, "",
                 "border:1.5px dashed #9a9a96;border-radius:18px")
     c.parts.insert(0, group + box(xs[2] - 4, y - 27, 400, 22, '<div style="font-size:13px;color:#6e6e73">Linked: '
                                                              'kept across restarts, on both ends</div>'))
@@ -1201,17 +1203,17 @@ def link_chart():
         if back:
             c.arrow([c.at(b, "l", 0.64), c.at(a, "r", 0.64)], back, (gx, y + h * 0.64 + 18))
     pair("none", "ask", line(chip("tap a unit", "touch")), None)
-    pair("ask", "apart", line(chip("the unit: Link", "event")), None)
-    pair("apart", "conn", line(chip("the unit armed", "event")), line(chip("its timer idle", "event")))
-    pair("conn", "lost", line(chip("no answer", "event")), line(chip("back in reach", "event")))
+    pair("ask", "conn", line(chip("the unit: Link", "event")), None)
+    pair("conn", "lost", line(chip("no answer", "event")), line(chip("found again", "event")))
     # refused or cancelled: back under
     ya = y + h + 70
     c.arrow([c.at("ask", "b", 0.5), (xs[1] + w / 2, ya), (xs[0] + w * 0.66, ya), c.at("none", "b", 0.66)],
             line(chip("Cancel", "yellow"), OR, chip("the unit: Not now, or 30 s", "event")),
             ((xs[0] + xs[1] + w) / 2 + 20, ya + 22))
     yf = y + h + 130
-    c.arrow([(xs[3] + w / 2, y + h + 26), (xs[3] + w / 2, yf), (xs[0] + w * 0.3, yf), c.at("none", "b", 0.3)],
-            line(chip("Forget, on the StopWatch or the unit", "event")), ((xs[1] + xs[3]) / 2 + 80, yf + 22))
+    xg = (xs[2] + xs[3] + w) / 2                  # under the middle of Linked: Forget leaves either state
+    c.arrow([(xg, y + h + 26), (xg, yf), (xs[0] + w * 0.3, yf), c.at("none", "b", 0.3)],
+            line(chip("Forget, on the StopWatch or the unit", "event")), ((xs[1] + xs[2]) / 2 + 80, yf + 22))
     return c.html()
 
 
@@ -1236,12 +1238,18 @@ def B9():
                          "requests (arm, start at this moment, disarm, stop) and shows what the unit answers; with "
                          "no unit linked, the StopWatch is its own."),
                     note("A start the StopWatch heard carries the beep's moment: the unit starts its countdown "
-                         "from it, back-dated by the time the radio took.")),
+                         "from it, back-dated by the time the radio took."),
+                    note("The link is the one the unit, the station and the timer share (ADR-035). Once linked, "
+                         "the two connect whenever both are awake and in reach, and stay connected; a dark unit "
+                         "is out of reach.")),
                 col(620, head("WHEN THE LINK FAILS"),
                     note("Out of reach while armed: the StopWatch still listens and counts its own shots; the unit "
                          "starts on a tap, as now. When the two meet again, the unit's state wins."),
                     note("A restart of either end comes back linked, the StopWatch in Between stages; if the unit "
-                         "is armed, the next connection arms it again.")), gap=40))
+                         "is armed, the next connection arms it again."),
+                    note("Forget, with the two connected, ends the link on both. Apart, it ends where it is "
+                         "pressed: the other says not linked, or out of reach, until it is linked again or "
+                         "forgotten there too.")), gap=40))
 
 
 # ---- the menu tree ----------------------------------------------------------------------------------------------------
@@ -1362,8 +1370,9 @@ def B0():
                     note("Blue moves the run on: Start, Stop, Arm, Done. Yellow is the screen's other button: "
                          "Review, Back, Hit, Disarm. Boards 36.8 and 36.9 draw every state with its buttons.")),
                 col(400, head("WITH THE STATION"),
-                    note("Paired, the timer is the station's timer (35.15): each run goes to the station as it "
-                         "ends, and the station's stage gives the PRS stage time.")), gap=40))
+                    note("Linked, the timer is the station's timer (35.15): each run goes to the station as it "
+                         "ends, and the station's stage gives the PRS stage time. A Companion with a unit in "
+                         "reach takes its stage time from the unit.")), gap=40))
 
 
 BOARDS = [("36.0_timer_tree", "TimerTree", B0_TITLE, B0),
