@@ -35,6 +35,9 @@ void st_nav_back(void);
 /* A part of the rail: its first page, alone */
 void st_nav_part(st_part_t part);
 
+/* The page in view made again with another argument (a page of a long list), in its place */
+void st_nav_replace(int arg);
+
 /* The page made again from the services (after a change of data) */
 void st_nav_refresh(void);
 

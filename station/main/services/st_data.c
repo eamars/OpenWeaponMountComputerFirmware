@@ -1,6 +1,7 @@
 #include "st_data.h"
 
 #include <math.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -75,12 +76,31 @@ static double num(const cJSON *o, const char *key, double fallback) {
     return cJSON_IsNumber(v) ? v->valuedouble : fallback;
 }
 
+double st_data_line(const st_stage_t *st, int i, bool *known) {
+    st_wind_t w = st_platform_wind();
+    bool k = true;
+    double line = 0;
+    if (i >= 0 && i < st->n && st->t[i].has_bearing) {
+        line = st->t[i].bearing_deg;
+    } else if (st->n > 0 && st->t[0].has_bearing) {
+        line = st->t[0].bearing_deg;
+    } else if (w.has_line) {
+        line = w.line_deg;
+    } else {
+        k = false;          /* no line: the wind is taken from north, and the stage says the wind as a bearing */
+    }
+    if (known) {
+        *known = k;
+    }
+    return line;
+}
+
 /* The holds' words as shown, to tell whether two winds give different holds on the rifle */
 static void holds_key(const st_stage_t *st, int i, double wind, double gust, double from, char *out, size_t n) {
     st_hold_t h;
-    double ref = st->t[0].has_bearing ? st->t[0].bearing_deg : 0;
-    double line = st->t[i].has_bearing ? st->t[i].bearing_deg : ref;
-    if (!st->t[i].range.set || !st_holds_for(match_range_m(st->t[i].range), wind, gust, from - line, &h)) {
+    double line = st_data_line(st, i, NULL);
+    if (!st->t[i].range.set || st->t[i].bad_range ||
+        !st_holds_for(match_range_m(st->t[i].range), wind, gust, from - line, &h)) {
         snprintf(out, n, "-");
         return;
     }
@@ -121,7 +141,25 @@ void st_data_stage(int i, st_stage_t *out) {
                 o->aimed = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(a, "aimed"));
             }
         }
+        if (o->range.set) {
+            double m = match_range_m(o->range);
+            o->bad_range = m < 1 || m > 3000;
+        }
         missing |= !o->range.set;
+    }
+    /* what makes it impossible to plan */
+    if (s->no_id) {
+        st_copy(out->cant, sizeof out->cant, "It has no number.");
+    }
+    int shot = 0;
+    for (int k = 0; k < s->n_steps && !out->cant[0]; k++) {
+        for (int e = 0; e < s->steps[k].n_engage && !out->cant[0]; e++) {
+            const char *id = s->steps[k].engage[e].target;
+            shot++;
+            if (id && !match_find_target(s, id)) {
+                snprintf(out->cant, sizeof out->cant, "Shot %d names %.12s, which this stage does not have.", shot, id);
+            }
+        }
     }
 
     const cJSON *change = cJSON_GetObjectItemCaseSensitive(ps, "changed");
@@ -159,7 +197,19 @@ void st_data_stage(int i, st_stage_t *out) {
                                            strcmp(sent_change->valuestring, out->changed_at) == 0);
     out->change_unsent = change_unsent && out->sent_at[0];
 
-    if (out->n == 0) {
+    bool bad = false, reach = false;
+    st_wind_t wnow = st_platform_wind();
+    for (int k = 0; k < out->n; k++) {
+        bad |= out->t[k].bad_range;
+        st_hold_t h;
+        reach |= out->t[k].range.set && !out->t[k].bad_range &&
+                 st_holds_for(match_range_m(out->t[k].range), wnow.speed_ms, wnow.gust_ms, 90, &h);
+    }
+    if (out->cant[0]) {
+        out->state = ST_STATE_CANT;
+    } else if (bad) {
+        out->state = ST_STATE_CHECK;
+    } else if (out->n == 0) {
         out->state = ST_STATE_TARGETS;
     } else if (!st_holds_present()) {
         out->state = missing ? ST_STATE_FIND : ST_STATE_PLAN;
@@ -182,6 +232,8 @@ void st_data_stage(int i, st_stage_t *out) {
         out->state = ST_STATE_SENT;
     } else if (missing) {
         out->state = ST_STATE_FIND;
+    } else if (!reach) {
+        out->state = ST_STATE_BEYOND;
     } else {
         bool aimed = true;
         for (int k = 0; k < out->n; k++) {
@@ -191,18 +243,52 @@ void st_data_stage(int i, st_stage_t *out) {
     }
 }
 
+/* A stage's number for ordering: its id read as a number, a stage with none after every other */
+static double stage_number(const match_stage_t *st) {
+    if (st->no_id) {
+        return 1e18;
+    }
+    char *end;
+    double v = strtod(st->id, &end);
+    return end != st->id ? v : 1e17;            /* an id that is no number: after the numbered ones */
+}
+
+static const match_t *s_sorting;
+
+static int by_number(const void *a, const void *b) {
+    int x = *(const int *)a, y = *(const int *)b;
+    double nx = stage_number(&s_sorting->stages[x]), ny = stage_number(&s_sorting->stages[y]);
+    return nx < ny ? -1 : nx > ny ? 1 : x - y;  /* two with one number: in the file's order */
+}
+
+static int order_of(const match_t *m, int *out, int max) {
+    int n = m->n_stages < max ? m->n_stages : max;
+    for (int i = 0; i < n; i++) {
+        out[i] = i;
+    }
+    s_sorting = m;
+    qsort(out, (size_t)n, sizeof *out, by_number);
+    return n;
+}
+
+int st_data_order(int *out, int max) {
+    return s_match ? order_of(s_match, out, max) : 0;
+}
+
 int st_data_next(void) {
     if (!s_match) {
         return -1;
     }
-    for (int i = 0; i < s_match->n_stages; i++) {
+    int order[256], n = order_of(s_match, order, 256);
+    for (int k = 0; k < n; k++) {
+        int i = order[k];
         st_stage_t st;
         st_data_stage(i, &st);
         if (st.state != ST_STATE_SENT && st.state != ST_STATE_ON && st.state != ST_STATE_AGAIN) {
             return i;
         }
     }
-    return 0;
+    return n > 0 ? order[0] : 0;
 }
 
 /* ---- what the shooter adds, kept beside the match file ----------------------------------------------------------- */
@@ -275,7 +361,26 @@ static void stage_list(char *out, size_t len, const char *const *ids, int n) {
     }
 }
 
+static void content_checks(const match_t *m, st_summary_t *o);
+static void file_checks(const match_t *m, st_summary_t *o);
+
 static void summarise(const match_t *m, st_summary_t *o) {
+    file_checks(m, o);
+    if (o->problems > 0) {
+        /* still count what it holds, for its line on the list */
+        st_summary_t holds;
+        memset(&holds, 0, sizeof holds);
+        content_checks(m, &holds);
+        o->stages = holds.stages;
+        o->rounds = holds.rounds;
+        o->targets = holds.targets;
+        o->with_range = holds.with_range;
+        return;
+    }
+    content_checks(m, o);
+}
+
+static void content_checks(const match_t *m, st_summary_t *o) {
     const char *no_range[64], *no_steps[64], *partial[64];
     int n_no_range = 0, n_no_steps = 0, n_partial = 0, with_size = 0, with_time = 0, with_rounds = 0;
     bool gives_none = true;             /* every stage lacking ranges lacks them all */
@@ -382,6 +487,126 @@ static void summarise(const match_t *m, st_summary_t *o) {
         snprintf(c->detail, sizeof c->detail, "as the matchbook gives them");
     }
     o->n_checks = 4;
+    o->problems = 0;
+}
+
+static st_check_t *add_check(st_summary_t *o, bool ok, const char *words, const char *detail) {
+    if (o->n_checks >= ST_CHECKS_MAX) {
+        return NULL;
+    }
+    st_check_t *c = &o->checks[o->n_checks++];
+    c->ok = ok;
+    st_copy(c->words, sizeof c->words, words);
+    st_copy(c->detail, sizeof c->detail, detail);
+    return c;
+}
+
+/* What is wrong in the file itself, each kept where it is and said once (35.9): checks a stage at a time in the
+ * file's order, then the numbering, then what this station does not know */
+static void file_checks(const match_t *m, st_summary_t *o) {
+    char words[96], detail[128];
+    for (int i = 0; i < m->n_stages; i++) {
+        const match_stage_t *st = &m->stages[i];
+        if (st->no_id) {
+            snprintf(detail, sizeof detail, "\"%.60s\": kept last", st->name ? st->name : "no name");
+            add_check(o, false, "A stage with no number", detail);
+            continue;
+        }
+        int shot = 0;
+        bool said = false;
+        for (int k = 0; k < st->n_steps && !said; k++) {
+            for (int e = 0; e < st->steps[k].n_engage && !said; e++) {
+                const char *id = st->steps[k].engage[e].target;
+                shot++;
+                if (id && !match_find_target(st, id)) {
+                    snprintf(words, sizeof words, "Stage %.8s can't be planned", st->id);
+                    snprintf(detail, sizeof detail, "shot %d names %.12s", shot, id);
+                    add_check(o, false, words, detail);
+                    said = true;
+                }
+            }
+        }
+        for (int k = 0; k < st->n_targets; k++) {
+            const match_target_t *t = &st->targets[k];
+            double r = t->range.set ? match_range_m(t->range) : 1;
+            if (r < 1 || r > 3000) {
+                snprintf(words, sizeof words, "Stage %.8s: %.12s at %g %s", st->id, t->id, t->range.value,
+                         t->range.yards ? "yd" : "m");
+                add_check(o, false, words, "kept as written, no holds");
+            }
+        }
+    }
+    /* the numbering */
+    int order[256], n = order_of(m, order, 256), last = 0;
+    bool in_order = true;
+    for (int k = 0; k < n; k++) {
+        in_order &= order[k] == k;
+    }
+    for (int k = 0; k + 1 < n; k++) {
+        const match_stage_t *a = &m->stages[order[k]], *b = &m->stages[order[k + 1]];
+        if (!a->no_id && !b->no_id && strcmp(a->id, b->id) == 0 && (k == 0 || strcmp(m->stages[order[k - 1]].id, a->id))) {
+            int same = 2;
+            while (k + same < n && strcmp(m->stages[order[k + same]].id, a->id) == 0) {
+                same++;
+            }
+            snprintf(words, sizeof words, "%d stages numbered %.8s", same, a->id);
+            add_check(o, false, words, same == 2 ? "both kept, in the file's order" : "all kept, in the file's order");
+        }
+    }
+    char gaps[64] = "";
+    for (int k = 0; k < n; k++) {
+        double v = stage_number(&m->stages[order[k]]);
+        if (v >= 1e17) {
+            break;
+        }
+        for (int g = last + 1; g < (int)v && strlen(gaps) < sizeof gaps - 8; g++) {
+            size_t at = strlen(gaps);
+            snprintf(gaps + at, sizeof gaps - at, "%s%d", at ? ", " : "", g);
+        }
+        last = (int)v > last ? (int)v : last;
+    }
+    if (gaps[0]) {
+        snprintf(words, sizeof words, "No stage %s", gaps);
+        add_check(o, false, words, "the others kept as numbered");
+    }
+    if (!in_order) {
+        add_check(o, true, "Stages put in order", "the file lists them out of order");
+    }
+    if (m->n_ignored > 0) {
+        char list[128] = "";
+        for (int k = 0; k < m->n_ignored && strlen(list) < 80; k++) {
+            size_t at = strlen(list);
+            snprintf(list + at, sizeof list - at, "%s%.60s", k ? ", " : "", m->ignored[k]);
+        }
+        snprintf(detail, sizeof detail, "%.90s: shown without them", list);
+        add_check(o, false, "Things this station does not know", detail);
+    }
+    o->problems = o->n_checks;
+}
+
+/* Why a file can't be used, in plain words: what the reader found, and that nothing changed */
+static void refusal_words(const char *problem, char *out, size_t len) {
+    int line;
+    if (sscanf(problem, "line %d", &line) == 1) {
+        snprintf(out, len, "Line %d: the file stops making sense there, so it can't be read. It may have been cut "
+                 "short. Nothing on the station changed.", line);
+    } else if (strncmp(problem, "not a match file", 16) == 0) {
+        snprintf(out, len, "It is not a match file: it does not start with the match file's format. Nothing on the "
+                 "station changed.");
+    } else if (strncmp(problem, "format", 6) == 0) {
+        snprintf(out, len, "It is written for another station (%.60s). Update the station, or write the file "
+                 "again for this one. Nothing on the station changed.", problem + 7);
+    } else {
+        snprintf(out, len, "%.120s. Nothing on the station changed.", problem);
+        out[0] = (char)toupper((unsigned char)out[0]);
+    }
+}
+
+void st_data_checks(st_summary_t *out) {
+    memset(out, 0, sizeof *out);
+    if (s_match) {
+        file_checks(s_match, out);
+    }
 }
 
 static int newest(const void *a, const void *b) {
@@ -408,11 +633,15 @@ int st_data_matches(st_summary_t *out, int max) {
         char why[MATCH_PROBLEM_LEN];
         match_t *m = match_read(text, len, why);
         free(text);
-        if (!m) {
-            continue;                   /* a file that can't be used is said so when chosen (35.9) */
-        }
         st_summary_t *o = &out[kept++];
         memset(o, 0, sizeof *o);
+        if (!m) {                       /* listed, and said why it can't be used (35.9) */
+            o->refused = true;
+            refusal_words(why, o->refusal, sizeof o->refusal);
+            st_copy(o->name, sizeof o->name, names[i]);
+            st_copy(o->folder, sizeof o->folder, names[i]);
+            continue;
+        }
         st_copy(o->name, sizeof o->name, m->name ? m->name : names[i]);
         st_copy(o->folder, sizeof o->folder, names[i]);
         st_copy(o->date, sizeof o->date, m->date ? m->date : "");

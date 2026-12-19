@@ -159,6 +159,13 @@ def main():
                                 "note": sb.CHANGE_NOTE}}
     (card7 / "plan.json").write_text(json.dumps({"stages": stages7}, indent=1), encoding="utf-8")
     write_rifles(HERE / "card_changed" / "rifles")
+
+    # 35.9's card: the match files written to break the rules (samples/extremes_*.json), each as it is
+    for f in sorted((HERE / "samples").glob("extremes_*.json")):
+        m = HERE / "card_extremes" / "matches" / f.stem.removeprefix("extremes_")
+        m.mkdir(parents=True, exist_ok=True)
+        (m / "match.json").write_bytes(f.read_bytes())
+    write_rifles(HERE / "card_extremes" / "rifles")
     print(folder)
 
 

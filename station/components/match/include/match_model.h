@@ -144,6 +144,7 @@ typedef struct {
     match_step_t *steps;
     int n_steps;
     bool steps_complete;
+    bool no_id;                 /* the file gives it no id: `id` is "?" */
     match_variant_t *variants;
     int n_variants;
     const char **pictures;

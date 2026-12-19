@@ -29,7 +29,12 @@ static int COL_W[N_COLS];             /* this page's: Range widens to hold its R
 void st_stage_title(int stage, char *out, int len) {
     const match_t *m = st_data_match();
     const match_stage_t *s = &m->stages[stage];
-    snprintf(out, len, "%s %s", match_word(m), s->id);
+    if (s->no_id) {
+        snprintf(out, len, "A %s with no number", match_word(m));
+        out[2] = (char)(out[2] | 0x20);
+    } else {
+        snprintf(out, len, "%s %s", match_word(m), s->id);
+    }
     if (s->name && s->name[0]) {
         size_t n = strlen(out);
         snprintf(out + n, len - n, " \xe2\x80\xa2 %s", s->name);
@@ -50,9 +55,11 @@ void st_wind_words(int stage, char *out, int len) {
         snprintf(out, len, "No wind yet");
         return;
     }
-    if (st.n > 0 && st.t[0].has_bearing) {
+    bool known;
+    double t1 = st_data_line(&st, 0, &known);
+    if (st.n > 0 && known) {
         char clock[8];
-        st_clock_words(w.from_deg - st.t[0].bearing_deg, clock, sizeof clock);
+        st_clock_words(w.from_deg - t1, clock, sizeof clock);
         snprintf(out, len, "Wind %.1f / %.1f m/s from %s at %s", w.speed_ms, w.gust_ms, clock, st.t[0].t->id);
     } else {
         snprintf(out, len, "Wind %.1f / %.1f m/s from %.0f\xc2\xb0", w.speed_ms, w.gust_ms, w.from_deg);
@@ -81,13 +88,12 @@ static double target_mm(const match_target_t *t) {
 
 static int work_out(const st_stage_t *st, row_holds_t *rows) {
     st_wind_t w = st_platform_wind();
-    double ref = st->n > 0 && st->t[0].has_bearing ? st->t[0].bearing_deg : 0;
     int used = 0;
     for (int i = 0; i < st->n; i++) {
         row_holds_t *r = &rows[i];
         memset(r, 0, sizeof *r);
         const st_target_t *t = &st->t[i];
-        double line = t->has_bearing ? t->bearing_deg : ref;
+        double line = st_data_line(st, i, NULL);
         if (!w.known || !t->range.set || t->pulled ||
             !st_holds_for(match_range_m(t->range), w.speed_ms, w.gust_ms, w.from_deg - line, &r->h)) {
             continue;
@@ -143,7 +149,9 @@ static void pulled_row(lv_obj_t *list, int y, int table_w, const st_target_t *t,
     }
 }
 
-static void table(lv_obj_t *scr, const st_stage_t *st, const row_holds_t *holds, bool cols[N_COLS]) {
+static void open_targets(void *arg);
+
+static void table(lv_obj_t *scr, int stage, const st_stage_t *st, const row_holds_t *holds, bool cols[N_COLS]) {
     static const char *const HEAD[N_COLS] = {"Rifle", "Target", "Range", "Size, mil", "Drop and wind, mil", ""};
     int x = ST_X0;
     for (int c = 0; c < N_COLS; c++) {
@@ -157,11 +165,19 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const row_holds_t *holds,
         x += COL_W[c];
     }
     int table_w = x - ST_X0;
-    /* the rows scroll under the heads when there are more than fit */
+    /* past what fits, the last row says how many more and leads to them (35.9) */
     lv_obj_t *list = st_box(scr, ST_X0, ROW0, table_w, 640 - ROW0);
-    lv_obj_set_scrollable(list, true);
-    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
-    for (int i = 0; i < st->n; i++) {
+    int room = 640 - ROW0, fit = (room + 8) / ROW_STEP;
+    if (st->n > fit) {
+        fit = (room + 8 - 104) / ROW_STEP;
+        lv_obj_t *more = st_card(list, 0, fit * ROW_STEP, table_w, 96, st_c->card, true);
+        char words[32];
+        snprintf(words, sizeof words, "%d more targets", st->n - fit);
+        st_line(st_stacked(more, 16), words, ST_CAP, st_c->ink, 0);
+        st_on_tap(more, open_targets, (void *)(intptr_t)stage);
+        st_focus_add(more, false);
+    }
+    for (int i = 0; i < st->n && i < fit; i++) {
         const st_target_t *t = &st->t[i];
         if (t->pulled) {
             pulled_row(list, i * ROW_STEP, table_w, t, cols);
@@ -179,8 +195,10 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const row_holds_t *holds,
             lv_obj_t *col = cell(row, cx, cw, ROW_H);
             switch (c) {
             case COL_RIFLE:
-                snprintf(s, sizeof s, "%c", holds[i].has ? holds[i].letter : '-');
-                st_line(col, holds[i].has ? s : "\xe2\x80\x93", ST_VALUE, st_c->ink, 0);
+                snprintf(s, sizeof s, "%c", holds[i].letter);
+                if (holds[i].has) {
+                    st_line(col, s, ST_VALUE, st_c->ink, 0);
+                }
                 break;
             case COL_TARGET:
                 st_line(col, t->t->id, ST_VALUE, st_c->ink, COL_W[c] - 24);
@@ -189,7 +207,11 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const row_holds_t *holds,
                 if (t->range.set) {
                     snprintf(s, sizeof s, "%s%g %s", t->range.approx ? "\xe2\x89\x88" : "", t->range.value,
                              t->range.yards ? "yd" : "m");
-                    st_line(col, s, 32, st_c->ink, 0);
+                    if (t->bad_range) {
+                        st_tag(col, s, ST_BODY);            /* kept as written, to be checked */
+                    } else {
+                        st_line(col, s, 32, st_c->ink, 0);
+                    }
                 } else {
                     st_tag(col, "Range?", ST_CAP);
                 }
@@ -204,6 +226,20 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const row_holds_t *holds,
                 if (holds[i].has) {
                     snprintf(s, sizeof s, "%.1f", holds[i].h.drop);
                     st_line(col, s, ST_HOLD, st_c->ink, 0);
+                } else if (t->range.set) {
+                    /* no hold it can't stand behind: the reason across both holds' columns */
+                    lv_obj_set_width(lv_obj_get_parent(col), COL_W[COL_DROP] + COL_W[COL_WIND]);
+                    st_hold_t h;
+                    char why[56], rifle[40] = "", line[64];
+                    st_holds_rifle(rifle, sizeof rifle, line, sizeof line);
+                    if (t->bad_range) {
+                        st_tag(col, "Range to check", ST_CAP);
+                    } else if (!st_holds_for(match_range_m(t->range), 0, 0, 0, &h)) {
+                        snprintf(why, sizeof why, "Beyond %s", rifle);
+                        st_tag(col, why, ST_CAP);
+                    } else {
+                        st_line(col, "no dope yet", ST_CAP, st_c->caption, 0);
+                    }
                 }
                 break;
             case COL_WIND:
@@ -244,10 +280,10 @@ static void open_wind(void *arg) {
 /* How far the holds moved since the stage was sent, in tenths of a mil: the most any target's moved */
 static int moved_tenths(const st_stage_t *st) {
     st_wind_t w = st_platform_wind();
-    double ref = st->n > 0 && st->t[0].has_bearing ? st->t[0].bearing_deg : 0, most = 0;
+    double most = 0;
     for (int i = 0; i < st->n && w.known; i++) {
         const st_target_t *t = &st->t[i];
-        double line = t->has_bearing ? t->bearing_deg : ref;
+        double line = st_data_line(st, i, NULL);
         st_hold_t then, now;
         if (!t->range.set ||
             !st_holds_for(match_range_m(t->range), st->sent_wind_ms, st->sent_gust_ms, st->sent_from_deg - line, &then) ||
@@ -277,10 +313,24 @@ static const char *send_action(lv_obj_t *scr, int x, const st_stage_t *st, int m
     if (st->state == ST_STATE_PLAN || st->state == ST_STATE_SENT) {
         return NULL;
     }
-    if (st->state == ST_STATE_TARGETS) {
+    if (st->state == ST_STATE_CANT) {
+        b = st_action(scr, x, ST_EDGE, 300, 96, "Change the stage", "to put it right");
+        enter = "change the stage";
+        st_on_tap(b, open_change, (void *)(intptr_t)stage);
+    } else if (st->state == ST_STATE_BEYOND) {
+        char rifle[40] = "", line[64], tag[56];
+        st_holds_rifle(rifle, sizeof rifle, line, sizeof line);
+        lv_obj_t *box = st_box(scr, x, ST_EDGE, 300, 96);
+        lv_obj_t *col = st_stacked(box, 0);
+        lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        snprintf(tag, sizeof tag, "Beyond %s", rifle);
+        st_tag(col, tag, ST_CAP);
+        st_line(col, "no dope to send", ST_CAP, st_c->caption, 0);
+        return NULL;
+    } else if (st->state == ST_STATE_TARGETS) {
         b = st_action(scr, x, ST_EDGE, 300, 96, "Add targets", "the matchbook names none");
         enter = "add targets";
-    } else if (st->state == ST_STATE_FIND) {
+    } else if (st->state == ST_STATE_FIND || st->state == ST_STATE_CHECK) {
         b = st_action(scr, x, ST_EDGE, 300, 96, "Find ranges", "at the stage");
         enter = "find ranges";
         st_on_tap(b, open_targets, (void *)(intptr_t)stage);
@@ -354,9 +404,28 @@ static void build(lv_obj_t *scr, int stage) {
     lv_obj_t *back = st_back(scr, ST_X0, ST_EDGE);
     st_on_tap(back, back_tap, NULL);
     bool holds_here = st_holds_present() && st.state != ST_STATE_TARGETS;
-    int tw = ST_CW - 96 - 220 - 300 - 3 * ST_GAP;
-    st_page_title(scr, ST_X0 + 96 + ST_GAP, ST_EDGE, tw, title, sub, 32);
-    if (holds_here) {
+    bool plan = holds_here && st.state != ST_STATE_CANT && st.state != ST_STATE_BEYOND &&
+                st.state != ST_STATE_FIND && st.state != ST_STATE_CHECK;
+    int tw = ST_CW - 96 - (plan ? 220 + ST_GAP : 0) - 300 - 2 * ST_GAP;
+    /* a name too long for the title is cut with ... and given whole at the top of the brief (35.9) */
+    int size = st_text_width(title, 32) <= tw ? 32 : 28;
+    char whole_name[96] = "";
+    if (size == 28 && st_text_width(title, 28) > tw) {
+        st_copy(whole_name, sizeof whole_name, title);
+        size_t n = strlen(title);
+        while (n > 0 && st_text_width(title, 28) > tw - st_text_width("\xe2\x80\xa6", 28)) {
+            while (n > 0 && title[n - 1] != ' ') {
+                n--;
+            }
+            while (n > 0 && title[n - 1] == ' ') {
+                n--;
+            }
+            title[n] = 0;
+        }
+        strcat(title, "\xe2\x80\xa6");          /* cut at a word: at most 96 bytes, three spare */
+    }
+    st_page_title(scr, ST_X0 + 96 + ST_GAP, ST_EDGE, tw, title, sub, size);
+    if (plan) {
         lv_obj_t *how = st_card(scr, ST_X0 + ST_CW - 300 - ST_GAP - 220, ST_EDGE, 220, 96, st_c->card, true);
         static const char *const WAY_WORDS[ST_WAYS] = {"dial each", "dial once, then hold", "hold everything"};
         bool dial[ST_SHOTS_MAX];
@@ -402,13 +471,21 @@ static void build(lv_obj_t *scr, int stage) {
             COL_W[COL_RANGE] = tag > COL_W[COL_RANGE] ? tag : COL_W[COL_RANGE];
         }
     }
+    int longest = 0;
     for (int i = 0; i < st.n; i++) {
         cols[COL_RANGE] = true;
         cols[COL_SIZE] |= st.t[i].range.set && target_mm(st.t[i].t) > 0;
+        int w = st_text_width(st.t[i].t->id, ST_VALUE) + 36;
+        longest = w > longest ? w : longest;
     }
+    COL_W[COL_TARGET] = longest < COL_W[COL_TARGET] ? COL_W[COL_TARGET] : longest > 160 ? 160 : longest;
     int table_w = 0;
     for (int c = 0; c < N_COLS; c++) {
         table_w += cols[c] ? COL_W[c] : 0;
+    }
+    if (cols[COL_SIZE] && COL_W[COL_TARGET] > COL_W_BOARD[COL_TARGET]) {     /* long names: Size goes first */
+        cols[COL_SIZE] = false;
+        table_w -= COL_W[COL_SIZE];
     }
     /* the dope when its targets have ranges or sizes, else the stage's picture (match_file.md), else the words alone */
     bool any_range = false;
@@ -421,12 +498,26 @@ static void build(lv_obj_t *scr, int stage) {
         table_w = 756;
         match_view_picture(st_panel(scr, ST_X0, TABLE_Y, table_w, 640 - TABLE_Y), st.s, &opts);
     } else if (st.n > 0) {
-        table(scr, &st, holds, cols);
+        table(scr, stage, &st, holds, cols);
     }
 
     /* the matchbook's words, and what is done to it: its Targets and Change */
     int bx = st.n > 0 || picture ? ST_X0 + table_w + ST_GAP : ST_X0;
-    int bw = ST_X0 + ST_CW - bx, bh = 640 - TABLE_Y - 96 - ST_GAP;
+    int bw = ST_X0 + ST_CW - bx, bh = 640 - TABLE_Y - 96 - ST_GAP - (st.s->n_notes ? 96 + ST_GAP : 0);
+    if (st.cant[0]) {
+        lv_obj_t *why = st_stacked(st_box(scr, ST_X0, 640 - 168, table_w, 168), 20);
+        lv_obj_set_style_pad_row(why, 8, 0);
+        st_tag(why, "Can't be planned", ST_CAP);
+        st_line(why, st.cant, ST_CAP, st_c->soft, table_w - 40);
+    }
+    if (st.s->n_notes) {
+        lv_obj_t *notes = st_card(scr, bx, TABLE_Y + bh + ST_GAP, bw, 96, st_c->card, true);
+        char n[32];
+        snprintf(n, sizeof n, "%d reading note%s", st.s->n_notes, st.s->n_notes == 1 ? "" : "s");
+        lv_obj_align(st_line(notes, n, ST_CAP, st_c->ink, 0), LV_ALIGN_LEFT_MID, 20, 0);
+        st_on_tap(notes, open_brief, (void *)(intptr_t)stage);
+        st_focus_add(notes, false);
+    }
     lv_obj_t *brief = st_card(scr, bx, TABLE_Y, bw, bh, st_c->card, true);
     int clip = (bh - 72) / 32 * 32;
     lv_obj_t *words = st_box(brief, 20, 14, bw - 40, clip);
@@ -436,6 +527,10 @@ static void build(lv_obj_t *scr, int stage) {
     lv_obj_t *g = st_spans(words, bw - 40, ST_CAP, st.changed ? clip / 32 - 4 : clip / 32);
     lv_obj_set_style_text_line_space(g, 32 - lv_font_get_line_height(st_font(ST_CAP)), 0);
     st_span(g, "Course of fire\n", st_c->caption, ST_CAP);
+    if (whole_name[0]) {
+        strcat(whole_name, ". ");
+        st_span(g, whole_name, st_c->soft, ST_CAP);
+    }
     st_span(g, st.s->brief ? st.s->brief : "", st_c->soft, ST_CAP);
     if (st.changed) {
         char at[24];
@@ -448,9 +543,9 @@ static void build(lv_obj_t *scr, int stage) {
     lv_obj_align(whole, LV_ALIGN_BOTTOM_RIGHT, -20, -12 - 6);
     st_on_tap(brief, open_brief, (void *)(intptr_t)stage);
     int half = (bw - ST_GAP) / 2;
-    lv_obj_t *targets = st_button(scr, bx, TABLE_Y + bh + ST_GAP, half, 96, "Targets", "range, aim");
+    lv_obj_t *targets = st_button(scr, bx, 640 - 96, half, 96, "Targets", "range, aim");
     st_on_tap(targets, open_targets, (void *)(intptr_t)stage);
-    lv_obj_t *change = st_button(scr, bx + half + ST_GAP, TABLE_Y + bh + ST_GAP, half, 96, "Change", "the stage");
+    lv_obj_t *change = st_button(scr, bx + half + ST_GAP, 640 - 96, half, 96, "Change", "the stage");
     st_on_tap(change, open_change, (void *)(intptr_t)stage);
     st_focus_add(brief, false);
     st_focus_add(targets, false);

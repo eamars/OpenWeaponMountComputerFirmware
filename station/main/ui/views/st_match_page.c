@@ -15,6 +15,7 @@
 #define HEAD_W (ST_CW - 220 - ST_GAP)
 #define CARD_W ((ST_CW - 4 * ST_GAP) / 5)
 #define GRID_Y 128
+#define PAGE 20                                 /* cards a page; past that, pages */
 #define STRIP_H 52
 
 /* The range line's end: the match's farthest target, rounded up to a tick */
@@ -102,7 +103,7 @@ static void range_strip(lv_obj_t *parent, int w, const st_stage_t *st, int far, 
     s->far = far;
     s->step = step;
     for (int i = 0; i < st->n; i++) {
-        if (st->t[i].range.set) {
+        if (st->t[i].range.set && !st->t[i].bad_range) {
             s->m[s->n++] = match_range_m(st->t[i].range);
         }
     }
@@ -119,23 +120,32 @@ static void state_words(lv_obj_t *parent, const st_stage_t *st) {
         break;
     case ST_STATE_AGAIN:
         st_line(parent, "On the rifle", ST_BODY, st_c->ink, 0);
-        st_tag(parent, "Send again", ST_CAP);
+        st_tag_tight(parent, "Send again", ST_CAP);
         break;
     case ST_STATE_SENT:
         snprintf(t, sizeof t, "Sent %s", st->sent_at);
         st_line(parent, t, ST_CAP, st_c->caption, 0);
         break;
     case ST_STATE_FIND:
-        st_tag(parent, "Ranges?", ST_BODY);
+        st_tag_tight(parent, "Ranges?", ST_BODY);
         break;
     case ST_STATE_TARGETS:
-        st_tag(parent, "Targets?", ST_BODY);
+        st_tag_tight(parent, "Targets?", ST_BODY);
         break;
     case ST_STATE_DROPS:
         st_line(parent, "Drops ready", ST_BODY, st_c->ink, 0);
         break;
     case ST_STATE_READY:
         st_line(parent, "Ready", ST_BODY, st_c->ink, 0);
+        break;
+    case ST_STATE_CANT:
+        st_tag_tight(parent, "Can't plan", ST_BODY);
+        break;
+    case ST_STATE_CHECK:
+        st_tag_tight(parent, "Check range", ST_BODY);
+        break;
+    case ST_STATE_BEYOND:
+        st_line(parent, "Beyond reach", ST_CAP, st_c->caption, 0);   /* the header says it once, by the rifle */
         break;
     default:
         break;
@@ -158,20 +168,22 @@ static void stage_card(lv_obj_t *scr, int x, int y, int h, int i, const st_stage
     lv_obj_set_size(col, LV_PCT(100), LV_PCT(100));
     lv_obj_set_event_bubble(col, true);
     lv_obj_set_clickable(col, false);
-    lv_obj_set_style_pad_top(col, 14, 0);
-    lv_obj_set_style_pad_bottom(col, 14, 0);
-    lv_obj_set_style_pad_left(col, 18, 0);
-    lv_obj_set_style_pad_right(col, 14, 0);
+    bool small = h < 160;                               /* four rows: the name at caption size (35.9) */
+    lv_obj_set_style_pad_top(col, small ? 6 : 14, 0);
+    lv_obj_set_style_pad_bottom(col, small ? 6 : 14, 0);
+    lv_obj_set_style_pad_left(col, small ? 12 : 18, 0);
+    lv_obj_set_style_pad_right(col, small ? 10 : 14, 0);
     lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
     if (st->state == ST_STATE_SENT) {
         lv_obj_set_style_opa(col, (lv_opa_t)(0.62 * 255), 0);      /* shot and done: drawn quieter */
     }
-    lv_obj_t *name = st_spans(col, CARD_W - 32, ST_BODY, 2);
-    lv_obj_set_style_text_line_space(name, 34 - lv_font_get_line_height(st_font(ST_BODY)), 0);
-    st_span(name, st->s->id, st_c->caption, ST_BODY);
+    int fs = small ? ST_CAP : ST_BODY;
+    lv_obj_t *name = st_spans(col, CARD_W - 32, fs, 2);
+    lv_obj_set_style_text_line_space(name, (small ? 28 : 34) - lv_font_get_line_height(st_font(fs)), 0);
+    st_span(name, st->s->id, st_c->caption, fs);
     char t[96];
     snprintf(t, sizeof t, "\xc2\xa0 %s", st->s->name ? st->s->name : "");
-    st_span(name, t, st_c->ink, ST_BODY);
+    st_span(name, t, st_c->ink, fs);
     lv_obj_t *mid = lv_obj_create(col);
     lv_obj_remove_style_all(mid);
     lv_obj_set_width(mid, LV_PCT(100));
@@ -193,7 +205,7 @@ static void stage_card(lv_obj_t *scr, int x, int y, int h, int i, const st_stage
 }
 
 /* The match's name whole (two lines when long), and under it its stages, the rifle and the wind in use */
-static void match_head(lv_obj_t *scr, const match_t *m, int rounds) {
+static void match_head(lv_obj_t *scr, const match_t *m, int rounds, int beyond) {
     lv_obj_t *b = st_box(scr, ST_X0, ST_EDGE, HEAD_W, 96);
     lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
@@ -212,7 +224,22 @@ static void match_head(lv_obj_t *scr, const match_t *m, int rounds) {
     st_copy(word, sizeof word, match_word(m));
     word[0] = (char)(word[0] | 0x20);                  /* "10 stages", "7 serials" */
     snprintf(parts[n++], 64, "%d %ss", m->n_stages, word);
-    if (st_holds_rifle(rifle, sizeof rifle, line, sizeof line)) {
+    bool have_rifle = st_holds_rifle(rifle, sizeof rifle, line, sizeof line);
+    if (have_rifle && beyond > 0) {
+        /* the rifle tagged, the rest of the line after it as room allows */
+        lv_obj_t *row = lv_obj_create(b);
+        lv_obj_remove_style_all(row);
+        lv_obj_set_size(row, HEAD_W, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        char first[72], tag[80];
+        snprintf(first, sizeof first, "%s \xe2\x80\xa2 ", parts[0]);
+        st_line(row, first, ST_CAP, st_c->caption, 0);
+        snprintf(tag, sizeof tag, "%s can't reach %d stage%s", rifle, beyond, beyond == 1 ? "" : "s");
+        st_tag(row, tag, ST_CAP);
+        return;
+    }
+    if (have_rifle) {
         st_copy(parts[n++], 64, rifle);
     }
     st_wind_t w = st_platform_wind();
@@ -239,11 +266,36 @@ static void match_head(lv_obj_t *scr, const match_t *m, int rounds) {
     st_line(b, sub, ST_CAP, st_c->caption, HEAD_W);
 }
 
+/* A card that leads to the page before or after: "Earlier", "stages 1 to 19" */
+static void lead_tap(void *arg) {
+    st_nav_replace((int)(intptr_t)arg);
+}
+
+static void lead_card(lv_obj_t *scr, int slot, int h, const char *words, const int *order, int first, int count,
+                      int page) {
+    const match_t *m = st_data_match();
+    lv_obj_t *c = st_card(scr, ST_X0 + (slot % 5) * (CARD_W + ST_GAP), GRID_Y + (slot / 5) * (h + ST_GAP), CARD_W, h,
+                          st_c->card, true);
+    char sub[48];
+    snprintf(sub, sizeof sub, "stages %.8s to %.8s", m->stages[order[first]].id, m->stages[order[first + count - 1]].id);
+    st_centred(c, words, ST_BODY, st_c->ink, sub, st_c->caption, ST_CAP);
+    st_on_tap(c, lead_tap, (void *)(intptr_t)page);
+}
+
 static void build(lv_obj_t *scr, int arg) {
-    (void)arg;
     st_rail(scr, ST_PART_MATCH);
     const match_t *m = st_data_match();
-    lv_obj_t *load = st_button(scr, ST_X0 + ST_CW - 220, ST_EDGE, 220, 96, "Load a match", NULL);
+    static st_summary_t checks;
+    st_data_checks(&checks);
+    lv_obj_t *load = st_card(scr, ST_X0 + ST_CW - 220, ST_EDGE, 220, 96, st_c->card, true);
+    lv_obj_t *lc = st_stacked(load, 0);
+    lv_obj_set_flex_align(lc, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    st_line(lc, "Load a match", ST_BODY, st_c->ink, 0);
+    if (checks.n_checks > 0) {
+        char n[24];
+        snprintf(n, sizeof n, "%d to check", checks.n_checks);
+        st_tag(lc, n, ST_CAP);
+    }
     st_on_tap(load, open_load, NULL);
     if (!m) {
         return;
@@ -251,16 +303,28 @@ static void build(lv_obj_t *scr, int arg) {
     int rounds = 0;
     double farthest = 0;
     st_stage_t st;
+    int beyond = 0;
     for (int i = 0; i < m->n_stages; i++) {
         st_data_stage(i, &st);
+        /* past the rifle's reach: a stage with ranges, none of them within it */
+        bool ranged = false, reach = false;
+        st_wind_t w0 = st_platform_wind();
+        for (int k = 0; k < st.n; k++) {
+            st_hold_t h;
+            if (st.t[k].range.set && !st.t[k].bad_range) {
+                ranged = true;
+                reach |= st_holds_for(match_range_m(st.t[k].range), w0.speed_ms, w0.gust_ms, 90, &h);
+            }
+        }
+        beyond += ranged && !reach && st_holds_present();
         rounds += st.s->rounds > 0 ? st.s->rounds : 0;
         for (int k = 0; k < st.n; k++) {
-            if (st.t[k].range.set) {
+            if (st.t[k].range.set && !st.t[k].bad_range) {
                 farthest = fmax(farthest, match_range_m(st.t[k].range));
             }
         }
     }
-    match_head(scr, m, rounds);
+    match_head(scr, m, rounds, beyond);
     int far = 0, step = 0;
     if (farthest > 0) {
         scale_end(farthest, &far, &step);
@@ -268,14 +332,32 @@ static void build(lv_obj_t *scr, int arg) {
     /* ten stages in two rows of five, fifteen in three, twenty in four; more go in pages */
     int rows = m->n_stages <= 10 ? 2 : m->n_stages <= 15 ? 3 : 4;
     int card_h = (640 - GRID_Y - (rows - 1) * ST_GAP) / rows;
-    int shown = m->n_stages <= 20 ? m->n_stages : 19;
-    for (int i = 0; i < shown; i++) {
+    static int order[256];
+    int n = st_data_order(order, 256);
+    int first[16], count[16], pages = 0;
+    for (int at = 0; at < n && pages < 16;) {
+        int room = PAGE - (at ? 1 : 0);
+        int take = at + room >= n ? n - at : room - 1;
+        first[pages] = at;
+        count[pages++] = take;
+        at += take;
+    }
+    int page = arg >= 0 && arg < pages ? arg : 0;
+    int slot = 0;
+    if (page > 0) {
+        lead_card(scr, slot++, card_h, "Earlier", order, first[page - 1], count[page - 1], page - 1);
+    }
+    for (int k = 0; k < count[page]; k++, slot++) {
+        int i = order[first[page] + k];
         st_data_stage(i, &st);
-        stage_card(scr, ST_X0 + (i % 5) * (CARD_W + ST_GAP), GRID_Y + (i / 5) * (card_h + ST_GAP), card_h, i, &st,
-                   far, step);
+        stage_card(scr, ST_X0 + (slot % 5) * (CARD_W + ST_GAP), GRID_Y + (slot / 5) * (card_h + ST_GAP), card_h, i,
+                   &st, far, step);
+    }
+    if (page + 1 < pages) {
+        lead_card(scr, slot, card_h, "Later", order, first[page + 1], count[page + 1], page + 1);
     }
     char enter[32];
-    int next = st_data_next();
+    int next = page == 0 ? st_data_next() : order[first[page]];
     snprintf(enter, sizeof enter, "open %s %s", "stage", next >= 0 ? m->stages[next].id : "");
     const char *keys[] = {"Enter", enter, "\xe2\x86\x90 \xe2\x86\x92 \xe2\x86\x91 \xe2\x86\x93", "stages", "W R S",
                           "the other parts", NULL};

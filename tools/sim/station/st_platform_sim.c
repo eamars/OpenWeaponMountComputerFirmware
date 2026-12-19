@@ -3,7 +3,8 @@
  * clock, the links, the battery, the wind) comes from a world file, so a screen can be shown in any state.
  *
  * world.json: {"clock": "08:40", "links": {"rifle": "quiet", "kestrel": "live"}, "battery": 82,
- *              "wind": {"speed_ms": 2.0, "gust_ms": 3.5, "from_deg": 290, "readings": 3, "window_min": 2},
+ *              "wind": {"speed_ms": 2.0, "gust_ms": 3.5, "from_deg": 290, "readings": 3, "window_min": 2,
+ *                       "line_deg": 200 (the Kestrel's direction of fire as it read the wind; absent when typed)},
  *              "attitude": {"yaw_deg": 24, "inclination_deg": 2}, "north": {"offset_deg": 232, "how": "rifle",
  *              "at": "08:36"}, "keyboard": true, "settings": {"match": "...", "rifle": "..."}}
  */
@@ -82,6 +83,9 @@ st_wind_t st_platform_wind(void) {
     w.from_deg = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "from_deg"));
     w.readings = (int)cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "readings"));
     w.window_min = (int)cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "window_min"));
+    const cJSON *line = cJSON_GetObjectItemCaseSensitive(o, "line_deg");
+    w.has_line = cJSON_IsNumber(line);
+    w.line_deg = w.has_line ? line->valuedouble : 0;
     return w;
 }
 
@@ -121,6 +125,7 @@ void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg) {
     put(w, "speed_ms", speed_ms);
     put(w, "gust_ms", gust_ms);
     put(w, "from_deg", from_deg);
+    cJSON_DeleteItemFromObjectCaseSensitive(w, "line_deg");     /* typed as a bearing: read against no line */
 }
 
 st_attitude_t st_platform_attitude(void) {

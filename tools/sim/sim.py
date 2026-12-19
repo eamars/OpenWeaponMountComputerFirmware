@@ -6,7 +6,8 @@
 The screens are the station's own sources (station/main/ui, station/main/services), built with Visual Studio's C
 compiler, CMake and Ninja against the LVGL and cJSON the station's build fetched (run `idf.py set-target esp32p4`
 in station/ once) and SDL2's Visual Studio package (OWMC_SDL2_DIR, or --sdl2). The card is tools/sim/card (made by
-make_card.py from the boards' match, made when missing; card_targets is 35.3's, card_changed 35.7's), the world (clock, links, battery, wind) tools/sim/world.json.
+make_card.py from the boards' match, made when missing; card_targets is 35.3's, card_changed 35.7's, card_extremes 35.9's: run
+station_sim with --card tools/sim/card_extremes --match forty_stages), the world (clock, links, battery, wind) tools/sim/world.json.
 Python from the venv at the repo root.
 """
 import argparse
@@ -49,7 +50,7 @@ def main():
     ap.add_argument("--world", type=pathlib.Path, default=HERE / "world.json")
     ap.add_argument("--sdl2", default=os.environ.get("OWMC_SDL2_DIR", r"C:\workspace\third_party\SDL2-2.32.10"))
     args = ap.parse_args()
-    if not all((HERE / c).exists() for c in ("card", "card_targets", "card_changed")):
+    if not all((HERE / c).exists() for c in ("card", "card_targets", "card_changed", "card_extremes")):
         subprocess.run([sys.executable, str(HERE / "make_card.py")], check=True)
     exe = build(args.sdl2)
     cmd = [str(exe), "--card", str(args.card), "--world", str(args.world)]

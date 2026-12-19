@@ -32,6 +32,8 @@ typedef struct {
     double speed_ms, gust_ms, from_deg;     /* the wind in use: its average, its gust, where it comes from */
     int readings;                           /* how many readings it is the average of */
     int window_min;                         /* over the last 2, 5 or 10 minutes */
+    bool has_line;                          /* the line its direction was read against: the Kestrel's direction of */
+    double line_deg;                        /* fire, a bearing; a target not aimed is on it (T1's line, as the unit) */
 } st_wind_t;
 
 /* The card's folder: "/sdcard" on the Tab5 */

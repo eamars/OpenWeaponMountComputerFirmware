@@ -39,6 +39,9 @@ lv_obj_t *st_action(lv_obj_t *parent, int x, int y, int w, int h, const char *la
 /* Look here: a filled yellow tag, never under BODY. Placed by its parent's layout, or moved after */
 lv_obj_t *st_tag(lv_obj_t *parent, const char *words, int size);
 
+/* A tag cut tighter, 6 px each side, for a narrow card */
+lv_obj_t *st_tag_tight(lv_obj_t *parent, const char *words, int size);
+
 /* The back button, 96 x 96 */
 lv_obj_t *st_back(lv_obj_t *parent, int x, int y);
 

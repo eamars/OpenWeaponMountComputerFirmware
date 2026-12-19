@@ -125,7 +125,7 @@ static void target_row(lv_obj_t *parent, int y, const st_stage_t *st, int i, dou
 
     /* its holds, on its own line (on T1's when not aimed) */
     st_hold_t h;
-    double line = t->has_bearing ? t->bearing_deg : ref;
+    double line = st_data_line(st, i, NULL);
     /* a range being typed shows its holds as it is typed */
     match_range_t range = t->range;
     if (open && !s_t.direction && s_t.typed[0]) {

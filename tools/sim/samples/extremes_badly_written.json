@@ -1,0 +1,155 @@
+{
+ "format": "owmc-match/2",
+ "match": {
+  "name": "Extremes: a file written badly",
+  "wind_flags": "yes"
+ },
+ "stages": [
+  {
+   "id": "2",
+   "name": "Out of order",
+   "time": {
+    "s": 120
+   },
+   "rounds": 2,
+   "targets": [
+    {
+     "id": "T1",
+     "look": "plate",
+     "range": {
+      "m": 120
+     }
+    }
+   ],
+   "steps": [
+    {
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 2
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "Two at T1."
+  },
+  {
+   "id": "1",
+   "name": "Names a missing target",
+   "time": {
+    "s": 120
+   },
+   "rounds": 2,
+   "targets": [
+    {
+     "id": "T1",
+     "look": "plate",
+     "range": {
+      "m": 90
+     }
+    }
+   ],
+   "steps": [
+    {
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "engage": [
+      {
+       "target": "T9",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "T1 then T9."
+  },
+  {
+   "id": "2",
+   "name": "A second stage 2",
+   "time": {
+    "s": 120
+   },
+   "rounds": 2,
+   "targets": [
+    {
+     "id": "T1",
+     "look": "plate",
+     "range": {
+      "m": 0
+     }
+    },
+    {
+     "id": "T2",
+     "look": "plate",
+     "range": {
+      "m": 5000
+     }
+    }
+   ],
+   "steps": [
+    {
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      }
+     ]
+    },
+    {
+     "engage": [
+      {
+       "target": "T2",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "Ranges nobody can shoot."
+  },
+  {
+   "id": "5",
+   "name": "After a gap",
+   "time": {
+    "s": 120
+   },
+   "rounds": 1,
+   "targets": [
+    {
+     "id": "T1",
+     "look": "plate",
+     "range": {
+      "m": 150
+     }
+    }
+   ],
+   "steps": [
+    {
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "Stages 3 and 4 are missing."
+  },
+  {
+   "name": "No number at all",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "?"
+  }
+ ]
+}

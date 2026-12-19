@@ -41,7 +41,6 @@ static int rows_of(int stage, plan_row_t *rows) {
     st_stage_t st;
     st_data_stage(stage, &st);
     st_wind_t w = st_platform_wind();
-    double ref = st.n > 0 && st.t[0].has_bearing ? st.t[0].bearing_deg : 0;
     for (int i = 0; i < n; i++) {
         memset(&rows[i], 0, sizeof rows[i]);
         rows[i].shot = shots[i];
@@ -51,7 +50,7 @@ static int rows_of(int stage, plan_row_t *rows) {
                 continue;
             }
             rows[i].range_m = match_range_m(t->range);
-            double line = t->has_bearing ? t->bearing_deg : ref;
+            double line = st_data_line(&st, k, NULL);
             rows[i].known = w.known && st_holds_for(rows[i].range_m, w.speed_ms, w.gust_ms, w.from_deg - line,
                                                     &rows[i].dope);
         }

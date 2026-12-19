@@ -179,6 +179,11 @@ void st_nav_refresh(void) {
     rebuild();
 }
 
+void st_nav_replace(int arg) {
+    s_stack[s_depth - 1].arg = arg;
+    rebuild();
+}
+
 const st_page_t *st_nav_current(int *arg) {
     if (arg) {
         *arg = s_stack[s_depth - 1].arg;

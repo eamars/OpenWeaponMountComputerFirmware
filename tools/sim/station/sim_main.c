@@ -3,6 +3,7 @@
  *
  *   station_sim [--card DIR] [--world FILE]                       a window: the mouse is a finger, the keys the Tab5's
  *   station_sim [--card DIR] [--world FILE] --snap OUT PAGE...    each page ("match", "stage/3") to OUT/<page>.png
+ *   --match NAME before --snap: that match folder in use in place of the world's (the world file is not changed)
  *
  * A page may be followed by keys pressed once it is open, after a '+': "targets/8+{down}135" opens stage 9's
  * targets, presses the down arrow, then types 135. Keys by name: {up} {down} {left} {right} {enter} {esc} {tab}
@@ -126,13 +127,15 @@ static void settle(void) {
 }
 
 int main(int argc, char **argv) {
-    const char *card = "tools/sim/card", *world = "tools/sim/world.json", *snap = NULL;
+    const char *card = "tools/sim/card", *world = "tools/sim/world.json", *snap = NULL, *match = NULL;
     int first_page = argc;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--card") == 0 && i + 1 < argc) {
             card = argv[++i];
         } else if (strcmp(argv[i], "--world") == 0 && i + 1 < argc) {
             world = argv[++i];
+        } else if (strcmp(argv[i], "--match") == 0 && i + 1 < argc) {
+            match = argv[++i];
         } else if (strcmp(argv[i], "--snap") == 0 && i + 1 < argc) {
             snap = argv[++i];
             first_page = i + 1;
@@ -140,6 +143,9 @@ int main(int argc, char **argv) {
         }
     }
     sim_station_set(card, world);
+    if (match) {
+        st_platform_set_setting("match", match);
+    }
     lv_init();
     lv_tick_set_cb(ticks);
 

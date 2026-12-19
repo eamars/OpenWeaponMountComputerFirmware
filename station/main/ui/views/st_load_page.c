@@ -73,8 +73,15 @@ static void build(lv_obj_t *scr, int arg) {
         lv_obj_t *col = st_stacked(st_box(r, x, 0, LW - x - 20, 104), 0);
         lv_obj_set_event_bubble(lv_obj_get_parent(col), true);
         char line[48];
-        snprintf(line, sizeof line, "%d stages%s", f->stages, f->with_range == 0 ? " \xe2\x80\xa2 no ranges yet" : "");
-        st_line(col, f->name, ST_BODY, st_c->ink, LW - x - 20);
+        if (f->refused) {
+            st_copy(line, sizeof line, "can't be used");
+        } else {
+            snprintf(line, sizeof line, "%d stages%s", f->stages,
+                     f->with_range == 0 ? " \xe2\x80\xa2 no ranges yet" : "");
+        }
+        lv_obj_t *nl = st_line(col, f->name, ST_BODY, st_c->ink, LW - x - 20);
+        lv_label_set_long_mode(nl, LV_LABEL_LONG_MODE_DOTS);         /* one line: the whole name is beside */
+        lv_obj_set_height(nl, lv_font_get_line_height(st_font(ST_BODY)));
         st_line(col, line, ST_CAP, st_c->caption, 0);
         st_on_tap(r, open_tap, (void *)(intptr_t)i);
         st_focus_add(r, i == s_open);
@@ -93,7 +100,21 @@ static void build(lv_obj_t *scr, int arg) {
         st_line(wait, "Not on Wi-Fi: a match comes on the card", ST_CAP, st_c->caption, LW - 40);
     }
 
-    /* what the open file holds, what it lacks */
+    /* a file that is not a match file: why, and that nothing changed (35.9) */
+    if (s_open >= 0 && s_open < s_n && s_files[s_open].refused) {
+        lv_obj_t *col = st_stacked(st_box(scr, RX, ST_EDGE, RW, 624), 0);
+        lv_obj_set_flex_align(col, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        lv_obj_set_style_pad_hor(col, 24, 0);
+        lv_obj_set_style_pad_top(col, 22, 0);
+        lv_obj_set_style_margin_bottom(st_tag(col, "Can not use this file", ST_BODY), 16, 0);
+        lv_obj_t *why = st_text(col, 0, 0, RW - 48, s_files[s_open].refusal, ST_BODY, st_c->ink, LV_TEXT_ALIGN_LEFT,
+                                38);
+        lv_obj_set_pos(why, 0, 0);
+        const char *keys[] = {"\xe2\x86\x91 \xe2\x86\x93", "matches", "Esc", "back", NULL};
+        st_key_strip(scr, keys);
+        return;
+    }
+    /* what the open file holds, what it lacks: a file with problems, the first four and how many more */
     if (s_open >= 0 && s_open < s_n) {
         const st_summary_t *f = &s_files[s_open];
         lv_obj_t *sum = st_box(scr, RX, ST_EDGE, RW, 512);
@@ -105,15 +126,25 @@ static void build(lv_obj_t *scr, int arg) {
         lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
         st_line(col, f->name, 32, st_c->ink, RW - 48);
         char sub[64];
-        snprintf(sub, sizeof sub, "%d stages \xe2\x80\xa2 %d rounds \xe2\x80\xa2 %d targets", f->stages, f->rounds,
-                 f->targets);
-        lv_obj_set_style_margin_bottom(st_line(col, sub, ST_CAP, st_c->caption, 0), 22, 0);
-        for (int i = 0; i < f->n_checks; i++) {
+        if (f->problems == 0) {
+            snprintf(sub, sizeof sub, "%d stages \xe2\x80\xa2 %d rounds \xe2\x80\xa2 %d targets", f->stages,
+                     f->rounds, f->targets);
+            lv_obj_set_style_margin_bottom(st_line(col, sub, ST_CAP, st_c->caption, 0), 22, 0);
+        } else {
+            lv_obj_set_style_margin_bottom(lv_obj_get_child(col, 0), 16, 0);
+        }
+        int shown = f->n_checks > 4 ? 4 : f->n_checks;
+        for (int i = 0; i < shown; i++) {
             const st_check_t *c = &f->checks[i];
             lv_obj_t *h = c->ok ? st_line(col, c->words, ST_BODY, st_c->ink, RW - 48) : st_tag(col, c->words, ST_CAP);
             lv_obj_t *d = st_line(col, c->detail, ST_CAP, st_c->caption, RW - 48);
             lv_obj_set_style_margin_bottom(c->detail[0] ? d : h, 18, 0);
             lv_obj_set_hidden(d, !c->detail[0]);
+        }
+        if (f->n_checks > shown) {
+            char more[32];
+            snprintf(more, sizeof more, "%d more to check", f->n_checks - shown);
+            st_line(col, more, ST_BODY, st_c->ink, 0);
         }
         lv_obj_t *use = st_card(scr, RX, 544, RW, 96, st_c->main, true);
         st_centred(use, "Use this match", 30, st_c->on, NULL, st_c->on, ST_CAP);
@@ -130,7 +161,7 @@ static bool key(uint32_t k, int arg) {
         st_nav_refresh();
         return true;
     }
-    if (k == LV_KEY_ENTER) {
+    if (k == LV_KEY_ENTER && s_open >= 0 && s_open < s_n && !s_files[s_open].refused) {
         use_tap(NULL);
         return true;
     }

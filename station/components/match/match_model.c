@@ -417,6 +417,10 @@ match_t *match_read(const char *json_text, size_t len, char problem[MATCH_PROBLE
     for (int i = 0; i < m->n_stages; i++) {
         snprintf(r.path, sizeof r.path, "stages[%d]", i);
         read_stage(&r, cJSON_GetArrayItem(stages, i), defs, &m->stages[i]);
+        if (!m->stages[i].id) {             /* kept, named "?", and said (it can't be planned) */
+            m->stages[i].id = "?";
+            m->stages[i].no_id = true;
+        }
     }
     return m;
 }

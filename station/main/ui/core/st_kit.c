@@ -306,3 +306,10 @@ lv_obj_t *st_choice(lv_obj_t *parent, int x, int y, int w, int h, const char *la
     lv_obj_center(row);
     return b;
 }
+
+lv_obj_t *st_tag_tight(lv_obj_t *parent, const char *words, int size) {
+    lv_obj_t *t = st_tag(parent, words, size);
+    lv_obj_set_style_pad_hor(t, 6, 0);
+    lv_obj_set_width(t, st_text_width(words, size < ST_BODY ? ST_BODY : size) + 12);
+    return t;
+}

@@ -10,7 +10,8 @@
   "gust_ms": 3.5,
   "from_deg": 290,
   "readings": 3,
-  "window_min": 2
+  "window_min": 2,
+  "line_deg": 200
  },
  "settings": {
   "match": "2027-03-06_rimfire-prs-round-two",

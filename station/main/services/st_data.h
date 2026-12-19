@@ -20,6 +20,9 @@ typedef enum {
     ST_STATE_AGAIN,     /* on the rifle, and the wind moved its holds since: Send again */
     ST_STATE_SENT,      /* sent before, shot and done */
     ST_STATE_PLAN,      /* no holds to work out (no rifle, or no resolver): the stage as printed */
+    ST_STATE_CANT,      /* the file makes it impossible to plan (no number, a shot at a target it lacks): Can't plan */
+    ST_STATE_CHECK,     /* a range nobody can shoot: Check range */
+    ST_STATE_BEYOND,    /* every target past the rifle's reach: Beyond reach */
 } st_state_t;
 
 typedef struct {
@@ -30,6 +33,7 @@ typedef struct {
     double bearing_deg;         /* from north, as the unit's compass gives it */
     bool aimed;                 /* aimed with the station; else typed */
     bool pulled;                /* taken out at the match (35.7): kept in the table, struck through, not on the rifle */
+    bool bad_range;             /* a range nobody can shoot (not 1 to 3000 m): kept as written, no holds */
 } st_target_t;
 
 typedef struct {
@@ -39,6 +43,7 @@ typedef struct {
     st_state_t state;
     char sent_at[8];            /* when it was last sent, "" when never */
     double sent_wind_ms, sent_gust_ms, sent_from_deg;
+    char cant[112];             /* why it can't be planned, "" when it can */
     bool changed;               /* changed at the match (35.7) */
     bool change_unsent;         /* changed since it was sent: it goes again */
     char changed_at[8];
@@ -83,17 +88,32 @@ typedef struct {
     char detail[128];
 } st_check_t;
 
+#define ST_CHECKS_MAX 16
+
 typedef struct {
+    bool refused;               /* not a match file the station can use: `refusal` says why, and nothing changed */
+    char refusal[200];
+    int problems;               /* things to check in the file itself (35.9); the checks are those, else the content */
     char name[96];              /* the match's own name */
     char folder[64];            /* its folder under the card's matches/ */
     char date[11];
     int stages, rounds, targets, with_range;
-    st_check_t checks[4];
+    st_check_t checks[ST_CHECKS_MAX];
     int n_checks;
 } st_summary_t;
 
 /* The matches on the card, the newest first */
 int st_data_matches(st_summary_t *out, int max);
+
+/* A target's line for its wind hold, a bearing: its own once aimed; else T1's, as on the unit; before T1 is aimed,
+ * the line the wind was read against. *known false when there is none (a wind typed as a bearing, nothing aimed). */
+double st_data_line(const st_stage_t *st, int i, bool *known);
+
+/* The match in use's checks (35.9: "8 to check" beside Load a match) */
+void st_data_checks(st_summary_t *out);
+
+/* The stages in the order shown: by number, those with none last, two with one number in the file's order */
+int st_data_order(int *out, int max);
 
 /* The match in use's folder, "" with none */
 const char *st_data_in_use(void);
