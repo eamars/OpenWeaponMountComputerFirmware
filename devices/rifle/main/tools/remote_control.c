@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "rc_snap.h"
 #include "settings_ui.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -1402,37 +1403,12 @@ static bool rc_cmd_pmic_regs(char *reply, size_t reply_size, const char *tdie) {
 }
 
 
-// Debug: copy what the screen shows and print it, for layout checks without a camera (ADR-006). The image is
-// RGB565 (LVGL's byte order), run-length encoded as little-endian (uint16 count, uint16 pixel) pairs, printed as
-// base64 lines "@sd <data>" between "@snap <w> <h> rgb565rle" and the reply. The copy lives in PSRAM only while
-// it is printed
-#define RC_SNAP_PAIRS_PER_LINE 96    // 384 bytes of pairs, 512 characters of base64 per line
+// Debug: copy what the screen shows and print it, for layout checks without a camera (ADR-006), in the snap's format
+// (components/rc_snap). The copy lives in PSRAM only while it is printed
 
-static const char rc_base64_chars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-HEAPS_CAPS_ATTR static uint8_t rc_snap_pairs[RC_SNAP_PAIRS_PER_LINE * 4];
-HEAPS_CAPS_ATTR static char rc_snap_line[4 + (RC_SNAP_PAIRS_PER_LINE * 4 / 3 + 1) * 4 + 2];
-
-// Write one data line from the first `len` bytes of rc_snap_pairs
-static void rc_snap_write_line(size_t len) {
-    size_t out = 0;
-    memcpy(rc_snap_line, "@sd ", 4);
-    out = 4;
-    for (size_t i = 0; i < len; i += 3) {
-        uint32_t v = (uint32_t) rc_snap_pairs[i] << 16;
-        if (i + 1 < len) {
-            v |= (uint32_t) rc_snap_pairs[i + 1] << 8;
-        }
-        if (i + 2 < len) {
-            v |= rc_snap_pairs[i + 2];
-        }
-        rc_snap_line[out++] = rc_base64_chars[(v >> 18) & 0x3F];
-        rc_snap_line[out++] = rc_base64_chars[(v >> 12) & 0x3F];
-        rc_snap_line[out++] = (i + 1 < len) ? rc_base64_chars[(v >> 6) & 0x3F] : '=';
-        rc_snap_line[out++] = (i + 2 < len) ? rc_base64_chars[v & 0x3F] : '=';
-    }
-    rc_snap_line[out] = '\0';
-    rc_write_line(rc_snap_line);
+static void rc_snap_line(const char *line, void *ctx) {
+    (void) ctx;
+    rc_write_line(line);
 }
 
 
@@ -1492,49 +1468,7 @@ static bool rc_cmd_snap(char *reply, size_t reply_size) {
 
     uint32_t w = snap->header.w;
     uint32_t h = snap->header.h;
-    uint32_t stride = snap->header.stride;
-    char header[48];
-    snprintf(header, sizeof(header), "@snap %" PRIu32 " %" PRIu32 " rgb565rle", w, h);
-    rc_write_line(header);
-
-    // Pixels in row order; a run may cross rows
-    size_t pair_bytes = 0;
-    uint32_t lines = 0;
-    uint16_t run_pixel = 0;
-    uint32_t run_count = 0;
-    for (uint32_t y = 0; y < h; y++) {
-        const uint16_t * row = (const uint16_t *) (snap->data + y * stride);
-        for (uint32_t x = 0; x < w; x++) {
-            uint16_t pixel = row[x];
-            if (run_count > 0 && pixel == run_pixel && run_count < UINT16_MAX) {
-                run_count++;
-                continue;
-            }
-            if (run_count > 0) {
-                rc_snap_pairs[pair_bytes++] = run_count & 0xFF;
-                rc_snap_pairs[pair_bytes++] = run_count >> 8;
-                rc_snap_pairs[pair_bytes++] = run_pixel & 0xFF;
-                rc_snap_pairs[pair_bytes++] = run_pixel >> 8;
-                if (pair_bytes == sizeof(rc_snap_pairs)) {
-                    rc_snap_write_line(pair_bytes);
-                    pair_bytes = 0;
-                    lines++;
-                }
-            }
-            run_pixel = pixel;
-            run_count = 1;
-        }
-    }
-    if (run_count > 0) {
-        rc_snap_pairs[pair_bytes++] = run_count & 0xFF;
-        rc_snap_pairs[pair_bytes++] = run_count >> 8;
-        rc_snap_pairs[pair_bytes++] = run_pixel & 0xFF;
-        rc_snap_pairs[pair_bytes++] = run_pixel >> 8;
-    }
-    if (pair_bytes > 0) {
-        rc_snap_write_line(pair_bytes);
-        lines++;
-    }
+    uint32_t lines = rc_snap_print(snap->data, w, h, snap->header.stride, rc_snap_line, NULL);
 
     lv_draw_buf_destroy(snap);
 

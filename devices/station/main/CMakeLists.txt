@@ -5,4 +5,4 @@ file(GLOB_RECURSE SRC_FILES "*.c")  # a new file needs `idf.py reconfigure`
 idf_component_register(SRCS ${SRC_FILES}
                        INCLUDE_DIRS app services ui ui/core ui/views fonts skins tools
                        REQUIRES lvgl match cjson resolver m5stack_tab5 nvs_flash esp_lvgl_port esp_hosted
-                                esp_driver_usb_serial_jtag espcoredump esp_psram esp_timer esp_app_format)
+                                esp_driver_usb_serial_jtag espcoredump esp_psram esp_timer esp_app_format rc_snap)

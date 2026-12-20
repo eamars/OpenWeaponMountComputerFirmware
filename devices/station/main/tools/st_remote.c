@@ -23,6 +23,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "lvgl.h"
+#include "rc_snap.h"
 #include "st_c6.h"
 #include "st_nav.h"
 #include "st_platform.h"
@@ -32,7 +33,6 @@
 #define CMD_LINE_MAX 128
 #define CMD_REPLY_MAX 1024
 #define LVGL_WAIT_MS 3000
-#define PAIRS_PER_LINE 96               /* 384 bytes of (count, pixel) pairs: 512 characters of base64 a line */
 
 static char s_line[CMD_LINE_MAX + 1];
 static char s_reply[CMD_REPLY_MAX];
@@ -156,25 +156,11 @@ static void cmd_lastreset(void) {
 
 /* ---- snap ----------------------------------------------------------------------------------------------------------- */
 
-static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-static uint8_t s_pairs[PAIRS_PER_LINE * 4];
-static char s_sd[4 + PAIRS_PER_LINE * 4 / 3 * 4 + 8];
 static lv_draw_buf_t *s_snap;
 
-static void sd_line(size_t len) {
-    size_t out = 4;
-    memcpy(s_sd, "@sd ", 4);
-    for (size_t i = 0; i < len; i += 3) {
-        uint32_t v = (uint32_t)s_pairs[i] << 16;
-        v |= i + 1 < len ? (uint32_t)s_pairs[i + 1] << 8 : 0;
-        v |= i + 2 < len ? s_pairs[i + 2] : 0;
-        s_sd[out++] = B64[(v >> 18) & 0x3F];
-        s_sd[out++] = B64[(v >> 12) & 0x3F];
-        s_sd[out++] = i + 1 < len ? B64[(v >> 6) & 0x3F] : '=';
-        s_sd[out++] = i + 2 < len ? B64[v & 0x3F] : '=';
-    }
-    s_sd[out] = 0;
-    printf("%s\n", s_sd);
+static void snap_line(const char *line, void *ctx) {
+    (void)ctx;
+    printf("%s\n", line);
 }
 
 /* The page and what is open over it (a dialog, on the top layer, which a copy of the screen leaves out: moved onto
@@ -205,43 +191,8 @@ static void cmd_snap(void) {
         reply("@err nomem");
         return;
     }
-    uint32_t w = s_snap->header.w, h = s_snap->header.h, stride = s_snap->header.stride, lines = 0;
-    printf("@snap %" PRIu32 " %" PRIu32 " rgb565rle\n", w, h);
-    size_t n = 0;
-    uint16_t run_pixel = 0;
-    uint32_t run = 0;
-    for (uint32_t y = 0; y < h; y++) {
-        const uint16_t *row = (const uint16_t *)(s_snap->data + y * stride);
-        for (uint32_t x = 0; x < w; x++) {
-            if (run > 0 && row[x] == run_pixel && run < UINT16_MAX) {
-                run++;
-                continue;
-            }
-            if (run > 0) {
-                s_pairs[n++] = run & 0xFF;
-                s_pairs[n++] = run >> 8;
-                s_pairs[n++] = run_pixel & 0xFF;
-                s_pairs[n++] = run_pixel >> 8;
-                if (n == sizeof s_pairs) {
-                    sd_line(n);
-                    n = 0;
-                    lines++;
-                }
-            }
-            run_pixel = row[x];
-            run = 1;
-        }
-    }
-    if (run > 0) {
-        s_pairs[n++] = run & 0xFF;
-        s_pairs[n++] = run >> 8;
-        s_pairs[n++] = run_pixel & 0xFF;
-        s_pairs[n++] = run_pixel >> 8;
-    }
-    if (n > 0) {
-        sd_line(n);
-        lines++;
-    }
+    uint32_t w = s_snap->header.w, h = s_snap->header.h;
+    uint32_t lines = rc_snap_print(s_snap->data, w, h, s_snap->header.stride, snap_line, NULL);
     lv_draw_buf_destroy(s_snap);
     s_snap = NULL;
     reply("@ok snap %" PRIu32 " %" PRIu32 " lines=%" PRIu32, w, h, lines);
