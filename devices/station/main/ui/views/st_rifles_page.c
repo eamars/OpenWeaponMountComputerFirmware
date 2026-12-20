@@ -27,6 +27,40 @@ static struct {
 
 static st_rifle_t s_list[MAX];
 
+/* The list in the order it opened with: the rifle in use first, then the latest used. Using one changes both, but the
+ * rows stay where they stand until the page is left, so a touch never moves the row under it. */
+static char s_order[MAX][48];
+static int s_n_order;
+
+static int keep_order(int n) {
+    if (!st_nav_again()) {
+        for (int i = 0; i < n; i++) {
+            st_copy(s_order[i], sizeof s_order[i], s_list[i].name);
+        }
+        s_n_order = n;
+        return n;
+    }
+    static st_rifle_t sorted[MAX];
+    bool placed[MAX] = {false};
+    int k = 0;
+    for (int o = 0; o < s_n_order; o++) {           /* those it opened with, where they stood */
+        for (int i = 0; i < n; i++) {
+            if (!placed[i] && strcmp(s_list[i].name, s_order[o]) == 0) {
+                sorted[k++] = s_list[i];
+                placed[i] = true;
+                break;
+            }
+        }
+    }
+    for (int i = 0; i < n; i++) {                   /* any added since, after them */
+        if (!placed[i]) {
+            sorted[k++] = s_list[i];
+        }
+    }
+    memcpy(s_list, sorted, (size_t)k * sizeof *s_list);
+    return k;
+}
+
 /* Any part of its name or calibre, case aside */
 static bool matches(const st_rifle_t *r, const char *find) {
     if (!find[0]) {
@@ -133,7 +167,7 @@ static void build(lv_obj_t *scr, int arg) {
 static void build_list(lv_obj_t *scr, int arg) {
     (void)arg;
     st_frame(scr, "Rifles", ST_FRAME_BACK);
-    int n = st_rifles_list(s_list, MAX, false);
+    int n = keep_order(st_rifles_list(s_list, MAX, false));
     static st_rifle_t removed[MAX];
     int n_removed = st_rifles_list(removed, MAX, true);
     st_rifle_t in_use;

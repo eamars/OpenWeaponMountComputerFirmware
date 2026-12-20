@@ -61,6 +61,10 @@ const st_page_t *st_nav_current(int *arg);
  * as it takes. Opened anew, it starts at its top. */
 void st_nav_list(lv_obj_t *list, lv_obj_t *shown);
 
+/* While a page is built: whether it is made again in its place (a tap, a key, new data) rather than opened. What a
+ * touch changes changes in its place: a list keeps the order it opened with until the page is left. */
+bool st_nav_again(void);
+
 /* While a page is built: a thing the keys can reach, in reading order; `first` is where the focus starts */
 void st_focus_add(lv_obj_t *obj, bool first);
 

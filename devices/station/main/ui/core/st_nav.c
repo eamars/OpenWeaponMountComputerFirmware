@@ -29,6 +29,7 @@ static int s_n_focus, s_at;
 static bool s_keys_in_use;
 static void (*s_modal)(uint32_t key);         /* what is open over the page takes the keys */
 static bool s_on_rail;                          /* Tab put the keys on the rail: the arrows move between its actions */
+static bool s_again;                         /* the page being built is made again in its place, not opened */
 static bool s_page_moved;                   /* the page's own key moved what is picked: the focus goes with it */
 
 #define LISTS_MAX 4
@@ -191,6 +192,7 @@ static void build_now(void) {
     lv_obj_set_style_bg_opa(s_scr, LV_OPA_COVER, 0);
     lv_obj_set_clickable(s_scr, true);
     lv_obj_add_event_cb(s_scr, touched, LV_EVENT_PRESSED, NULL);
+    s_again = again;
     top->page->build(s_scr, top->arg);
     ring_make();
     if (keep >= 0 && keep < s_n_focus) {
@@ -277,6 +279,10 @@ void st_nav_place(const st_page_t *page) {
         s_stack[s_depth++] = (entry_t){.page = page, .arg = 0};
     }
     rebuild();
+}
+
+bool st_nav_again(void) {
+    return s_again;
 }
 
 void st_nav_refresh(void) {
