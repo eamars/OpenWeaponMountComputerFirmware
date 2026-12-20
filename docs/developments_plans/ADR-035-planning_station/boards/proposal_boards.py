@@ -774,7 +774,8 @@ FRAME_PLACES = [("Main action", f"{RAIL_W_} × {ACTION_H}", "Action 1, in orange
                  "One action the page's content offers: a verb at 32 px, a second line at 24 px. Never an on/off "
                  "switch: that is a choice of two in the content."),
                 (f"Status 1 to {STATUS_ROWS}", f"{RAIL_W_} × {STATUS_ROW}",
-                 "One link (the rifle's unit, the Kestrel, the timer) or the battery: its icon and words at 24 px."),
+                 "One link (the rifle's unit, the Kestrel, the timer) or the battery: its icon and words at 24 px. "
+                 "Numbered from the bottom: Status 1, the battery, at the rail's foot; each link above the last."),
                 ("Back", f"{BACK_W} × {TITLE_H}", "To the page before; Esc too. Not on the first page."),
                 ("Title", f"{TITLE_W} × {TITLE_H}", "The page's name: one line at 32 px."),
                 ("Content", f"{CONTENT_W} × {BODY_H}", "Everything the page shows.")]
@@ -856,11 +857,12 @@ QUESTION_PLACES = [(f"Answer 1 to {ACTIONS}", f"{RAIL_W_} × {ACTION_H}",
 
 
 def status_rows():
-    return "".join(slot(RAIL_X, STATUS_Y + i * STATUS_ROW, RAIL_W_, STATUS_ROW,
+    """The status lines, numbered from the bottom: Status 1 at the rail's foot, the last innermost."""
+    return "".join(slot(RAIL_X, 704 - (i + 1) * STATUS_ROW, RAIL_W_, STATUS_ROW,
                         f"Status {i + 1}  ·  {RAIL_W_} × {STATUS_ROW}",
                         "border-radius:0;border-width:1px 2px;" if 0 < i < STATUS_ROWS - 1 else
-                        ("border-radius:12px 12px 0 0;border-bottom-width:1px;" if i == 0 else
-                         "border-radius:0 0 12px 12px;border-top-width:1px;"))
+                        ("border-radius:0 0 12px 12px;border-top-width:1px;" if i == 0 else
+                         "border-radius:12px 12px 0 0;border-bottom-width:1px;"))
                    for i in range(STATUS_ROWS))
 
 
@@ -1165,7 +1167,8 @@ def status_lines(links=("Rifle", "Kestrel"), live=("Kestrel",), battery=82):
     lines.append(f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, kit.rail_icon("battery"))}'
                  f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">'
                  f'{battery}%</div></div>')
-    return "".join(box(RAIL_X + 4, STATUS_Y + i * STATUS_ROW + 2, RAIL_W_ - 4, 36, ln) for i, ln in enumerate(lines))
+    n = len(lines)                          # seated at the rail's foot: the battery Status 1, the links above it
+    return "".join(box(RAIL_X + 4, 704 - (n - i) * STATUS_ROW + 2, RAIL_W_ - 4, 36, ln) for i, ln in enumerate(lines))
 
 
 def rail_actions(acts):
