@@ -1114,6 +1114,46 @@ def table_screen():
     return screen(frame_parts(body=head + rows + bar))
 
 
+# ---- 35.0, the first page: the places, in 35.18's frame ---------------------------------------------------------------
+
+def place_icon(kind, c=ORANGE):
+    if kind == "practice":                   # a target
+        return (f'<circle cx="12" cy="12" r="9.5" fill="none" stroke="{c}" stroke-width="2.4"></circle>'
+                f'<circle cx="12" cy="12" r="5" fill="none" stroke="{c}" stroke-width="2.4"></circle>'
+                f'<circle cx="12" cy="12" r="1.6" fill="{c}"></circle>')
+    if kind == "dope":                       # a card of rows
+        return (f'<rect x="3" y="2.5" width="18" height="19" rx="2.5" fill="none" stroke="{c}" stroke-width="2.4">'
+                f'</rect><path d="M7 8 L17 8 M7 12 L17 12 M7 16 L13 16" stroke="{c}" stroke-width="2.4" '
+                f'stroke-linecap="round"></path>')
+    return kit.rail_icon(kind, c)
+
+
+PLACES = [("match", "Match"), ("practice", "Practice"), ("dope", "Dope card"), ("weather", "Weather"),
+          ("rifles", "Rifles"), ("settings", "Settings")]
+
+
+def first_page(match=False):
+    w, h = (CONTENT_W - 48) // 4, (BODY_H - 16) // 2
+    shown = PLACES if match else PLACES[1:]
+    tiles = "".join(card(CONTENT_X + (i % 4) * (w + 16), BODY_Y + (i // 4) * (h + 16), w, h,
+                         f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;'
+                         f'justify-content:center;gap:20px">{kit._svg(72, place_icon(kind))}'
+                         f'<div style="font-size:{BODY}px;line-height:38px">{name}</div></div>')
+                    for i, (kind, name) in enumerate(shown))
+    acts = [("Load a match", "", not match)]
+    return screen(rail_actions(acts) + status_lines() +
+                  kit.page_title(CONTENT_X, CONTENT_Y, "Planning station", w=CONTENT_W) + tiles)
+
+
+B0F_TITLE = "35.0 The first page"
+def B0F():
+    return (proposal(B0F_TITLE, "The root of the tree, in 35.18's frame: the places, and no Back. The station starts "
+                                "here with no match loaded; with one, it starts on the match (35.1), and Back leads "
+                                "here.") +
+            row(col(1280, frame_label("NO MATCH LOADED: AS THE STATION STARTS"), first_page()), top=28) +
+            row(col(1280, frame_label("A MATCH LOADED: BACK FROM THE MATCH"), first_page(match=True)), top=48))
+
+
 # ---- 35.1 redrawn in 35.18's frame ---------------------------------------------------------------------------------------
 
 def status_lines(links=("Rifle", "Kestrel"), live=("Kestrel",), battery=82):
@@ -1187,7 +1227,8 @@ def B18():
             row(places_rows(TABLE_PLACES), top=20))
 
 
-BOARDS = [("35.1_station_match", "StationMatch", B1_TITLE, B1),
+BOARDS = [("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
+          ("35.1_station_match", "StationMatch", B1_TITLE, B1),
           ("35.12_station_settings", "StationSettings", B12_TITLE, B12),
           ("35.13_station_practice", "StationPractice", B13_TITLE, B13),
           ("35.14_station_ipsc", "StationIpsc", B14_TITLE, B14),
