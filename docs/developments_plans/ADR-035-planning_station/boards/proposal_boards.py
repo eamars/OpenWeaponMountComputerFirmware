@@ -756,28 +756,53 @@ def B17():
 
 # ---- 35.18 The frame ---------------------------------------------------------------------------------------------------
 
-FRAME_RAIL = 208                         # wide enough for an action's words at 32 px
-STATUS_TOP = 704 - 3 * 36                # the rail's foot: room for three lines of status
-SLOTS = (STATUS_TOP - GAP - EDGE + GAP) // (96 + GAP)      # the most 96 px actions that fit above it: 5
+# The frame's places, in px on the 1280 x 720 screen, fixed: 16 at the edges and between places.
+RAIL_X, RAIL_W_ = 16, 208                # the rail: wide enough for an action's words at 32 px
+ACTION_H, ACTIONS = 96, 4                # at most four actions, each the station's smallest button
+STATUS_Y, STATUS_ROW, STATUS_ROWS = 464, 40, 6        # under the actions, to the bottom edge: 6 rows of 40
+CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H = 240, 16, 1024, 688
+assert 16 + ACTIONS * (ACTION_H + 16) == STATUS_Y and STATUS_Y + STATUS_ROWS * STATUS_ROW == 704
+assert CONTENT_X == RAIL_X + RAIL_W_ + 16 and CONTENT_X + CONTENT_W == 1264
+
+FRAME_PLACES = [(f"Action 1 to {ACTIONS}", f"{RAIL_W_} × {ACTION_H}",
+                 "One action the page's content offers: its words at 32 px, a second line at 24 px."),
+                (f"Status 1 to {STATUS_ROWS}", f"{RAIL_W_} × {STATUS_ROW}",
+                 "One link (the rifle's unit, the Kestrel, the timer) or the battery: its icon and words at 24 px."),
+                ("Content", f"{CONTENT_W} × {CONTENT_H}", "Everything the page shows.")]
 
 
-def slot(x, y, w, h):
-    """A placeholder: a place in the frame, nothing in it yet."""
-    return box(x, y, w, h, "", "border:2px dashed #757575;border-radius:22px;box-sizing:border-box")
+def slot(x, y, w, h, words="", style=""):
+    """A placeholder: a place in the frame, its name and size written in it."""
+    return box(x, y, w, h, f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;'
+                           f'justify-content:center;font-size:{CAP}px;line-height:28px;color:{CAPTION}">{words}</div>',
+               f"border:2px dashed #757575;border-radius:22px;box-sizing:border-box;{style}")
 
 
 def frame_screen():
-    rail_ = "".join(slot(EDGE, EDGE + i * (96 + GAP), FRAME_RAIL, 96) for i in range(SLOTS))
-    foot = slot(EDGE, STATUS_TOP, FRAME_RAIL, 704 - STATUS_TOP)
-    x = EDGE + FRAME_RAIL + GAP
-    return screen(rail_ + foot + slot(x, EDGE, kit.W - x - EDGE, kit.H - 2 * EDGE))
+    rail_ = "".join(slot(RAIL_X, 16 + i * (ACTION_H + 16), RAIL_W_, ACTION_H,
+                         f"Action {i + 1}<br>{RAIL_W_} × {ACTION_H}") for i in range(ACTIONS))
+    status = "".join(slot(RAIL_X, STATUS_Y + i * STATUS_ROW, RAIL_W_, STATUS_ROW,
+                          f"Status {i + 1}  ·  {RAIL_W_} × {STATUS_ROW}",
+                          "border-radius:0;border-width:1px 2px;" if 0 < i < STATUS_ROWS - 1 else
+                          ("border-radius:12px 12px 0 0;border-bottom-width:1px;" if i == 0 else
+                           "border-radius:0 0 12px 12px;border-top-width:1px;"))
+                     for i in range(STATUS_ROWS))
+    content = slot(CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H, f"Content<br>{CONTENT_W} × {CONTENT_H}")
+    return screen(rail_ + status + content)
+
+
+def places_table():
+    cell = "padding:8px 16px 8px 0;border-bottom:1px solid #d8d8dc;vertical-align:top;font-size:15px;color:#2a2a2e"
+    rows = "".join(f'<tr><td style="{cell};width:160px"><b>{n}</b></td><td style="{cell};width:120px">{size}</td>'
+                   f'<td style="{cell}">{what}</td></tr>' for n, size, what in FRAME_PLACES)
+    return f'<table style="width:1280px;border-collapse:collapse;font-family:Inter,sans-serif">{rows}</table>'
 
 
 B18_TITLE = "35.18 The frame"
 def B18():
-    return (proposal(B18_TITLE, "Two parts: the rail, five places for actions and one for status at its foot; the "
-                                "content, everything else.") +
-            row(frame_screen(), top=28))
+    return (proposal(B18_TITLE, "Two parts: the rail, at most four actions and six lines of status; the content, "
+                                "everything else. Sizes in px on the 1280 × 720 screen.") +
+            row(frame_screen(), top=28) + row(places_table(), top=28))
 
 
 BOARDS = [("35.12_station_settings", "StationSettings", B12_TITLE, B12),
