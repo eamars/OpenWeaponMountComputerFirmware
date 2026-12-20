@@ -62,6 +62,9 @@ set(ALL_DEPS
     # Wi-Fi, shared with the planning station (ADR-035)
     wifi_service
 
+    # The update and the firmware's check after it, shared with the planning station (ADR-035)
+    ota_update
+
     # The ballistic resolver's interface (ADR-023), and its computing part where it is present
     resolver
 )

@@ -12,8 +12,8 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 
-#include "low_power_mode.h"
-#include "ota_mode.h"
+#include "ota_port.h"
+#include "ota_update.h"
 #include "wifi.h"
 
 #define TAG "FirmwareCheck"
@@ -72,7 +72,7 @@ static void keep(const char * why) {
             ESP_LOGE(TAG, "Could not mark it kept: %s", esp_err_to_name(err));
         }
         atomic_store(&pending, false);
-        prevent_idle_for_firmware_check(false);
+        ota_port_hold_awake(false);
     }
     xSemaphoreGive(keep_lock);
 }
@@ -167,7 +167,7 @@ void firmware_check_start(void) {
         return;
     }
     started_us = esp_timer_get_time();
-    prevent_idle_for_firmware_check(true);      // idle stops the radio, and the check needs it
+    ota_port_hold_awake(true);      // idle stops the radio, and the check needs it
     xSemaphoreTake(keep_lock, portMAX_DELAY);
     const BaseType_t created = xTaskCreate(check_task, "fw_check", CHECK_TASK_STACK, NULL, CHECK_TASK_PRIORITY,
                                            &check_task_handle);
