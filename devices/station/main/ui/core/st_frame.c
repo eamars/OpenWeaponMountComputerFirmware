@@ -31,6 +31,7 @@ static void gap(lv_obj_t *row) {
     lv_obj_t *g = lv_obj_create(row);
     lv_obj_remove_style_all(g);
     lv_obj_set_size(g, 14, 26);
+    lv_obj_set_clickable(g, false);
 }
 
 static void words(lv_obj_t *row, lv_obj_t *l) {

@@ -209,6 +209,7 @@ void st_on_tap(lv_obj_t *obj, void (*cb)(void *arg), void *arg) {
 lv_obj_t *st_spans(lv_obj_t *parent, int w, int size, int max_lines) {
     lv_obj_t *g = lv_spangroup_create(parent);
     lv_obj_remove_style_all(g);
+    lv_obj_set_clickable(g, false);                 /* words: a touch on them is the button's under them */
     lv_obj_set_style_text_font(g, st_font(size), 0);
     lv_obj_set_style_text_color(g, st_c->ink, 0);
     lv_obj_set_width(g, w);
@@ -235,6 +236,7 @@ int st_text_width(const char *words, int size) {
 lv_obj_t *st_typed(lv_obj_t *parent, const char *value, const char *after, int size, bool cursor) {
     lv_obj_t *g = lv_spangroup_create(parent);
     lv_obj_remove_style_all(g);
+    lv_obj_set_clickable(g, false);                 /* words: a touch on them is the button's under them */
     lv_obj_set_size(g, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_style_text_font(g, st_font(size), 0);
     st_span(g, value, st_c->ink, size);

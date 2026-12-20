@@ -8,6 +8,7 @@
  *   --settle MS before --snap: how long each page and its keys run before the picture (450: its motion done)
  *   keys after '+' also take {wind} (the wind rises 1 m/s), {pull} (the rifle's Pull) and {tap:X,Y} (a finger
  *   on the screen at X,Y: a press and a release, as a touch, not a key)
+ *   each page snapped names on stderr any part inside a button that would take its touch ("dead touch")
  *   --skin NAME before --snap: wear that skin (standard, claude, deepseek) in place of the world's
  *   --match NAME before --snap: that match folder in use in place of the world's (the world file is not changed)
  *
@@ -115,6 +116,32 @@ static int save_png(const char *path) {
     fclose(f);
     lv_free(png);
     return 0;
+}
+
+/* A part inside something tapped that takes the touch itself, with nothing to do with it, leaves a dead patch on
+ * the button (a stage card's name did): each such part is named on stderr for every page snapped */
+static const char *kind(const lv_obj_t *obj) {
+    const lv_obj_class_t *c = lv_obj_get_class(obj);
+    return c == &lv_spangroup_class ? "span group" : c == &lv_label_class ? "label" : c == &lv_image_class ? "image"
+         : c == &lv_line_class ? "line" : c == &lv_obj_class ? "box" : "widget";
+}
+
+static int dead_touch(lv_obj_t *obj, bool in_tap, const char *page) {
+    int dead = 0;
+    bool clickable = lv_obj_has_flag(obj, LV_OBJ_FLAG_CLICKABLE) && !lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
+    bool handled = lv_obj_get_event_count(obj) > 0 || lv_obj_has_flag(obj, LV_OBJ_FLAG_EVENT_BUBBLE);
+    if (in_tap && clickable && !handled) {
+        lv_area_t a;
+        lv_obj_get_coords(obj, &a);
+        fprintf(stderr, "dead touch on %s: a %s at %d,%d, %d x %d\n", page, kind(obj), (int)a.x1,
+                (int)a.y1, (int)lv_area_get_width(&a), (int)lv_area_get_height(&a));
+        dead++;
+    }
+    bool tap = in_tap || (clickable && handled && obj != lv_screen_active());   /* the screen hears every touch */
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
+        dead += dead_touch(lv_obj_get_child(obj, (int32_t)i), tap, page);
+    }
+    return dead;
 }
 
 /* A finger for the snaps: {tap:X,Y} presses and lets go through a pointer of its own, so a page sees a touch */
@@ -334,6 +361,7 @@ int main(int argc, char **argv) {
                 *p = *p == '/' ? '_' : *p;
             }
             snprintf(path, sizeof path, "%s/%s.png", snap, name);
+            failed += dead_touch(lv_screen_active(), false, name) + dead_touch(lv_layer_top(), false, name);
             failed += save_png(path);
             printf("%s\n", path);
         }

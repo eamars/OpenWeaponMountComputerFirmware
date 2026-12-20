@@ -264,7 +264,7 @@ static void send_tap(void *arg) {
 
 /* A grey card in the main action's place: where the step to the rifle stands, read (its second line caption) */
 static lv_obj_t *standing(lv_obj_t *scr) {
-    return st_card(scr, ST_ACTION_X, ST_CONTENT_Y, ST_ACTION_W, ST_ACTION_H, st_c->card, true);
+    return st_card(scr, ST_ACTION_X, ST_CONTENT_Y, ST_ACTION_W, ST_ACTION_H, st_c->card, false);   /* a state, not a button */
 }
 
 /* The step to the rifle, the rail's first, in each of the stage's states (35.2); what it opens instead, when the
@@ -348,6 +348,7 @@ static main_t send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int 
         lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_t *line = lv_obj_create(col);
         lv_obj_remove_style_all(line);
+        lv_obj_set_clickable(line, false);
         lv_obj_set_size(line, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -370,6 +371,7 @@ static main_t send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int 
         lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_t *line = lv_obj_create(col);
         lv_obj_remove_style_all(line);
+        lv_obj_set_clickable(line, false);
         lv_obj_set_size(line, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);

@@ -711,7 +711,8 @@ static void build_north(lv_obj_t *scr, int stage) {
     if (s_n.bearing) {                                  /* the bearing of the way the station points, typed in place */
         char v[16];
         snprintf(v, sizeof v, "%s\xc2\xb0", s_n.typed);
-        st_field_row(scr, ST_CONTENT_X, ST_BODY_Y + 112, 432, 96, "This way is", v, NULL, true, true);
+        st_on_tap(st_field_row(scr, ST_CONTENT_X, ST_BODY_Y + 112, 432, 96, "This way is", v, NULL, true, true),
+                  north_pick, (void *)(intptr_t)true);      /* touched: the numpad, as Bearing */
     }
     st_stage_t st;
     st_data_stage(stage, &st);

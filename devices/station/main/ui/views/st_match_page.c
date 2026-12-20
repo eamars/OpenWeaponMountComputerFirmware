@@ -165,7 +165,6 @@ static lv_obj_t *stage_card(lv_obj_t *grid, int x, int y, int i, const st_stage_
     lv_obj_t *col = lv_obj_create(c);
     lv_obj_remove_style_all(col);
     lv_obj_set_size(col, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_event_bubble(col, true);
     lv_obj_set_clickable(col, false);
     lv_obj_set_style_pad_top(col, 14, 0);
     lv_obj_set_style_pad_bottom(col, 14, 0);
@@ -188,7 +187,7 @@ static lv_obj_t *stage_card(lv_obj_t *grid, int x, int y, int i, const st_stage_
     lv_obj_remove_style_all(mid);
     lv_obj_set_width(mid, LV_PCT(100));
     lv_obj_set_flex_grow(mid, 1);
-    lv_obj_set_event_bubble(mid, true);
+    lv_obj_set_clickable(mid, false);
     lv_obj_set_flex_flow(mid, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(mid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     if (far > 0) {
@@ -198,7 +197,7 @@ static lv_obj_t *stage_card(lv_obj_t *grid, int x, int y, int i, const st_stage_
     lv_obj_t *bottom = lv_obj_create(col);
     lv_obj_remove_style_all(bottom);
     lv_obj_set_size(bottom, CARD_W - 18, 84);              /* to the card's edge: the words may use its padding */
-    lv_obj_set_event_bubble(bottom, true);
+    lv_obj_set_clickable(bottom, false);
     lv_obj_set_flex_flow(bottom, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(bottom, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_overflow_visible(bottom, true);
