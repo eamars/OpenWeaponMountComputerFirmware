@@ -1056,7 +1056,7 @@ SCROLL_W = 8                             # where a scroll stands: shown only whe
 LIST_W, LIST_ROW_H = 400, 96             # a list: rows the station's button height, 16 apart
 LIST_ROW_W = LIST_W - 16 - SCROLL_W
 DETAIL_X, DETAIL_W = CONTENT_X + LIST_W + 16, CONTENT_W - LIST_W - 16
-VALUE_W, VALUE_H, LABEL_H = (DETAIL_W - 16) // 2, 96, 48
+VALUE_W, VALUE_H, LABEL_H = (DETAIL_W - 16) // 2, 96, 72
 TABLE_HEAD_H, TABLE_ROW_H = 40, 48       # a table: a header that stays, rows of 48 that scroll under it
 TABLE_ROWS = (BODY_H - TABLE_HEAD_H - 8) // TABLE_ROW_H
 TABLE_ROW_W = CONTENT_W - 16 - SCROLL_W
@@ -1241,17 +1241,27 @@ DOPE_COLS = [("Rifle", 120), ("Target", 140), ("Range", 180), ("Size, mil", 160)
 assert sum(w for _, w in DOPE_COLS) == TABLE_ROW_W
 
 
-def dope_table(targets):
+def dope_table(targets, pulled=()):
     """The stage's dope in 35.18's table: a header that stays, a row of 48 for each target, read, not tapped."""
-    letters, _ = kit.rifle_rows(targets)
+    letters, _ = kit.rifle_rows([t for t in targets if t[0] not in pulled])
+    letters = iter(letters)
     cell = lambda w, inner: (f'<div style="flex:none;width:{w}px;padding-left:16px;box-sizing:border-box;'
                              f'white-space:nowrap">{inner}</div>')
     head_ = "".join(cell(w, n) for n, w in DOPE_COLS)
     out = [box(CONTENT_X, BODY_Y, TABLE_ROW_W, TABLE_HEAD_H,
                f'<div style="height:100%;display:flex;align-items:center;font-size:{CAP}px;color:{CAPTION}">{head_}</div>')]
     for i, (tid, r, size_mm) in enumerate(targets):
+        if tid in pulled:
+            cells = (cell(120, f'<span style="font-size:{VALUE}px;color:{CAPTION}">–</span>') +
+                     cell(140, f'<span style="font-size:{VALUE}px;color:{CAPTION}"><s>{tid}</s></span>') +
+                     cell(180, f'<span style="font-size:{BODY}px;color:{CAPTION}"><s>{r} m</s></span>') +
+                     cell(560, tag("Pulled at the match", CAP)))
+            out.append(box(CONTENT_X, BODY_Y + TABLE_HEAD_H + 8 + i * TABLE_ROW_H, TABLE_ROW_W, TABLE_ROW_H,
+                           f'<div style="height:100%;display:flex;align-items:center;line-height:44px">{cells}</div>',
+                           "border-bottom:2px solid #424242;box-sizing:border-box"))
+            continue
         e, w_, g = kit.holds_text(r)
-        vals = [(letters[i], VALUE, "#fff"), (tid, VALUE, "#fff"), (f"{r} m", BODY, "#fff"),
+        vals = [(next(letters), VALUE, "#fff"), (tid, VALUE, "#fff"), (f"{r} m", BODY, "#fff"),
                 (f"{kit.mil(size_mm, r):.2f}", BODY, CAPTION), (e, VALUE, "#fff"),
                 (f'{w_}<span style="font-size:{CAP}px;color:{CAPTION}"> /{g}</span>', VALUE, "#fff")]
         cells = "".join(cell(w, f'<span style="font-size:{sz}px;color:{c}">{v}</span>')
@@ -1304,7 +1314,7 @@ KEYS_ICON = ('<rect x="1.5" y="5" width="21" height="14" rx="2.5" fill="none" st
              'stroke-linecap="round"></path>')
 
 
-def status_lines3(rifle="quiet", keys=None):
+def status_lines3(rifle="quiet", keys=None, extra=()):
     """The rail's status, from the foot: the battery, the Kestrel, the rifle, and the keyboard when it stops answering."""
     lines = []
     if keys:
@@ -1313,6 +1323,17 @@ def status_lines3(rifle="quiet", keys=None):
         lines.append(f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, icon)}'
                      f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px;'
                      f'color:{CAPTION}">Keyboard</div></div>')
+    for n, st in extra:
+        if n == "Wi-Fi":                     # its own icon: the network's arcs, orange when it is on
+            c = ORANGE
+            icon = (f'<path d="M2 9 Q12 0 22 9 M5.5 12.5 Q12 6.5 18.5 12.5 M9 16 Q12 13 15 16" fill="none" '
+                    f'stroke="{c}" stroke-width="2.4" stroke-linecap="round"></path><circle cx="12" cy="19.5" r="2" '
+                    f'fill="{c}"></circle>')
+            lines.append(f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, icon)}'
+                         f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;'
+                         f'line-height:28px">{n}</div></div>')
+        else:
+            lines.append(kit.link_line(n, st))
     lines += [kit.link_line("Rifle", rifle), kit.link_line("Kestrel", "live"),
               f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, kit.rail_icon("battery"))}'
               f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">82%</div></div>']
@@ -1421,6 +1442,161 @@ def B3():
                     targets_framed(keys=False)), top=48))
 
 
+# ---- 35.4 to 35.7 redrawn in 35.18's frame ------------------------------------------------------------------------------
+
+THIRD = (CONTENT_W - 32) // 3
+
+
+def weather_framed(meter=False):
+    """The weather's source and values, then the wind: its dial, the wind in use, its speed, the window it is taken over."""
+    readings = kit.RECORD if meter else kit.KESTREL_READINGS
+    hw = (CONTENT_W - 432 - 32) // 2
+    top = (choice(CONTENT_X, BODY_Y, 208, 96, "Kestrel", True) + choice(CONTENT_X + 224, BODY_Y, 208, 96, "By hand") +
+           value_box(CONTENT_X + 448, BODY_Y, hw, "Temperature", "9.0 °C") +
+           value_box(CONTENT_X + 448 + hw + 16, BODY_Y, hw, "Pressure", "1004.6 hPa"))
+    y2 = BODY_Y + 112
+    vals = "".join(value_box(CONTENT_X + i * (THIRD + 16), y2, THIRD, n, v) for i, (n, v) in
+                   enumerate([("Humidity", "78 %"), ("Latitude • by hand", "45.0° S"), ("Density altitude", "-120 m")]))
+    y3, ds = y2 + 112, BODY_H - 224
+    dial = kit.panel(CONTENT_X, y3, ds, ds, lambda w, h: kit.wind_dial(w, readings))
+    rx, rw = CONTENT_X + ds + 16, CONTENT_W - ds - 16
+    count = "120 readings" if meter else "3 readings"
+    in_use = value_box(rx, y3, rw, f"Wind in use • {count}", f"{kit.WIND[0]:.1f} / {kit.WIND[1]:.1f} m/s from {kit.WIND[2]}°")
+    sh = ds - 224
+    strip = box(rx, y3 + 112, rw, sh, kit.speed_strip(rw, sh, readings, joined=meter), kit.INFO_RING)
+    sw = (rw - 32) // 3
+    spans = "".join(choice(rx + i * (sw + 16), y3 + ds - 96, sw, 96, f"{m} min", m == 2) for i, m in enumerate((2, 5, 10)))
+    extra = (("Wind meter", "live"),) if meter else ()
+    return screen(status_lines3(extra=extra) + title_of("Weather") + top + vals + dial + in_use + strip + spans)
+
+
+def fit(words, size, w):
+    """A name past its place, cut with … (35.9): data, not the station's own words."""
+    if kit.plex_len(words, size) * 1.04 <= w:
+        return words
+    while words and kit.plex_len(words + "…", size) * 1.04 > w:
+        words = words[:-1]
+    return words.rstrip() + "…"
+
+
+def list_rows(rows, top=BODY_Y):
+    """A list's rows: (words, second line, ticked, open)."""
+    out = ""
+    for i, (w, sub, ticked, open_) in enumerate(rows):
+        tick = f'<div style="flex:none;width:28px">{kit.CHECK if ticked else ""}</div>'
+        inner = (f'<div style="height:100%;display:flex;align-items:center;gap:12px;padding:0 16px;'
+                 f'box-sizing:border-box">{tick}<div style="min-width:0">'
+                 f'{stacked([(fit(w, BODY, LIST_ROW_W - 88), BODY, "#fff"), (fit(sub, CAP, LIST_ROW_W - 88), CAP, CAPTION)], pad=0)}'
+                 f'</div></div>')
+        out += card(CONTENT_X, top + i * (LIST_ROW_H + 16), LIST_ROW_W, LIST_ROW_H, inner,
+                    CURRENT if open_ else kit.GREY)
+    return out
+
+
+def label(x, y, w, words, size=BODY, sub=""):
+    lines = [(words, size, "#fff")] + ([(sub, CAP, CAPTION)] if sub else [])
+    return box(x, y, w, LABEL_H, stacked(lines, pad=0, gap=0))
+
+
+def rifles_framed():
+    find = kit.find_box(CONTENT_X, BODY_Y, LIST_ROW_W, "6.5", "")
+    shown = [r for r in kit.RIFLES if "6.5" in r[0]]
+    rows = list_rows([(n, l, False, i == 0) for i, (n, l) in enumerate(shown)], top=BODY_Y + 112)
+    vals = [("Velocity", "863 m/s"), ("Zero", "97 m"), ("Sight height", "48 mm"), ("Twist", "1:8 in, right"),
+            ("Drag", "G7 0.311"), ("Bullet", "140 gr • 0.264 in")]
+    detail = label(DX, BODY_Y, DW, "6.5cm-140-24", sub="from the Kestrel 5700 • 2 Dec")
+    detail += "".join(value_box(DX + (i % 2) * (HALF + 16), BODY_Y + 88 + (i // 2) * 112, HALF, *v)
+                      for i, v in enumerate(vals))
+    acts = [("Use this rifle", "", True), ("Add a rifle", "", False), ("Edit", "this rifle", False),
+            ("Removed", "2 rifles", False)]
+    return screen(rail_actions(acts) + status_lines3() + title_of("Rifles") + find + rows + detail)
+
+
+def removed_framed():
+    rows = list_rows([(n, l, False, i == 0) for i, (n, l) in enumerate(kit.REMOVED)])
+    detail = label(DX, BODY_Y, DW, "6.5cm-140-26 old barrel", sub="removed 30 Nov")
+    vals = [("Velocity", "861 m/s"), ("Zero", "100 m"), ("Twist", "1:8 in, right"), ("Bullet", "140 gr • 0.264 in")]
+    detail += "".join(value_box(DX + (i % 2) * (HALF + 16), BODY_Y + 88 + (i // 2) * 112, HALF, *v)
+                      for i, v in enumerate(vals))
+    acts = [("Put back", "", True), ("Remove", "for good…", False)]
+    return screen(rail_actions(acts) + status_lines3() + title_of("Removed rifles") + rows + detail)
+
+
+def load_framed():
+    rows = list_rows([("Rimfire PRS, round two", "10 stages", True, True), ("Centre-fire match", "15 stages", False, False),
+                      ("Club day", "4 stages", False, False)])
+    checks = [(False, "Ranges for 33 of 37 targets", "stage 9 gives none"), (True, "Every course of fire", "but stage 8's last position"),
+              (False, "Plate sizes for 14 of 37", "the others have no size"), (True, "Times and round counts", "120 s each, 106 rounds")]
+    detail = label(DX, BODY_Y, DW, "Rimfire PRS, round two", sub="10 stages • 37 targets")
+    for i, (ok, w, d) in enumerate(checks):
+        detail += label(DX, BODY_Y + 88 + i * 88, DW, w if ok else tag(w, CAP), CAP if not ok else BODY, d)
+    return screen(rail_actions([("Use this match", "", True)]) + status_lines3(extra=(("Wi-Fi", "quiet"),)) +
+                  title_of("Load a match") + rows + detail)
+
+
+def change_framed():
+    tw = (CONTENT_W - 64) // 5
+    cap = lambda y, words: box(CONTENT_X, y, 600, 32, f'<div style="font-size:{CAP}px;color:{CAPTION}">{words}</div>')
+    tgts = ""
+    for i, (tid, r, _) in enumerate(kit.PORT):
+        pulled = tid == "T5"
+        words = stacked([(f"<s>{tid}</s>" if pulled else tid, VALUE, CAPTION if pulled else "#fff"),
+                         ("pulled" if pulled else f"{r} m", CAP, CAPTION)], pad=16)
+        tgts += card(CONTENT_X + i * (tw + 16), BODY_Y + 32, tw, 96, words)
+    chips = [("Position 1", "T1", 2, None), ("Position 2", "T2", 2, None), ("Position 3", "T3", 2, None),
+             ("Position 4", "T4", 2, None), ("Position 5", "T4", 2, "T5")]
+    y2 = BODY_Y + 32 + 96 + 16 + 32
+    seq = "".join(kit.change_chip(CONTENT_X + i * (tw + 16), y2, tw, 96, *c, picked=i == 4) for i, c in enumerate(chips))
+    y3 = y2 + 96 + 16 + 32
+    bar = "".join(choice(CONTENT_X + i * 112, y3, 96, 96, t, picked=t == "T4") for i, t in enumerate(["T1", "T2", "T3", "T4"]))
+    sx = CONTENT_X + 4 * 112 + 32
+    bar += (card(sx, y3, 96, 96, centred("−", 40)) + box(sx + 96, y3, 88, 96, centred("2", 40)) +
+            card(sx + 184, y3, 96, 96, centred("+", 40)))
+    y4 = y3 + 96 + 16
+    rw = (CONTENT_W - 48) // 4
+    why = "".join(choice(CONTENT_X + i * (rw + 16), y4, rw, 96, r, picked=i == 0, size=CAP) for i, r in enumerate(kit.REASONS))
+    body = (cap(BODY_Y, "Targets") + tgts + cap(y2 - 32, "Shot order") + seq + cap(y3 - 32, "Position 5") + bar + why)
+    acts = [("Done", "", True), ("Add a shot", "after 5", False), ("As printed", "", False)]
+    return screen(rail_actions(acts) + status_lines3() + title_of("Changing stage 4") + body)
+
+
+def changed_framed():
+    return screen(rail_send(RAIL_X, 16, "again").replace("holds moved 0.2", "the change") +
+                  card(RAIL_X, 128, RAIL_W_, 96, centred("How to shoot", BODY, sub="no plan yet", sub_colour=CAPTION)) +
+                  card(RAIL_X, 240, RAIL_W_, 96, centred("Targets", BODY, sub="range, aim", sub_colour=CAPTION)) +
+                  card(RAIL_X, 352, RAIL_W_, 96, centred("Change", BODY, sub="the stage", sub_colour=CAPTION)) +
+                  status_lines3() + title_of("Stage 4 • Port holes") + dope_table(kit.PORT, pulled=("T5",)))
+
+
+B4_TITLE = "35.4 Weather and wind"
+def B4():
+    return (proposal(B4_TITLE, "In 35.18's frame: the weather's source and values, the wind of the last ten minutes and "
+                               "the wind in use; a wind meter is a link of its own.") +
+            row(col(1280, frame_label("FROM A KESTREL: A READING NOW AND THEN"), weather_framed()), top=28) +
+            row(col(1280, frame_label("FROM A WIND METER: EVERY SECOND"), weather_framed(meter=True)), top=48))
+
+
+B5_TITLE = "35.5 Rifles"
+def B5():
+    return (proposal(B5_TITLE, "In 35.18's frame: the rifles a list found by typing, the open one's values beside it, "
+                               "read only; a rifle is changed on its own page.") +
+            row(rifles_framed(), top=28) +
+            row(col(1280, frame_label("REMOVED RIFLES"), removed_framed()), top=48))
+
+
+B6_TITLE = "35.6 Loading a match"
+def B6():
+    return (proposal(B6_TITLE, "In 35.18's frame: the matches on the card a list, the open one's checks beside it.") +
+            row(load_framed(), top=28))
+
+
+B7_TITLE = "35.7 Changing a stage at the match"
+def B7():
+    return (proposal(B7_TITLE, "In 35.18's frame: a target pulled, its shots moved, why; then the stage, Send again.") +
+            row(col(1280, frame_label("CHANGING IT"), change_framed()), top=28) +
+            row(col(1280, frame_label("AFTER THE CHANGE"), changed_framed()), top=48))
+
+
 def frame_label(words):
     return (f'<div style="font:600 15px/20px Inter,sans-serif;color:#55555a;letter-spacing:.04em;margin-bottom:12px">'
             f'{words}</div>')
@@ -1460,6 +1636,10 @@ BOARDS = [("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
           ("35.2_station_stage", "StationStage", B2_TITLE, B2),
           ("35.3_station_ranges", "StationRanges", B3_TITLE, B3),
+          ("35.4_station_weather", "StationWeather", B4_TITLE, B4),
+          ("35.5_station_rifles", "StationRifles", B5_TITLE, B5),
+          ("35.6_station_load", "StationLoad", B6_TITLE, B6),
+          ("35.7_station_change", "StationChange", B7_TITLE, B7),
           ("35.12_station_settings", "StationSettings", B12_TITLE, B12),
           ("35.13_station_practice", "StationPractice", B13_TITLE, B13),
           ("35.14_station_ipsc", "StationIpsc", B14_TITLE, B14),
