@@ -16,6 +16,7 @@
 #include "esp_system.h"
 #include "nvs_flash.h"
 #include "st_c6.h"
+#include "st_kestrel.h"
 #include "st_platform.h"
 #include "st_remote.h"
 #include "st_ui.h"
@@ -80,5 +81,6 @@ void app_main(void) {
 
     st_remote_start();
     st_c6_start();
+    st_kestrel_start();             /* its radio waits for the C6: a job before then says so */
     ESP_LOGI(TAG, "started");
 }

@@ -194,6 +194,22 @@ static double round_to(double v, double step) {
     return round(v / step) * step;
 }
 
+void st_rifles_from_values(const st_rifle_values_t *v, st_rifle_t *out) {
+    memset(out, 0, sizeof *out);
+    st_copy(out->name, sizeof out->name, v->name);
+    out->velocity_ms = round_to(v->velocity_ms, 0.1);
+    out->zero_m = round_to(v->zero_m, 0.1);
+    out->sight_mm = round_to(v->sight_mm, 0.1);
+    out->twist_in = round_to(fabs(v->twist_mm) / 25.4, 0.01);
+    out->twist_right = v->twist_mm >= 0;
+    st_copy(out->drag, sizeof out->drag, v->drag);
+    out->bc = round_to(v->bc, 0.001);
+    out->bullet_gr = round_to(v->bullet_g * 15.4323584, 0.1);
+    out->diameter_in = round_to(v->diameter_mm / 25.4, 0.001);
+}
+
+static bool move(const char *name, bool to_removed);
+
 bool st_rifles_keep(const uint8_t *record, size_t len, const char *source, char *name, size_t name_len) {
     st_rifle_values_t v;
     char file[48], path[256], folder[200], today[11];
@@ -210,25 +226,28 @@ bool st_rifles_keep(const uint8_t *record, size_t len, const char *source, char 
     st_platform_date(today);
 
     cJSON *old = read_json(path);
-    char added[11];
-    str(old, "added", added, sizeof added);
-    cJSON_Delete(old);
+    if (old) {
+        cJSON_Delete(old);
+        move(file, true);       /* the kept one of the same name, to Removed rifles */
+    }
 
+    st_rifle_t r;
+    st_rifles_from_values(&v, &r);
     cJSON *j = cJSON_CreateObject();
     cJSON_AddStringToObject(j, "name", v.name);
     cJSON_AddStringToObject(j, "source", source);
-    cJSON_AddStringToObject(j, "added", added[0] ? added : today);
+    cJSON_AddStringToObject(j, "added", today);
     cJSON_AddStringToObject(j, "used", today);
     /* Its values as read from the record, rounded as they are shown; the record is the rifle */
-    cJSON_AddNumberToObject(j, "velocity_ms", round_to(v.velocity_ms, 0.1));
-    cJSON_AddNumberToObject(j, "zero_m", round_to(v.zero_m, 0.1));
-    cJSON_AddNumberToObject(j, "sight_height_mm", round_to(v.sight_mm, 0.1));
-    cJSON_AddNumberToObject(j, "twist_in", round_to(fabs(v.twist_mm) / 25.4, 0.01));
-    cJSON_AddStringToObject(j, "twist", v.twist_mm < 0 ? "left" : "right");
-    cJSON_AddStringToObject(j, "drag", v.drag);
-    cJSON_AddNumberToObject(j, "bc", round_to(v.bc, 0.001));
-    cJSON_AddNumberToObject(j, "bullet_gr", round_to(v.bullet_g * 15.4323584, 0.1));
-    cJSON_AddNumberToObject(j, "diameter_in", round_to(v.diameter_mm / 25.4, 0.001));
+    cJSON_AddNumberToObject(j, "velocity_ms", r.velocity_ms);
+    cJSON_AddNumberToObject(j, "zero_m", r.zero_m);
+    cJSON_AddNumberToObject(j, "sight_height_mm", r.sight_mm);
+    cJSON_AddNumberToObject(j, "twist_in", r.twist_in);
+    cJSON_AddStringToObject(j, "twist", r.twist_right ? "right" : "left");
+    cJSON_AddStringToObject(j, "drag", r.drag);
+    cJSON_AddNumberToObject(j, "bc", r.bc);
+    cJSON_AddNumberToObject(j, "bullet_gr", r.bullet_gr);
+    cJSON_AddNumberToObject(j, "diameter_in", r.diameter_in);
     char hex[2 * ST_RIFLE_RECORD_SIZE + 1];
     for (size_t i = 0; i < len; i++) {
         snprintf(hex + 2 * i, 3, "%02x", record[i]);
@@ -272,13 +291,41 @@ bool st_rifles_remove(const char *name) {
     return move(name, true);
 }
 
-bool st_rifles_remove_all(void) {
-    int n;
-    st_rifle_t *kept = st_rifles_list(false, &n);
-    bool ok = true;
-    for (int i = 0; i < n; i++) {
-        ok &= move(kept[i].name, true);
+/* The kept rifles' names, gathered before any moves: a folder is not changed while it is read */
+typedef struct {
+    char (*at)[48];
+    int n, room;
+} names_t;
+
+static void gather(const char *file, void *ctx) {
+    names_t *l = ctx;
+    size_t len = strlen(file);
+    if (len <= 5 || len - 5 >= sizeof *l->at || strcmp(file + len - 5, ".json") != 0) {
+        return;
     }
+    if (l->n == l->room) {
+        int room = l->room ? l->room * 2 : 16;
+        char (*more)[48] = realloc(l->at, (size_t)room * sizeof *more);
+        if (!more) {
+            return;
+        }
+        l->at = more;
+        l->room = room;
+    }
+    memcpy(l->at[l->n], file, len - 5);
+    l->at[l->n++][len - 5] = 0;
+}
+
+bool st_rifles_remove_all(void) {
+    char folder[200];
+    folder_of(folder, sizeof folder, false);
+    names_t l = {0};
+    st_card_each(folder, gather, &l);
+    bool ok = true;
+    for (int i = 0; i < l.n; i++) {
+        ok &= move(l.at[i], true);
+    }
+    free(l.at);
     st_platform_set_setting("rifle", "");
     return ok;
 }

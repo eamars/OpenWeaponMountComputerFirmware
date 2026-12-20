@@ -1,7 +1,8 @@
 /*
  * 35.5 Rifles, in 35.18's frame: any number, kept on the card, found by typing, sorted by use; the open one's values
- * beside the list, read only, as the Kestrel gave them. Remove moves a rifle to Removed rifles, kept until removed for
- * good, which asks first; Put back restores one whole. Add a rifle comes with the Kestrel's link on the station.
+ * beside the list, read only, as the Kestrel gave them. Add a rifle reads a Kestrel 5700's guns or waits for Kestrel
+ * LiNK. Remove moves a rifle to Removed rifles, kept until removed for good, which asks first; Put back restores one
+ * whole.
  */
 #include <ctype.h>
 #include <stdio.h>
@@ -10,6 +11,7 @@
 
 #include "st_frame.h"
 #include "st_icons.h"
+#include "st_kestrel.h"
 #include "st_kit.h"
 #include "st_platform.h"
 #include "st_rifles.h"
@@ -133,6 +135,11 @@ static void row_line(const st_rifle_t *r, const char *after, char *out, size_t l
     }
 }
 
+static void add_tap(void *arg) {
+    (void)arg;
+    st_nav_go(&st_page_add_rifle, 0);
+}
+
 static void removed_tap(void *arg) {
     (void)arg;
     st_nav_go(&st_page_removed, 0);
@@ -242,12 +249,16 @@ static void build_list(lv_obj_t *scr, int arg) {
     int a = 0;
     if (open >= 0 && !this_in_use) {
         st_on_tap(st_rail_action(scr, a++, "Use this rifle", NULL, true), use_tap, NULL);
-        st_on_tap(st_rail_action(scr, a++, "Remove", "this rifle", false), remove_tap, NULL);
     }
     char all[24];
     snprintf(all, sizeof all, "%d rifle%s", n, n == 1 ? "" : "s");
     if (none) {
         st_on_tap(st_rail_action(scr, a++, "Show all", all, true), show_all_tap, NULL);
+    }
+    bool add_main = a == 0;                     /* the main action when nothing else is */
+    st_on_tap(st_rail_action(scr, a++, "Add a rifle", NULL, add_main), add_tap, NULL);
+    if (open >= 0 && !this_in_use && !none) {
+        st_on_tap(st_rail_action(scr, a++, "Remove", "this rifle", false), remove_tap, NULL);
     }
     if (n_removed > 0) {
         char sub[24];
@@ -448,3 +459,324 @@ static bool key_removed(uint32_t k, int arg) {
 }
 
 const st_page_t st_page_removed = {.name = "removed", .build = build_removed, .key = key_removed};
+
+/* ---- Add a rifle: from a Kestrel 5700, or from Kestrel LiNK (35.5) --------------------------------------------- */
+
+/* A page that shows the Kestrel's work redraws when its status changes: a timer on a box of the page, gone with it */
+static void watch_step(lv_timer_t *t) {
+    uint32_t *last = lv_timer_get_user_data(t);
+    st_kestrel_status_t s;
+    st_kestrel_status(&s);
+    if (s.seq != *last) {
+        *last = s.seq;
+        st_nav_refresh();
+    }
+}
+
+static void watch_gone(lv_event_t *e) {
+    lv_timer_delete(lv_event_get_user_data(e));
+}
+
+static void watch(lv_obj_t *scr, uint32_t seq) {
+    static uint32_t last;
+    last = seq;
+    lv_obj_t *anchor = st_box(scr, 0, 0, 1, 1);
+    lv_timer_t *t = lv_timer_create(watch_step, 250, &last);
+    lv_obj_add_event_cb(anchor, watch_gone, LV_EVENT_DELETE, t);
+}
+
+static void add_5700_tap(void *arg) {
+    (void)arg;
+    st_nav_go(&st_page_kestrel_read, 0);
+}
+
+static void add_link_tap(void *arg) {
+    (void)arg;
+    st_nav_go(&st_page_kestrel_link, 0);
+}
+
+static void build_add(lv_obj_t *scr, int arg) {
+    (void)arg;
+    st_frame(scr, "Add a rifle", ST_FRAME_BACK);
+    lv_obj_t *list = st_list(scr, ST_BODY_Y);
+    lv_obj_t *a = st_list_row(list, 0, "Kestrel 5700", "With the phone app closed", false, false);
+    st_on_tap(a, add_5700_tap, NULL);
+    st_focus_add(a, true);
+    lv_obj_t *b = st_list_row(list, 1, "Kestrel LiNK", "Sent from the phone", false, false);
+    st_on_tap(b, add_link_tap, NULL);
+    st_focus_add(b, false);
+    st_nav_list(list, NULL);
+}
+
+const st_page_t st_page_add_rifle = {.name = "add_rifle", .build = build_add};
+
+/* The Kestrel 5700's guns as they arrive, the one selected on it ticked at once; Keep makes the ticked ones rifles,
+ * the selected one (or the first ticked) in use. A gun named as a kept rifle replaces it, which goes to Removed. */
+static struct {
+    uint32_t ticked;            /* a bit a slot */
+    int open;                   /* the slot open beside the list; -1 none */
+    bool selected_ticked;       /* the selected one was ticked once: an untick stays */
+    bool keep_after_read;       /* Keep pressed while the read ran: kept once it has stopped */
+    bool keeping;
+} s_k = {.open = -1};
+
+static int keep_in_use(const st_kestrel_status_t *s) {
+    if (s->selected >= 0 && (s_k.ticked & (1u << s->selected))) {
+        return s->selected;
+    }
+    for (int i = 0; i < ST_KESTREL_GUNS_MAX; i++) {
+        if (s_k.ticked & (1u << i)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void keep_now(const st_kestrel_status_t *s) {
+    s_k.keep_after_read = false;
+    s_k.keeping = st_kestrel_keep(s_k.ticked, keep_in_use(s));
+}
+
+static void keep_tap(void *arg) {
+    (void)arg;
+    st_kestrel_status_t s;
+    st_kestrel_status(&s);
+    if (s.state == ST_K_READING) {
+        s_k.keep_after_read = true;             /* the Kestrel is put back on its gun first */
+        st_kestrel_stop();
+    } else {
+        keep_now(&s);
+    }
+    st_nav_refresh();
+}
+
+static void gun_tap(void *arg) {
+    int slot = (int)(intptr_t)arg;
+    if (slot == s_k.open) {
+        s_k.ticked ^= 1u << slot;               /* the open one: a tap ticks or unticks it */
+    } else {
+        s_k.open = slot;
+    }
+    st_nav_refresh();
+}
+
+static void pick_tap(void *arg) {
+    if (st_kestrel_pick((int)(intptr_t)arg)) {
+        st_kestrel_read_guns();
+    }
+    st_nav_refresh();
+}
+
+static void again_tap(void *arg) {
+    (void)arg;
+    st_kestrel_status_t s;
+    st_kestrel_status(&s);
+    if (s.kestrel[0]) {
+        st_kestrel_read_guns();
+    } else {
+        st_kestrel_search();
+    }
+    st_nav_refresh();
+}
+
+static void search_tap(void *arg) {
+    (void)arg;
+    st_kestrel_search();
+    st_nav_refresh();
+}
+
+/* Is a rifle of this name kept? */
+static bool kept_name(const char *name) {
+    int n;
+    st_rifle_t *l = st_rifles_list(false, &n);
+    for (int i = 0; i < n; i++) {
+        if (strcmp(l[i].name, name) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void build_read(lv_obj_t *scr, int arg) {
+    (void)arg;
+    st_frame(scr, "Kestrel 5700", ST_FRAME_BACK);
+    st_kestrel_status_t s;
+    st_kestrel_status(&s);
+    if (!st_nav_again()) {                      /* opened: a fresh read, or a search when no Kestrel is picked */
+        memset(&s_k, 0, sizeof s_k);
+        s_k.open = -1;
+        if (s.kestrel[0] ? st_kestrel_read_guns() : st_kestrel_search()) {
+            st_kestrel_status(&s);
+        }
+    }
+    watch(scr, s.seq);
+    bool running = s.state == ST_K_SEARCHING || s.state == ST_K_READING;
+
+    if (s_k.keeping && !running) {              /* kept: back to the rifles, the one in use first */
+        s_k.keeping = false;
+        if (s.state == ST_K_DONE) {
+            st_nav_back();
+            st_nav_back();
+            return;
+        }
+    }
+    if (s_k.keep_after_read && !running) {
+        keep_now(&s);
+    }
+
+    lv_obj_t *list = st_list(scr, ST_BODY_Y);
+    int rows = 0;
+    if (!s.kestrel[0]) {
+        /* no Kestrel picked yet: the ones near, to pick from (a firing line has many) */
+        for (int i = 0; i < s.found; i++) {
+            lv_obj_t *r = st_list_row(list, rows++, s.found_names[i], "Kestrel 5700", false, false);
+            st_on_tap(r, pick_tap, (void *)(intptr_t)i);
+            st_focus_add(r, i == 0);
+        }
+        lv_obj_t *c = st_card(list, 0, rows * (ST_LIST_ROW_H + ST_GAP), ST_LIST_ROW_W, ST_LIST_ROW_H, st_c->card, false);
+        lv_obj_t *col = st_stacked(c, 16);
+        lv_obj_set_style_pad_row(col, 0, 0);
+        if (s.state == ST_K_SEARCHING) {
+            st_line(col, "Looking for Kestrels\xe2\x80\xa6", ST_BODY, st_c->main, ST_LIST_ROW_W - 32);
+            st_line(col, "on, with the phone app closed", ST_CAP, st_c->caption, ST_LIST_ROW_W - 32);
+        } else {
+            st_line(col, s.found ? "Pick yours" : "No Kestrel found", ST_BODY, st_c->ink, ST_LIST_ROW_W - 32);
+            st_line(col, s.found ? "to read its guns" : s.message, ST_CAP, st_c->caption, ST_LIST_ROW_W - 32);
+            st_on_tap(st_rail_action(scr, 0, "Search again", NULL, s.found == 0), search_tap, NULL);
+        }
+        st_nav_list(list, NULL);
+        return;
+    }
+
+    /* the guns as they arrive */
+    if (s.selected >= 0 && !s_k.selected_ticked) {
+        s_k.ticked |= 1u << s.selected;
+        s_k.selected_ticked = true;
+        s_k.open = s_k.open < 0 ? s.selected : s_k.open;
+    }
+    lv_obj_t *open_row = NULL;
+    for (int slot = 0; slot < s.guns && slot < ST_KESTREL_GUNS_MAX; slot++) {
+        st_gun_t g;
+        if (!st_kestrel_gun(slot, &g)) {
+            continue;
+        }
+        if (s_k.open < 0) {
+            s_k.open = slot;
+        }
+        char sub[48];
+        snprintf(sub, sizeof sub, "%.0f m/s \xe2\x80\xa2 zero %.0f m", g.v.velocity_ms, g.v.zero_m);
+        lv_obj_t *r = st_list_row(list, rows++, g.v.name, sub, (s_k.ticked >> slot) & 1u, slot == s_k.open);
+        st_on_tap(r, gun_tap, (void *)(intptr_t)slot);
+        st_focus_add(r, slot == s_k.open);
+        open_row = slot == s_k.open ? r : open_row;
+    }
+    if (running || s.state == ST_K_FAILED || s_k.keeping) {
+        lv_obj_t *c = st_card(list, 0, rows * (ST_LIST_ROW_H + ST_GAP), ST_LIST_ROW_W, ST_LIST_ROW_H, st_c->card, false);
+        lv_obj_t *col = st_stacked(c, 16);
+        lv_obj_set_style_pad_row(col, 0, 0);
+        char sub[48];
+        if (s_k.keeping || s_k.keep_after_read) {
+            st_line(col, "Keeping\xe2\x80\xa6", ST_BODY, st_c->main, ST_LIST_ROW_W - 32);
+        } else if (running) {
+            st_line(col, s.read ? "Reading the guns\xe2\x80\xa6" : "Connecting\xe2\x80\xa6", ST_BODY, st_c->main,
+                    ST_LIST_ROW_W - 32);
+            if (s.read) {
+                snprintf(sub, sizeof sub, "%d read", s.read);
+            } else {
+                snprintf(sub, sizeof sub, "to %s", s.kestrel);
+            }
+            st_line(col, sub, ST_CAP, st_c->caption, ST_LIST_ROW_W - 32);
+        } else {
+            st_line(col, "Not read", ST_BODY, st_c->ink, ST_LIST_ROW_W - 32);
+            st_line(col, s.message, ST_CAP, st_c->caption, ST_LIST_ROW_W - 32);
+        }
+    }
+    st_nav_list(list, open_row);
+
+    /* the rail: Keep the ticked; Try again after a read that failed */
+    int a = 0, n_ticked = 0;
+    for (uint32_t m = s_k.ticked; m; m &= m - 1) {
+        n_ticked++;
+    }
+    if (n_ticked > 0 && !s_k.keeping) {
+        char sub[24];
+        snprintf(sub, sizeof sub, "%d ticked", n_ticked);
+        st_on_tap(st_rail_action(scr, a++, "Keep", sub, true), keep_tap, NULL);
+    }
+    if (s.state == ST_K_FAILED && !s_k.keeping) {
+        st_on_tap(st_rail_action(scr, a++, "Try again", s.kestrel, n_ticked == 0), again_tap, NULL);
+        st_on_tap(st_rail_action(scr, a++, "Another Kestrel", NULL, false), search_tap, NULL);
+    }
+
+    /* the open gun's values, as the Kestrel gave them */
+    st_gun_t g;
+    if (s_k.open >= 0 && st_kestrel_gun(s_k.open, &g)) {
+        st_rifle_t r;
+        st_rifles_from_values(&g.v, &r);
+        char sub[96] = "";
+        bool kept = kept_name(r.name);
+        snprintf(sub, sizeof sub, "%s%s%s", g.slot == s.selected ? "selected on the Kestrel" : "",
+                 g.slot == s.selected && kept ? " \xe2\x80\xa2 " : "", kept ? "replaces the kept one" : "");
+        st_label(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, r.name, ST_BODY, sub[0] ? sub : NULL, false);
+        values(scr, &r, true);
+    }
+}
+
+static bool key_read(uint32_t k, int arg) {
+    (void)arg;
+    if (k == LV_KEY_ESC) {
+        st_kestrel_stop();                      /* leaving: the read stops, the Kestrel put back on its gun */
+    }
+    return false;
+}
+
+const st_page_t st_page_kestrel_read = {.name = "kestrel_read", .build = build_read, .key = key_read};
+
+/* The station a Kestrel 5700 in Kestrel LiNK's scan while this page is open, named as the unit names itself there;
+ * each gun the app sends is kept and put in use */
+static uint32_t s_link_from;    /* guns received before the page opened */
+
+static void link_stop_tap(void *arg) {
+    (void)arg;
+    st_kestrel_stop();
+    st_nav_back();
+}
+
+static void build_link(lv_obj_t *scr, int arg) {
+    (void)arg;
+    st_frame(scr, "Kestrel LiNK", ST_FRAME_BACK);
+    st_kestrel_status_t s;
+    st_kestrel_status(&s);
+    if (!st_nav_again()) {
+        s_link_from = s.received;
+        st_kestrel_receive();
+        st_kestrel_status(&s);
+    }
+    watch(scr, s.seq);
+    bool waiting = s.state == ST_K_RECEIVING;
+    st_on_tap(st_rail_action(scr, 0, waiting ? "Stop" : "Done", NULL, !waiting), link_stop_tap, NULL);
+
+    lv_obj_t *box = st_box(scr, ST_CONTENT_X, ST_BODY_Y, ST_CONTENT_W, ST_BODY_H - 96);
+    lv_obj_t *col = lv_obj_create(box);
+    lv_obj_remove_style_all(col);
+    lv_obj_remove_flag(col, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(col, ST_CONTENT_W, LV_SIZE_CONTENT);
+    lv_obj_center(col);
+    lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(col, 16, 0);
+    st_line(col, "In Kestrel LiNK, connect to", ST_BODY, st_c->caption, 0);
+    st_line(col, s.receive_name, ST_HOLD, st_c->ink, 0);
+    char words[96];
+    uint32_t got = s.received - s_link_from;
+    if (waiting && got == 0) {
+        st_line(col, "Waiting for the phone\xe2\x80\xa6", ST_BODY, st_c->main, 0);
+    } else if (got > 0) {
+        snprintf(words, sizeof words, "%s kept%s", s.received_name, got > 1 ? " and the others" : "");
+        st_line(col, words, ST_BODY, st_c->main, 0);
+    } else {
+        st_line(col, s.message, ST_BODY, st_c->caption, 0);
+    }
+}
+
+const st_page_t st_page_kestrel_link = {.name = "kestrel_link", .build = build_link};

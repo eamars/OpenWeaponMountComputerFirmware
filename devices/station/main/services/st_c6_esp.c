@@ -15,6 +15,7 @@
 static const char *TAG = "c6";
 
 static char s_status[48] = "off";
+static volatile bool s_up;          /* answering: its Wi-Fi and Bluetooth can be used */
 
 static void set_status(const char *words, int code) {
     char s[sizeof s_status];
@@ -49,6 +50,7 @@ static void c6_task(void *arg) {
         vTaskDelete(NULL);
         return;
     }
+    s_up = true;
     esp_hosted_coprocessor_fwver_t v = {0};
     if (esp_hosted_get_coprocessor_fwversion(&v) == 0) {
         char s[sizeof s_status];
@@ -68,4 +70,8 @@ void st_c6_start(void) {
 
 void st_c6_status(char *out, size_t len) {
     snprintf(out, len, "%s", s_status);
+}
+
+bool st_c6_up(void) {
+    return s_up;
 }

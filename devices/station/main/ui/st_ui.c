@@ -39,6 +39,9 @@ void st_ui_start(void) {
     st_nav_register(&st_page_aim);
     st_nav_register(&st_page_north);
     st_nav_register(&st_page_removed);
+    st_nav_register(&st_page_add_rifle);
+    st_nav_register(&st_page_kestrel_read);
+    st_nav_register(&st_page_kestrel_link);
     st_nav_register(&st_page_load);
     st_nav_register(&st_page_change);
     st_nav_register(&st_page_plan);

@@ -41,14 +41,18 @@ bool st_rifles_in_use(st_rifle_t *out);
 /* A kept rifle's record; false when it has none */
 bool st_rifles_record(const char *name, uint8_t record[ST_RIFLE_RECORD_SIZE]);
 
-/* A gun taken from a Kestrel (`source` as st_rifle_t's), read through st_holds_decode, kept and put in use. One of
- * the same name is replaced, keeping when it was added. False when its record does not read (or there is no resolver
+/* A rifle as shown, from a gun's values as read */
+void st_rifles_from_values(const st_rifle_values_t *v, st_rifle_t *out);
+
+/* A gun taken from a Kestrel (`source` as st_rifle_t's), read through st_holds_decode, kept and put in use. A kept
+ * rifle of the same name goes to Removed rifles first, so it can be put back. False when its record does not read (or there is no resolver
  * to read it) or the card does not take it; `name` then says nothing */
 bool st_rifles_keep(const uint8_t *record, size_t len, const char *source, char *name, size_t name_len);
 
 bool st_rifles_use(const char *name);
 bool st_rifles_remove(const char *name);      /* to Removed rifles; never the one in use */
-bool st_rifles_remove_all(void);              /* every kept rifle to Removed rifles, the one in use too */
+bool st_rifles_remove_all(void);              /* every kept rifle to Removed rifles, the one in use too; safe on
+                                               * any task (it keeps no list) */
 bool st_rifles_put_back(const char *name);
 bool st_rifles_forget(const char *name);      /* a removed rifle, for good: its file deleted */
 
