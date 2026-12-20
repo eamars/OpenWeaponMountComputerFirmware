@@ -3,7 +3,6 @@
 
 #include "kestrel_port.h"
 
-#include "common.h"
 #include "low_power_mode.h"
 #include "mem_diag.h"
 #include "ota_mode.h"
@@ -28,21 +27,6 @@ const char * kestrel_port_radio_blocked(void) {
         return "Not while updating";
     }
     return NULL;
-}
-
-
-void kestrel_port_number(char * buf, size_t size) {
-    unit_number(buf, size);
-}
-
-
-esp_err_t kestrel_port_load(const char * ns, void * cfg, const void * def, size_t size) {
-    return load_config(ns, cfg, def, size);
-}
-
-
-esp_err_t kestrel_port_save(const char * ns, void * cfg, size_t size) {
-    return save_config(ns, cfg, size);
 }
 
 

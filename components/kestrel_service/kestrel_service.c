@@ -24,6 +24,7 @@
 
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
+#include "common.h"
 #include "kestrel_port.h"
 
 // Its buffers and its task's stack in PSRAM where the device allows them there, as the unit has had them
@@ -147,7 +148,7 @@ Settings
 */
 
 esp_err_t load_kestrel_settings(void) {
-    esp_err_t ret = kestrel_port_load(NVS_NAMESPACE, &kestrel_settings, &kestrel_settings_default, sizeof(kestrel_settings));
+    esp_err_t ret = load_config(NVS_NAMESPACE, &kestrel_settings, &kestrel_settings_default, sizeof(kestrel_settings));
     if (kestrel_settings.mode > KESTREL_MODE_PHONE) {
         kestrel_settings.mode = KESTREL_MODE_OFF;
     }
@@ -162,7 +163,7 @@ void kestrel_settings_reset(void) {
 
 
 esp_err_t save_kestrel_settings(void) {
-    return kestrel_port_save(NVS_NAMESPACE, &kestrel_settings, sizeof(kestrel_settings));
+    return save_config(NVS_NAMESPACE, &kestrel_settings, sizeof(kestrel_settings));
 }
 
 
@@ -2502,7 +2503,7 @@ esp_err_t kestrel_service_init(void) {
     memset(table_value, 0xff, sizeof(table_value));
 
     // The name the Kestrel lists: "HUD-" and the unit's number, so it stays the same
-    kestrel_port_number(hud_serial, sizeof(hud_serial));
+    unit_number(hud_serial, sizeof(hud_serial));
     snprintf(hud_name, sizeof(hud_name), "HUD-%s", hud_serial);
     snprintf(receive_name, sizeof(receive_name), "ELITE - %s", hud_serial);
     snprintf(status.message, sizeof(status.message), "No pull yet");

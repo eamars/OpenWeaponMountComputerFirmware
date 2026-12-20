@@ -1,7 +1,7 @@
 #include <math.h>
 #include <string.h>
 #include "common.h"
-#include "app_cfg.h"
+#include "sdkconfig.h"
 
 #include "nvs.h"
 #include "esp_check.h"
@@ -10,6 +10,13 @@
 #include "esp_mac.h"
 #include <inttypes.h>
 #include <stdio.h>
+
+// A setting's bytes pass through a buffer in PSRAM where there is one, so internal RAM stays for DMA
+#if CONFIG_SPIRAM
+#define HEAPS_CAPS_ALLOC_DEFAULT_FLAGS MALLOC_CAP_SPIRAM
+#else
+#define HEAPS_CAPS_ALLOC_DEFAULT_FLAGS (MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)
+#endif
 
 
 #define TAG "Common"

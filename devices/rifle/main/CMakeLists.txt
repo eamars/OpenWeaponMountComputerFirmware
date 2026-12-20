@@ -57,6 +57,7 @@ set(ALL_DEPS
     bt
     kestrel_link
     kestrel_service
+    common
 
     # The ballistic resolver's interface (ADR-023), and its computing part where it is present
     resolver
