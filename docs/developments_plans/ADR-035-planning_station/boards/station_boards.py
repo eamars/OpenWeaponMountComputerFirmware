@@ -466,10 +466,11 @@ def stage_card(x, y, w, h, s, far, step, current=False):
     quiet = state == "sent"
     inner = (f'<div style="height:100%;display:flex;flex-direction:column;padding:14px 14px 14px 18px;'
              f'box-sizing:border-box;{"opacity:0.62;" if quiet else ""}">'
-             f'<div style="font-size:{BODY}px;line-height:34px;max-height:68px;overflow:hidden">'
+             f'<div style="flex:none;font-size:{BODY}px;line-height:34px;height:68px;overflow:hidden">'
              f'<span style="color:{CAPTION}">{n}</span>&nbsp; {name}</div>'
              f'<div style="flex:1;display:flex;align-items:center">{range_strip(w - 32, ranges, far, step)}</div>'
-             f'<div style="flex:none;line-height:40px;white-space:nowrap">{state_words(state, time, ranges)}</div></div>')
+             f'<div style="flex:none;height:84px;display:flex;flex-direction:column;justify-content:flex-end;'
+             f'align-items:flex-start;line-height:40px;white-space:nowrap">{state_words(state, time, ranges)}</div></div>')
     return card(x, y, w, h, inner, focus=current)
 
 
