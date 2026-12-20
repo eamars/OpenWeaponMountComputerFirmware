@@ -778,7 +778,7 @@ def slot(x, y, w, h, words="", style=""):
                f"border:2px dashed #757575;border-radius:22px;box-sizing:border-box;{style}")
 
 
-def frame_parts():
+def frame_parts(content_words=True):
     rail_ = "".join(slot(RAIL_X, 16 + i * (ACTION_H + 16), RAIL_W_, ACTION_H,
                          f"Action {i + 1}<br>{RAIL_W_} × {ACTION_H}") for i in range(ACTIONS))
     status = "".join(slot(RAIL_X, STATUS_Y + i * STATUS_ROW, RAIL_W_, STATUS_ROW,
@@ -787,7 +787,8 @@ def frame_parts():
                           ("border-radius:12px 12px 0 0;border-bottom-width:1px;" if i == 0 else
                            "border-radius:0 0 12px 12px;border-top-width:1px;"))
                      for i in range(STATUS_ROWS))
-    content = slot(CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H, f"Content<br>{CONTENT_W} × {CONTENT_H}")
+    content = slot(CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H,
+                   f"Content<br>{CONTENT_W} × {CONTENT_H}" if content_words else "")
     return rail_ + status + content
 
 
@@ -879,6 +880,88 @@ def dialog_screen():
     return screen(behind + dialog)
 
 
+# ---- 35.18, typing: in place with the keyboard; a numpad or a keyboard over the page without it ----------------------
+
+FIELD_X, FIELD_Y, FIELD_W, FIELD_H = CONTENT_X + 32, CONTENT_Y + 32, 432, 96     # a field: any width, 96 high
+
+PAD_KEY, PAD_GAP = 112, 16               # the numpad's keys: the ADR's 112 px keys for a number
+PAD_W = 2 * 16 + 4 * PAD_KEY + 3 * PAD_GAP                 # 528
+PAD_HEAD = 96                            # what is typed and its value so far
+PAD_H = 16 + PAD_HEAD + 16 + 4 * PAD_KEY + 3 * PAD_GAP + 16  # 640
+PAD_X, PAD_Y = 1280 - 16 - PAD_W, (720 - PAD_H) // 2
+
+KB_KEY_W, KB_KEY_H, KB_GAP = 108, 96, 12  # the keyboard's keys: ten across, the station's 96 px rows
+KB_W = 2 * 16 + 10 * KB_KEY_W + 9 * KB_GAP                 # 1220
+KB_HEAD = 80
+KB_H = 16 + KB_HEAD + 16 + 5 * KB_KEY_H + 4 * KB_GAP + 16  # 656: digits, three rows of letters, Space
+KB_X, KB_Y = (1280 - KB_W) // 2, 720 - 16 - KB_H
+assert PAD_H <= 720 - 32 and KB_Y >= 16 and PAD_X > FIELD_X + FIELD_W
+
+TYPING_PLACES = [("Field", f"{FIELD_W} × {FIELD_H}", "Any width, 96 high; its value at 36 px. Typed into: the pale "
+                                                     "fill and a cursor; Enter keeps the value, Esc puts it back."),
+                 ("Rail, while typing", f"{RAIL_W_} × {ACTION_H}", "What the content offers then: Keep, Put back.")]
+PAD_PLACES = [("Numpad", f"{PAD_W} × {PAD_H}", "Over the content, beside the field, which stays in view."),
+              ("What is typed", f"{PAD_W - 32} × {PAD_HEAD}", "The field's name and its value so far, at 36 px."),
+              ("Keys", f"{PAD_KEY} × {PAD_KEY}", "The digits, minus, the point and Delete."),
+              ("Cancel", f"{PAD_KEY} × {PAD_KEY}", "Leaves the value as it was."),
+              ("OK", f"{PAD_KEY} × {2 * PAD_KEY + PAD_GAP}", "Keeps the value.")]
+KB_PLACES = [("Keyboard", f"{KB_W} × {KB_H}", "Over the page, most of the screen; it covers the field, so its top "
+                                               "says which."),
+             ("What is typed", f"{KB_W - 32} × {KB_HEAD}", "The field's name and its words so far, at 32 px."),
+             ("Keys", f"{KB_KEY_W} × {KB_KEY_H}", "The digits, the letters ten across, Aa for capitals, the point, "
+                                                  "the dash and Delete."),
+             ("Cancel, OK", f"{KB_KEY_W * 2 + KB_GAP} × {KB_KEY_H}", "Cancel leaves the words as they were; OK keeps them."),
+             ("Space", f"{KB_KEY_W * 6 + 5 * KB_GAP} × {KB_KEY_H}", "A space.")]
+
+
+def page_with_field(typing=True):
+    """A page whose content has one field, being typed into."""
+    field = slot(FIELD_X, FIELD_Y, FIELD_W, FIELD_H, f"Field, being typed<br>{FIELD_W} × {FIELD_H}",
+                 f"background:{CURRENT}" if typing else "")
+    return frame_parts(content_words=False) + field
+
+
+def in_place_screen():
+    rail_ = "".join(slot(RAIL_X, 16 + i * (ACTION_H + 16), RAIL_W_, ACTION_H, f"{w}<br>{RAIL_W_} × {ACTION_H}",
+                         "background:#f4f4f1")
+                    for i, w in enumerate(["Keep", "Put back"]))
+    return screen(page_with_field() + rail_)
+
+
+def overlay(x, y, w, h):
+    return box(x, y, w, h, "", "background:#121214;border-radius:22px;box-shadow:0 8px 40px rgba(0,0,0,0.25)")
+
+
+def numpad_screen():
+    out = [overlay(PAD_X, PAD_Y, PAD_W, PAD_H),
+           slot(PAD_X + 16, PAD_Y + 16, PAD_W - 32, PAD_HEAD, f"What is typed<br>{PAD_W - 32} × {PAD_HEAD}")]
+    keys = [["1", "2", "3", "Delete"], ["4", "5", "6", "Cancel"], ["7", "8", "9", "OK"], ["−", "0", ".", None]]
+    ky = PAD_Y + 16 + PAD_HEAD + 16
+    for r, line in enumerate(keys):
+        for c, k in enumerate(line):
+            if k is None:
+                continue
+            h = 2 * PAD_KEY + PAD_GAP if k == "OK" else PAD_KEY
+            out.append(slot(PAD_X + 16 + c * (PAD_KEY + PAD_GAP), ky + r * (PAD_KEY + PAD_GAP), PAD_KEY, h, k))
+    return screen(page_with_field() + "".join(out))
+
+
+def keyboard_screen():
+    out = [overlay(KB_X, KB_Y, KB_W, KB_H),
+           slot(KB_X + 16, KB_Y + 16, KB_W - 32, KB_HEAD, f"What is typed  ·  {KB_W - 32} × {KB_HEAD}")]
+    rows = [list("1234567890"), list("qwertyuiop"), list("asdfghjkl") + ["Del"], ["Aa"] + list("zxcvbnm") + [".", "−"],
+            [("Cancel", 2), ("Space", 6), ("OK", 2)]]
+    ky = KB_Y + 16 + KB_HEAD + 16
+    for r, line in enumerate(rows):
+        x = KB_X + 16
+        for k in line:
+            k, span = k if isinstance(k, tuple) else (k, 1)
+            w = span * KB_KEY_W + (span - 1) * KB_GAP
+            out.append(slot(x, ky + r * (KB_KEY_H + KB_GAP), w, KB_KEY_H, k))
+            x += w + KB_GAP
+    return screen(page_with_field() + "".join(out))
+
+
 def frame_label(words):
     return (f'<div style="font:600 15px/20px Inter,sans-serif;color:#55555a;letter-spacing:.04em;margin-bottom:12px">'
             f'{words}</div>')
@@ -892,7 +975,13 @@ def B18():
             row(col(1280, frame_label("A QUESTION: THE CONTENT IS THE QUESTION, THE RAIL ITS ANSWERS"),
                     question_screen()), top=48) + row(question_table(), top=20) +
             row(col(1280, frame_label("AN ACTION THAT CAN'T BE UNDONE: A DIALOG OVER THE PAGE"), dialog_screen()),
-                top=48) + row(places_rows(DIALOG_PLACES), top=20))
+                top=48) + row(places_rows(DIALOG_PLACES), top=20) +
+            row(col(1280, frame_label("TYPING, THE KEYBOARD THERE: IN PLACE"), in_place_screen()), top=48) +
+            row(places_rows(TYPING_PLACES), top=20) +
+            row(col(1280, frame_label("A NUMBER, NO KEYBOARD: A NUMPAD OVER THE PAGE"), numpad_screen()), top=48) +
+            row(places_rows(PAD_PLACES), top=20) +
+            row(col(1280, frame_label("WORDS, NO KEYBOARD: A KEYBOARD OVER THE PAGE"), keyboard_screen()), top=48) +
+            row(places_rows(KB_PLACES), top=20))
 
 
 BOARDS = [("35.12_station_settings", "StationSettings", B12_TITLE, B12),
