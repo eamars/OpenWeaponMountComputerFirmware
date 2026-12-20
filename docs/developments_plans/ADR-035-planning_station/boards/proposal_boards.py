@@ -798,14 +798,7 @@ def places_table():
     return f'<table style="width:1280px;border-collapse:collapse;font-family:Inter,sans-serif">{rows}</table>'
 
 
-B18_TITLE = "35.18 The frame"
-def B18():
-    return (proposal(B18_TITLE, "Two parts: the rail, at most four actions and six lines of status; the content, "
-                                "everything else. Sizes in px on the 1280 × 720 screen.") +
-            row(frame_screen(), top=28) + row(places_table(), top=28))
-
-
-# ---- 35.19 The frame of a question -------------------------------------------------------------------------------------
+# ---- 35.18, the frame of a question -------------------------------------------------------------------------------------
 # The same frame: the content is the question, and the rail holds its answers in place of the actions.
 
 QUESTION_H = 112                         # the question: two lines at 32 px at most
@@ -843,11 +836,18 @@ def question_table():
     return f'<table style="width:1280px;border-collapse:collapse;font-family:Inter,sans-serif">{rows}</table>'
 
 
-B19_TITLE = "35.19 The frame of a question"
-def B19():
-    return (proposal(B19_TITLE, "35.18's frame asking a question: the content is the question, the rail its answers, "
-                                "at most four. Sizes in px on the 1280 × 720 screen.") +
-            row(question_screen(), top=28) + row(question_table(), top=28))
+def frame_label(words):
+    return (f'<div style="font:600 15px/20px Inter,sans-serif;color:#55555a;letter-spacing:.04em;margin-bottom:12px">'
+            f'{words}</div>')
+
+
+B18_TITLE = "35.18 The frames"
+def B18():
+    return (proposal(B18_TITLE, "Two parts: the rail, at most four actions and six lines of status; the content, "
+                                "everything else. Sizes in px on the 1280 × 720 screen.") +
+            row(col(1280, frame_label("A PAGE"), frame_screen()), top=28) + row(places_table(), top=20) +
+            row(col(1280, frame_label("A QUESTION: THE CONTENT IS THE QUESTION, THE RAIL ITS ANSWERS"),
+                    question_screen()), top=48) + row(question_table(), top=20))
 
 
 BOARDS = [("35.12_station_settings", "StationSettings", B12_TITLE, B12),
@@ -856,5 +856,4 @@ BOARDS = [("35.12_station_settings", "StationSettings", B12_TITLE, B12),
           ("35.15_station_timer", "StationTimer", B15_TITLE, B15),
           ("35.16_station_truing", "StationTruing", B16_TITLE, B16),
           ("35.17_station_ideas", "StationIdeas", B17_TITLE, B17),
-          ("35.18_station_frame", "StationFrame", B18_TITLE, B18),
-          ("35.19_station_question", "StationQuestion", B19_TITLE, B19)]
+          ("35.18_station_frame", "StationFrame", B18_TITLE, B18)]
