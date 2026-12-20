@@ -39,7 +39,8 @@ static void use_tap(void *arg) {
 /* What the open file holds and lacks: a check that failed is a tag; past the places, how many more */
 static void summary(lv_obj_t *scr, const st_summary_t *f) {
     char sub[64];
-    snprintf(sub, sizeof sub, "%d stages \xe2\x80\xa2 %d targets", f->stages, f->targets);
+    snprintf(sub, sizeof sub, "%d stage%s \xe2\x80\xa2 %d target%s", f->stages, f->stages == 1 ? "" : "s", f->targets,
+             f->targets == 1 ? "" : "s");
     st_label(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, f->name, ST_BODY, sub, false);
     int shown = f->n_checks > CHECKS ? CHECKS - 1 : f->n_checks;
     for (int i = 0; i < shown; i++) {
@@ -79,7 +80,7 @@ static void build(lv_obj_t *scr, int arg) {
         if (f->refused) {
             st_copy(line, sizeof line, "can't be used");
         } else {
-            snprintf(line, sizeof line, "%d stages", f->stages);
+            snprintf(line, sizeof line, "%d stage%s", f->stages, f->stages == 1 ? "" : "s");
         }
         lv_obj_t *r = st_list_row(list, i, f->name, line, strcmp(f->folder, in_use) == 0, i == s_open);
         st_on_tap(r, open_tap, (void *)(intptr_t)i);

@@ -76,10 +76,13 @@ static lv_obj_t *column(lv_obj_t *parent, lv_flex_align_t cross, int gap) {
 void st_centred(lv_obj_t *parent, const char *label, int size, lv_color_t colour, const char *sub,
                 lv_color_t sub_colour, int sub_size) {
     lv_obj_t *c = column(parent, LV_FLEX_ALIGN_CENTER, 0);
-    lv_obj_t *l = st_line(c, label, size, colour, 0);
+    /* words longer than the button are cut with "..." inside it, never past its edges */
+    int32_t w = lv_obj_get_style_width(parent, LV_PART_MAIN) - 16;
+    w = w > 0 && w < 2000 ? w : 0;
+    lv_obj_t *l = st_line(c, label, size, colour, st_text_width(label, size) > w ? w : 0);
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     if (sub && sub[0]) {
-        lv_obj_t *s = st_line(c, sub, sub_size, sub_colour, 0);
+        lv_obj_t *s = st_line(c, sub, sub_size, sub_colour, st_text_width(sub, sub_size) > w ? w : 0);
         lv_obj_set_style_text_align(s, LV_TEXT_ALIGN_CENTER, 0);
     }
 }

@@ -180,7 +180,7 @@ static lv_obj_t *stage_card(lv_obj_t *grid, int x, int y, int i, const st_stage_
     lv_obj_t *name = st_spans(col, CARD_W - 32, ST_BODY, 2);
     lv_obj_set_style_text_line_space(name, 34 - lv_font_get_line_height(st_font(ST_BODY)), 0);
     lv_obj_set_style_min_height(name, 68, 0);              /* two lines' place, one line or two */
-    st_span(name, st->s->id, st_c->caption, ST_BODY);
+    st_span(name, st->s->no_id ? "\xe2\x80\x93" : st->s->id, st_c->caption, ST_BODY);     /* no number: a dash */
     char t[96];
     snprintf(t, sizeof t, "\xc2\xa0 %s", st->s->name ? st->s->name : "");
     st_span(name, t, st_c->ink, ST_BODY);
