@@ -1384,9 +1384,16 @@ TIMER_LATER = ttree(
     tn("Past strings", tch(note="today's are kept; compared side by side"), k="later"),
     tn("The walkthrough", tch(note="a countdown that counts no shots"), k="later"))
 
-TREE_LEGEND = sb.TREE_LEGEND.replace("35.n", "36.n").replace(
-    '<span><b style="border:1.5px dashed #6e6e73;border-radius:6px;padding:0 6px">Dashed box</b>: a '
-    'proposal, not approved</span>', "")
+TREE_LEGEND = ('<div class="legend">'
+               '<span><b>A line</b>: a tap opens it</span>'
+               '<span><b style="color:#b34d00">Orange name</b>: a page</span>'
+               '<span><b>a · b · c</b>: its choices, <span style="color:#b34d00">the default</span> in orange</span>'
+               '<span><b>Dashed line</b>: shown only when it applies</span>'
+               '<span><b style="color:#c62828">Red</b>: asks first, it cannot be undone</span>'
+               '<span><i>Grey</i>: information</span>'
+               '<span><b style="color:#9a9a96">Pale</b>: not drawn yet</span>'
+               '<span><span style="font-size:12px;border:1px solid #c4c4c0;border-radius:6px;padding:0 5px">36.n'
+               '</span>: the board that draws it</span></div>')
 
 
 def B0():
