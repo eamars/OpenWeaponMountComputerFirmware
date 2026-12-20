@@ -498,7 +498,7 @@ esp_err_t rc_net_init(void) {
     }
     log_ring_restore();
 
-    BaseType_t created = xTaskCreateWithCaps(rc_net_task, "rc_net", RC_NET_TASK_STACK, NULL, RC_NET_TASK_PRIORITY,
+    BaseType_t created = xTaskCreateWithCaps(rc_net_task, "rc_net", REMOTE_CONTROL_TASK_STACK, NULL, RC_NET_TASK_PRIORITY,
                                              &rc_net_task_handle, HEAPS_CAPS_ALLOC_DEFAULT_FLAGS);
     if (created != pdPASS) {
         rc_net_task_handle = NULL;
