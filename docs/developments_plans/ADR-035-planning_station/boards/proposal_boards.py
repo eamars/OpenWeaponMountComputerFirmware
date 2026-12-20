@@ -318,7 +318,7 @@ def dialog_screen():
     return screen(behind + dialog)
 
 
-# ---- 35.18, typing: in place with the keyboard; a numpad or a keyboard over the page without it ----------------------
+# ---- 35.18, typing: the way a field is opened is the way it is typed: in place by the keys, a numpad by touch -----------------------
 
 FIELD_X, FIELD_Y, FIELD_W, FIELD_H = CONTENT_X + 16, BODY_Y + 16, 432, 96     # a field: any width, 96 high
 
@@ -335,17 +335,21 @@ KB_H = 16 + KB_HEAD + 16 + 5 * KB_KEY_H + 4 * KB_GAP + 16  # 656: digits, three 
 KB_X, KB_Y = (1280 - KB_W) // 2, 720 - 16 - KB_H
 assert PAD_H <= 720 - 32 and KB_Y >= 16 and PAD_X > FIELD_X + FIELD_W
 
-TYPING_PLACES = [("Field", f"{FIELD_W} × {FIELD_H}", "Any width, 96 high; its value at 36 px. Typed into: the pale "
-                                                     "fill and a cursor; Enter keeps the value, Esc puts it back."),
+TYPING_PLACES = [("Field", f"{FIELD_W} × {FIELD_H}", "Any width, 96 high; its value at 36 px. Reached by the keys, "
+                                                     "it is typed where it stands: the pale fill and a cursor; Enter "
+                                                     "keeps the value, Esc puts it back."),
                  ("Rail, while typing", f"{RAIL_W_} × {ACTION_H}", "What the content offers then: Keep, the "
                                                                    "main action, and Put back.")]
-PAD_PLACES = [("Numpad", f"{PAD_W} × {PAD_H}", "Over the content, beside the field, which stays in view."),
+PAD_PLACES = [("Numpad", f"{PAD_W} × {PAD_H}", "Opens when a number's field is touched, keyboard or not, and while "
+                                                "the keyboard does not answer; over the content, beside the field, "
+                                                "which stays in view. A key pressed closes it: the typing goes on in "
+                                                "place."),
               ("What is typed", f"{PAD_W - 32} × {PAD_HEAD}", "The field's name and its value so far, at 36 px."),
               ("Keys", f"{PAD_KEY} × {PAD_KEY}", "The digits, minus, the point and Delete."),
               ("Cancel", f"{PAD_KEY} × {PAD_KEY}", "Leaves the value as it was."),
               ("OK", f"{PAD_KEY} × {2 * PAD_KEY + PAD_GAP}", "Keeps the value.")]
-KB_PLACES = [("Keyboard", f"{KB_W} × {KB_H}", "Over the page, most of the screen; it covers the field, so its top "
-                                               "says which."),
+KB_PLACES = [("Keyboard", f"{KB_W} × {KB_H}", "Opens as the numpad does, for words. Over the page, most of the "
+                                               "screen; it covers the field, so its top says which."),
              ("What is typed", f"{KB_W - 32} × {KB_HEAD}", "The field's name and its words so far, at 32 px."),
              ("Keys", f"{KB_KEY_W} × {KB_KEY_H}", "The digits, the letters ten across, Aa for capitals, the point, "
                                                   "the dash and Delete."),
@@ -878,7 +882,7 @@ def B3():
             row(col(1280, frame_label("AIMING"), aim_framed()), top=48) +
             row(col(1280, frame_label("NORTH"), north_framed()), top=48) +
             row(col(1280, frame_label("BEFORE NORTH IS SET"), aim_framed(north=False)), top=48) +
-            row(col(1280, frame_label("THE KEYBOARD NOT ANSWERING: THE NUMPAD OVER THE DETAIL"),
+            row(col(1280, frame_label("A RANGE TOUCHED, OR NO KEYBOARD: THE NUMPAD OVER THE DETAIL"),
                     targets_framed(keys=False)), top=48))
 
 
@@ -1043,14 +1047,16 @@ KEY_PARTS = [("Enter", "the rail's first", "The main action; in a field, keeps t
              ("Esc", "the title line", "Back; in a field, puts the value back; in a dialog, Cancel."),
              ("Tab", "rail, content", "From the rail to the content and back."),
              ("↑ ↓ ← →", "the content", "Rows, cards and choices; ← → step a choice, or the wind's clock."),
-             ("0–9 − . +", "a field", "Type into the open field; − and + step a stepper."),
+             ("0–9 − . +", "a field", "Type into the open field, where it stands; − and + step a stepper. A key "
+                                      "closes the numpad a touch opened."),
              ("a–z", "a list", "Find in the list."),
              ("M W R S", "anywhere", "The match, Weather, Rifles, Settings: the first page's places.")]
 
 B8_TITLE = "35.8 The keys"
 def B8():
     return (title(B8_TITLE, "The keyboard, its keys by what they do in 35.18's frame; while keys are pressed, the "
-                               "ring shows where they act.") +
+                               "ring shows where they act. A field reached by the keys is typed in place; one touched "
+                               "opens the screen's numpad.") +
             row(col(1290, kit.keyboard_drawing()), top=28) +
             row(col(1280, frame_label("WHILE KEYS ARE PRESSED: THE RING ON THE MAIN ACTION"), stage_framed(ring=True)),
                 top=40) +
@@ -1256,7 +1262,7 @@ def list_rows_(rows, top=BODY_Y, scrolled=None):
 
 TICK = kit.CHECK
 SETTINGS_ROWS = [("Links", "rifle, Kestrel, timer"), ("Wi-Fi", "for match files"),
-                 ("Screen and keys", "light • keys as they come"), ("This station", "name, time, version"),
+                 ("Screen", "light • 80%"), ("This station", "name, time, version"),
                  ("The card", "12.4 GB free")]
 
 
@@ -1283,9 +1289,7 @@ def screen_keys_detail():
     return (choice(DX, BODY_Y, HALF, 96, "Light", True) + choice(DX + HALF + 16, BODY_Y, HALF, 96, "Dark") +
             kit.field_row(DX, BODY_Y + 112, DW, 96, "Skin", "Standard") +
             caption_at(DX, BODY_Y + 224, lw, "Brightness") + stepper(DX + lw, BODY_Y + 224, "80%", sv) +
-            caption_at(DX, BODY_Y + 336, lw, "Sleep after") + stepper(DX + lw, BODY_Y + 336, "5 min", sv) +
-            choice(DX, BODY_Y + 448, HALF, 96, "Keys as they come", True, CAP) +
-            choice(DX + HALF + 16, BODY_Y + 448, HALF, 96, "Keypad always", size=CAP))
+            caption_at(DX, BODY_Y + 336, lw, "Sleep after") + stepper(DX + lw, BODY_Y + 336, "5 min", sv))
 
 
 def station_detail():
@@ -1300,7 +1304,7 @@ def B12():
                                 "rifle's unit keeps its own.") +
             row(settings_framed("Links", links_detail(), [("Pair", "a new link", False), ("Forget", "a link…", False)]),
                 top=28) +
-            row(col(1280, frame_label("SCREEN AND KEYS"), settings_framed("Screen and keys", screen_keys_detail())),
+            row(col(1280, frame_label("SCREEN"), settings_framed("Screen", screen_keys_detail())),
                 top=48) +
             row(col(1280, frame_label("THIS STATION"),
                     settings_framed("This station", station_detail(), [("Check", "for an update", False)])), top=48))
@@ -1559,8 +1563,7 @@ FIRST_TREE = ttree(
     tn("Settings", kit.tch(note="the groups a list, the open one beside it"),
        tn("Links", rail_of("Pair", "Forget")),
        tn("Wi-Fi"),
-       tn("Screen and keys", kit.tch("Light", "Dark", note="Skin; Brightness; Sleep after; Keys as they "
-                                                                      "come · Keypad always")),
+       tn("Screen", kit.tch("Light", "Dark", note="Skin; Brightness; Sleep after")),
        tn("This station", rail_of("Check")),
        tn("The card"),
        tn("The squad's units", rail_of("Update", main="Update"), k="todo", cond=True, board="35.17 proposal"),
@@ -1622,11 +1625,11 @@ def B18():
                     question_screen()), top=48) + row(question_table(), top=20) +
             row(col(1280, frame_label("AN ACTION THAT CAN'T BE UNDONE: A DIALOG OVER THE PAGE"), dialog_screen()),
                 top=48) + row(places_rows(DIALOG_PLACES), top=20) +
-            row(col(1280, frame_label("TYPING, THE KEYBOARD THERE: IN PLACE"), in_place_screen()), top=48) +
+            row(col(1280, frame_label("A FIELD REACHED BY THE KEYS: TYPED IN PLACE"), in_place_screen()), top=48) +
             row(places_rows(TYPING_PLACES), top=20) +
-            row(col(1280, frame_label("A NUMBER, NO KEYBOARD: A NUMPAD OVER THE PAGE"), numpad_screen()), top=48) +
+            row(col(1280, frame_label("A NUMBER TOUCHED, OR NO KEYBOARD: A NUMPAD OVER THE PAGE"), numpad_screen()), top=48) +
             row(places_rows(PAD_PLACES), top=20) +
-            row(col(1280, frame_label("WORDS, NO KEYBOARD: A KEYBOARD OVER THE PAGE"), keyboard_screen()), top=48) +
+            row(col(1280, frame_label("WORDS TOUCHED, OR NO KEYBOARD: A KEYBOARD OVER THE PAGE"), keyboard_screen()), top=48) +
             row(places_rows(KB_PLACES), top=20) +
             row(col(1280, frame_label("A DROP-DOWN LIST: OPEN OVER THE PAGE, UNDER ITS FIELD"), dropdown_screen()),
                 top=48) +

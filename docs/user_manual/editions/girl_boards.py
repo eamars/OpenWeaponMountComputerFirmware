@@ -843,8 +843,8 @@ STATION_SAY = {
         "35.5_station_rifles":
             "Keep as many rifles as you like ♪ Type to find one. Removed one by mistake? Put it back.",
         "35.12_station_settings":
-            "My own settings: the list on the left, the open one beside it ♪ My skin is in <b>Screen and "
-            "keys</b>: Standard, Claude or DeepSeek.",
+            "My own settings: the list on the left, the open one beside it ♪ My skin is in <b>Screen</b>: "
+            "Standard, Claude or DeepSeek.",
         "35.17_station_ideas":
             "Ideas nobody asked for, drawn so you can judge them ♪ Each from what I already know, a small step on "
             "a page I already have.",
@@ -855,8 +855,8 @@ STATION_SAY = {
             "On the range with you, ear muffs on ♪ A thumbs-up when your stage is on the rifle, and a worried look "
             "when something needs you.",
         "35.8_station_keys":
-            "Enter is my main action and Esc is Back, on every page ♪ While you press keys, a ring shows where "
-            "they act.",
+            "Enter is my main action and Esc is Back, on every page ♪ Press keys and a ring shows where they act; "
+            "touch a number and my numpad opens.",
         "35.9_station_extremes":
             "Too many stages, words too long, a file written badly, or no match file at all? I have a rule for "
             "each, drawn here ♪",
@@ -907,7 +907,7 @@ STATION_SAY = {
         "35.5_station_rifles":
             "As many rifles as you like~ Type to find one, and a removed rifle can always come back ♡",
         "35.12_station_settings":
-            "My settings: the list on the left, the open one beside it~ Pick my skin in <b>Screen and keys</b>: "
+            "My settings: the list on the left, the open one beside it~ Pick my skin in <b>Screen</b>: "
             "Standard, Claude or DeepSeek ♡",
         "35.17_station_ideas":
             "Some ideas nobody asked for, drawn so you can judge~ Each from what I already know, a small step on a "
@@ -919,7 +919,8 @@ STATION_SAY = {
             "Glasses on, ears covered, watching your page from the rail~ Thumbs up when it's on the rifle, and I'll "
             "fret with you when something's wrong ♡",
         "35.8_station_keys":
-            "Enter is my main action and Esc is Back, on every page~ Press a key and a ring shows where it acts ♡",
+            "Enter is my main action and Esc is Back, on every page~ Press a key and a ring shows where it acts, "
+            "touch a number and my numpad pops up ♡",
         "35.9_station_extremes":
             "More than a page holds, words too long, a broken file~ I have a rule for each, drawn here from files "
             "made to break me ♡",
