@@ -758,16 +758,6 @@ def keypad(x, y, w, kh=104, main=True):
 
 # ---- 35.4 weather and wind -------------------------------------------------------------------------------------------
 
-def value_row(x, y, w, h, caption, value, source=None):
-    """A value of the weather. Its source is said once for the page; a value is marked only where it differs."""
-    mark = f'<div style="font-size:{CAP}px;line-height:30px;color:{CAPTION}">{source}</div>' if source else ""
-    inner = (f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px;'
-             f'box-sizing:border-box"><div style="font-size:{CAP}px;line-height:30px;color:{CAPTION}">{caption}</div>'
-             f'<div style="text-align:right"><div style="font-size:32px;line-height:38px">{value}</div>{mark}</div>'
-             f'</div>')
-    return card(x, y, w, h, inner)
-
-
 def choice(x, y, w, h, label, picked=False, size=BODY):
     """One of a set: the chosen one has a tick, a shape and not only a colour; the fill stays grey, as the pale fill
     means where you are and orange the main action."""
@@ -857,29 +847,12 @@ RIFLES = [(RIFLE, ".22 LR • used today"), ("6.5cm-140-24", "6.5 Creedmoor • 
 REMOVED = [("6.5cm-140-26 old barrel", "6.5 Creedmoor • removed 30 Nov"), ("22-ctx-std", ".22 LR • removed 2 Sep")]
 
 
-def rifle_row(x, y, w, h, name, line, in_use=False, here=False, focus=False):
-    """A rifle in the list: the one in use ticked (chosen); the one whose page is open filled (where you are)."""
-    tick = f'<div style="flex:none;width:28px">{CHECK if in_use else ""}</div>'
-    inner = (f'<div style="height:100%;display:flex;align-items:center;gap:12px;padding:0 16px;box-sizing:border-box">'
-             f'{tick}<div style="flex:1;min-width:0">{stacked([(name, BODY, "#fff"), (line, CAP, CAPTION)], pad=0)}'
-             f'</div></div>')
-    return card(x, y, w, h, inner, CURRENT if here else GREY, focus=focus)
-
-
 def find_box(x, y, w, typed, count):
     words = (f'{typed}<span style="color:{ORANGE}">|</span>' if typed else
              f'<span style="color:{CAPTION}">Type to find a rifle</span>')
     return card(x, y, w, 96, f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
                              f'padding:0 20px;font-size:{BODY}px"><div>{words}</div><div style="font-size:{CAP}px;'
                              f'color:{CAPTION}">{count}</div></div>')
-
-
-def edit_value(x, y, w, h, caption, value):
-    """A rifle's value: the whole row is the button that edits it."""
-    inner = (f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px;'
-             f'box-sizing:border-box">{stacked([(caption, CAP, CAPTION), (value, BODY, "#fff")], pad=0, gap=0)}'
-             f'</div>')
-    return card(x, y, w, h, inner)
 
 
 RIFLE_LW = 440
@@ -914,16 +887,6 @@ KEY_ROWS = [["Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "+", 
 FIELD_KEYS = {"Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "+", "⌫", "↑", "↓", "←", "→", "Enter",
               ". ,", "Tab"}
 JUMP_KEYS = {"m": "Match", "w": "Weather", "r": "Rifles", "s": "Settings"}
-
-
-def keys_in_use(make):
-    """A screen as it is while keys are pressed: the ring shown."""
-    global FOCUS_VISIBLE
-    FOCUS_VISIBLE = True
-    try:
-        return make()
-    finally:
-        FOCUS_VISIBLE = False
 
 
 def keyboard_drawing(kw=82, kh=76, g=6):
