@@ -23,9 +23,10 @@
 #define ROWS_Y (ST_BODY_Y + HEAD_H + 8)
 #define TABLE_W (ST_CONTENT_W - ST_GAP - ST_SCROLL_W)
 
-enum { COL_RIFLE, COL_TARGET, COL_RANGE, COL_SIZE, COL_DROP, COL_WIND, N_COLS };
-static const int COL_W[N_COLS] = {120, 140, 180, 160, 160, 240};
-static const char *const HEAD[N_COLS] = {"Rifle", "Target", "Range", "Size, mil", "Drop, mil", "Wind, mil"};
+/* Target: its row on the rifle and its name, one fact ("A: T1"; targets with the same holds share a letter) */
+enum { COL_TARGET, COL_RANGE, COL_SIZE, COL_DROP, COL_WIND, N_COLS };
+static const int COL_W[N_COLS] = {260, 180, 160, 160, 240};
+static const char *const HEAD[N_COLS] = {"Target", "Range", "Size, mil", "Drop, mil", "Wind, mil"};
 
 void st_stage_title(int stage, char *out, int len) {
     const match_t *m = st_data_match();
@@ -106,6 +107,12 @@ static lv_obj_t *row_box(lv_obj_t *list, int i) {
     return r;
 }
 
+/* A name wider than its column is cut there, never into the range */
+static int name_w(const char *words) {
+    int w = COL_W[COL_TARGET] - 16;
+    return st_text_width(words, ST_VALUE) > w ? w : 0;
+}
+
 static void range_words(const st_target_t *t, char *out, int len) {
     snprintf(out, len, "%s%g %s", t->range.approx ? "\xe2\x89\x88" : "", t->range.value, t->range.yards ? "yd" : "m");
 }
@@ -150,8 +157,7 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds) {
         lv_obj_t *row = row_box(list, i);
         char s[48];
         if (t->pulled) {                        /* pulled at the match: kept, struck through, no row on the rifle */
-            st_line(cell(row, COL_RIFLE, 0), "\xe2\x80\x93", ST_VALUE, st_c->caption, 0);
-            lv_obj_t *id = st_line(cell(row, COL_TARGET, 0), t->t->id, ST_VALUE, st_c->caption, 0);
+            lv_obj_t *id = st_line(cell(row, COL_TARGET, 0), t->t->id, ST_VALUE, st_c->caption, name_w(t->t->id));
             lv_obj_set_style_text_decor(id, LV_TEXT_DECOR_STRIKETHROUGH, 0);
             if (t->range.set) {
                 range_words(t, s, sizeof s);
@@ -165,10 +171,11 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds) {
             light(row, col_x(COL_DROP), COL_W[COL_DROP] + COL_W[COL_WIND]);
         }
         if (holds[i].has) {
-            snprintf(s, sizeof s, "%c", holds[i].letter);
-            st_line(cell(row, COL_RIFLE, 0), s, ST_VALUE, st_c->ink, 0);
+            snprintf(s, sizeof s, "%c: %s", holds[i].letter, t->t->id);
+        } else {
+            st_copy(s, sizeof s, t->t->id);
         }
-        st_line(cell(row, COL_TARGET, 0), t->t->id, ST_VALUE, st_c->ink, 0);     /* whole, as the board: a name is short */
+        st_line(cell(row, COL_TARGET, 0), s, ST_VALUE, st_c->ink, name_w(s));
         if (!t->range.set) {
             st_tag(cell(row, COL_RANGE, 0), "Range?", ST_CAP);
             continue;

@@ -646,7 +646,7 @@ def rail_send(x, y, state="send", time="08:42", moved="0.2"):
     return card(x, y, w, 96, centred("Try again", BODY, "#fff", "rifle not linked", CAPTION, CAP))
 
 
-DOPE_COLS = [("Rifle", 120), ("Target", 140), ("Range", 180), ("Size, mil", 160), ("Drop, mil", 160), ("Wind, mil", 240)]
+DOPE_COLS = [("Target", 260), ("Range", 180), ("Size, mil", 160), ("Drop, mil", 160), ("Wind, mil", 240)]
 assert sum(w for _, w in DOPE_COLS) == TABLE_ROW_W
 
 
@@ -666,7 +666,7 @@ def dope_table(targets, pulled=()):
                               0.0, TABLE_ROWS / len(targets)))
     for i, (tid, r, size_mm) in enumerate(targets[:TABLE_ROWS]):
         if tid in beyond or not r:
-            cells = (cell(120, "") + cell(140, f'<span style="font-size:{VALUE}px">{tid}</span>') +
+            cells = (cell(260, f'<span style="font-size:{VALUE}px">{tid}</span>') +
                      (cell(180, f'<span style="font-size:{BODY}px">{r} m</span>') + cell(160, "") +
                       cell(400, tag(f"Beyond {kit.RIFLE}", CAP)) if r else cell(180, tag("Range?", CAP))))
             out.append(box(CONTENT_X, BODY_Y + TABLE_HEAD_H + 8 + i * TABLE_ROW_H, TABLE_ROW_W, TABLE_ROW_H,
@@ -674,8 +674,7 @@ def dope_table(targets, pulled=()):
                            "border-bottom:2px solid #424242;box-sizing:border-box"))
             continue
         if tid in pulled:
-            cells = (cell(120, f'<span style="font-size:{VALUE}px;color:{CAPTION}">–</span>') +
-                     cell(140, f'<span style="font-size:{VALUE}px;color:{CAPTION}"><s>{tid}</s></span>') +
+            cells = (cell(260, f'<span style="font-size:{VALUE}px;color:{CAPTION}"><s>{tid}</s></span>') +
                      cell(180, f'<span style="font-size:{BODY}px;color:{CAPTION}"><s>{r} m</s></span>') +
                      cell(560, tag("Pulled at the match", CAP)))
             out.append(box(CONTENT_X, BODY_Y + TABLE_HEAD_H + 8 + i * TABLE_ROW_H, TABLE_ROW_W, TABLE_ROW_H,
@@ -683,7 +682,8 @@ def dope_table(targets, pulled=()):
                            "border-bottom:2px solid #424242;box-sizing:border-box"))
             continue
         e, w_, g = kit.holds_text(r)
-        vals = [(next(letters), VALUE, "#fff"), (tid, VALUE, "#fff"), (f"{r} m", BODY, "#fff"),
+        # the target's row on the rifle and its name, one fact: "A: T1" (targets with the same holds share a letter)
+        vals = [(f"{next(letters)}: {tid}", VALUE, "#fff"), (f"{r} m", BODY, "#fff"),
                 (f"{kit.mil(size_mm, r):.2f}", BODY, CAPTION), (e, VALUE, "#fff"),
                 (f'{w_}<span style="font-size:{CAP}px;color:{CAPTION}"> /{g}</span>', VALUE, "#fff")]
         cells = "".join(cell(w, f'<span style="font-size:{sz}px;color:{c}">{v}</span>')

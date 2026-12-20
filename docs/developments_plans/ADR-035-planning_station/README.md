@@ -585,7 +585,7 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
 - **The rifle holds one stage.** Its dope card is one card of 10, 12 or 15 rows (12 by default), named A, B, C or
   1, 2, 3 (`dope_view.h`), and a Pull replaces it whole. So exactly one stage is **On the rifle**; the ones before it
   are **Sent** and done, drawn quieter.
-- **Each target's row on the rifle is on the station.** The stage's table has a Rifle column (A, B, C): under the
+- **Each target's row on the rifle is on the station.** The stage's table names each target with its row ("A: T1"): under the
   clock the shooter reads the rifle's letters, not the station's T1 or FR. Targets with the same holds share one row
   (Port holes' five plates at 113 m are row A), which is also less to read on the rifle and leaves room on its card
   (the owner, 2026-12-17). The cost, accepted: the shooter must know which plates share a letter, which the station's
@@ -628,7 +628,7 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
 - **A stage with a plan sends the plan's numbers** (the owner, 2026-12-17): the hold on a held step, its elevation
   0.0 on a dialled one, the wind held as the dope's in both. So the station and the rifle never disagree: a shooter
   who dials T1 and reads the rifle for T3 reads the 1.3 to hold, not the dope's 2.0. Targets merge into rows by
-  these numbers, and the stage's Rifle column and 35.10's show the same letters. The unit's card needs no change: a
+  these numbers, and the stage's table and 35.10's show the same letters. The unit's card needs no change: a
   row carries a hold. The cost, accepted: the rifle can't say which row is dialled, so what to dial, and when, is
   the shooter's, from 35.10's Turret column. A stage with no plan sends the dope.
 - **A hold is written as on the unit:** drop "1.3", wind "R0.6", the gust after it; the table says mil once.
