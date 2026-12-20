@@ -2,6 +2,7 @@
 as the agreed boards (station_boards.py) and marked as proposals until the owner approves them.
 
 Drawn by station_boards.py, which lists these boards after its own; not run by itself."""
+import pathlib
 import station_boards as kit
 from layout import col, head, note, row, title
 from station_boards import (BODY, CAP, CAPTION, CURRENT, CW, EDGE, GAP, ORANGE, VALUE, X0, action, back, box, card,
@@ -167,7 +168,7 @@ def practice_screen():
 DOPE_WINDS = (1, 2, 3, 4)
 
 
-def dope_table(x, y, w, h, ranges):
+def dope_card_table(x, y, w, h, ranges):
     """The holds, a row a range, and the wind across at full value for each speed: as a printed range card."""
     cols = [("Range", 128), ("Drop", 120)] + [(f"{v} m/s", (w - 40 - 248) // len(DOPE_WINDS)) for v in DOPE_WINDS]
     rh = (h - 44) // len(ranges)
@@ -193,7 +194,7 @@ def dope_screen():
               kit.field_row(X0, 336, lw, 96, "Step", "25 m", current=True) +
               kit.field_row(X0, 440, lw, 96, "Wind", "2.0 m/s", sub="sent with it") +
               kit.say_line(X0, 544, lw, "Winds across: 1 to 4 m/s"))
-    table = dope_table(X0 + lw + GAP, 128, CW - lw - GAP, 512, list(range(50, 301, 25)))
+    table = dope_card_table(X0 + lw + GAP, 128, CW - lw - GAP, 512, list(range(50, 301, 25)))
     keys = [("0 … 9", "the step"), ("↑ ↓", "from, to, step, wind"), ("Enter", "send"), ("Esc", "back")]
     return screen(rail("match") + head_ + acts + fields + table + key_strip(X0, 656, CW, keys))
 
@@ -1133,13 +1134,13 @@ def place_icon(kind, c=ORANGE):
     return kit.rail_icon(kind, c)
 
 
-PLACES = [("match", "Match"), ("practice", "Practice"), ("dope", "Dope card"), ("weather", "Weather"),
+HOME_PLACES = [("match", "Match"), ("practice", "Practice"), ("dope", "Dope card"), ("weather", "Weather"),
           ("rifles", "Rifles"), ("settings", "Settings")]
 
 
 def first_page(match=False):
     w, h = (CONTENT_W - 48) // 4, (BODY_H - 16) // 2
-    shown = PLACES if match else PLACES[1:]
+    shown = HOME_PLACES if match else HOME_PLACES[1:]
     tiles = "".join(card(CONTENT_X + (i % 4) * (w + 16), BODY_Y + (i // 4) * (h + 16), w, h,
                          f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;'
                          f'justify-content:center;gap:20px">{kit._svg(72, place_icon(kind))}'
@@ -1189,7 +1190,8 @@ FORTY = [(n, FORTY_NAMES[(n - 1) % 10], FORTY_RANGES[(n - 1) % 10] if n % 7 != 3
          for n in range(1, 41)]
 
 
-def match_framed(stages=kit.STAGES, name="Rimfire PRS, round two", first=0, nxt=("Next: stage 4", "Port holes")):
+def match_framed(stages=kit.STAGES, name="Rimfire PRS, round two", first=0, nxt=("Next: stage 4", "Port holes"),
+                 load_sub=""):
     """The match's stage cards, rows of five, the scroll's place kept; first is the first card in view."""
     far, step = kit.scale_end(max(r for st in stages for r in st[2] if r))
     cw, ch = (CONTENT_W - 16 - SCROLL_W - 4 * 16) // 5, (BODY_H - 16) // 2
@@ -1199,7 +1201,7 @@ def match_framed(stages=kit.STAGES, name="Rimfire PRS, round two", first=0, nxt=
     rows = -(-len(stages) // 5)
     bar = (scroll_bar(CONTENT_X + CONTENT_W - SCROLL_W, BODY_Y, BODY_H, at=first // 5 / rows, part=2 / rows)
            if rows > 2 else "")
-    acts = [(nxt[0], nxt[1], True), ("Load a match", "", False)]
+    acts = [(nxt[0], nxt[1], True), ("Load a match", load_sub, False)]
     return screen(rail_actions(acts) + status_lines() + title_of(name) + grid + bar)
 
 
@@ -1242,15 +1244,28 @@ assert sum(w for _, w in DOPE_COLS) == TABLE_ROW_W
 
 
 def dope_table(targets, pulled=()):
+    """beyond: targets past the rifle's reach (no holds), a tag across their holds; a range of None: Range?"""
     """The stage's dope in 35.18's table: a header that stays, a row of 48 for each target, read, not tapped."""
-    letters, _ = kit.rifle_rows([t for t in targets if t[0] not in pulled])
+    beyond = {t[0] for t in targets if t[1] and kit.holds_text(t[1]) is None}
+    letters, _ = kit.rifle_rows([t for t in targets if t[0] not in pulled and t[0] not in beyond and t[1]])
     letters = iter(letters)
     cell = lambda w, inner: (f'<div style="flex:none;width:{w}px;padding-left:16px;box-sizing:border-box;'
                              f'white-space:nowrap">{inner}</div>')
     head_ = "".join(cell(w, n) for n, w in DOPE_COLS)
     out = [box(CONTENT_X, BODY_Y, TABLE_ROW_W, TABLE_HEAD_H,
                f'<div style="height:100%;display:flex;align-items:center;font-size:{CAP}px;color:{CAPTION}">{head_}</div>')]
-    for i, (tid, r, size_mm) in enumerate(targets):
+    if len(targets) > TABLE_ROWS:
+        out.append(scroll_bar(CONTENT_X + CONTENT_W - SCROLL_W, BODY_Y + TABLE_HEAD_H + 8, TABLE_ROWS * TABLE_ROW_H,
+                              0.0, TABLE_ROWS / len(targets)))
+    for i, (tid, r, size_mm) in enumerate(targets[:TABLE_ROWS]):
+        if tid in beyond or not r:
+            cells = (cell(120, "") + cell(140, f'<span style="font-size:{VALUE}px">{tid}</span>') +
+                     (cell(180, f'<span style="font-size:{BODY}px">{r} m</span>') + cell(160, "") +
+                      cell(400, tag(f"Beyond {kit.RIFLE}", CAP)) if r else cell(180, tag("Range?", CAP))))
+            out.append(box(CONTENT_X, BODY_Y + TABLE_HEAD_H + 8 + i * TABLE_ROW_H, TABLE_ROW_W, TABLE_ROW_H,
+                           f'<div style="height:100%;display:flex;align-items:center;line-height:44px">{cells}</div>',
+                           "border-bottom:2px solid #424242;box-sizing:border-box"))
+            continue
         if tid in pulled:
             cells = (cell(120, f'<span style="font-size:{VALUE}px;color:{CAPTION}">–</span>') +
                      cell(140, f'<span style="font-size:{VALUE}px;color:{CAPTION}"><s>{tid}</s></span>') +
@@ -1272,12 +1287,19 @@ def dope_table(targets, pulled=()):
     return "".join(out)
 
 
-def stage_framed(state="send"):
-    acts = card(RAIL_X, 16 + 112, RAIL_W_, 96, centred("How to shoot", BODY, sub="no plan yet", sub_colour=CAPTION)) + \
-        card(RAIL_X, 16 + 224, RAIL_W_, 96, centred("Targets", BODY, sub="range, aim", sub_colour=CAPTION)) + \
-        card(RAIL_X, 16 + 336, RAIL_W_, 96, centred("Change", BODY, sub="the stage", sub_colour=CAPTION))
-    return screen(rail_send(RAIL_X, 16, state) + acts + status_lines() + title_of("Stage 4 • Port holes") +
-                  dope_table(kit.PORT))
+RING = f"outline:4px solid {ORANGE};outline-offset:4px;border-radius:22px"
+
+
+def stage_framed(state="send", targets=kit.PORT, name="Stage 4 • Port holes", ring=False, rifle="quiet", battery=82,
+                 extra="", table=True):
+    """The stage's page: the step to the rifle the main action, then what else the stage offers; the dope's table."""
+    others = [("How to shoot", "no plan yet"), ("Targets", "range, aim"), ("Change", "the stage")]
+    others = [o for o in others if not (state == "change" and o[0] == "Change")]
+    acts = "".join(card(RAIL_X, 16 + (i + 1) * 112, RAIL_W_, 96, centred(w, BODY, sub=sub, sub_colour=CAPTION))
+                   for i, (w, sub) in enumerate(others))
+    focus = box(RAIL_X, 16, RAIL_W_, 96, "", RING) if ring else ""
+    return screen(rail_send(RAIL_X, 16, state) + focus + acts + status_lines3(rifle=rifle, battery=battery) +
+                  title_of(fit(name, BODY, TITLE_W - 24)) + (dope_table(targets) if table else "") + extra)
 
 
 def send_states():
@@ -1314,7 +1336,7 @@ KEYS_ICON = ('<rect x="1.5" y="5" width="21" height="14" rx="2.5" fill="none" st
              'stroke-linecap="round"></path>')
 
 
-def status_lines3(rifle="quiet", keys=None, extra=()):
+def status_lines3(rifle="quiet", keys=None, extra=(), battery=82):
     """The rail's status, from the foot: the battery, the Kestrel, the rifle, and the keyboard when it stops answering."""
     lines = []
     if keys:
@@ -1336,7 +1358,8 @@ def status_lines3(rifle="quiet", keys=None, extra=()):
             lines.append(kit.link_line(n, st))
     lines += [kit.link_line("Rifle", rifle), kit.link_line("Kestrel", "live"),
               f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, kit.rail_icon("battery"))}'
-              f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">82%</div></div>']
+              f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">'
+              f'{tag(f"{battery}%", CAP, pad=8) if battery <= 15 else f"{battery}%"}</div></div>']
     n = len(lines)
     return "".join(box(RAIL_X + 4, 704 - (n - i) * STATUS_ROW + 2, RAIL_W_ - 4, 36, ln) for i, ln in enumerate(lines))
 
@@ -1597,6 +1620,167 @@ def B7():
             row(col(1280, frame_label("AFTER THE CHANGE"), changed_framed()), top=48))
 
 
+# ---- 35.8 to 35.11 redrawn in 35.18's frame -----------------------------------------------------------------------------
+
+KEY_PARTS = [("Enter", "the rail's first", "The main action; in a field, keeps the value and goes to the next."),
+             ("Esc", "the title line", "Back; in a field, puts the value back; in a dialog, Cancel."),
+             ("Tab", "rail, content", "From the rail to the content and back."),
+             ("↑ ↓ ← →", "the content", "Rows, cards and choices; ← → step a choice, or the wind's clock."),
+             ("0–9 − . +", "a field", "Type into the open field; − and + step a stepper."),
+             ("a–z", "a list", "Find in the list."),
+             ("M W R S", "anywhere", "The match, Weather, Rifles, Settings: the first page's places.")]
+
+B8_TITLE = "35.8 The keys"
+def B8():
+    return (proposal(B8_TITLE, "The keyboard, its keys by what they do in 35.18's frame; while keys are pressed, the "
+                               "ring shows where they act.") +
+            row(col(1290, kit.keyboard_drawing()), top=28) +
+            row(col(1280, frame_label("WHILE KEYS ARE PRESSED: THE RING ON THE MAIN ACTION"), stage_framed(ring=True)),
+                top=40) +
+            row(col(1280, frame_label("WHAT EACH KEY DOES, BY THE FRAME'S PART"), places_rows(KEY_PARTS)), top=40))
+
+
+def _from_file(st):
+    """A match file's stage as the frame's stage card takes it: (number, name, ranges, state, time)."""
+    import match_render as mr
+    words, look = mr.stage_state(st)
+    words = {"Check range": "Bad range"}.get(words, words)        # the card is narrower than the file sheet's
+    state = {"Ranges?": "find", "Drops ready": "drops"}.get(words, ("?" if look else "=") + words)
+    n = st["number"] if st["number"] is not None else "–"
+    cw = (CONTENT_W - 16 - SCROLL_W - 4 * 16) // 5 - 32           # the card's name place: two lines at 32 px
+    cut, _ = mr.clamp(f"{n}  {st.get('name') or ''}", BODY, cw, lines=2)
+    return (n, cut[len(f"{n}  "):], [t.get("_m") for t in st["targets"]] or [None], state, "")
+
+
+def _targets_from_file(st):
+    import match_render as mr
+    return [(t["id"], t.get("_m"), (mr.widths(t) or [None])[0] or 100) for t in st["targets"]]
+
+
+def load_page(name, sub, checks, refusal=None):
+    rows = list_rows([(name, sub, False, True)])
+    if refusal:
+        detail = (label(DX, BODY_Y, DW, tag("Can not use this file", CAP), CAP) +
+                  box(DX, BODY_Y + LABEL_H + 16, DW, 200,
+                      f'<div style="font-size:{BODY}px;line-height:40px">{refusal}</div>'))
+        acts = []
+    else:
+        detail = label(DX, BODY_Y, DW, fit(name, BODY, DW), sub=sub)
+        for i, (ok, w, d) in enumerate(checks[:5]):
+            detail += label(DX, BODY_Y + 88 + i * 88, DW, w if ok else tag(fit(w, CAP, DW - 32), CAP),
+                            CAP if not ok else BODY, fit(d, CAP, DW))
+        acts = [("Use this match", "", True)]
+    return screen(rail_actions(acts) + status_lines3(extra=(("Wi-Fi", "quiet"),)) + title_of("Load a match") +
+                  rows + detail)
+
+
+B9_TITLE = "35.9 Extremes, bad input and exceptions"
+def B9():
+    import match_render as mr
+    ext = pathlib.Path(__file__).parent / "extremes"
+    forty, _, _ = mr.load(ext / "forty_stages.json")
+    huge, _, _ = mr.load(ext / "huge_stage.json")
+    bad, cbad, _ = mr.load(ext / "badly_written.json")
+    _, _, refused = mr.load(ext / "not_json.json")
+    cant = next(st for st in bad["stages"] if st.get("_cant") and st["number"] is not None)
+    big = huge["stages"][0]
+    cant_words = box(CONTENT_X, BODY_Y, CONTENT_W, 2 * LABEL_H,
+                     stacked([(tag("Can't be planned", CAP), CAP, "#fff"), (cant["_cant"], BODY, "#fff")], pad=0, gap=8))
+    bad_cards = [_from_file(st) for st in bad["stages"]]
+    nxt = next(st for st in bad["stages"] if not st.get("_cant"))
+    cells = [("Forty stages: the rows scroll",
+              match_framed([_from_file(st) for st in forty["stages"]], fit(forty["match"]["name"], BODY, TITLE_W - 24),
+                           20, (f"Next: stage {forty['stages'][21]['number']}", fit(forty['stages'][21].get('name', ''), CAP, 180)))),
+             (f"A stage of {len(big['targets'])} targets: the table scrolls, past the rifle a tag",
+              stage_framed("send", _targets_from_file(big), mr.stage_title(big))),
+             ("A file written badly: each card says what its stage lacks",
+              match_framed(bad_cards, fit(bad["match"]["name"], BODY, TITLE_W - 24), 0,
+                           (f"Next: stage {nxt['number']}", fit(nxt.get("name", ""), CAP, 180)),
+                           load_sub=f"{len(cbad)} to check")),
+             ("Its checks, on Load a match", load_page("badly_written.json", f"{len(bad['stages'])} stages", cbad)),
+             ("One stage it can't plan; the rest still works",
+              stage_framed("change", [], mr.stage_title(cant), extra=cant_words, table=False)),
+             ("A file cut short: refused, nothing changed",
+              load_page("not_json.json", "can't be used", [], refusal=refused)),
+             ("The rifle's link down, the battery low: said where they are",
+              stage_framed("nolink", rifle="off", battery=12))]
+    grid = (f'<div style="display:flex;flex-wrap:wrap;gap:16px 40px;width:1280px">'
+            f'{"".join(kit._half(t, scr) for t, scr in cells)}</div>')
+    return (proposal(B9_TITLE, "In 35.18's frame, from match files made to break it: more than a page holds scrolls, "
+                               "past the rifle's reach is a tag, a bad file says what it lacks where it lacks it.") +
+            row(col(1280, grid), top=28))
+
+
+def plan_framed(way="once"):
+    ways = list_rows([(label_, kit.way_facts(key), key == way, key == way) for label_, key in kit.WAYS])
+    steps = kit.plan_steps(way)
+    first = next((d for _, _, d, _ in steps if d is not None), None)
+    before = value_box(CONTENT_X, BODY_Y + 3 * 112, LIST_ROW_W, "Before the start",
+                       f"Dial {first:.1f}" if first is not None else "Turret at zero")
+    cols, out, rows_on = [64, 208, 120, DW - 392], "", {}
+    for i, (tid, r, dial, hold) in enumerate(steps):
+        y = BODY_Y + i * 112
+        e, w_, _ = kit.holds_text(r)
+        letter = rows_on.setdefault((hold, w_), chr(ord("A") + len(rows_on)))
+        turret = f"Dial {dial:.1f}" if dial is not None else f'<span style="color:{CAPTION}">stays</span>'
+        cells = [stacked([(letter, VALUE, "#fff")], pad=16),
+                 stacked([(f"{tid} ×2 • {r} m", BODY, "#fff"), (f"dope {e} • {w_}", CAP, CAPTION)], pad=8, gap=0),
+                 stacked([(turret, BODY, "#fff")], pad=8),
+                 stacked([(f"{kit.hold_words(hold)} • {w_}", VALUE, "#fff" if hold else CAPTION)], pad=8)]
+        xs = [DX + sum(cols[:k]) for k in range(4)]
+        out += box(DX, y, DW, 96, "", kit.INFO_RING) + "".join(box(xs[k], y, cols[k], 96, c) for k, c in enumerate(cells))
+    return screen(rail_actions([("Done", "", True)]) + status_lines3() + title_of("How to shoot stage 3") +
+                  ways + before + out)
+
+
+B10_TITLE = "35.10 How to shoot: the shooter's plan, on the dope"
+def B10():
+    return (proposal(B10_TITLE, "In 35.18's frame: the three ways a list, the one picked open and ticked; each shot "
+                                "beside it, its dial or its hold.") + row(plan_framed(), top=28))
+
+
+def looks_row():
+    w = RAIL_W_
+    looks = [("The ring", "the keys' place, only while keys are pressed",
+              card(8, 8, w, 96, centred("Targets", BODY)) + box(8, 8, w, 96, "", RING)),
+             ("The pale fill", "the open row: where you are", card(8, 8, 300, 96, centred("T2  135 m", BODY), CURRENT)),
+             ("A tick", "chosen, in use, on: a shape, not a colour", choice(8, 8, w, 96, "2 min", True)),
+             ("Solid orange", "the page's main action, the rail's first", kit.action(8, 8, w, 96, "Send", "to the rifle")),
+             ("A yellow tag", "look here: something is missing or moved",
+              box(8, 8, 300, 96, centred(tag("Range?", BODY), BODY))),
+             ("Red", "Confirm, for what can't be undone", card(8, 8, w, 96, centred("Confirm", BODY, kit.ON), kit.DANGER)),
+             ("Running dots", "work under way, never a fill", rail_send(8, 8, "waiting")),
+             ("A link's icon", "grey, slashed: off; orange: on; green, waves: messages flowing",
+              box(20, 2, 280, 108, kit.link_line("Rifle", "off") + kit.link_line("Rifle", "quiet") +
+                  kit.link_line("Kestrel", "live")))]
+    return '<div style="display:flex;flex-wrap:wrap;gap:20px 18px">' + "".join(kit._swatch(*l) for l in looks) + "</div>"
+
+
+def motion_framed():
+    dots = lambda k: (' <span style="letter-spacing:2px">' + "".join(
+        f'<span style="opacity:{1 if i == k else 0.25}">•</span>' for i in range(3)) + "</span>")
+    w = RAIL_W_
+    wait = [(f"{t} ms", card(8, 8, w, 96, centred("Waiting" + dots(k), BODY, "#fff", "Pull on the rifle", CAPTION, CAP)))
+            for k, t in enumerate((0, 400, 800))]
+    tick = lambda o: kit.CHECK.replace("<svg", f'<svg style="display:inline;vertical-align:-3px;opacity:{o}"')
+    landed = [(t, card(8, 8, w, 96, centred(f"{tick(o)} On the rifle", BODY, "#fff", "since 08:42", CAPTION, CAP)))
+              for t, o in (("Pull: 0 ms", 0), ("120 ms", 0.6), ("200 ms", 1))]
+    cell = lambda a: box(8, 32, 300, 48, f'<div style="position:absolute;inset:0;background:{CURRENT};opacity:{a}"></div>'
+                                         f'<div style="position:relative;height:100%;display:flex;align-items:center;'
+                                         f'padding-left:16px;font-size:{VALUE}px">1.4&nbsp;&nbsp;R0.7</div>')
+    moved = [(f"{t} ms", cell(a)) for t, a in ((0, 1), (200, 0.5), (400, 0))]
+    return (kit._frames("Waiting for Pull: the dots run, so the wait reads as work, not as stuck", wait) +
+            kit._frames("Pull pressed: the tick draws in, once", landed) +
+            kit._frames("A hold the wind moved, unasked: its row lights and fades, so the change is seen", moved))
+
+
+B11_TITLE = "35.11 States and motion"
+def B11():
+    return (proposal(B11_TITLE, "One look for each state, at 35.18's sizes, and motion only where it tells something "
+                                "that would otherwise be missed.") +
+            row(looks_row(), top=28) + row(motion_framed(), top=32))
+
+
 def frame_label(words):
     return (f'<div style="font:600 15px/20px Inter,sans-serif;color:#55555a;letter-spacing:.04em;margin-bottom:12px">'
             f'{words}</div>')
@@ -1640,6 +1824,10 @@ BOARDS = [("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.5_station_rifles", "StationRifles", B5_TITLE, B5),
           ("35.6_station_load", "StationLoad", B6_TITLE, B6),
           ("35.7_station_change", "StationChange", B7_TITLE, B7),
+          ("35.8_station_keys", "StationKeys", B8_TITLE, B8),
+          ("35.9_station_extremes", "StationExtremes", B9_TITLE, B9),
+          ("35.10_station_plan", "StationPlan", B10_TITLE, B10),
+          ("35.11_station_motion", "StationMotion", B11_TITLE, B11),
           ("35.12_station_settings", "StationSettings", B12_TITLE, B12),
           ("35.13_station_practice", "StationPractice", B13_TITLE, B13),
           ("35.14_station_ipsc", "StationIpsc", B14_TITLE, B14),

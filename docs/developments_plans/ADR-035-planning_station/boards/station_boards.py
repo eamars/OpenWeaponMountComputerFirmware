@@ -57,7 +57,6 @@ INFO_RING = "border-radius:22px"       # information: no fill and no outline, so
 FOCUS_VISIBLE = False                   # the ring shows only while keys are pressed; the boards draw the station touched
 
 RIFLE = "TAC22-16"
-RIFLE_LINE = "319 m/s • zero 50 m"
 WIND = (2.0, 3.5, 290)                  # m/s, gust m/s, from
 
 
@@ -102,17 +101,6 @@ def holds_text(r):
     return f"{e:.1f}", f"R{wind_hold(r, WIND[0]):.1f}", f"{wind_hold(r, WIND[1]):.1f}"
 
 
-def gust_fits(r, size_mm):
-    """Held for the average wind, does the gust still keep the hit on the plate? The gust moves it by the difference of
-    the two holds; the plate gives half its width each side."""
-    return wind_hold(r, WIND[1]) - wind_hold(r, WIND[0]) <= mil(size_mm, r) / 2
-
-
-# ---- the screen and its parts ----------------------------------------------------------------------------------------
-
-# The station's colours (ADR-035): the screen is an IPS panel, lit whatever it shows, and read outdoors, so the
-# station is light by default; dark keeps the unit's look. A screen is drawn in the dark colours and turned light by
-# meaning: each dark colour below stands for one role (ON is the words on a coloured button, ON_SOFT their second line)
 THEME = "light"
 ON, ON_SOFT = "#fffffe", "#e0e0df"
 # One look for each state, on every page (ADR-035, "One look for each state"):
@@ -366,11 +354,6 @@ def say_line(x, y, w, words, h=48):
                            f'line-height:30px;color:{CAPTION}">{her}<div>{words}</div></div>')
 
 
-def head2(label):
-    """A note's heading after another note: the manual's heading with room above it."""
-    return f'<div style="margin-top:22px">{head(label)}</div>'
-
-
 def match_head(name, stages, rounds, beyond=0, checks=0):
     """The match's page header: its name whole (two lines when long), and under it the stages, the rifle and the wind
     in use; the rifle tagged when it can't reach some stages. Load a match beside, tagged with what the file lacks."""
@@ -456,6 +439,10 @@ def state_words(state, time, ranges):
         return f'<span style="font-size:{CAP}px;color:{CAPTION}">Sent {time}</span>'
     if state == "find":
         return tag("Ranges?")                  # what the stage lacks, as a target row says "Range?"
+    if state.startswith("?"):
+        return tag(state[1:])                  # what a match file left the stage lacking, in the checks' words
+    if state.startswith("="):
+        return f'<span style="font-size:{CAP}px">{state[1:]}</span>'     # where it stands, in a match file's words
     if state == "drops":
         return f'<span style="font-size:{BODY}px">Drops ready</span>'
     return f'<span style="font-size:{BODY}px">Ready</span>'
@@ -625,7 +612,6 @@ def stage_screen(state="send", now=None, lost=(), battery=82):
 KYL = [("T1", 110, 232, "aimed", 2), ("T2", 135, 244, "typed", None), ("T3", 160, None, None, None),
        ("T4", None, None, None, None)]
 REF = 232                               # T1, the first aimed: down the range on From above, as on the unit
-ROWS3 = 128, 104, 96                    # the rows: top, step, height (a glove's 8 mm and more)
 LW3 = 560
 KX3, KW3 = X0 + LW3 + GAP, CW - LW3 - GAP
 NORTH_WORDS = "rifle • 4 min ago"
@@ -901,15 +887,6 @@ RIFLE_LW = 440
 
 # ---- 35.6 loading a match --------------------------------------------------------------------------------------------
 
-def file_row(x, y, w, h, name, line, in_use=False, focus=False):
-    """A match file: the one in use ticked; the one whose summary is beside the list filled (where you are)."""
-    tick = f'<div style="flex:none">{CHECK}</div>' if in_use else ""
-    inner = (f'<div style="height:100%;display:flex;align-items:center;gap:16px;padding:0 20px;box-sizing:border-box">'
-             f'{tick}<div style="flex:1;min-width:0">{stacked([(name, BODY, "#fff"), (line, CAP, CAPTION)], pad=0)}</div>'
-             f'</div>')
-    return card(x, y, w, h, inner, CURRENT if focus else GREY, focus=focus)
-
-
 def check_line(ok, words, detail):
     """What the file holds in plain words; what it lacks, a tag (look here). No mark for passed."""
     head_ = (f'<div style="font-size:{BODY}px;line-height:34px">{words}</div>' if ok else
@@ -920,18 +897,7 @@ def check_line(ok, words, detail):
 
 # ---- 35.7 changing a stage at the match ------------------------------------------------------------------------------
 
-CHANGE_NOTE = "T5 damaged: pulled, its two rounds on T4."
 REASONS = ["Target damaged", "Shortened for time", "Match director's call", "Other: type it"]
-
-
-def change_target(x, y, w, h, tid, r, size_mm, pulled=False):
-    """A target while the stage is changed: what it is, and Pull (Put back once pulled), glove-sized."""
-    if pulled:
-        words = stacked([(f"<s>{tid}</s>", VALUE, CAPTION), ("pulled", CAP, CAPTION)], pad=12)
-    else:
-        words = stacked([(tid, VALUE, "#fff"), (f"{r} m", CAP, CAPTION)], pad=12)
-    return (box(x, y, w, h, "", INFO_RING) + box(x, y, w - 96, h, words) +
-            card(x + w - 96, y, 96, h, centred("Put back" if pulled else "Pull", CAP)))
 
 
 def change_chip(x, y, w, h, pos, tid, rounds, was=None, picked=False):
@@ -940,24 +906,6 @@ def change_chip(x, y, w, h, pos, tid, rounds, was=None, picked=False):
                 focus=picked)
 
 
-def pulled_row(x, y, h, tid, r, size_mm):
-    """A target pulled at the match: kept in the table, struck through, with no row on the rifle."""
-    cells = [stacked([("–", VALUE, CAPTION)], pad=16),
-             stacked([(f"<s>{tid}</s>", VALUE, CAPTION)], pad=16),
-             stacked([(f"<s>{r} m</s>", 32, CAPTION)], pad=16),
-             stacked([(tag("Pulled at the match"), CAP, "#fff")], pad=16)]
-    widths = [w for _, w in COLS[:3]] + [sum(w for _, w in COLS[3:])]
-    out, cx = [], x
-    for w, c in zip(widths, cells):
-        out.append(box(cx, y, w, h, c))
-        cx += w
-    return box(x, y, TABLE_W, h, "", INFO_RING) + "".join(out)
-
-
-# ---- 35.8 the keys ---------------------------------------------------------------------------------------------------
-
-# The keyboard's 5 rows of 14 as its firmware maps them (M5Tab5-Keyboard-Internal-FW, user_keyboard_handle.c); a key
-# with two signs gives the second with Sym held.
 KEY_ROWS = [["Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "+", "Del"],
             ["` ~", "! ?", "@", "#", "$", "%", "^", "&", "* /", "( <", ") >", "[ {", "] }", "\\ |"],
             ["Tab", "q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "; :", "' \"", "⌫"],
@@ -1006,127 +954,15 @@ def keyboard_drawing(kw=82, kh=76, g=6):
             f'{"".join(out)}</div></div>')
 
 
-KEY_TABLE = [
-    ("", "The match", "A stage", "Its targets", "Changing a stage"),
-    ("Arrows", "move between stages", "move between targets", "move between targets; on the wind, ← → 0:30",
-     "move between targets and shots"),
-    ("Enter", "open the stage the arrows reach", "the orange step: what the stage lacks, else Send",
-     "keep it, next; aiming, Set",
-     "Done"),
-    ("Esc", "-", "back to the match", "back, all kept", "Cancel"),
-    ("Digits", "a stage's number, then Enter", "-", "type the range, then the direction", "pick a target by its number"),
-    ("A", "-", "-", "aim the open target", "-"),
-    ("+  -", "-", "-", "-", "the rounds of the picked shot"),
-    ("⌫", "-", "-", "take off a digit", "-"),
-    ("Tab", "the next part of the screen", "the next part of the screen", "the next part of the screen",
-     "the next part of the screen"),
-]
-
-
-def key_table():
-    rows = []
-    for i, cells in enumerate(KEY_TABLE):
-        tds = "".join(
-            f'<td style="padding:8px 12px;border-bottom:1px solid #d8d8dc;'
-            f'{"color:#6e6e73;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase" if i == 0 else "font-size:15px;color:" + ("#161616" if j else MAIN) + (";font-weight:600" if j == 0 else "")}">'
-            f'{c}</td>' for j, c in enumerate(cells))
-        rows.append(f"<tr>{tds}</tr>")
-    return (f'<table style="border-collapse:collapse;width:1280px;font-family:Inter,sans-serif;'
-            f'line-height:20px">{"".join(rows)}</table>')
-
-
-B8_TITLE = "35.8 The keys"
-def B8():
-    """Board 35.8, drawn in the theme set when it is called."""
-    return (title(B8_TITLE, "The keyboard stays on the station. What each key does, and which ones the field needs: "
-                            "one key each, along the edges, where a gloved thumb finds them by feel.") +
-      row(col(1290, keyboard_drawing()), top=28) +
-      row(col(1280, head("WHILE KEYS ARE PRESSED: THE RING ON THE NEXT STEP"), keys_in_use(stage_screen)), top=32) +
-      row(col(400, head("ORANGE: THE FIELD'S KEYS"),
-              note("The digits with <b>-</b>, <b>+</b> and the point, <b>Enter</b>, <b>⌫</b>, <b>Esc</b>, <b>Tab</b> "
-                   "and the arrows. Each one key, no <b>Sym</b> held: a range, a pressure or a wind is typed as it "
-                   "reads. A stage is ranged, changed and sent with these alone.")),
-          col(400, head("OUTLINED: LETTERS THAT JUMP"),
-              note("<b>M</b>, <b>W</b>, <b>R</b> and <b>S</b> go to Match, Weather, Rifles and Settings, as the rail "
-                   "does. A letter never sends, pulls or deletes: a gloved thumb can hit its neighbour, and a jump "
-                   "loses nothing.")),
-          col(400, head("GREY: WORDS"),
-              note("The other letters and signs only type: a note, a rifle's name. <b>Sym</b> gives a key's second "
-                   "sign, <b>Aa</b> a capital."),
-              note("The keys have no light: at night the line along the screen's bottom names them.")), gap=40) +
-      row(col(1280, head("ON EACH SCREEN"), key_table()), top=36) +
-      row(col(400, head("WHEN THE KEYBOARD FAILS"),
-              note("Not answering, taken off, or a key held for 10 s as water across its keys would do: the station "
-                   "stops reading it, says so, and opens the screen's keypad (35.3). It reads it again once every "
-                   "key is let go.")),
-          col(400, head("THE ORANGE RING"),
-              note("Where the keys go, shown only while keys are pressed: the first key brings it, on the screen's "
-                   "next step, and a touch puts it away, so on a touched screen it never stands beside a picked "
-                   "or open thing. Outside the edge, so it shows on an orange button too. <b>Enter</b> does what is "
-                   "ringed; the arrows move it. The line along the bottom names what Enter does either way.")),
-          col(400, head("READ AS PRESSES AND RELEASES"),
-              note("The station reads each key's press and release, so a held arrow or <b>+</b> repeats and a key "
-                   "that does not let go is noticed.")), gap=40))
-
-
-# ---- 35.9 extremes, bad input and exceptions ------------------------------------------------------------------------
-
 def _half(title_text, scr):
     return (f'<div style="width:620px;height:374px;overflow:hidden"><div style="font:600 14px Inter,sans-serif;'
             f'color:#55555a;height:24px">{title_text}</div><div style="transform:scale(0.48);transform-origin:0 0;'
             f'width:1280px;height:720px">{scr}</div></div>')
 
 
-B9_TITLE = "35.9 Extremes, bad input and exceptions"
-def B9():
-    """Board 35.9: the screens the rules make from match files written to break them (boards/extremes/)."""
-    import match_render as mr
-    ext = pathlib.Path(__file__).parent / "extremes"
-    forty, c40, _ = mr.load(ext / "forty_stages.json")
-    huge, _, _ = mr.load(ext / "huge_stage.json")
-    bad, cbad, _ = mr.load(ext / "badly_written.json")
-    _, _, refused = mr.load(ext / "not_json.json")
-    cant = next(st for st in bad["stages"] if st.get("_cant") and st["number"] is not None)
-    cells = [("Forty stages: page 2 of 3, Earlier and Later as cards", mr.match_screen(forty, c40, 1)),
-             ("A stage of 20 targets and 30 shots", mr.stage_screen(huge["stages"][0])),
-             ("A file written badly: the match, its checks in one row", mr.match_screen(bad, cbad, 0)),
-             ("Its checks, on Load a match", mr.checks_screen(bad, cbad, None, "badly_written.json")),
-             ("One stage it can't plan; the rest still works", mr.stage_screen(cant)),
-             ("A file cut short: refused, nothing changed", mr.checks_screen(None, [], refused, "not_json.json")),
-             ("The rifle's link down, the battery low: said where they are", stage_screen("nolink", lost=("Rifle",),
-                                                                                       battery=12))]
-    grid = (f'<div style="display:flex;flex-wrap:wrap;gap:16px 40px;width:1280px">'
-            f'{"".join(_half(t, scr) for t, scr in cells)}</div>')
-    return (title(B9_TITLE, "No limit is taken from the matchbooks. The screens follow a few rules, drawn here from "
-                            "match files made to break them: more than a page holds, more than a card carries, "
-                            "words too long, a file written badly, a file that is not one.") +
-      row(col(1280, grid), top=28) +
-      row(col(400, head("NOTHING DISAPPEARS"),
-              note("Past what fits, a list ends in a row or card that says how many more and leads to them: "
-                   "<b>16 more targets</b>, <b>3 more shots</b>. Up to twenty stages on one page; past that, pages, the last card "
-                   "leading on and the first leading back; the arrows run across them."),
-              note("Targets with the same holds share a row on the rifle's card. A stage that still needs more rows "
-                   "than the card takes says so with a tag before the stage; it is never sent in parts, which would "
-                   "need both hands on both devices under the clock.")),
-          col(400, head("READ WHAT CAN BE READ"),
-              note("A file is refused only when it is not a match file at all, with where and why, and nothing on "
-                   "the station changes. Otherwise every problem is kept where it is, marked on its stage, and "
-                   "counted in one row on the first page: <b>8 things to check</b>.")),
-          col(400, head("NO HOLD IT CAN'T STAND BEHIND"),
-              note("Past the rifle's reach a target reads <b>Beyond TAC22-16</b>, the rifle by name; a range nobody can shoot, "
-                   "<b>Range to check</b>. Nearer than the zero, the hold is signed: <b>-0.2</b> is a hold down."),
-              note("A name too long for the title is cut with … and given whole at the top of the brief."),
-              head2("A LINK LOST, THE BATTERY LOW"),
-              note("Said where it is: the rifle's icon grey and slashed on the rail, <b>Rifle not connected</b> "
-                   "with <b>Try again</b> in the corner where Send would be, and the battery a tag. Nothing else on "
-                   "the page changes.")), gap=40))
-
-
 # ---- 35.10 how to shoot: the shooter's plan on the dope -------------------------------------------------------------
 
 PRONE = [("T1", 89, 100), ("T2", 114, 75), ("T3", 143, 100), ("T4", 170, 150), ("T5", 202, 150)]
-PRONE_BRIEF = ("From the start, go prone at the mat and shoot the plates from near to far, two rounds each, ten rounds "
-               "in all.")
 WAYS = [("Dial each target", "each"), ("Dial once, then hold", "once"), ("Hold everything", "hold")]
 
 
@@ -1156,85 +992,6 @@ def hold_words(h):
     return "dialled" if h == 0 else f"{abs(h):.1f} {'up' if h > 0 else 'down'}"
 
 
-def plan_screen(way="once", ring=None):
-    """How to shoot a stage: the three ways most shooters use down the left, what to dial before the start under them;
-    each shot on the right, its row on the rifle, its dial or its hold. The shooter chooses; the station does the
-    sums. Every row a finger switches is 96 px."""
-    head_ = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "How to shoot stage 3", "Prone • 10 rounds • 120 s",
-                                       w=CW - 96 - 240 - 3 * GAP)
-    done = action(X0 + CW - 240, EDGE, 240, 96, "Done", size=30)
-    ww = 360
-    ways = ""
-    for i, (label, key) in enumerate(WAYS):
-        picked = key == way
-        tick = f'<div style="flex:none;width:28px">{CHECK if picked else ""}</div>'
-        inner = (f'<div style="display:flex;align-items:center;gap:8px;height:100%;padding:0 14px;'
-                 f'box-sizing:border-box">{tick}<div style="min-width:0"><div style="font-size:{BODY}px;'
-                 f'line-height:34px;white-space:nowrap">{label}</div><div style="font-size:{CAP}px;line-height:30px;'
-                 f'color:{CAPTION};white-space:nowrap">{way_facts(key)}</div></div></div>')
-        ways += card(X0, 128 + i * (96 + GAP), ww, 96, inner, focus=picked and ring is None)
-    steps = plan_steps(way)
-    first = next((d for _, _, d, _ in steps if d is not None), None)
-    before = box(X0, 464, ww, 176, stacked([("Before the start", CAP, CAPTION),
-                                            (f"Dial {first:.1f}" if first is not None else "Turret at zero", VALUE,
-                                             "#fff"),
-                                            ("the rifle can't show it", CAP, CAPTION)], pad=20, gap=4), INFO_RING)
-    rx, rw = X0 + ww + GAP, CW - ww - GAP
-    cols = [64, 224, 144, rw - 64 - 224 - 144]
-    out = []
-    rows_on_rifle = {}                  # what the rifle carries: the plan's holds, equal ones sharing a row
-    for i, (tid, r, dial, hold) in enumerate(steps):
-        y = 128 + i * 104
-        e, w_, g = holds_text(r)
-        letter = rows_on_rifle.setdefault((hold, w_), chr(ord("A") + len(rows_on_rifle)))
-        turret = f'<b>Dial {dial:.1f}</b>' if dial is not None else f'<span style="color:{CAPTION}">stays</span>'
-        cells = [stacked([(letter, VALUE, "#fff")], pad=16),
-                 stacked([(f"{tid} ×2 • {r} m", BODY, "#fff"),
-                          (f'dope {e} • {w_}', CAP, CAPTION)], pad=12, gap=0),
-                 stacked([(turret, BODY, "#fff")], pad=12),
-                 stacked([(f"{hold_words(hold)} • {w_}", VALUE, "#fff" if hold else CAPTION)], pad=12)]
-        xs = [rx + sum(cols[:k]) for k in range(4)]
-        out.append(card(rx, y, rw, 96, "", focus=i == ring) +
-                   "".join(box(xs[k], y, cols[k], 96, c) for k, c in enumerate(cells)))
-    keys = [("↑ ↓", "the ways, then the shots"), ("Enter", "pick the way, or dial or hold the shot"), ("Esc", "back")]
-    return screen(rail("match") + head_ + done + ways + before + "".join(out) + key_strip(X0, 656, CW, keys))
-
-
-B10_TITLE = "35.10 How to shoot: the shooter's plan, on the dope"
-def B10():
-    """Board 35.10: the dope is the resolver's; how to shoot it is the shooter's, case by case."""
-    return (title(B10_TITLE, "The dope says where each target is for this rifle in this weather. How to shoot it is "
-                             "the shooter's call, stage by stage: dial to the first target and hold for the rest, "
-                             "dial every one, or hold them all. The station keeps the plan and does the sums; it "
-                             "does not choose.") +
-      row(plan_screen(), top=28) +
-      row(col(400, head("THE WAYS"),
-              note("Three ways most shooters use, each with what it costs: how many times the turret moves, and the "
-                   "largest hold. On this stage: dial each, five moves and no hold; dial once on T1, one move and "
-                   "holds up to 3.2; hold everything, no move and holds up to 3.9."),
-              note("A way only sets each step to dial or hold. Any step can then be switched: dial T1, hold T2 and "
-                   "T3, dial again for T4.")),
-          col(400, head("THE SUMS, NOT A CHOICE"),
-              note("The turret stays where it was last dialled; a step held is the dope less the turret: "
-                   "<b>0.6 up</b>, <b>0.2 down</b>, or <b>dialled</b>. The wind is held at each step, the dope's "
-                   "own value. The hold is the biggest thing on the page: it is what the rifle shows."),
-              note("When the wind or the weather changes, the dope changes and the plan's holds follow: the plan "
-                   "keeps only what is dialled and where.")),
-          col(400, head("WHERE IT GOES"),
-              note("The rifle takes the plan's numbers, so it never disagrees with the station: each row's hold, "
-                   "0.0 where the shot is dialled, and the wind. Equal holds share a row; <b>Rifle</b> is its "
-                   "letter on the rifle's card. What to dial, and when, is in <b>Turret</b>: the rifle can't say."),
-              note("The plan is kept on the station beside the match, with the ranges found at the stage. A stage "
-                   "with no plan sends the dope."),
-              note("No plan is needed. A stage's <b>How to shoot</b> says whether one is made; a stage with no "
-                   "dope has none to make.")),
-          gap=40))
-
-
-# ---- the boards ------------------------------------------------------------------------------------------------------
-
-# ---- 35.11 states and motion ------------------------------------------------------------------------------------------
-
 def _mini(inner, w=316, h=112):
     """A piece of a screen at 0.8 of its size, for the board."""
     return (f'<div style="width:{round(w * 0.8)}px;height:{round(h * 0.8)}px;overflow:hidden">'
@@ -1250,81 +1007,12 @@ def _swatch(label, meaning, inner):
             f'{_mini(inner)}</div>')
 
 
-def states_row():
-    looks = [("The ring", "the keys' place, only while keys are pressed",
-              keys_in_use(lambda: card(8, 8, 300, 96, centred("Targets", BODY), focus=True))),
-             ("The pale fill", "where you are: the part, the open row", card(8, 8, 300, 96, centred("Match", BODY), CURRENT)),
-             ("A tick", "chosen, in use, on: a shape, not a colour", choice(8, 8, 300, 96, "2 min", True)),
-             ("Solid orange", "the one main action of the screen", action(8, 8, 300, 96, "Send to the rifle", size=BODY)),
-             ("A yellow tag", "look here: something is missing or moved",
-              box(8, 8, 300, 96, centred(tag("Range?", BODY), BODY))),
-             ("Red", "can't be undone, and asks first", card(8, 8, 300, 96, centred("Remove for good…", BODY, ON), DANGER)),
-             ("Running dots", "work under way, never a fill", card(8, 8, 300, 96, centred("Waiting for Pull" + WORKING, BODY))),
-             ("A link's icon", "grey, slashed: off; orange: on; green, waves: messages flowing",
-              box(20, 2, 280, 108, link_line("Rifle", "off") + link_line("Rifle", "quiet") + link_line("Kestrel", "live")))]
-    return '<div style="display:flex;flex-wrap:wrap;gap:20px 18px">' + "".join(_swatch(*l) for l in looks) + "</div>"
-
-
 def _frames(title_text, frames):
     cells = "".join(f'<div><div style="font:600 14px Inter,sans-serif;color:#6e6e73;margin-bottom:4px">{t}</div>'
                     f'{_mini(inner)}</div>' for t, inner in frames)
     return (f'<div style="margin-bottom:22px"><div style="font:600 15px Inter,sans-serif;color:#161616;'
             f'margin-bottom:8px">{title_text}</div><div style="display:flex;gap:14px">{cells}</div></div>')
 
-
-def motion_rows():
-    dots = lambda k: (' <span style="letter-spacing:2px">' + "".join(
-        f'<span style="opacity:{1 if i == k else 0.25}">•</span>' for i in range(3)) + "</span>")
-    wait = [(f"{t} ms", card(8, 8, 300, 96, centred("Waiting for Pull" + dots(k), BODY, "#fff", "press Pull on the rifle",
-                                                     CAPTION, CAP))) for k, t in enumerate((0, 400, 800))]
-    tick = lambda o: CHECK.replace("<svg", f'<svg style="display:inline;vertical-align:-3px;opacity:{o}"')
-    landed = [("Pull: 0 ms", card(8, 8, 300, 96, centred(f"{tick(0)} On the rifle", BODY, "#fff", "since 08:42", CAPTION, CAP))),
-              ("120 ms", card(8, 8, 300, 96, centred(f"{tick(0.6)} On the rifle", BODY, "#fff", "since 08:42", CAPTION, CAP))),
-              ("200 ms", card(8, 8, 300, 96, centred(f"{tick(1)} On the rifle", BODY, "#fff", "since 08:42", CAPTION, CAP)))]
-    cell = lambda a: (card(8, 8, 300, 96, "", tap=False) +
-                      box(8, 8, 300, 96, f'<div style="position:absolute;inset:0;border-radius:22px;background:{CURRENT};'
-                                        f'opacity:{a}"></div><div style="position:relative;height:100%">' +
-                      stacked([("1.4 • R0.7", HOLD, "#fff")], pad=20) + "</div>"))
-    moved = [(f"{t} ms", cell(a)) for t, a in ((0, 1), (200, 0.5), (400, 0))]
-    return (_frames("Waiting for Pull: the dots run, so the wait reads as work, not as stuck", wait) +
-            _frames("Pull pressed: the tick draws in, once", landed) +
-            _frames("A hold the wind moved, unasked: the cell lights and fades, so the change is seen", moved))
-
-
-B11_TITLE = "35.11 States and motion"
-def B11():
-    """Board 35.11: one look for each state, on every page; and where motion carries something, and where it may not."""
-    return (title(B11_TITLE, "Every page uses one look for each state, and motion only where it tells something "
-                             "that would otherwise be missed. Drawn from Apple's and Samsung's guidance and the unit's "
-                             "own design rules.") +
-      row(states_row(), top=28) +
-      row(motion_rows(), top=32) +
-      row(col(400, head("ONE LOOK FOR EACH STATE"),
-              note("Apple keeps apart a row that shows where you are (a lasting highlight), an option chosen (a "
-                   "checkmark) and a toggle, and asks that a state never rest on colour alone. The station: the "
-                   "pale fill is only where you are; a tick only chosen or in use; the ring only the keyboard's "
-                   "place; orange only the main action; a yellow tag only look here; red only what can't be "
-                   "undone."),
-              note("The rail's links are status, not a choice, so no tick: each by its icon, a colour and a shape. "
-                   "Grey with a slash, not connected; orange, connected and quiet; green with two waves, messages "
-                   "flowing (the rifle reading the station, the Kestrel being read), steady, never blinking. Green "
-                   "is used for nothing else. The battery is plain, and a tag when low."),
-              note("In a picture, orange draws the wind in use: a line, never a fill. No row carries a <b>›</b>: a "
-                   "grey card is already a button.")),
-          col(400, head("WHEN THINGS MOVE"),
-              note("Pages change at once: a tap, Enter, Back or the rail shows the next page whole. Inside a "
-                   "page, only for work under way and a change the shooter didn't make here, on that small part "
-                   "of the screen alone. Eased, never in the way: a tap during it acts at once."),
-              note("Never the only sign: the words change too. Nothing loops but work under way. Nothing moves "
-                   "while typing.")),
-          col(400, head("WHAT MAY NOT MOVE"),
-              note("Readings: a new wind reading appears, it is never slid between readings, which would draw wind "
-                   "nobody read. The dope's numbers change in place."),
-              note("A page: no slide, fade or grow between pages. Each would redraw the whole 1280 × 720 screen "
-                   "to say nothing the page's title and the rail don't already say.")), gap=40))
-
-
-# ---- 35.0 the menu tree: every page and row, as the unit's (manual board 3.6) ------------------------------------------
 
 TREE_CSS = """<style>
 .tr{font-family:Inter,sans-serif}
@@ -1526,11 +1214,7 @@ def B0():
                    "state and the motion (35.11).")), gap=40))
 
 
-BOARDS = [("35.0_station_tree", "StationTree", B0_TITLE, B0),
-          ("35.8_station_keys", "StationKeys", B8_TITLE, B8),
-          ("35.9_station_extremes", "StationExtremes", B9_TITLE, B9),
-          ("35.10_station_plan", "StationPlan", B10_TITLE, B10),
-          ("35.11_station_motion", "StationMotion", B11_TITLE, B11)]
+BOARDS = [("35.0_station_tree", "StationTree", B0_TITLE, B0)]
 
 
 OVERFLOW_JS = """<style>.scr * { text-overflow: clip !important }</style><script>
