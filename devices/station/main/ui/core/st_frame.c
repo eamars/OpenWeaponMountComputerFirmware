@@ -373,3 +373,101 @@ void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *u
         }
     }
 }
+
+/* ---- the dialog ------------------------------------------------------------------------------------------------- */
+
+#define DIALOG_W 640
+#define DIALOG_H 400
+#define D_PAD 16
+#define D_TITLE_H 80
+#define D_BUTTON_W ((DIALOG_W - 3 * D_PAD) / 2)
+#define D_BUTTON_H 96
+
+static struct {
+    lv_obj_t *veil;
+    lv_obj_t *button[2];                        /* Cancel, Confirm */
+    int at;                                     /* the keys' place; -1 until a key moves it */
+    void (*yes)(void *arg);
+    void *arg;
+} s_ask;
+
+static void ask_close(void) {
+    st_nav_modal(NULL);
+    if (s_ask.veil) {
+        lv_obj_delete(s_ask.veil);
+    }
+    memset(&s_ask, 0, sizeof s_ask);
+}
+
+static void ask_cancel(void *arg) {
+    (void)arg;
+    ask_close();
+}
+
+static void ask_confirm(void *arg) {
+    (void)arg;
+    void (*yes)(void *) = s_ask.yes;
+    void *yes_arg = s_ask.arg;
+    ask_close();
+    if (yes) {
+        yes(yes_arg);
+    }
+}
+
+static void ask_ring(void) {
+    for (int i = 0; i < 2; i++) {
+        lv_obj_set_style_outline_width(s_ask.button[i], i == s_ask.at ? 4 : 0, 0);
+    }
+}
+
+static void ask_key(uint32_t key) {
+    if (key == LV_KEY_ESC) {
+        ask_cancel(NULL);
+    } else if (key == LV_KEY_ENTER) {
+        if (s_ask.at == 1) {
+            ask_confirm(NULL);
+        } else {
+            ask_cancel(NULL);
+        }
+    } else if (key == LV_KEY_LEFT || key == LV_KEY_RIGHT || key == LV_KEY_NEXT || key == LV_KEY_PREV ||
+               key == LV_KEY_UP || key == LV_KEY_DOWN) {
+        s_ask.at = s_ask.at < 0 ? 0 : 1 - s_ask.at;     /* the first key shows where the focus is */
+        ask_ring();
+    }
+}
+
+void st_ask(const char *title, const char *lost, const char *confirm, void (*yes)(void *arg), void *arg) {
+    ask_close();
+    s_ask.yes = yes;
+    s_ask.arg = arg;
+    s_ask.at = -1;
+    /* the page behind, blurred and dimmed; it takes every touch, so nothing on the page reacts */
+    lv_obj_t *veil = st_box(lv_layer_top(), 0, 0, 1280, 720);
+    lv_obj_set_clickable(veil, true);
+    lv_obj_set_style_bg_color(veil, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(veil, (lv_opa_t)(0.18 * 255), 0);
+    lv_obj_set_style_blur_backdrop(veil, true, 0);
+    lv_obj_set_style_blur_radius(veil, 12, 0);
+    s_ask.veil = veil;
+    lv_obj_t *d = st_glass(veil, (1280 - DIALOG_W) / 2, (720 - DIALOG_H) / 2, DIALOG_W, DIALOG_H);
+    lv_obj_set_scrollable(d, false);
+    int w = DIALOG_W - 2 * D_PAD;
+    lv_obj_t *t = st_text(d, D_PAD, D_PAD, w, title, ST_BODY, st_c->ink, LV_TEXT_ALIGN_LEFT, 40);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_height(t, D_TITLE_H);
+    if (lost && lost[0]) {
+        st_text(d, D_PAD, D_PAD + D_TITLE_H + D_PAD, w, lost, ST_CAP, st_c->soft, LV_TEXT_ALIGN_LEFT, 32);
+    }
+    int by = DIALOG_H - D_PAD - D_BUTTON_H;
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *b = st_card(d, D_PAD + i * (D_BUTTON_W + D_PAD), by, D_BUTTON_W, D_BUTTON_H,
+                              i ? st_c->danger : st_c->card, true);
+        st_centred(b, i ? confirm : "Cancel", ST_BODY, i ? st_c->on : st_c->ink, NULL, st_c->ink, ST_CAP);
+        lv_obj_set_style_outline_pad(b, 4, 0);
+        lv_obj_set_style_outline_color(b, st_c->accent, 0);
+        lv_obj_set_style_outline_opa(b, LV_OPA_COVER, 0);
+        st_on_tap(b, i ? ask_confirm : ask_cancel, NULL);
+        s_ask.button[i] = b;
+    }
+    st_nav_modal(ask_key);
+}

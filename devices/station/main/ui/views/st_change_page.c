@@ -1,18 +1,23 @@
 /*
- * 35.7 Changing a stage at the match: the targets, each with Pull; the shot order, one shot picked; its target and
- * rounds, and Add a shot; and why, picked from four. Done keeps the change beside the match file; As printed puts
- * the stage back; Cancel leaves it as it was.
+ * 35.7 Changing a stage at the match, in 35.18's frame: the targets, a tap pulls one or puts it back; the shot order,
+ * one shot picked; its target and rounds; and why, picked from four. Done keeps the change beside the match file; Add
+ * a shot puts one after the picked; As printed puts the stage back, after asking; Back leaves it as it was.
  */
 #include <stdio.h>
 #include <string.h>
 
 #include "st_data.h"
+#include "st_frame.h"
 #include "st_kit.h"
 #include "st_platform.h"
 #include "st_views.h"
 
-#define TW ((ST_CW - 4 * ST_GAP) / 5)
-#define BAR_Y 408
+#define TW ((ST_CONTENT_W - 4 * ST_GAP) / 5)
+#define CAP_H 32                                /* a caption over each part */
+#define TARGETS_Y (ST_BODY_Y + CAP_H)
+#define ORDER_Y (TARGETS_Y + 96 + ST_GAP + CAP_H)
+#define BAR_Y (ORDER_Y + 96 + ST_GAP + CAP_H)
+#define WHY_Y (BAR_Y + 96 + ST_GAP)
 
 /* The change being made: a copy of the stage's order, worked on until Done */
 static struct {
@@ -23,6 +28,7 @@ static struct {
     int n_pulled;
     int picked;
     int reason;
+    bool edited;                /* something changed here, not yet kept */
 } s_c = {.stage = -1};
 
 static bool is_pulled(const char *id) {
@@ -47,6 +53,7 @@ static void start(int stage) {
     }
     s_c.picked = 0;
     s_c.reason = 0;
+    s_c.edited = false;
 }
 
 /* Pull a target: its shots go to the target before it that stays, and say what they were */
@@ -97,6 +104,7 @@ static void put_back(const char *id) {
 }
 
 static void pull_tap(void *arg) {
+    s_c.edited = true;
     st_stage_t st;
     st_data_stage(s_c.stage, &st);
     const char *id = st.t[(intptr_t)arg].t->id;
@@ -114,6 +122,7 @@ static void shot_tap(void *arg) {
 }
 
 static void target_tap(void *arg) {
+    s_c.edited = true;
     st_shot_t *sh = &s_c.shots[s_c.picked];
     const char *id = arg;
     if (strcmp(sh->target, id) != 0) {
@@ -129,6 +138,7 @@ static void target_tap(void *arg) {
 }
 
 static void rounds_tap(void *arg) {
+    s_c.edited = true;
     st_shot_t *sh = &s_c.shots[s_c.picked];
     int d = (int)(intptr_t)arg;
     sh->rounds = sh->rounds + d < 1 ? 1 : sh->rounds + d > 99 ? 99 : sh->rounds + d;
@@ -140,6 +150,7 @@ static void add_tap(void *arg) {
     if (s_c.n >= ST_SHOTS_MAX) {
         return;
     }
+    s_c.edited = true;
     int at = s_c.picked + 1;
     memmove(&s_c.shots[at + 1], &s_c.shots[at], sizeof s_c.shots[0] * (size_t)(s_c.n - at));
     s_c.shots[at] = s_c.shots[s_c.picked];
@@ -166,55 +177,53 @@ static void done_tap(void *arg) {
     st_nav_back();
 }
 
-static void printed_tap(void *arg) {
+static void as_printed(void *arg) {
     (void)arg;
     st_data_clear_change(s_c.stage);
     s_c.stage = -1;
     st_nav_back();
 }
 
-static void cancel_tap(void *arg) {
+/* As printed: what was changed is lost, so it asks; with nothing changed, it only goes back */
+static void printed_tap(void *arg) {
     (void)arg;
-    s_c.stage = -1;
-    st_nav_back();
+    st_stage_t st;
+    st_data_stage(s_c.stage, &st);
+    if (!st.changed && !s_c.edited) {
+        as_printed(NULL);
+        return;
+    }
+    char title[64];
+    snprintf(title, sizeof title, "Put stage %s back as printed?", st.s->id);
+    st_ask(title, "The change made at the match is lost.", "As printed", as_printed, NULL);
 }
 
 static lv_obj_t *caption(lv_obj_t *scr, int y, const char *words) {
-    return st_text(scr, ST_X0, y, 600, words, ST_CAP, st_c->caption, LV_TEXT_ALIGN_LEFT, 30);
+    return st_text(scr, ST_CONTENT_X, y, 600, words, ST_CAP, st_c->caption, LV_TEXT_ALIGN_LEFT, CAP_H);
 }
 
 static void build(lv_obj_t *scr, int stage) {
-    st_rail(scr, ST_PART_MATCH);
     if (s_c.stage != stage) {
         start(stage);
     }
     st_stage_t st;
     st_data_stage(stage, &st);
-    const match_t *m = st_data_match();
+    char title[48], after[24];
+    snprintf(title, sizeof title, "Changing stage %s", st.s->id);
+    st_frame(scr, title, ST_FRAME_BACK);
+    st_on_tap(st_rail_action(scr, 0, "Done", NULL, true), done_tap, NULL);
+    snprintf(after, sizeof after, "after %d", s_c.picked + 1);
+    st_on_tap(st_rail_action(scr, 1, "Add a shot", after, false), add_tap, NULL);
+    st_on_tap(st_rail_action(scr, 2, "As printed", NULL, false), printed_tap, NULL);
 
-    char title[48], sub[48];
-    snprintf(title, sizeof title, "Changing %s %s", "stage", st.s->id);
-    if (st.s->rounds >= 0) {
-        snprintf(sub, sizeof sub, "%d rounds as printed", st.s->rounds);
-    } else {
-        sub[0] = 0;
-    }
-    (void)m;
-    st_page_title(scr, ST_X0, ST_EDGE, ST_CW - 240 - 400 - 4 * ST_GAP, title, sub, 32);
-    st_on_tap(st_button(scr, ST_X0 + ST_CW - 240 - 2 * ST_GAP - 400, ST_EDGE, 200, 96, "As printed", NULL),
-              printed_tap, NULL);
-    st_on_tap(st_button(scr, ST_X0 + ST_CW - 240 - ST_GAP - 200, ST_EDGE, 200, 96, "Cancel", NULL), cancel_tap, NULL);
-    lv_obj_t *done = st_main(scr, ST_X0 + ST_CW - 240, ST_EDGE, 240, 96);
-    st_centred(done, "Done", 30, st_c->on, NULL, st_c->on, ST_CAP);
-    st_on_tap(done, done_tap, NULL);
-    st_focus_add(done, true);
-
-    /* the targets, each with Pull (Put back once pulled) */
+    /* the targets: a tap pulls one, or puts it back */
+    caption(scr, ST_BODY_Y, "Targets");
     for (int i = 0; i < st.n && i < 5; i++) {
         const st_target_t *t = &st.t[i];
         bool pulled = is_pulled(t->t->id);
-        int x = ST_X0 + i * (TW + ST_GAP);
-        lv_obj_t *words = st_stacked(st_box(scr, x, 128, TW - 96, 96), 12);
+        lv_obj_t *b = st_card(scr, ST_CONTENT_X + i * (TW + ST_GAP), TARGETS_Y, TW, 96, st_c->card, true);
+        lv_obj_t *words = st_stacked(b, 16);
+        lv_obj_set_style_pad_row(words, 0, 0);
         lv_obj_t *id = st_line(words, t->t->id, ST_VALUE, pulled ? st_c->caption : st_c->ink, 0);
         if (pulled) {
             lv_obj_set_style_text_decor(id, LV_TEXT_DECOR_STRIKETHROUGH, 0);
@@ -224,15 +233,15 @@ static void build(lv_obj_t *scr, int stage) {
             snprintf(r, sizeof r, "%g %s", t->range.value, t->range.yards ? "yd" : "m");
             st_line(words, r, ST_CAP, st_c->caption, 0);
         }
-        lv_obj_t *b = st_card(scr, x + TW - 96, 128, 96, 96, st_c->card, true);
-        st_centred(b, pulled ? "Put back" : "Pull", ST_CAP, st_c->ink, NULL, st_c->ink, ST_CAP);
         st_on_tap(b, pull_tap, (void *)(intptr_t)i);
+        st_focus_add(b, false);
     }
 
     /* the shot order, one shot picked */
-    caption(scr, 236, "Shot order");
-    lv_obj_t *order = st_box(scr, ST_X0, 268, ST_CW, 96);
+    caption(scr, ORDER_Y - CAP_H, "Shot order");
+    lv_obj_t *order = st_box(scr, ST_CONTENT_X, ORDER_Y, ST_CONTENT_W, 96);
     lv_obj_set_scrollable(order, s_c.n > 5);
+    lv_obj_set_scroll_dir(order, LV_DIR_HOR);
     lv_obj_set_scrollbar_mode(order, LV_SCROLLBAR_MODE_OFF);
     lv_obj_t *picked = NULL;
     for (int k = 0; k < s_c.n; k++) {
@@ -254,12 +263,12 @@ static void build(lv_obj_t *scr, int stage) {
     }
     st_nav_list(order, picked);
 
-    /* the picked shot: its target and rounds, and Add a shot */
+    /* the picked shot: its target and its rounds */
     if (s_c.n > 0) {
         const st_shot_t *sh = &s_c.shots[s_c.picked];
-        caption(scr, BAR_Y - 32, sh->label);
-        int x = ST_X0;
-        for (int i = 0; i < st.n && x < ST_X0 + 4 * 112; i++) {
+        caption(scr, BAR_Y - CAP_H, sh->label);
+        int x = ST_CONTENT_X;
+        for (int i = 0; i < st.n && x < ST_CONTENT_X + 5 * 112; i++) {
             const char *id = st.t[i].t->id;
             if (is_pulled(id)) {
                 continue;
@@ -268,7 +277,7 @@ static void build(lv_obj_t *scr, int stage) {
             st_on_tap(c, target_tap, (void *)id);
             x += 112;
         }
-        int sx = ST_X0 + 4 * 112 + 32;
+        int sx = (x > ST_CONTENT_X + 4 * 112 ? x : ST_CONTENT_X + 4 * 112) + 32;   /* the rounds after the targets */
         lv_obj_t *minus = st_card(scr, sx, BAR_Y, 96, 96, st_c->card, true);
         st_centred(minus, "\xe2\x88\x92", 40, st_c->ink, NULL, st_c->ink, ST_CAP);
         st_on_tap(minus, rounds_tap, (void *)(intptr_t)-1);
@@ -278,21 +287,15 @@ static void build(lv_obj_t *scr, int stage) {
         lv_obj_t *plus = st_card(scr, sx + 184, BAR_Y, 96, 96, st_c->card, true);
         st_centred(plus, "+", 40, st_c->ink, NULL, st_c->ink, ST_CAP);
         st_on_tap(plus, rounds_tap, (void *)(intptr_t)1);
-        lv_obj_t *add = st_card(scr, ST_X0 + ST_CW - 280, BAR_Y, 280, 96, st_c->card, true);
-        st_centred(add, "Add a shot", ST_BODY, st_c->ink, "after this one", st_c->caption, ST_CAP);
-        st_on_tap(add, add_tap, NULL);
     }
 
     /* why */
-    caption(scr, 516, "Why");
-    int rw = (ST_CW - 3 * ST_GAP) / 4;
+    int rw = (ST_CONTENT_W - 3 * ST_GAP) / 4;
     for (int i = 0; i < ST_REASONS; i++) {
-        lv_obj_t *c = st_choice(scr, ST_X0 + i * (rw + ST_GAP), 548, rw, 96, st_reasons[i], i == s_c.reason, ST_CAP);
+        lv_obj_t *c = st_choice(scr, ST_CONTENT_X + i * (rw + ST_GAP), WHY_Y, rw, 96, st_reasons[i], i == s_c.reason,
+                                ST_CAP);
         st_on_tap(c, reason_tap, (void *)(intptr_t)i);
     }
-    const char *keys[] = {"\xe2\x86\x90 \xe2\x86\x92", "shots", "1 \xe2\x80\xa6 4", "its target", "+ -", "rounds",
-                          "Enter", "done", "Esc", "cancel", NULL};
-    st_key_strip(scr, keys);
 }
 
 static bool key(uint32_t k, int stage) {
@@ -313,9 +316,6 @@ static bool key(uint32_t k, int stage) {
             }
         }
         return true;
-    } else if (k == LV_KEY_ENTER) {
-        done_tap(NULL);
-        return true;
     } else if (k == LV_KEY_ESC) {
         s_c.stage = -1;
         return false;
@@ -326,4 +326,4 @@ static bool key(uint32_t k, int stage) {
     return true;
 }
 
-const st_page_t st_page_change = {.name = "change", .part = ST_PART_MATCH, .build = build, .key = key};
+const st_page_t st_page_change = {.name = "change", .build = build, .key = key};

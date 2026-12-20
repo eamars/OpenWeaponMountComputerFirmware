@@ -44,3 +44,8 @@ lv_obj_t *st_label(lv_obj_t *parent, int x, int y, int w, const char *words, int
  * name and its value so far; then the keys, each sent to key() as the keyboard's would be: the digits, '-', '.',
  * Backspace for Delete, Esc for Cancel, Enter for OK */
 void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *unit, void (*key)(uint32_t key));
+
+/* What can't be undone asks first (35.18): a dialog in the middle of the screen over the page, blurred and taking
+ * no touch; what will be done, what is lost, then Cancel and a red Confirm of one size. Confirm calls yes(arg); Cancel
+ * and Esc leave everything as it was. The keys stay in the dialog until it closes; its focus starts on Cancel. */
+void st_ask(const char *title, const char *lost, const char *confirm, void (*yes)(void *arg), void *arg);

@@ -105,10 +105,6 @@ static bool key(uint32_t k, int arg) {
         st_nav_refresh();
         return true;
     }
-    if (k == LV_KEY_ENTER && s_open >= 0 && s_open < s_n && !s_files[s_open].refused) {
-        use_tap(NULL);
-        return true;
-    }
     if (k == LV_KEY_ESC) {
         s_open = -1;
     }

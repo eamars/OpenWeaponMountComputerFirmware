@@ -27,6 +27,7 @@ static const st_page_t *s_home;             /* the first page: the root of every
 static lv_obj_t *s_focus[FOCUS_MAX];
 static int s_n_focus, s_at;
 static bool s_keys_in_use;
+static void (*s_modal)(uint32_t key);         /* what is open over the page takes the keys */
 static bool s_page_moved;                   /* the page's own key moved what is picked: the focus goes with it */
 
 #define LISTS_MAX 4
@@ -332,7 +333,15 @@ static void across(void) {
     }
 }
 
+void st_nav_modal(void (*key)(uint32_t key)) {
+    s_modal = key;
+}
+
 void st_nav_key(uint32_t key) {
+    if (s_modal) {
+        s_modal(key);
+        return;
+    }
     entry_t *top = &s_stack[s_depth - 1];
     if (top->page->key && top->page->key(key, top->arg)) {
         s_page_moved = true;

@@ -50,6 +50,9 @@ void st_nav_refresh(void);
 /* A key from the keyboard (LV_KEY_* or a character) */
 void st_nav_key(uint32_t key);
 
+/* While something is open over the page (a dialog), every key goes to it and none to the page; NULL when it closes */
+void st_nav_modal(void (*key)(uint32_t key));
+
 /* Opens a page by its path ("match", "stage/4"): for a PC's snaps and the remote control */
 bool st_nav_open(const char *path);
 

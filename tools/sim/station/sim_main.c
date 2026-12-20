@@ -73,8 +73,20 @@ static void keys_start(void) {
 /* ---- snaps ------------------------------------------------------------------------------------------------------ */
 
 static int save_png(const char *path) {
+    /* what is open over the page (a dialog) is on the top layer, which a snapshot of the screen leaves out: it is
+     * moved onto the screen for the picture, and back */
+    lv_obj_t *over[8];
+    uint32_t n_over = lv_obj_get_child_count(lv_layer_top());
+    n_over = n_over > 8 ? 8 : n_over;
+    for (uint32_t i = 0; i < n_over; i++) {
+        over[i] = lv_obj_get_child(lv_layer_top(), 0);
+        lv_obj_set_parent(over[i], lv_screen_active());
+    }
     lv_obj_update_layout(lv_screen_active());
     lv_draw_buf_t *buf = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB888);
+    for (uint32_t i = 0; i < n_over; i++) {
+        lv_obj_set_parent(over[i], lv_layer_top());
+    }
     if (!buf) {
         return 1;
     }
