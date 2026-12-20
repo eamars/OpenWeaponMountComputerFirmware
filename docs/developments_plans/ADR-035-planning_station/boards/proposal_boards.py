@@ -1455,7 +1455,7 @@ def rifle_life_framed():
     detail = label(DX, BODY_Y, DW, kit.RIFLE, sub="trued 18 Dec, from a match's calls")
     detail += "".join(value_box(DX + (i % 2) * (HALF + 16), BODY_Y + 88 + (i // 2) * 112, HALF, *v)
                       for i, v in enumerate(vals))
-    acts = [("Add a rifle", "", False), ("Edit", "this rifle", False), ("The log", "by date", False)]
+    acts = [("Add a rifle", "", False), ("Edit", "this rifle", False), ("Removed", "2 rifles", False)]
     return screen(rail_actions(acts) + status_lines3() + title_of("Rifles") + find + rows + detail)
 
 
@@ -1483,6 +1483,104 @@ def B17():
             row(rifle_life_framed(), top=28) +
             row(col(1280, frame_label("THE MATCH, AS SHOT"), match_record_framed()), top=48) +
             row(col(1280, frame_label("THE SQUAD'S UNITS UPDATED FROM THE STATION"), squad_update_framed()), top=48))
+
+
+# ---- 35.0 the menu tree, in 35.18's frame ----------------------------------------------------------------------------
+
+def rail_of(*acts, main=None):
+    """A page's rail in the tree: its actions in order, the main one in orange."""
+    return kit.tch(*acts, d=main, note=None)
+
+
+tn, ttree = kit.tn, kit.ttree
+
+FIRST_TREE = ttree(
+    "The first page • Planning station",
+    tn("Match", rail_of("Next: stage n", "Load a match", "As shot", main="Next: stage n"),
+       tn("Load a match", rail_of("Use this match", main="Use this match") +
+          kit.tch(note="the files a list, the open one's checks beside it"), k="page", board="35.6"),
+       tn("A stage", rail_of("Send", "How to shoot", "Targets", "Change", main="Send") +
+          kit.tch(note="the dope a table; Send's words say the next step"),
+          tn("How to shoot", rail_of("Done", main="Done") + kit.tch(note="the three ways a list"), k="page",
+             board="35.10"),
+          tn("Targets", rail_of("Next", "Aim", "North", main="Next") +
+             kit.tch(note="the targets and the wind a list; a range typed in its row"),
+             tn("Aim", rail_of("Set", main="Set"), k="page"),
+             tn("North", rail_of("Set", main="Set") + kit.tch(note="Rifle · Bearing"), k="page"),
+             k="page", board="35.3"),
+          tn("Change the stage", rail_of("Done", "Add a shot", "As printed", main="Done"), k="page", board="35.7"),
+          tn("Time the squad • The calls", kit.tch(note="no place yet: the stage's rail holds four"),
+             k="todo", cond=True, board="35.15 35.16 proposals"),
+          k="page", board="35.2"),
+       tn("An IPSC stage", rail_of("Walk it", "Plans", main="Walk it"),
+          tn("Walk it", rail_of("Next", "Previous", main="Next"), k="page"),
+          tn("Plans", rail_of("Use plan", "Make my own", main="Use plan"), k="page"),
+          k="todo", cond=True, board="35.14 proposal"),
+       tn("The match, as shot", rail_of("Save") + kit.tch(note="the stages a list, the open one's wind and hits"),
+          k="todo", board="35.17 proposal"),
+       k="root", board="35.1"),
+    tn("Practice", rail_of("Send", "Add a target", main="Send") +
+       kit.tch(note="the targets and the wind a list"), k="todo", board="35.13 proposal"),
+    tn("Dope card", rail_of("Send", "Save", main="Send") + kit.tch(note="From · To · Step · Wind above the table"),
+       k="todo", board="35.13 proposal"),
+    tn("Weather", kit.tch("Kestrel", "By hand", note="the values; the wind's dial; in use over 2 · 5 · 10 min"),
+       k="root", board="35.4"),
+    tn("Rifles", rail_of("Use this rifle", "Add a rifle", "Edit", "Removed", main="Use this rifle") +
+       kit.tch(note="found by typing; the open one's values beside it"),
+       tn("Edit", kit.tch(note="the rifle's own page: its values, rounds and barrel"),
+          tn("Truing", rail_of("Keep", "Not now", main="Keep") + kit.tch(note="from a match's calls, or guided"),
+             k="todo", board="35.16 proposal"),
+          tn("The log", kit.tch(note="matches, practice, truing, by date"), k="todo", board="35.17 proposal"),
+          k="page"),
+       tn("Removed", rail_of("Put back", "Remove for good", main="Put back"), k="page", cond=True),
+       k="root", board="35.5"),
+    tn("Settings", kit.tch(note="the groups a list, the open one beside it"),
+       tn("Links", rail_of("Pair", "Forget")),
+       tn("Wi-Fi"),
+       tn("Screen and keys", kit.tch("Light", "Dark", note="Skin; Brightness; Sleep after; Keys as they "
+                                                                      "come · Keypad always")),
+       tn("This station", rail_of("Check")),
+       tn("The card"),
+       tn("The squad's units", rail_of("Update", main="Update"), k="todo", cond=True, board="35.17 proposal"),
+       k="todo", board="35.12 proposal"))
+
+EVERY_PAGE_TREE = ttree(
+    "On every page",
+    tn("The rail", kit.tch(note="up to four actions, the main one first, in orange")),
+    tn("The title line", kit.tch(note="Back, then the page's name; none on the first page")),
+    tn("Status", kit.tch(note="from the rail's foot: the battery, then each link; the keyboard only when it stops "
+                              "answering"), k="info"),
+    tn("Can't be undone", kit.tch(note="a dialog: Cancel · Confirm"), k="reset"),
+    tn("The keys · the extremes · the looks", kit.tch(note="35.8 · 35.9 · 35.11"), k="info"),
+    board="35.18")
+
+LATER_TREE_ = ttree(
+    "Not drawn yet",
+    tn("A rifle's Edit page", kit.tch(note="its values typed in place"), k="later"),
+    tn("Line up with the rifle", kit.tch(note="the unit's heading: the next ADR"), k="later"),
+    tn("North from a GNSS module", kit.tch(note="once one is fitted"), k="later"),
+    tn("On a tripod", kit.tch(note="its own reading distance"), k="later"))
+
+TREE_LEGEND_ = ('<div class="legend">'
+                '<span><b>A line</b>: a tap opens it</span>'
+                '<span><b style="color:#b34d00">Orange name</b>: a page</span>'
+                '<span><b>a · b · c</b>: its rail, <span style="color:#b34d00">the main action</span> in orange</span>'
+                '<span><b>Dashed line</b>: shown only when it applies</span>'
+                '<span><b style="color:#c62828">Red</b>: asks first</span>'
+                '<span><b style="border:1.5px dashed #6e6e73;border-radius:6px;padding:0 6px">Dashed box</b>: a '
+                'proposal, not approved</span>'
+                '<span><b style="color:#9a9a96">Pale</b>: not drawn yet</span>'
+                '<span><span style="font-size:12px;border:1px solid #c4c4c0;border-radius:6px;padding:0 5px">35.n'
+                '</span>: the board that draws it</span></div>')
+
+B0T_TITLE = "35.0 The menu tree"
+def B0T():
+    return (kit.TREE_CSS + proposal(B0T_TITLE, "In 35.18's frame: the first page's places, each page under the one "
+                                               "that opens it, with its rail. A page is at most three steps from the "
+                                               "first page; Aim and North, which set one thing and go back, a fourth.") +
+            row(col(1264, TREE_LEGEND_), top=20) +
+            row(col(760, FIRST_TREE), col(468, EVERY_PAGE_TREE, '<div style="height:28px"></div>', LATER_TREE_),
+                top=24))
 
 
 def frame_label(words):
@@ -1520,7 +1618,8 @@ def B18():
             row(places_rows(TABLE_PLACES), top=20))
 
 
-BOARDS = [("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
+BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
+          ("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
           ("35.2_station_stage", "StationStage", B2_TITLE, B2),
           ("35.3_station_ranges", "StationRanges", B3_TITLE, B3),
