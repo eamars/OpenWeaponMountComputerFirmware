@@ -118,6 +118,9 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   management etc." And the M5Stack GNSS module (a GNSS receiver, a BMI270, a BMM150 compass and a BMP280 barometer on
   the M5-Bus): "the support should be considered during design stage. I need this add on for the IMU, but later ADR
   will include the actual GNSS integration."
+- 2026-12-21, on the station's update: "Prepare the OTA as well. This includes the C6 chip." Asked how the station is
+  given its Wi-Fi network: as the unit, through the phone's provisioning app, now; a list of networks typed on the
+  station later, with Settings' board.
 
 ## What we know
 
@@ -1111,6 +1114,24 @@ proposal form (35.12) ahead of its board, so the owner can try it on the Tab5; t
 - **The camera** has no job on the station yet, so it is left unpowered.
 - To check on the first Tab5: the sign of the battery's current, the BMI270's axes against the station's, the clock
   keeping its time over a power-off.
+
+**Wi-Fi and the update, as the unit's** (the owner, 2026-12-21). The unit's Wi-Fi service and the engine of its update
+(its sources, its manifest, its tasks, and the check a firmware passes before it is kept, ADR-029) are shared in
+`components/`, each device filling in a port; the unit keeps its own screens. On the unit after the move: a check
+answered by the release, then the local host's build offered, installed, restarted, and kept after its minute.
+- **The station's own manifest,** `station_manifest.json`, on the local host (`ota_host.py --device station`) and the
+  release, so no device is ever offered another's firmware. A release carries the station's files beside the unit's.
+- **Wi-Fi set up as on the unit:** the phone's provisioning app, from a code shown in Settings, Wi-Fi and update. The
+  station is `owmc-station-<n>.local`.
+- **The C6's radio is ours:** ESP-Hosted's co-processor with Wi-Fi and Bluetooth's controller (`devices/station/radio`),
+  at exactly the station's ESP-Hosted version, built with the station and carried inside its image (1.4 MB). At start
+  the station puts it on a C6 that runs another, once, and restarts; an image that fails twice is not tried again, and
+  `state` says so. So a station flashed over USB or updated over the air brings its C6 with it, and its Bluetooth does
+  not hang on what the C6 shipped with. A station firmware still proving itself is kept before that restart: it reached
+  the C6, and a fall-back there would take the C6's radio back too.
+- What only the Tab5 shows: whether the C6's factory firmware takes an image over ESP-Hosted (its version, and a second
+  slot as large as the radio). If it does not, the station runs on the factory radio, and the C6 needs flashing by its
+  own pins.
 
 **How the stage reaches the unit: the OWMC link** (above, and [link.md](link.md); the owner, 2026-12-19). In this
 order, each proven before the next:
