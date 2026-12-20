@@ -976,7 +976,7 @@ STEP_Y = CHOICE_Y + 96 + 48
 
 DD_PLACES = [("Drop-down, closed", f"{FIELD_W} × {FIELD_H}", "A field showing the value picked. Enter or a tap "
                                                               "opens it."),
-             ("The list", f"{DD_W} × {DD_H}", "Over the page, right under its field. Four rows show; more scroll, "
+             ("The list", f"{DD_W} × {DD_H}", "Over the page, under its field, or above it where there is no room under; its edges the field's. Four rows show; more scroll, "
                                                "by the arrows or a finger."),
              ("Item", f"{DD_W - 32} × {DD_ROW_H}", "One value at 32 px; the picked one ticked. ↑ ↓ move, Enter or a "
                                                    "tap picks, Esc closes it as it was.")]
@@ -986,14 +986,24 @@ OTHER_PLACES = [("Choice", f"{CHOICE_W} × 96", f"One of a set of up to {CHOICES
                 ("Stepper's value", f"{STEP_VALUE} × 96", "A field: stepped, or typed in place as any field.")]
 
 
-def dropdown_screen():
-    closed = slot(FIELD_X, FIELD_Y, FIELD_W, FIELD_H, f"Drop-down, open<br>{FIELD_W} × {FIELD_H}",
-                  f"background:{CURRENT}")
-    items = "".join(slot(DD_X + 16, DD_Y + 16 + i * (DD_ROW_H + 16), DD_W - 32, DD_ROW_H,
+def list_place(fx, fy):
+    """Where a field's list opens: under the field if it fits on the screen, else above it; its edges the field's."""
+    under = fy + FIELD_H + 8
+    return (fx, under) if under + DD_H <= 704 else (fx, fy - 8 - DD_H)
+
+
+def dropdown_screen(fx=FIELD_X, fy=FIELD_Y):
+    lx, ly = list_place(fx, fy)
+    assert 16 <= ly and ly + DD_H <= 704 and lx + DD_W <= 1264
+    closed = slot(fx, fy, FIELD_W, FIELD_H, f"Drop-down, open<br>{FIELD_W} × {FIELD_H}", f"background:{CURRENT}")
+    items = "".join(slot(lx + 16, ly + 16 + i * (DD_ROW_H + 16), DD_W - 32, DD_ROW_H,
                          ("✓ " if i == 1 else "") + f"Item {i + 1}" + ("  ·  picked" if i == 1 else "") +
                          f"<br>{DD_W - 32} × {DD_ROW_H}")
                     for i in range(DD_ROWS))
-    return screen(frame_parts(content_words=False) + closed + overlay(DD_X, DD_Y, DD_W, DD_H) + items)
+    return screen(frame_parts(content_words=False) + closed + overlay(lx, ly, DD_W, DD_H) + items)
+
+
+DD_CORNER_X, DD_CORNER_Y = CONTENT_X + CONTENT_W - 32 - FIELD_W, CONTENT_Y + CONTENT_H - 32 - FIELD_H
 
 
 def inputs_screen():
@@ -1029,7 +1039,9 @@ def B18():
             row(col(1280, frame_label("WORDS, NO KEYBOARD: A KEYBOARD OVER THE PAGE"), keyboard_screen()), top=48) +
             row(places_rows(KB_PLACES), top=20) +
             row(col(1280, frame_label("A DROP-DOWN LIST: OPEN OVER THE PAGE, UNDER ITS FIELD"), dropdown_screen()),
-                top=48) + row(places_rows(DD_PLACES), top=20) +
+                top=48) +
+            row(col(1280, frame_label("A DROP-DOWN IN THE BOTTOM RIGHT CORNER: THE LIST OPENS ABOVE IT"),
+                    dropdown_screen(DD_CORNER_X, DD_CORNER_Y)), top=48) + row(places_rows(DD_PLACES), top=20) +
             row(col(1280, frame_label("A CHOICE OF A SET, A STEPPER: IN PLACE"), inputs_screen()), top=48) +
             row(places_rows(OTHER_PLACES), top=20))
 
