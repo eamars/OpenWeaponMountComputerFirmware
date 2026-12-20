@@ -29,7 +29,7 @@ static void data_changed(void) {
 void st_ui_start(void) {
     char skin[16];
     st_theme_use(st_platform_setting("skin", skin, sizeof skin) ? skin : "standard");
-    /* the parts' first pages first: each part opens on the first page registered for it */
+    st_nav_register(&st_page_home);
     st_nav_register(&st_page_match);
     st_nav_register(&st_page_weather);
     st_nav_register(&st_page_rifles);
@@ -51,5 +51,6 @@ void st_ui_start(void) {
         char problem[160];
         st_data_load(name, problem, sizeof problem);
     }
-    st_nav_start(&st_page_match, 0);
+    /* the first page, and the match over it when one is loaded (35.0) */
+    st_nav_start(&st_page_home, st_data_match() ? &st_page_match : NULL, 0);
 }

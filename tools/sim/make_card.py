@@ -13,6 +13,17 @@ BOARDS = HERE.parents[1] / "docs" / "developments_plans" / "ADR-035-planning_sta
 sys.path.insert(0, str(BOARDS))
 import station_boards as sb                                                     # noqa: E402
 
+# The sample match's own words, as the boards drew them
+PORT_WHOLE = ("At the start signal, go to the first position and shoot the largest plate twice. At each next "
+              "position shoot the next plate down twice, five positions in all, port holes in the barricade "
+              "from the left. Rounds left over at a position may be fired at the smallest plate. The rifle starts "
+              "unloaded, the action open, at the first position. Time stops on the last shot. Positions: five "
+              "port holes, numbered from the left; any support on the barricade, nothing on the ground. A shot "
+              "from the wrong port hole is a miss. Ten rounds, 120 seconds.")
+PRONE_BRIEF = ("From the start, go prone at the mat and shoot the plates from near to far, two rounds each, ten rounds "
+               "in all.")
+CHANGE_NOTE = "T5 damaged: pulled, its two rounds on T4."
+
 MATCH = "2027-03-06_rimfire-prs-round-two"
 ROUNDS = {7: 12, 9: 12, 10: 12}             # ten stages of 10 to 12 rounds, 106 in all, as 35.1 says
 
@@ -20,10 +31,10 @@ ROUNDS = {7: 12, 9: 12, 10: 12}             # ten stages of 10 to 12 rounds, 106
 def stage(n, name, ranges):
     if n == 4:
         targets = [dict(id=t, look="plate", shape="round", w_mm=mm, range={"m": r}) for t, r, mm in sb.PORT]
-        brief = sb.PORT_WHOLE
+        brief = PORT_WHOLE
     elif n == 3:
         targets = [dict(id=t, look="plate", shape="round", w_mm=mm, range={"m": r}) for t, r, mm in sb.PRONE]
-        brief = sb.PRONE_BRIEF
+        brief = PRONE_BRIEF
     else:
         targets = [dict(id=f"T{i + 1}", look="plate", **({"range": {"m": r}} if r else {}),
                         **({"shape": "round", "w_mm": 100} if n == 2 else {}))
@@ -156,7 +167,7 @@ def main():
                     "record": {"sent": [{"at": "08:55", "wind": {"speed_ms": 2.0, "gust_ms": 3.5, "from_deg": 290}}],
                                "on_rifle": False},
                     "changed": {"at": "10:40", "reason": "Target damaged", "pulled": ["T5"], "shots": shots,
-                                "note": sb.CHANGE_NOTE}}
+                                "note": CHANGE_NOTE}}
     (card7 / "plan.json").write_text(json.dumps({"stages": stages7}, indent=1), encoding="utf-8")
     write_rifles(HERE / "card_changed" / "rifles")
 

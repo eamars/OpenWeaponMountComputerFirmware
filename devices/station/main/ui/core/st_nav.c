@@ -22,8 +22,7 @@ static int s_depth;
 static lv_obj_t *s_scr;
 static const st_page_t *s_pages[PAGES_MAX];
 static int s_n_pages;
-static st_page_t s_parts[4];                /* the parts' first pages, set by the views */
-static bool s_has_part[4];
+static const st_page_t *s_home;             /* the first page: the root of every path */
 
 static lv_obj_t *s_focus[FOCUS_MAX];
 static int s_n_focus, s_at;
@@ -205,15 +204,24 @@ void st_nav_register(const st_page_t *page) {
     if (s_n_pages < PAGES_MAX) {
         s_pages[s_n_pages++] = page;
     }
-    if (!s_has_part[page->part]) {
-        s_parts[page->part] = *page;            /* the first page registered for a part is its first page */
-        s_has_part[page->part] = true;
-    }
 }
 
-void st_nav_start(const st_page_t *first, int arg) {
+static const st_page_t *by_name(const char *name) {
+    for (int i = 0; i < s_n_pages; i++) {
+        if (strcmp(s_pages[i]->name, name) == 0) {
+            return s_pages[i];
+        }
+    }
+    return NULL;
+}
+
+void st_nav_start(const st_page_t *home, const st_page_t *first, int arg) {
+    s_home = home;
     s_depth = 1;
-    s_stack[0] = (entry_t){.page = first, .arg = arg};
+    s_stack[0] = (entry_t){.page = home, .arg = 0};
+    if (first && first != home) {
+        s_stack[s_depth++] = (entry_t){.page = first, .arg = arg};
+    }
     build_now();
 }
 
@@ -233,13 +241,20 @@ void st_nav_back(void) {
     }
 }
 
-void st_nav_part(st_part_t part) {
-    if (!s_has_part[part]) {
+void st_nav_place(const st_page_t *page) {
+    if (!page || !s_home) {
         return;
     }
     s_depth = 1;
-    s_stack[0] = (entry_t){.page = &s_parts[part], .arg = 0};
+    if (page != s_home) {
+        s_stack[s_depth++] = (entry_t){.page = page, .arg = 0};
+    }
     rebuild();
+}
+
+void st_nav_part(st_part_t part) {
+    static const char *const NAMES[] = {"match", "weather", "rifles", "settings"};
+    st_nav_place(by_name(NAMES[part]));
 }
 
 void st_nav_refresh(void) {
@@ -268,21 +283,37 @@ bool st_nav_open(const char *path) {
     memcpy(name, path, n);
     name[n] = 0;
     int arg = slash ? atoi(slash + 1) : 0;
-    for (int i = 0; i < s_n_pages; i++) {
-        if (strcmp(s_pages[i]->name, name) == 0) {
-            const st_page_t *p = s_pages[i];
-            s_depth = 1;
-            s_stack[0] = (entry_t){.page = &s_parts[p->part], .arg = 0};
-            if (p != &s_parts[p->part] && strcmp(p->name, s_parts[p->part].name) != 0) {
-                s_stack[s_depth++] = (entry_t){.page = p, .arg = arg};
-            } else {
-                s_stack[0].arg = arg;
-            }
-            build_now();
-            return true;
+    const st_page_t *p = by_name(name);
+    if (!p || !s_home) {
+        return false;
+    }
+    s_depth = 1;                                /* the path from the first page: Back leads there */
+    s_stack[0] = (entry_t){.page = s_home, .arg = 0};
+    if (p != s_home) {
+        s_stack[s_depth++] = (entry_t){.page = p, .arg = arg};
+    }
+    build_now();
+    return true;
+}
+
+/* Tab: from the rail to the content and back, to the first thing the keys reach there */
+static void across(void) {
+    if (s_at < 0 || s_n_focus == 0) {
+        return;
+    }
+    int x, y;
+    centre_of(s_focus[s_at], &x, &y);
+    bool in_rail = x < ST_CONTENT_X;
+    for (int i = 0; i < s_n_focus; i++) {
+        int fx, fy;
+        centre_of(s_focus[i], &fx, &fy);
+        if ((fx < ST_CONTENT_X) != in_rail) {
+            ring(false);
+            s_at = i;
+            ring(true);
+            return;
         }
     }
-    return false;
 }
 
 void st_nav_key(uint32_t key) {
@@ -310,11 +341,7 @@ void st_nav_key(uint32_t key) {
         move(1, 0);
         break;
     case LV_KEY_NEXT:
-        if (s_n_focus > 0) {
-            ring(false);
-            s_at = (s_at + 1) % s_n_focus;
-            ring(true);
-        }
+        across();
         break;
     case LV_KEY_ENTER:
         if (s_at >= 0 && s_at < s_n_focus) {
@@ -324,17 +351,17 @@ void st_nav_key(uint32_t key) {
     case LV_KEY_ESC:
         st_nav_back();
         break;
-    case 'm': case 'M':
-        st_nav_part(ST_PART_MATCH);
+    case 'm': case 'M':                         /* the first page's places, from anywhere (35.8) */
+        st_nav_place(by_name("match"));
         break;
     case 'w': case 'W':
-        st_nav_part(ST_PART_WEATHER);
+        st_nav_place(by_name("weather"));
         break;
     case 'r': case 'R':
-        st_nav_part(ST_PART_RIFLES);
+        st_nav_place(by_name("rifles"));
         break;
     case 's': case 'S':
-        st_nav_part(ST_PART_SETTINGS);
+        st_nav_place(by_name("settings"));
         break;
     default:
         break;

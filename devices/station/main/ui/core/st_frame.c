@@ -1,0 +1,278 @@
+#include "st_frame.h"
+
+#include <stdio.h>
+
+#include "st_backdrop.h"
+#include "st_icons.h"
+#include "st_kit.h"
+#include "st_nav.h"
+#include "st_platform.h"
+
+#define LINE_H 36                               /* a status line's words in its 40 px row */
+
+static lv_color_t edge_colour(void) {
+    uint32_t e = st_backdrop_art[st_theme_skin()].edge;
+    return lv_color_hex(e);
+}
+
+/* ---- the status lines ---------------------------------------------------------------------------------------------- */
+
+static lv_obj_t *status_row(lv_obj_t *scr, int y) {
+    lv_obj_t *row = st_box(scr, ST_ACTION_X + 4, y, ST_ACTION_W - 4, LINE_H);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row, 4, 0);
+    return row;
+}
+
+static void gap(lv_obj_t *row) {
+    lv_obj_t *g = lv_obj_create(row);
+    lv_obj_remove_style_all(g);
+    lv_obj_set_size(g, 14, 26);
+}
+
+static void words(lv_obj_t *row, lv_obj_t *l) {
+    (void)row;
+    lv_obj_set_style_margin_left(l, 4, 0);
+}
+
+/* A link: its icon's colour and shape (grey with a slash, not connected; orange, connected; green with two waves,
+ * messages flowing), never colour alone */
+static void link_line(lv_obj_t *scr, int y, const char *name, st_link_t state) {
+    lv_obj_t *row = status_row(scr, y);
+    lv_color_t c = state == ST_LINK_OFF ? st_c->caption : state == ST_LINK_LIVE ? st_c->live : st_c->accent;
+    st_icon(row, state == ST_LINK_OFF ? &st_icon_bluetooth_off : &st_icon_bluetooth, c);
+    if (state == ST_LINK_LIVE) {
+        st_icon(row, &st_icon_waves, c);
+    } else {
+        gap(row);
+    }
+    words(row, st_line(row, name, ST_CAP, state == ST_LINK_OFF ? st_c->caption : st_c->ink, 0));
+}
+
+static void plain_line(lv_obj_t *scr, int y, const lv_image_dsc_t *icon, lv_color_t ic, const char *name,
+                       lv_color_t wc) {
+    lv_obj_t *row = status_row(scr, y);
+    st_icon(row, icon, ic);
+    gap(row);
+    words(row, st_line(row, name, ST_CAP, wc, 0));
+}
+
+static void battery_line(lv_obj_t *scr, int y, int battery) {
+    lv_obj_t *row = status_row(scr, y);
+    st_icon(row, &st_icon_battery, st_c->ink);
+    gap(row);
+    char t[16];
+    snprintf(t, sizeof t, "%d%%", battery);
+    words(row, battery <= 15 ? st_tag(row, t, ST_CAP) : st_line(row, t, ST_CAP, st_c->ink, 0));
+}
+
+/* From the rail's foot: the battery Status 1, then the Kestrel, the rifle, Wi-Fi while in use, and the keyboard only
+ * when it stops answering */
+enum { KEYS, WIFI, RIFLE, KESTREL, BATTERY, LINES };
+
+static void lines_shown(unsigned flags, bool shown[LINES]) {
+    shown[KEYS] = !st_platform_keyboard();
+    shown[WIFI] = (flags & ST_FRAME_WIFI) != 0;
+    shown[RIFLE] = shown[KESTREL] = true;
+    shown[BATTERY] = st_platform_battery() >= 0;
+}
+
+/* The top of the first status line */
+static int status_top(unsigned flags) {
+    bool shown[LINES];
+    lines_shown(flags, shown);
+    int n = 0;
+    for (int i = 0; i < LINES; i++) {
+        n += shown[i];
+    }
+    return 704 - n * ST_STATUS_ROW;
+}
+
+static void status_lines(lv_obj_t *scr, unsigned flags) {
+    bool shown[LINES];
+    lines_shown(flags, shown);
+    int y = status_top(flags) + 2;
+    for (int i = 0; i < LINES; i++) {
+        if (!shown[i]) {
+            continue;
+        }
+        switch (i) {
+        case KEYS:
+            plain_line(scr, y, &st_icon_keys_off, st_c->caption, "Keyboard", st_c->caption);
+            break;
+        case WIFI:
+            plain_line(scr, y, &st_icon_wifi, st_c->accent, "Wi-Fi", st_c->ink);
+            break;
+        case RIFLE:
+            link_line(scr, y, "Rifle", st_platform_link(ST_LINK_RIFLE));
+            break;
+        case KESTREL:
+            link_line(scr, y, "Kestrel", st_platform_link(ST_LINK_KESTREL));
+            break;
+        default:
+            battery_line(scr, y, st_platform_battery());
+            break;
+        }
+        y += ST_STATUS_ROW;
+    }
+}
+
+/* ---- the rail and the picture under the page ----------------------------------------------------------------------- */
+
+/* Her paper fading in over the line above the status lines, so the words read on her picture however many lines
+ * there are; never over the fourth action. On Standard the rail is glass and needs none. */
+static void veil(lv_obj_t *scr, int top) {
+    const st_backdrop_art_t *a = &st_backdrop_art[st_theme_skin()];
+    int t = top - 48 > 452 ? top - 48 : 452;
+    int x = ST_GLASS_X + a->edge_w, bottom = ST_GLASS_Y + ST_GLASS_H - a->edge_w;
+    lv_obj_t *v = st_box(scr, x, t, ST_GLASS_W - 2 * a->edge_w, bottom - t);
+    lv_obj_set_style_radius(v, ST_RADIUS - a->edge_w, 0);
+    lv_obj_set_style_bg_color(v, st_c->screen, 0);
+    lv_obj_set_style_bg_grad_color(v, st_c->screen, 0);
+    lv_obj_set_style_bg_grad_dir(v, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_opa(v, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_main_opa(v, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_grad_opa(v, (lv_opa_t)(0.86 * 255), 0);
+    lv_obj_set_style_bg_main_stop(v, 0, 0);
+    lv_obj_set_style_bg_grad_stop(v, (int32_t)((top - t) * 255 / (bottom - t)), 0);
+}
+
+static void rail_glass(lv_obj_t *scr) {
+    /* its shadow, under the picture */
+    lv_obj_t *shade = st_box(scr, ST_GLASS_X, ST_GLASS_Y, ST_GLASS_W, ST_GLASS_H);
+    lv_obj_set_style_radius(shade, ST_RADIUS, 0);
+    lv_obj_set_style_bg_color(shade, st_c->screen, 0);
+    lv_obj_set_style_bg_opa(shade, LV_OPA_COVER, 0);
+    lv_obj_set_style_shadow_width(shade, 12, 0);
+    lv_obj_set_style_shadow_offset_y(shade, 2, 0);
+    lv_obj_set_style_shadow_color(shade, lv_color_black(), 0);
+    lv_obj_set_style_shadow_opa(shade, (lv_opa_t)(0.12 * 255), 0);
+    const lv_image_dsc_t *rail = st_backdrop_rail();
+    if (rail) {
+        lv_obj_t *img = lv_image_create(scr);
+        lv_image_set_src(img, rail);
+        lv_obj_set_pos(img, ST_GLASS_X, ST_GLASS_Y);
+        lv_obj_set_style_radius(img, ST_RADIUS, 0);
+        lv_obj_set_style_clip_corner(img, true, 0);
+        lv_obj_set_clickable(img, false);
+    }
+}
+
+static void rail_edge(lv_obj_t *scr) {
+    const st_backdrop_art_t *a = &st_backdrop_art[st_theme_skin()];
+    lv_obj_t *edge = st_box(scr, ST_GLASS_X, ST_GLASS_Y, ST_GLASS_W, ST_GLASS_H);
+    lv_obj_set_style_radius(edge, ST_RADIUS, 0);
+    lv_obj_set_style_border_width(edge, a->edge_w, 0);
+    lv_obj_set_style_border_color(edge, edge_colour(), 0);
+    lv_obj_set_style_border_opa(edge, a->edge_opa, 0);
+}
+
+static void back_tap(void *arg) {
+    (void)arg;
+    st_nav_back();
+}
+
+void st_frame(lv_obj_t *scr, const char *title, unsigned flags) {
+    const lv_image_dsc_t *page = st_backdrop_page();
+    if (page) {
+        lv_obj_t *img = lv_image_create(scr);
+        lv_image_set_src(img, page);
+        lv_obj_set_pos(img, 0, 0);
+        lv_obj_set_clickable(img, false);
+    }
+    rail_glass(scr);
+    if (st_theme_skin() != ST_SKIN_STANDARD) {
+        veil(scr, status_top(flags));
+    }
+    rail_edge(scr);
+    status_lines(scr, flags);
+    if (flags & ST_FRAME_BACK) {
+        lv_obj_t *b = st_back(scr, ST_CONTENT_X, ST_CONTENT_Y);
+        st_on_tap(b, back_tap, NULL);
+        st_focus_add(b, false);
+        st_page_title(scr, ST_TITLE_X, ST_CONTENT_Y, ST_TITLE_W, title, NULL, ST_BODY);
+    } else {
+        st_page_title(scr, ST_CONTENT_X, ST_CONTENT_Y, ST_CONTENT_W, title, NULL, ST_BODY);
+    }
+}
+
+lv_obj_t *st_rail_action(lv_obj_t *scr, int i, const char *label, const char *sub, bool main) {
+    int y = ST_CONTENT_Y + i * (ST_ACTION_H + ST_GAP);
+    lv_obj_t *b;
+    if (main) {
+        b = st_main(scr, ST_ACTION_X, y, ST_ACTION_W, ST_ACTION_H);
+        st_centred(b, label, ST_BODY, st_c->on, sub, st_c->on_soft, ST_CAP);
+    } else {
+        b = st_card(scr, ST_ACTION_X, y, ST_ACTION_W, ST_ACTION_H, st_c->card, true);
+        st_centred(b, label, ST_BODY, st_c->ink, sub, st_c->caption, ST_CAP);
+    }
+    st_focus_add(b, main);
+    return b;
+}
+
+lv_obj_t *st_glass(lv_obj_t *parent, int x, int y, int w, int h) {
+    const st_backdrop_art_t *a = &st_backdrop_art[st_theme_skin()];
+    lv_obj_t *g = st_box(parent, x, y, w, h);
+    lv_obj_set_style_radius(g, ST_RADIUS, 0);
+    lv_obj_set_style_bg_color(g, lv_color_make(250, 250, 247), 0);
+    lv_obj_set_style_bg_opa(g, (lv_opa_t)(0.72 * 255), 0);
+    lv_obj_set_style_blur_backdrop(g, true, 0);
+    lv_obj_set_style_blur_radius(g, 24, 0);
+    lv_obj_set_style_border_width(g, a->edge_w, 0);
+    lv_obj_set_style_border_color(g, edge_colour(), 0);
+    lv_obj_set_style_border_opa(g, a->edge_opa, 0);
+    lv_obj_set_style_shadow_width(g, 40, 0);
+    lv_obj_set_style_shadow_offset_y(g, 8, 0);
+    lv_obj_set_style_shadow_color(g, lv_color_black(), 0);
+    lv_obj_set_style_shadow_opa(g, (lv_opa_t)(0.2 * 255), 0);
+    return g;
+}
+
+void st_raised(lv_obj_t *obj) {
+    lv_obj_set_style_bg_color(obj, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(obj, (lv_opa_t)(0.35 * 255), 0);
+    lv_obj_set_style_radius(obj, ST_RADIUS, 0);
+    lv_obj_set_style_border_width(obj, 0, 0);
+}
+
+/* ---- a list that scrolls ------------------------------------------------------------------------------------------- */
+
+static void bar_draw(lv_event_t *e) {
+    lv_obj_t *bar = lv_event_get_target_obj(e);
+    lv_obj_t *list = lv_event_get_user_data(e);
+    int32_t above = lv_obj_get_scroll_top(list), below = lv_obj_get_scroll_bottom(list);
+    int32_t shown = lv_obj_get_height(list), all = above + shown + below;
+    if (all <= shown) {
+        return;                                 /* the rows fit: no bar */
+    }
+    lv_area_t a;
+    lv_obj_get_coords(bar, &a);
+    int32_t h = lv_area_get_height(&a);
+    lv_draw_rect_dsc_t r;
+    lv_draw_rect_dsc_init(&r);
+    r.radius = 4;
+    r.bg_color = st_c->card;
+    lv_draw_rect(lv_event_get_layer(e), &r, &a);
+    lv_area_t t = a;
+    t.y1 = a.y1 + (int32_t)((int64_t)h * above / all);
+    t.y2 = t.y1 + (int32_t)((int64_t)h * shown / all) - 1;
+    r.bg_color = st_c->line;
+    lv_draw_rect(lv_event_get_layer(e), &r, &t);
+}
+
+static void list_scrolled(lv_event_t *e) {
+    lv_obj_invalidate(lv_event_get_user_data(e));
+}
+
+lv_obj_t *st_scroller(lv_obj_t *parent, int x, int y, int w, int h, int bar_x) {
+    lv_obj_t *list = st_box(parent, x, y, w, h);
+    lv_obj_set_scrollable(list, true);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_scroll_snap_y(list, LV_SCROLL_SNAP_START);
+    lv_obj_t *bar = st_box(parent, bar_x, y, ST_SCROLL_W, h);
+    lv_obj_add_event_cb(bar, bar_draw, LV_EVENT_DRAW_MAIN, list);
+    lv_obj_add_event_cb(list, list_scrolled, LV_EVENT_SCROLL, bar);
+    return list;
+}

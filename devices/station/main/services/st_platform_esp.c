@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "bsp/esp-bsp.h"
+#include "esp_heap_caps.h"
 #include "nvs.h"
 #include "sys/stat.h"
 #include "st_platform.h"
@@ -63,6 +64,10 @@ void st_platform_set_north(double offset_deg, const char *how) {
     s_north.offset_deg = offset_deg;
     st_copy(s_north.how, sizeof s_north.how, how);
     st_platform_clock(s_north.at);
+}
+
+void *st_platform_big(size_t size) {
+    return heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 }
 
 bool st_platform_keyboard(void) {

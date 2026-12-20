@@ -3,9 +3,12 @@
  * object each time it is shown; nothing on it is kept between visits but what the services hold. Every change of page
  * runs after the event that asked for it, so a button is never deleted inside its own event.
  *
- * The keys: one focus, an orange ring outside the edge, shown only while keys are in use (a touch hides it). The
- * arrows move it to the nearest focusable thing that way; Enter presses it; Esc goes back; Tab to the next part; a
- * letter jumps to a part of the rail (M, W, R, S) and changes nothing.
+ * The first page is the root: every place opens on top of it, and Back leads to it (35.0, 35.18).
+ *
+ * The keys (35.8): one focus, an orange ring outside the edge, shown only while keys are in use (a touch hides it).
+ * The arrows move it to the nearest focusable thing that way; Enter presses it (a page starts on its main action);
+ * Esc goes back; Tab from the rail to the content and back; a letter opens one of the first page's places (M, W, R,
+ * S) and changes nothing.
  */
 #pragma once
 
@@ -23,8 +26,11 @@ typedef struct {
     bool (*key)(uint32_t key, int arg);     /* a key the page takes itself; NULL for none */
 } st_page_t;
 
-/* Starts on the page given, in the display's active screen */
-void st_nav_start(const st_page_t *first, int arg);
+/* Starts on the first page, home, and on first over it (NULL: home alone), in the display's active screen */
+void st_nav_start(const st_page_t *home, const st_page_t *first, int arg);
+
+/* One of the first page's places, alone over it */
+void st_nav_place(const st_page_t *page);
 
 /* Opens a page on top of this one; back returns here */
 void st_nav_go(const st_page_t *page, int arg);

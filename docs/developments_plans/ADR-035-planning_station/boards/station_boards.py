@@ -250,26 +250,23 @@ def status_veil(top):
             f'border-radius:0 0 19px 19px;background:linear-gradient({paper(0)},{paper(0.86)} {top - t}px)"></div>')
 
 
-def backdrop():
-    """The page's material and the rail, as pictures the screen stretches. On Standard the rail is glass on one
-    picture under the whole screen; in a girl's skin it is her own picture, her face where the rail is most often
-    empty (between the fourth action and the status lines), and the page takes its colours."""
+def _backdrop_made():
+    """The page's material and the rail, each as the JPEG the boards carry and as its picture once read back."""
     if (THEME, SKIN) not in _BACKDROP:
-        import base64
         import io
         from PIL import Image, ImageFilter
 
-        def uri(im, q=90):
+        def jpeg(im, q=90):
             buf = io.BytesIO()
             im.save(buf, "JPEG", quality=q)
-            return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+            return buf.getvalue(), Image.open(io.BytesIO(buf.getvalue())).convert("RGB")
         wash = Image.new("RGB", (W, H), (247, 247, 244) if THEME == "light" else (18, 18, 20))
         x, y, w, h = RAIL_GLASS
         if SKIN == "standard":
             pic = _stand_in_picture()
 
             def material(blur, amount, crop, size):
-                return uri(Image.blend(pic.filter(ImageFilter.GaussianBlur(blur)), wash, amount).crop(crop).resize(size))
+                return jpeg(Image.blend(pic.filter(ImageFilter.GaussianBlur(blur)), wash, amount).crop(crop).resize(size))
             _BACKDROP[THEME, SKIN] = (material(90, 0.80, (0, 0, W, H), (160, 90)),
                                       material(30, 0.50, (x, y, x + w, y + h), (56, 176)))
         else:
@@ -277,8 +274,21 @@ def backdrop():
             c = dict(zip(ROLES, SKINS[SKIN]["colours"]))["#f4f4f1"]
             under = Image.new("RGB", (W, H), tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)))
             page = Image.blend(pic.resize((W, H)).filter(ImageFilter.GaussianBlur(90)), under, 0.86).resize((160, 90))
-            _BACKDROP[THEME, SKIN] = (uri(page), uri(pic.resize((w * 2, h * 2)), 86))
+            _BACKDROP[THEME, SKIN] = (jpeg(page), jpeg(pic.resize((w * 2, h * 2)), 86))
     return _BACKDROP[THEME, SKIN]
+
+
+def backdrop():
+    """The page's material and the rail, as pictures the screen stretches. On Standard the rail is glass on one
+    picture under the whole screen; in a girl's skin it is her own picture, her face where the rail is most often
+    empty (between the fourth action and the status lines), and the page takes its colours."""
+    import base64
+    return tuple("data:image/jpeg;base64," + base64.b64encode(made[0]).decode() for made in _backdrop_made())
+
+
+def backdrop_pictures():
+    """The same two pictures, as the screen shows them before stretching (for the firmware's art)."""
+    return tuple(made[1] for made in _backdrop_made())
 
 
 def glass_edge():

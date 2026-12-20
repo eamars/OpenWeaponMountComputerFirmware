@@ -113,6 +113,9 @@ bool st_platform_mkdir(const char *folder);
 /* The station's name on the network, "owmc-station-1234567.local", or "" while it is not on Wi-Fi */
 void st_platform_host(char out[64]);
 
+/* A large block that lives as long as the station runs (a picture made once): in PSRAM on the Tab5. NULL when none */
+void *st_platform_big(size_t size);
+
 /* The station's own settings, kept off the card: a short string by name; false when not set */
 bool st_platform_setting(const char *name, char *out, size_t len);
 void st_platform_set_setting(const char *name, const char *value);

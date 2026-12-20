@@ -3,7 +3,9 @@
 Status: **Open**. Approved by the owner on 2026-12-19, as formal development: boards 35.0 to 35.11 are the spec the
 station is built to; the proposals 35.12 to 35.17 are left out until the owner decides on each. On 2026-12-20 the
 owner approved the girls' parts of them: the Skin row of 35.12, her picture on the empty Match page of 35.13, and her
-face beside the one-line words.
+face beside the one-line words. Later that day the owner had the screens redrawn in one frame (board 35.18) and
+approved the redraw for the firmware: 35.0's first page and tree, 35.1 to 35.11 and 35.18 are the spec in that frame
+(step 4d); the proposals stay proposals.
 
 ## What we want
 
@@ -88,6 +90,19 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   manage different hardware platform and software stack", for the unit, the station and the shot timer; the change
   "founded into the ADR-035", with a place reserved for ADR-036. Asked whether the unit moves out of the
   repository's root into a folder of its own, as the other devices have: "Move it".
+- 2026-12-20, on the screens' layout: "the lack of consistent layout. The layout confuses between information, buttons,
+  input and page hierarchy"; then, from the drawing board, one frame of two parts: the rail, which "replaces the hard
+  coded four actions" and "is dynamically built based on the content", and the content; the status lines numbered from
+  the rail's foot; what can't be undone "a popup dialog, with confirm in red, equal size, and make the background
+  blurry"; no page of its own for typing: "When the keyboard is detected and functional, then the typing should be in
+  place. When the keyboard is missing, then there should be a float keyboard widget, or num pad"; a drop-down that
+  opens upwards from the bottom right corner; long text capped, a scrolling list made generic. Words left out of the
+  old boards are left out "intentionally to not make the UI wordy". On the rail's background, after a white band and a
+  frosted strip were rejected, read against Apple's and Android Auto's guides: one picture under the whole screen and
+  the rail as glass on it. In the girls' skins, the rail is her own picture.
+- 2026-12-20, on building it: "build the LVGL part of the firmware based on the new design, including girls' skin";
+  asked how far, the approved set only (the frame, the first page, 35.1 to 35.11, the girls' parts); the first page
+  shows only the places that open a built page.
 
 ## What we know
 
@@ -389,8 +404,18 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   **35.15 The timer and the squad**, **35.16 Truing from hits**, **35.17 Ideas: the rifle's rounds, the match as
   shot, the squad's updates**.
 
-The left rail moves between the station's parts: Match, Weather, Rifles and Settings. It is always shown, so nothing is
-hidden behind a swipe. Under it, the links (the rifle's unit, the Kestrel) and the battery.
+**The frame (35.18, 2026-12-20).** Every page has two parts. **The rail** on the left, 208 px wide: up to four actions,
+the first the page's main action in orange (one or none), built from the page, so it replaces the parts' fixed
+buttons; under them six status lines of 40 px, numbered from the foot (the battery Status 1, then each link; the
+keyboard only when it stops answering). **The content:** a title line (Back and the page's name, none on the first
+page), then a body of 1024 × 576. The first page is the root: its places (Match, Weather, Rifles, Settings), and the
+station starts on the match when one is loaded, Back leading to the first page. A question puts its answers on the
+rail; what can't be undone asks in a dialog over the blurred page, Cancel and a red Confirm of one size. A value is
+typed where it stands when the keyboard answers, or on a numpad or keyboard floating over the page when it does not. A
+drop-down opens to whichever side has room. Long lists and tables scroll; their words are capped, never wrapped into
+paragraphs. One picture lies under the whole screen behind a thick wash, and the rail is glass on it (Apple's
+sidebar, Android Auto's shades of one background); in a girl's skin the rail is her own picture, her face where the
+rail is most often empty, and her paper fades in behind the status lines.
 
 **The keyboard, the screen's keypad, gloves and rain** (the owner, 2026-12-17: the keyboard stays on; the screen's
 keypad stays in the design, so the station still works when the keyboard fails; gloves and rain are designed for).
@@ -421,8 +446,7 @@ How the screens are made for it:
   next stage on the match, Use for the stage on the weather), so Enter alone walks the normal path. The arrows and Tab
   move the ring, and so does a touch. Nothing else is ringed in orange; what is picked or current is marked by a tick
   or a fill (the rail's part, a rifle or match in use, a choice).
-- **A line of keys along the screen's bottom edge,** just above the keys it names: what Enter, Esc and the arrows do on
-  this screen. It takes the place of a key under every button's words.
+- **No line of keys along the bottom** (35.18): Enter is the rail's main action, Esc is Back, as on every page.
 - **The screen's keypad** (LVGL's button matrix, keys at least 120 px):
   - opens by itself when the keyboard does not answer or is taken off, and the station says so ("Keyboard not
     answering: the screen's keypad is on");
@@ -439,7 +463,7 @@ How the screens are made for it:
 - **Rain in the keyboard:** water across its matrix can press keys by itself. A key held for 10 s (no key needs that)
   or presses faster than a thumb make the station stop reading the keyboard; it says so and the keypad opens. It reads
   the keyboard again once every key is let go.
-- **No light in the keys:** at night the line along the bottom names the keys; nothing needs a key's label read.
+- **No light in the keys:** nothing needs a key's label read; the field's keys are found by feel.
 
 **Light, not dark** (the owner, 2026-12-17: the Tab5's panel is IPS, not AMOLED). The unit is dark because its
 AMOLED lights only what it draws: black costs nothing and reads well in the sun. An IPS panel is lit from behind
@@ -944,6 +968,17 @@ The boards name these, but draw no screen for them, so they are not built: each 
 - **The question before what can't be undone:** Remove for good (35.5) and As printed (35.7) ask first; neither
   asks yet, and As printed puts the stage back at once.
 
+### 4d. The screens again, in 35.18's frame
+
+The station's pages, built to the old boards in step 4c, rebuilt in the frame, one change at a time, each drawn on a
+PC beside its board in the three skins: the frame first (its sizes, the rail from the page's actions, the status
+lines from the foot, the title line, the backdrop and the rail's glass or her picture, kept small in flash and
+stretched once into PSRAM), with the moves between pages (the first page the root, Back, Esc and Enter); then the
+pages in the tree's order (the first page, 35.1, 35.6, 35.2, 35.10, 35.3, 35.7, 35.4, 35.5, the Skin row of 35.12),
+the extremes (35.9) and the motion (35.11); 35.18's own parts (the dialog over the blurred page, the floating numpad
+and keyboard, the drop-down, typing in place) where a page first needs one. Done when every page draws within 2 px of
+its board in each skin, the extremes' files draw as 35.9 does, and the Tab5 build is clean.
+
 ### 5. On a Tab5: the first hour
 
 The cheapest checks that would show the layout or the split wrong, in this order:
@@ -1152,8 +1187,7 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
   - the type at arm's length: a screen's picture full height on a 6.1" phone in landscape is close to real size, so
     this one can be done before a Tab5 arrives;
   - on a Tab5: the light theme in full sun; gloves on the 96 px rows and the wind's ring; aiming the station at a
-    target, upright, its back to it; and the key line along the bottom still above the keys with the keyboard
-    latched on.
+    target, upright, its back to it.
 - [x] Every matchbook the owner has, as a match file, drawn by `match_render.py`: every stage whole, nothing
       clipped or guessed. All 48 files draw (2026-12-17); looked at: a stage of each discipline and the largest of
       each kind (most stages, targets, positions, notes, the longest brief and name), after the match page gained a
@@ -1175,6 +1209,7 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 - [x] The station's pages measured against boards 35.1 to 35.11, each screen beside its board on a PC, and in the
       Claude and DeepSeek skins beside the editions' (2026-12-20); the Tab5 build clean. Measured again after the
       move under `devices/`, the stage cards brought within 2 px (step 4c).
+- [ ] The station's pages rebuilt in 35.18's frame (step 4d), measured beside the boards in the three skins.
 - [ ] What 35.4, 35.5 and 35.7 name but do not draw (step 4c: a value typed in place, words typed, Add a rifle, the
       question before what can't be undone): drawn, approved, built and measured as the rest.
 - [x] The girls' parts of 35.12 and 35.13, approved 2026-12-20, built and measured beside the editions' boards: the

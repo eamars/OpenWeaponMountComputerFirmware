@@ -174,6 +174,10 @@ void st_platform_set_north(double offset_deg, const char *how) {
     cJSON_AddStringToObject(n, "at", now);
 }
 
+void *st_platform_big(size_t size) {
+    return malloc(size);
+}
+
 bool st_platform_keyboard(void) {
     const cJSON *k = get("keyboard", NULL);
     return !cJSON_IsFalse(k);

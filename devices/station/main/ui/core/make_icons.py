@@ -53,12 +53,25 @@ ICONS = {
     "check": (26, 22, "0 0 26 22",
               f'<path d="M3 11 L10 18 L23 4" fill="none" stroke="{C}" stroke-width="4" stroke-linecap="round" '
               f'stroke-linejoin="round"/>'),
+    # 35.18's frame: a status line's Wi-Fi and the keyboard not answering
+    "wifi": (26, 26, "0 0 24 24",
+             f'<path d="M2 9 Q12 0 22 9 M5.5 12.5 Q12 6.5 18.5 12.5 M9 16 Q12 13 15 16" fill="none" stroke="{C}" '
+             f'stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="19.5" r="2" fill="{C}"/>'),
+    "keys_off": (26, 26, "0 0 24 24",
+                 f'<rect x="1.5" y="5" width="21" height="14" rx="2.5" fill="none" stroke="{C}" stroke-width="2.2"/>'
+                 f'<path d="M5 9 L7 9 M10 9 L12 9 M15 9 L17 9 M7 15 L17 15" stroke="{C}" stroke-width="2.2" '
+                 f'stroke-linecap="round"/><path d="M3 3 L21 21" stroke="{C}" stroke-width="2.6" '
+                 f'stroke-linecap="round"/>'),
 }
+# The first page's places (35.0): the parts' icons at 72 px
+for _name in ("match", "weather", "rifles", "settings"):
+    ICONS["place_" + _name] = (72, 72) + ICONS[_name][2:]
+
 
 
 def main():
     chrome = build.find_chrome()
-    pitch = 64
+    pitch = 80
     cells = "".join(f'<div style="position:absolute;left:{i * pitch}px;top:0"><svg width="{w}" height="{h}" '
                     f'viewBox="{vb}" style="display:block">{body}</svg></div>'
                     for i, (w, h, vb, body) in enumerate(ICONS.values()))
@@ -67,7 +80,7 @@ def main():
         html = pathlib.Path(tmp) / "icons.html"
         png = pathlib.Path(tmp) / "icons.png"
         html.write_text(page, encoding="utf-8")
-        build.shoot(chrome, html, png, 64, width=pitch * len(ICONS))
+        build.shoot(chrome, html, png, 80, width=pitch * len(ICONS))
         sheet = Image.open(png).convert("L")
         out = ['/* The station\'s icons, from the boards\' drawings: made by make_icons.py; regenerate, do not edit. */',
                '#include "st_icons.h"', '']

@@ -1,22 +1,19 @@
 /*
- * 35.1 The match: the whole match from its matchbook, a card a stage, each saying how far its targets are and where
- * it stands with the rifle. Above, the match's name and what its stages are worked out with.
+ * 35.1 The match, in 35.18's frame: a card a stage, each saying how far its targets are and where it stands with the
+ * rifle; the next stage to shoot the rail's main action. Two rows of five in view; more rows scroll.
  */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "st_data.h"
-#include "st_holds.h"
+#include "st_frame.h"
 #include "st_kit.h"
-#include "st_platform.h"
-#include "st_skin_art.h"
 #include "st_views.h"
 
-#define HEAD_W (ST_CW - 220 - ST_GAP)
-#define CARD_W ((ST_CW - 4 * ST_GAP) / 5)
-#define GRID_Y 128
-#define PAGE 20                                 /* cards a page; past that, pages */
+#define GRID_W (ST_CONTENT_W - ST_GAP - ST_SCROLL_W)
+#define CARD_W ((GRID_W - 4 * ST_GAP) / 5)
+#define CARD_H ((ST_BODY_H - ST_GAP) / 2)
 #define STRIP_H 52
 
 /* The range line's end: the match's farthest target, rounded up to a tick */
@@ -158,36 +155,35 @@ static void open_load(void *arg) {
     st_nav_go(&st_page_load, 0);
 }
 
-static void open_stage(lv_event_t *e) {
-    st_nav_go(&st_page_stage, (int)(intptr_t)lv_event_get_user_data(e));
+static void open_stage(void *arg) {
+    st_nav_go(&st_page_stage, (int)(intptr_t)arg);
 }
 
-static void stage_card(lv_obj_t *scr, int x, int y, int h, int i, const st_stage_t *st, int far, int step) {
-    lv_obj_t *c = st_card(scr, x, y, CARD_W, h, st_c->card, true);
+static lv_obj_t *stage_card(lv_obj_t *grid, int x, int y, int i, const st_stage_t *st, int far, int step) {
+    lv_obj_t *c = st_card(grid, x, y, CARD_W, CARD_H, st_c->card, true);
+    lv_obj_add_flag(c, LV_OBJ_FLAG_OVERFLOW_VISIBLE);      /* "Drops ready" may touch its edge */
     lv_obj_t *col = lv_obj_create(c);
     lv_obj_remove_style_all(col);
     lv_obj_set_size(col, LV_PCT(100), LV_PCT(100));
     lv_obj_set_event_bubble(col, true);
     lv_obj_set_clickable(col, false);
-    bool small = h < 160;                               /* four rows: the name at caption size (35.9) */
-    lv_obj_set_style_pad_top(col, small ? 6 : 14, 0);
-    lv_obj_set_style_pad_bottom(col, small ? 6 : 14, 0);
-    int pad_l = small ? 12 : 18, pad_r = small ? 10 : 14;
-    lv_obj_set_style_pad_left(col, pad_l, 0);
-    lv_obj_set_style_pad_right(col, pad_r, 0);
+    lv_obj_set_style_pad_top(col, 14, 0);
+    lv_obj_set_style_pad_bottom(col, 14, 0);
+    lv_obj_set_style_pad_left(col, 18, 0);
+    lv_obj_set_style_pad_right(col, 14, 0);
     lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+    lv_obj_add_flag(col, LV_OBJ_FLAG_OVERFLOW_VISIBLE);    /* its words may run into the padding */
     if (st->state == ST_STATE_SENT) {
         lv_obj_set_style_opa(col, (lv_opa_t)(0.62 * 255), 0);      /* shot and done: drawn quieter */
     }
-    int fs = small ? ST_CAP : ST_BODY;
-    lv_obj_t *name = st_spans(col, CARD_W - pad_l - pad_r, fs, 2);
-    int lh = small ? 28 : 34;                           /* the board's line: each line of the name takes lh */
-    lv_obj_set_style_text_line_space(name, lh - lv_font_get_line_height(st_font(fs)), 0);
-    lv_obj_set_style_margin_bottom(name, lh - lv_font_get_line_height(st_font(fs)), 0);
-    st_span(name, st->s->id, st_c->caption, fs);
+    /* its number and name, two lines of 34 px at most */
+    lv_obj_t *name = st_spans(col, CARD_W - 32, ST_BODY, 2);
+    lv_obj_set_style_text_line_space(name, 34 - lv_font_get_line_height(st_font(ST_BODY)), 0);
+    lv_obj_set_style_min_height(name, 68, 0);              /* two lines' place, one line or two */
+    st_span(name, st->s->id, st_c->caption, ST_BODY);
     char t[96];
     snprintf(t, sizeof t, "\xc2\xa0 %s", st->s->name ? st->s->name : "");
-    st_span(name, t, st_c->ink, fs);
+    st_span(name, t, st_c->ink, ST_BODY);
     lv_obj_t *mid = lv_obj_create(col);
     lv_obj_remove_style_all(mid);
     lv_obj_set_width(mid, LV_PCT(100));
@@ -195,209 +191,74 @@ static void stage_card(lv_obj_t *scr, int x, int y, int h, int i, const st_stage
     lv_obj_set_event_bubble(mid, true);
     lv_obj_set_flex_flow(mid, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(mid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    if (far > 0 && h >= 200) {                         /* a card too short for it says its state alone (35.9) */
+    if (far > 0) {
         range_strip(mid, CARD_W - 32, st, far, step);
     }
+    /* where it stands, at the card's foot */
     lv_obj_t *bottom = lv_obj_create(col);
     lv_obj_remove_style_all(bottom);
-    lv_obj_set_size(bottom, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_size(bottom, CARD_W - 18, 84);              /* to the card's edge: the words may use its padding */
     lv_obj_set_event_bubble(bottom, true);
     lv_obj_set_flex_flow(bottom, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_bottom(bottom, 7, 0);              /* the board's words end 7 px above the padding */
+    lv_obj_set_flex_align(bottom, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_add_flag(bottom, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+    lv_obj_set_style_pad_bottom(bottom, 6, 0);              /* the board's line of 40 around words of 34 */
     state_words(bottom, st);
-    lv_obj_add_event_cb(c, open_stage, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-    st_focus_add(c, i == st_data_next());
-}
-
-/* The match's name whole (two lines when long), and under it its stages, the rifle and the wind in use */
-static void match_head(lv_obj_t *scr, const match_t *m, int rounds, int beyond) {
-    lv_obj_t *b = st_box(scr, ST_X0, ST_EDGE, HEAD_W, 96);
-    lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    if (st_text_width(m->name, 32) <= HEAD_W) {
-        st_line(b, m->name, 32, st_c->ink, HEAD_W);
-    } else {
-        lv_obj_t *l = st_text(b, 0, 0, HEAD_W, m->name, 28, st_c->ink, LV_TEXT_ALIGN_LEFT, 31);
-        lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
-        lv_obj_set_height(l, 62);
-    }
-    /* the stages, the rifle, the wind, the rounds: the last ones dropped while it is too wide */
-    char parts[4][64];
-    int n = 0;
-    char rifle[40] = "", line[64];
-    char word[24];
-    st_copy(word, sizeof word, match_word(m));
-    word[0] = (char)(word[0] | 0x20);                  /* "10 stages", "7 serials" */
-    snprintf(parts[n++], 64, "%d %ss", m->n_stages, word);
-    bool have_rifle = st_holds_rifle(rifle, sizeof rifle, line, sizeof line);
-    if (have_rifle && beyond > 0) {
-        /* the rifle tagged, the rest of the line after it as room allows */
-        lv_obj_t *row = lv_obj_create(b);
-        lv_obj_remove_style_all(row);
-        lv_obj_set_size(row, HEAD_W, LV_SIZE_CONTENT);
-        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        char first[72], tag[80];
-        snprintf(first, sizeof first, "%s \xe2\x80\xa2 ", parts[0]);
-        st_line(row, first, ST_CAP, st_c->caption, 0);
-        snprintf(tag, sizeof tag, "%s can't reach %d stage%s", rifle, beyond, beyond == 1 ? "" : "s");
-        st_tag(row, tag, ST_CAP);
-        return;
-    }
-    if (have_rifle) {
-        st_copy(parts[n++], 64, rifle);
-    }
-    st_wind_t w = st_platform_wind();
-    if (w.known) {
-        snprintf(parts[n++], 64, "wind %.1f / %.1f m/s from %.0f\xc2\xb0", w.speed_ms, w.gust_ms, w.from_deg);
-    }
-    if (rounds > 0) {
-        snprintf(parts[n++], 64, "%d rounds", rounds);
-    }
-    char sub[4 * 64 + 4 * 5];
-    for (;;) {
-        sub[0] = 0;
-        for (int i = 0; i < n; i++) {
-            if (i) {
-                strcat(sub, " \xe2\x80\xa2 ");
-            }
-            strcat(sub, parts[i]);                      /* four parts of 64 and their dots always fit */
-        }
-        if (n <= 1 || st_text_width(sub, ST_CAP) <= HEAD_W) {
-            break;
-        }
-        n--;
-    }
-    st_line(b, sub, ST_CAP, st_c->caption, HEAD_W);
-}
-
-/* A card that leads to the page before or after: "Earlier", "stages 1 to 19" */
-static void lead_tap(void *arg) {
-    st_nav_replace((int)(intptr_t)arg);
-}
-
-static void lead_card(lv_obj_t *scr, int slot, int h, const char *words, const int *order, int first, int count,
-                      int page) {
-    const match_t *m = st_data_match();
-    lv_obj_t *c = st_card(scr, ST_X0 + (slot % 5) * (CARD_W + ST_GAP), GRID_Y + (slot / 5) * (h + ST_GAP), CARD_W, h,
-                          st_c->card, true);
-    char sub[48];
-    snprintf(sub, sizeof sub, "stages %.8s to %.8s", m->stages[order[first]].id, m->stages[order[first + count - 1]].id);
-    st_centred(c, words, ST_BODY, st_c->ink, sub, st_c->caption, ST_CAP);
-    st_on_tap(c, lead_tap, (void *)(intptr_t)page);
-}
-
-/* No match loaded (35.13): Load a match is the page's main action, a third of it; in her skin her picture fills it,
- * under its words, for the page has nothing else to read. Practice and the dope card beside it are a proposal. */
-static void empty(lv_obj_t *scr, int n_checks) {
-    st_page_title(scr, ST_X0, ST_EDGE, ST_CW, "Match", "none loaded", 32);
-    int cw = (ST_CW - 2 * ST_GAP) / 3;
-    lv_obj_t *load = st_main(scr, ST_X0, 128, cw, 400);
-    const lv_image_dsc_t *art = &st_art[st_theme_skin()].load;
-    if (art->data) {
-        lv_obj_set_style_clip_corner(load, true, 0);
-        lv_obj_t *her = lv_image_create(load);
-        lv_image_set_src(her, art);
-        lv_obj_align(her, LV_ALIGN_BOTTOM_MID, 0, 0);
-        lv_obj_set_clickable(her, false);
-        lv_obj_set_event_bubble(her, true);
-        lv_obj_align(st_line(load, "Load a match", 40, st_c->on, 0), LV_ALIGN_TOP_MID, 0, 28);
-        lv_obj_align(st_line(load, "from the card or Wi-Fi", ST_BODY, st_c->on, 0), LV_ALIGN_TOP_MID, 0, 28 + 46);
-    } else {
-        st_centred(load, "Load a match", 40, st_c->on, "from the card or Wi-Fi", st_c->on_soft, ST_BODY);
-    }
-    if (n_checks > 0) {                         /* files on the card that could not be read: said, as the button does */
-        char n[24];
-        snprintf(n, sizeof n, "%d to check", n_checks);
-        lv_obj_align(st_tag(load, n, ST_CAP), LV_ALIGN_TOP_MID, 0, 28 + 46 + 42);
-    }
-    st_on_tap(load, open_load, NULL);
-    st_focus_add(load, true);
-    const char *keys[] = {"Enter", "load a match", "W R S", "the other parts", NULL};
-    st_key_strip(scr, keys);
+    st_on_tap(c, open_stage, (void *)(intptr_t)i);
+    st_focus_add(c, false);
+    return c;
 }
 
 static void build(lv_obj_t *scr, int arg) {
-    st_rail(scr, ST_PART_MATCH);
+    (void)arg;
     const match_t *m = st_data_match();
-    static st_summary_t checks;
-    st_data_checks(&checks);
-    if (!m) {
-        empty(scr, checks.n_checks);
+    if (!m) {                                   /* no match: the first page says so, with Load a match */
+        st_nav_place(&st_page_home);
         return;
     }
-    lv_obj_t *load = st_card(scr, ST_X0 + ST_CW - 220, ST_EDGE, 220, 96, st_c->card, true);
-    lv_obj_t *lc = st_stacked(load, 0);
-    lv_obj_set_flex_align(lc, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    st_line(lc, "Load a match", ST_BODY, st_c->ink, 0);
-    if (checks.n_checks > 0) {
-        char n[24];
-        snprintf(n, sizeof n, "%d to check", checks.n_checks);
-        st_tag(lc, n, ST_CAP);
-    }
-    st_on_tap(load, open_load, NULL);
-    int rounds = 0;
-    double farthest = 0;
+    st_frame(scr, m->name, ST_FRAME_BACK);
+    static st_summary_t checks;
+    st_data_checks(&checks);
+    int next = st_data_next();
     st_stage_t st;
-    int beyond = 0;
+    if (next >= 0) {
+        char words[40];
+        snprintf(words, sizeof words, "Next: %s %s", "stage", m->stages[next].id);
+        st_data_stage(next, &st);
+        lv_obj_t *b = st_rail_action(scr, 0, words, st.s->name, true);
+        st_on_tap(b, open_stage, (void *)(intptr_t)next);
+    }
+    char sub[24] = "";
+    if (checks.n_checks > 0) {
+        snprintf(sub, sizeof sub, "%d to check", checks.n_checks);
+    }
+    st_on_tap(st_rail_action(scr, next >= 0 ? 1 : 0, "Load a match", sub, false), open_load, NULL);
+    double farthest = 0;
     for (int i = 0; i < m->n_stages; i++) {
         st_data_stage(i, &st);
-        /* past the rifle's reach: a stage with ranges, none of them within it */
-        bool ranged = false, reach = false;
-        st_wind_t w0 = st_platform_wind();
-        for (int k = 0; k < st.n; k++) {
-            st_hold_t h;
-            if (st.t[k].range.set && !st.t[k].bad_range) {
-                ranged = true;
-                reach |= st_holds_for(match_range_m(st.t[k].range), w0.speed_ms, w0.gust_ms, 90, &h);
-            }
-        }
-        beyond += ranged && !reach && st_holds_present();
-        rounds += st.s->rounds > 0 ? st.s->rounds : 0;
         for (int k = 0; k < st.n; k++) {
             if (st.t[k].range.set && !st.t[k].bad_range) {
                 farthest = fmax(farthest, match_range_m(st.t[k].range));
             }
         }
     }
-    match_head(scr, m, rounds, beyond);
     int far = 0, step = 0;
     if (farthest > 0) {
         scale_end(farthest, &far, &step);
     }
-    /* ten stages in two rows of five, fifteen in three, twenty in four; more go in pages */
-    int rows = m->n_stages <= 10 ? 2 : m->n_stages <= 15 ? 3 : 4;
-    int card_h = (640 - GRID_Y - (rows - 1) * ST_GAP) / rows;
+    lv_obj_t *grid = st_scroller(scr, ST_CONTENT_X, ST_BODY_Y, GRID_W, ST_BODY_H,
+                                 ST_CONTENT_X + ST_CONTENT_W - ST_SCROLL_W);
     static int order[256];
     int n = st_data_order(order, 256);
-    int first[16], count[16], pages = 0;
-    for (int at = 0; at < n && pages < 16;) {
-        int room = PAGE - (at ? 1 : 0);
-        int take = at + room >= n ? n - at : room - 1;
-        first[pages] = at;
-        count[pages++] = take;
-        at += take;
+    int next_row = 0;
+    for (int k = 0; k < n; k++) {
+        st_data_stage(order[k], &st);
+        stage_card(grid, (k % 5) * (CARD_W + ST_GAP), (k / 5) * (CARD_H + ST_GAP), order[k], &st, far, step);
+        next_row = order[k] == next ? k / 5 : next_row;
     }
-    int page = arg >= 0 && arg < pages ? arg : 0;
-    int slot = 0;
-    if (page > 0) {
-        lead_card(scr, slot++, card_h, "Earlier", order, first[page - 1], count[page - 1], page - 1);
-    }
-    for (int k = 0; k < count[page]; k++, slot++) {
-        int i = order[first[page] + k];
-        st_data_stage(i, &st);
-        stage_card(scr, ST_X0 + (slot % 5) * (CARD_W + ST_GAP), GRID_Y + (slot / 5) * (card_h + ST_GAP), card_h, i,
-                   &st, far, step);
-    }
-    if (page + 1 < pages) {
-        lead_card(scr, slot, card_h, "Later", order, first[page + 1], count[page + 1], page + 1);
-    }
-    char enter[32];
-    int next = page == 0 ? st_data_next() : order[first[page]];
-    snprintf(enter, sizeof enter, "open %s %s", "stage", next >= 0 ? m->stages[next].id : "");
-    const char *keys[] = {"Enter", enter, "\xe2\x86\x90 \xe2\x86\x92 \xe2\x86\x91 \xe2\x86\x93", "stages", "W R S",
-                          "the other parts", NULL};
-    st_key_strip(scr, keys);
+    lv_obj_update_layout(grid);                 /* opened anew: the next stage's row at the top */
+    lv_obj_scroll_to_y(grid, next_row * (CARD_H + ST_GAP), LV_ANIM_OFF);
+    st_nav_list(grid, NULL);
 }
 
 const st_page_t st_page_match = {.name = "match", .part = ST_PART_MATCH, .build = build};

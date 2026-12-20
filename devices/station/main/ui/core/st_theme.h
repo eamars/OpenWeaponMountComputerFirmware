@@ -18,6 +18,28 @@
 #define ST_RADIUS 22
 #define ST_BUTTON 96                            /* a button's short side, at least */
 
+/* The frame (35.18), on every page: the rail, its actions from the top and its status lines from the foot; the
+ * content, a title line (Back and the title) and the body under it */
+#define ST_ACTION_X 16
+#define ST_ACTION_W 208
+#define ST_ACTION_H 96
+#define ST_ACTIONS 4
+#define ST_STATUS_ROW 40
+#define ST_STATUS_ROWS 6
+#define ST_GLASS_X 8                            /* the rail's glass, floating 8 px from the screen's edges */
+#define ST_GLASS_Y 8
+#define ST_GLASS_W 224
+#define ST_GLASS_H 704
+#define ST_CONTENT_X 240
+#define ST_CONTENT_Y 16
+#define ST_CONTENT_W 1024
+#define ST_TITLE_H 96
+#define ST_TITLE_X (ST_CONTENT_X + ST_BUTTON + ST_GAP)
+#define ST_TITLE_W (ST_CONTENT_W - ST_BUTTON - ST_GAP)
+#define ST_BODY_Y 128
+#define ST_BODY_H 576
+#define ST_SCROLL_W 8                           /* where a list stands, shown only when its rows don't fit */
+
 /* Type: no word under CAP; what is acted on BODY; values VALUE; the holds HOLD */
 #define ST_CAP 24
 #define ST_BODY 32

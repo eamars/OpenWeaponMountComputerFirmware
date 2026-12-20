@@ -1,5 +1,7 @@
 #include "st_theme.h"
 
+#include "st_backdrop.h"
+
 #include <string.h>
 
 LV_FONT_DECLARE(plex_24)
@@ -57,6 +59,7 @@ void st_theme_use(const char *skin) {
         s_skin = strcmp(skin, NAMES[i]) == 0 ? (st_skin_t)i : s_skin;
     }
     st_c = COLOURS[s_skin];
+    st_backdrop_make();
 }
 
 st_skin_t st_theme_skin(void) {
