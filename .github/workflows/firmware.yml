@@ -1,5 +1,5 @@
 # Builds every device's firmware on every push to main and every pull request: each folder of devices/ is one device,
-# its own ESP-IDF project (ADR-035). The unit's release files (devices/rifle) are kept as a download.
+# its own ESP-IDF project (ADR-035). The unit's and the planning station's release files are kept as downloads.
 # A version tag (v*) also creates a draft release from docs/releases/<tag>.md; it is published by hand after the
 # update has been tried on a unit (docs/releases/README.md).
 name: Firmware
@@ -62,12 +62,11 @@ jobs:
             exit 1
           fi
 
-      # From here on, the unit only: its version against the tag, and its release files
+      # From here on, the release files: the version against the tag, then each device's files
       - name: Check the version
-        if: matrix.device == 'rifle'
         id: version
         run: |
-          version=$(python3 -c "import json; print(json.load(open('devices/rifle/build/project_description.json'))['project_version'])")
+          version=$(python3 -c "import json; print(json.load(open('devices/$DEVICE/build/project_description.json'))['project_version'])")
           echo "Firmware version: $version"
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             if [ "$version" != "$GITHUB_REF_NAME" ]; then
@@ -104,10 +103,44 @@ jobs:
           sha256sum "$name.bin" "$name-ota.zip" manifest.json bootloader.bin partition-table.bin ota_data_initial.bin             > SHA256SUMS
           cat SHA256SUMS
 
+      # The station's (ADR-035): its own names and its own manifest, which only a station reads. Its image carries
+      # the C6's radio (devices/station/radio), so one file updates both
+      - name: Package the station
+        if: matrix.device == 'station'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          . "$IDF_PATH/export.sh"
+          pip install --quiet zeroconf  # scripts/ota_host.py imports it
+          mkdir dist
+          name="OWMCStation-$VERSION"
+          build=devices/station/build
+          cp "$build/OWMCStation.bin" "dist/$name.bin"
+          # What a first flash over USB needs, in one file: the bootloader, the partition table, the slot table, the
+          # firmware and the addresses (flash_args, for esptool's write-flash @flash_args)
+          python - "$build" "dist/$name-flash.zip" <<'PY'
+          import sys, zipfile
+          build, out = sys.argv[1], sys.argv[2]
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+              for f in ("bootloader/bootloader.bin", "partition_table/partition-table.bin", "ota_data_initial.bin",
+                        "OWMCStation.bin", "flash_args"):
+                  z.write(f"{build}/{f}", f)
+          PY
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$VERSION/$name.bin"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            note=(--note-file "docs/releases/${VERSION}_note.txt")
+          else
+            note=(--note "Build $VERSION.")
+          fi
+          python scripts/ota_host.py --device station "${note[@]}" --write-package "dist/$name-ota.zip" \
+            --write-manifest dist/station_manifest.json --url "$url"
+          cd dist
+          sha256sum "$name.bin" "$name-ota.zip" "$name-flash.zip" station_manifest.json > SHA256SUMS-station
+          cat SHA256SUMS-station
+
       - uses: actions/upload-artifact@v7
-        if: matrix.device == 'rifle'
         with:
-          name: firmware-${{ steps.version.outputs.version }}
+          name: ${{ matrix.device }}-firmware-${{ steps.version.outputs.version }}
           path: dist/
 
   release:
@@ -121,7 +154,8 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: firmware-${{ github.ref_name }}  # the unit's version is its tag (checked in build)
+          pattern: "*-firmware-${{ github.ref_name }}"  # every device's; the version is the tag (checked in build)
+          merge-multiple: true
           path: dist
 
       - name: Draft the release
@@ -132,6 +166,6 @@ jobs:
           # The notes without their title (the release has its own), with links into the repo pinned to the tag
           tail -n +2 "docs/releases/$TAG.md" | sed -e '1{/^$/d}' \
             -e "s#](\.\./#](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/#g" > body.md
-          printf '\nSHA-256:\n\n```\n%s\n```\n' "$(cat dist/SHA256SUMS)" >> body.md
+          printf '\nSHA-256:\n\n```\n%s\n```\n' "$(cat dist/SHA256SUMS dist/SHA256SUMS-station)" >> body.md
           gh release create "$TAG" --draft --verify-tag --title "Firmware $TAG" --notes-file body.md \
-            dist/*.bin dist/*.zip dist/manifest.json
+            dist/*.bin dist/*.zip dist/manifest.json dist/station_manifest.json

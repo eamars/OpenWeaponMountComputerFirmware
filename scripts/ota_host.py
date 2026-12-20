@@ -1,4 +1,4 @@
-"""The local OTA host: what the firmware's update check looks for (`devices/rifle/main/services/ota_mode.c`).
+"""The local OTA host: what the firmware's update check looks for (`components/ota_update/ota_update.c`).
 
 After its Wi-Fi connects at boot, the unit asks `owmc_update.local` port 8080 for `/p1/manifest.json`; when the
 manifest's version is newer than its own, or `ignore_version` is set, it offers the update, and Install downloads
@@ -26,6 +26,10 @@ Usage, from the repo root with the repo venv:
     python scripts/ota_host.py --note-file n.txt --write-manifest manifest.json --url https://.../fw.bin   # a release's
 Options: --note, --ip (the address announced; default: the one this machine uses on the network), --port.
 
+The planning station (ADR-035) reads its own manifest, `/p1/station_manifest.json`, so a unit is never offered its
+firmware: --device station serves the station's build (devices/station/build) or its OTA package under that name.
+    python scripts/ota_host.py --device station --force    # the station's build, to a station
+
 Plain HTTP and no image signing, as the firmware is built (CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP): run it only on a
 network you trust.
 """
@@ -43,9 +47,10 @@ from zeroconf import ServiceInfo, Zeroconf
 
 HOSTNAME = "owmc_update.local"
 PORT = 8080
-MANIFEST_PATH = "/p1/manifest.json"
 PACKAGE_MANIFEST = "manifest.json"
-BUILD = Path(__file__).resolve().parents[1] / "devices" / "rifle" / "build"  # the unit's build
+DEVICES = Path(__file__).resolve().parents[1] / "devices"
+# Each device's manifest on this host, by the name its firmware asks for (ota_port_manifest_name())
+MANIFEST_NAMES = {"rifle": "manifest.json", "station": "station_manifest.json"}
 
 
 def image_version(image):
@@ -94,9 +99,13 @@ def main():
     ap.add_argument("--write-package", help="write the build's OTA package (zip) here and exit")
     ap.add_argument("--write-manifest", help="write the build's manifest here, with --url, and exit")
     ap.add_argument("--url", help="with --write-manifest: the firmware's address on its release")
+    ap.add_argument("--device", choices=sorted(MANIFEST_NAMES), default="rifle",
+                    help="whose firmware: the unit's (rifle, the default) or the planning station's")
     ap.add_argument("--ip", default=None)
     ap.add_argument("--port", type=int, default=PORT)
     args = ap.parse_args()
+    build = DEVICES / args.device / "build"
+    manifest_path = "/p1/" + MANIFEST_NAMES[args.device]
     if bool(args.write_manifest) != bool(args.url):
         ap.error("--write-manifest and --url go together")
     if args.write_manifest and (args.package or args.manifest_file):
@@ -109,8 +118,8 @@ def main():
             image = package.read(image_path.lstrip("/"))
         args.port = json.loads(manifest).get("port", PORT)  # the unit downloads from the manifest's port
     else:
-        project = json.loads((BUILD / "project_description.json").read_text(encoding="utf-8"))
-        image = (BUILD / project["app_bin"]).read_bytes()
+        project = json.loads((build / "project_description.json").read_text(encoding="utf-8"))
+        image = (build / project["app_bin"]).read_bytes()
         image_path = "/build/" + project["app_bin"]
         version = args.version or image_version(image)
         fields = {
@@ -139,7 +148,7 @@ def main():
 
     class OTARequestHandler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            if self.path == MANIFEST_PATH:
+            if self.path == manifest_path:
                 body, kind = manifest, "application/json"
             elif self.path == image_path:
                 body, kind = image, "application/octet-stream"
@@ -166,7 +175,7 @@ def main():
                                port=args.port, properties={}, server=f"{HOSTNAME}.")
     zeroconf.register_service(service_info)
     server = http.server.ThreadingHTTPServer(("0.0.0.0", args.port), OTARequestHandler)
-    log(f"http://{HOSTNAME}:{args.port}/ is {ip}; firmware {image_path} ({len(image)} bytes)")
+    log(f"http://{HOSTNAME}:{args.port}/ is {ip}; {manifest_path}, firmware {image_path} ({len(image)} bytes)")
     log("manifest: " + manifest.decode("utf-8", errors="replace"))
     try:
         server.serve_forever()
