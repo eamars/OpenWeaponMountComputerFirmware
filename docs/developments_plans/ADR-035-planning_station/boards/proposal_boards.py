@@ -761,14 +761,27 @@ RAIL_X, RAIL_W_ = 16, 208                # the rail: wide enough for an action's
 ACTION_H, ACTIONS = 96, 4                # at most four actions, each the station's smallest button
 STATUS_Y, STATUS_ROW, STATUS_ROWS = 464, 40, 6        # under the actions, to the bottom edge: 6 rows of 40
 CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H = 240, 16, 1024, 688
+TITLE_H, BACK_W = 96, 96                 # the content's first line: Back, then the page's title
+BODY_Y = CONTENT_Y + TITLE_H + 16        # under it, everything the page shows: 1024 x 576
+BODY_H = CONTENT_Y + CONTENT_H - BODY_Y
+TITLE_X, TITLE_W = CONTENT_X + BACK_W + 16, CONTENT_W - BACK_W - 16
 assert 16 + ACTIONS * (ACTION_H + 16) == STATUS_Y and STATUS_Y + STATUS_ROWS * STATUS_ROW == 704
 assert CONTENT_X == RAIL_X + RAIL_W_ + 16 and CONTENT_X + CONTENT_W == 1264
 
-FRAME_PLACES = [(f"Action 1 to {ACTIONS}", f"{RAIL_W_} × {ACTION_H}",
-                 "One action the page's content offers: its words at 32 px, a second line at 24 px."),
+FRAME_PLACES = [("Main action", f"{RAIL_W_} × {ACTION_H}", "Action 1, in orange: the page's main action. A page has "
+                                                             "one or none."),
+                (f"Action 2 to {ACTIONS}", f"{RAIL_W_} × {ACTION_H}",
+                 "One action the page's content offers: a verb at 32 px, a second line at 24 px. Never an on/off "
+                 "switch: that is a choice of two in the content."),
                 (f"Status 1 to {STATUS_ROWS}", f"{RAIL_W_} × {STATUS_ROW}",
                  "One link (the rifle's unit, the Kestrel, the timer) or the battery: its icon and words at 24 px."),
-                ("Content", f"{CONTENT_W} × {CONTENT_H}", "Everything the page shows.")]
+                ("Back", f"{BACK_W} × {TITLE_H}", "To the page before; Esc too. Not on the first page."),
+                ("Title", f"{TITLE_W} × {TITLE_H}", "The page's name: one line at 32 px."),
+                ("Content", f"{CONTENT_W} × {BODY_H}", "Everything the page shows.")]
+FIRST_PLACES = [("Title", f"{CONTENT_W} × {TITLE_H}", "The first page has no Back: its title takes the whole line."),
+                ("Place 1 to 8", f"{(CONTENT_W - 48) // 4} × {(BODY_H - 16) // 2}",
+                 "A place to go (a match, the weather, the rifles, settings): its icon and name at 32 px. Every "
+                 "other page is at most three steps from here, and Back leads here.")]
 
 
 def slot(x, y, w, h, words="", style=""):
@@ -778,18 +791,34 @@ def slot(x, y, w, h, words="", style=""):
                f"border:2px dashed #757575;border-radius:22px;box-sizing:border-box;{style}")
 
 
-def frame_parts(content_words=True):
-    rail_ = "".join(slot(RAIL_X, 16 + i * (ACTION_H + 16), RAIL_W_, ACTION_H,
-                         f"Action {i + 1}<br>{RAIL_W_} × {ACTION_H}") for i in range(ACTIONS))
-    status = "".join(slot(RAIL_X, STATUS_Y + i * STATUS_ROW, RAIL_W_, STATUS_ROW,
-                          f"Status {i + 1}  ·  {RAIL_W_} × {STATUS_ROW}",
-                          "border-radius:0;border-width:1px 2px;" if 0 < i < STATUS_ROWS - 1 else
-                          ("border-radius:12px 12px 0 0;border-bottom-width:1px;" if i == 0 else
-                           "border-radius:0 0 12px 12px;border-top-width:1px;"))
-                     for i in range(STATUS_ROWS))
-    content = slot(CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H,
-                   f"Content<br>{CONTENT_W} × {CONTENT_H}" if content_words else "")
-    return rail_ + status + content
+def rail_slots(words, main=True):
+    """The rail's actions; the first, if main, is the page's main action, in orange."""
+    return "".join(slot(RAIL_X, 16 + i * (ACTION_H + 16), RAIL_W_, ACTION_H,
+                        f'<span style="color:{kit.MAIN}">{w}<br>{RAIL_W_} × {ACTION_H}</span>' if main and i == 0
+                        else f"{w}<br>{RAIL_W_} × {ACTION_H}",
+                        f"border-color:{kit.MAIN}" if main and i == 0 else "")
+                   for i, w in enumerate(words))
+
+
+def title_line(back=True):
+    if not back:
+        return slot(CONTENT_X, CONTENT_Y, CONTENT_W, TITLE_H, f"Title  ·  {CONTENT_W} × {TITLE_H}")
+    return (slot(CONTENT_X, CONTENT_Y, BACK_W, TITLE_H, f"Back<br>{BACK_W} × {TITLE_H}") +
+            slot(TITLE_X, CONTENT_Y, TITLE_W, TITLE_H, f"Title  ·  {TITLE_W} × {TITLE_H}"))
+
+
+def frame_parts(content_words=True, actions=("Main action", "Action 2", "Action 3", "Action 4"), main=True,
+                back=True, body=None):
+    content = body if body is not None else slot(CONTENT_X, BODY_Y, CONTENT_W, BODY_H,
+                                                 f"Content<br>{CONTENT_W} × {BODY_H}" if content_words else "")
+    return rail_slots(actions, main) + status_rows() + title_line(back) + content
+
+
+def first_page_screen():
+    w, h = (CONTENT_W - 48) // 4, (BODY_H - 16) // 2
+    places = "".join(slot(CONTENT_X + c * (w + 16), BODY_Y + r * (h + 16), w, h, f"Place {r * 4 + c + 1}<br>{w} × {h}")
+                     for r in range(2) for c in range(4))
+    return screen(frame_parts(back=False, body=places))
 
 
 def frame_screen():
@@ -814,12 +843,14 @@ def places_table():
 # The same frame: the content is the question, and the rail holds its answers in place of the actions.
 
 QUESTION_H = 112                         # the question: two lines at 32 px at most
-DETAIL_Y = CONTENT_Y + QUESTION_H + 16   # under it, what each answer does
+DETAIL_Y = BODY_Y + QUESTION_H + 16      # under it, what each answer does
 DETAIL_H = CONTENT_Y + CONTENT_H - DETAIL_Y
 
 QUESTION_PLACES = [(f"Answer 1 to {ACTIONS}", f"{RAIL_W_} × {ACTION_H}",
                     "One answer: its words at 32 px, a second line at 24 px."),
                    (f"Status 1 to {STATUS_ROWS}", f"{RAIL_W_} × {STATUS_ROW}", "As on every page."),
+                   ("Back, title", f"{BACK_W} × {TITLE_H}, {TITLE_W} × {TITLE_H}",
+                    "As on every page; Back leaves the question unanswered, as Esc does."),
                    ("Question", f"{CONTENT_W} × {QUESTION_H}", "The question: at most two lines at 32 px."),
                    ("What it does", f"{CONTENT_W} × {DETAIL_H}", "What the answers change: lines at 24 px.")]
 
@@ -834,11 +865,9 @@ def status_rows():
 
 
 def question_screen():
-    rail_ = "".join(slot(RAIL_X, 16 + i * (ACTION_H + 16), RAIL_W_, ACTION_H,
-                         f"Answer {i + 1}<br>{RAIL_W_} × {ACTION_H}") for i in range(ACTIONS))
-    content = (slot(CONTENT_X, CONTENT_Y, CONTENT_W, QUESTION_H, f"Question<br>{CONTENT_W} × {QUESTION_H}") +
+    content = (slot(CONTENT_X, BODY_Y, CONTENT_W, QUESTION_H, f"Question<br>{CONTENT_W} × {QUESTION_H}") +
                slot(CONTENT_X, DETAIL_Y, CONTENT_W, DETAIL_H, f"What it does<br>{CONTENT_W} × {DETAIL_H}"))
-    return screen(rail_ + status_rows() + content)
+    return screen(frame_parts(actions=[f"Answer {i + 1}" for i in range(ACTIONS)], main=False, body=content))
 
 
 def question_table():
@@ -882,7 +911,7 @@ def dialog_screen():
 
 # ---- 35.18, typing: in place with the keyboard; a numpad or a keyboard over the page without it ----------------------
 
-FIELD_X, FIELD_Y, FIELD_W, FIELD_H = CONTENT_X + 32, CONTENT_Y + 32, 432, 96     # a field: any width, 96 high
+FIELD_X, FIELD_Y, FIELD_W, FIELD_H = CONTENT_X + 16, BODY_Y + 16, 432, 96     # a field: any width, 96 high
 
 PAD_KEY, PAD_GAP = 112, 16               # the numpad's keys: the ADR's 112 px keys for a number
 PAD_W = 2 * 16 + 4 * PAD_KEY + 3 * PAD_GAP                 # 528
@@ -899,7 +928,8 @@ assert PAD_H <= 720 - 32 and KB_Y >= 16 and PAD_X > FIELD_X + FIELD_W
 
 TYPING_PLACES = [("Field", f"{FIELD_W} × {FIELD_H}", "Any width, 96 high; its value at 36 px. Typed into: the pale "
                                                      "fill and a cursor; Enter keeps the value, Esc puts it back."),
-                 ("Rail, while typing", f"{RAIL_W_} × {ACTION_H}", "What the content offers then: Keep, Put back.")]
+                 ("Rail, while typing", f"{RAIL_W_} × {ACTION_H}", "What the content offers then: Keep, the "
+                                                                   "main action, and Put back.")]
 PAD_PLACES = [("Numpad", f"{PAD_W} × {PAD_H}", "Over the content, beside the field, which stays in view."),
               ("What is typed", f"{PAD_W - 32} × {PAD_HEAD}", "The field's name and its value so far, at 36 px."),
               ("Keys", f"{PAD_KEY} × {PAD_KEY}", "The digits, minus, the point and Delete."),
@@ -914,18 +944,15 @@ KB_PLACES = [("Keyboard", f"{KB_W} × {KB_H}", "Over the page, most of the scree
              ("Space", f"{KB_KEY_W * 6 + 5 * KB_GAP} × {KB_KEY_H}", "A space.")]
 
 
-def page_with_field(typing=True):
+def page_with_field(actions=("Main action", "Action 2", "Action 3", "Action 4")):
     """A page whose content has one field, being typed into."""
     field = slot(FIELD_X, FIELD_Y, FIELD_W, FIELD_H, f"Field, being typed<br>{FIELD_W} × {FIELD_H}",
-                 f"background:{CURRENT}" if typing else "")
-    return frame_parts(content_words=False) + field
+                 f"background:{CURRENT}")
+    return frame_parts(content_words=False, actions=actions) + field
 
 
 def in_place_screen():
-    rail_ = "".join(slot(RAIL_X, 16 + i * (ACTION_H + 16), RAIL_W_, ACTION_H, f"{w}<br>{RAIL_W_} × {ACTION_H}",
-                         "background:#f4f4f1")
-                    for i, w in enumerate(["Keep", "Put back"]))
-    return screen(page_with_field() + rail_)
+    return screen(page_with_field(actions=("Keep", "Put back")))
 
 
 def overlay(x, y, w, h):
@@ -965,9 +992,8 @@ def keyboard_screen():
 # ---- 35.18, a drop-down list, a choice of a set and a stepper --------------------------------------------------------
 
 DD_ROW_H, DD_ROWS = 96, 4                # the list's rows: buttons, 16 apart; four fit under a field at the top
-DD_X, DD_Y, DD_W = FIELD_X, FIELD_Y + FIELD_H + 8, FIELD_W
-DD_H = 16 + DD_ROWS * DD_ROW_H + (DD_ROWS - 1) * 16 + 16    # 464
-assert DD_Y + DD_H <= 704
+DD_W = FIELD_W
+DD_H = 16 + DD_ROWS * DD_ROW_H + (DD_ROWS - 1) * 16 + 16    # 464 with four rows
 
 CHOICE_W, CHOICES = 208, 4               # a choice of a set: up to four, shown whole
 STEP_KEY, STEP_VALUE = 96, 240           # a stepper: minus, the value, plus
@@ -976,8 +1002,9 @@ STEP_Y = CHOICE_Y + 96 + 48
 
 DD_PLACES = [("Drop-down, closed", f"{FIELD_W} × {FIELD_H}", "A field showing the value picked. Enter or a tap "
                                                               "opens it."),
-             ("The list", f"{DD_W} × {DD_H}", "Over the page, under its field, or above it where there is no room under; its edges the field's. Four rows show; more scroll, "
-                                               "by the arrows or a finger."),
+             ("The list", f"{DD_W} × {DD_H} at most", "Over the page, under its field or above it, on the side "
+                                                         "with more room; its edges the field's. As many rows show as "
+                                                         "fit there, four at most; the rest scroll."),
              ("Item", f"{DD_W - 32} × {DD_ROW_H}", "One value at 32 px; the picked one ticked. ↑ ↓ move, Enter or a "
                                                    "tap picks, Esc closes it as it was.")]
 OTHER_PLACES = [("Choice", f"{CHOICE_W} × 96", f"One of a set of up to {CHOICES}, shown whole: white with an edge, the "
@@ -987,23 +1014,26 @@ OTHER_PLACES = [("Choice", f"{CHOICE_W} × 96", f"One of a set of up to {CHOICES
 
 
 def list_place(fx, fy):
-    """Where a field's list opens: under the field if it fits on the screen, else above it; its edges the field's."""
-    under = fy + FIELD_H + 8
-    return (fx, under) if under + DD_H <= 704 else (fx, fy - 8 - DD_H)
+    """Where a field's list opens: on the side of the field with more room, as many rows as fit there."""
+    under, above = 704 - (fy + FIELD_H + 8), fy - 8 - 16
+    room = max(under, above) if under < DD_H else under
+    n = min(DD_ROWS, (room - 16) // (DD_ROW_H + 16))
+    h = 16 + n * DD_ROW_H + (n - 1) * 16 + 16
+    return fx, (fy + FIELD_H + 8 if room == under else fy - 8 - h), n, h
 
 
 def dropdown_screen(fx=FIELD_X, fy=FIELD_Y):
-    lx, ly = list_place(fx, fy)
-    assert 16 <= ly and ly + DD_H <= 704 and lx + DD_W <= 1264
+    lx, ly, n, h = list_place(fx, fy)
+    assert 16 <= ly and ly + h <= 704 and lx + DD_W <= 1264 and n >= 2
     closed = slot(fx, fy, FIELD_W, FIELD_H, f"Drop-down, open<br>{FIELD_W} × {FIELD_H}", f"background:{CURRENT}")
     items = "".join(slot(lx + 16, ly + 16 + i * (DD_ROW_H + 16), DD_W - 32, DD_ROW_H,
                          ("✓ " if i == 1 else "") + f"Item {i + 1}" + ("  ·  picked" if i == 1 else "") +
                          f"<br>{DD_W - 32} × {DD_ROW_H}")
-                    for i in range(DD_ROWS))
-    return screen(frame_parts(content_words=False) + closed + overlay(lx, ly, DD_W, DD_H) + items)
+                    for i in range(n))
+    return screen(frame_parts(content_words=False) + closed + overlay(lx, ly, DD_W, h) + items)
 
 
-DD_CORNER_X, DD_CORNER_Y = CONTENT_X + CONTENT_W - 32 - FIELD_W, CONTENT_Y + CONTENT_H - 32 - FIELD_H
+DD_CORNER_X, DD_CORNER_Y = CONTENT_X + CONTENT_W - 16 - FIELD_W, CONTENT_Y + CONTENT_H - 16 - FIELD_H
 
 
 def inputs_screen():
@@ -1025,9 +1055,12 @@ def frame_label(words):
 
 B18_TITLE = "35.18 The frames"
 def B18():
-    return (proposal(B18_TITLE, "Two parts: the rail, at most four actions and six lines of status; the content, "
-                                "everything else. Sizes in px on the 1280 × 720 screen.") +
+    return (proposal(B18_TITLE, "Two parts: the rail, a main action and up to three more, and six lines of status; "
+                                "the content, a line for Back and the title, then everything else. Sizes in px on "
+                                "the 1280 × 720 screen.") +
             row(col(1280, frame_label("A PAGE"), frame_screen()), top=28) + row(places_table(), top=20) +
+            row(col(1280, frame_label("THE FIRST PAGE: PLACES TO GO"), first_page_screen()), top=48) +
+            row(places_rows(FIRST_PLACES), top=20) +
             row(col(1280, frame_label("A QUESTION: THE CONTENT IS THE QUESTION, THE RAIL ITS ANSWERS"),
                     question_screen()), top=48) + row(question_table(), top=20) +
             row(col(1280, frame_label("AN ACTION THAT CAN'T BE UNDONE: A DIALOG OVER THE PAGE"), dialog_screen()),
