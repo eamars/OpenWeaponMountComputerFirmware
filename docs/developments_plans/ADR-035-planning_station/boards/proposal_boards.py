@@ -690,14 +690,19 @@ RING = f"outline:4px solid {ORANGE};outline-offset:4px;border-radius:22px"
 
 
 def stage_framed(state="send", targets=kit.PORT, name="Stage 4 • Port holes", ring=False, rifle="quiet", battery=82,
-                 extra="", table=True):
-    """The stage's page: the step to the rifle the main action, then what else the stage offers; the dope's table."""
-    others = [("How to shoot", "no plan yet"), ("Targets", "range, aim"), ("Change", "the stage")]
+                 extra="", table=True, timer=False):
+    """The stage's page: the step to the rifle the main action, then what else the stage offers; the dope's table.
+    Once the stage is on the rifle, the plan is made: the run takes How to shoot's place, the squad's timing with a
+    timer paired, the shooter's calls without one (with a timer, the calls are each run's hits)."""
+    sent = state in ("on", "again")
+    run = (("Time", "the squad") if timer else ("The calls", "after the run")) if sent else ("How to shoot", "no plan yet")
+    others = [run, ("Targets", "range, aim"), ("Change", "the stage")]
     others = [o for o in others if not (state == "change" and o[0] == "Change")]
     acts = "".join(card(RAIL_X, 16 + (i + 1) * 112, RAIL_W_, 96, centred(w, BODY, sub=sub, sub_colour=CAPTION))
                    for i, (w, sub) in enumerate(others))
     focus = box(RAIL_X, 16, RAIL_W_, 96, "", RING) if ring else ""
-    return screen(rail_send(RAIL_X, 16, state) + focus + acts + status_lines3(rifle=rifle, battery=battery) +
+    return screen(rail_send(RAIL_X, 16, state) + focus + acts +
+                  status_lines3(rifle=rifle, battery=battery, extra=(("Timer", "quiet"),) if timer else ()) +
                   title_of(fit(name, BODY, TITLE_W - 24)) + (dope_table(targets) if table else "") + extra)
 
 
@@ -721,8 +726,12 @@ def send_states():
 B2_TITLE = "35.2 A stage"
 def B2():
     return (proposal(B2_TITLE, "In 35.18's frame: the stage's dope in a table, the step to the rifle the main "
-                               "action, the matchbook's Targets and Change beside it.") +
+                               "action; How to shoot until it is sent, then the run: the squad's timing or the calls.") +
             row(stage_framed(), top=28) +
+            row(col(1280, frame_label("ON THE RIFLE, A TIMER PAIRED: THE SQUAD'S TIMING TAKES HOW TO SHOOT'S PLACE"),
+                    stage_framed("on", timer=True)), top=48) +
+            row(col(1280, frame_label("ON THE RIFLE, NO TIMER: THE SHOOTER'S CALLS TAKE IT"), stage_framed("on")),
+                top=48) +
             row(col(1280, frame_label("THE MAIN ACTION, IN EACH OF ITS STATES"), send_states()), top=40))
 
 
@@ -1500,7 +1509,7 @@ FIRST_TREE = ttree(
        tn("Load a match", rail_of("Use this match", main="Use this match") +
           kit.tch(note="the files a list, the open one's checks beside it"), k="page", board="35.6"),
        tn("A stage", rail_of("Send", "How to shoot", "Targets", "Change", main="Send") +
-          kit.tch(note="the dope a table; Send's words say the next step"),
+          kit.tch(note="the dope a table; once on the rifle, the run takes How to shoot's place"),
           tn("How to shoot", rail_of("Done", main="Done") + kit.tch(note="the three ways a list"), k="page",
              board="35.10"),
           tn("Targets", rail_of("Next", "Aim", "North", main="Next") +
@@ -1509,8 +1518,12 @@ FIRST_TREE = ttree(
              tn("North", rail_of("Set", main="Set") + kit.tch(note="Rifle · Bearing"), k="page"),
              k="page", board="35.3"),
           tn("Change the stage", rail_of("Done", "Add a shot", "As printed", main="Done"), k="page", board="35.7"),
-          tn("Time the squad • The calls", kit.tch(note="no place yet: the stage's rail holds four"),
-             k="todo", cond=True, board="35.15 35.16 proposals"),
+          tn("Time the squad", rail_of("Next: a name", "Its hits", "Time again", main="Next: a name") +
+             kit.tch(note="on the rifle, a timer paired"),
+             tn("Its hits • Its score", kit.tch(note="the calls, or IPSC's zones"), k="page"),
+             k="todo", cond=True, board="35.15 proposal"),
+          tn("The calls", rail_of("Keep", main="Keep") + kit.tch(note="on the rifle, no timer"),
+             k="todo", cond=True, board="35.16 proposal"),
           k="page", board="35.2"),
        tn("An IPSC stage", rail_of("Walk it", "Plans", main="Walk it"),
           tn("Walk it", rail_of("Next", "Previous", main="Next"), k="page"),
