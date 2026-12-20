@@ -1,31 +1,28 @@
 /*
- * 35.10 How to shoot: the dope says where each target is for this rifle in this weather; how to shoot it is the
- * shooter's call. Three ways down the left with what each costs, what to dial before the start under them; each shot
- * on the right, its row on the rifle, its dial or its hold. The shooter chooses; the station does the sums.
+ * 35.10 How to shoot, in 35.18's frame: the dope says where each target is for this rifle in this weather; how to
+ * shoot it is the shooter's call. The three ways a list with what each costs, what to dial before the start under
+ * them; beside it each shot, its row on the rifle, its dial or its hold, each switched by a tap. Done keeps it.
  */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "st_data.h"
+#include "st_frame.h"
 #include "st_holds.h"
 #include "st_icons.h"
 #include "st_kit.h"
 #include "st_platform.h"
 #include "st_views.h"
 
-#define WW 360
-#define RX (ST_X0 + WW + ST_GAP)
-#define RW (ST_CW - WW - ST_GAP)
-
-static const int COLS[4] = {64, 224, 144, RW - 64 - 224 - 144};
+#define STEP 112                                /* a shot's row and the gap under it */
+#define FIT ((ST_BODY_H + ST_GAP) / STEP)       /* the shots shown before they scroll */
 
 /* The plan being made: kept until Done */
 static struct {
     int stage;
     st_way_t way;
     bool dial[ST_SHOTS_MAX];
-    int ring;                   /* the keys' place: -1..-3 a way, 0.. a shot */
 } s_p = {.stage = -1};
 
 typedef struct {
@@ -101,12 +98,6 @@ static void way_facts(const plan_row_t *rows, int n, st_way_t way, char *out, in
     }
 }
 
-static void back_tap(void *arg) {
-    (void)arg;
-    s_p.stage = -1;
-    st_nav_back();
-}
-
 static void done_tap(void *arg) {
     (void)arg;
     plan_row_t rows[ST_SHOTS_MAX];
@@ -132,7 +123,6 @@ static void shot_tap(void *arg) {
 }
 
 static void build(lv_obj_t *scr, int stage) {
-    st_rail(scr, ST_PART_MATCH);
     plan_row_t rows[ST_SHOTS_MAX];
     int n = rows_of(stage, rows);
     if (s_p.stage != stage) {
@@ -142,42 +132,22 @@ static void build(lv_obj_t *scr, int stage) {
             s_p.way = ST_WAY_ONCE;          /* shown, not kept until Done */
             apply_way(s_p.way, n);
         }
-        s_p.ring = -1 - (int)s_p.way;
     }
     st_stage_t st;
     st_data_stage(stage, &st);
-    char title[48], sub[96];
+    char title[48];
     snprintf(title, sizeof title, "How to shoot stage %s", st.s->id);
-    snprintf(sub, sizeof sub, "%s", st.s->name ? st.s->name : "");
-    if (st.s->rounds >= 0) {
-        size_t at = strlen(sub);
-        snprintf(sub + at, sizeof sub - at, "%s%d rounds", at ? " \xe2\x80\xa2 " : "", st.s->rounds);
-    }
-    if (st.s->time.has_s) {
-        size_t at = strlen(sub);
-        snprintf(sub + at, sizeof sub - at, " \xe2\x80\xa2 %g s", st.s->time.s);
-    }
-    st_on_tap(st_back(scr, ST_X0, ST_EDGE), back_tap, NULL);
-    st_page_title(scr, ST_X0 + 96 + ST_GAP, ST_EDGE, ST_CW - 96 - 240 - 3 * ST_GAP, title, sub, 32);
-    lv_obj_t *done = st_main(scr, ST_X0 + ST_CW - 240, ST_EDGE, 240, 96);
-    st_centred(done, "Done", 30, st_c->on, NULL, st_c->on, ST_CAP);
-    st_on_tap(done, done_tap, NULL);
+    st_frame(scr, title, ST_FRAME_BACK);
+    st_on_tap(st_rail_action(scr, 0, "Done", NULL, true), done_tap, NULL);
 
-    /* the three ways, each with what it costs */
+    /* the three ways, each with what it costs; the one picked ticked and open */
+    lv_obj_t *ways = st_box(scr, ST_CONTENT_X, ST_BODY_Y, ST_LIST_ROW_W, ST_WAYS * STEP - ST_GAP);
     for (int i = 0; i < ST_WAYS; i++) {
-        lv_obj_t *c = st_card(scr, ST_X0, 128 + i * (96 + ST_GAP), WW, 96, st_c->card, true);
-        if ((int)s_p.way == i) {
-            lv_obj_align(st_icon(c, &st_icon_check, st_c->ink), LV_ALIGN_LEFT_MID, 14, 0);
-        }
-        lv_obj_t *col = st_stacked(st_box(c, 14 + 28 + 8, 0, WW - 14 - 28 - 8 - 14, 96), 0);
-        lv_obj_set_event_bubble(lv_obj_get_parent(col), true);
-        lv_obj_set_style_pad_row(col, 0, 0);
         char facts[48];
         way_facts(rows, n, (st_way_t)i, facts, sizeof facts);
-        st_line(col, st_way_names[i], ST_BODY, st_c->ink, 0);
-        st_line(col, facts, ST_CAP, st_c->caption, 0);
+        lv_obj_t *c = st_list_row(ways, i, st_way_names[i], facts, (int)s_p.way == i, (int)s_p.way == i);
         st_on_tap(c, way_tap, (void *)(intptr_t)i);
-        st_focus_add(c, s_p.ring == -1 - i);
+        st_focus_add(c, false);
     }
     double hold[ST_SHOTS_MAX], turret[ST_SHOTS_MAX], most;
     int moves;
@@ -186,33 +156,32 @@ static void build(lv_obj_t *scr, int stage) {
     for (int i = 0; i < n && first < 0; i++) {
         first = s_p.dial[i] ? i : -1;
     }
-    lv_obj_t *before = st_stacked(st_box(scr, ST_X0, 464, WW, 176), 20);
-    lv_obj_set_style_pad_row(before, 4, 0);
-    st_line(before, "Before the start", ST_CAP, st_c->caption, 0);
     char b[24];
     if (first >= 0 && rows[first].known) {
         snprintf(b, sizeof b, "Dial %.1f", turret[first]);
     } else {
         snprintf(b, sizeof b, "Turret at zero");
     }
+    lv_obj_t *before = st_stacked(st_box(scr, ST_CONTENT_X, ST_BODY_Y + ST_WAYS * STEP, ST_LIST_ROW_W, 96), 20);
+    lv_obj_set_style_pad_row(before, 2, 0);
+    st_line(before, "Before the start", ST_CAP, st_c->caption, 0);
     st_line(before, b, ST_VALUE, st_c->ink, 0);
-    st_line(before, "the rifle can't show it", ST_CAP, st_c->caption, 0);
 
-    /* each shot: its row on the rifle (equal holds share one), the turret, the hold */
-    lv_obj_t *list = st_box(scr, RX, 128, RW, 640 - 128);
-    lv_obj_set_scrollable(list, n > 5);
-    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
+    /* each shot: its row on the rifle (equal holds share one), the turret, the hold; a tap switches dial and hold */
+    int rw = n > FIT ? ST_DETAIL_W - ST_GAP - ST_SCROLL_W : ST_DETAIL_W;
+    const int cols[4] = {64, 208, 120, rw - 392};
+    const int xs[4] = {0, cols[0], cols[0] + cols[1], cols[0] + cols[1] + cols[2]};
+    lv_obj_t *list = st_scroller(scr, ST_DETAIL_X, ST_BODY_Y, rw, ST_BODY_H, ST_CONTENT_X + ST_CONTENT_W - ST_SCROLL_W);
     char keys_seen[ST_SHOTS_MAX][24];
     int letters = 0;
     for (int i = 0; i < n; i++) {
         const plan_row_t *r = &rows[i];
-        lv_obj_t *row = st_card(list, 0, i * 104, RW, 96, st_c->card, true);
+        lv_obj_t *row = st_card(list, 0, i * STEP, rw, 96, st_c->card, true);
         st_on_tap(row, shot_tap, (void *)(intptr_t)i);
         st_focus_add(row, false);
-        int xs[4] = {0, COLS[0], COLS[0] + COLS[1], COLS[0] + COLS[1] + COLS[2]};
         lv_obj_t *cells[4];
         for (int k = 0; k < 4; k++) {
-            cells[k] = st_box(row, xs[k], 0, COLS[k], 96);
+            cells[k] = st_box(row, xs[k], 0, cols[k], 96);
             lv_obj_set_event_bubble(cells[k], true);
         }
         char wind[16] = "", dope[40], what[40], letter[4] = "\xe2\x80\x93";
@@ -231,15 +200,15 @@ static void build(lv_obj_t *scr, int stage) {
             snprintf(letter, sizeof letter, "%c", 'A' + at);
         }
         st_line(st_stacked(cells[0], 16), letter, ST_VALUE, st_c->ink, 0);
-        lv_obj_t *c1 = st_stacked(cells[1], 12);
+        lv_obj_t *c1 = st_stacked(cells[1], 8);
         lv_obj_set_style_pad_row(c1, 0, 0);
         snprintf(what, sizeof what, "%s \xc3\x97%d \xe2\x80\xa2 %.0f m", r->shot.target, r->shot.rounds, r->range_m);
-        st_line(c1, what, ST_BODY, st_c->ink, COLS[1] - 24);
+        st_line(c1, what, ST_BODY, st_c->ink, cols[1] - 16);
         if (r->known) {
             snprintf(dope, sizeof dope, "dope %.1f \xe2\x80\xa2 %s", r->dope.drop, wind);
             st_line(c1, dope, ST_CAP, st_c->caption, 0);
         }
-        lv_obj_t *c2 = st_stacked(cells[2], 12);
+        lv_obj_t *c2 = st_stacked(cells[2], 8);
         if (s_p.dial[i] && r->known) {
             char d[16];
             snprintf(d, sizeof d, "Dial %.1f", turret[i]);
@@ -254,13 +223,10 @@ static void build(lv_obj_t *scr, int stage) {
             } else {
                 snprintf(h, sizeof h, "%.1f %s \xe2\x80\xa2 %s", fabs(hold[i]), hold[i] > 0 ? "up" : "down", wind);
             }
-            st_line(st_stacked(cells[3], 12), h, ST_VALUE, hold[i] == 0 ? st_c->caption : st_c->ink, COLS[3] - 24);
+            st_line(st_stacked(cells[3], 8), h, ST_VALUE, hold[i] == 0 ? st_c->caption : st_c->ink, cols[3] - 16);
         }
     }
     st_nav_list(list, NULL);
-    const char *keys[] = {"\xe2\x86\x91 \xe2\x86\x93", "the ways, then the shots", "Enter",
-                          "pick the way, or dial or hold the shot", "Esc", "back", NULL};
-    st_key_strip(scr, keys);
 }
 
 static bool key(uint32_t k, int stage) {
@@ -271,4 +237,4 @@ static bool key(uint32_t k, int stage) {
     return false;
 }
 
-const st_page_t st_page_plan = {.name = "plan", .part = ST_PART_MATCH, .build = build, .key = key};
+const st_page_t st_page_plan = {.name = "plan", .build = build, .key = key};

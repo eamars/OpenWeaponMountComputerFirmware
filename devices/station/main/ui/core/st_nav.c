@@ -137,6 +137,22 @@ static void touched(lv_event_t *e) {
 
 /* ---- pages -------------------------------------------------------------------------------------------------------- */
 
+/* A list's row in view, scrolled as little as it takes: a row already in view stays, and the list never scrolls past
+ * its end (a list that snaps its rows to the top would put the row there, past the end) */
+static void shown_in(lv_obj_t *list, lv_obj_t *row) {
+    lv_area_t l, r;
+    lv_obj_get_coords(list, &l);
+    lv_obj_get_coords(row, &r);
+    if (r.y1 >= l.y1 && r.y2 <= l.y2) {
+        return;
+    }
+    lv_obj_scroll_to_view(row, LV_ANIM_OFF);
+    int32_t past = lv_obj_get_scroll_bottom(list);
+    if (past < 0) {
+        lv_obj_scroll_by(list, 0, -past, LV_ANIM_OFF);
+    }
+}
+
 static void build_now(void) {
     entry_t *top = &s_stack[s_depth - 1];
     /* the page made again in its place keeps the keys' place: a change of data, a tap or Enter must not move it;
@@ -180,7 +196,7 @@ static void build_now(void) {
             lv_obj_scroll_to(s_lists[i].list, s_lists[i].x, s_lists[i].y, LV_ANIM_OFF);
         }
         if (s_lists[i].shown) {
-            lv_obj_scroll_to_view(s_lists[i].shown, LV_ANIM_OFF);  /* as little as it takes */
+            shown_in(s_lists[i].list, s_lists[i].shown);
         }
     }
     ring(s_keys_in_use);

@@ -228,7 +228,7 @@ static void open_change(void *arg) {
 }
 
 static void open_wind(void *arg) {
-    st_nav_go(&st_page_wind, (int)(intptr_t)arg);
+    st_targets_wind((int)(intptr_t)arg);
 }
 
 /* How far the holds moved since the stage was sent, in tenths of a mil: the most any target's moved */

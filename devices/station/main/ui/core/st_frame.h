@@ -39,3 +39,8 @@ lv_obj_t *st_list_row(lv_obj_t *list, int i, const char *words, const char *sub,
 
 /* A label in the detail, 72 px high: its words at a size (a tag when tag), and under them a second line (or NULL) */
 lv_obj_t *st_label(lv_obj_t *parent, int x, int y, int w, const char *words, int size, const char *sub, bool tag);
+
+/* The numpad (35.18), over the content at the right while the keyboard is missing: at its top what is typed, its
+ * name and its value so far; then the keys, each sent to key() as the keyboard's would be: the digits, '-', '.',
+ * Backspace for Delete, Esc for Cancel, Enter for OK */
+void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *unit, void (*key)(uint32_t key));

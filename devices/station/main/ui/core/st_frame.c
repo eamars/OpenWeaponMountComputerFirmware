@@ -1,6 +1,8 @@
 #include "st_frame.h"
 
+#include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "st_backdrop.h"
 #include "st_icons.h"
@@ -313,4 +315,61 @@ lv_obj_t *st_label(lv_obj_t *parent, int x, int y, int w, const char *words, int
     lv_obj_t *b = st_box(parent, x, y, w, ST_LABEL_H);
     lines(b, w, words, size, st_c->ink, sub, tag);
     return b;
+}
+
+/* ---- the numpad ------------------------------------------------------------------------------------------------- */
+
+#define PAD_KEY 112
+#define PAD_GAP 16
+#define PAD_HEAD 96
+#define PAD_W (2 * 16 + 4 * PAD_KEY + 3 * PAD_GAP)
+#define PAD_H (16 + PAD_HEAD + 16 + 4 * PAD_KEY + 3 * PAD_GAP + 16)
+
+static void (*s_pad_key)(uint32_t key);
+
+static void pad_tap(void *arg) {
+    if (s_pad_key) {
+        s_pad_key((uint32_t)(uintptr_t)arg);
+    }
+}
+
+void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *unit, void (*key)(uint32_t key)) {
+    static const struct {
+        const char *label;
+        uint32_t key;
+    } KEYS[4][4] = {{{"1", '1'}, {"2", '2'}, {"3", '3'}, {"Delete", LV_KEY_BACKSPACE}},
+                    {{"4", '4'}, {"5", '5'}, {"6", '6'}, {"Cancel", LV_KEY_ESC}},
+                    {{"7", '7'}, {"8", '8'}, {"9", '9'}, {"OK", LV_KEY_ENTER}},
+                    {{"\xe2\x88\x92", '-'}, {"0", '0'}, {".", '.'}, {NULL, 0}}};
+    s_pad_key = key;
+    int px = ST_CONTENT_X + ST_CONTENT_W - PAD_W, py = (720 - PAD_H) / 2;
+    lv_obj_t *pad = st_glass(scr, px, py, PAD_W, PAD_H);
+    lv_obj_set_scrollable(pad, false);
+    lv_obj_t *head = st_box(pad, 16, 16, PAD_W - 32, PAD_HEAD);
+    lv_obj_set_style_bg_color(head, st_c->current, 0);
+    lv_obj_set_style_bg_opa(head, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(head, ST_RADIUS, 0);
+    lv_obj_t *col = st_stacked(head, 20);
+    lv_obj_set_style_pad_row(col, 2, 0);
+    st_line(col, what, ST_CAP, st_c->caption, 0);
+    st_typed(col, value, unit, ST_VALUE, true);
+    int ky = 16 + PAD_HEAD + 16;
+    for (int r = 0; r < 4; r++) {
+        for (int c = 0; c < 4; c++) {
+            if (!KEYS[r][c].label) {
+                continue;
+            }
+            int x = 16 + c * (PAD_KEY + PAD_GAP), y = ky + r * (PAD_KEY + PAD_GAP);
+            lv_obj_t *b;
+            if (KEYS[r][c].key == LV_KEY_ENTER) {               /* OK, two keys high: the main action */
+                b = st_main(pad, x, y, PAD_KEY, 2 * PAD_KEY + PAD_GAP);
+                st_centred(b, "OK", ST_BODY, st_c->on, NULL, st_c->on, ST_CAP);
+            } else {
+                b = st_card(pad, x, y, PAD_KEY, PAD_KEY, st_c->card, true);
+                bool word = strlen(KEYS[r][c].label) > 3;
+                st_centred(b, KEYS[r][c].label, word ? ST_CAP : 40, st_c->ink, NULL, st_c->ink, ST_CAP);
+            }
+            st_on_tap(b, pad_tap, (void *)(uintptr_t)KEYS[r][c].key);
+        }
+    }
 }
