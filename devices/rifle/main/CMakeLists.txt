@@ -20,6 +20,7 @@ set(ALL_DEPS
     espcoredump
     esp_driver_usb_serial_jtag
     rc_snap
+    rc_core
 
     # Sensor
     bno08x

@@ -8,6 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "rc_lvgl.h"
+#include "rc_pointer.h"
 #include "rc_snap.h"
 #include "settings_ui.h"
 #include "freertos/FreeRTOS.h"
@@ -63,9 +65,6 @@
 // slowest screen work (a rotation, about 2 s in a build with the resolver), shorter than the host's 5 s for a reply
 #define RC_LVGL_LOCK_TIMEOUT_MS 4000
 
-// Gestures: a gesture not consumed by LVGL within its duration plus this margin is dropped
-#define RC_GESTURE_MARGIN_MS 1000
-#define RC_GESTURE_POLL_MS 10
 #define RC_TAP_PRESS_MS 100
 #define RC_TAP_HOLD_MAX_MS 3000     // `tap x y hold_ms`: a long press
 #define RC_TAP_WAIT_MAX_MS 1500     // held longer, it answers at once (the serial stop timeout), so a snap can be taken
@@ -74,6 +73,7 @@
 #define RC_SWIPE_STEP_MS 25         // 6 steps over 150 ms
 #define RC_SWIPE_DISTANCE_PCT 60
 #define RC_POINT_QUEUE_LEN (RC_SWIPE_STEPS + 2)  // press, moves, release
+_Static_assert(RC_POINT_QUEUE_LEN <= RC_POINTER_QUEUE_LEN, "a swipe's points fit the pointer's queue");
 
 #define RC_REBOOT_DELAY_US (100 * 1000)
 #define RC_IDLE_WAKE_MAX_S 3600     // `idle <s>`: the longest timed idle
@@ -84,18 +84,20 @@
 #define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass beep skin rifle stage weather solve"
 
 
-typedef struct {
-    int32_t x;          // logical coordinates, as LVGL sees them at the current rotation
-    int32_t y;
-    bool pressed;
-    uint32_t hold_ms;   // how long this point stays current before the next one
-} rc_point_t;
-
-
 HEAPS_CAPS_ATTR remote_control_config_t remote_control_config;
 const remote_control_config_t remote_control_config_default = {
     .serial_enable = true,  // on while the firmware is in development; flip before a release build
     .wifi_enable = false,   // anyone on the network could send commands: on only when wanted
+};
+
+
+// The reader on the USB console (components/rc_core): the unit's commands, its task's stack in PSRAM
+const rc_serial_config_t remote_control_serial = {
+    .execute = remote_control_execute,
+    .stack_size = REMOTE_CONTROL_TASK_STACK,
+    .stack_caps = HEAPS_CAPS_ALLOC_DEFAULT_FLAGS,
+    .priority = 3,
+    .read_wait_ms = 500,    // then it looks for a stop request; well under rc_serial_stop()'s 2 s
 };
 
 
@@ -108,17 +110,8 @@ static void * rc_write_ctx = NULL;
 static esp_timer_handle_t rc_reboot_timer = NULL;
 static esp_timer_handle_t rc_idle_wake_timer = NULL;
 
-// Virtual pointer. The queue is written by the command task and read by the LVGL task (read_cb);
-// the spinlock lets a timed-out command drop the queue without the LVGL lock.
+// The virtual pointer behind `tap` and `swipe` (components/rc_core)
 static lv_indev_t * rc_pointer = NULL;
-static portMUX_TYPE rc_point_lock = portMUX_INITIALIZER_UNLOCKED;
-HEAPS_CAPS_ATTR static rc_point_t rc_point_queue[RC_POINT_QUEUE_LEN];
-static size_t rc_point_count = 0;
-static size_t rc_point_index = 0;
-static bool rc_point_active = false;
-static uint32_t rc_point_start_tick = 0;
-static rc_point_t rc_point_current = {0};
-static volatile bool rc_gesture_pending = false;
 
 
 esp_err_t load_remote_control_config() {
@@ -160,126 +153,6 @@ static bool rc_parse_long(const char *text, long *value) {
     }
 
     *value = parsed;
-    return true;
-}
-
-
-// LVGL rotates every pointer reading from panel coordinates into logical ones (lv_display_rotate_point).
-// Apply the inverse so the queued logical point lands where it was asked for.
-static void rc_pointer_logical_to_physical(lv_display_t * disp, int32_t x, int32_t y, lv_point_t * point) {
-    int32_t hor_res = lv_display_get_original_horizontal_resolution(disp);
-    int32_t ver_res = lv_display_get_original_vertical_resolution(disp);
-
-    switch (lv_display_get_rotation(disp)) {
-        case LV_DISPLAY_ROTATION_90:
-            point->x = y;
-            point->y = ver_res - x - 1;
-            break;
-        case LV_DISPLAY_ROTATION_180:
-            point->x = hor_res - x - 1;
-            point->y = ver_res - y - 1;
-            break;
-        case LV_DISPLAY_ROTATION_270:
-            point->x = hor_res - y - 1;
-            point->y = x;
-            break;
-        default:
-            point->x = x;
-            point->y = y;
-            break;
-    }
-}
-
-
-// Runs in the LVGL task with the LVGL lock held
-static void rc_pointer_read_cb(lv_indev_t * indev, lv_indev_data_t * data) {
-    uint32_t now = lv_tick_get();
-    bool queue_empty = false;
-
-    taskENTER_CRITICAL(&rc_point_lock);
-    if (rc_point_active && lv_tick_diff(now, rc_point_start_tick) >= rc_point_current.hold_ms) {
-        rc_point_index++;
-        rc_point_active = false;
-    }
-
-    if (!rc_point_active) {
-        if (rc_point_index < rc_point_count) {
-            rc_point_current = rc_point_queue[rc_point_index];
-            rc_point_start_tick = now;
-            rc_point_active = true;
-
-            // The last point (the release) is handed to LVGL now and processed in this same read.
-            // The waiting command may reply without needing another read, so a tap whose release
-            // stops the serial reader (Remote control switch) cannot wait on the blocked LVGL task.
-            if (rc_point_index == rc_point_count - 1) {
-                rc_gesture_pending = false;
-            }
-        }
-        else {
-            rc_point_count = 0;
-            rc_point_index = 0;
-            queue_empty = true;
-        }
-    }
-
-    rc_point_t point = rc_point_current;
-    taskEXIT_CRITICAL(&rc_point_lock);
-
-    lv_display_t * disp = lv_indev_get_display(indev);
-    if (disp == NULL) {
-        disp = lv_display_get_default();
-    }
-    rc_pointer_logical_to_physical(disp, point.x, point.y, &data->point);
-    data->state = point.pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
-
-    // Nothing queued: stop polling so the LVGL task can sleep as before
-    if (queue_empty) {
-        lv_timer_pause(lv_indev_get_read_timer(indev));
-    }
-}
-
-
-// Call with the LVGL lock held
-static void rc_pointer_start(const rc_point_t * points, size_t count) {
-    taskENTER_CRITICAL(&rc_point_lock);
-    memcpy(rc_point_queue, points, count * sizeof(rc_point_t));
-    rc_point_count = count;
-    rc_point_index = 0;
-    rc_point_active = false;
-    rc_gesture_pending = true;
-    taskEXIT_CRITICAL(&rc_point_lock);
-
-    lv_timer_t * read_timer = lv_indev_get_read_timer(rc_pointer);
-    lv_timer_resume(read_timer);
-    lv_timer_ready(read_timer);
-}
-
-
-// Call without the LVGL lock: LVGL must run to consume the gesture
-static bool rc_pointer_wait(uint32_t duration_ms) {
-    // Wake the LVGL task now rather than at the end of its sleep
-    lvgl_port_task_wake(LVGL_PORT_EVENT_USER, NULL);
-
-    uint32_t waited_ms = 0;
-    while (rc_gesture_pending) {
-        if (waited_ms >= duration_ms + RC_GESTURE_MARGIN_MS) {
-            // LVGL is not running (idle mode) or is blocked: drop the gesture so it is not replayed later
-            taskENTER_CRITICAL(&rc_point_lock);
-            rc_point_count = 0;
-            rc_point_index = 0;
-            rc_point_active = false;
-            rc_point_current.pressed = false;
-            rc_gesture_pending = false;
-            taskEXIT_CRITICAL(&rc_point_lock);
-
-            ESP_LOGW(TAG, "Gesture not consumed within %u ms, dropped", (unsigned) (duration_ms + RC_GESTURE_MARGIN_MS));
-            return false;
-        }
-
-        vTaskDelay(pdMS_TO_TICKS(RC_GESTURE_POLL_MS));
-        waited_ms += RC_GESTURE_POLL_MS;
-    }
-
     return true;
 }
 
@@ -409,7 +282,7 @@ static bool rc_cmd_stats(char *reply, size_t reply_size) {
 
 // Commands that change the screen run in the LVGL task, as the screen's own events do: the layout pass, a tile's
 // enable and a view's rebuild they set off need that task's stack, not this one's (ADR-024). The job is on the
-// command's stack; rc_ui_job changes only with the LVGL lock held, so a job is either run or withdrawn
+// command's stack: it is either run or withdrawn (rc_lvgl_run)
 typedef bool (*rc_ui_cmd_t)(int argc, char **argv, char *reply, size_t reply_size);
 typedef struct {
     rc_ui_cmd_t cmd;
@@ -419,56 +292,23 @@ typedef struct {
     size_t reply_size;
     bool ok;
 } rc_ui_job_t;
-static rc_ui_job_t * rc_ui_job = NULL;
-static SemaphoreHandle_t rc_ui_done = NULL;
 
-static void rc_ui_job_async(void * p) {
-    (void) p;
-    rc_ui_job_t * job = rc_ui_job;
-    if (job == NULL) {
-        return;  // withdrawn: LVGL was stopped (the unit idle) and the command gave up
-    }
+static void rc_ui_job_run(void * arg) {
+    rc_ui_job_t * job = arg;
     job->ok = job->cmd(job->argc, job->argv, job->reply, job->reply_size);
-    rc_ui_job = NULL;
-    xSemaphoreGive(rc_ui_done);
 }
 
 
 static bool rc_run_in_lvgl(rc_ui_cmd_t cmd, int argc, char **argv, char *reply, size_t reply_size) {
-    if (rc_ui_done == NULL) {
-        rc_ui_done = xSemaphoreCreateBinary();
-        if (rc_ui_done == NULL) {
-            return rc_reply(reply, reply_size, false, "@err nomem");
-        }
-    }
     rc_ui_job_t job = {.cmd = cmd, .argc = argc, .argv = argv, .reply = reply, .reply_size = reply_size};
-    if (!lvgl_port_lock(RC_LVGL_LOCK_TIMEOUT_MS)) {
-        return rc_reply(reply, reply_size, false, "@err busy");
+    switch (rc_lvgl_run(rc_ui_job_run, &job, RC_LVGL_LOCK_TIMEOUT_MS)) {
+        case RC_LVGL_RAN:
+            return job.ok;
+        case RC_LVGL_NOMEM:
+            return rc_reply(reply, reply_size, false, "@err nomem");
+        default:
+            return rc_reply(reply, reply_size, false, "@err busy");     // LVGL stopped (the unit idle), or blocked
     }
-    xSemaphoreTake(rc_ui_done, 0);
-    rc_ui_job = &job;
-    if (lv_async_call(rc_ui_job_async, NULL) != LV_RESULT_OK) {
-        rc_ui_job = NULL;
-        lvgl_port_unlock();
-        return rc_reply(reply, reply_size, false, "@err nomem");
-    }
-    lvgl_port_unlock();
-    lvgl_port_task_wake(LVGL_PORT_EVENT_USER, NULL);
-
-    if (xSemaphoreTake(rc_ui_done, pdMS_TO_TICKS(RC_LVGL_LOCK_TIMEOUT_MS)) == pdTRUE) {
-        return job.ok;
-    }
-    // Not run yet: withdraw it under the lock (a job that holds the lock is running and finishes first). Waits as
-    // long as it takes: the job is on this stack, and a hung LVGL task ends in the task watchdog's reset
-    lvgl_port_lock(0);
-    const bool withdrawn = rc_ui_job != NULL;
-    rc_ui_job = NULL;
-    lvgl_port_unlock();
-    if (withdrawn) {
-        return rc_reply(reply, reply_size, false, "@err busy");
-    }
-    xSemaphoreTake(rc_ui_done, 0);
-    return job.ok;
 }
 
 
@@ -1413,55 +1253,22 @@ static void rc_snap_line(const char *line, void *ctx) {
 
 
 // The copy is rendered in the LVGL task: rendering needs its stack (the serial task's overflowed)
-// rc_snap_wanted and rc_snap_buf change only with the LVGL lock held (the async call runs with it)
-static lv_draw_buf_t * rc_snap_buf = NULL;
-static bool rc_snap_wanted = false;
-static SemaphoreHandle_t rc_snap_done = NULL;
-
-static void rc_snap_render_async(void * p) {
-    if (!rc_snap_wanted) {
-        return;  // the command gave up waiting (LVGL was stopped, the unit idle)
-    }
-    rc_snap_buf = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
-    xSemaphoreGive(rc_snap_done);
+static void rc_snap_render(void * arg) {
+    lv_draw_buf_t ** snap = arg;
+    *snap = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
 }
 
 
 static bool rc_cmd_snap(char *reply, size_t reply_size) {
-    if (rc_snap_done == NULL) {
-        rc_snap_done = xSemaphoreCreateBinary();
-        if (rc_snap_done == NULL) {
+    lv_draw_buf_t * snap = NULL;
+    switch (rc_lvgl_run(rc_snap_render, &snap, RC_LVGL_LOCK_TIMEOUT_MS)) {
+        case RC_LVGL_RAN:
+            break;
+        case RC_LVGL_NOMEM:
             return rc_reply(reply, reply_size, false, "@err nomem");
-        }
+        default:
+            return rc_reply(reply, reply_size, false, "@err busy");     // LVGL is stopped while the unit is idle
     }
-
-    if (!lvgl_port_lock(RC_LVGL_LOCK_TIMEOUT_MS)) {
-        return rc_reply(reply, reply_size, false, "@err busy");
-    }
-    rc_snap_buf = NULL;
-    rc_snap_wanted = true;
-    xSemaphoreTake(rc_snap_done, 0);
-    lv_async_call(rc_snap_render_async, NULL);
-    lvgl_port_unlock();
-    lvgl_port_task_wake(LVGL_PORT_EVENT_USER, NULL);
-
-    if (xSemaphoreTake(rc_snap_done, pdMS_TO_TICKS(RC_LVGL_LOCK_TIMEOUT_MS)) != pdTRUE) {
-        // LVGL is stopped while the unit is idle: withdraw the request, so the call does nothing when LVGL
-        // resumes; a copy that arrived meanwhile is freed here
-        bool locked = lvgl_port_lock(RC_LVGL_LOCK_TIMEOUT_MS);
-        rc_snap_wanted = false;
-        if (locked && rc_snap_buf != NULL) {
-            lv_draw_buf_destroy(rc_snap_buf);
-            rc_snap_buf = NULL;
-        }
-        if (locked) {
-            lvgl_port_unlock();
-        }
-        return rc_reply(reply, reply_size, false, "@err busy");
-    }
-    rc_snap_wanted = false;
-    lv_draw_buf_t * snap = rc_snap_buf;
-    rc_snap_buf = NULL;
     if (snap == NULL) {
         return rc_reply(reply, reply_size, false, "@err nomem");
     }
@@ -2165,11 +1972,8 @@ esp_err_t remote_control_init(void) {
     }
 
     // Virtual pointer for `tap` and `swipe`; its read timer only runs while a gesture is queued
-    rc_pointer = lv_indev_create();
+    rc_pointer = rc_pointer_create();
     if (rc_pointer) {
-        lv_indev_set_type(rc_pointer, LV_INDEV_TYPE_POINTER);
-        lv_indev_set_read_cb(rc_pointer, rc_pointer_read_cb);
-        lv_timer_pause(lv_indev_get_read_timer(rc_pointer));
         lvgl_display_drags_are_not_taps(rc_pointer);    // a swipe is no tap, as on the touch screen
     }
     lvgl_port_unlock();

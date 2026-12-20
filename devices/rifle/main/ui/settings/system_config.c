@@ -62,7 +62,7 @@ void system_config_set_rotation(lv_display_rotation_t rotation) {
 // Start or stop the remote control to match its two switches, USB and Wi-Fi, each on its own
 static void apply_remote_control_config() {
     if (remote_control_config.serial_enable) {
-        rc_serial_start();
+        rc_serial_start(&remote_control_serial);
     }
     else {
         rc_serial_stop();

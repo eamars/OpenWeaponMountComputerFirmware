@@ -281,7 +281,7 @@ devices/
     radio/                                 the C6's radio, a project of its own, built with the station
   timer/                                   reserved for the shot timer (ADR-036): no project yet
 components/                                the parts two devices or more use
-  resolver/  kestrel_link/  kestrel_service/  common/  wifi_service/  ota_update/  rc_snap/
+  resolver/  kestrel_link/  kestrel_service/  common/  wifi_service/  ota_update/  rc_snap/  rc_core/
   esp_driver_usb_serial_jtag/              the patched copy of ESP-IDF's, for the unit's and the station's consoles
   owmc_link/                               reserved: the link's messages, written in step 6
 cmake/device.cmake                         what every device's project includes
@@ -317,7 +317,8 @@ tools/                                     host tools
   | Wi-Fi (`wifi_service`) and the update's engine (`ota_update`) | `components/`, each device filling in its port | Moved in step 6, for the station's Wi-Fi and update |
   | The patched USB console (`esp_driver_usb_serial_jtag`) | `components/` | Moved in step 5, for the station's remote control |
   | The remote control's snap (`rc_snap`) | `components/rc_snap` | Moved for the station's remote control (step 5) |
-  | The rest of the remote control (`remote_control`, its transports) | the unit's `main/tools`; the station has its own (`st_remote.c`) | Not moved |
+  | The remote control's core (`rc_core`): the reader of lines on the USB console, the step that runs a command in the LVGL task, the pointer behind a tap | `components/rc_core` | Moved after the review of 2026-12-21, which found the station's `st_remote.c` had written each again |
+  | The remote control's commands, and the unit's Wi-Fi transport (`rc_net`) | each device's `main/tools` (`remote_control.c`, `st_remote.c`) | Not moved: a device's commands are its own. `rc_net` moves when the station is to be driven over Wi-Fi |
   | The QSPI AMOLED's flush and its LVGL port | the unit's `main/board` | ADR-036, if the StopWatch's panel takes the unit's path; measured there |
   | IBM Plex Sans Condensed and its generator | the station's `main/fonts` | ADR-036: the timer's face is set in it, at its own sizes |
 
@@ -1066,7 +1067,8 @@ Ready before the Tab5 came (2026-12-21), so the first hour is spent on these che
   firmware (ESP-Hosted's migration guide).
 - **The remote control on the USB-C port** (`main/tools/st_remote.c`), in the unit's protocol, so `rc_run.py` drives
   both: `state` (the version, the P4's revision, the screen, the card, the free memory, the C6), `snap`, `tap`, `key`,
-  `open`, `rot`, `ls`, `lastreset`, `reboot`.
+  `open`, `rot`, `ls`, `lastreset`, `reboot`. Its commands are the station's own; the reader, the step into the LVGL
+  task and the tap's pointer are the unit's (`components/rc_core`).
 - **The screen's way up is set, not built in:** the panel stands 720 × 1280 and is turned 90 degrees; `rot 3` turns it
   the other way, and the setting is kept.
 
@@ -1087,6 +1089,12 @@ The unit's code does it already, and is shared rather than copied: the parts the
 2. **From the Kestrel LiNK app,** as the unit's waiting page (ADR-027 step 5): the station advertising as a meter while
    the page is open, Override or Append as picked in the app.
 3. **Its holds:** the rifle in use given to the resolver, the dope worked out on the station and sent to the rifle.
+   Its first change (the owner, 2026-12-21): the unit's care of the resolver moves out of `ballistics.c` into the
+   shared part, and both devices use it. The resolver holds one rifle for every solve, so one task talks to it at a
+   time, and a gun only looked at (a Kestrel's guns listed) leaves the rifle in use in it. The station's own reading
+   of a gun (`st_holds_decode`) keeps neither yet: after a Kestrel's guns are listed the resolver holds the last one
+   listed, which shows nowhere while the station works out no holds. Proven on a unit, the same holds before and
+   after, before the station's holds are built on it.
 
 Built before the Tab5 came (2026-12-21), proven on a PC and, for the shared code, on a unit:
 - **The card:** every file the station keeps is written whole under a new name and then takes the old one's place, and
@@ -1378,6 +1386,9 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
       `sdkconfig`, the same size in every part, and an image the same byte for byte but for 74: the version's
       `-dirty`, the build's time and the two checksums. The station builds from its new folder, and its pages draw
       on a PC as before.
+- [ ] The remote control's core, shared (`components/rc_core`, 2026-12-21), on a unit over its USB cable: flashed,
+      `scenario state_change` passes, and `tap`, `swipe` and `snap` answer as before. Both devices build with it with
+      no warning; no unit was connected when it was moved. On a Tab5, the station's `state`, `snap` and `tap`.
 - [ ] On a Tab5: the station starts on the ESP-IDF in use, draws its Match page, finds the Kestrel through the C6 and
       reads its weather, and is found by its name on the network.
 - [ ] The rimfire match, sent to the station as a match file over Wi-Fi by an agent given only the station's name,

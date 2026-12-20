@@ -1,15 +1,18 @@
 #include <stdio.h>
 
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
 #include "freertos/task.h"
 
+#include "esp_attr.h"
 #include "esp_err.h"
 #include "esp_log.h"
 #include "driver/usb_serial_jtag.h"
 
 #include "rc_serial.h"
-#include "remote_control.h"
-#include "app_cfg.h"
+
+// The reader of command lines on the USB console, the same on every device (ADR-004, ADR-035): each gives its own
+// commands (rc_serial_config_t)
 
 #define TAG "RCSerial"
 
@@ -25,12 +28,14 @@
 #define RC_SERIAL_READ_CHUNK 32
 
 
+static const rc_serial_config_t * rc_serial_config = NULL;
 static TaskHandle_t rc_serial_task_handle = NULL;
 static volatile bool rc_serial_stop_requested = false;
 static volatile bool rc_serial_parked = false;
 
-HEAPS_CAPS_ATTR static char rc_serial_line[REMOTE_CONTROL_LINE_MAX + 1];
-HEAPS_CAPS_ATTR static char rc_serial_reply[RC_SERIAL_REPLY_SIZE];
+// In PSRAM where the device allows its data there
+EXT_RAM_BSS_ATTR static char rc_serial_line[RC_LINE_MAX + 1];
+EXT_RAM_BSS_ATTR static char rc_serial_reply[RC_SERIAL_REPLY_SIZE];
 
 
 // A command's lines before its reply (the snap data), on the console as they come
@@ -70,7 +75,8 @@ static void rc_serial_task(void *p) {
         // Console driver read (installed in app_main): returns as soon as input arrives, 0 when the wait ends.
         // A wait, not a poll: a 20 ms poll woke the chip out of light sleep 50 times a second (ADR-009)
         int received;
-        while ((received = usb_serial_jtag_read_bytes(chunk, sizeof(chunk), pdMS_TO_TICKS(RC_SERIAL_READ_WAIT_MS))) > 0) {
+        while ((received = usb_serial_jtag_read_bytes(chunk, sizeof(chunk),
+                                                      pdMS_TO_TICKS(rc_serial_config->read_wait_ms))) > 0) {
             for (int i = 0; i < received; i++) {
                 char c = chunk[i];
 
@@ -80,8 +86,8 @@ static void rc_serial_task(void *p) {
                         rc_serial_line[line_len] = '\0';
 
                         rc_serial_park_if_requested();
-                        remote_control_execute(rc_serial_line, rc_serial_reply, sizeof(rc_serial_reply), rc_serial_write_line,
-                                               NULL);
+                        rc_serial_config->execute(rc_serial_line, rc_serial_reply, sizeof(rc_serial_reply),
+                                                  rc_serial_write_line, NULL);
                         rc_serial_print_reply();
                     }
                     line_len = 0;
@@ -93,7 +99,7 @@ static void rc_serial_task(void *p) {
                     continue;
                 }
 
-                if (line_len == REMOTE_CONTROL_LINE_MAX) {
+                if (line_len == RC_LINE_MAX) {
                     discarding = true;
                     line_len = 0;
                     snprintf(rc_serial_reply, sizeof(rc_serial_reply), "@err too_long");
@@ -110,7 +116,10 @@ static void rc_serial_task(void *p) {
 }
 
 
-esp_err_t rc_serial_start(void) {
+esp_err_t rc_serial_start(const rc_serial_config_t *config) {
+    if (config == NULL || config->execute == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
     if (rc_serial_task_handle != NULL) {
         if (!rc_serial_stop_requested) {
             return ESP_OK;
@@ -123,17 +132,18 @@ esp_err_t rc_serial_start(void) {
         }
     }
 
+    rc_serial_config = config;
     rc_serial_stop_requested = false;
     rc_serial_parked = false;
 
     BaseType_t rtos_return = xTaskCreateWithCaps(
         rc_serial_task,
         "rc_serial",
-        REMOTE_CONTROL_TASK_STACK,
+        config->stack_size,
         NULL,
-        RC_SERIAL_TASK_PRIORITY,
+        config->priority,
         &rc_serial_task_handle,
-        HEAPS_CAPS_ALLOC_DEFAULT_FLAGS
+        config->stack_caps
     );
     if (rtos_return != pdPASS) {
         rc_serial_task_handle = NULL;

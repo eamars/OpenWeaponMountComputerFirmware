@@ -252,7 +252,7 @@ void app_main(void)
 
     // Serial remote control on the console, when enabled in System settings
     if (remote_control_config.serial_enable) {
-        ret = rc_serial_start();
+        ret = rc_serial_start(&remote_control_serial);
         if (ret != ESP_OK) {
             ESP_LOGE(TAG, "Failed to start serial remote control: %s", esp_err_to_name(ret));
         }

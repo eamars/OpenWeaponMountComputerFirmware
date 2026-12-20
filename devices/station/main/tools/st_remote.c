@@ -1,7 +1,7 @@
 /*
- * The station's remote control over its USB-C console. A task reads lines; what touches LVGL runs in the LVGL task
- * (lv_async_call, the task's stack), as on the unit (AGENTS.md: work runs on the task that owns it). A tap is a finger
- * of its own, a pointer the page sees as a touch, never as a key.
+ * The station's commands for the remote control over its USB-C console. The reader of lines, the step that runs in
+ * the LVGL task what touches LVGL (AGENTS.md: work runs on the task that owns it) and the pointer behind a tap are the
+ * unit's too (components/rc_core). A tap is a finger of its own, which the page sees as a touch, never as a key.
  */
 #include <dirent.h>
 #include <inttypes.h>
@@ -11,7 +11,6 @@
 #include <string.h>
 
 #include "bsp/esp-bsp.h"
-#include "driver/usb_serial_jtag.h"
 #include "esp_app_desc.h"
 #include "esp_chip_info.h"
 #include "esp_core_dump.h"
@@ -20,9 +19,11 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "lvgl.h"
+#include "rc_lvgl.h"
+#include "rc_pointer.h"
+#include "rc_serial.h"
 #include "rc_snap.h"
 #include "firmware_check.h"
 #include "st_board.h"
@@ -33,51 +34,17 @@
 #include "st_remote.h"
 #include "st_theme.h"
 
-#define CMD_LINE_MAX 128
-#define CMD_REPLY_MAX 1024
 #define LVGL_WAIT_MS 3000
 
-static char s_line[CMD_LINE_MAX + 1];
-static char s_reply[CMD_REPLY_MAX];
-
-/* ---- running in the LVGL task ------------------------------------------------------------------------------------ */
-
-typedef void (*lvgl_job_t)(void *arg);
-
-static SemaphoreHandle_t s_done;
-static lvgl_job_t s_job;
-static void *s_job_arg;
-static bool s_job_wanted;
-
-static void job_async(void *unused) {
-    (void)unused;
-    if (s_job_wanted) {                 /* the command may have given up waiting */
-        s_job(s_job_arg);
-        s_job_wanted = false;
-        xSemaphoreGive(s_done);
-    }
-}
+/* The command being run: where its reply goes, and its lines before the reply (a snap's). One command at a time */
+static char *s_reply;
+static size_t s_reply_size;
+static rc_line_fn s_write;
+static void *s_write_ctx;
 
 /* Runs job(arg) in the LVGL task and waits for it; false when LVGL does not take it in time */
-static bool in_lvgl(lvgl_job_t job, void *arg) {
-    if (!lvgl_port_lock(LVGL_WAIT_MS)) {
-        return false;
-    }
-    s_job = job;
-    s_job_arg = arg;
-    s_job_wanted = true;
-    xSemaphoreTake(s_done, 0);
-    lv_async_call(job_async, NULL);
-    lvgl_port_unlock();
-    lvgl_port_task_wake(LVGL_PORT_EVENT_USER, NULL);
-    if (xSemaphoreTake(s_done, pdMS_TO_TICKS(LVGL_WAIT_MS)) != pdTRUE) {
-        if (lvgl_port_lock(LVGL_WAIT_MS)) {
-            s_job_wanted = false;
-            lvgl_port_unlock();
-        }
-        return false;
-    }
-    return true;
+static bool in_lvgl(void (*job)(void *arg), void *arg) {
+    return rc_lvgl_run(job, arg, LVGL_WAIT_MS) == RC_LVGL_RAN;
 }
 
 /* ---- the reply ---------------------------------------------------------------------------------------------------- */
@@ -86,7 +53,7 @@ static void reply(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void reply(const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(s_reply, sizeof s_reply, fmt, ap);
+    vsnprintf(s_reply, s_reply_size, fmt, ap);
     va_end(ap);
 }
 
@@ -147,12 +114,12 @@ static void cmd_state(void) {
 }
 
 static void cmd_lastreset(void) {
-    int n = snprintf(s_reply, sizeof s_reply, "@ok lastreset reason=%s", reset_name(esp_reset_reason()));
+    int n = snprintf(s_reply, s_reply_size, "@ok lastreset reason=%s", reset_name(esp_reset_reason()));
     esp_core_dump_summary_t *d = malloc(sizeof *d);
     if (d && esp_core_dump_image_check() == ESP_OK && esp_core_dump_get_summary(d) == ESP_OK) {
-        snprintf(s_reply + n, sizeof s_reply - n, " dump=yes task=%s pc=0x%08" PRIx32, d->exc_task, d->exc_pc);
+        snprintf(s_reply + n, s_reply_size - n, " dump=yes task=%s pc=0x%08" PRIx32, d->exc_task, d->exc_pc);
     } else {
-        snprintf(s_reply + n, sizeof s_reply - n, " dump=no");
+        snprintf(s_reply + n, s_reply_size - n, " dump=no");
     }
     free(d);
 }
@@ -163,7 +130,9 @@ static lv_draw_buf_t *s_snap;
 
 static void snap_line(const char *line, void *ctx) {
     (void)ctx;
-    printf("%s\n", line);
+    if (s_write) {
+        s_write(line, s_write_ctx);
+    }
 }
 
 /* The page and what is open over it (a dialog, on the top layer, which a copy of the screen leaves out: moved onto
@@ -203,64 +172,32 @@ static void cmd_snap(void) {
 
 /* ---- tap: a finger of its own --------------------------------------------------------------------------------------- */
 
-static lv_indev_t *s_finger;
-static volatile int32_t s_finger_x, s_finger_y;
-static volatile bool s_finger_down;
-
-static void finger_read(lv_indev_t *indev, lv_indev_data_t *data) {
-    (void)indev;
-    data->point.x = s_finger_x;
-    data->point.y = s_finger_y;
-    data->state = s_finger_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
-}
-
-/* The point on the screen as the station draws it (1280 x 720), turned back to the panel's own, which LVGL turns
- * again by the display's rotation (lv_display_rotate_point), as it does a real finger's */
-static void finger_job(void *arg) {
-    lv_point_t *p = arg;
-    lv_display_t *d = lv_display_get_default();
-    if (!s_finger) {
-        s_finger = lv_indev_create();
-        lv_indev_set_type(s_finger, LV_INDEV_TYPE_POINTER);
-        lv_indev_set_read_cb(s_finger, finger_read);
-        lv_indev_set_display(s_finger, d);
-    }
-    int32_t hor = lv_display_get_original_horizontal_resolution(d), ver = lv_display_get_original_vertical_resolution(d);
-    switch (lv_display_get_rotation(d)) {
-    case LV_DISPLAY_ROTATION_90:
-        s_finger_x = p->y;
-        s_finger_y = ver - p->x - 1;
-        break;
-    case LV_DISPLAY_ROTATION_180:
-        s_finger_x = hor - p->x - 1;
-        s_finger_y = ver - p->y - 1;
-        break;
-    case LV_DISPLAY_ROTATION_270:
-        s_finger_x = hor - p->y - 1;
-        s_finger_y = p->x;
-        break;
-    default:
-        s_finger_x = p->x;
-        s_finger_y = p->y;
-        break;
-    }
-}
-
+/* The point is on the screen as the station draws it (1280 x 720) */
 static void cmd_tap(int x, int y, int ms) {
-    lv_point_t p = {x, y};
     if (x < 0 || y < 0 || x >= ST_W || y >= ST_H || ms < 20 || ms > 3000) {
         reply("@err args");
         return;
     }
-    if (!lv_display_get_default() || !in_lvgl(finger_job, &p)) {
+    if (!lv_display_get_default() || !lvgl_port_lock(LVGL_WAIT_MS)) {
         reply("@err busy");
         return;
     }
-    s_finger_down = true;
-    vTaskDelay(pdMS_TO_TICKS(ms < 80 ? 80 : ms));   /* longer than LVGL's read period (33 ms), so it is seen */
-    s_finger_down = false;
-    vTaskDelay(pdMS_TO_TICKS(100));
-    reply("@ok tap %d %d %d", x, y, ms);
+    const rc_point_t points[] = {
+        {.x = x, .y = y, .pressed = true, .hold_ms = (uint32_t)ms},
+        {.x = x, .y = y, .pressed = false, .hold_ms = 0},
+    };
+    bool finger = rc_pointer_create() != NULL;
+    if (finger) {
+        rc_pointer_start(points, 2);
+    }
+    lvgl_port_unlock();
+    if (!finger) {
+        reply("@err nomem");
+    } else if (!rc_pointer_wait((uint32_t)ms)) {
+        reply("@err busy");
+    } else {
+        reply("@ok tap %d %d %d", x, y, ms);
+    }
 }
 
 /* ---- key, open, rot ------------------------------------------------------------------------------------------------- */
@@ -344,14 +281,14 @@ static void cmd_ls(const char *sub) {
         reply("@err no_dir %s", path);
         return;
     }
-    int n = snprintf(s_reply, sizeof s_reply, "@ok ls %s:", path);
+    int n = snprintf(s_reply, s_reply_size, "@ok ls %s:", path);
     struct dirent *e;
-    while ((e = readdir(dir)) != NULL && n < (int)sizeof s_reply - 64) {
-        n += snprintf(s_reply + n, sizeof s_reply - n, " %s%s", e->d_name, e->d_type == DT_DIR ? "/" : "");
+    while ((e = readdir(dir)) != NULL && n < (int)s_reply_size - 64) {
+        n += snprintf(s_reply + n, s_reply_size - n, " %s%s", e->d_name, e->d_type == DT_DIR ? "/" : "");
     }
     closedir(dir);
     if (e) {
-        snprintf(s_reply + n, sizeof s_reply - n, " ...");
+        snprintf(s_reply + n, s_reply_size - n, " ...");
     }
 }
 
@@ -418,16 +355,16 @@ static void cmd_kestrel(int argc, char **argv) {
     }
     st_kestrel_status_t k;
     st_kestrel_status(&k);
-    int n = snprintf(s_reply, sizeof s_reply, "%s kestrel state=%d kestrel=%s found=%d guns=%d read=%d selected=%d "
+    int n = snprintf(s_reply, s_reply_size, "%s kestrel state=%d kestrel=%s found=%d guns=%d read=%d selected=%d "
                      "all=%d received=%" PRIu32 " msg=%s", ok ? "@ok" : "@err", (int)k.state,
                      k.kestrel[0] ? k.kestrel : "-", k.found, k.guns, k.read, k.selected, k.all, k.received, k.message);
-    for (int i = 0; i < k.found && n < (int)sizeof s_reply - 32; i++) {
-        n += snprintf(s_reply + n, sizeof s_reply - n, " %d=%s", i, k.found_names[i]);
+    for (int i = 0; i < k.found && n < (int)s_reply_size - 32; i++) {
+        n += snprintf(s_reply + n, s_reply_size - n, " %d=%s", i, k.found_names[i]);
     }
-    for (int i = 0; i < k.guns && n < (int)sizeof s_reply - 64; i++) {
+    for (int i = 0; i < k.guns && n < (int)s_reply_size - 64; i++) {
         st_gun_t g;
         if (st_kestrel_gun(i, &g)) {
-            n += snprintf(s_reply + n, sizeof s_reply - n, " g%d=%s", i, g.v.name);
+            n += snprintf(s_reply + n, s_reply_size - n, " g%d=%s", i, g.v.name);
         }
     }
 }
@@ -473,7 +410,13 @@ static void reboot_task(void *arg) {
     st_platform_restart();
 }
 
-static void execute(char *line) {
+static bool execute(const char *command, char *out, size_t out_size, rc_line_fn write, void *write_ctx) {
+    char line[RC_LINE_MAX + 1];                 /* cut into words in place */
+    snprintf(line, sizeof line, "%s", command);
+    s_reply = out;
+    s_reply_size = out_size;
+    s_write = write;
+    s_write_ctx = write_ctx;
     char *argv[5] = {0};
     int argc = 0;
     for (char *t = strtok(line, " "); t && argc < 5; t = strtok(NULL, " ")) {
@@ -520,41 +463,20 @@ static void execute(char *line) {
     } else {
         reply("@err unknown %s", argv[0]);
     }
+    return strncmp(out, "@ok", 3) == 0;
 }
 
-static void remote_task(void *arg) {
-    (void)arg;
-    char chunk[32];
-    size_t len = 0;
-    bool discarding = false;
-    while (usb_serial_jtag_read_bytes(chunk, sizeof chunk, 0) > 0) {
-    }                                           /* what was typed before it started is not run */
-    while (1) {
-        int got = usb_serial_jtag_read_bytes(chunk, sizeof chunk, pdMS_TO_TICKS(1000));
-        for (int i = 0; i < got; i++) {
-            char c = chunk[i];
-            if (c == '\r' || c == '\n') {
-                if (!discarding && len > 0) {
-                    s_line[len] = 0;
-                    execute(s_line);
-                    printf("%s\n", s_reply);    /* one printf a reply: never cut by a log line */
-                    fflush(stdout);
-                }
-                len = 0;
-                discarding = false;
-            } else if (!discarding && len == CMD_LINE_MAX) {
-                discarding = true;
-                printf("@err too_long\n");
-            } else if (!discarding) {
-                s_line[len++] = c;
-            }
-        }
-    }
-}
+/* The reader's stack in internal RAM: lastreset reads the stored dump, which maps the flash (ADR-030) */
+static const rc_serial_config_t READER = {
+    .execute = execute,
+    .stack_size = 8192,
+    .stack_caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT,
+    .priority = 2,
+    .read_wait_ms = 1000,
+};
 
 void st_remote_start(void) {
-    s_done = xSemaphoreCreateBinary();
-    if (!s_done || xTaskCreate(remote_task, "remote", 8192, NULL, 2, NULL) != pdPASS) {
+    if (rc_serial_start(&READER) != ESP_OK) {
         printf("remote control: no memory\n");
     }
 }
