@@ -381,6 +381,107 @@ void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *u
     }
 }
 
+/* ---- the keyboard ---------------------------------------------------------------------------------------------- */
+
+#define KB_KEY_W 108
+#define KB_KEY_H 96
+#define KB_GAP 12
+#define KB_HEAD 80
+#define KB_W (2 * 16 + 10 * KB_KEY_W + 9 * KB_GAP)
+#define KB_H (16 + KB_HEAD + 16 + 5 * KB_KEY_H + 4 * KB_GAP + 16)
+
+#define KB_CAPS 1                                   /* Aa: the keyboard's own key, never sent */
+
+typedef struct {
+    const char *label;
+    uint32_t key;
+    int span;                                       /* keys wide */
+} kb_key_t;
+
+static void (*s_kb_key)(uint32_t key);
+static bool s_kb_caps;
+
+static void kb_tap(void *arg) {
+    uint32_t k = (uint32_t)(uintptr_t)arg;
+    if (k == KB_CAPS) {
+        s_kb_caps = !s_kb_caps;
+        st_nav_refresh();
+        return;
+    }
+    if (k == LV_KEY_ESC || k == LV_KEY_ENTER) {
+        s_kb_caps = false;                          /* the next keyboard opens in small letters */
+    }
+    if (s_kb_key) {
+        s_kb_key(k >= 'a' && k <= 'z' && s_kb_caps ? k - 'a' + 'A' : k);
+    }
+}
+
+void st_keyboard(lv_obj_t *scr, const char *what, const char *words, void (*key)(uint32_t key)) {
+    static const char *const ROWS[4] = {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"};
+    s_kb_key = key;
+    int kx = (ST_W - KB_W) / 2, ky = ST_H - 16 - KB_H;
+    lv_obj_t *kb = st_glass(scr, kx, ky, KB_W, KB_H);
+    lv_obj_set_scrollable(kb, false);
+    lv_obj_t *head = st_box(kb, 16, 16, KB_W - 32, KB_HEAD);
+    lv_obj_set_style_bg_color(head, st_c->current, 0);
+    lv_obj_set_style_bg_opa(head, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(head, ST_RADIUS, 0);
+    lv_obj_t *line = lv_obj_create(head);          /* its name, then its words so far, on one line */
+    lv_obj_remove_style_all(line);
+    lv_obj_set_clickable(line, false);
+    lv_obj_set_size(line, KB_W - 72, LV_SIZE_CONTENT);
+    lv_obj_align(line, LV_ALIGN_LEFT_MID, 20, 0);
+    lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(line, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(line, 20, 0);
+    st_line(line, what, ST_CAP, st_c->caption, 0);
+    st_typed(line, words, NULL, ST_BODY, true);
+    int y0 = 16 + KB_HEAD + 16;
+    for (int r = 0; r < 5; r++) {
+        int y = y0 + r * (KB_KEY_H + KB_GAP), x = 16;
+        /* each row's keys: (label, key, span in keys) */
+        kb_key_t keys[11];
+        int n = 0;
+        static char letters[4][10][2];
+        if (r == 4) {
+            keys[n++] = (kb_key_t){"Cancel", LV_KEY_ESC, 2};
+            keys[n++] = (kb_key_t){"Space", ' ', 6};
+            keys[n++] = (kb_key_t){"OK", LV_KEY_ENTER, 2};
+        } else {
+            if (r == 3) {
+                keys[n++] = (kb_key_t){"Aa", KB_CAPS, 1};
+            }
+            for (int i = 0; ROWS[r][i]; i++) {
+                char c = ROWS[r][i];
+                letters[r][i][0] = c >= 'a' && c <= 'z' && s_kb_caps ? (char)(c - 'a' + 'A') : c;
+                letters[r][i][1] = 0;
+                keys[n++] = (kb_key_t){letters[r][i], (uint32_t)c, 1};
+            }
+            if (r == 2) {
+                keys[n++] = (kb_key_t){"Delete", LV_KEY_BACKSPACE, 1};
+            } else if (r == 3) {
+                keys[n++] = (kb_key_t){".", '.', 1};
+                keys[n++] = (kb_key_t){"\xe2\x88\x92", '-', 1};
+            }
+        }
+        for (int k = 0; k < n; k++) {
+            int w = keys[k].span * KB_KEY_W + (keys[k].span - 1) * KB_GAP;
+            lv_obj_t *b;
+            if (keys[k].key == LV_KEY_ENTER) {
+                b = st_main(kb, x, y, w, KB_KEY_H);
+                st_centred(b, "OK", ST_BODY, st_c->on, NULL, st_c->on, ST_CAP);
+            } else {
+                bool on = keys[k].key == KB_CAPS && s_kb_caps;
+                b = st_card(kb, x, y, w, KB_KEY_H, on ? st_c->current : st_c->card, true);
+                bool word = strlen(keys[k].label) > 3;
+                st_centred(b, keys[k].label, word ? ST_CAP : ST_BODY, st_c->ink, NULL, st_c->ink, ST_CAP);
+            }
+            st_on_tap(b, kb_tap, (void *)(uintptr_t)keys[k].key);
+            x += w + KB_GAP;
+        }
+    }
+}
+
 /* ---- the dialog ------------------------------------------------------------------------------------------------- */
 
 #define DIALOG_W 640

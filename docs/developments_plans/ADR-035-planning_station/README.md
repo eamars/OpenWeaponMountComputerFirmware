@@ -473,7 +473,8 @@ How the screens are made for it:
     every number, and of a "keypad always" setting); a key pressed while it is open closes it, and the typing goes on
     in place (built the same day for the targets' fields and north's bearing, the fields the
     station has; checked on the PC by a touch and by the keys);
-  - and the screen's text keyboard likewise for words.
+  - and the screen's text keyboard likewise for words (built 2026-12-20 for Rifles' find box, the one place the
+    station takes words yet).
 - **Gloves on the screen:** what the field uses is at least 96 px high (about 8 mm, the unit's own rows), the keys a
   number is typed on 112, each 16 px from its neighbour. No
   gesture: no swipe, long press, drag or double tap. A list scrolls by its arrows and by the keys as well as by a
