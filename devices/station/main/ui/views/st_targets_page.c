@@ -123,13 +123,6 @@ static void north_words(char *out, int len) {
 }
 
 /* A value read, not touched: its name over it, no fill (35.18) */
-static void value_box(lv_obj_t *scr, int x, int y, int w, const char *name, const char *value) {
-    lv_obj_t *col = st_stacked(st_box(scr, x, y, w, 96), 20);
-    lv_obj_set_style_pad_row(col, 2, 0);
-    st_line(col, name, ST_CAP, st_c->caption, 0);
-    st_line(col, value, ST_VALUE, st_c->ink, w - 40);
-}
-
 /* ---- the targets ------------------------------------------------------------------------------------------------- */
 
 static void open_row(void *arg);
@@ -187,8 +180,9 @@ static void target_row(lv_obj_t *list, const st_stage_t *st, int i, double ref, 
         snprintf(after, sizeof after, "%s%s", unit, where);
         st_typed(col, v, after, ST_BODY, true);
     } else if (t->range.set) {
-        char first[48];
-        snprintf(first, sizeof first, "%s%g%s%s", t->range.approx ? "\xe2\x89\x88" : "", t->range.value, unit, where);
+        char first[48], range[24];
+        st_data_range_words(t->range, false, range, sizeof range);
+        snprintf(first, sizeof first, "%s%s", range, where);
         st_line(col, first, ST_BODY, st_c->ink, 0);
     } else {
         st_tag(col, "Range?", ST_CAP);
@@ -364,9 +358,11 @@ static void target_detail(lv_obj_t *scr, const st_stage_t *st, double ref, bool 
     char hw[32] = "\xe2\x80\x93";
     if (range.set && range.value > 0 && w.known &&
         st_holds_for(match_range_m(range), w.speed_ms, w.gust_ms, w.from_deg - st_data_line(st, s_t.open, NULL), &h)) {
-        snprintf(hw, sizeof hw, "%.1f\xc2\xa0\xc2\xa0%c%.1f", h.drop, h.right ? 'R' : 'L', h.wind);
+        char wind[16];
+        st_data_hold_words(h.right, h.wind, wind, sizeof wind);
+        snprintf(hw, sizeof hw, "%.1f\xc2\xa0\xc2\xa0%s", h.drop, wind);
     }
-    value_box(scr, ST_DETAIL_X + HALF + ST_GAP, ST_BODY_Y, HALF, "Holds, mil", hw);
+    st_value_box(scr, ST_DETAIL_X + HALF + ST_GAP, ST_BODY_Y, HALF, "Holds, mil", hw);
 
     /* the stage from above; a number typed lands on it at once */
     st_above_t above;
@@ -622,8 +618,8 @@ static void build_aim(lv_obj_t *scr, int stage) {
         }
         snprintf(incl, sizeof incl, "%.0f\xc2\xb0 %s", fabs(a.inclination_deg), a.inclination_deg >= 0 ? "up" : "down");
     }
-    value_box(scr, ST_CONTENT_X, ST_BODY_Y, 296, "Direction", big);
-    value_box(scr, ST_CONTENT_X, ST_BODY_Y + 112, 296, "Inclination", incl);
+    st_value_box(scr, ST_CONTENT_X, ST_BODY_Y, 296, "Direction", big);
+    st_value_box(scr, ST_CONTENT_X, ST_BODY_Y + 112, 296, "Inclination", incl);
     st_above_t above;
     above_from(&st, &above, !n.set);                    /* a typed bearing needs north to be placed */
     if (!has_ref) {

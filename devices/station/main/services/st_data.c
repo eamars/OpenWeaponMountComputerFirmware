@@ -66,6 +66,24 @@ static double num(const cJSON *o, const char *key, double fallback) {
     return cJSON_IsNumber(v) ? v->valuedouble : fallback;
 }
 
+/* Now as the record keeps it, "2027-03-06T08:42"; "" while the clock is not set, and the record then has no time */
+static void stamp(char out[20]) {
+    char date[11], clock[8];
+    st_platform_date(date);
+    st_platform_clock(clock);
+    if (date[0] && clock[0]) {
+        snprintf(out, 20, "%sT%s", date, clock);
+    } else {
+        out[0] = 0;
+    }
+}
+
+/* A record's time as the screens show it, "08:42"; "" when it has none */
+static void time_of(const cJSON *at, char *out, size_t len) {
+    const char *t = cJSON_IsString(at) ? strchr(at->valuestring, 'T') : NULL;
+    st_copy(out, len, t ? t + 1 : "");
+}
+
 double st_data_line(const st_stage_t *st, int i, bool *known) {
     st_wind_t w = st_platform_wind();
     bool k = true;
@@ -94,7 +112,9 @@ static void holds_key(const st_stage_t *st, int i, double wind, double gust, dou
         snprintf(out, n, "-");
         return;
     }
-    snprintf(out, n, "%.1f %c%.1f %.1f", h.drop, h.right ? 'R' : 'L', h.wind, h.gust);
+    char side[16];
+    st_data_hold_words(h.right, h.wind, side, sizeof side);
+    snprintf(out, n, "%.1f %s %.1f", h.drop, side, h.gust);
 }
 
 void st_data_stage(int i, st_stage_t *out) {
@@ -108,7 +128,6 @@ void st_data_stage(int i, st_stage_t *out) {
     const cJSON *added = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(ps, "added"), "targets");
     const cJSON *record = cJSON_GetObjectItemCaseSensitive(ps, "record");
 
-    bool missing = false;
     for (int k = 0; k < s->n_targets && out->n < ST_TARGETS_MAX; k++) {
         const match_target_t *t = &s->targets[k];
         if (t->role == MATCH_ROLE_NO_SHOOT) {
@@ -135,7 +154,6 @@ void st_data_stage(int i, st_stage_t *out) {
             double m = match_range_m(o->range);
             o->bad_range = m < 1 || m > 3000;
         }
-        missing |= !o->range.set;
     }
     /* what makes it impossible to plan */
     if (s->no_id) {
@@ -155,9 +173,8 @@ void st_data_stage(int i, st_stage_t *out) {
     const cJSON *change = cJSON_GetObjectItemCaseSensitive(ps, "changed");
     if (change) {
         out->changed = true;
-        const cJSON *at = cJSON_GetObjectItemCaseSensitive(change, "at");
         const cJSON *note = cJSON_GetObjectItemCaseSensitive(change, "note");
-        st_copy(out->changed_at, sizeof out->changed_at, cJSON_IsString(at) ? at->valuestring : "");
+        time_of(cJSON_GetObjectItemCaseSensitive(change, "at"), out->changed_at, sizeof out->changed_at);
         st_copy(out->change_note, sizeof out->change_note, cJSON_IsString(note) ? note->valuestring : "");
         const cJSON *p;
         cJSON_ArrayForEach(p, cJSON_GetObjectItemCaseSensitive(change, "pulled")) {
@@ -166,7 +183,7 @@ void st_data_stage(int i, st_stage_t *out) {
             }
         }
     }
-    missing = false;
+    bool missing = false;
     for (int k = 0; k < out->n; k++) {
         missing |= !out->t[k].range.set && !out->t[k].pulled;
     }
@@ -174,18 +191,19 @@ void st_data_stage(int i, st_stage_t *out) {
     const cJSON *sent = cJSON_GetObjectItemCaseSensitive(record, "sent");
     const cJSON *last = cJSON_IsArray(sent) ? cJSON_GetArrayItem(sent, cJSON_GetArraySize(sent) - 1) : NULL;
     if (last) {
-        const cJSON *at = cJSON_GetObjectItemCaseSensitive(last, "at");
-        st_copy(out->sent_at, sizeof out->sent_at, cJSON_IsString(at) ? at->valuestring : "");
+        out->sent = true;
+        time_of(cJSON_GetObjectItemCaseSensitive(last, "at"), out->sent_at, sizeof out->sent_at);
         const cJSON *w = cJSON_GetObjectItemCaseSensitive(last, "wind");
         out->sent_wind_ms = num(w, "speed_ms", 0);
         out->sent_gust_ms = num(w, "gust_ms", 0);
         out->sent_from_deg = num(w, "from_deg", 0);
     }
     bool on_rifle = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(record, "on_rifle"));
-    const cJSON *sent_change = cJSON_GetObjectItemCaseSensitive(record, "sent_change");
-    bool change_unsent = out->changed && !(cJSON_IsString(sent_change) &&
-                                           strcmp(sent_change->valuestring, out->changed_at) == 0);
-    out->change_unsent = change_unsent && out->sent_at[0];
+    /* a change is known by its number (plan.json "changes" counts them), never by its time: the rifle has it when the
+     * Pull took that number */
+    double change_n = num(change, "n", -1), sent_change = num(record, "sent_change", -2);
+    bool change_unsent = out->changed && change_n != sent_change;
+    out->change_unsent = change_unsent && out->sent;
 
     bool bad = false, reach = false;
     st_wind_t wnow = st_platform_wind();
@@ -216,9 +234,9 @@ void st_data_stage(int i, st_stage_t *out) {
                 break;
             }
         }
-    } else if (out->sent_at[0] && change_unsent) {
+    } else if (out->sent && change_unsent) {
         out->state = ST_STATE_AGAIN;                    /* changed at the match since it was sent */
-    } else if (out->sent_at[0]) {
+    } else if (out->sent) {
         out->state = ST_STATE_SENT;
     } else if (missing) {
         out->state = ST_STATE_FIND;
@@ -329,8 +347,8 @@ void st_data_pulled(void) {
     if (!s_match || s_waiting < 0) {
         return;
     }
-    char at[8];
-    st_platform_clock(at);
+    char at[20];
+    stamp(at);
     st_wind_t w = st_platform_wind();
     cJSON *stages = child(s_plan, "stages");
     for (int i = 0; i < s_match->n_stages; i++) {           /* the rifle holds one stage */
@@ -349,7 +367,9 @@ void st_data_pulled(void) {
         sent = cJSON_AddArrayToObject(record, "sent");
     }
     cJSON *one = cJSON_CreateObject();
-    cJSON_AddStringToObject(one, "at", at);
+    if (at[0]) {
+        cJSON_AddStringToObject(one, "at", at);
+    }
     cJSON *wind = cJSON_AddObjectToObject(one, "wind");
     cJSON_AddNumberToObject(wind, "speed_ms", w.speed_ms);
     cJSON_AddNumberToObject(wind, "gust_ms", w.gust_ms);
@@ -358,10 +378,9 @@ void st_data_pulled(void) {
     cJSON_DeleteItemFromObjectCaseSensitive(record, "on_rifle");
     cJSON_AddTrueToObject(record, "on_rifle");
     const cJSON *change = cJSON_GetObjectItemCaseSensitive(ps, "changed");
-    const cJSON *changed_at = cJSON_GetObjectItemCaseSensitive(change, "at");
-    if (cJSON_IsString(changed_at)) {                       /* the change goes with it */
-        cJSON_DeleteItemFromObjectCaseSensitive(record, "sent_change");
-        cJSON_AddStringToObject(record, "sent_change", changed_at->valuestring);
+    double change_n = num(change, "n", -1);
+    if (change_n >= 0) {                                    /* the change goes with it */
+        set_num(record, "sent_change", change_n);
     }
     cJSON_DeleteItemFromObjectCaseSensitive(s_plan, "offered");
     save();
@@ -559,6 +578,24 @@ static void file_checks(const match_t *m, st_summary_t *o) {
     char words[96], detail[128];
     for (int i = 0; i < m->n_stages; i++) {
         const match_stage_t *st = &m->stages[i];
+        /* more than the station takes (ST_TARGETS_MAX, ST_SHOTS_MAX): the rest is not shown, so it is counted */
+        int targets = 0, shots = 0;
+        for (int k = 0; k < st->n_targets; k++) {
+            targets += st->targets[k].role != MATCH_ROLE_NO_SHOOT;
+        }
+        for (int k = 0; k < st->n_steps; k++) {
+            shots += st->steps[k].n_engage;
+        }
+        if (targets > ST_TARGETS_MAX) {
+            snprintf(words, sizeof words, "Stage %.8s: %d targets", st->id, targets);
+            snprintf(detail, sizeof detail, "the station shows the first %d", ST_TARGETS_MAX);
+            add_check(o, false, words, detail);
+        }
+        if (shots > ST_SHOTS_MAX) {
+            snprintf(words, sizeof words, "Stage %.8s: %d shots", st->id, shots);
+            snprintf(detail, sizeof detail, "the station shows the first %d", ST_SHOTS_MAX);
+            add_check(o, false, words, detail);
+        }
         if (st->no_id) {
             snprintf(detail, sizeof detail, "\"%.60s\": kept last", st->name ? st->name : "no name");
             add_check(o, false, "A stage with no number", detail);
@@ -667,34 +704,11 @@ static int newest(const void *a, const void *b) {
     return c ? c : strcmp(x->name, y->name);
 }
 
-/* The names in a folder, as many as it holds */
-typedef struct {
-    char (*at)[64];
-    int n, room;
-} names_t;
-
-static void named(const char *name, void *ctx) {
-    names_t *l = ctx;
-    if (l->n == l->room) {
-        int room = l->room ? l->room * 2 : 32;
-        char (*more)[64] = realloc(l->at, (size_t)room * sizeof *more);
-        if (!more) {
-            return;
-        }
-        l->at = more;
-        l->room = room;
-    }
-    st_copy(l->at[l->n++], 64, name);
-}
-
 int st_data_matches(st_summary_t *out, int max) {
-    static names_t list;
     char folder[256];
     snprintf(folder, sizeof folder, "%s/matches", st_platform_card());
-    list.n = 0;
-    st_card_each(folder, named, &list);
-    char (*names)[64] = list.at;
-    int n = list.n, kept = 0;
+    int n, kept = 0;
+    char (*names)[64] = (char (*)[64])st_card_names(folder, NULL, 64, &n);
     for (int i = 0; i < n && kept < max; i++) {
         char path[400];
         size_t len;
@@ -723,6 +737,7 @@ int st_data_matches(st_summary_t *out, int max) {
         summarise(m, o);
         match_free(m);
     }
+    free(names);
     qsort(out, (size_t)kept, sizeof *out, newest);
     return kept;
 }
@@ -824,9 +839,14 @@ bool st_data_set_change(int stage, const char *const *pulled, int n_pulled, cons
     cJSON *ps = child(child(s_plan, "stages"), s_match->stages[stage].id);
     cJSON_DeleteItemFromObjectCaseSensitive(ps, "changed");
     cJSON *c = cJSON_AddObjectToObject(ps, "changed");
-    char now[8], note[128];
-    st_platform_clock(now);
-    cJSON_AddStringToObject(c, "at", now);
+    char now[20], note[128];
+    stamp(now);
+    double n = num(s_plan, "changes", 0) + 1;              /* each change its own number, for the record's Pull */
+    set_num(s_plan, "changes", n);
+    cJSON_AddNumberToObject(c, "n", n);
+    if (now[0]) {
+        cJSON_AddStringToObject(c, "at", now);
+    }
     cJSON_AddStringToObject(c, "reason", st_reasons[reason]);
     cJSON *p = cJSON_AddArrayToObject(c, "pulled");
     for (int i = 0; i < n_pulled; i++) {
@@ -915,7 +935,9 @@ int st_data_rows(const st_stage_t *st, st_row_t *rows) {
             continue;
         }
         r->has = true;
-        snprintf(r->key, sizeof r->key, "%.1f %c%.1f %.1f", r->h.drop, r->h.right ? 'R' : 'L', r->h.wind, r->h.gust);
+        char wind[16];
+        st_data_hold_words(r->h.right, r->h.wind, wind, sizeof wind);
+        snprintf(r->key, sizeof r->key, "%.1f %s %.1f", r->h.drop, wind, r->h.gust);
         for (int k = 0; k < i && !r->letter; k++) {
             if (rows[k].has && strcmp(rows[k].key, r->key) == 0) {
                 r->letter = rows[k].letter;
@@ -926,4 +948,16 @@ int st_data_rows(const st_stage_t *st, st_row_t *rows) {
         }
     }
     return used;
+}
+
+void st_data_hold_words(bool right, double mil, char *out, size_t len) {
+    snprintf(out, len, "%c%.1f", right ? 'R' : 'L', mil);
+}
+
+void st_data_range_words(match_range_t r, bool plain, char *out, size_t len) {
+    if (!r.set) {
+        snprintf(out, len, "?");
+    } else {
+        snprintf(out, len, "%s%g %s", !r.approx ? "" : plain ? "~" : "\xe2\x89\x88", r.value, r.yards ? "yd" : "m");
+    }
 }

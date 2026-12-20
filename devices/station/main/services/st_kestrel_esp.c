@@ -58,27 +58,8 @@ static esp_err_t on_rifle(const uint8_t *record, size_t len, const kl_live_t *li
 /* The kept rifles, for Kestrel LiNK to read as a Kestrel's guns: the one in use first, then by name */
 typedef struct {
     char (*names)[48];
-    int n, room;
+    int n;
 } names_t;
-
-static void named(const char *file, void *ctx) {
-    names_t *l = ctx;
-    size_t len = strlen(file);
-    if (len <= 5 || len - 5 >= 48 || strcmp(file + len - 5, ".json") != 0) {
-        return;
-    }
-    if (l->n == l->room) {
-        int room = l->room ? l->room * 2 : 16;
-        char (*more)[48] = realloc(l->names, (size_t)room * sizeof *more);
-        if (!more) {
-            return;
-        }
-        l->names = more;
-        l->room = room;
-    }
-    memcpy(l->names[l->n], file, len - 5);
-    l->names[l->n++][len - 5] = 0;
-}
 
 static int by_name(const void *a, const void *b) {
     return strcmp(a, b);
@@ -89,7 +70,7 @@ static bool gun_lookup(int position, uint8_t record[KL_GUN_RECORD_SIZE], bool *i
     snprintf(folder, sizeof folder, "%s/rifles", st_platform_card());
     st_platform_setting("rifle", use, sizeof use);
     names_t l = {0};
-    st_card_each(folder, named, &l);
+    l.names = (char (*)[48])st_card_names(folder, ".json", 48, &l.n);
     if (l.n > 1) {
         qsort(l.names, (size_t)l.n, sizeof *l.names, by_name);
     }

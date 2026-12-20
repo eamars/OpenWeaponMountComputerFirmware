@@ -438,8 +438,15 @@ def write_added(st, name, sid, body, printed):
             if p and p["target"] != s["target"]:
                 sh["was"] = p["target"]
             shots.append(sh)
-        keep_at = (ps.get("changed") or {}).get("at") if before["change"] == c else None
-        ps["changed"] = {"at": keep_at or datetime.datetime.now().strftime("%H:%M"), "reason": REASONS[c["why"]],
+        # the same change keeps its number and time; another is the next number (plan.json "changes"), as the
+        # station's own, so the record's sent_change tells whether the rifle has it
+        old = ps.get("changed") or {}
+        if before["change"] == c and "n" in old:
+            n, at = old["n"], old.get("at")
+        else:
+            n, at = plan.get("changes", 0) + 1, now_iso()
+            plan["changes"] = n
+        ps["changed"] = {"n": n, **({"at": at} if at else {}), "reason": REASONS[c["why"]],
                          "pulled": c.get("pulled", []), "shots": shots, "note": c.get("note", "")}
     h = body.get("how_to_shoot")
     if h is None:

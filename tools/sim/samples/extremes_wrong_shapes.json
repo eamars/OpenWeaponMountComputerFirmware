@@ -1,0 +1,44 @@
+{
+ "format": "owmc-match/2",
+ "match": {
+  "name": "Extremes: values of the wrong shape",
+  "errors": ["the match's error as a line of text"]
+ },
+ "defs": ["a list where the kinds of target go"],
+ "stages": [
+  ["1", "A stage written as a list"],
+  {
+   "id": "2",
+   "name": "Targets as lists, and one with no id",
+   "time": {"s": 120},
+   "rounds": 4,
+   "targets": [
+    ["T1", 100],
+    {"look": "plate", "range": {"m": 150}},
+    {"id": "T3", "look": "plate", "use": "steel", "range": {"m": 200}},
+    {"id": "T4", "look": "rack", "range": {"m": 250}, "parts": ["a plate as a word", {"name": "B", "shape": "round", "w_mm": 50}]}
+   ],
+   "steps": [
+    {"engage": [{"target": "T3", "rounds": 2}, "T4"]},
+    ["T4", 2],
+    {"engage": [{"target": "T4", "rounds": 2}]}
+   ],
+   "steps_complete": true,
+   "brief": "Two at T3, two at T4."
+  },
+  {
+   "id": "3",
+   "name": "Places, props and the rest as words",
+   "time": {"s": 90},
+   "rounds": 2,
+   "places": ["the mat", {"id": "box", "label": "The box", "look": "area", "outline": [{"x": 0, "y": 0}, "a corner", {"x": 2, "y": 0}, {"x": 2, "y": 2}]}],
+   "props": [7, {"id": "wall", "look": "wall", "line": [{"x": -1, "y": 3}, [1, 3]]}],
+   "targets": {"T1": {"range": {"m": 300}}},
+   "steps": [{"place": "box", "text": "Two at the plate"}],
+   "variants": ["for juniors, 60 s"],
+   "pictures": ["stage3.png", {"caption": "no file"}],
+   "errors": ["the stage's error as a line of text", {"what": "The time", "printed": "90 s", "did": "kept"}],
+   "brief": "From the box, two at the plate."
+  }
+ ]
+}

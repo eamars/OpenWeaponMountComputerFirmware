@@ -146,13 +146,6 @@ static void removed_tap(void *arg) {
 }
 
 /* A value read, not touched: its name over it, no fill (35.18) */
-static void value_box(lv_obj_t *scr, int x, int y, int w, const char *name, const char *value) {
-    lv_obj_t *col = st_stacked(st_box(scr, x, y, w, 96), 20);
-    lv_obj_set_style_pad_row(col, 2, 0);
-    st_line(col, name, ST_CAP, st_c->caption, w - 40);
-    st_line(col, value, ST_VALUE, st_c->ink, w - 40);
-}
-
 /* A rifle's values, two to a line under its label */
 static void values(lv_obj_t *scr, const st_rifle_t *r, bool all) {
     char v[6][40];
@@ -171,7 +164,8 @@ static void values(lv_obj_t *scr, const st_rifle_t *r, bool all) {
     int n = all ? 6 : 4;
     for (int i = 0; i < n; i++) {
         int k = all ? i : SHORT[i];
-        value_box(scr, ST_DETAIL_X + (i % 2) * (HALF + ST_GAP), ST_BODY_Y + 88 + (i / 2) * 112, HALF, NAMES[k], v[k]);
+        st_value_box(scr, ST_DETAIL_X + (i % 2) * (HALF + ST_GAP), ST_BODY_Y + 88 + (i / 2) * 112, HALF, NAMES[k],
+                     v[k]);
     }
 }
 

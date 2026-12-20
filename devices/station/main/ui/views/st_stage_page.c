@@ -113,10 +113,6 @@ static int name_w(const char *words) {
     return st_text_width(words, ST_VALUE) > w ? w : 0;
 }
 
-static void range_words(const st_target_t *t, char *out, int len) {
-    snprintf(out, len, "%s%g %s", t->range.approx ? "\xe2\x89\x88" : "", t->range.value, t->range.yards ? "yd" : "m");
-}
-
 static void fade_step(void *obj, int32_t v) {
     lv_obj_set_style_bg_opa(obj, (lv_opa_t)v, 0);
 }
@@ -160,7 +156,7 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds) {
             lv_obj_t *id = st_line(cell(row, COL_TARGET, 0), t->t->id, ST_VALUE, st_c->caption, name_w(t->t->id));
             lv_obj_set_style_text_decor(id, LV_TEXT_DECOR_STRIKETHROUGH, 0);
             if (t->range.set) {
-                range_words(t, s, sizeof s);
+                st_data_range_words(t->range, false, s, sizeof s);
                 lv_obj_t *r = st_line(cell(row, COL_RANGE, 0), s, ST_BODY, st_c->caption, 0);
                 lv_obj_set_style_text_decor(r, LV_TEXT_DECOR_STRIKETHROUGH, 0);
             }
@@ -180,7 +176,7 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds) {
             st_tag(cell(row, COL_RANGE, 0), "Range?", ST_CAP);
             continue;
         }
-        range_words(t, s, sizeof s);
+        st_data_range_words(t->range, false, s, sizeof s);
         if (t->bad_range) {
             st_tag(cell(row, COL_RANGE, 0), s, ST_CAP);           /* kept as written, to be checked */
         } else {
@@ -196,7 +192,7 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds) {
             snprintf(s, sizeof s, "%.1f", holds[i].h.drop);
             st_line(cell(row, COL_DROP, 0), s, ST_VALUE, st_c->ink, 0);
             lv_obj_t *g = st_spans(cell(row, COL_WIND, 0), COL_W[COL_WIND] - 16, ST_VALUE, 1);
-            snprintf(s, sizeof s, "%c%.1f", holds[i].h.right ? 'R' : 'L', holds[i].h.wind);
+            st_data_hold_words(holds[i].h.right, holds[i].h.wind, s, sizeof s);
             st_span(g, s, st_c->ink, ST_VALUE);
             snprintf(s, sizeof s, " /%.1f", holds[i].h.gust);
             st_span(g, s, st_c->caption, ST_CAP);
@@ -381,8 +377,10 @@ static main_t send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int 
             st_fade_in(tick, 200);                  /* Pull pressed: the tick draws in, once */
         }
         st_line(line, "On the rifle", 28, st_c->ink, 0);
-        snprintf(t, sizeof t, "since %s", st->sent_at);
-        st_line(col, t, ST_CAP, st_c->caption, 0);
+        if (st->sent_at[0]) {                       /* sent while the clock was not set: no time to say */
+            snprintf(t, sizeof t, "since %s", st->sent_at);
+            st_line(col, t, ST_CAP, st_c->caption, 0);
+        }
         st_focus_add(b, true);
         return MAIN_SEND;
     }

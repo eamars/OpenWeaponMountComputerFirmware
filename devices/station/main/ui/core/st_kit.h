@@ -30,6 +30,10 @@ void st_centred(lv_obj_t *parent, const char *label, int size, lv_color_t colour
 /* A column, centred in the height, its lines from the left, `pad` in from the sides (the boards' stacked) */
 lv_obj_t *st_stacked(lv_obj_t *parent, int pad);
 
+/* A value under its name, in a box w wide and 96 high at a place: the name a caption, the value large, each cut in
+ * the box */
+lv_obj_t *st_value_box(lv_obj_t *parent, int x, int y, int w, const char *name, const char *value);
+
 /* A grey button with its label and a caption under it */
 lv_obj_t *st_button(lv_obj_t *parent, int x, int y, int w, int h, const char *label, const char *sub);
 

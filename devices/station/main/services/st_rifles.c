@@ -93,33 +93,25 @@ typedef struct {
 } list_t;
 static list_t s_lists[2] = {{.removed = false}, {.removed = true}};
 
-static void listed(const char *file, void *ctx) {
-    list_t *l = ctx;
-    size_t len = strlen(file);
-    if (len <= 5 || strcmp(file + len - 5, ".json") != 0 || len - 5 >= sizeof l->at->name) {
-        return;
-    }
-    if (l->n == l->room) {
-        int room = l->room ? l->room * 2 : 16;
-        st_rifle_t *more = realloc(l->at, (size_t)room * sizeof *more);
-        if (!more) {
-            return;                 /* out of memory: the list shows the rifles it has room for */
-        }
-        l->at = more;
-        l->room = room;
-    }
-    char name[48];
-    memcpy(name, file, len - 5);
-    name[len - 5] = 0;
-    l->n += load(name, l->removed, &l->at[l->n]);
-}
-
 st_rifle_t *st_rifles_list(bool removed, int *n) {
     list_t *l = &s_lists[removed];
     char folder[200];
     folder_of(folder, sizeof folder, removed);
     l->n = 0;
-    st_card_each(folder, listed, l);
+    int named;
+    char (*names)[sizeof l->at->name] = (char (*)[sizeof l->at->name])st_card_names(folder, ".json",
+                                                                                   sizeof l->at->name, &named);
+    if (named > l->room) {
+        st_rifle_t *more = realloc(l->at, (size_t)named * sizeof *more);
+        if (more) {
+            l->at = more;
+            l->room = named;
+        }                           /* out of memory: the list shows the rifles it has room for */
+    }
+    for (int i = 0; i < named && l->n < l->room; i++) {
+        l->n += load(names[i], l->removed, &l->at[l->n]);
+    }
+    free(names);
     if (!st_platform_setting("rifle", s_in_use, sizeof s_in_use)) {
         s_in_use[0] = 0;
     }
@@ -291,41 +283,16 @@ bool st_rifles_remove(const char *name) {
     return move(name, true);
 }
 
-/* The kept rifles' names, gathered before any moves: a folder is not changed while it is read */
-typedef struct {
-    char (*at)[48];
-    int n, room;
-} names_t;
-
-static void gather(const char *file, void *ctx) {
-    names_t *l = ctx;
-    size_t len = strlen(file);
-    if (len <= 5 || len - 5 >= sizeof *l->at || strcmp(file + len - 5, ".json") != 0) {
-        return;
-    }
-    if (l->n == l->room) {
-        int room = l->room ? l->room * 2 : 16;
-        char (*more)[48] = realloc(l->at, (size_t)room * sizeof *more);
-        if (!more) {
-            return;
-        }
-        l->at = more;
-        l->room = room;
-    }
-    memcpy(l->at[l->n], file, len - 5);
-    l->at[l->n++][len - 5] = 0;
-}
-
 bool st_rifles_remove_all(void) {
     char folder[200];
     folder_of(folder, sizeof folder, false);
-    names_t l = {0};
-    st_card_each(folder, gather, &l);
+    int n;                          /* the names gathered before any moves: a folder is not changed while it is read */
+    char (*names)[48] = (char (*)[48])st_card_names(folder, ".json", 48, &n);
     bool ok = true;
-    for (int i = 0; i < l.n; i++) {
-        ok &= move(l.at[i], true);
+    for (int i = 0; i < n; i++) {
+        ok &= move(names[i], true);
     }
-    free(l.at);
+    free(names);
     st_platform_set_setting("rifle", "");
     return ok;
 }

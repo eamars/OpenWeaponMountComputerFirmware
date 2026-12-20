@@ -22,11 +22,18 @@ static bool exists(const char *path) {
     return f != NULL;
 }
 
-char *st_card_read(const char *path, size_t *len) {
+/* A write cut after the old file went leaves the new one whole as "<file>.new", the only copy: it takes its place.
+ * False when it is there and could not */
+static bool finish(const char *path) {
     char half[300];
     if (!exists(path) && with(half, sizeof half, path, NEW) && exists(half)) {
-        rename(half, path);         /* a write cut after the old file went: the new one is whole */
+        return rename(half, path) == 0;
     }
+    return true;
+}
+
+char *st_card_read(const char *path, size_t *len) {
+    finish(path);
     FILE *f = fopen(path, "rb");
     if (!f) {
         return NULL;
@@ -50,7 +57,7 @@ char *st_card_read(const char *path, size_t *len) {
 
 bool st_card_write(const char *path, const void *data, size_t len) {
     char part[300], whole[300];
-    if (!with(part, sizeof part, path, PART) || !with(whole, sizeof whole, path, NEW)) {
+    if (!with(part, sizeof part, path, PART) || !with(whole, sizeof whole, path, NEW) || !finish(path)) {
         return false;
     }
     FILE *f = fopen(part, "wb");
@@ -59,8 +66,14 @@ bool st_card_write(const char *path, const void *data, size_t len) {
     }
     bool ok = fwrite(data, 1, len, f) == len;
     ok &= fclose(f) == 0;           /* FAT writes the file's size and its clusters out on close */
-    remove(whole);                  /* one left by a cut before a read came to take it: this write is newer */
-    if (!ok || rename(part, whole) != 0) {
+    if (!ok) {
+        remove(part);               /* a full card: the file stays as it was */
+        return false;
+    }
+    /* a ".new" here was left by a cut before its old file went, which is still in place (finish() saw to that):
+     * this write is newer */
+    remove(whole);
+    if (rename(part, whole) != 0) {
         remove(part);
         return false;
     }
@@ -116,6 +129,47 @@ int st_card_each(const char *folder, void (*fn)(const char *name, void *ctx), vo
     each_t e = {fn, ctx, 0};
     st_platform_each(folder, one, &e);
     return e.n;
+}
+
+typedef struct {
+    const char *suffix;
+    size_t size;
+    char *at;
+    int n, room;
+} names_t;
+
+static void named(const char *name, void *ctx) {
+    names_t *l = ctx;
+    size_t len = strlen(name);
+    if (l->suffix) {
+        size_t tail = strlen(l->suffix);
+        if (len <= tail || strcmp(name + len - tail, l->suffix) != 0) {
+            return;
+        }
+        len -= tail;
+    }
+    if (len >= l->size) {
+        return;
+    }
+    if (l->n == l->room) {
+        int room = l->room ? l->room * 2 : 16;
+        char *more = realloc(l->at, (size_t)room * l->size);
+        if (!more) {
+            return;                 /* out of memory: the names there is room for */
+        }
+        l->at = more;
+        l->room = room;
+    }
+    char *at = l->at + (size_t)l->n++ * l->size;
+    memcpy(at, name, len);
+    at[len] = 0;
+}
+
+char *st_card_names(const char *folder, const char *suffix, size_t size, int *n) {
+    names_t l = {.suffix = suffix, .size = size};
+    st_card_each(folder, named, &l);
+    *n = l.n;
+    return l.at;
 }
 
 bool st_card_mkdir(const char *folder) {

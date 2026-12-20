@@ -1,6 +1,6 @@
 /*
- * The match file (owmc-match/2) read into match_model.h's structures. Lenient: what is not known is skipped and
- * named in `ignored`; only a file that is not a match file is refused.
+ * The match file (owmc-match/2) read into match_model.h's structures. Lenient: what is not known, and a list's item of
+ * the wrong shape, is skipped and named in `ignored`; only a file that is not a match file is refused.
  */
 #include "match_model.h"
 
@@ -40,6 +40,9 @@ static void note_ignored(reader_t *r, const char *fmt, ...) {
 
 /* Every key of an object that is not in the list is named, so nothing passes in silence. */
 static void check_keys(reader_t *r, const cJSON *obj, const char *const *known) {
+    if (!cJSON_IsObject(obj)) {
+        return;                     /* only an object's items have keys */
+    }
     const cJSON *item;
     cJSON_ArrayForEach(item, obj) {
         bool found = false;
@@ -94,9 +97,42 @@ static int get_enum(reader_t *r, const cJSON *obj, const char *key, const char *
     return fallback;
 }
 
-static void *array_of(const cJSON *arr, size_t size, int *n) {
-    *n = cJSON_IsArray(arr) ? cJSON_GetArraySize(arr) : 0;
+/* A list of objects, room for those it holds: an item that is not an object, or (with `need`) has no text at that
+ * key, is named and left out, as is a value that is not a list. Read it with next_object(), which skips the same. */
+static void *objects_of(reader_t *r, const cJSON *arr, const char *key, const char *need, size_t size, int *n) {
+    *n = 0;
+    if (arr && !cJSON_IsArray(arr)) {
+        note_ignored(r, "%s: not a list", key);
+    }
+    if (!cJSON_IsArray(arr)) {
+        return NULL;
+    }
+    int i = 0;
+    const cJSON *item;
+    cJSON_ArrayForEach(item, arr) {
+        if (!cJSON_IsObject(item)) {
+            note_ignored(r, "%s[%d]: not an object", key, i);
+        } else if (need && !get_text(item, need)) {
+            note_ignored(r, "%s[%d]: no %s", key, i, need);
+        } else {
+            (*n)++;
+        }
+        i++;
+    }
     return *n ? calloc((size_t)*n, size) : NULL;
+}
+
+/* The next item objects_of() kept, from `*item` on (the list's first item to begin); its place in the list in `*i` */
+static const cJSON *next_object(const cJSON **item, int *i, const char *need) {
+    while (*item) {
+        const cJSON *v = *item;
+        *item = v->next;
+        (*i)++;
+        if (cJSON_IsObject(v) && (!need || get_text(v, need))) {
+            return v;
+        }
+    }
+    return NULL;
 }
 
 static void push_path(reader_t *r, char *saved, const char *fmt, ...) {
@@ -125,10 +161,12 @@ static match_point_t read_point(const cJSON *v) {
     return p;
 }
 
-static match_point_t *read_line(const cJSON *v, int *n) {
-    match_point_t *pts = array_of(v, sizeof *pts, n);
-    for (int i = 0; i < *n; i++) {
-        pts[i] = read_point(cJSON_GetArrayItem(v, i));
+static match_point_t *read_line(reader_t *r, const cJSON *v, const char *key, int *n) {
+    match_point_t *pts = objects_of(r, v, key, NULL, sizeof *pts, n);
+    const cJSON *item = cJSON_IsArray(v) ? v->child : NULL;
+    int i = -1;
+    for (int k = 0; k < *n; k++) {
+        pts[k] = read_point(next_object(&item, &i, NULL));
     }
     return pts;
 }
@@ -159,11 +197,13 @@ static match_time_t read_time(const cJSON *v) {
     return t;
 }
 
-static match_part_t *read_parts(reader_t *r, const cJSON *arr, int *n) {
+static match_part_t *read_parts(reader_t *r, const cJSON *arr, const char *key, int *n) {
     static const char *const KNOWN[] = {"name", "shape", "w_mm", "h_mm", "colour", "points", NULL};
-    match_part_t *parts = array_of(arr, sizeof *parts, n);
+    match_part_t *parts = objects_of(r, arr, key, NULL, sizeof *parts, n);
+    const cJSON *item = cJSON_IsArray(arr) ? arr->child : NULL;
+    int j = -1;
     for (int i = 0; i < *n; i++) {
-        const cJSON *p = cJSON_GetArrayItem(arr, i);
+        const cJSON *p = next_object(&item, &j, NULL);
         check_keys(r, p, KNOWN);
         parts[i].name = get_text(p, "name");
         parts[i].shape = get_enum(r, p, "shape", SHAPES, MATCH_SHAPE_NONE);
@@ -196,11 +236,11 @@ static void read_target_body(reader_t *r, const cJSON *v, match_target_t *t) {
     get_number(v, "h_mm", &t->h_mm);
     if (cJSON_GetObjectItemCaseSensitive(v, "parts")) {
         free(t->parts);
-        t->parts = read_parts(r, cJSON_GetObjectItemCaseSensitive(v, "parts"), &t->n_parts);
+        t->parts = read_parts(r, cJSON_GetObjectItemCaseSensitive(v, "parts"), "parts", &t->n_parts);
     }
     if (cJSON_GetObjectItemCaseSensitive(v, "zones")) {
         free(t->zones);
-        t->zones = read_parts(r, cJSON_GetObjectItemCaseSensitive(v, "zones"), &t->n_zones);
+        t->zones = read_parts(r, cJSON_GetObjectItemCaseSensitive(v, "zones"), "zones", &t->n_zones);
     }
     if ((s = get_text(v, "size_text"))) {
         t->size_text = s;
@@ -221,9 +261,10 @@ static void read_target(reader_t *r, const cJSON *v, const cJSON *defs, match_ta
     check_keys(r, v, KNOWN);
     t->id = get_text(v, "id");
     const char *use = get_text(v, "use");
-    const cJSON *def = use ? cJSON_GetObjectItemCaseSensitive(defs, use) : NULL;
-    if (use && !def) {
+    const cJSON *def = use && cJSON_IsObject(defs) ? cJSON_GetObjectItemCaseSensitive(defs, use) : NULL;
+    if (use && !cJSON_IsObject(def)) {
         note_ignored(r, "use: %s (no such def)", use);
+        def = NULL;
     }
     if (def) {
         check_keys(r, def, DEF_KNOWN);
@@ -254,7 +295,7 @@ static void read_place(reader_t *r, const cJSON *v, const cJSON *defs, match_pla
     p->on = get_text(v, "on");
     p->text = get_text(v, "text");
     p->at = read_point(cJSON_GetObjectItemCaseSensitive(v, "at"));
-    p->outline = read_line(cJSON_GetObjectItemCaseSensitive(v, "outline"), &p->n_outline);
+    p->outline = read_line(r, cJSON_GetObjectItemCaseSensitive(v, "outline"), "outline", &p->n_outline);
     p->range = read_range(r, cJSON_GetObjectItemCaseSensitive(v, "range"));
 }
 
@@ -269,8 +310,8 @@ static void read_prop(reader_t *r, const cJSON *v, const cJSON *defs, match_prop
     p->look = get_enum(r, v, "look", LOOKS, MATCH_PROP_OTHER);
     p->text = get_text(v, "text");
     p->at = read_point(cJSON_GetObjectItemCaseSensitive(v, "at"));
-    p->line = read_line(cJSON_GetObjectItemCaseSensitive(v, "line"), &p->n_line);
-    p->outline = read_line(cJSON_GetObjectItemCaseSensitive(v, "outline"), &p->n_outline);
+    p->line = read_line(r, cJSON_GetObjectItemCaseSensitive(v, "line"), "line", &p->n_line);
+    p->outline = read_line(r, cJSON_GetObjectItemCaseSensitive(v, "outline"), "outline", &p->n_outline);
 }
 
 static void read_step(reader_t *r, const cJSON *v, const cJSON *defs, match_step_t *st) {
@@ -282,9 +323,11 @@ static void read_step(reader_t *r, const cJSON *v, const cJSON *defs, match_step
     check_keys(r, v, KNOWN);
     st->place = get_text(v, "place");
     const cJSON *engage = cJSON_GetObjectItemCaseSensitive(v, "engage");
-    st->engage = array_of(engage, sizeof *st->engage, &st->n_engage);
+    st->engage = objects_of(r, engage, "engage", NULL, sizeof *st->engage, &st->n_engage);
+    const cJSON *item = cJSON_IsArray(engage) ? engage->child : NULL;
+    int j = -1;
     for (int i = 0; i < st->n_engage; i++) {
-        const cJSON *e = cJSON_GetArrayItem(engage, i);
+        const cJSON *e = next_object(&item, &j, NULL);
         check_keys(r, e, ENGAGE_KNOWN);
         st->engage[i].target = get_text(e, "target");
         st->engage[i].part = get_text(e, "part");
@@ -311,11 +354,13 @@ static void read_step(reader_t *r, const cJSON *v, const cJSON *defs, match_step
 static void read_errors(reader_t *r, const cJSON *v, match_error_t **out, int *n) {
     static const char *const KNOWN[] = {"what", "printed", "did", NULL};
     const cJSON *arr = cJSON_GetObjectItemCaseSensitive(v, "errors");
-    *out = array_of(arr, sizeof **out, n);
+    *out = objects_of(r, arr, "errors", NULL, sizeof **out, n);
+    const cJSON *item = cJSON_IsArray(arr) ? arr->child : NULL;
+    int j = -1;
     for (int i = 0; i < *n; i++) {
-        const cJSON *e = cJSON_GetArrayItem(arr, i);
+        const cJSON *e = next_object(&item, &j, NULL);
         char saved[sizeof r->path];
-        push_path(r, saved, "errors[%d]", i);
+        push_path(r, saved, "errors[%d]", j);
         check_keys(r, e, KNOWN);
         strcpy(r->path, saved);
         (*out)[i] = (match_error_t){.what = get_text(e, "what"), .printed = get_text(e, "printed"),
@@ -323,14 +368,18 @@ static void read_errors(reader_t *r, const cJSON *v, match_error_t **out, int *n
     }
 }
 
-#define EACH(arr_key, field, n_field, type, reader)                                          \
+/* Each object of the list at arr_key, read by `reader`; `need`: a key without which an item is left out (named) */
+#define EACH(arr_key, need, field, n_field, type, reader)                                        \
     do {                                                                                          \
         const cJSON *arr_ = cJSON_GetObjectItemCaseSensitive(v, arr_key);                         \
-        s->field = array_of(arr_, sizeof(type), &s->n_field);                                     \
+        s->field = objects_of(r, arr_, arr_key, need, sizeof(type), &s->n_field);                 \
+        const cJSON *item_ = cJSON_IsArray(arr_) ? arr_->child : NULL;                            \
+        int j_ = -1;                                                                              \
         for (int i_ = 0; i_ < s->n_field; i_++) {                                                 \
+            const cJSON *o_ = next_object(&item_, &j_, need);                                     \
             char saved_[96];                                                                      \
-            push_path(r, saved_, "%s[%d]", arr_key, i_);                                          \
-            reader(r, cJSON_GetArrayItem(arr_, i_), defs, &s->field[i_]);                         \
+            push_path(r, saved_, "%s[%d]", arr_key, j_);                                          \
+            reader(r, o_, defs, &s->field[i_]);                                                   \
             strcpy(r->path, saved_);                                                              \
         }                                                                                         \
     } while (0)
@@ -354,24 +403,28 @@ static void read_stage(reader_t *r, const cJSON *v, const cJSON *defs, match_sta
     s->has_points = get_number(v, "points", &s->points);
     const cJSON *frame = cJSON_GetObjectItemCaseSensitive(v, "frame");
     s->frame = cJSON_IsObject(frame) ? get_enum(r, frame, "unit", FRAMES, MATCH_FRAME_NONE) : MATCH_FRAME_NONE;
-    EACH("places", places, n_places, match_place_t, read_place);
-    EACH("targets", targets, n_targets, match_target_t, read_target);
-    EACH("props", props, n_props, match_prop_t, read_prop);
-    EACH("steps", steps, n_steps, match_step_t, read_step);
+    EACH("places", NULL, places, n_places, match_place_t, read_place);
+    EACH("targets", "id", targets, n_targets, match_target_t, read_target);  /* a target is known by its id */
+    EACH("props", NULL, props, n_props, match_prop_t, read_prop);
+    EACH("steps", NULL, steps, n_steps, match_step_t, read_step);
     s->steps_complete = get_bool(v, "steps_complete", false);
     const cJSON *vars = cJSON_GetObjectItemCaseSensitive(v, "variants");
-    s->variants = array_of(vars, sizeof *s->variants, &s->n_variants);
+    s->variants = objects_of(r, vars, "variants", NULL, sizeof *s->variants, &s->n_variants);
+    const cJSON *item = cJSON_IsArray(vars) ? vars->child : NULL;
+    int j = -1;
     for (int i = 0; i < s->n_variants; i++) {
-        const cJSON *va = cJSON_GetArrayItem(vars, i);
+        const cJSON *va = next_object(&item, &j, NULL);
         s->variants[i].who = get_text(va, "for");
         s->variants[i].time = read_time(cJSON_GetObjectItemCaseSensitive(va, "time"));
         s->variants[i].rounds = get_count(va, "rounds");
         s->variants[i].text = get_text(va, "text");
     }
     const cJSON *pics = cJSON_GetObjectItemCaseSensitive(v, "pictures");
-    s->pictures = array_of(pics, sizeof *s->pictures, &s->n_pictures);
+    s->pictures = objects_of(r, pics, "pictures", "file", sizeof *s->pictures, &s->n_pictures);
+    item = cJSON_IsArray(pics) ? pics->child : NULL;
+    j = -1;
     for (int i = 0; i < s->n_pictures; i++) {
-        s->pictures[i] = get_text(cJSON_GetArrayItem(pics, i), "file");
+        s->pictures[i] = get_text(next_object(&item, &j, "file"), "file");
     }
     const cJSON *notes = cJSON_GetObjectItemCaseSensitive(v, "notes");
     s->n_notes = cJSON_IsArray(notes) ? cJSON_GetArraySize(notes) : 0;
@@ -430,10 +483,18 @@ match_t *match_read(const char *json_text, size_t len, char problem[MATCH_PROBLE
     m->date = get_text(match, "date");
     m->word = get_text(match, "word");
     const cJSON *defs = cJSON_GetObjectItemCaseSensitive(root, "defs");
-    m->stages = array_of(stages, sizeof *m->stages, &m->n_stages);
+    m->stages = objects_of(&r, stages, "stages", NULL, sizeof *m->stages, &m->n_stages);
+    if (m->n_stages == 0) {
+        set_problem(problem, "a match file needs a match with a name, and stages");
+        match_free(m);
+        return NULL;
+    }
+    const cJSON *item = stages->child;
+    int j = -1;
     for (int i = 0; i < m->n_stages; i++) {
-        snprintf(r.path, sizeof r.path, "stages[%d]", i);
-        read_stage(&r, cJSON_GetArrayItem(stages, i), defs, &m->stages[i]);
+        const cJSON *st = next_object(&item, &j, NULL);
+        snprintf(r.path, sizeof r.path, "stages[%d]", j);
+        read_stage(&r, st, defs, &m->stages[i]);
         if (!m->stages[i].id) {             /* kept, named "?", and said (it can't be planned) */
             m->stages[i].id = "?";
             m->stages[i].no_id = true;

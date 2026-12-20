@@ -1,8 +1,8 @@
 /*
  * The card's files (ADR-035, Storage): every file the station keeps is read and written whole through here, so a
  * power cut loses nothing kept. A write goes to "<file>.part", becomes "<file>.new" once whole, and then takes the
- * old one's place; a read that finds only the ".new" (the cut came between) finishes the swap first, and a ".part"
- * is never read. Folders are listed with no limit.
+ * old one's place; a read or a write that finds only the ".new" (the cut came between) finishes the swap first, a
+ * write that fails leaves both as they were, and a ".part" is never read. Folders are listed with no limit.
  */
 #pragma once
 
@@ -23,5 +23,10 @@ bool st_card_move(const char *from, const char *to);
 
 /* Each name in a folder (files and folders, not the parts of a write), in no order; how many */
 int st_card_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx);
+
+/* The names in a folder, as st_card_each gives them, all of them: with `suffix` (".json"), only those ending in it,
+ * the suffix cut. Each in `size` chars, a name too long for them left out. A block of *n names `size` apart, in no
+ * order; free() it (NULL with none). Its own memory each call: callable from any task */
+char *st_card_names(const char *folder, const char *suffix, size_t size, int *n);
 
 bool st_card_mkdir(const char *folder);

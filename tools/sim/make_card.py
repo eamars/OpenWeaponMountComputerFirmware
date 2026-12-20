@@ -25,6 +25,7 @@ PRONE_BRIEF = ("From the start, go prone at the mat and shoot the plates from ne
 CHANGE_NOTE = "T5 damaged: pulled, its two rounds on T4."
 
 MATCH = "2027-03-06_rimfire-prs-round-two"
+DAY = "2027-03-06"                          # the record's times on the match day: "2027-03-06T08:12", as the station's
 ROUNDS = {7: 12, 9: 12, 10: 12}             # ten stages of 10 to 12 rounds, 106 in all, as 35.1 says
 
 
@@ -119,7 +120,7 @@ def main():
     for n, _, ranges, state, time in sb.STAGES:
         rec = {}
         if state in ("sent", "again"):
-            rec = {"record": {"sent": [{"at": time, "wind": wind_then if state == "again" else
+            rec = {"record": {"sent": [{"at": f"{DAY}T{time}", "wind": wind_then if state == "again" else
                                         {"speed_ms": 2.0, "gust_ms": 3.5, "from_deg": 290}}],
                               "on_rifle": state == "again"}}
         if state == "ready":
@@ -156,7 +157,8 @@ def main():
     (card3 / "plan.json").write_text(json.dumps({"stages": stages3}, indent=1), encoding="utf-8")
     write_rifles(HERE / "card_targets" / "rifles")
 
-    # 35.7's card: stage 4 sent before the match, then T5 damaged at 10:40 and its rounds moved to T4
+    # 35.7's card: stage 4 sent before the match, then T5 damaged at 10:40 and its rounds moved to T4: the match's
+    # first change (each is numbered, "changes" their count; the record's sent_change names the one the rifle has)
     card7 = HERE / "card_changed" / "matches" / MATCH
     card7.mkdir(parents=True, exist_ok=True)
     (card7 / "match.json").write_text((folder / "match.json").read_text(encoding="utf-8"), encoding="utf-8")
@@ -164,11 +166,12 @@ def main():
     shots = [dict(label=f"Position {i + 1}", target=f"T{i + 1}", rounds=2) for i in range(4)]
     shots.append(dict(label="Position 5", target="T4", rounds=2, was="T5"))
     stages7["4"] = {"added": stages["4"]["added"],
-                    "record": {"sent": [{"at": "08:55", "wind": {"speed_ms": 2.0, "gust_ms": 3.5, "from_deg": 290}}],
+                    "record": {"sent": [{"at": f"{DAY}T08:55",
+                                         "wind": {"speed_ms": 2.0, "gust_ms": 3.5, "from_deg": 290}}],
                                "on_rifle": False},
-                    "changed": {"at": "10:40", "reason": "Target damaged", "pulled": ["T5"], "shots": shots,
-                                "note": CHANGE_NOTE}}
-    (card7 / "plan.json").write_text(json.dumps({"stages": stages7}, indent=1), encoding="utf-8")
+                    "changed": {"n": 1, "at": f"{DAY}T10:40", "reason": "Target damaged", "pulled": ["T5"],
+                                "shots": shots, "note": CHANGE_NOTE}}
+    (card7 / "plan.json").write_text(json.dumps({"changes": 1, "stages": stages7}, indent=1), encoding="utf-8")
     write_rifles(HERE / "card_changed" / "rifles")
 
     # 35.9's card: the match files written to break the rules (samples/extremes_*.json), each as it is

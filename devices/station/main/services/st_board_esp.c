@@ -109,15 +109,14 @@ static void power_start(void) {
         esp_io_expander_set_level(s_io1, PIN_CHG_EN, 1);       /* the Tab5 charges the battery while it is on */
     }
     char v[8] = "";
-    s_power.fast_charge = st_platform_setting("fast_charge", v, sizeof v) && strcmp(v, "1") == 0;
-    s_power.usb_out = !(st_platform_setting("usb_out", v, sizeof v) && strcmp(v, "0") == 0);
-    st_platform_set_fast_charge(s_power.fast_charge);
-    st_platform_set_usb_out(s_power.usb_out);
+    st_platform_set_fast_charge(st_platform_setting("fast_charge", v, sizeof v) && strcmp(v, "1") == 0);
+    st_platform_set_usb_out(!(st_platform_setting("usb_out", v, sizeof v) && strcmp(v, "0") == 0));
 }
 
+/* The monitor's readings; only they are written back, so a setting changed by another task meanwhile stays */
 static void power_read(void) {
     uint16_t bus, cur;
-    st_power_t p = s_power;
+    st_power_t p = {0};
     p.known = s_ina && ina_read16(0x02, &bus) && ina_read16(0x04, &cur);
     if (p.known) {
         p.pack_mv = (int)(bus * 1.25);
@@ -128,7 +127,13 @@ static void power_read(void) {
         p.charging = p.current_ma > 10;
     }
     taskENTER_CRITICAL(&s_lock);
-    s_power = p;
+    s_power.known = p.known;
+    if (p.known) {                  /* not answering: the last readings are kept, as before, with known false */
+        s_power.pack_mv = p.pack_mv;
+        s_power.current_ma = p.current_ma;
+        s_power.percent = p.percent;
+        s_power.charging = p.charging;
+    }
     taskEXIT_CRITICAL(&s_lock);
 }
 
@@ -148,13 +153,17 @@ void st_platform_set_fast_charge(bool on) {
     if (s_io1) {
         esp_io_expander_set_level(s_io1, PIN_NCHG_QC, on ? 0 : 1);
     }
+    taskENTER_CRITICAL(&s_lock);
     s_power.fast_charge = on;
+    taskEXIT_CRITICAL(&s_lock);
     st_platform_set_setting("fast_charge", on ? "1" : "0");
 }
 
 void st_platform_set_usb_out(bool on) {
     bsp_feature_enable(BSP_FEATURE_USB, on);
+    taskENTER_CRITICAL(&s_lock);
     s_power.usb_out = on;
+    taskEXIT_CRITICAL(&s_lock);
     st_platform_set_setting("usb_out", on ? "1" : "0");
 }
 

@@ -273,14 +273,16 @@ would carry them, and a station and its units could disagree in the field.
 devices/
   rifle/                                   the rifle's unit
     CMakeLists.txt  main/  sdkconfig.defaults*  partitions.csv  dependencies.lock
-    components/                            its own drivers: bno08x, esp_lcd_touch_ft3168, XPowersLib, the patched
-                                           esp_driver_usb_serial_jtag
+    components/                            its own drivers: bno08x, esp_lcd_touch_ft3168, XPowersLib
   station/                                 the station: the Tab5
-    CMakeLists.txt  main/{app,services,ui,fonts,skins}  sdkconfig.defaults*  partitions.csv  dependencies.lock
+    CMakeLists.txt  main/{app,services,ui,tools,fonts,skins}  sdkconfig.defaults*  partitions.csv  dependencies.lock
     components/match/                      the match file's reader, the station's own
+    components/radio_image/                the C6's radio, carried in the station's image
+    radio/                                 the C6's radio, a project of its own, built with the station
   timer/                                   reserved for the shot timer (ADR-036): no project yet
 components/                                the parts two devices or more use
-  resolver/  kestrel_link/                 today
+  resolver/  kestrel_link/  kestrel_service/  common/  wifi_service/  ota_update/  rc_snap/
+  esp_driver_usb_serial_jtag/              the patched copy of ESP-IDF's, for the unit's and the station's consoles
   owmc_link/                               reserved: the link's messages, written in step 6
 cmake/device.cmake                         what every device's project includes
 tools/                                     host tools
@@ -310,9 +312,12 @@ tools/                                     host tools
   |---|---|---|
   | The link's messages (`owmc_link`) | not written | Step 6: written as a shared part |
   | The rifles, the weather and the stage, out of `ballistics.c` without its calls into the unit's services | the unit's `main/services` | Step 6, when the station gives the resolver a rifle |
-  | The Kestrel's Bluetooth side (`kestrel_service`) | the unit's `main/services` | When the station reads a Kestrel (step 5 tries it, step 6 uses it) |
-  | The settings' storage and a device's number (`common`) | the unit's `main/common` | When the station keeps a settings record as the unit does |
-  | The remote control (`remote_control`, its transports, the snap) | the unit's `main/tools` | Step 5, if the station is to be driven and snapped on a Tab5 as a unit is |
+  | The Kestrel's Bluetooth side (`kestrel_service`) | `components/kestrel_service`, each device filling in its port | Moved in step 6, when the station read a Kestrel |
+  | The settings' storage and a device's number (`common`) | `components/common` | Moved in step 6, with the Kestrel service |
+  | Wi-Fi (`wifi_service`) and the update's engine (`ota_update`) | `components/`, each device filling in its port | Moved in step 6, for the station's Wi-Fi and update |
+  | The patched USB console (`esp_driver_usb_serial_jtag`) | `components/` | Moved in step 5, for the station's remote control |
+  | The remote control's snap (`rc_snap`) | `components/rc_snap` | Moved for the station's remote control (step 5) |
+  | The rest of the remote control (`remote_control`, its transports) | the unit's `main/tools`; the station has its own (`st_remote.c`) | Not moved |
   | The QSPI AMOLED's flush and its LVGL port | the unit's `main/board` | ADR-036, if the StopWatch's panel takes the unit's path; measured there |
   | IBM Plex Sans Condensed and its generator | the station's `main/fonts` | ADR-036: the timer's face is set in it, at its own sizes |
 
@@ -1335,7 +1340,7 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 - [ ] The owner approves format 2 ([match_file.md](match_file.md)): no discipline, the catalogue of looks, where
       things stand, the course of fire.
 - [x] The match's screens as the firmware's own code (`devices/station/components/match`), drawn on a PC by
-      `tools/station_sim`: the 7 samples and the 48 files in format 2 draw, 450 stage pages, none refused; each
+      `tools/sim`: the 7 samples and the 48 files in format 2 draw, 450 stage pages, none refused; each
       stage's main action follows from its data alone (Add targets on 32, Find ranges on 107, as counted from the
       files) (2026-12-19).
 - [x] Format 2 decoded blind from three kinds format 1 could not hold (pistol stage drawings, a fullbore programme,

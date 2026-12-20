@@ -98,6 +98,13 @@ static void centre_of(lv_obj_t *o, int *x, int *y) {
     *y = (a.y1 + a.y2) / 2;
 }
 
+/* A thing on the rail: its centre on the rail's glass, right of the content (35.18) */
+static bool in_rail(lv_obj_t *o) {
+    int x, y;
+    centre_of(o, &x, &y);
+    return x >= ST_GLASS_X;
+}
+
 /* The nearest focusable thing in a direction: along it first, then across */
 static void move_in(int dx, int dy, bool rail_only) {
     if (s_at < 0 || s_n_focus == 0) {
@@ -110,11 +117,11 @@ static void move_in(int dx, int dy, bool rail_only) {
         if (i == s_at) {
             continue;
         }
-        int x, y;
-        centre_of(s_focus[i], &x, &y);
-        if (rail_only && x >= ST_CONTENT_X) {
+        if (rail_only && !in_rail(s_focus[i])) {
             continue;
         }
+        int x, y;
+        centre_of(s_focus[i], &x, &y);
         long along = (long)(x - x0) * dx + (long)(y - y0) * dy;
         long across = labs((long)(x - x0) * dy) + labs((long)(y - y0) * dx);
         if (along <= 0) {
@@ -324,7 +331,6 @@ bool st_nav_open(const char *path) {
     return true;
 }
 
-/* Tab: from the rail to the content and back, to the first thing the keys reach there */
 /* Tab: the keys from the content to the rail and back. On the rail the arrows move between its actions; in the
  * content they work the page. The focus starts on the rail's main action with the keys on the content, so the first
  * Tab only gives the rail the keys. */
@@ -332,17 +338,13 @@ static void across(void) {
     if (s_at < 0 || s_n_focus == 0) {
         return;
     }
-    int x, y;
-    centre_of(s_focus[s_at], &x, &y);
-    bool at_rail = x < ST_CONTENT_X;
+    bool at_rail = in_rail(s_focus[s_at]);
     if (at_rail && !s_on_rail) {
         s_on_rail = true;
         return;
     }
     for (int i = 0; i < s_n_focus; i++) {
-        int fx, fy;
-        centre_of(s_focus[i], &fx, &fy);
-        if ((fx < ST_CONTENT_X) != at_rail) {
+        if (in_rail(s_focus[i]) != at_rail) {
             ring(false);
             s_at = i;
             ring(true);
@@ -352,14 +354,9 @@ static void across(void) {
     s_on_rail = !at_rail;
 }
 
-/* The focus on the rail: an action left of the content */
+/* The focus on the rail: one of its actions */
 static bool on_rail(void) {
-    if (s_at < 0 || s_at >= s_n_focus) {
-        return false;
-    }
-    int x, y;
-    centre_of(s_focus[s_at], &x, &y);
-    return x < ST_CONTENT_X;
+    return s_at >= 0 && s_at < s_n_focus && in_rail(s_focus[s_at]);
 }
 
 void st_nav_modal(void (*key)(uint32_t key)) {

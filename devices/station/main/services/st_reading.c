@@ -36,15 +36,6 @@ const char *st_reading_state(int state) {
     return "unknown";
 }
 
-/* A range as the shooter checks it against the paper: "113 m", "~488 m", "412 yd", "?" */
-static void range_words(match_range_t r, char *out, size_t len) {
-    if (!r.set) {
-        snprintf(out, len, "?");
-    } else {
-        snprintf(out, len, "%s%g %s", r.approx ? "~" : "", r.value, r.yards ? "yd" : "m");
-    }
-}
-
 /* Its sizes in millimetres, the largest first ("100/50 mm"), "?" with none: only the numbers the station uses */
 static void size_words(const match_target_t *t, char *out, size_t len) {
     out[0] = 0;
@@ -164,7 +155,7 @@ cJSON *st_reading(void) {
         for (int q = 0; q < st.n; q++) {
             const st_target_t *t = &st.t[q];
             char rw[24], sw[48], line[96];
-            range_words(t->range, rw, sizeof rw);
+            st_data_range_words(t->range, true, rw, sizeof rw);     /* "~": plain for an agent */
             size_words(t->t, sw, sizeof sw);
             snprintf(line, sizeof line, "%s %s%s %s%s", t->t->id, rw, t->found ? " (added)" : "", sw,
                      t->pulled ? " (pulled at the match)" : "");
@@ -296,9 +287,9 @@ cJSON *st_reading_worked_out(int stage) {
             char c[2] = {rows[i].letter, 0}, h[16];
             cJSON_AddStringToObject(o, "row", c);
             cJSON_AddNumberToObject(o, "drop", rows[i].h.drop);
-            snprintf(h, sizeof h, "%c%.1f", rows[i].h.right ? 'R' : 'L', rows[i].h.wind);
+            st_data_hold_words(rows[i].h.right, rows[i].h.wind, h, sizeof h);
             cJSON_AddStringToObject(o, "wind", h);
-            snprintf(h, sizeof h, "%c%.1f", rows[i].h.right ? 'R' : 'L', rows[i].h.gust);
+            st_data_hold_words(rows[i].h.right, rows[i].h.gust, h, sizeof h);
             cJSON_AddStringToObject(o, "gust", h);
         }
         cJSON_AddItemToArray(ts, o);

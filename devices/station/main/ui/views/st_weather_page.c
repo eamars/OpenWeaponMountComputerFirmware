@@ -43,13 +43,6 @@ static void source_tap(void *arg) {
 }
 
 /* A value read, not touched: its name over it, no fill (35.18) */
-static void value_box(lv_obj_t *scr, int x, int y, int w, const char *name, const char *value) {
-    lv_obj_t *col = st_stacked(st_box(scr, x, y, w, 96), 20);
-    lv_obj_set_style_pad_row(col, 2, 0);
-    st_line(col, name, ST_CAP, st_c->caption, w - 40);
-    st_line(col, value, ST_VALUE, st_c->ink, w - 40);
-}
-
 static void build(lv_obj_t *scr, int arg) {
     (void)arg;
     st_frame(scr, "Weather", ST_FRAME_BACK);
@@ -76,14 +69,14 @@ static void build(lv_obj_t *scr, int arg) {
             }
         }
         snprintf(name, sizeof name, "%s%s", NAMES[i], wx.kestrel && wx.by_hand[i] ? " \xe2\x80\xa2 by hand" : "");
-        value_box(scr, xs[i], i < 2 ? ST_BODY_Y : ROW2, i < 2 ? hw : THIRD, name, v);
+        st_value_box(scr, xs[i], i < 2 ? ST_BODY_Y : ROW2, i < 2 ? hw : THIRD, name, v);
     }
     char dav[24] = "\xe2\x80\x93";
     if (wx.known[ST_W_TEMPERATURE] && wx.known[ST_W_PRESSURE] && wx.known[ST_W_HUMIDITY]) {
         snprintf(dav, sizeof dav, "%.0f m", st_density_altitude(wx.value[ST_W_TEMPERATURE], wx.value[ST_W_PRESSURE],
                                                                wx.value[ST_W_HUMIDITY]));
     }
-    value_box(scr, ST_CONTENT_X + 2 * (THIRD + ST_GAP), ROW2, THIRD, "Density altitude", dav);
+    st_value_box(scr, ST_CONTENT_X + 2 * (THIRD + ST_GAP), ROW2, THIRD, "Density altitude", dav);
 
     /* the wind: where it came from and how strong over ten minutes, the wind in use, the window it is taken over */
     static st_reading_t readings[640];
@@ -99,7 +92,7 @@ static void build(lv_obj_t *scr, int arg) {
     if (w.known) {
         snprintf(v, sizeof v, "%.1f / %.1f m/s from %.0f\xc2\xb0", w.speed_ms, w.gust_ms, w.from_deg);
     }
-    value_box(scr, RX, ROW3, RW, name, v);
+    st_value_box(scr, RX, ROW3, RW, name, v);
     st_speed_strip(st_box(scr, RX, ROW3 + 96 + ST_GAP, RW, DIAL - 2 * (96 + ST_GAP)), readings, n, window);
     static const int SPANS[3] = {2, 5, 10};
     int sw = (RW - 2 * ST_GAP) / 3;

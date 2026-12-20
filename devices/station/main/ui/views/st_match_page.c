@@ -121,7 +121,7 @@ static void state_words(lv_obj_t *parent, const st_stage_t *st) {
         st_tag_tight(parent, "Send again", ST_CAP);
         break;
     case ST_STATE_SENT:
-        snprintf(t, sizeof t, "Sent %s", st->sent_at);
+        snprintf(t, sizeof t, "Sent%s%s", st->sent_at[0] ? " " : "", st->sent_at);    /* no time: clock not set */
         st_line(parent, t, ST_CAP, st_c->caption, 0);
         break;
     case ST_STATE_FIND:

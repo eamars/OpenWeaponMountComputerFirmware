@@ -43,12 +43,13 @@ typedef struct {
     int n;                      /* its targets, no-shoots left out */
     st_target_t t[ST_TARGETS_MAX];
     st_state_t state;
-    char sent_at[8];            /* when it was last sent, "" when never */
+    bool sent;                  /* sent to the rifle at least once (its record says so) */
+    char sent_at[8];            /* when it was last sent, "08:42"; "" when never, or sent while the clock was not set */
     double sent_wind_ms, sent_gust_ms, sent_from_deg;
     char cant[112];             /* why it can't be planned, "" when it can */
     bool changed;               /* changed at the match (35.7) */
     bool change_unsent;         /* changed since it was sent: it goes again */
-    char changed_at[8];
+    char changed_at[8];         /* when, "10:40"; "" when made while the clock was not set */
     char change_note[128];      /* the change in words, under the matchbook's */
 } st_stage_t;
 
@@ -173,3 +174,10 @@ typedef struct {
 
 /* Each target's row; the number of rows the stage takes on the rifle's card */
 int st_data_rows(const st_stage_t *st, st_row_t *rows);
+
+/* A wind hold as the screens and the reading write it: "R0.6", "L1.2" (its side, mil to a tenth) */
+void st_data_hold_words(bool right, double mil, char *out, size_t len);
+
+/* A range as printed, to check against the paper: "113 m", "412 yd", "≈488 m" when approximate (`plain`:
+ * "~488 m", for an agent); "?" when there is none */
+void st_data_range_words(match_range_t r, bool plain, char *out, size_t len);

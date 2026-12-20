@@ -186,7 +186,7 @@ static void build(lv_obj_t *scr, int stage) {
         }
         char wind[16] = "", dope[40], what[40], letter[4] = "\xe2\x80\x93";
         if (r->known) {
-            snprintf(wind, sizeof wind, "%c%.1f", r->dope.right ? 'R' : 'L', r->dope.wind);
+            st_data_hold_words(r->dope.right, r->dope.wind, wind, sizeof wind);
             char key[24];
             snprintf(key, sizeof key, "%.1f %s", hold[i], wind);
             int at = -1;

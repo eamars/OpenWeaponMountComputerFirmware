@@ -95,6 +95,14 @@ lv_obj_t *st_stacked(lv_obj_t *parent, int pad) {
     return c;
 }
 
+lv_obj_t *st_value_box(lv_obj_t *parent, int x, int y, int w, const char *name, const char *value) {
+    lv_obj_t *col = st_stacked(st_box(parent, x, y, w, 96), 20);
+    lv_obj_set_style_pad_row(col, 2, 0);
+    st_line(col, name, ST_CAP, st_c->caption, w - 40);
+    st_line(col, value, ST_VALUE, st_c->ink, w - 40);
+    return col;
+}
+
 lv_obj_t *st_button(lv_obj_t *parent, int x, int y, int w, int h, const char *label, const char *sub) {
     lv_obj_t *b = st_card(parent, x, y, w, h, st_c->card, true);
     st_centred(b, label, ST_BODY, st_c->ink, sub, st_c->caption, ST_CAP);
