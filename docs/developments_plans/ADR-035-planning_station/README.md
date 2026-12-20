@@ -104,6 +104,12 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
 - 2026-12-20, on building it: "build the LVGL part of the firmware based on the new design, including girls' skin";
   asked how far, the approved set only (the frame, the first page, 35.1 to 35.11, the girls' parts); the first page
   shows only the places that open a built page.
+- 2026-12-21, on the station's rifles: "the station should use the same way the OWMC is built, take rifle data from
+  either Kestrel LiNK, or Kestrel. I don't have plan to build the rifle on the station, as least for now. This way,
+  the station calculates the dope based on the cleanroom resolver, send dope to rifle." So the Kestrel's record is the
+  rifle, as on the unit, and the resolver takes it as it is; nothing typed on the station changes a rifle. Asked
+  whether Kestrel LiNK is in this ADR: "LiNK after Kestrel". And: "You should reuse the code if possible. Please avoid
+  making your own copy of code."
 
 ## What we know
 
@@ -388,8 +394,11 @@ The boards:
 - **35.4 Weather and wind:** the sources (a Kestrel 5700 as a weather station, or by hand, as the unit has them), the
   values with their source said once, and the wind of the last ten minutes, from which the one wind in use is taken:
   drawn for a Kestrel's readings now and then, and for a wind meter's every second.
-- **35.5 Rifles:** any number, kept on the card, found by typing and sorted by use; a rifle's page with its values
-  edited in place, Duplicate and Rename; Remove that can be undone, from a Removed list.
+- **35.5 Rifles:** each as a Kestrel sent it, from a Kestrel 5700 or the Kestrel LiNK app, as the unit takes one
+  (ADR-027 steps 5 and 6), its values read only: a rifle is changed on the Kestrel and read again (the owner,
+  2026-12-21). Any number, kept on the card, found by typing and sorted by use; Remove that can be undone, from a
+  Removed list. Until 2026-12-21 a rifle was also typed or taken from a file, its values edited in place, with
+  Duplicate and Rename.
 - **35.6 Loading a match:** the match files on the card, the station waiting at its name for one over Wi-Fi, and what
   the chosen file holds and lacks before it is used.
 - **35.7 Changing a stage at the match:** a target pulled, its shots moved or more added, as the match director says,
@@ -831,8 +840,9 @@ matches/<date>_<name>/pictures/     the stages' pictures from the matchbook, as 
 matches/<date>_<name>/plan.json     what the shooter added to it: ranges, each target's direction (typed or aimed)
                                     and inclination, north (how and when it was set), winds, changes at the match,
                                     how each stage is to be shot, what went to the rifle
-rifles/<name>.json                  a rifle: its values, where it came from (the Kestrel's 430-byte record kept in
-                                    it when it came from one), when it was last used; one file each, no limit
+rifles/<name>.json                  a rifle: the Kestrel's 430-byte record, which is the rifle, and its values as
+                                    read from it, for reading only; where it came from, when it was last used; one
+                                    file each, no limit
 rifles/removed/<name>.json          a rifle removed, until Put back or Remove for good
 matches/removed/<name>.<time>/     a match removed or replaced by a corrected edition, with its pictures and
                                     record, until Put back
@@ -907,8 +917,8 @@ link still to be made between the station and the timer (step 8). What is decide
   choice of 2026-12-17 (the Kestrel's protocol, the unit as the station's HUD); the owner, 2026-12-19, has no strong
   opinion on the Kestrel's protocol between our own devices. The Kestrel's protocol stays where a Kestrel or its app
   is on the other end: the station reads a Kestrel, a unit with no station pulls from one as today, and the station
-  may play a Kestrel to fetch data over Kestrel LiNK (the owner, 2026-12-19), as the unit does to take rifles from
-  the Kestrel app (ADR-027 step 5).
+  plays a Kestrel to take rifles from the Kestrel LiNK app (the owner, 2026-12-19 and 2026-12-21), as the unit does
+  (ADR-027 step 5).
 - **The unit's Stream following the station's current target,** which came free with the Kestrel's link, is not
   carried: the owner's use is the dope and the time. It would be one more thing to tell, when wanted.
 - **The unit does change:** its Pull gains the station as a source, and it asks before it links.
@@ -983,11 +993,11 @@ name the board fits on one line; both now within 2 px of the boards. What still 
 - a three-row match's cards say their state without a range strip, which the renderer draws across a two-line name.
 
 The boards name these, but draw no screen for them, so they are not built: each is drawn and approved first.
-- **A value typed in place:** a rifle's values (35.5, "a tap opens the number editor") and the weather by hand
-  (35.4, "tap a value to type it").
-- **Words typed:** Rename (35.5), on the screen's text keyboard. The change's reason is a choice of four, the last
+- **A value typed in place:** the weather by hand (35.4, "tap a value to type it"); a rifle's values until 2026-12-21,
+  when a rifle became the Kestrel's record.
+- **Words typed:** Rename (35.5, until 2026-12-21), on the screen's text keyboard. The change's reason is a choice of four, the last
   "Other" (it read "Other: type it" until 2026-12-20, when nothing could be typed there).
-- **Add a rifle** (35.5): from a Kestrel 5700, the Kestrel LiNK app, typed, or a file on the card.
+- **Add a rifle** (35.5): from a Kestrel 5700 or the Kestrel LiNK app (typed and a file on the card until 2026-12-21).
 - **The question before what can't be undone:** Remove for good (35.5) and As printed (35.7) ask first; neither
   asks yet, and As printed puts the stage back at once. Both ask since step 4d, in 35.18's dialog.
 
@@ -1049,6 +1059,18 @@ Ready before the Tab5 came (2026-12-21), so the first hour is spent on these che
 A rifle fetched from the Kestrel, the weather from the Kestrel or typed, and the rimfire match loaded from its match
 file, sent over Wi-Fi. One stage's holds are worked out on the station and arrive on the unit's dope card, with the
 stage's time on its timer.
+
+**The rifle: the Kestrel's record, as on the unit** (the owner, 2026-12-21). The station keeps each rifle as the
+Kestrel's record and gives the resolver that record, as the unit does, so the resolver's interface does not change.
+The unit's code does it already, and is shared rather than copied: the parts the station needs move from the unit's
+`main/` into `components/` in the change that first needs them (the Kestrel's protocol is there already,
+`kestrel_link`). In this order, each proven before the next:
+1. **From a Kestrel 5700**, as the unit's Kestrel 5700 page (ADR-027 step 6): the Kestrel's guns a list in its order,
+   the selected one ticked, Keep keeps the ticked ones; one with a kept rifle's name replaces it, the old one going to
+   Removed. The station has no limit of six.
+2. **From the Kestrel LiNK app,** as the unit's waiting page (ADR-027 step 5): the station advertising as a meter while
+   the page is open, Override or Append as picked in the app.
+3. **Its holds:** the rifle in use given to the resolver, the dope worked out on the station and sent to the rifle.
 
 **How the stage reaches the unit: the OWMC link** (above, and [link.md](link.md); the owner, 2026-12-19). In this
 order, each proven before the next:
@@ -1179,6 +1201,8 @@ and not approved, and for a look at other ballistic calculators first. Drawn on 
   the hit factor for IPSC. The timer is the rail's third link.
 - **35.16 Truing from hits.** After a stage, each target's call (Hit, Low, High, by how much). Over a match, the
   velocity the calls fit is offered with its change, Keep or Not now; at one range, guided as the Kestrel does it.
+  Since 2026-12-21 a rifle is the Kestrel's record, changed only on the Kestrel: where a velocity trued here goes
+  is open.
 - **35.17 Ideas:** each rifle's rounds and barrel life, from what was sent; the match as shot (each stage's time,
   wind and hits); the station updating the squad's older units where there is no internet.
 
@@ -1267,6 +1291,9 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 - [ ] What 35.4, 35.5 and 35.7 name but do not draw (step 4c: a value typed in place, words typed, Add a rifle, the
       question before what can't be undone): drawn, approved, built and measured as the rest. The question and typing
       in place are drawn in 35.18 and built (typing on the targets page); words typed and Add a rifle are not.
+- [ ] The rifles as the Kestrel's records (the owner, 2026-12-21): 35.5 redrawn and approved; a rifle read from a
+      Kestrel 5700, then from Kestrel LiNK, through the unit's code moved into `components/`; its holds from the
+      resolver on a Tab5.
 - [x] The girls' parts of 35.12 and 35.13, approved 2026-12-20, built and measured beside the editions' boards: the
       Skin row in Settings (the page holds only it, the rest of 35.12 being a proposal), her picture filling Load a
       match on the empty Match page (Practice and the dope card left out), her face beside the one-line words (on the
@@ -1322,8 +1349,6 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
   `link_run.py` as the timer.
 - **Line up with the rifle** needs the unit's `heading` on the link: defined in [link.md](link.md), built as the
   first step of the next ADR. Until then, north is set with **This way is ___°**.
-- The station playing a Kestrel to fetch data over Kestrel LiNK, as the unit does for rifles from the Kestrel app
-  (ADR-027 step 5): allowed (the owner, 2026-12-19), not built here.
 - The unit's link kept open while it is dark: a change to the unit's firmware, open to discussion (the owner,
   2026-12-19).
 - North from the M5Stack GNSS module's compass (its BMM150), once one is fitted: its own ADR, with its calibration
