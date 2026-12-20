@@ -965,9 +965,9 @@ def station_boards(girl):
 TIMER = HERE.parents[2] / "docs" / "developments_plans" / "ADR-036-shot_timer" / "boards"
 TIMER_ART = {
     "claude": ["teach", "stopwatch", "focus", "stopwatch", "explain_2", "wink_0", "binoculars", "tap", "teach",
-               "explain_2"],
+               "explain_2", "cheer"],
     "deepseek": ["teach", "stopwatch", "aim", "stopwatch", "explain_2", "wink_2", "rifle_up", "rifle_screen", "teach",
-                 "explain_2"],
+                 "explain_2", "cheer"],
 }
 TIMER_SAY = {
     "claude": [
@@ -990,6 +990,8 @@ TIMER_SAY = {
         "I'm always in one state, and that state alone says what my face shows and what each button does ♪",
         "The unit and I share one armed state and one stage ♪ Whichever of us moves it, the other follows over the "
         "link.",
+        "This one's mine ♪ I close my eyes to listen for the beep, peek up while you shoot, and laugh only at a "
+        "clean stage. Every number stays where you'd look for it.",
     ],
     "deepseek": [
         "Three timers, one face~ IPSC and PRS for the officer, the Companion just for you. A run needs only my two "
@@ -1008,6 +1010,8 @@ TIMER_SAY = {
         "The unit's timer stays as it is~ It just gets one more way to start: when I hear the officer's beep ♡",
         "I'm always in exactly one state~ It alone says what my face shows and what each button does ♡",
         "The unit and I share one armed state and one stage~ Whoever moves it, the other follows over the link ♡",
+        "My own timer~ Eyes closed means I'm listening for the beep, I peek up while you shoot, and a clean stage "
+        "makes me laugh ♡ Your numbers stay right where they were.",
     ],
 }
 
@@ -1023,7 +1027,7 @@ def timer_boards(girl, t):
     lv = t["level"]
     unit = {**dict(zip(ON_UNIT, t["unit"])), LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"]}
     out = []
-    for i, (file, canvas_name, title, make) in enumerate(tb.BOARDS):
+    for i, (file, canvas_name, title, make) in enumerate(tb.BOARDS + [tb.HER_BOARD]):
         sb.SMALL.clear()
         inner = level_screens(glossed(tb.EXTRA + make(), t), t)
         out.append((file, canvas_name, title, map_colours(inner, frame, unit), TIMER_SAY[girl][i],

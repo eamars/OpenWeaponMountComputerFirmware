@@ -230,7 +230,7 @@ def run(workflow, parameters, out):
 
 # Her head in her expression set's square pictures: its centre and side, as parts of the picture's side
 FACES = {"claude": (0.5, 0.36, 0.66), "deepseek": (0.5, 0.36, 0.62)}
-EXPRESSIONS = ("smile", "happy", "closed")
+EXPRESSIONS = ("smile", "happy", "closed", "laugh", "dizzy", "sleepy", "calm", "thinking", "shy")
 
 
 def faces(xiaoman):

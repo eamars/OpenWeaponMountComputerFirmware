@@ -155,6 +155,7 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    | 36.7 | The unit, started by the companion |
    | 36.8 | The states and the buttons: IPSC and PRS, and what the timer keeps |
    | 36.9 | The states and the buttons: the Companion, and its link |
+   | 36.10 | Her timer: the screens in the girls' skins (drawn in the editions only) |
 
    They are drawn by `boards/timer_boards.py` in the station's frame and with its board check, plus a check of its own:
    no words or targets off the round or under a button's word. They sit on their own canvas.
@@ -197,11 +198,23 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
      colours by their role, as on the unit's dark screens (`TIMER_SKINS` in `boards/timer_boards.py`), with one rule
      of the timer's own: no yellow or blue is drawn but a button's arc, so Claude's gold and DeepSeek's blue stay off
      the screen (her orange line is Claude's orange, DeepSeek's mint). The buttons' arcs, the look-here tag, the green
-     of a live link and the case are the same in every skin. Her face shows in one place only, Standby: while the
-     timer waits for the beep, nothing on it is read, so her face, eyes closed, holds its breath with the shooter
-     above the word. It is her expression set from XiaomanHID (the owner's desktop companion, the same two girls),
-     under the same terms as her other pictures (`main/skins/README.md`). The editions draw every board in each skin
-     (`docs/user_manual/editions/girl_boards.py claude|deepseek --timer`).
+     of a live link and the case are the same in every skin. **Her timer** (36.10; the owner, 2026-12-21: her
+     screens are arranged around her, not Standard's with a face added). Three layouts, by what is read:
+     - with no number to read (starting, Ready before the first string, Standby, Armed, No shots heard, going off)
+       she is the screen, large, the state in words under her;
+     - with a result to read she sits at the top of the round, above the caption, and reacts to it; the battery
+       joins the caption;
+     - while an IPSC string runs she rises from the bottom rim under the time, and covers nothing.
+
+     Each face means one thing: eyes closed, listening for the beep (Standby, Armed); smile, ready, or a stage done;
+     calm, watching a string; happy, hello, or a result; laughing, a clean stage only (every shot a hit, none late);
+     dizzy, back after a restart with the string kept; thinking, something to sort out; shy, asking the unit to
+     link; sleepy, the battery low, or going off. She never judges an IPSC time, never frowns at a miss, and is
+     never drawn under a button's word or over a number; the buttons, their words and every number stay where
+     Standard has them. The faces are her expression set from XiaomanHID (the owner's desktop companion, the same two
+     girls), cut round on her darkest tone, under the same terms as her other pictures (`main/skins/README.md`). The
+     editions draw every board in each skin (`docs/user_manual/editions/girl_boards.py claude|deepseek --timer`),
+     and 36.10 in them only.
    - Two exceptions to the rules, on purpose:
      - the Microphone page shows its bar above the rows that change it, as the unit's Power page keeps its battery
        on top;
@@ -251,8 +264,34 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
 
    Each gives a verdict. If the beep is too quiet, the fallback is a louder beeper on the HY2.0 port, or the vibration
    for the officer. That is drawn only if needed.
-4. **Where the code goes:** a project of its own in this repository, as the station's is (ADR-035), sharing its
-   components, the link's `components/owmc_link` among them. Decided with the owner before code.
+4. **Where the code goes, and the screens on a PC first** (proposed 2026-12-21, for the owner to decide). As the
+   station began (ADR-035): its screens built from its own sources and drawn on a PC before its hardware is at hand.
+   - **`devices/timer/`,** an ESP-IDF project for the ESP32-S3 with the shape of every device: `main/app`,
+     `main/board` (the panel, the touch, the buttons, the codec), `main/services`, `main/ui`, `main/skins`,
+     `main/tools`. Its line in CI's list once it builds.
+   - **The timer's state in plain C** (`main/services/tm_run.c`): the states of 36.8 and 36.9 and the run's record,
+     moved on by events (a button, a touch, a shot heard and its sample, the beep heard, a tick, the link), as the
+     one task that owns them (ADR-024). No ESP-IDF call in it, so the same file runs the timer on a PC.
+   - **What the timer reads from its hardware through one header** (`tm_platform.h`, as the station's
+     `st_platform.h`): the sample clock, the battery, a beep played, the record's storage. On the device in
+     `*_esp.c`, on a PC in `tools/sim/timer/`.
+   - **The timer on a PC:** `tools/sim` builds it too (`sim.py --device timer`): a 466 x 466 window cut round, the
+     buttons as keys (yellow and blue, held for a hold), and the world's sounds as keys (a shot here, a shot in the
+     next bay, the officer's beep, a far beep), so a whole run is played by hand. `--snap` draws a screen after a
+     script of those events, in each skin, to `logs/sim/`, and names a dead touch, as the station's does.
+   - **Shared once the timer uses it** (ADR-035's table): IBM Plex Sans Condensed's generator moves from the station
+     to `components/`, the timer's sizes 24, 32, 48 and 64 px and its figures at 140; the same LVGL as the others.
+   - **Her faces** as images in `main/skins`, each at the sizes 36.10 draws: about 1 MB for each girl as raw images
+     with their alpha (computed, not measured), in a 16 MB flash.
+
+   Proven on the PC before the device: each screen beside its board in the three skins, and every row of 36.8's and
+   36.9's tables played through by keys.
+
+   Then, when a StopWatch is at hand, its first firmware is **the measuring one for step 3:** the codec, the amplifier
+   and the microphone brought up, and remote control commands over its USB console (`components/rc_core`): a beep at
+   a tone and a length, the sweep of 1 to 5 kHz, and listening for a time with each sound's peak and rise logged. The
+   panel and the touch follow (the unit's QSPI flush if the CO5300 takes it), and the screens from the PC run on the
+   device.
 5. **Built in order, each proven on the device:**
    - the companion: the beep learned and heard, the start sent to the unit, its own shots;
    - the IPSC timer: the beep and the shots on one codec clock, each string kept across a restart;
