@@ -1,15 +1,42 @@
 /*
- * The planning station (ADR-035) on the M5Stack Tab5: the board, the card, LVGL, then the screens. Start-up order and
- * wiring only; each part lives in its own role's folder (ADR-012).
+ * The planning station (ADR-035) on the M5Stack Tab5: the console, the settings, the card, the screen and the
+ * pages, the remote control, then the radio. Start-up order and wiring only; each part lives in its own role's folder
+ * (ADR-012). Nothing here waits on a part that may be missing: without a card, a screen or an answering C6 the station
+ * starts all the same, and says what it lacks in its log and to the remote control's `state`.
  */
+#include <stdlib.h>
+
 #include "bsp/esp-bsp.h"
+#include "driver/usb_serial_jtag.h"
+#include "driver/usb_serial_jtag_vfs.h"
+#include "esp_app_desc.h"
+#include "esp_chip_info.h"
 #include "esp_log.h"
+#include "esp_psram.h"
+#include "esp_system.h"
 #include "nvs_flash.h"
+#include "st_c6.h"
+#include "st_platform.h"
+#include "st_remote.h"
 #include "st_ui.h"
 
 static const char *TAG = "station";
 
+/* The LVGL task's stack: a page is built whole in it (layouts, the match's pictures), and a copy of the screen
+ * (snap) is drawn in it */
+#define LVGL_TASK_STACK (24 * 1024)
+
 void app_main(void) {
+    /* the console on the USB-C port, buffered, so a pause of the PC's never drops the log or a reply (as the unit's) */
+    usb_serial_jtag_driver_config_t console = {.tx_buffer_size = 4096, .rx_buffer_size = 1024};
+    ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&console));
+    usb_serial_jtag_vfs_use_driver();
+
+    esp_chip_info_t chip;
+    esp_chip_info(&chip);
+    ESP_LOGI(TAG, "version %s, ESP32-P4 v%d.%d, PSRAM %u KB, started by %d", esp_app_get_description()->version,
+             chip.revision / 100, chip.revision % 100, (unsigned)(esp_psram_get_size() / 1024), esp_reset_reason());
+
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         ESP_ERROR_CHECK(nvs_flash_erase());
@@ -19,23 +46,32 @@ void app_main(void) {
 
     /* the card holds the user's files; the station starts without one and says so on its pages */
     err = bsp_sdcard_mount();
-    if (err != ESP_OK) {
-        ESP_LOGW(TAG, "no card: %s", esp_err_to_name(err));
-    }
+    ESP_LOGI(TAG, "card: %s", err == ESP_OK ? "mounted" : esp_err_to_name(err));
 
-    /* the panel is 720 x 1280 upright; the station is held landscape (its orientation checked on a Tab5, step 5) */
+    /* the panel is 720 x 1280 upright; the station is held landscape, turned 90 degrees, or 270 once the remote
+     * control's `rot 3` has said so (its setting, kept across restarts) */
     bsp_display_cfg_t cfg = {
         .lvgl_port_cfg = ESP_LVGL_PORT_INIT_CONFIG(),
         .buffer_size = BSP_LCD_H_RES * 100,
         .double_buffer = true,
         .flags = {.buff_dma = false, .buff_spiram = true, .sw_rotate = true},
     };
+    cfg.lvgl_port_cfg.task_stack = LVGL_TASK_STACK;
     lv_display_t *disp = bsp_display_start_with_config(&cfg);
-    bsp_display_rotate(disp, LV_DISPLAY_ROTATION_90);
-    bsp_display_backlight_on();
+    if (disp) {
+        char rot[4];
+        bool r270 = st_platform_setting("rot", rot, sizeof rot) && atoi(rot) == 3;
+        bsp_display_rotate(disp, r270 ? LV_DISPLAY_ROTATION_270 : LV_DISPLAY_ROTATION_90);
+        bsp_display_backlight_on();
+        bsp_display_lock(0);
+        st_ui_start();
+        bsp_display_unlock();
+        ESP_LOGI(TAG, "screen up, turned %d degrees", r270 ? 270 : 90);
+    } else {
+        ESP_LOGE(TAG, "no screen: the panel or its touch did not start");
+    }
 
-    bsp_display_lock(0);
-    st_ui_start();
-    bsp_display_unlock();
+    st_remote_start();
+    st_c6_start();
     ESP_LOGI(TAG, "started");
 }

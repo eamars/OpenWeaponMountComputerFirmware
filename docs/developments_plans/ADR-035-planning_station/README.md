@@ -1031,6 +1031,19 @@ The cheapest checks that would show the layout or the split wrong, in this order
 - The keyboard in Normal mode: every key's row and column as its firmware's map says, a press and a release, a key held.
   The owner's gloves on its keys and on the screen, and drops of water on the screen: what the touch reports.
 
+Ready before the Tab5 came (2026-12-21), so the first hour is spent on these checks:
+- **Two images**, one for each family of P4 (ESP-IDF builds for one or the other): revisions below 3, as the repository
+  builds, and 3 and later. The P4's revision, read before flashing, picks one.
+- **It starts with what is there:** without a card, a screen or an answering C6 the station starts all the same and says
+  what it lacks. The C6 is powered and ESP-Hosted brought up after the screen, on a task of its own, with ESP-Hosted's
+  own Tab5 pins; a C6 that does not answer never restarts the P4. ESP-Hosted 3.x talks to a C6 that still has its 2.x
+  firmware (ESP-Hosted's migration guide).
+- **The remote control on the USB-C port** (`main/tools/st_remote.c`), in the unit's protocol, so `rc_run.py` drives
+  both: `state` (the version, the P4's revision, the screen, the card, the free memory, the C6), `snap`, `tap`, `key`,
+  `open`, `rot`, `ls`, `lastreset`, `reboot`.
+- **The screen's way up is set, not built in:** the panel stands 720 × 1280 and is turned 90 degrees; `rot 3` turns it
+  the other way, and the setting is kept.
+
 ### 6. End to end: one stage from the station to the dope card
 
 A rifle fetched from the Kestrel, the weather from the Kestrel or typed, and the rimfire match loaded from its match
