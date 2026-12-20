@@ -26,6 +26,13 @@ static const char *TAG = "station";
  * (snap) is drawn in it */
 #define LVGL_TASK_STACK (24 * 1024)
 
+/* The pages start in the LVGL task, on its stack, as all LVGL work does (AGENTS.md), never on app_main's 3.5 KB */
+static void ui_start(void *unused) {
+    (void)unused;
+    st_ui_start();
+    ESP_LOGI(TAG, "pages up");
+}
+
 void app_main(void) {
     /* the console on the USB-C port, buffered, so a pause of the PC's never drops the log or a reply (as the unit's) */
     usb_serial_jtag_driver_config_t console = {.tx_buffer_size = 4096, .rx_buffer_size = 1024};
@@ -64,7 +71,7 @@ void app_main(void) {
         bsp_display_rotate(disp, r270 ? LV_DISPLAY_ROTATION_270 : LV_DISPLAY_ROTATION_90);
         bsp_display_backlight_on();
         bsp_display_lock(0);
-        st_ui_start();
+        lv_async_call(ui_start, NULL);
         bsp_display_unlock();
         ESP_LOGI(TAG, "screen up, turned %d degrees", r270 ? 270 : 90);
     } else {

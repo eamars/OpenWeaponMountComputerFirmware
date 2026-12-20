@@ -61,7 +61,7 @@ static void c6_task(void *arg) {
 }
 
 void st_c6_start(void) {
-    if (xTaskCreate(c6_task, "c6", 6144, NULL, 3, NULL) != pdPASS) {
+    if (xTaskCreate(c6_task, "c6", 8192, NULL, 3, NULL) != pdPASS) {
         set_status("no task", 0);
     }
 }
