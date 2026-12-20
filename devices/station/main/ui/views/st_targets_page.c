@@ -54,10 +54,6 @@ static void title_words(int stage, const char *what, char *out, int len) {
     snprintf(out, len, "%s \xe2\x80\xa2 %s %s", what, match_word(m), m->stages[stage].id);
 }
 
-static void target_words(const st_target_t *t, char *out, int len) {
-    snprintf(out, len, "%s%g %s", t->range.approx ? "\xe2\x89\x88" : "", t->range.value, t->range.yards ? "yd" : "m");
-}
-
 static void above_from(const st_stage_t *st, st_above_t *a, bool only_aimed) {
     memset(a, 0, sizeof *a);
     st_north_t n = st_platform_north();
@@ -427,7 +423,7 @@ static void build_targets(lv_obj_t *scr, int stage) {
     st_north_t north = st_platform_north();
 
     /* the rail: Next and Aim for a target, Read and Aim for the wind; North */
-    char sub[40];
+    char sub[48];             /* the north's way (16) and when (24) */
     int a = 0;
     if (wind_open(&st)) {
         st_rail_action(scr, a++, "Read", "the Kestrel", false);     /* takes the Kestrel's wind with its link */
@@ -648,7 +644,7 @@ static void north_key(uint32_t key) {
 
 static void build_north(lv_obj_t *scr, int stage) {
     st_frame(scr, "North", ST_FRAME_BACK);
-    char sub[16] = "lined up";
+    char sub[24] = "lined up";
     if (s_n.bearing) {
         snprintf(sub, sizeof sub, "%s\xc2\xb0 this way", s_n.typed[0] ? s_n.typed : "0");
     }

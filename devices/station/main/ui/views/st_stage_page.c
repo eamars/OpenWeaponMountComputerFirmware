@@ -92,7 +92,7 @@ static int col_x(int c) {
 static lv_obj_t *cell(lv_obj_t *row, int c, int w) {
     lv_obj_t *b = st_box(row, col_x(c), 0, w ? w : COL_W[c], ROW_H_);
     lv_obj_set_event_bubble(b, true);
-    lv_obj_add_flag(b, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+    lv_obj_set_overflow_visible(b, true);
     lv_obj_t *col = st_stacked(b, 16);
     lv_obj_set_style_pad_bottom(col, 6, 0);     /* the capitals in the row's middle: a line keeps room below them */
     return col;

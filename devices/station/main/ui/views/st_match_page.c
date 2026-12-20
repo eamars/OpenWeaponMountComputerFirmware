@@ -161,7 +161,7 @@ static void open_stage(void *arg) {
 
 static lv_obj_t *stage_card(lv_obj_t *grid, int x, int y, int i, const st_stage_t *st, int far, int step) {
     lv_obj_t *c = st_card(grid, x, y, CARD_W, CARD_H, st_c->card, true);
-    lv_obj_add_flag(c, LV_OBJ_FLAG_OVERFLOW_VISIBLE);      /* "Drops ready" may touch its edge */
+    lv_obj_set_overflow_visible(c, true);      /* "Drops ready" may touch its edge */
     lv_obj_t *col = lv_obj_create(c);
     lv_obj_remove_style_all(col);
     lv_obj_set_size(col, LV_PCT(100), LV_PCT(100));
@@ -172,7 +172,7 @@ static lv_obj_t *stage_card(lv_obj_t *grid, int x, int y, int i, const st_stage_
     lv_obj_set_style_pad_left(col, 18, 0);
     lv_obj_set_style_pad_right(col, 14, 0);
     lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
-    lv_obj_add_flag(col, LV_OBJ_FLAG_OVERFLOW_VISIBLE);    /* its words may run into the padding */
+    lv_obj_set_overflow_visible(col, true);    /* its words may run into the padding */
     if (st->state == ST_STATE_SENT) {
         lv_obj_set_style_opa(col, (lv_opa_t)(0.62 * 255), 0);      /* shot and done: drawn quieter */
     }
@@ -201,7 +201,7 @@ static lv_obj_t *stage_card(lv_obj_t *grid, int x, int y, int i, const st_stage_
     lv_obj_set_event_bubble(bottom, true);
     lv_obj_set_flex_flow(bottom, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(bottom, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_add_flag(bottom, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+    lv_obj_set_overflow_visible(bottom, true);
     lv_obj_set_style_pad_bottom(bottom, 6, 0);              /* the board's line of 40 around words of 34 */
     state_words(bottom, st);
     st_on_tap(c, open_stage, (void *)(intptr_t)i);
