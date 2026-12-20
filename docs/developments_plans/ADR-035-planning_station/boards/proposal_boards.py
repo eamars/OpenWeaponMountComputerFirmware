@@ -1069,11 +1069,14 @@ LIST_PLACES = [("List", f"{LIST_W} × {BODY_H}", "Rows that scroll in their own 
                ("Detail", f"{DETAIL_W} × {BODY_H}", "The open row's labels and values."),
                ("Label", f"{DETAIL_W} × {LABEL_H}", "One line at 32 px, or two at 24 px, and no more: what doesn't fit "
                                                     "is not a label, and not for the station."),
-               ("Value", f"{VALUE_W} × {VALUE_H}", "Its name at 24 px, the value at 36 px.")]
+               ("Value", f"{VALUE_W} × {VALUE_H}", "Its name at 24 px, the value at 36 px."),
+               ("Grid", "cards of one size", "Cards in rows of up to five, the scroll's place kept beside them; past "
+                                             "what fits, the rows scroll as a list's.")]
 TABLE_PLACES = [("Header", f"{TABLE_ROW_W} × {TABLE_HEAD_H}", "The columns' names at 24 px; it stays while the rows "
                                                               "scroll."),
                 ("Row", f"{TABLE_ROW_W} × {TABLE_ROW_H}", "One line of values at 32 or 36 px, each a label's length "
-                                                          "at most. Read, not tapped: rows to tap make a list."),
+                                                          "at most. Read, not tapped: rows to tap make a list. Values that can't be given "
+                                                          "are one tag across their columns: Beyond TAC22-16."),
                 ("Scroll", f"{SCROLL_W} × {BODY_H - TABLE_HEAD_H - 8}", "As a list's.")]
 
 
@@ -1176,20 +1179,35 @@ def title_of(words):
     return back(CONTENT_X, CONTENT_Y) + kit.page_title(TITLE_X, CONTENT_Y, words, w=TITLE_W)
 
 
-def match_framed():
-    far, step = kit.scale_end(max(r for st in kit.STAGES for r in st[2] if r))
-    cw, ch = (CONTENT_W - 4 * 16) // 5, (BODY_H - 16) // 2
+FORTY_NAMES = ["Log", "Barricade", "Tank trap", "Ramp", "Rooftop", "Tyre", "Spool", "Rungs", "Prone", "Skills"]
+FORTY_RANGES = [st[2] if all(st[2]) else [89, 114, 143] for st in kit.STAGES]      # every stage's targets ranged
+FORTY = [(n, FORTY_NAMES[(n - 1) % 10], FORTY_RANGES[(n - 1) % 10] if n % 7 != 3 else [None, None, None],
+          "sent" if n < 21 else "on" if n == 21 else "find" if n % 7 == 3 else "drops", f"{8 + n // 4:02d}:{n % 4 * 15:02d}")
+         for n in range(1, 41)]
+
+
+def match_framed(stages=kit.STAGES, name="Rimfire PRS, round two", first=0, nxt=("Next: stage 4", "Port holes")):
+    """The match's stage cards, rows of five, the scroll's place kept; first is the first card in view."""
+    far, step = kit.scale_end(max(r for st in stages for r in st[2] if r))
+    cw, ch = (CONTENT_W - 16 - SCROLL_W - 4 * 16) // 5, (BODY_H - 16) // 2
+    shown = stages[first:first + 10]
     grid = "".join(kit.stage_card(CONTENT_X + (i % 5) * (cw + 16), BODY_Y + (i // 5) * (ch + 16), cw, ch, st, far, step)
-                   for i, st in enumerate(kit.STAGES))
-    acts = [("Next: stage 4", "Port holes", True), ("Load a match", "", False)]
-    return screen(rail_actions(acts) + status_lines() + title_of("Rimfire PRS, round two") + grid)
+                   for i, st in enumerate(shown))
+    rows = -(-len(stages) // 5)
+    bar = (scroll_bar(CONTENT_X + CONTENT_W - SCROLL_W, BODY_Y, BODY_H, at=first // 5 / rows, part=2 / rows)
+           if rows > 2 else "")
+    acts = [(nxt[0], nxt[1], True), ("Load a match", "", False)]
+    return screen(rail_actions(acts) + status_lines() + title_of(name) + grid + bar)
 
 
 B1_TITLE = "35.1 The match"
 def B1():
     return (proposal(B1_TITLE, "In 35.18's frame: a card a stage, how far its targets are and where it stands; the "
                                "next stage to shoot is the main action.") +
-            row(match_framed(), top=28))
+            row(match_framed(), top=28) +
+            row(col(1280, frame_label("FORTY STAGES: THE ROWS SCROLL, HERE AT STAGES 21 TO 30"),
+                    match_framed(FORTY, "Extremes: a two-day match of forty stages", 20,
+                                 ("Next: stage 22", "Barricade"))), top=48))
 
 
 # ---- 35.2 redrawn in 35.18's frame ---------------------------------------------------------------------------------------
@@ -1207,6 +1225,12 @@ def rail_send(x, y, state="send", time="08:42", moved="0.2"):
         return card(x, y, w, 96, centred(f"{kit.CHECK_INLINE} On the rifle", 28, "#fff", f"since {time}", CAPTION, CAP))
     if state == "again":
         return card(x, y, w, 96, centred("Send again", BODY, kit.ON, f"holds moved {moved}", kit.ON_SOFT, CAP), kit.MAIN)
+    if state == "ranges":
+        return card(x, y, w, 96, centred("Ranges", BODY, kit.ON, "then Send", kit.ON_SOFT, CAP), kit.MAIN)
+    if state == "change":
+        return card(x, y, w, 96, centred("Change", BODY, kit.ON, "to put it right", kit.ON_SOFT, CAP), kit.MAIN)
+    if state == "rows":
+        return card(x, y, w, 96, centred("How to shoot", BODY, kit.ON, "14 rows of 12", kit.ON_SOFT, CAP), kit.MAIN)
     return card(x, y, w, 96, centred("Try again", BODY, "#fff", "rifle not linked", CAPTION, CAP))
 
 
@@ -1245,8 +1269,10 @@ def stage_framed(state="send"):
 
 def send_states():
     """The main action in each of its states, at the rail's size."""
-    cells = [("wind", "No wind at all yet"), ("send", "Whole, not on the rifle"), ("waiting", "Sent: taken on Pull"),
-             ("on", "On the rifle"), ("again", "On the rifle, wind moved"), ("nolink", "The rifle's link down")]
+    cells = [("ranges", "A range missing"), ("wind", "No wind at all yet"), ("send", "Whole, not on the rifle"),
+             ("waiting", "Sent: taken on Pull"), ("on", "On the rifle"), ("again", "On the rifle, wind moved"),
+             ("change", "Can't be planned"), ("rows", "More rows than the rifle's card"),
+             ("nolink", "The rifle's link down")]
     out = ""
     for i, (st, cap) in enumerate(cells):
         x, y = (i % 3) * 256, (i // 3) * 148
@@ -1255,7 +1281,7 @@ def send_states():
         out += (f'<div style="position:absolute;left:{x}px;top:{y + 24}px">' +
                 kit.themed(f'<div style="position:relative;width:224px;height:112px;background:#000;border-radius:6px">'
                            f'{rail_send(8, 8, st)}</div>') + '</div>')
-    return f'<div style="position:relative;width:1280px;height:284px">{out}</div>'
+    return f'<div style="position:relative;width:1280px;height:432px">{out}</div>'
 
 
 B2_TITLE = "35.2 A stage"
