@@ -1048,6 +1048,72 @@ def inputs_screen():
     return screen(frame_parts(content_words=False) + choices + stepper)
 
 
+# ---- 35.18, what scrolls: a list beside its open row's detail, a table under its header -------------------------------
+
+SCROLL_W = 8                             # where a scroll stands: shown only when the rows don't fit
+LIST_W, LIST_ROW_H = 400, 96             # a list: rows the station's button height, 16 apart
+LIST_ROW_W = LIST_W - 16 - SCROLL_W
+DETAIL_X, DETAIL_W = CONTENT_X + LIST_W + 16, CONTENT_W - LIST_W - 16
+VALUE_W, VALUE_H, LABEL_H = (DETAIL_W - 16) // 2, 96, 48
+TABLE_HEAD_H, TABLE_ROW_H = 40, 48       # a table: a header that stays, rows of 48 that scroll under it
+TABLE_ROWS = (BODY_H - TABLE_HEAD_H - 8) // TABLE_ROW_H
+TABLE_ROW_W = CONTENT_W - 16 - SCROLL_W
+assert TABLE_HEAD_H + 8 + TABLE_ROWS * TABLE_ROW_H == BODY_H
+
+LIST_PLACES = [("List", f"{LIST_W} × {BODY_H}", "Rows that scroll in their own place, by ↑ ↓ or a finger; the title "
+                                                "line and the rail stay where they are."),
+               ("Row", f"{LIST_ROW_W} × {LIST_ROW_H}", "One thing: its name at 32 px, a second line at 24 px. A tap "
+                                                       "opens it (the pale fill); the rail then holds what can be done "
+                                                       "to it. No buttons on a row."),
+               ("Scroll", f"{SCROLL_W} × {BODY_H}", "Where the rows stand; shown only when they don't all fit."),
+               ("Detail", f"{DETAIL_W} × {BODY_H}", "The open row's labels and values."),
+               ("Label", f"{DETAIL_W} × {LABEL_H}", "One line at 32 px, or two at 24 px, and no more: what doesn't fit "
+                                                    "is not a label, and not for the station."),
+               ("Value", f"{VALUE_W} × {VALUE_H}", "Its name at 24 px, the value at 36 px.")]
+TABLE_PLACES = [("Header", f"{TABLE_ROW_W} × {TABLE_HEAD_H}", "The columns' names at 24 px; it stays while the rows "
+                                                              "scroll."),
+                ("Row", f"{TABLE_ROW_W} × {TABLE_ROW_H}", "One line of values at 32 or 36 px, each a label's length "
+                                                          "at most. Read, not tapped: rows to tap make a list."),
+                ("Scroll", f"{SCROLL_W} × {BODY_H - TABLE_HEAD_H - 8}", "As a list's.")]
+
+
+def scroll_bar(x, y, h, at=0.0, part=0.35):
+    """A scroll's place, and the part of the rows in view."""
+    return (box(x, y, SCROLL_W, h, "", "background:#424242;border-radius:4px") +
+            box(x, y + int(h * at), SCROLL_W, int(h * part), "", "background:#757575;border-radius:4px"))
+
+
+def list_screen():
+    rows = "".join(slot(CONTENT_X, BODY_Y + i * (LIST_ROW_H + 16), LIST_ROW_W, LIST_ROW_H,
+                        ("✓ " if i == 0 else "") + f"Row {i + 1}" + ("  ·  picked" if i == 0 else "") +
+                        ("  ·  open" if i == 1 else "") + f"<br>{LIST_ROW_W} × {LIST_ROW_H}",
+                        f"background:{CURRENT}" if i == 1 else "")
+                   for i in range(5))
+    rows += slot(CONTENT_X, BODY_Y + 5 * (LIST_ROW_H + 16), LIST_ROW_W, BODY_H - 5 * (LIST_ROW_H + 16), "",
+                 "border-bottom:none;border-radius:22px 22px 0 0")
+    bar = scroll_bar(CONTENT_X + LIST_W - SCROLL_W, BODY_Y, BODY_H, at=0.0, part=0.36)
+    detail = slot(DETAIL_X, BODY_Y, DETAIL_W, LABEL_H, f"Label  ·  {DETAIL_W} × {LABEL_H}")
+    vy = BODY_Y + LABEL_H + 16
+    detail += "".join(slot(DETAIL_X + c * (VALUE_W + 16), vy + r * (VALUE_H + 16), VALUE_W, VALUE_H,
+                           f"Value<br>{VALUE_W} × {VALUE_H}") for r in range(3) for c in range(2))
+    body = rows + bar + detail
+    return screen(frame_parts(actions=("Main action", "Action 2", "Action 3", "Action 4"), body=body))
+
+
+def table_screen():
+    head = slot(CONTENT_X, BODY_Y, TABLE_ROW_W, TABLE_HEAD_H, f"Header  ·  {TABLE_ROW_W} × {TABLE_HEAD_H}",
+                "border-radius:12px")
+    ry = BODY_Y + TABLE_HEAD_H + 8
+    rows = "".join(slot(CONTENT_X, ry + i * TABLE_ROW_H, TABLE_ROW_W, TABLE_ROW_H,
+                        f"Row {i + 4}  ·  {TABLE_ROW_W} × {TABLE_ROW_H}",
+                        "border-radius:0;border-width:1px 2px;" if 0 < i < TABLE_ROWS - 1 else
+                        ("border-radius:12px 12px 0 0;border-bottom-width:1px;" if i == 0 else
+                         "border-radius:0 0 12px 12px;border-top-width:1px;"))
+                   for i in range(TABLE_ROWS))
+    bar = scroll_bar(CONTENT_X + CONTENT_W - SCROLL_W, ry, TABLE_ROWS * TABLE_ROW_H, at=0.2, part=0.55)
+    return screen(frame_parts(body=head + rows + bar))
+
+
 def frame_label(words):
     return (f'<div style="font:600 15px/20px Inter,sans-serif;color:#55555a;letter-spacing:.04em;margin-bottom:12px">'
             f'{words}</div>')
@@ -1076,7 +1142,11 @@ def B18():
             row(col(1280, frame_label("A DROP-DOWN IN THE BOTTOM RIGHT CORNER: THE LIST OPENS ABOVE IT"),
                     dropdown_screen(DD_CORNER_X, DD_CORNER_Y)), top=48) + row(places_rows(DD_PLACES), top=20) +
             row(col(1280, frame_label("A CHOICE OF A SET, A STEPPER: IN PLACE"), inputs_screen()), top=48) +
-            row(places_rows(OTHER_PLACES), top=20))
+            row(places_rows(OTHER_PLACES), top=20) +
+            row(col(1280, frame_label("A LIST: ITS ROWS SCROLL, THE OPEN ROW'S DETAIL BESIDE IT"), list_screen()),
+                top=48) + row(places_rows(LIST_PLACES), top=20) +
+            row(col(1280, frame_label("A TABLE: ITS ROWS SCROLL UNDER ITS HEADER"), table_screen()), top=48) +
+            row(places_rows(TABLE_PLACES), top=20))
 
 
 BOARDS = [("35.12_station_settings", "StationSettings", B12_TITLE, B12),
