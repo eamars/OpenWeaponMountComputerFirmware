@@ -39,6 +39,12 @@
 #define ST_BODY_Y 128
 #define ST_BODY_H 576
 #define ST_SCROLL_W 8                           /* where a list stands, shown only when its rows don't fit */
+#define ST_LIST_W 400                           /* a list beside its open row's detail */
+#define ST_LIST_ROW_W (ST_LIST_W - ST_GAP - ST_SCROLL_W)
+#define ST_LIST_ROW_H 96
+#define ST_DETAIL_X (ST_CONTENT_X + ST_LIST_W + ST_GAP)
+#define ST_DETAIL_W (ST_CONTENT_W - ST_LIST_W - ST_GAP)
+#define ST_LABEL_H 72                           /* a label in the detail: its words and a second line */
 
 /* Type: no word under CAP; what is acted on BODY; values VALUE; the holds HOLD */
 #define ST_CAP 24

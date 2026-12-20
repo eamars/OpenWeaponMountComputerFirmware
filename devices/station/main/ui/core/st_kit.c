@@ -34,9 +34,10 @@ lv_obj_t *st_line(lv_obj_t *parent, const char *words, int size, lv_color_t colo
     lv_label_set_text(l, words ? words : "");
     lv_obj_set_style_text_font(l, st_font(size), 0);
     lv_obj_set_style_text_color(l, colour, 0);
-    if (w > 0) {
+    if (w > 0) {                                /* one line, cut: its height the font's line */
         lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
         lv_obj_set_width(l, w);
+        lv_obj_set_height(l, lv_font_get_line_height(st_font(size)));
     }
     return l;
 }

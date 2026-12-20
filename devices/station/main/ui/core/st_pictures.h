@@ -1,6 +1,6 @@
 /*
- * The station's pictures (35.3): drawn, not built of objects. Each sits on a panel, its own white surface with a thin
- * edge, so it never looks like a button or a choice.
+ * The station's pictures (35.3): drawn, not built of objects. Each sits on a panel, a lighter shade of the page
+ * (35.18), so it never looks like a button or a choice.
  */
 #pragma once
 

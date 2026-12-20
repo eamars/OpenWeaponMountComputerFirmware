@@ -516,26 +516,18 @@ static void content_checks(const match_t *m, st_summary_t *o) {
     } else {
         snprintf(c->words, sizeof c->words, "Ranges for %d of %d targets", o->with_range, o->targets);
         stage_list(list, sizeof list, no_range, n_no_range);
-        snprintf(c->detail, sizeof c->detail, "%s %s: find them at the stage", list,
+        snprintf(c->detail, sizeof c->detail, "%s %s", list,
                  gives_none ? (n_no_range == 1 ? "gives none" : "give none") : "lack some");
     }
     c++;
     /* the courses of fire */
     if (n_no_steps == 0) {
-        snprintf(c->words, sizeof c->words, "Every course of fire spelled out");
+        snprintf(c->words, sizeof c->words, "Every course of fire");
         c->ok = true;
         c->detail[0] = 0;
-        if (n_partial == 1) {
-            const match_stage_t *st = NULL;
-            for (int i = 0; i < m->n_stages; i++) {
-                st = strcmp(m->stages[i].id, partial[0]) == 0 ? &m->stages[i] : st;
-            }
-            const char *why = st && st->n_steps > 0 && st->steps[st->n_steps - 1].text ? st->steps[st->n_steps - 1].text
-                                                                                   : "not every step is written";
-            snprintf(c->detail, sizeof c->detail, "but stage %s: %s", partial[0], why);
-        } else if (n_partial > 1) {
+        if (n_partial > 0) {
             stage_list(list, sizeof list, partial, n_partial);
-            snprintf(c->detail, sizeof c->detail, "but %s: not every step is written", list);
+            snprintf(c->detail, sizeof c->detail, "but %s in part", list);
         }
     } else {
         snprintf(c->words, sizeof c->words, "Courses of fire for %d of %d stages", m->n_stages - n_no_steps,
@@ -550,8 +542,8 @@ static void content_checks(const match_t *m, st_summary_t *o) {
         c->ok = true;
         c->detail[0] = 0;
     } else {
-        snprintf(c->words, sizeof c->words, "Plate sizes for %d of %d targets", with_size, o->targets);
-        snprintf(c->detail, sizeof c->detail, "the others have no size in mil");
+        snprintf(c->words, sizeof c->words, "Plate sizes for %d of %d", with_size, o->targets);
+        snprintf(c->detail, sizeof c->detail, "the others have no size");
     }
     c++;
     /* times and round counts */
@@ -559,9 +551,9 @@ static void content_checks(const match_t *m, st_summary_t *o) {
         snprintf(c->words, sizeof c->words, "Times and round counts");
         c->ok = true;
         if (one_time && same_time >= 0) {
-            snprintf(c->detail, sizeof c->detail, "%g s each, %d rounds in all", same_time, o->rounds);
+            snprintf(c->detail, sizeof c->detail, "%g s each, %d rounds", same_time, o->rounds);
         } else {
-            snprintf(c->detail, sizeof c->detail, "%d rounds in all", o->rounds);
+            snprintf(c->detail, sizeof c->detail, "%d rounds", o->rounds);
         }
     } else {
         snprintf(c->words, sizeof c->words, "Times for %d, round counts for %d of %d stages", with_time, with_rounds,

@@ -1,5 +1,7 @@
 #include "st_pictures.h"
 
+#include "st_frame.h"
+
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -22,11 +24,7 @@ lv_obj_t *st_panel(lv_obj_t *parent, int x, int y, int w, int h) {
     lv_obj_set_size(p, w, h);
     lv_obj_set_scrollable(p, false);
     lv_obj_set_clickable(p, false);
-    lv_obj_set_style_bg_color(p, st_c->panel, 0);
-    lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_color(p, st_c->frame, 0);
-    lv_obj_set_style_border_width(p, 2, 0);
-    lv_obj_set_style_radius(p, ST_RADIUS, 0);
+    st_raised(p);                               /* a lighter shade of the page, never a white box (35.18) */
     lv_obj_set_style_clip_corner(p, true, 0);
     return p;
 }

@@ -35,7 +35,6 @@ void st_ui_start(void) {
     st_nav_register(&st_page_rifles);
     st_nav_register(&st_page_settings);
     st_nav_register(&st_page_stage);
-    st_nav_register(&st_page_brief);
     st_nav_register(&st_page_targets);
     st_nav_register(&st_page_aim);
     st_nav_register(&st_page_wind);

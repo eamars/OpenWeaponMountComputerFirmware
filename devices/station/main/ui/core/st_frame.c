@@ -191,9 +191,9 @@ void st_frame(lv_obj_t *scr, const char *title, unsigned flags) {
         lv_obj_t *b = st_back(scr, ST_CONTENT_X, ST_CONTENT_Y);
         st_on_tap(b, back_tap, NULL);
         st_focus_add(b, false);
-        st_page_title(scr, ST_TITLE_X, ST_CONTENT_Y, ST_TITLE_W, title, NULL, ST_BODY);
+        st_page_title(scr, ST_TITLE_X, ST_CONTENT_Y, ST_TITLE_W - 24, title, NULL, ST_BODY);   /* a long name cut short of the edge */
     } else {
-        st_page_title(scr, ST_CONTENT_X, ST_CONTENT_Y, ST_CONTENT_W, title, NULL, ST_BODY);
+        st_page_title(scr, ST_CONTENT_X, ST_CONTENT_Y, ST_CONTENT_W - 24, title, NULL, ST_BODY);
     }
 }
 
@@ -275,4 +275,42 @@ lv_obj_t *st_scroller(lv_obj_t *parent, int x, int y, int w, int h, int bar_x) {
     lv_obj_add_event_cb(bar, bar_draw, LV_EVENT_DRAW_MAIN, list);
     lv_obj_add_event_cb(list, list_scrolled, LV_EVENT_SCROLL, bar);
     return list;
+}
+
+/* ---- a list beside its open row's detail -------------------------------------------------------------------------- */
+
+lv_obj_t *st_list(lv_obj_t *scr, int top) {
+    return st_scroller(scr, ST_CONTENT_X, top, ST_LIST_ROW_W, ST_BODY_Y + ST_BODY_H - top,
+                       ST_CONTENT_X + ST_LIST_W - ST_SCROLL_W);
+}
+
+/* Lines top to bottom, centred in the height, each cut with "..." to w */
+static lv_obj_t *lines(lv_obj_t *parent, int w, const char *words, int size, lv_color_t colour, const char *sub,
+                       bool tag) {
+    lv_obj_t *col = st_stacked(parent, 0);
+    lv_obj_set_style_pad_row(col, 0, 0);
+    lv_obj_t *l = tag ? st_tag(col, words, size) : st_line(col, words, size, colour, w);
+    lv_obj_set_style_text_line_space(l, 0, 0);
+    if (sub && sub[0]) {
+        st_line(col, sub, ST_CAP, st_c->caption, w);
+    }
+    return col;
+}
+
+lv_obj_t *st_list_row(lv_obj_t *list, int i, const char *words, const char *sub, bool ticked, bool open) {
+    lv_obj_t *r = st_card(list, 0, i * (ST_LIST_ROW_H + ST_GAP), ST_LIST_ROW_W, ST_LIST_ROW_H,
+                          open ? st_c->current : st_c->card, true);
+    if (ticked) {
+        lv_obj_align(st_icon(r, &st_icon_check, st_c->ink), LV_ALIGN_LEFT_MID, 16, 0);
+    }
+    lv_obj_t *b = st_box(r, 16 + 28 + 12, 0, ST_LIST_ROW_W - 16 - 28 - 12 - 16, ST_LIST_ROW_H);
+    lv_obj_set_event_bubble(b, true);
+    lines(b, ST_LIST_ROW_W - 88, words, ST_BODY, st_c->ink, sub, false);
+    return r;
+}
+
+lv_obj_t *st_label(lv_obj_t *parent, int x, int y, int w, const char *words, int size, const char *sub, bool tag) {
+    lv_obj_t *b = st_box(parent, x, y, w, ST_LABEL_H);
+    lines(b, w, words, size, st_c->ink, sub, tag);
+    return b;
 }

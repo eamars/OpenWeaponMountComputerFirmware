@@ -6,7 +6,6 @@
 extern const st_page_t st_page_home;       /* 35.0 the first page: the places */
 extern const st_page_t st_page_match;      /* 35.1 the match */
 extern const st_page_t st_page_stage;      /* 35.2 a stage: its dope and the step to the rifle (arg: the stage) */
-extern const st_page_t st_page_brief;      /* 35.2 the course of fire, whole (arg: the stage) */
 extern const st_page_t st_page_targets;    /* 35.3 a stage's targets: range and direction (arg: the stage) */
 extern const st_page_t st_page_aim;        /* 35.3 aiming at the open target */
 extern const st_page_t st_page_wind;       /* 35.3 the wind, typed or picked on the clock at T1 */
