@@ -778,7 +778,7 @@ def slot(x, y, w, h, words="", style=""):
                f"border:2px dashed #757575;border-radius:22px;box-sizing:border-box;{style}")
 
 
-def frame_screen():
+def frame_parts():
     rail_ = "".join(slot(RAIL_X, 16 + i * (ACTION_H + 16), RAIL_W_, ACTION_H,
                          f"Action {i + 1}<br>{RAIL_W_} × {ACTION_H}") for i in range(ACTIONS))
     status = "".join(slot(RAIL_X, STATUS_Y + i * STATUS_ROW, RAIL_W_, STATUS_ROW,
@@ -788,7 +788,18 @@ def frame_screen():
                            "border-radius:0 0 12px 12px;border-top-width:1px;"))
                      for i in range(STATUS_ROWS))
     content = slot(CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H, f"Content<br>{CONTENT_W} × {CONTENT_H}")
-    return screen(rail_ + status + content)
+    return rail_ + status + content
+
+
+def frame_screen():
+    return screen(frame_parts())
+
+
+def places_rows(places):
+    cell = "padding:8px 16px 8px 0;border-bottom:1px solid #d8d8dc;vertical-align:top;font-size:15px;color:#2a2a2e"
+    rows = "".join(f'<tr><td style="{cell};width:160px"><b>{n}</b></td><td style="{cell};width:120px">{size}</td>'
+                   f'<td style="{cell}">{what}</td></tr>' for n, size, what in places)
+    return f'<table style="width:1280px;border-collapse:collapse;font-family:Inter,sans-serif">{rows}</table>'
 
 
 def places_table():
@@ -836,6 +847,38 @@ def question_table():
     return f'<table style="width:1280px;border-collapse:collapse;font-family:Inter,sans-serif">{rows}</table>'
 
 
+# ---- 35.18, the frame of an action that can't be undone: a dialog over the page, the page blurred behind it --------
+
+DIALOG_W, DIALOG_H = 640, 400
+DIALOG_X, DIALOG_Y = (1280 - DIALOG_W) // 2, (720 - DIALOG_H) // 2
+D_PAD, D_TITLE_H, D_DETAIL_H, D_BUTTON_H = 16, 80, 160, 96
+D_BUTTON_W = (DIALOG_W - 3 * D_PAD) // 2                  # the two buttons the same size: 296
+assert 4 * D_PAD + D_TITLE_H + D_DETAIL_H + D_BUTTON_H == DIALOG_H
+
+DIALOG_PLACES = [("Dialog", f"{DIALOG_W} × {DIALOG_H}", "In the middle of the screen, over the page; the page "
+                                                         "behind it blurred, and nothing on it reacts."),
+                 ("Title", f"{DIALOG_W - 2 * D_PAD} × {D_TITLE_H}", "What will be done: at most two lines at 32 px."),
+                 ("What is lost", f"{DIALOG_W - 2 * D_PAD} × {D_DETAIL_H}", "What can't be got back: lines at 24 px."),
+                 ("Cancel", f"{D_BUTTON_W} × {D_BUTTON_H}", "Leaves everything as it was."),
+                 ("Confirm", f"{D_BUTTON_W} × {D_BUTTON_H}", "Red, the same size as Cancel: does it, for good.")]
+
+
+def dialog_screen():
+    behind = (f'<div style="position:absolute;inset:0;filter:blur(6px)">{frame_parts()}</div>'
+              f'<div style="position:absolute;inset:0;background:rgba(0,0,0,0.18)"></div>')
+    x, y, w = DIALOG_X + D_PAD, DIALOG_Y + D_PAD, DIALOG_W - 2 * D_PAD
+    by = DIALOG_Y + DIALOG_H - D_PAD - D_BUTTON_H
+    dialog = (box(DIALOG_X, DIALOG_Y, DIALOG_W, DIALOG_H, "",
+                  "background:#121214;border-radius:22px;box-shadow:0 8px 40px rgba(0,0,0,0.25)") +
+              slot(x, y, w, D_TITLE_H, f"Title<br>{w} × {D_TITLE_H}") +
+              slot(x, y + D_TITLE_H + D_PAD, w, D_DETAIL_H, f"What is lost<br>{w} × {D_DETAIL_H}") +
+              slot(x, by, D_BUTTON_W, D_BUTTON_H, f"Cancel<br>{D_BUTTON_W} × {D_BUTTON_H}") +
+              slot(x + D_BUTTON_W + D_PAD, by, D_BUTTON_W, D_BUTTON_H,
+                   f'<span style="color:{kit.DANGER}">Confirm, red<br>{D_BUTTON_W} × {D_BUTTON_H}</span>',
+                   f"border-color:{kit.DANGER}"))
+    return screen(behind + dialog)
+
+
 def frame_label(words):
     return (f'<div style="font:600 15px/20px Inter,sans-serif;color:#55555a;letter-spacing:.04em;margin-bottom:12px">'
             f'{words}</div>')
@@ -847,7 +890,9 @@ def B18():
                                 "everything else. Sizes in px on the 1280 × 720 screen.") +
             row(col(1280, frame_label("A PAGE"), frame_screen()), top=28) + row(places_table(), top=20) +
             row(col(1280, frame_label("A QUESTION: THE CONTENT IS THE QUESTION, THE RAIL ITS ANSWERS"),
-                    question_screen()), top=48) + row(question_table(), top=20))
+                    question_screen()), top=48) + row(question_table(), top=20) +
+            row(col(1280, frame_label("AN ACTION THAT CAN'T BE UNDONE: A DIALOG OVER THE PAGE"), dialog_screen()),
+                top=48) + row(places_rows(DIALOG_PLACES), top=20))
 
 
 BOARDS = [("35.12_station_settings", "StationSettings", B12_TITLE, B12),
