@@ -11,9 +11,11 @@
 #include "driver/usb_serial_jtag_vfs.h"
 #include "esp_app_desc.h"
 #include "esp_chip_info.h"
+#include "esp_event.h"
 #include "esp_log.h"
 #include "esp_psram.h"
 #include "esp_system.h"
+#include "firmware_check.h"
 #include "nvs_flash.h"
 #include "st_board.h"
 #include "st_c6.h"
@@ -52,6 +54,9 @@ void app_main(void) {
         err = nvs_flash_init();
     }
     ESP_ERROR_CHECK(err);
+    firmware_check_init();          /* how this firmware was booted: one installed over the air proves itself (ADR-029) */
+    err = esp_event_loop_create_default();
+    ESP_ERROR_CHECK(err == ESP_ERR_INVALID_STATE ? ESP_OK : err);
 
     /* the card holds the user's files; the station starts without one and says so on its pages */
     err = bsp_sdcard_mount();

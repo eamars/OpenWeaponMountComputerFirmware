@@ -396,3 +396,59 @@ bool st_platform_card_space(double *free_gb, double *total_gb) {
     *total_gb = 15.9;
     return true;
 }
+
+/* ---- Wi-Fi and the update: as the settings sim_wifi and sim_update say (a snap's world), connected and up to date
+ * by default ------------------------------------------------------------------------------------------------------ */
+
+st_wifi_t st_platform_wifi(void) {
+    st_wifi_t w = {0};
+    if (!st_platform_setting("sim_wifi", w.state, sizeof w.state)) {
+        st_copy(w.state, sizeof w.state, "connected");
+    }
+    w.on = strcmp(w.state, "off") != 0;
+    w.set_up = strcmp(w.state, "setting up") != 0;
+    st_copy(w.host, sizeof w.host, "owmc-station-2613496");
+    if (strcmp(w.state, "connected") == 0) {
+        st_copy(w.address, sizeof w.address, "192.168.2.41");
+    }
+    if (strcmp(w.state, "setting up") == 0) {
+        st_copy(w.setup_name, sizeof w.setup_name, "OWMC_STATION_2613496");
+        st_copy(w.pop, sizeof w.pop, "48213907");
+    }
+    return w;
+}
+
+void st_platform_wifi_on(bool on) {
+    st_platform_set_setting("sim_wifi", on ? "connected" : "off");
+}
+
+void st_platform_wifi_forget(void) {
+    st_platform_set_setting("sim_wifi", "setting up");
+}
+
+st_update_t st_platform_update(void) {
+    st_update_t u = {0};
+    if (!st_platform_setting("sim_update", u.state, sizeof u.state)) {
+        st_copy(u.state, sizeof u.state, "none");
+    }
+    if (strcmp(u.state, "offered") == 0 || strcmp(u.state, "installing") == 0 || strcmp(u.state, "installed") == 0) {
+        st_copy(u.version, sizeof u.version, "v1.6.0");
+    }
+    if (strcmp(u.state, "installing") == 0) {
+        st_copy(u.step, sizeof u.step, "downloading");
+        u.read = 2310 * 1024;
+        u.size = 5913 * 1024;
+    }
+    return u;
+}
+
+void st_platform_update_check(void) {
+    st_platform_set_setting("sim_update", "offered");
+}
+
+void st_platform_update_install(void) {
+    st_platform_set_setting("sim_update", "installing");
+}
+
+void st_platform_restart(void) {
+}

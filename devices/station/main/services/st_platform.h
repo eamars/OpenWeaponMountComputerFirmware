@@ -161,3 +161,39 @@ void st_platform_version(char out[40]);
 
 /* The card's room in GB; false with no card */
 bool st_platform_card_space(double *free_gb, double *total_gb);
+
+/* ---- Wi-Fi and the update (the unit's, shared: components/wifi_service, components/ota_update) ------------------ */
+
+/* Wi-Fi as Settings shows it. state: "off", "setting up" (the phone's app gives it a network), "connecting",
+ * "connected", "not connected", "no radio" */
+typedef struct {
+    char state[16];
+    bool on;                /* the user's switch */
+    bool set_up;            /* a network is known */
+    char host[32];          /* owmc-station-<n>, its name on the network (.local) */
+    char address[16];       /* while connected */
+    char setup_name[24];    /* while setting up: the network the station opens, and its proof of possession */
+    char pop[12];
+} st_wifi_t;
+
+st_wifi_t st_platform_wifi(void);
+void st_platform_wifi_on(bool on);
+void st_platform_wifi_forget(void);
+
+/* The update as Settings shows it. state: "waiting" (for Wi-Fi), "checking", "none" (up to date), "no answer",
+ * "offered", "installing", "installed" (restart to run it), "failed" */
+typedef struct {
+    char state[16];
+    char version[32];       /* offered */
+    char step[16];          /* installing: connecting, preparing, downloading, checking */
+    int read, size;         /* installing: bytes read of the firmware's */
+    char error[32];         /* failed: why */
+    bool critical;          /* the offer is important */
+} st_update_t;
+
+st_update_t st_platform_update(void);
+void st_platform_update_check(void);
+void st_platform_update_install(void);
+
+/* Restarted as asked: a firmware still proving itself is kept first when it may be (ADR-030) */
+void st_platform_restart(void);

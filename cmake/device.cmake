@@ -25,3 +25,9 @@ endif()
 
 # "Trim" the build: main, and anything it depends on
 idf_build_set_property(MINIMAL_BUILD ON)
+
+# On Windows a compile's command line has a limit (32 767 characters), which the station's link stub passes with every
+# component's include folders: Ninja hands each compile its options in a file instead
+if(CMAKE_HOST_WIN32)
+    set(CMAKE_NINJA_FORCE_RESPONSE_FILE ON)
+endif()

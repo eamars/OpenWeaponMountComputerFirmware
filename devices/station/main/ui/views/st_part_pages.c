@@ -1,8 +1,9 @@
 /*
  * Settings (35.12), in 35.18's frame: the station's own settings, a group a row, the open group beside the list. Of
- * the proposal only the Skin row is approved (2026-12-20); the station's housekeeping groups (Sound, Power, Motion
- * sensor, This station, The card) are built to the proposal's form for the owner to try on a Tab5. A setting is
- * changed where it is, a tap at a time, and kept at once; only Switch off asks first. Links and Wi-Fi come with them.
+ * the proposal only the Skin row is approved (2026-12-20); the station's housekeeping groups (Wi-Fi and update, Sound,
+ * Power, Motion sensor, This station, The card) are built to the proposal's form for the owner to try on a Tab5. A setting is
+ * changed where it is, a tap at a time, and kept at once; only Switch off and Forget network ask first. The links come
+ * with them.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,8 +18,9 @@
 static const char *const SKIN_KEYS[ST_SKINS] = {"standard", "claude", "deepseek"};
 static const char *const SKIN_NAMES[ST_SKINS] = {"Standard", "Claude", "DeepSeek"};
 
-enum { G_SCREEN, G_SOUND, G_POWER, G_MOTION, G_STATION, G_CARD, G_COUNT };
-static const char *const GROUPS[G_COUNT] = {"Screen", "Sound", "Power", "Motion sensor", "This station", "The card"};
+enum { G_SCREEN, G_NETWORK, G_SOUND, G_POWER, G_MOTION, G_STATION, G_CARD, G_COUNT };
+static const char *const GROUPS[G_COUNT] = {"Screen", "Wi-Fi and update", "Sound", "Power", "Motion sensor",
+                                            "This station", "The card"};
 static int s_open = G_SCREEN;
 
 static int setting_int(const char *name, int otherwise) {
@@ -93,6 +95,41 @@ static void switch_off_tap(void *arg) {
            switch_off, NULL);
 }
 
+static void wifi_tap(void *arg) {
+    (void)arg;
+    st_wifi_t w = st_platform_wifi();
+    if (strcmp(w.state, "no radio") != 0) {
+        st_platform_wifi_on(!w.on);
+        st_nav_refresh();
+    }
+}
+
+static void forget(void *arg) {
+    (void)arg;
+    st_platform_wifi_forget();
+    st_nav_refresh();
+}
+
+static void forget_tap(void *arg) {
+    (void)arg;
+    st_ask("Forget the Wi-Fi network?", "The station is set up again from the phone's app to join one.",
+           "Forget network", forget, NULL);
+}
+
+/* The update row's tap: what the state offers next */
+static void update_tap(void *arg) {
+    (void)arg;
+    st_update_t u = st_platform_update();
+    if (strcmp(u.state, "offered") == 0) {
+        st_platform_update_install();
+    } else if (strcmp(u.state, "installed") == 0) {
+        st_platform_restart();
+    } else if (strcmp(u.state, "installing") != 0 && strcmp(u.state, "checking") != 0) {
+        st_platform_update_check();
+    }
+    st_nav_refresh();
+}
+
 static void calibrate_tap(void *arg) {
     (void)arg;
     st_platform_motion_calibrate();
@@ -115,6 +152,15 @@ static void group_line(int g, char *out, size_t len) {
     case G_SCREEN:
         snprintf(out, len, "%s \xe2\x80\xa2 %d%%", SKIN_NAMES[st_theme_skin()], setting_int("brightness", 80));
         break;
+    case G_NETWORK: {
+        st_update_t u = st_platform_update();
+        if (strcmp(u.state, "offered") == 0) {
+            snprintf(out, len, "%s found", u.version);
+        } else {
+            snprintf(out, len, "%s", st_platform_wifi().state);
+        }
+        break;
+    }
     case G_SOUND:
         snprintf(out, len, setting_int("volume", 50) ? "volume %d%%" : "silent", setting_int("volume", 50));
         break;
@@ -165,6 +211,75 @@ static void build_screen(lv_obj_t *scr) {
     field(scr, 0, "Skin", SKIN_NAMES[st_theme_skin()], NULL, next_skin, true);
     field(scr, 1, "Brightness", b, NULL, next_brightness, false);
     field(scr, 2, "Sleep after", s, "untouched; a touch wakes it", next_sleep, false);
+}
+
+/* Where the update stands, in the row's second line, and what a tap does next */
+static void update_line(const st_update_t *u, char *out, size_t len) {
+    if (strcmp(u->state, "waiting") == 0) {
+        snprintf(out, len, "waiting for Wi-Fi");
+    } else if (strcmp(u->state, "checking") == 0) {
+        snprintf(out, len, "checking\xe2\x80\xa6");
+    } else if (strcmp(u->state, "none") == 0) {
+        snprintf(out, len, "up to date \xe2\x80\xa2 tap to check again");
+    } else if (strcmp(u->state, "no answer") == 0) {
+        snprintf(out, len, "no answer \xe2\x80\xa2 tap to try again");
+    } else if (strcmp(u->state, "offered") == 0) {
+        snprintf(out, len, "%s%s found \xe2\x80\xa2 tap to install", u->critical ? "important: " : "", u->version);
+    } else if (strcmp(u->state, "installing") == 0 && u->size > 0) {
+        snprintf(out, len, "%s %d%%", u->step, (int)((long long)u->read * 100 / u->size));
+    } else if (strcmp(u->state, "installing") == 0) {
+        snprintf(out, len, "%s", u->step);
+    } else if (strcmp(u->state, "installed") == 0) {
+        snprintf(out, len, "%s installed \xe2\x80\xa2 tap to restart", u->version);
+    } else if (strcmp(u->state, "failed") == 0) {
+        snprintf(out, len, "failed: %s \xe2\x80\xa2 tap to check again", u->error);
+    } else {
+        snprintf(out, len, "tap to check");
+    }
+}
+
+/* Setting up: the phone's provisioning app reads the code, or is given the network's name and the code under it */
+static void setup_panel(lv_obj_t *scr, int y, const st_wifi_t *w) {
+    int h = ST_H - y - ST_GAP;
+    lv_obj_t *c = st_card(scr, ST_DETAIL_X, y, ST_DETAIL_W, h, st_c->card, false);
+    int side = LV_MIN(h - 2 * ST_GAP, 280);     /* room beside it for the network's name on one line */
+    lv_obj_t *qr = lv_qrcode_create(c);
+    lv_qrcode_set_size(qr, side);
+    lv_qrcode_set_dark_color(qr, lv_color_black());
+    lv_qrcode_set_light_color(qr, lv_color_white());
+    char payload[160];
+    snprintf(payload, sizeof payload, "{\"ver\":\"v1\",\"name\":\"%s\",\"pop\":\"%s\",\"transport\":\"softap\"}",
+             w->setup_name, w->pop);
+    lv_qrcode_update(qr, payload, strlen(payload));
+    lv_obj_set_pos(qr, ST_GAP, ST_GAP);
+    char words[200];
+    snprintf(words, sizeof words, "On the phone, the app ESP SoftAP Prov reads this code and gives the station its "
+             "network.\n\nOr it joins\n%s\nwith the code %s.", w->setup_name, w->pop);
+    int x = side + 2 * ST_GAP;
+    st_text(c, x, ST_GAP, ST_DETAIL_W - x - ST_GAP, words, ST_CAP, st_c->ink, LV_TEXT_ALIGN_LEFT, 0);
+}
+
+static void build_network(lv_obj_t *scr) {
+    st_wifi_t w = st_platform_wifi();
+    st_update_t u = st_platform_update();
+    char sub[64], line[80], ver[40];
+    if (strcmp(w.state, "connected") == 0) {
+        snprintf(sub, sizeof sub, "connected \xe2\x80\xa2 %s.local", w.host);
+    } else {
+        snprintf(sub, sizeof sub, "%s", w.state);
+    }
+    field(scr, 0, "Wi-Fi", w.on ? "on" : "off", sub, wifi_tap, true);
+    st_platform_version(ver);
+    update_line(&u, line, sizeof line);
+    field(scr, 1, "Firmware", ver, line, update_tap, false);
+    if (strcmp(w.state, "setting up") == 0 && w.setup_name[0]) {
+        setup_panel(scr, ROW_Y(2), &w);
+    } else if (w.address[0]) {
+        value(scr, 2, "Address", w.address, NULL);
+    }
+    if (w.set_up) {
+        st_on_tap(st_rail_action(scr, 0, "Forget network", NULL, false), forget_tap, NULL);
+    }
 }
 
 static void build_sound(lv_obj_t *scr) {
@@ -250,13 +365,14 @@ static void build_settings(lv_obj_t *scr, int arg) {
     st_nav_list(list, open_row);
     switch (s_open) {
     case G_SCREEN: build_screen(scr); break;
+    case G_NETWORK: build_network(scr); break;
     case G_SOUND: build_sound(scr); break;
     case G_POWER: build_power(scr); break;
     case G_MOTION: build_motion(scr); break;
     case G_STATION: build_station(scr); break;
     default: build_card(scr); break;
     }
-    if (s_open == G_POWER || s_open == G_MOTION) {
+    if (s_open == G_POWER || s_open == G_MOTION || s_open == G_NETWORK) {
         lv_obj_t *anchor = st_box(scr, 0, 0, 1, 1);
         lv_timer_t *t = lv_timer_create(live_step, 1000, NULL);
         lv_obj_add_event_cb(anchor, live_gone, LV_EVENT_DELETE, t);

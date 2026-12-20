@@ -1,0 +1,5 @@
+dependencies:
+  idf:
+    version: ">=6.1.0"
+  # The same ESP-Hosted as the station's (devices/station/main/idf_component.yml): the two must match
+  espressif/esp_hosted: "3.1.0"

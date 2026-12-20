@@ -26,6 +26,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "firmware_check.h"
 #include "st_board.h"
 #include "st_platform.h"
 
@@ -159,6 +160,7 @@ void st_platform_set_usb_out(bool on) {
 
 void st_platform_switch_off(void) {
     ESP_LOGW(TAG, "switching off");
+    firmware_check_restart_asked();         /* asked for: a firmware still proving itself is kept first (ADR-030) */
     bsp_display_backlight_off();
     for (int i = 0; s_io1 && i < 10; i++) {                  /* the power controller's off: pulses on its line */
         esp_io_expander_set_level(s_io1, PIN_PWROFF, i & 1);

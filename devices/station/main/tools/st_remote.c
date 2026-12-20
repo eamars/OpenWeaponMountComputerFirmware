@@ -24,6 +24,7 @@
 #include "freertos/task.h"
 #include "lvgl.h"
 #include "rc_snap.h"
+#include "firmware_check.h"
 #include "st_board.h"
 #include "st_c6.h"
 #include "st_kestrel.h"
@@ -431,12 +432,45 @@ static void cmd_kestrel(int argc, char **argv) {
     }
 }
 
+/* ---- Wi-Fi and the update, in the unit's words (rc_run.py reads both) -------------------------------------------- */
+
+static void cmd_wifi(int argc, char **argv) {
+    if (argc == 2 && (strcmp(argv[1], "on") == 0 || strcmp(argv[1], "off") == 0)) {
+        st_platform_wifi_on(strcmp(argv[1], "on") == 0);
+    } else if (argc == 2 && strcmp(argv[1], "forget") == 0) {
+        st_platform_wifi_forget();
+    } else if (argc != 1) {
+        reply("@err wifi [on | off | forget]");
+        return;
+    }
+    st_wifi_t w = st_platform_wifi();
+    reply("@ok wifi=%s on=%d set_up=%d host=%s.local address=%s setup=%s", w.state, w.on, w.set_up,
+          w.host[0] ? w.host : "-", w.address[0] ? w.address : "-", w.setup_name[0] ? w.setup_name : "-");
+}
+
+static void cmd_ota(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "check") == 0) {
+        st_platform_update_check();
+    } else if (argc == 2 && strcmp(argv[1], "install") == 0) {
+        st_platform_update_install();
+    } else if (argc != 1) {
+        reply("@err ota [check | install]");
+        return;
+    }
+    st_update_t u = st_platform_update();
+    char ver[40];
+    st_platform_version(ver);
+    reply("@ok ota state=%s step=%s read=%d size=%d version=%s err=%s critical=%d running=%s pending=%d", u.state,
+          u.step[0] ? u.step : "-", u.read, u.size, u.version[0] ? u.version : "-", u.error[0] ? u.error : "-",
+          u.critical, ver, firmware_check_pending());
+}
+
 /* ---- the reader -------------------------------------------------------------------------------------------------- */
 
 static void reboot_task(void *arg) {
     (void)arg;
     vTaskDelay(pdMS_TO_TICKS(200));             /* the reply out first */
-    esp_restart();
+    st_platform_restart();
 }
 
 static void execute(char *line) {
@@ -448,7 +482,7 @@ static void execute(char *line) {
     if (argc == 0) {
         reply("@err empty");
     } else if (strcmp(argv[0], "help") == 0) {
-        reply("@ok help state snap tap key open rot ls lastreset reboot power motion time beep kestrel");
+        reply("@ok help state snap tap key open rot ls lastreset reboot power motion time beep kestrel wifi ota");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
     } else if (strcmp(argv[0], "snap") == 0) {
@@ -474,11 +508,15 @@ static void execute(char *line) {
         reply("@ok beep");
     } else if (strcmp(argv[0], "kestrel") == 0) {
         cmd_kestrel(argc, argv);
+    } else if (strcmp(argv[0], "wifi") == 0) {
+        cmd_wifi(argc, argv);
+    } else if (strcmp(argv[0], "ota") == 0) {
+        cmd_ota(argc, argv);
     } else if (strcmp(argv[0], "lastreset") == 0) {
         cmd_lastreset();
     } else if (strcmp(argv[0], "reboot") == 0) {
         reply("@ok reboot");
-        xTaskCreate(reboot_task, "reboot", 2048, NULL, 5, NULL);
+        xTaskCreate(reboot_task, "reboot", 4096, NULL, 5, NULL);
     } else {
         reply("@err unknown %s", argv[0]);
     }

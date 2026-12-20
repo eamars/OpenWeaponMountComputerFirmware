@@ -4,7 +4,7 @@
  * the screen comes first as "@snap <w> <h> rgb565rle" and base64 "@sd" lines. Commands: help, state, snap,
  * tap <x> <y> [ms], key <name>, open <page>, rot <1|3>, ls [path], lastreset, reboot; the hardware: power [fast 0|1 |
  * usb 0|1], motion [cal], time [set YYYY-MM-DD HH:MM], beep [hz ms]; the Kestrel: kestrel [find | pick <i> | guns |
- * receive | stop].
+ * receive | stop]; Wi-Fi and the update: wifi [on | off | forget], ota [check | install].
  */
 #pragma once
 

@@ -7,5 +7,11 @@ dependencies:
   lvgl/lvgl: "9.6.0~1"
   espressif/cjson: "^1.7.19"
   # The C6 as the radio (ADR-035 step 2): Wi-Fi and Bluetooth through ESP-Hosted
-  espressif/esp_hosted: "^3.1.0"
+  # Exactly the radio's (devices/station/radio): the two sides of ESP-Hosted must match
+  espressif/esp_hosted: "3.1.0"
   espressif/esp_wifi_remote: "^1.6.5"
+  # Wi-Fi and the update, shared with the unit (components/wifi_service, components/ota_update): the versions the
+  # unit's dependencies.lock has, so the shared code builds against the same on both
+  espressif/mdns: "1.15.1"
+  espressif/network_provisioning: "1.4.0"
+  espressif/json_parser: "2.0.0"

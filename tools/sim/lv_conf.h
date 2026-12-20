@@ -19,6 +19,7 @@
 #define LV_FONT_DEFAULT &lv_font_montserrat_14
 #define LV_USE_FLOAT 1
 #define LV_USE_SPAN 1
+#define LV_USE_QRCODE 1
 #define LV_DRAW_BUF_ALIGN 4
 #define LV_USE_DRAW_SW 1
 #define LV_DRAW_SW_COMPLEX 1

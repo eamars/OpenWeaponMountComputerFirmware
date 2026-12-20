@@ -44,3 +44,14 @@ CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y
 CONFIG_BT_NIMBLE_SVC_GAP_DEVICE_NAME="HUD"
 # as the unit's (ADR-026): a Kestrel's requests answered as they come
 CONFIG_BT_NIMBLE_DEFER_CONN_EVENTS_UNTIL_CONNECT=n
+
+# The update, as the unit's (ADR-015, ADR-029): a firmware installed over the air proves itself or the station falls
+# back; the local update host answers over plain HTTP, on a network you trust
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP=y
+# Wi-Fi's set-up as the unit's: the phone's provisioning app, with its proof of possession, and its code on the screen
+CONFIG_ESP_PROTOCOMM_SUPPORT_SECURITY_VERSION_1=y
+CONFIG_LV_USE_QRCODE=y
+CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM=y
+CONFIG_MDNS_MEMORY_ALLOC_SPIRAM=y
+CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
