@@ -71,11 +71,12 @@ static void battery_line(lv_obj_t *scr, int y, int battery) {
 
 /* From the rail's foot: the battery Status 1, then the Kestrel, the rifle, Wi-Fi while in use, and the keyboard only
  * when it stops answering */
-enum { KEYS, WIFI, RIFLE, KESTREL, BATTERY, LINES };
+enum { KEYS, WIFI, METER, RIFLE, KESTREL, BATTERY, LINES };
 
 static void lines_shown(unsigned flags, bool shown[LINES]) {
     shown[KEYS] = !st_platform_keyboard();
     shown[WIFI] = (flags & ST_FRAME_WIFI) != 0;
+    shown[METER] = st_platform_weather().meter;          /* a wind meter is a link of its own, while it gives the wind */
     shown[RIFLE] = shown[KESTREL] = true;
     shown[BATTERY] = st_platform_battery() >= 0;
 }
@@ -105,6 +106,9 @@ static void status_lines(lv_obj_t *scr, unsigned flags) {
             break;
         case WIFI:
             plain_line(scr, y, &st_icon_wifi, st_c->accent, "Wi-Fi", st_c->ink);
+            break;
+        case METER:
+            link_line(scr, y, "Wind meter", ST_LINK_LIVE);
             break;
         case RIFLE:
             link_line(scr, y, "Rifle", st_platform_link(ST_LINK_RIFLE));
