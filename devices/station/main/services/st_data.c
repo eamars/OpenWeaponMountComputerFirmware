@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "cJSON.h"
+#include "st_card.h"
 #include "st_holds.h"
 #include "st_platform.h"
 
@@ -16,30 +17,11 @@ static int s_waiting = -1, s_landed = -1;  /* the stage offered to the rifle (pl
                                              * just landed */
 static cJSON *s_plan;               /* the station's record of it: plan.json, {} when there is none yet */
 
-static char *read_file(const char *path, size_t *len) {
-    FILE *f = fopen(path, "rb");
-    if (!f) {
-        return NULL;
-    }
-    fseek(f, 0, SEEK_END);
-    long n = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    char *buf = malloc((size_t)n + 1);
-    if (!buf) {
-        fclose(f);
-        return NULL;
-    }
-    *len = fread(buf, 1, (size_t)n, f);
-    buf[*len] = 0;
-    fclose(f);
-    return buf;
-}
-
 bool st_data_load(const char *name, char *problem, int len) {
     char path[256];
     size_t n;
     snprintf(path, sizeof path, "%s/matches/%s/match.json", st_platform_card(), name);
-    char *text = read_file(path, &n);
+    char *text = st_card_read(path, &n);
     if (!text) {
         snprintf(problem, len, "no file %s", path);
         return false;
@@ -56,7 +38,7 @@ bool st_data_load(const char *name, char *problem, int len) {
     st_copy(s_name, sizeof s_name, name);
     cJSON_Delete(s_plan);
     snprintf(path, sizeof path, "%s/matches/%s/plan.json", st_platform_card(), name);
-    text = read_file(path, &n);
+    text = st_card_read(path, &n);
     s_plan = text ? cJSON_Parse(text) : NULL;
     free(text);
     if (!s_plan) {
@@ -394,11 +376,7 @@ static bool save(void) {
     char path[256];
     snprintf(path, sizeof path, "%s/matches/%s/plan.json", st_platform_card(), s_name);
     char *text = cJSON_Print(s_plan);
-    FILE *f = text ? fopen(path, "wb") : NULL;
-    bool ok = f && fwrite(text, 1, strlen(text), f) == strlen(text);
-    if (f) {
-        ok &= fclose(f) == 0;
-    }
+    bool ok = text && st_card_write(path, text, strlen(text));
     cJSON_free(text);
     return ok;
 }
@@ -689,18 +667,41 @@ static int newest(const void *a, const void *b) {
     return c ? c : strcmp(x->name, y->name);
 }
 
+/* The names in a folder, as many as it holds */
+typedef struct {
+    char (*at)[64];
+    int n, room;
+} names_t;
+
+static void named(const char *name, void *ctx) {
+    names_t *l = ctx;
+    if (l->n == l->room) {
+        int room = l->room ? l->room * 2 : 32;
+        char (*more)[64] = realloc(l->at, (size_t)room * sizeof *more);
+        if (!more) {
+            return;
+        }
+        l->at = more;
+        l->room = room;
+    }
+    st_copy(l->at[l->n++], 64, name);
+}
+
 int st_data_matches(st_summary_t *out, int max) {
-    static char names[64][64];
+    static names_t list;
     char folder[256];
     snprintf(folder, sizeof folder, "%s/matches", st_platform_card());
-    int n = st_platform_list(folder, names, 64), kept = 0;
+    list.n = 0;
+    st_card_each(folder, named, &list);
+    char (*names)[64] = list.at;
+    int n = list.n, kept = 0;
     for (int i = 0; i < n && kept < max; i++) {
         char path[400];
         size_t len;
         if (snprintf(path, sizeof path, "%s/%s/match.json", folder, names[i]) >= (int)sizeof path) {
             continue;                   /* a path too long to open */
         }
-        char *text = read_file(path, &len);
+        char *text = st_card_read(path, &len);
         if (!text) {
             continue;
         }

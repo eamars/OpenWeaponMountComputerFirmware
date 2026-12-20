@@ -1,10 +1,11 @@
 /*
  * 35.5 Rifles, in 35.18's frame: any number, kept on the card, found by typing, sorted by use; the open one's values
- * beside the list, read only. Removed rifles are kept until removed for good, which asks first; Put back restores one
- * whole. A rifle is changed on its own page, not drawn yet: until it is, the rail has no Add a rifle or Edit.
+ * beside the list, read only, as the Kestrel gave them. Remove moves a rifle to Removed rifles, kept until removed for
+ * good, which asks first; Put back restores one whole. Add a rifle comes with the Kestrel's link on the station.
  */
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "st_frame.h"
@@ -14,7 +15,6 @@
 #include "st_rifles.h"
 #include "st_views.h"
 
-#define MAX 64
 #define HALF ((ST_DETAIL_W - ST_GAP) / 2)
 
 static struct {
@@ -25,23 +25,42 @@ static struct {
     char removed_open[48];      /* the removed rifle open */
 } s_r;
 
-static st_rifle_t s_list[MAX];
+static st_rifle_t *s_list;      /* the service's list (st_rifles_list), in the page's order */
+
+/* Room for n of a thing, kept between builds; false when there is none */
+static bool room_for(void **at, int *room, int n, size_t size) {
+    if (n <= *room) {
+        return true;
+    }
+    void *more = realloc(*at, (size_t)n * size);
+    if (!more) {
+        return false;
+    }
+    *at = more;
+    *room = n;
+    return true;
+}
 
 /* The list in the order it opened with: the rifle in use first, then the latest used. Using one changes both, but the
  * rows stay where they stand until the page is left, so a touch never moves the row under it. */
-static char s_order[MAX][48];
-static int s_n_order;
+static char (*s_order)[48];
+static int s_n_order, s_order_room;
 
 static int keep_order(int n) {
     if (!st_nav_again()) {
-        for (int i = 0; i < n; i++) {
+        s_n_order = room_for((void **)&s_order, &s_order_room, n, sizeof *s_order) ? n : 0;
+        for (int i = 0; i < s_n_order; i++) {
             st_copy(s_order[i], sizeof s_order[i], s_list[i].name);
         }
-        s_n_order = n;
         return n;
     }
-    static st_rifle_t sorted[MAX];
-    bool placed[MAX] = {false};
+    st_rifle_t *sorted = malloc((size_t)(n > 0 ? n : 1) * sizeof *sorted);
+    bool *placed = calloc((size_t)(n > 0 ? n : 1), sizeof *placed);
+    if (!sorted || !placed) {
+        free(sorted);
+        free(placed);
+        return n;                   /* out of memory: the list as the service sorts it */
+    }
     int k = 0;
     for (int o = 0; o < s_n_order; o++) {           /* those it opened with, where they stood */
         for (int i = 0; i < n; i++) {
@@ -58,8 +77,13 @@ static int keep_order(int n) {
         }
     }
     memcpy(s_list, sorted, (size_t)k * sizeof *s_list);
+    free(sorted);
+    free(placed);
     return k;
 }
+
+/* The rows found by typing: their places in the list */
+static int *s_shown, s_shown_room;
 
 /* Any part of its name or calibre, case aside */
 static bool matches(const st_rifle_t *r, const char *find) {
@@ -92,6 +116,23 @@ static void use_tap(void *arg) {
     st_nav_refresh();
 }
 
+static void remove_tap(void *arg) {
+    (void)arg;
+    st_rifles_remove(s_r.open);                 /* to Removed rifles, from where Put back restores it */
+    s_r.open[0] = 0;
+    st_nav_refresh();
+}
+
+/* Under a rifle's name: its calibre when its file gives one, else its velocity and zero as the Kestrel gave them */
+static void row_line(const st_rifle_t *r, const char *after, char *out, size_t len) {
+    if (r->calibre[0]) {
+        snprintf(out, len, "%s%s%s", r->calibre, after[0] ? " \xe2\x80\xa2 " : "", after);
+    } else {
+        snprintf(out, len, "%.0f m/s \xe2\x80\xa2 zero %.0f m%s%s", r->velocity_ms, r->zero_m,
+                 after[0] ? " \xe2\x80\xa2 " : "", after);
+    }
+}
+
 static void removed_tap(void *arg) {
     (void)arg;
     st_nav_go(&st_page_removed, 0);
@@ -112,7 +153,11 @@ static void values(lv_obj_t *scr, const st_rifle_t *r, bool all) {
     snprintf(v[1], sizeof v[1], "%.0f m", r->zero_m);
     snprintf(v[2], sizeof v[2], "%.0f mm", r->sight_mm);
     snprintf(v[3], sizeof v[3], "1:%g in, %s", r->twist_in, r->twist_right ? "right" : "left");
-    snprintf(v[4], sizeof v[4], "%s %.3g", r->drag, r->bc);
+    if (r->bc > 0) {
+        snprintf(v[4], sizeof v[4], "%s %.3g", r->drag, r->bc);
+    } else {
+        snprintf(v[4], sizeof v[4], "Custom curve");   /* the bullet's own drag curve, which has no BC */
+    }
     snprintf(v[5], sizeof v[5], "%.0f gr \xe2\x80\xa2 %.3f in", r->bullet_gr, r->diameter_in);
     static const char *const NAMES[6] = {"Velocity", "Zero", "Sight height", "Twist", "Drag", "Bullet"};
     static const int SHORT[4] = {0, 1, 3, 5};       /* a removed rifle's: enough to know it again */
@@ -167,13 +212,14 @@ static void build(lv_obj_t *scr, int arg) {
 static void build_list(lv_obj_t *scr, int arg) {
     (void)arg;
     st_frame(scr, "Rifles", ST_FRAME_BACK);
-    int n = keep_order(st_rifles_list(s_list, MAX, false));
-    static st_rifle_t removed[MAX];
-    int n_removed = st_rifles_list(removed, MAX, true);
+    int n, n_removed;
+    s_list = st_rifles_list(false, &n);
+    n = keep_order(n);
+    st_rifles_list(true, &n_removed);
     st_rifle_t in_use;
     bool any_in_use = st_rifles_in_use(&in_use);
-    int shown[MAX], n_shown = 0;
-    for (int i = 0; i < n; i++) {
+    int *shown = room_for((void **)&s_shown, &s_shown_room, n, sizeof *s_shown) ? s_shown : NULL, n_shown = 0;
+    for (int i = 0; i < n && shown; i++) {
         if (matches(&s_list[i], s_r.find)) {
             shown[n_shown++] = i;
         }
@@ -191,11 +237,12 @@ static void build_list(lv_obj_t *scr, int arg) {
 
     bool none = s_r.find[0] && n_shown == 0;   /* what is typed matches no rifle (35.5) */
 
-    /* the rail: Use this rifle, unless it is the one in use (its tick says so); Show all, while nothing is found;
-     * Removed, while any is there */
+    /* the rail: Use this rifle and Remove, unless it is the one in use (its tick says so); Show all, while nothing is
+     * found; Removed, while any is there */
     int a = 0;
     if (open >= 0 && !this_in_use) {
         st_on_tap(st_rail_action(scr, a++, "Use this rifle", NULL, true), use_tap, NULL);
+        st_on_tap(st_rail_action(scr, a++, "Remove", "this rifle", false), remove_tap, NULL);
     }
     char all[24];
     snprintf(all, sizeof all, "%d rifle%s", n, n == 1 ? "" : "s");
@@ -223,10 +270,10 @@ static void build_list(lv_obj_t *scr, int arg) {
     lv_obj_t *open_row = NULL;
     for (int k = 0; k < n_shown; k++) {
         const st_rifle_t *r = &s_list[shown[k]];
-        char line[64], day[16];
+        char line[80], day[16], used[24];
         st_rifles_day(r->used, day, sizeof day);
-        bool today = strcmp(day, "today") == 0;
-        snprintf(line, sizeof line, "%s%s%s%s", r->calibre, day[0] ? " \xe2\x80\xa2 " : "", today ? "used " : "", day);
+        snprintf(used, sizeof used, "%s%s", strcmp(day, "today") == 0 ? "used " : "", day);
+        row_line(r, used, line, sizeof line);
         lv_obj_t *row = st_list_row(list, k, r->name, line, any_in_use && strcmp(r->name, in_use.name) == 0,
                                     shown[k] == open);
         st_on_tap(row, open_tap, (void *)(intptr_t)shown[k]);
@@ -272,8 +319,10 @@ static bool key(uint32_t k, int arg) {
         s_r.find[n - 1] = 0;
         s_r.open[0] = 0;
     } else if (k == LV_KEY_UP || k == LV_KEY_DOWN) {
-        int list = st_rifles_list(s_list, MAX, false), at = -1, shown[MAX], n_shown = 0;
-        for (int i = 0; i < list; i++) {
+        int list, at = -1, n_shown = 0;
+        s_list = st_rifles_list(false, &list);
+        int *shown = room_for((void **)&s_shown, &s_shown_room, list, sizeof *s_shown) ? s_shown : NULL;
+        for (int i = 0; i < list && shown; i++) {
             if (matches(&s_list[i], s_r.find)) {
                 at = strcmp(s_list[i].name, s_r.open) == 0 ? n_shown : at;
                 shown[n_shown++] = i;
@@ -298,7 +347,13 @@ const st_page_t st_page_rifles = {.name = "rifles", .build = build, .key = key};
 
 /* ---- removed rifles ------------------------------------------------------------------------------------------- */
 
-static st_rifle_t s_removed[MAX];
+static st_rifle_t *s_removed;   /* the service's list of the removed */
+
+static int removed_list(void) {
+    int n;
+    s_removed = st_rifles_list(true, &n);
+    return n;
+}
 
 static int removed_open(int n) {
     for (int i = 0; i < n; i++) {
@@ -316,12 +371,12 @@ static void removed_open_tap(void *arg) {
 
 static void put_back_tap(void *arg) {
     (void)arg;
-    int n = st_rifles_list(s_removed, MAX, true), at = removed_open(n);
+    int n = removed_list(), at = removed_open(n);
     if (at >= 0) {
         st_rifles_put_back(s_removed[at].name);
     }
     s_r.removed_open[0] = 0;
-    if (st_rifles_list(s_removed, MAX, true) > 0) {
+    if (removed_list() > 0) {
         st_nav_refresh();
     } else {
         st_nav_back();                              /* the last one gone: nothing left to show */
@@ -332,7 +387,7 @@ static void forget(void *arg) {
     (void)arg;
     st_rifles_forget(s_r.removed_open);
     s_r.removed_open[0] = 0;
-    if (st_rifles_list(s_removed, MAX, true) > 0) {
+    if (removed_list() > 0) {
         st_nav_refresh();
     } else {
         st_nav_back();                              /* the last one gone: nothing left to show */
@@ -341,7 +396,7 @@ static void forget(void *arg) {
 
 static void forget_tap(void *arg) {
     (void)arg;
-    int n = st_rifles_list(s_removed, MAX, true), at = removed_open(n);
+    int n = removed_list(), at = removed_open(n);
     if (at < 0) {
         return;
     }
@@ -354,7 +409,7 @@ static void forget_tap(void *arg) {
 static void build_removed(lv_obj_t *scr, int arg) {
     (void)arg;
     st_frame(scr, "Removed rifles", ST_FRAME_BACK);
-    int n = st_rifles_list(s_removed, MAX, true), at = removed_open(n);
+    int n = removed_list(), at = removed_open(n);
     if (at < 0) {
         return;
     }
@@ -363,9 +418,10 @@ static void build_removed(lv_obj_t *scr, int arg) {
     lv_obj_t *list = st_list(scr, ST_BODY_Y);
     lv_obj_t *open_row = NULL;
     for (int i = 0; i < n; i++) {
-        char line[64], when[16];
+        char line[80], when[16], removed[24];
         st_rifles_day(s_removed[i].removed, when, sizeof when);
-        snprintf(line, sizeof line, "%s \xe2\x80\xa2 removed %s", s_removed[i].calibre, when);
+        snprintf(removed, sizeof removed, "removed %s", when);
+        row_line(&s_removed[i], removed, line, sizeof line);
         lv_obj_t *r = st_list_row(list, i, s_removed[i].name, line, false, i == at);
         st_on_tap(r, removed_open_tap, (void *)(intptr_t)i);
         open_row = i == at ? r : open_row;
@@ -383,7 +439,7 @@ static bool key_removed(uint32_t k, int arg) {
     if (k != LV_KEY_UP && k != LV_KEY_DOWN) {
         return false;
     }
-    int n = st_rifles_list(s_removed, MAX, true), at = removed_open(n);
+    int n = removed_list(), at = removed_open(n);
     if (n > 0) {
         st_copy(s_r.removed_open, sizeof s_r.removed_open, s_removed[(at + (k == LV_KEY_UP ? n - 1 : 1)) % n].name);
         st_nav_refresh();

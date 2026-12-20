@@ -115,19 +115,17 @@ void st_platform_date(char out[11]) {
     out[0] = 0;
 }
 
-int st_platform_list(const char *folder, char names[][64], int max) {
+void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx) {
     DIR *d = opendir(folder);
-    int n = 0;
     struct dirent *e;
-    while (d && (e = readdir(d)) && n < max) {
+    while (d && (e = readdir(d))) {
         if (e->d_name[0] != '.') {
-            st_copy(names[n++], 64, e->d_name);
+            fn(e->d_name, ctx);
         }
     }
     if (d) {
         closedir(d);
     }
-    return n;
 }
 
 bool st_platform_mkdir(const char *folder) {

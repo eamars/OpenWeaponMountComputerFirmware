@@ -1,0 +1,123 @@
+#include "st_card.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "st_platform.h"
+
+/* "<file>.part" while it is written, "<file>.new" once it is whole and waits to take the old one's place */
+#define PART ".part"
+#define NEW ".new"
+
+static bool with(char *out, size_t size, const char *path, const char *tail) {
+    return snprintf(out, size, "%s%s", path, tail) < (int)size;
+}
+
+static bool exists(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (f) {
+        fclose(f);
+    }
+    return f != NULL;
+}
+
+char *st_card_read(const char *path, size_t *len) {
+    char half[300];
+    if (!exists(path) && with(half, sizeof half, path, NEW) && exists(half)) {
+        rename(half, path);         /* a write cut after the old file went: the new one is whole */
+    }
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        return NULL;
+    }
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *buf = n >= 0 ? malloc((size_t)n + 1) : NULL;
+    size_t got = buf ? fread(buf, 1, (size_t)n, f) : 0;
+    fclose(f);
+    if (!buf || got != (size_t)n) {
+        free(buf);
+        return NULL;
+    }
+    buf[got] = 0;
+    if (len) {
+        *len = got;
+    }
+    return buf;
+}
+
+bool st_card_write(const char *path, const void *data, size_t len) {
+    char part[300], whole[300];
+    if (!with(part, sizeof part, path, PART) || !with(whole, sizeof whole, path, NEW)) {
+        return false;
+    }
+    FILE *f = fopen(part, "wb");
+    if (!f) {
+        return false;
+    }
+    bool ok = fwrite(data, 1, len, f) == len;
+    ok &= fclose(f) == 0;           /* FAT writes the file's size and its clusters out on close */
+    remove(whole);                  /* one left by a cut before a read came to take it: this write is newer */
+    if (!ok || rename(part, whole) != 0) {
+        remove(part);
+        return false;
+    }
+    /* Neither FAT nor Windows renames over a file, so the old one goes first. From here a cut leaves the whole new
+     * one, which the next read takes */
+    if (exists(path) && remove(path) != 0) {
+        remove(whole);
+        return false;
+    }
+    return rename(whole, path) == 0;
+}
+
+bool st_card_remove(const char *path) {
+    char half[300];
+    if (with(half, sizeof half, path, NEW)) {
+        remove(half);
+    }
+    if (with(half, sizeof half, path, PART)) {
+        remove(half);
+    }
+    return remove(path) == 0 || !exists(path);
+}
+
+bool st_card_move(const char *from, const char *to) {
+    size_t len;
+    char *data = st_card_read(from, &len);
+    bool ok = data && st_card_write(to, data, len) && st_card_remove(from);
+    free(data);
+    return ok;
+}
+
+typedef struct {
+    void (*fn)(const char *name, void *ctx);
+    void *ctx;
+    int n;
+} each_t;
+
+static void one(const char *name, void *ctx) {
+    each_t *e = ctx;
+    static const char *const HALVES[] = {NEW, PART};
+    size_t len = strlen(name);
+    for (int i = 0; i < 2; i++) {
+        size_t tail = strlen(HALVES[i]);
+        if (len > tail && strcmp(name + len - tail, HALVES[i]) == 0) {
+            return;                 /* part of a write: its file is listed by its own name */
+        }
+    }
+    e->n++;
+    e->fn(name, e->ctx);
+}
+
+int st_card_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx) {
+    each_t e = {fn, ctx, 0};
+    st_platform_each(folder, one, &e);
+    return e.n;
+}
+
+bool st_card_mkdir(const char *folder) {
+    return st_platform_mkdir(folder);
+}

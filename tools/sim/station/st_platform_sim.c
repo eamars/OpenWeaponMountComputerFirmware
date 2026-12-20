@@ -265,22 +265,20 @@ void st_platform_date(char out[11]) {
 #include <direct.h>
 #include <windows.h>
 
-int st_platform_list(const char *folder, char names[][64], int max) {
+void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx) {
     char pattern[600];
     snprintf(pattern, sizeof pattern, "%s/*", folder);
     WIN32_FIND_DATAA f;
     HANDLE h = FindFirstFileA(pattern, &f);
     if (h == INVALID_HANDLE_VALUE) {
-        return 0;
+        return;
     }
-    int n = 0;
     do {
-        if (f.cFileName[0] != '.' && n < max) {
-            st_copy(names[n++], 64, f.cFileName);
+        if (f.cFileName[0] != '.') {
+            fn(f.cFileName, ctx);
         }
     } while (FindNextFileA(h, &f));
     FindClose(h);
-    return n;
 }
 
 bool st_platform_mkdir(const char *folder) {
@@ -291,19 +289,17 @@ bool st_platform_mkdir(const char *folder) {
 #include <errno.h>
 #include <sys/stat.h>
 
-int st_platform_list(const char *folder, char names[][64], int max) {
+void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx) {
     DIR *d = opendir(folder);
-    int n = 0;
     struct dirent *e;
-    while (d && (e = readdir(d)) && n < max) {
+    while (d && (e = readdir(d))) {
         if (e->d_name[0] != '.') {
-            st_copy(names[n++], 64, e->d_name);
+            fn(e->d_name, ctx);
         }
     }
     if (d) {
         closedir(d);
     }
-    return n;
 }
 
 bool st_platform_mkdir(const char *folder) {

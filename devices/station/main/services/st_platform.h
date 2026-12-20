@@ -106,8 +106,8 @@ int st_platform_wind_readings(st_reading_t *out, int max);
 /* Today's date, "2027-03-06", or "" while the clock is not set */
 void st_platform_date(char out[11]);
 
-/* The card's folders: the names in a folder (files or folders), and making one */
-int st_platform_list(const char *folder, char names[][64], int max);
+/* The card's folders, for st_card: each name in a folder (files or folders, not "." and ".."), and making one */
+void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx);
 bool st_platform_mkdir(const char *folder);
 
 /* The station's name on the network, "owmc-station-1234567.local", or "" while it is not on Wi-Fi */

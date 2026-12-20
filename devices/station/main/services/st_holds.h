@@ -5,6 +5,10 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "st_rifles.h"
 
 typedef struct {
     double drop;                /* mil, up */
@@ -20,6 +24,9 @@ bool st_holds_present(void);
 
 /* The holds at a range, the wind from `from_deg` against the target's line (0 head, 90 from the right) */
 bool st_holds_for(double range_m, double wind_ms, double gust_ms, double from_deg, st_hold_t *out);
+
+/* A rifle's values read from the Kestrel's record, by the resolver; false without one, or when it does not read */
+bool st_holds_decode(const uint8_t *record, size_t len, st_rifle_values_t *out);
 
 /* The rifle in use: its name and its line ("319 m/s • zero 50 m"); false with none */
 bool st_holds_rifle(char *name, int name_len, char *line, int line_len);

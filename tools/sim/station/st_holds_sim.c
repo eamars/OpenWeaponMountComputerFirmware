@@ -28,6 +28,13 @@ bool st_holds_resolver(void) {
     return !sim_no_resolver;
 }
 
+bool st_holds_decode(const uint8_t *record, size_t len, st_rifle_values_t *out) {
+    (void)record;
+    (void)len;
+    (void)out;
+    return false;                   /* no resolver to read a Kestrel's record */
+}
+
 bool st_holds_present(void) {
     char name[40], line[64];
     return !sim_no_resolver && st_holds_rifle(name, sizeof name, line, sizeof line);

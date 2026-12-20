@@ -1,38 +1,35 @@
 #include "st_rifles.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "cJSON.h"
+#include "st_card.h"
 #include "st_holds.h"
 #include "st_platform.h"
 
-#define MAX_RIFLES 64
+static void folder_of(char *out, int len, bool removed) {
+    snprintf(out, len, "%s/rifles%s", st_platform_card(), removed ? "/removed" : "");
+}
 
 static void path_of(char *out, int len, const char *name, bool removed) {
-    snprintf(out, len, "%s/rifles/%s%s.json", st_platform_card(), removed ? "removed/" : "", name);
+    char folder[200];
+    folder_of(folder, sizeof folder, removed);
+    snprintf(out, len, "%s/%s.json", folder, name);
 }
 
 static cJSON *read_json(const char *path) {
-    FILE *f = fopen(path, "rb");
-    if (!f) {
-        return NULL;
-    }
-    char buf[4096];
-    size_t n = fread(buf, 1, sizeof buf - 1, f);
-    fclose(f);
-    buf[n] = 0;
-    return cJSON_Parse(buf);
+    char *text = st_card_read(path, NULL);
+    cJSON *j = text ? cJSON_Parse(text) : NULL;
+    free(text);
+    return j;
 }
 
 static bool write_json(const char *path, const cJSON *j) {
     char *text = cJSON_Print(j);
-    FILE *f = text ? fopen(path, "wb") : NULL;
-    bool ok = f && fwrite(text, 1, strlen(text), f) == strlen(text);
-    if (f) {
-        ok &= fclose(f) == 0;
-    }
+    bool ok = text && st_card_write(path, text, strlen(text));
     cJSON_free(text);
     return ok;
 }
@@ -88,28 +85,69 @@ static int newest_first(const void *a, const void *b) {
     return c ? c : strcmp(x->name, y->name);
 }
 
-int st_rifles_list(st_rifle_t *out, int max, bool removed) {
-    static char names[MAX_RIFLES][64];
-    char folder[256];
-    snprintf(folder, sizeof folder, "%s/rifles%s", st_platform_card(), removed ? "/removed" : "");
-    int n = st_platform_list(folder, names, MAX_RIFLES), kept = 0;
-    for (int i = 0; i < n && kept < max; i++) {
-        size_t len = strlen(names[i]);
-        if (len > 5 && strcmp(names[i] + len - 5, ".json") == 0) {
-            names[i][len - 5] = 0;
-            kept += load(names[i], removed, &out[kept]);
-        }
+/* The two lists, each grown to what the card holds */
+typedef struct {
+    st_rifle_t *at;
+    int n, room;
+    bool removed;
+} list_t;
+static list_t s_lists[2] = {{.removed = false}, {.removed = true}};
+
+static void listed(const char *file, void *ctx) {
+    list_t *l = ctx;
+    size_t len = strlen(file);
+    if (len <= 5 || strcmp(file + len - 5, ".json") != 0 || len - 5 >= sizeof l->at->name) {
+        return;
     }
+    if (l->n == l->room) {
+        int room = l->room ? l->room * 2 : 16;
+        st_rifle_t *more = realloc(l->at, (size_t)room * sizeof *more);
+        if (!more) {
+            return;                 /* out of memory: the list shows the rifles it has room for */
+        }
+        l->at = more;
+        l->room = room;
+    }
+    char name[48];
+    memcpy(name, file, len - 5);
+    name[len - 5] = 0;
+    l->n += load(name, l->removed, &l->at[l->n]);
+}
+
+st_rifle_t *st_rifles_list(bool removed, int *n) {
+    list_t *l = &s_lists[removed];
+    char folder[200];
+    folder_of(folder, sizeof folder, removed);
+    l->n = 0;
+    st_card_each(folder, listed, l);
     if (!st_platform_setting("rifle", s_in_use, sizeof s_in_use)) {
         s_in_use[0] = 0;
     }
-    qsort(out, (size_t)kept, sizeof *out, newest_first);
-    return kept;
+    if (l->n > 1) {
+        qsort(l->at, (size_t)l->n, sizeof *l->at, newest_first);
+    }
+    *n = l->n;
+    return l->at;
 }
 
 bool st_rifles_in_use(st_rifle_t *out) {
     char name[48];
     return st_platform_setting("rifle", name, sizeof name) && load(name, false, out);
+}
+
+bool st_rifles_record(const char *name, uint8_t record[ST_RIFLE_RECORD_SIZE]) {
+    char path[256];
+    path_of(path, sizeof path, name, false);
+    cJSON *j = read_json(path);
+    const cJSON *hex = cJSON_GetObjectItemCaseSensitive(j, "record");
+    bool ok = cJSON_IsString(hex) && strlen(hex->valuestring) == 2 * ST_RIFLE_RECORD_SIZE;
+    for (int i = 0; ok && i < ST_RIFLE_RECORD_SIZE; i++) {
+        unsigned b;
+        ok = sscanf(hex->valuestring + 2 * i, "%2x", &b) == 1;
+        record[i] = (uint8_t)b;
+    }
+    cJSON_Delete(j);
+    return ok;
 }
 
 static bool set_field(const char *name, bool removed, const char *key, const char *value) {
@@ -138,13 +176,80 @@ bool st_rifles_use(const char *name) {
     return true;
 }
 
+/* A file's name from a gun's: what a FAT card can't hold in one becomes '-' */
+static void file_name(const char *gun, char *out, size_t len) {
+    st_copy(out, len, gun);
+    for (char *c = out; *c; c++) {
+        if ((unsigned char)*c < 0x20 || strchr("/\\:*?\"<>|", *c)) {
+            *c = '-';
+        }
+    }
+    size_t n = strlen(out);
+    while (n > 0 && (out[n - 1] == ' ' || out[n - 1] == '.')) {
+        out[--n] = 0;               /* FAT drops a name's trailing spaces and dots */
+    }
+}
+
+static double round_to(double v, double step) {
+    return round(v / step) * step;
+}
+
+bool st_rifles_keep(const uint8_t *record, size_t len, const char *source, char *name, size_t name_len) {
+    st_rifle_values_t v;
+    char file[48], path[256], folder[200], today[11];
+    if (len != ST_RIFLE_RECORD_SIZE || !st_holds_decode(record, len, &v)) {
+        return false;
+    }
+    file_name(v.name, file, sizeof file);
+    if (!file[0]) {
+        st_copy(file, sizeof file, "rifle");
+    }
+    folder_of(folder, sizeof folder, false);
+    st_card_mkdir(folder);
+    path_of(path, sizeof path, file, false);
+    st_platform_date(today);
+
+    cJSON *old = read_json(path);
+    char added[11];
+    str(old, "added", added, sizeof added);
+    cJSON_Delete(old);
+
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddStringToObject(j, "name", v.name);
+    cJSON_AddStringToObject(j, "source", source);
+    cJSON_AddStringToObject(j, "added", added[0] ? added : today);
+    cJSON_AddStringToObject(j, "used", today);
+    /* Its values as read from the record, rounded as they are shown; the record is the rifle */
+    cJSON_AddNumberToObject(j, "velocity_ms", round_to(v.velocity_ms, 0.1));
+    cJSON_AddNumberToObject(j, "zero_m", round_to(v.zero_m, 0.1));
+    cJSON_AddNumberToObject(j, "sight_height_mm", round_to(v.sight_mm, 0.1));
+    cJSON_AddNumberToObject(j, "twist_in", round_to(fabs(v.twist_mm) / 25.4, 0.01));
+    cJSON_AddStringToObject(j, "twist", v.twist_mm < 0 ? "left" : "right");
+    cJSON_AddStringToObject(j, "drag", v.drag);
+    cJSON_AddNumberToObject(j, "bc", round_to(v.bc, 0.001));
+    cJSON_AddNumberToObject(j, "bullet_gr", round_to(v.bullet_g * 15.4323584, 0.1));
+    cJSON_AddNumberToObject(j, "diameter_in", round_to(v.diameter_mm / 25.4, 0.001));
+    char hex[2 * ST_RIFLE_RECORD_SIZE + 1];
+    for (size_t i = 0; i < len; i++) {
+        snprintf(hex + 2 * i, 3, "%02x", record[i]);
+    }
+    cJSON_AddStringToObject(j, "record", hex);
+    bool ok = write_json(path, j);
+    cJSON_Delete(j);
+    if (ok) {
+        st_platform_set_setting("rifle", file);
+        st_copy(name, name_len, file);
+    }
+    return ok;
+}
+
 /* Moves a rifle's file between the kept and the removed, saying when it was removed */
 static bool move(const char *name, bool to_removed) {
-    char from[256], to[256], today[11], folder[256];
+    char from[256], to[256], today[11], folder[200];
     path_of(from, sizeof from, name, !to_removed);
     path_of(to, sizeof to, name, to_removed);
-    snprintf(folder, sizeof folder, "%s/rifles/removed", st_platform_card());
-    st_platform_mkdir(folder);
+    folder_of(folder, sizeof folder, to_removed);
+    st_card_mkdir(folder);
     cJSON *j = read_json(from);
     if (!j) {
         return false;
@@ -154,7 +259,7 @@ static bool move(const char *name, bool to_removed) {
     if (to_removed && today[0]) {
         cJSON_AddStringToObject(j, "removed", today);
     }
-    bool ok = write_json(to, j) && remove(from) == 0;
+    bool ok = write_json(to, j) && st_card_remove(from);
     cJSON_Delete(j);
     return ok;
 }
@@ -167,6 +272,17 @@ bool st_rifles_remove(const char *name) {
     return move(name, true);
 }
 
+bool st_rifles_remove_all(void) {
+    int n;
+    st_rifle_t *kept = st_rifles_list(false, &n);
+    bool ok = true;
+    for (int i = 0; i < n; i++) {
+        ok &= move(kept[i].name, true);
+    }
+    st_platform_set_setting("rifle", "");
+    return ok;
+}
+
 bool st_rifles_put_back(const char *name) {
     return move(name, false);
 }
@@ -174,22 +290,7 @@ bool st_rifles_put_back(const char *name) {
 bool st_rifles_forget(const char *name) {
     char path[256];
     path_of(path, sizeof path, name, true);         /* only one in Removed rifles */
-    return remove(path) == 0;
-}
-
-bool st_rifles_duplicate(const char *name) {
-    char from[256], to[256], copy[64];
-    path_of(from, sizeof from, name, false);
-    cJSON *j = read_json(from);
-    if (!j) {
-        return false;
-    }
-    snprintf(copy, sizeof copy, "%s copy", name);
-    path_of(to, sizeof to, copy, false);
-    cJSON_DeleteItemFromObjectCaseSensitive(j, "used");
-    bool ok = write_json(to, j);
-    cJSON_Delete(j);
-    return ok;
+    return st_card_remove(path);
 }
 
 void st_rifles_day(const char *iso, char *out, int len) {
