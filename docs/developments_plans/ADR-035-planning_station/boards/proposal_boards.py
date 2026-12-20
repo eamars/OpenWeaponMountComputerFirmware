@@ -559,7 +559,7 @@ def first_page(match=False):
 
 B0F_TITLE = "35.0 The first page"
 def B0F():
-    return (proposal(B0F_TITLE, "The root of the tree, in 35.18's frame: the places, and no Back. The station starts "
+    return (title(B0F_TITLE, "The root of the tree, in 35.18's frame: the places, and no Back. The station starts "
                                 "here with no match loaded; with one, it starts on the match (35.1), and Back leads "
                                 "here.") +
             row(col(1280, frame_label("NO MATCH LOADED: AS THE STATION STARTS"), first_page()), top=28) +
@@ -614,7 +614,7 @@ def match_framed(stages=kit.STAGES, name="Rimfire PRS, round two", first=0, nxt=
 
 B1_TITLE = "35.1 The match"
 def B1():
-    return (proposal(B1_TITLE, "In 35.18's frame: a card a stage, how far its targets are and where it stands; the "
+    return (title(B1_TITLE, "In 35.18's frame: a card a stage, how far its targets are and where it stands; the "
                                "next stage to shoot is the main action.") +
             row(match_framed(), top=28) +
             row(col(1280, frame_label("FORTY STAGES: THE ROWS SCROLL, HERE AT STAGES 21 TO 30"),
@@ -733,7 +733,7 @@ def send_states():
 
 B2_TITLE = "35.2 A stage"
 def B2():
-    return (proposal(B2_TITLE, "In 35.18's frame: the stage's dope in a table, the step to the rifle the main "
+    return (title(B2_TITLE, "In 35.18's frame: the stage's dope in a table, the step to the rifle the main "
                                "action; How to shoot until it is sent, then the run: the squad's timing or the calls.") +
             row(stage_framed(), top=28) +
             row(col(1280, frame_label("ON THE RIFLE, A TIMER PAIRED: THE SQUAD'S TIMING TAKES HOW TO SHOOT'S PLACE"),
@@ -871,7 +871,7 @@ def north_framed():
 
 B3_TITLE = "35.3 The stage's targets"
 def B3():
-    return (proposal(B3_TITLE, "In 35.18's frame: the targets a list, the open one's direction, holds and the stage "
+    return (title(B3_TITLE, "In 35.18's frame: the targets a list, the open one's direction, holds and the stage "
                                "from above beside it; the wind the list's last row; aiming and north pages of their own.") +
             row(col(1280, frame_label("THE TARGETS, A RANGE TYPED IN THE OPEN ROW"), targets_framed()), top=28) +
             row(col(1280, frame_label("THE WIND ROW OPEN"), wind_framed()), top=48) +
@@ -1010,7 +1010,7 @@ def changed_framed():
 
 B4_TITLE = "35.4 Weather and wind"
 def B4():
-    return (proposal(B4_TITLE, "In 35.18's frame: the weather's source and values, the wind of the last ten minutes and "
+    return (title(B4_TITLE, "In 35.18's frame: the weather's source and values, the wind of the last ten minutes and "
                                "the wind in use; a wind meter is a link of its own.") +
             row(col(1280, frame_label("FROM A KESTREL: A READING NOW AND THEN"), weather_framed()), top=28) +
             row(col(1280, frame_label("FROM A WIND METER: EVERY SECOND"), weather_framed(meter=True)), top=48))
@@ -1018,7 +1018,7 @@ def B4():
 
 B5_TITLE = "35.5 Rifles"
 def B5():
-    return (proposal(B5_TITLE, "In 35.18's frame: the rifles a list found by typing, the open one's values beside it, "
+    return (title(B5_TITLE, "In 35.18's frame: the rifles a list found by typing, the open one's values beside it, "
                                "read only; a rifle is changed on its own page.") +
             row(rifles_framed(), top=28) +
             row(col(1280, frame_label("REMOVED RIFLES"), removed_framed()), top=48))
@@ -1026,13 +1026,13 @@ def B5():
 
 B6_TITLE = "35.6 Loading a match"
 def B6():
-    return (proposal(B6_TITLE, "In 35.18's frame: the matches on the card a list, the open one's checks beside it.") +
+    return (title(B6_TITLE, "In 35.18's frame: the matches on the card a list, the open one's checks beside it.") +
             row(load_framed(), top=28))
 
 
 B7_TITLE = "35.7 Changing a stage at the match"
 def B7():
-    return (proposal(B7_TITLE, "In 35.18's frame: a target pulled, its shots moved, why; then the stage, Send again.") +
+    return (title(B7_TITLE, "In 35.18's frame: a target pulled, its shots moved, why; then the stage, Send again.") +
             row(col(1280, frame_label("CHANGING IT"), change_framed()), top=28) +
             row(col(1280, frame_label("AFTER THE CHANGE"), changed_framed()), top=48))
 
@@ -1049,7 +1049,7 @@ KEY_PARTS = [("Enter", "the rail's first", "The main action; in a field, keeps t
 
 B8_TITLE = "35.8 The keys"
 def B8():
-    return (proposal(B8_TITLE, "The keyboard, its keys by what they do in 35.18's frame; while keys are pressed, the "
+    return (title(B8_TITLE, "The keyboard, its keys by what they do in 35.18's frame; while keys are pressed, the "
                                "ring shows where they act.") +
             row(col(1290, kit.keyboard_drawing()), top=28) +
             row(col(1280, frame_label("WHILE KEYS ARE PRESSED: THE RING ON THE MAIN ACTION"), stage_framed(ring=True)),
@@ -1123,7 +1123,7 @@ def B9():
               stage_framed("nolink", rifle="off", battery=12))]
     grid = (f'<div style="display:flex;flex-wrap:wrap;gap:16px 40px;width:1280px">'
             f'{"".join(kit._half(t, scr) for t, scr in cells)}</div>')
-    return (proposal(B9_TITLE, "In 35.18's frame, from match files made to break it: more than a page holds scrolls, "
+    return (title(B9_TITLE, "In 35.18's frame, from match files made to break it: more than a page holds scrolls, "
                                "past the rifle's reach is a tag, a bad file says what it lacks where it lacks it.") +
             row(col(1280, grid), top=28))
 
@@ -1152,7 +1152,7 @@ def plan_framed(way="once"):
 
 B10_TITLE = "35.10 How to shoot: the shooter's plan, on the dope"
 def B10():
-    return (proposal(B10_TITLE, "In 35.18's frame: the three ways a list, the one picked open and ticked; each shot "
+    return (title(B10_TITLE, "In 35.18's frame: the three ways a list, the one picked open and ticked; each shot "
                                 "beside it, its dial or its hold.") + row(plan_framed(), top=28))
 
 
@@ -1193,7 +1193,7 @@ def motion_framed():
 
 B11_TITLE = "35.11 States and motion"
 def B11():
-    return (proposal(B11_TITLE, "One look for each state, at 35.18's sizes, and motion only where it tells something "
+    return (title(B11_TITLE, "One look for each state, at 35.18's sizes, and motion only where it tells something "
                                 "that would otherwise be missed.") +
             row(looks_row(), top=28) + row(motion_framed(), top=32))
 
@@ -1597,7 +1597,7 @@ TREE_LEGEND_ = ('<div class="legend">'
 
 B0T_TITLE = "35.0 The menu tree"
 def B0T():
-    return (kit.TREE_CSS + proposal(B0T_TITLE, "In 35.18's frame: the first page's places, each page under the one "
+    return (kit.TREE_CSS + title(B0T_TITLE, "In 35.18's frame: the first page's places, each page under the one "
                                                "that opens it, with its rail. A page is at most three steps from the "
                                                "first page; Aim and North, which set one thing and go back, a fourth.") +
             row(col(1264, TREE_LEGEND_), top=20) +
@@ -1612,7 +1612,7 @@ def frame_label(words):
 
 B18_TITLE = "35.18 The frames"
 def B18():
-    return (proposal(B18_TITLE, "Two parts: the rail, a main action and up to three more, and six lines of status; "
+    return (title(B18_TITLE, "Two parts: the rail, a main action and up to three more, and six lines of status; "
                                 "the content, a line for Back and the title, then everything else. Sizes in px on "
                                 "the 1280 × 720 screen.") +
             row(col(1280, frame_label("A PAGE"), frame_screen()), top=28) + row(places_table(), top=20) +
