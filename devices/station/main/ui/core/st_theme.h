@@ -13,19 +13,20 @@
 #define ST_RADIUS 22
 #define ST_BUTTON 96                            /* a button's short side, at least */
 
-/* The frame (35.18), on every page: the rail, its actions from the top and its status lines from the foot; the
- * content, a title line (Back and the title) and the body under it */
-#define ST_ACTION_X 16
+/* The frame (35.18), on every page: the content on the left, a title line (Back and the title) and the body under
+ * it; the rail on the right, its actions from the top and its status lines from the foot, so Back and the main
+ * action stand in opposite corners */
+#define ST_ACTION_X 1056
 #define ST_ACTION_W 208
 #define ST_ACTION_H 96
 #define ST_ACTIONS 4
 #define ST_STATUS_ROW 40
 #define ST_STATUS_ROWS 6
-#define ST_GLASS_X 8                            /* the rail's glass, floating 8 px from the screen's edges */
+#define ST_GLASS_X 1048                         /* the rail's glass, floating 8 px from the screen's edges */
 #define ST_GLASS_Y 8
 #define ST_GLASS_W 224
 #define ST_GLASS_H 704
-#define ST_CONTENT_X 240
+#define ST_CONTENT_X 16
 #define ST_CONTENT_Y 16
 #define ST_CONTENT_W 1024
 #define ST_TITLE_H 96

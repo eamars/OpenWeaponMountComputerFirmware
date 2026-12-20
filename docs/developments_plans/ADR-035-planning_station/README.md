@@ -405,7 +405,7 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   **35.15 The timer and the squad**, **35.16 Truing from hits**, **35.17 Ideas: the rifle's rounds, the match as
   shot, the squad's updates**.
 
-**The frame (35.18, 2026-12-20).** Every page has two parts. **The rail** on the left, 208 px wide: up to four actions,
+**The frame (35.18, 2026-12-20).** Every page has two parts. **The rail** on the right, 208 px wide: up to four actions,
 the first the page's main action in orange (one or none), built from the page, so it replaces the parts' fixed
 buttons; under them six status lines of 40 px, numbered from the foot (the battery Status 1, then each link; the
 keyboard only when it stops answering). **The content:** a title line (Back and the page's name, none on the first
@@ -417,6 +417,13 @@ drop-down opens to whichever side has room. Long lists and tables scroll; their 
 paragraphs. One picture lies under the whole screen behind a thick wash, and the rail is glass on it (Apple's
 sidebar, Android Auto's shades of one background); in a girl's skin the rail is her own picture, her face where the
 rail is most often empty, and her paper fades in behind the status lines.
+
+**The rail on the right (the owner, 2026-12-20).** First drawn on the left; there Back and the main action stood
+16 px apart in one corner, so a slip with gloves turned leaving into sending. CarPlay and Android Auto keep an
+app's Back at the start of its header and its actions at the other end. Moved to the right: Back top left, the main
+action top right, the status lines bottom right. Weighed and not taken: Back on the rail (it would stand among the
+actions), and a status bar at the top or bottom in place of the rail (on a 1280 × 720 screen height runs out
+first: two to four fewer rows on every list, and her rail picture gone). What the rail holds is to be refined.
 
 **The keyboard, the screen's keypad, gloves and rain** (the owner, 2026-12-17: the keyboard stays on; the screen's
 keypad stays in the design, so the station still works when the keyboard fails; gloves and rain are designed for).
@@ -1226,6 +1233,7 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
       move under `devices/`, the stage cards brought within 2 px (step 4c).
 - [x] The station's pages rebuilt in 35.18's frame (step 4d), measured beside the boards in the three skins; the
       Tab5 build clean (2026-12-20).
+- [ ] The rail's content refined, now it stands on the right (the owner, 2026-12-20): drawn, approved, built.
 - [ ] What 35.4, 35.5 and 35.7 name but do not draw (step 4c: a value typed in place, words typed, Add a rifle, the
       question before what can't be undone): drawn, approved, built and measured as the rest. The question and typing
       in place are drawn in 35.18 and built (typing on the targets page); words typed and Add a rifle are not.

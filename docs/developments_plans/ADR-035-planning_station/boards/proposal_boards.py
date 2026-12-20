@@ -157,16 +157,16 @@ SHOT = [("1", "Log", "08:12", "1.6 / 2.4 from 3:00", "8 of 10"), ("2", "Rungs", 
                                                                      "7 of 10")]
 
 
-RAIL_X, RAIL_W_ = 16, 208                # the rail: wide enough for an action's words at 32 px
+RAIL_X, RAIL_W_ = 1056, 208              # the rail, on the right: wide enough for an action's words at 32 px
 ACTION_H, ACTIONS = 96, 4                # at most four actions, each the station's smallest button
 STATUS_Y, STATUS_ROW, STATUS_ROWS = 464, 40, 6        # under the actions, to the bottom edge: 6 rows of 40
-CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H = 240, 16, 1024, 688
+CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H = 16, 16, 1024, 688
 TITLE_H, BACK_W = 96, 96                 # the content's first line: Back, then the page's title
 BODY_Y = CONTENT_Y + TITLE_H + 16        # under it, everything the page shows: 1024 x 576
 BODY_H = CONTENT_Y + CONTENT_H - BODY_Y
 TITLE_X, TITLE_W = CONTENT_X + BACK_W + 16, CONTENT_W - BACK_W - 16
 assert 16 + ACTIONS * (ACTION_H + 16) == STATUS_Y and STATUS_Y + STATUS_ROWS * STATUS_ROW == 704
-assert CONTENT_X == RAIL_X + RAIL_W_ + 16 and CONTENT_X + CONTENT_W == 1264
+assert CONTENT_X + CONTENT_W + 16 == RAIL_X and RAIL_X + RAIL_W_ == 1264
 
 FRAME_PLACES = [("Main action", f"{RAIL_W_} × {ACTION_H}", "Action 1, in orange: the page's main action. A page has "
                                                              "one or none."),
@@ -433,7 +433,7 @@ def list_place(fx, fy):
 
 def dropdown_screen(fx=FIELD_X, fy=FIELD_Y):
     lx, ly, n, h = list_place(fx, fy)
-    assert 16 <= ly and ly + h <= 704 and lx + DD_W <= 1264 and n >= 2
+    assert 16 <= ly and ly + h <= 704 and lx + DD_W <= CONTENT_X + CONTENT_W and n >= 2
     closed = slot(fx, fy, FIELD_W, FIELD_H, f"Drop-down, open<br>{FIELD_W} × {FIELD_H}", f"background:{CURRENT}")
     items = "".join(slot(lx + 16, ly + 16 + i * (DD_ROW_H + 16), DD_W - 32, DD_ROW_H,
                          ("✓ " if i == 1 else "") + f"Item {i + 1}" + ("  ·  picked" if i == 1 else "") +
@@ -820,7 +820,7 @@ def targets_framed(keys=True):
     acts = [("Next", "then T3", True), ("Aim", "T2", False), ("North", kit.NORTH_WORDS, False)]
     body = targets_list() + target_detail()
     if not keys:                             # the numpad over the detail, the open row's range beside it
-        px = 1264 - PAD_W
+        px = CONTENT_X + CONTENT_W - PAD_W
         body += overlay(px, PAD_Y, PAD_W, PAD_H) + \
             box(px + 16, PAD_Y + 16, PAD_W - 32, PAD_HEAD, stacked([("T2 • Range", CAP, CAPTION),
                                                                    (f"135{kit.CURSOR} m", VALUE, "#fff")]),

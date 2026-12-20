@@ -211,7 +211,7 @@ SMALL = []                               # words drawn under the floor on the sc
 # The station's backdrop (ADR-035, 35.18): one picture under the whole screen behind a thick wash, the page's
 # material; the rail a glass layer floating on it, the picture through it with more of its colour. Nothing moves
 # under either, so the station keeps both baked into one picture and blurs nothing while it runs.
-RAIL_GLASS = (8, 8, 224, 704)            # x, y, w, h
+RAIL_GLASS = (1048, 8, 224, 704)         # x, y, w, h: the rail's glass, on the right
 _BACKDROP = {}
 
 
