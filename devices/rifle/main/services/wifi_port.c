@@ -1,0 +1,20 @@
+// The unit's side of the Wi-Fi service (components/wifi_service, wifi_port.h): its names as before the service was
+// shared with the planning station (ADR-035), unchanged.
+
+#include "wifi_port.h"
+
+#include "mem_diag.h"
+
+const char * wifi_port_setup_prefix(void) {
+    return "OWMC_";
+}
+
+
+const char * wifi_port_host_prefix(void) {
+    return "owmc-";
+}
+
+
+void wifi_port_checkpoint(const char * where) {
+    mem_diag_log_checkpoint(where);
+}

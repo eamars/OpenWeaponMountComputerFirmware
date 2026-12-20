@@ -15,7 +15,7 @@
 
 
 typedef struct {
-    char service_name[16];
+    char service_name[24];      // the set-up SoftAP's name: the device's prefix and number
     char pop[9];
 } wireless_provision_state_t;
 

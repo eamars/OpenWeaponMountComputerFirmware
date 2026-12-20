@@ -8,8 +8,9 @@
 #include "wifi.h"
 #include "wifi_provision.h"
 #include "common.h"
-#include "app_cfg.h"
-#include "mem_diag.h"
+#include "wifi_port.h"
+
+#include "esp_attr.h"
 
 #include "network_provisioning/manager.h"
 #include "network_provisioning/scheme_softap.h"
@@ -81,7 +82,7 @@ static bool wifi_mdns_running = false;
 static wifi_req_t wifi_announced = { .port = 0 };   // the service wanted; port 0: none
 
 
-HEAPS_CAPS_ATTR wifi_user_config_t wifi_user_config;
+EXT_RAM_BSS_ATTR wifi_user_config_t wifi_user_config;
 const wifi_user_config_t default_wifi_user_config = {
     .wifi_enable = true,
     .wifi_expiry_timeout_s = 600,  // 10 minutes
@@ -189,8 +190,8 @@ static void wifi_expiry_watchdog_stop() {
 }
 
 
-// "owmc-" and the unit's number: the DHCP and mDNS host name, and the mDNS instance (ADR-013)
-static char wifi_hostname[16];
+// The device's prefix and its number ("owmc-" on the unit): the DHCP and mDNS host name, and the mDNS instance (ADR-013)
+static char wifi_hostname[32];
 static esp_netif_t * wifi_sta_netif = NULL;
 
 
@@ -225,19 +226,19 @@ static void add_announced_service() {
 
 
 static esp_err_t start_mdns_service() {
-    mem_diag_log_checkpoint("mdns_restart begin");
+    wifi_port_checkpoint("mdns_restart begin");
 
     // Make sure the previous session is terminated
     wifi_mdns_running = false;
     mdns_free();
-    mem_diag_log_checkpoint("mdns_free end");
+    wifi_port_checkpoint("mdns_free end");
 
     // Initialize mDNS
     esp_err_t ret = mdns_init();
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "mDNS init failed: %s", esp_err_to_name(ret));
     }
-    mem_diag_log_checkpoint("mdns_init end");
+    wifi_port_checkpoint("mdns_init end");
     if (ret != ESP_OK) {
         return ret;
     }
@@ -737,8 +738,9 @@ esp_err_t wifi_init() {
     // further down, ADR-005 B9): OWMC_<n> while it is set up, owmc-<n> on the network, as HUD-<n> for the Kestrel
     char number[UNIT_NUMBER_SIZE];
     unit_number(number, sizeof(number));
-    snprintf(wifi_provision_state.service_name, sizeof(wifi_provision_state.service_name), "OWMC_%s", number);
-    snprintf(wifi_hostname, sizeof(wifi_hostname), "owmc-%s", number);
+    snprintf(wifi_provision_state.service_name, sizeof(wifi_provision_state.service_name), "%s%s",
+             wifi_port_setup_prefix(), number);
+    snprintf(wifi_hostname, sizeof(wifi_hostname), "%s%s", wifi_port_host_prefix(), number);
     ESP_LOGI(TAG, "Set-up name %s, host name %s", wifi_provision_state.service_name, wifi_hostname);
 
     wifi_request_queue = xQueueCreate(WIFI_REQUEST_QUEUE_LENGTH, sizeof(wifi_req_t));

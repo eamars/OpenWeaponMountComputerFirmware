@@ -59,6 +59,9 @@ set(ALL_DEPS
     kestrel_service
     common
 
+    # Wi-Fi, shared with the planning station (ADR-035)
+    wifi_service
+
     # The ballistic resolver's interface (ADR-023), and its computing part where it is present
     resolver
 )
