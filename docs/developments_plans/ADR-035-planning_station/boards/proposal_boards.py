@@ -760,7 +760,8 @@ FRAME_RAIL = 208                         # wide enough for an action's words at 
 
 
 def frame_rail(actions, main, main_sub=""):
-    """The rail: the page's actions, the main one last and orange; under them the links and the battery."""
+    """The rail: only the actions the page's content offers, the main one last and orange; under them the links
+    and the battery."""
     out = [card(EDGE, EDGE + i * (96 + GAP), FRAME_RAIL, 96, centred(a)) for i, a in enumerate(actions)]
     out.append(action(EDGE, EDGE + len(actions) * (96 + GAP), FRAME_RAIL, 96, main, main_sub))
     lines = (kit.link_line("Rifle", "quiet") + kit.link_line("Kestrel", "live") +
@@ -776,14 +777,14 @@ def frame_screen():
                   f'<div style="height:100%;display:flex;align-items:center;justify-content:center;font-size:{BODY}px;'
                   f'color:{CAPTION}">The content</div>',
                   "border:2px dashed #757575;border-radius:22px;box-sizing:border-box")
-    return screen(frame_rail(["Load a match", "Weather", "Rifles", "Settings"], "Next: stage 4", "Port holes") +
+    return screen(frame_rail(["Load a match"], "Next: stage 4", "Port holes") +
                   content)
 
 
 B18_TITLE = "35.18 The frame"
 def B18():
-    return (proposal(B18_TITLE, "Two parts: the rail, with the page's actions and the links; the content, everything "
-                                "else. Drawn on the match page.") +
+    return (proposal(B18_TITLE, "Two parts: the rail, built from what the content offers, and the links; the content, "
+                                "everything else. Drawn on the match page.") +
             row(frame_screen(), top=28))
 
 
