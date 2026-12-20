@@ -781,8 +781,8 @@ FRAME_PLACES = [("Main action", f"{RAIL_W_} × {ACTION_H}", "Action 1, in orange
                 ("Content", f"{CONTENT_W} × {BODY_H}", "Everything the page shows.")]
 FIRST_PLACES = [("Title", f"{CONTENT_W} × {TITLE_H}", "The first page has no Back: its title takes the whole line."),
                 ("Place 1 to 8", f"{(CONTENT_W - 48) // 4} × {(BODY_H - 16) // 2}",
-                 "A place to go (a match, the weather, the rifles, settings): its icon and name at 32 px. Every "
-                 "other page is at most three steps from here, and Back leads here.")]
+                 "A place to go (a match, the weather, the rifles, settings): its icon and name at 32 px. A page "
+                 "is at most three steps from here; one that sets a thing and goes back (Aim, North) a fourth.")]
 
 
 def slot(x, y, w, h, words="", style=""):
@@ -1381,11 +1381,12 @@ def targets_framed(keys=True):
 def wind_framed():
     """The Wind row open: the wind's values in the detail, the clock at T1 the control under them."""
     acts = [("Read", "the Kestrel", False), ("Aim", "into the wind", False), ("North", kit.NORTH_WORDS, False)]
+    # where the wind is from is said once: the ring, its bearing and its clock at T1 in the ring's corner
     detail = (kit.field_row(DX, BODY_Y, HALF, 96, "Wind", "2.0 m/s") +
               kit.field_row(DX + HALF + 16, BODY_Y, HALF, 96, "Gust", "3.5 m/s") +
-              kit.field_row(DX, BODY_Y + 112, HALF, 96, "From", "290°") +
-              value_box(DX + HALF + 16, BODY_Y + 112, HALF, "at T1", "from 2:00") +
-              kit.panel(DX, BODY_Y + 224, DW, BODY_H - 224, kit.wind_ring))
+              kit.panel(DX, BODY_Y + 112, DW, BODY_H - 112, kit.wind_ring) +
+              box(DX + 20, BODY_Y + 128, 150, 96, stacked([("290°", VALUE, "#fff"), ("2:00 at T1", CAP, CAPTION)],
+                                                          pad=0)))
     return screen(rail_actions(acts) + status_lines3() + title_of("Targets • Stage 9") + targets_list(open_=4) + detail)
 
 
