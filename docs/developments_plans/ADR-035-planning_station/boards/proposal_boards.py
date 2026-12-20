@@ -178,7 +178,13 @@ FRAME_PLACES = [("Main action", f"{RAIL_W_} × {ACTION_H}", "Action 1, in orange
                  "Numbered from the bottom: Status 1, the battery, at the rail's foot; each link above the last."),
                 ("Back", f"{BACK_W} × {TITLE_H}", "To the page before; Esc too. Not on the first page."),
                 ("Title", f"{TITLE_W} × {TITLE_H}", "The page's name: one line at 32 px."),
-                ("Content", f"{CONTENT_W} × {BODY_H}", "Everything the page shows.")]
+                ("Content", f"{CONTENT_W} × {BODY_H}", "Everything the page shows."),
+                ("Background", "1280 × 720", "One picture under the whole screen behind a thick wash: the page's "
+                 "text and parts sit on it. No box marks the content off."),
+                ("The rail's glass", "224 × 704", "Floating on the background 8 from its edges, the picture through it "
+                 "with more of its colour, a light edge. Nothing slides under it, so it is baked into the picture."),
+                ("A picture", "its place", "On a lighter shade of the background, never a white box."),
+                ("Floating", "a dialog, a keypad, a list", "Glass over the page, its blur made once as it opens.")]
 FIRST_PLACES = [("Title", f"{CONTENT_W} × {TITLE_H}", "The first page has no Back: its title takes the whole line."),
                 ("Place 1 to 8", f"{(CONTENT_W - 48) // 4} × {(BODY_H - 16) // 2}",
                  "A place to go (a match, the weather, the rifles, settings): its icon and name at 32 px. A page "
@@ -301,7 +307,7 @@ def dialog_screen():
     x, y, w = DIALOG_X + D_PAD, DIALOG_Y + D_PAD, DIALOG_W - 2 * D_PAD
     by = DIALOG_Y + DIALOG_H - D_PAD - D_BUTTON_H
     dialog = (box(DIALOG_X, DIALOG_Y, DIALOG_W, DIALOG_H, "",
-                  "background:#121214;border-radius:22px;box-shadow:0 8px 40px rgba(0,0,0,0.25)") +
+                  kit.glass()) +
               slot(x, y, w, D_TITLE_H, f"Title<br>{w} × {D_TITLE_H}") +
               slot(x, y + D_TITLE_H + D_PAD, w, D_DETAIL_H, f"What is lost<br>{w} × {D_DETAIL_H}") +
               slot(x, by, D_BUTTON_W, D_BUTTON_H, f"Cancel<br>{D_BUTTON_W} × {D_BUTTON_H}") +
@@ -358,7 +364,7 @@ def in_place_screen():
 
 
 def overlay(x, y, w, h):
-    return box(x, y, w, h, "", "background:#121214;border-radius:22px;box-shadow:0 8px 40px rgba(0,0,0,0.25)")
+    return box(x, y, w, h, "", kit.glass())
 
 
 def numpad_screen():
@@ -441,11 +447,11 @@ DD_CORNER_X, DD_CORNER_Y = CONTENT_X + CONTENT_W - 16 - FIELD_W, CONTENT_Y + CON
 def inputs_screen():
     choices = "".join(slot(FIELD_X + i * (CHOICE_W + 16), CHOICE_Y, CHOICE_W, 96,
                            ("✓ " if i == 0 else "") + f"Choice {i + 1}<br>{CHOICE_W} × 96",
-                           "background:#121214")
+                           f"background:{kit.raised()}")
                       for i in range(CHOICES))
     sx = FIELD_X
     stepper = (slot(sx, STEP_Y, STEP_KEY, STEP_KEY, "−") +
-               slot(sx + STEP_KEY + 16, STEP_Y, STEP_VALUE, 96, f"Value<br>{STEP_VALUE} × 96", "background:#121214") +
+               slot(sx + STEP_KEY + 16, STEP_Y, STEP_VALUE, 96, f"Value<br>{STEP_VALUE} × 96", f"background:{kit.raised()}") +
                slot(sx + STEP_KEY + 16 + STEP_VALUE + 16, STEP_Y, STEP_KEY, STEP_KEY, "+"))
     return screen(frame_parts(content_words=False) + choices + stepper)
 

@@ -14,6 +14,7 @@ from 53 to 210 m, plates from 150 down to 50 mm), shot with a .22 rifle; the hol
 import argparse
 import json
 import math
+import random
 import pathlib
 import re
 import sys
@@ -202,11 +203,74 @@ def picture(name, height):
 
 SMALL = []                               # words drawn under the floor on the screens of the board being drawn
 
+# The station's backdrop (ADR-035, 35.18): one picture under the whole screen behind a thick wash, the page's
+# material; the rail a glass layer floating on it, the picture through it with more of its colour. Nothing moves
+# under either, so the station keeps both baked into one picture and blurs nothing while it runs.
+RAIL_GLASS = (8, 8, 224, 704)            # x, y, w, h
+_BACKDROP = {}
+
+
+def _stand_in_picture(w=1280, h=720):
+    """A stand-in until the skin's own picture: a range at the end of the day, sky, far hills, near ground."""
+    from PIL import Image, ImageDraw
+    rnd = random.Random(4)
+    img = Image.new("RGB", (w, h))
+    d = ImageDraw.Draw(img)
+    for y in range(h):
+        t = y / h
+        d.line([(0, y), (w, y)], fill=(int(178 + 50 * t), int(196 + 20 * t), int(214 - 30 * t)))
+    for base, amp, col in ((330, 40, (150, 160, 150)), (420, 30, (176, 160, 118)), (520, 22, (196, 170, 120)),
+                           (630, 14, (150, 120, 84))):
+        ph = [rnd.random() * 6 for _ in range(4)]
+        pts = [(0, h)] + [(x, base + sum(amp / (n + 1) * math.sin(x / (180 / (n + 1)) + ph[n]) for n in range(4)))
+                          for x in range(0, w + 8, 8)] + [(w, h)]
+        d.polygon(pts, fill=col)
+    return img
+
+
+def backdrop():
+    """The page's material and the rail's glass, as small pictures the screen stretches (a blur scales up cleanly)."""
+    if THEME not in _BACKDROP:
+        import base64
+        import io
+        from PIL import Image, ImageFilter
+        pic = _stand_in_picture()
+        wash = Image.new("RGB", pic.size, (247, 247, 244) if THEME == "light" else (18, 18, 20))
+
+        def material(blur, amount, crop, size):
+            im = Image.blend(pic.filter(ImageFilter.GaussianBlur(blur)), wash, amount).crop(crop).resize(size)
+            buf = io.BytesIO()
+            im.save(buf, "JPEG", quality=90)
+            return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+        x, y, w, h = RAIL_GLASS
+        _BACKDROP[THEME] = (material(90, 0.80, (0, 0, W, H), (160, 90)),
+                            material(30, 0.50, (x, y, x + w, y + h), (56, 176)))
+    return _BACKDROP[THEME]
+
+
+def glass(extra=""):
+    """Glass floating over the page (a dialog, a numpad, a drop-down): its blur made once, as it opens."""
+    light = THEME == "light"
+    return (f"background:{'rgba(250,250,247,0.72)' if light else 'rgba(30,30,32,0.72)'};backdrop-filter:blur(24px);"
+            f"border:2px solid {'rgba(255,255,255,0.9)' if light else 'rgba(255,255,255,0.14)'};border-radius:22px;"
+            f"box-sizing:border-box;box-shadow:0 8px 40px rgba(0,0,0,0.2);{extra}")
+
+
+def raised():
+    """A lighter shade of the page for a picture's surface: higher, as Android Auto shows height, never a box."""
+    return "rgba(255,255,255,0.35)" if THEME == "light" else "rgba(255,255,255,0.06)"
+
 
 def screen(inner):
     SMALL.extend(int(n) for n in re.findall(r"font-size:(\d+)px", inner) if int(n) < CAP)
+    page, rail_glass = backdrop()
+    x, y, w, h = RAIL_GLASS
+    edge = "rgba(255,255,255,0.9)" if THEME == "light" else "rgba(255,255,255,0.14)"
+    glass_ = (f'<div style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:22px;'
+              f'box-sizing:border-box;background:url({rail_glass}) 0 0/100% 100%;border:2px solid {edge};'
+              f'box-shadow:0 2px 12px rgba(0,0,0,0.12)"></div>')
     return themed(f'<div class="scr" style="position:relative;padding:0;width:{W}px;height:{H}px;border-radius:6px;'
-                  f'background:#000;color:#fff">{inner}</div>')
+                  f'background:url({page}) 0 0/100% 100%;color:#fff">{glass_}{inner}</div>')
 
 
 def card(x, y, w, h, inner="", bg=GREY, ring=False, style="", focus=False, tap=True):
@@ -709,8 +773,8 @@ def from_above(w, h, targets=KYL, needle=None, north=True):
 def panel(x, y, w, h, draw):
     """A picture of the stage (From above, the wind's ring): on its own surface with a thin edge, so it stands out from
     the page and never looks like a button or a choice. draw(w, h) gives the picture for the inside."""
-    return box(x, y, w, h, draw(w - 4, h - 4), "background:#121214;border:2px solid #303033;border-radius:22px;"
-                                               "box-sizing:border-box;overflow:hidden")
+    return box(x, y, w, h, draw(w - 4, h - 4), f"background:{raised()};border-radius:22px;box-sizing:border-box;"
+                                               f"overflow:hidden")
 
 
 def wind_ring(w, h, picked=2):
@@ -1068,7 +1132,7 @@ window.addEventListener('load', () => document.fonts.ready.then(settle).then(() 
 
 
 BOARD_BG = (246, 246, 244)              # the bright board, #f6f6f4: its last row ends the board
-TALLEST = 12000                         # the measuring window: a board as tall fails, never cut quietly
+TALLEST = 16000                         # the measuring window: a board as tall fails, never cut quietly
 
 
 def measured(chrome, html, png):
