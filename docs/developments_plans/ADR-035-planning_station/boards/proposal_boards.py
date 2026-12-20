@@ -755,132 +755,71 @@ def B17():
 
 
 # ---- 35.18 The first screen, in one frame ------------------------------------------------------------------------------
-# The owner on the first draw (2026-12-20): the frame looks good, but no key line (wordy); no words beside an icon that
-# says it; one corner for every button, as the cards'.
+# The owner (2026-12-20): the frame, yes; no line of keys and no notes explaining the screen; every button the cards'
+# corner. The words stay: names and states are said, not left to icons.
 
-RADIUS = 22                              # every button, card and field: one corner
-F_RAIL = 112                             # the rail, icons only
-FX0 = EDGE + F_RAIL + GAP                # the content's left edge on this frame
-FCW = kit.W - FX0 - EDGE
-TITLE_Y, BAND_Y, PAGE_Y = EDGE, 128, 192
-NEXT_W = 240
+TITLE_Y, BAND_Y, PAGE_Y = EDGE, 128, 192       # the frame's zones, the same on every page
+NEXT_W, SECOND_W = 272, 232
 
 
-def icon(body, size=32, vb=24):
-    return (f'<svg width="{size}" height="{size}" viewBox="0 0 {vb} {vb}" aria-hidden="true" '
-            f'style="display:inline-block;vertical-align:middle;flex:none">{body}</svg>')
-
-
-def glyph(kind, c=ORANGE):
-    """The frame's own icons, drawn as the rail's: one stroke, the accent colour."""
-    s = f'fill="none" stroke="{c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"'
-    return {
-        "unit": f'<path d="M0.5 12 L8 11 L13 11 L13 11.7 L23.5 11.7 L23.5 13 L13 13 L12 14.5 L9.5 14.5 L8 16 '
-                f'L3 19.5 L0.5 19.5 Z" fill="{c}"></path><rect x="7" y="7" width="8.5" height="2.6" rx="1.3" '
-                f'fill="{c}"></rect><path d="M9 9.5 L9 11 M13.5 9.5 L13.5 11" stroke="{c}" stroke-width="1.6"></path>',
-        "kestrel": f'<circle cx="12" cy="6" r="4" {s}></circle><rect x="7" y="11" width="10" height="12" rx="2" {s}>'
-                   f'</rect><path d="M10 15 L14 15" {s}></path>',
-        "air": f'<path d="M10 3.5 Q10 2 12 2 Q14 2 14 3.5 L14 14 Q17 16 15.5 19.5 Q14 22 12 22 Q10 22 8.5 19.5 '
-               f'Q7 16 10 14 Z" {s}></path><circle cx="12" cy="18" r="2" fill="{c}"></circle>',
-        "go": f'<path d="M4 12 L19 12 M13 6 L19 12 L13 18" fill="none" stroke="#fffffe" stroke-width="3" '
-              f'stroke-linecap="round" stroke-linejoin="round"></path>',
-        "load": f'<path d="M2.5 6 L2.5 19.5 L21.5 19.5 L21.5 8.5 L11 8.5 L9 6 Z" {s}></path>'
-                f'<path d="M12 17 L12 11 M9 13.5 L12 10.5 L15 13.5" {s}></path>',
-        "sent": f'<path d="M2.5 11 L21 3 L14 21 L11 13.5 Z M11 13.5 L21 3" {s}></path>',
-        "bin": f'<path d="M4 6.5 L20 6.5 M9 6.5 L9 4 L15 4 L15 6.5 M6 6.5 L7 21 L17 21 L18 6.5" fill="none" '
-               f'stroke="#fffffe" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>',
-    }[kind]
-
-
-def button(x, y, w, h, inner, bg=kit.GREY):
-    """An action: the same corner as a card; what it does is its verb or its icon."""
-    return card(x, y, w, h, f'<div style="height:100%;display:flex;align-items:center;justify-content:center;gap:12px;'
-                            f'font-size:{BODY}px;color:{kit.ON if bg != kit.GREY else "#fff"}">{inner}</div>', bg)
+def button(x, y, w, h, label, sub="", bg=kit.GREY):
+    """An action: the cards' corner, its verb in words."""
+    on = bg != kit.GREY
+    return card(x, y, w, h, centred(label, BODY, kit.ON if on else "#fff", sub, kit.ON if on else CAPTION), bg)
 
 
 def field(x, y, w, h, value, unit=""):
     """A value to type or pick: white with an edge."""
     return box(x, y, w, h, f'<div style="height:100%;display:flex;align-items:center;padding:0 20px;font-size:{VALUE}px">'
                            f'{value}<span style="font-size:{BODY}px;color:{CAPTION};margin-left:8px">{unit}</span></div>',
-               f"background:#121214;border:2px solid #757575;border-radius:{RADIUS}px;box-sizing:border-box")
-
-
-def link_icon(kind, state):
-    """A link: its device's icon, its state by colour and shape as on 35.11 (grey slashed, orange, green with waves)."""
-    c = {"off": kit.OFF, "quiet": ORANGE, "live": kit.LIVE}[state]
-    body = glyph(kind, c)
-    if state == "off":
-        body += f'<path d="M3 3 L21 21" stroke="{c}" stroke-width="2.6" stroke-linecap="round"></path>'
-    waves = (f'<svg width="14" height="26" viewBox="0 0 14 26" aria-hidden="true" style="display:block">'
-             f'<path d="M2 8 Q6 13 2 18 M7 5 Q13 13 7 21" fill="none" stroke="{c}" stroke-width="2.4" '
-             f'stroke-linecap="round"></path></svg>' if state == "live" else '<div style="width:14px"></div>')
-    return (f'<div style="display:flex;align-items:center;justify-content:center;gap:4px;height:44px">'
-            f'{icon(body, 44 if kind == "unit" else 36)}{waves}</div>')
-
-
-def frame_rail(current, battery=82):
-    """The four parts by their icons alone; under them the rifle's unit and the Kestrel by theirs, and the battery."""
-    out = [card(EDGE, EDGE + i * (F_RAIL + GAP), F_RAIL, F_RAIL,
-                f'<div style="height:100%;display:flex;align-items:center;justify-content:center">'
-                f'{kit._svg(48, kit.rail_icon(kind))}</div>', CURRENT if kind == current else kit.GREY)
-           for i, (kind, _) in enumerate(kit.RAIL)]
-    status = (link_icon("unit", "quiet") + link_icon("kestrel", "live") +
-              f'<div style="display:flex;align-items:center;justify-content:center;gap:6px;height:44px">'
-              f'{kit._svg(26, kit.rail_icon("battery"))}<span style="font-size:{CAP}px">{battery}%</span></div>')
-    return "".join(out) + box(EDGE, 704 - 3 * 44, F_RAIL, 3 * 44, status)
+               "background:#121214;border:2px solid #757575;border-radius:22px;box-sizing:border-box")
 
 
 def worked_out_with(x, y, w):
-    """What the holds on this page come from, read only: each by the icon of the part it is changed in."""
-    item = lambda ic, val: (f'<span style="display:inline-flex;align-items:center;gap:10px;margin-right:40px">'
-                            f'{icon(ic, 32)}<span style="font-size:{BODY}px">{val}</span></span>')
-    words = (item(kit.rail_icon("rifles"), kit.RIFLE) +
-             item(kit.rail_icon("weather"), f"{kit.WIND[0]:.1f} / {kit.WIND[1]:.1f} m/s from {kit.WIND[2]}°") +
-             item(glyph("air"), "9.0 °C &nbsp;1004.6 hPa"))
-    return box(x, y, w, 48, f'<div style="height:100%;display:flex;align-items:center;white-space:nowrap">{words}</div>')
+    """What the holds on this page come from: read only, so plain words on the page."""
+    item = lambda cap, val: (f'<span style="font-size:{CAP}px;color:{CAPTION};margin-right:10px">{cap}</span>'
+                             f'<span style="font-size:{BODY}px;margin-right:36px">{val}</span>')
+    words = (item("Rifle", kit.RIFLE) +
+             item("Wind", f"{kit.WIND[0]:.1f} / {kit.WIND[1]:.1f} m/s from {kit.WIND[2]}°") +
+             item("Air", "9.0 °C • 1004.6 hPa"))
+    return box(x, y, w, 48, f'<div style="height:100%;display:flex;align-items:baseline;padding-top:6px;'
+                            f'box-sizing:border-box;white-space:nowrap">{words}</div>')
 
 
 def frame_state(state, time):
-    """Where a stage stands, said only when it is not simply ready to send."""
-    if state == "sent":
-        return (f'<span style="display:inline-flex;align-items:center;gap:8px;font-size:{CAP}px;color:{CAPTION}">'
-                f'{icon(glyph("sent", CAPTION), 28)}{time}</span>')
-    on = f'<span style="display:inline-flex;align-items:center;gap:6px">{kit.CHECK}{icon(glyph("unit"), 48)}</span>'
+    tick = kit.CHECK_INLINE.replace('width="26" height="22"', 'width="21" height="18"') + '&nbsp;'
     if state == "again":
-        return f'<div>{on}</div><div>{tag("Send again", CAP)}</div>'
+        return f'<div style="font-size:{BODY}px">{tick}On the rifle</div>' + tag("Send again", CAP)
     if state == "on":
-        return on
-    if state == "find":
-        return tag("Ranges?")
-    return ""
+        return f'<span style="font-size:{BODY}px">{tick}On the rifle</span>'
+    return kit.state_words(state, time, None)
 
 
 def frame_stage_card(x, y, w, h, s, far, step, strip=True):
-    """A place to go: a grey card showing what is behind it (the stage's page)."""
+    """A place to go: a grey card that shows what is behind it (the stage's page)."""
     n, name, ranges, state, time = s
     quiet = state == "sent"
-    line = (f'<div style="flex:1;display:flex;align-items:center">{kit.range_strip(w - 28, ranges, far, step)}</div>'
+    line = (f'<div style="flex:1;display:flex;align-items:center">{kit.range_strip(w - 24, ranges, far, step)}</div>'
             if strip else '<div style="flex:1"></div>')
-    inner = (f'<div style="height:100%;display:flex;flex-direction:column;padding:12px 12px 12px 16px;'
+    inner = (f'<div style="height:100%;display:flex;flex-direction:column;padding:12px 10px 12px 14px;'
              f'box-sizing:border-box;{"opacity:0.62;" if quiet else ""}">'
              f'<div style="font-size:{BODY}px;line-height:34px;max-height:68px;overflow:hidden">'
              f'<span style="color:{CAPTION}">{n}</span>&nbsp; {name}</div>{line}'
-             f'<div style="flex:none;min-height:44px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;'
-             f'gap:6px;white-space:nowrap">'
-             f'{frame_state(state, time)}</div></div>')
+             f'<div style="flex:none;line-height:40px;white-space:nowrap">{frame_state(state, time)}</div></div>')
     return card(x, y, w, h, inner)
 
 
 def first_screen():
     """What the station shows when it starts: the Match part's first page, with the match in use."""
-    head_ = page_title(FX0, TITLE_Y, "Rimfire PRS, round two", "10 stages • 106 rounds", w=FCW - NEXT_W - 96 - 3 * GAP)
-    seats = (button(FX0 + FCW - NEXT_W - GAP - 96, TITLE_Y, 96, 96, icon(glyph("load"), 44)) +
-             button(FX0 + FCW - NEXT_W, TITLE_Y, NEXT_W, 96, f'Stage 4{icon(glyph("go"), 36)}', bg=kit.MAIN))
+    head_ = page_title(X0, TITLE_Y, "Rimfire PRS, round two", "10 stages • 106 rounds • 2 done",
+                       w=CW - NEXT_W - SECOND_W - 3 * GAP)
+    seats = (button(X0 + CW - NEXT_W - GAP - SECOND_W, TITLE_Y, SECOND_W, 96, "Load a match") +
+             button(X0 + CW - NEXT_W, TITLE_Y, NEXT_W, 96, "Next: stage 4", "Port holes", bg=kit.MAIN))
     far, step = kit.scale_end(max(r for s in kit.STAGES for r in s[2] if r))
-    cw, ch = (FCW - 4 * GAP) // 5, (kit.H - EDGE - PAGE_Y - GAP) // 2
-    grid = "".join(frame_stage_card(FX0 + (i % 5) * (cw + GAP), PAGE_Y + (i // 5) * (ch + GAP), cw, ch, s, far, step)
+    cw, ch = (CW - 4 * GAP) // 5, (kit.H - EDGE - PAGE_Y - GAP) // 2
+    grid = "".join(frame_stage_card(X0 + (i % 5) * (cw + GAP), PAGE_Y + (i // 5) * (ch + GAP), cw, ch, s, far, step)
                    for i, s in enumerate(kit.STAGES))
-    return screen(frame_rail("match") + head_ + seats + worked_out_with(FX0, BAND_Y, FCW) + grid)
+    return screen(rail("match") + head_ + seats + worked_out_with(X0, BAND_Y, CW) + grid)
 
 
 W_, H_ = kit.W, kit.H
@@ -891,19 +830,19 @@ def zone_map():
     s = 0.5
     z = lambda x, y, w, h, fill, words, style="": (
         f'<div style="position:absolute;left:{x * s}px;top:{y * s}px;width:{w * s}px;height:{h * s}px;'
-        f'background:{fill};border-radius:{RADIUS * s}px;box-sizing:border-box;padding:4px 10px;font:500 17px/21px '
-        f'Inter,sans-serif;color:#161616;{style}">{words}</div>')
+        f'background:{fill};border-radius:11px;box-sizing:border-box;padding:4px 10px;font:500 17px/21px Inter,'
+        f'sans-serif;color:#161616;{style}">{words}</div>')
     seat = lambda x, w, fill, words, c="#161616": (
         f'<div style="position:absolute;left:{x * s}px;top:{(TITLE_Y + 12) * s}px;width:{w * s}px;height:{72 * s}px;'
-        f'border-radius:{RADIUS * s}px;background:{fill};font:500 15px/{72 * s}px Inter,sans-serif;color:{c};'
+        f'border-radius:11px;background:{fill};font:500 15px/{72 * s}px Inter,sans-serif;color:{c};'
         f'text-align:center">{words}</div>')
-    out = [z(EDGE, EDGE, F_RAIL, H_ - 2 * EDGE, "#e2e2df", "<b>1</b>"),
-           z(FX0, TITLE_Y, FCW, 96, "#ecece8", "<b>2</b>&nbsp; Back · the page's name"),
-           seat(FX0 + FCW - NEXT_W - GAP - 96, 96, "#e2e2df", "act"),
-           seat(FX0 + FCW - NEXT_W, NEXT_W, "#d84f00", "the next step", "#fff"),
-           z(FX0, BAND_Y, FCW, 48, "transparent", "<b>3</b>&nbsp; Worked out with: the rifle, the wind, the air",
+    out = [z(EDGE, EDGE, kit.RAIL_W, H_ - 2 * EDGE, "#e2e2df", "<b>1</b> The rail"),
+           z(X0, TITLE_Y, CW, 96, "#ecece8", "<b>2</b>&nbsp; Back · the page's name"),
+           seat(X0 + CW - NEXT_W - GAP - SECOND_W, SECOND_W, "#e2e2df", "an action"),
+           seat(X0 + CW - NEXT_W, NEXT_W, "#d84f00", "the next step", "#fff"),
+           z(X0, BAND_Y, CW, 48, "transparent", "<b>3</b>&nbsp; Worked out with: the rifle, the wind, the air",
              "border:2px dashed #9a9a96;padding-top:1px"),
-           z(FX0, PAGE_Y, FCW, H_ - EDGE - PAGE_Y, "#f9f9f7", "<b>4</b> The page: one of five kinds",
+           z(X0, PAGE_Y, CW, H_ - EDGE - PAGE_Y, "#f9f9f7", "<b>4</b> The page: one of five kinds",
              "border:2px solid #c4c4c0")]
     return (f'<div style="position:relative;width:{W_ * s}px;height:{H_ * s}px;background:#f4f4f1;border-radius:6px;'
             f'box-shadow:0 0 0 3px #c8c8cc">{"".join(out)}</div>')
@@ -914,77 +853,47 @@ def roles_strip():
     cap = lambda x, y, w, words: box(x, y, w, 40, f'<div style="font-size:{CAP}px;line-height:30px;color:{CAPTION}">'
                                                   f'{words}</div>')
     name = lambda x, words: box(x, 20, 300, 40, f'<div style="font-size:{BODY}px;line-height:38px">{words}</div>')
-    xs = [24, 330, 640, 1000]
+    xs = [24, 304, 614, 1000]
     out = [name(xs[0], "Information"), name(xs[1], "A place to go"), name(xs[2], "An action"), name(xs[3], "A value")]
-    out.append(box(xs[0], 76, 290, 140, f'<div style="height:100%;display:flex;flex-direction:column;'
-                                        f'justify-content:center;gap:8px;font-size:{BODY}px">'
-                                        f'<div style="display:flex;align-items:center;gap:10px">'
-                                        f'{icon(kit.rail_icon("weather"), 32)}2.0 / 3.5 m/s</div>'
-                                        f'<div style="padding-left:42px">from 290°</div></div>'))
-    out.append(cap(xs[0], 232, 290, "Read only: no fill, no edge."))
-    out.append(frame_stage_card(xs[1], 76, 272, 140, kit.STAGES[2], 300, 100, strip=False))
-    out.append(cap(xs[1], 232, 280, "Opens a page: shows what is behind it."))
-    out.append(button(xs[2], 76, 96, 96, icon(glyph("load"), 44)) +
-               button(xs[2] + 112, 76, 128, 96, "Send", bg=kit.MAIN) +
-               button(xs[2] + 256, 76, 96, 96, icon(glyph("bin"), 40), bg=kit.DANGER))
-    out.append(cap(xs[2], 232, 340, "Does: grey; orange, the next step (Enter); red, can't be undone."))
+    out.append(box(xs[0], 76, 250, 140, stacked([("Wind in use", CAP, CAPTION), ("2.0 / 3.5 m/s", BODY, "#fff"),
+                                                 ("from 290°", BODY, "#fff")], pad=0, gap=4, align="flex-start")))
+    out.append(cap(xs[0], 232, 250, "Read, never pressed: no fill, no edge."))
+    out.append(frame_stage_card(xs[1], 76, 272, 140, kit.STAGES[3], 300, 100, strip=False))
+    out.append(cap(xs[1], 232, 280, "Opens a page: a grey card."))
+    out.append(button(xs[2], 76, 200, 96, "Load a match") + button(xs[2] + 216, 76, 140, 96, "Send", bg=kit.MAIN))
+    out.append(box(xs[2], 184, 370, 36, f'<div style="font-size:{BODY}px;line-height:36px;color:{kit.DANGER}">Red: '
+                                        f'can\'t be undone</div>'))
+    out.append(cap(xs[2], 232, 370, "A verb on a button; orange is Enter."))
     out.append(box(xs[3], 76, 250, 30, f'<div style="font-size:{CAP}px;color:{CAPTION}">Pressure</div>'))
     out.append(field(xs[3], 112, 256, 96, "1004.6", "hPa"))
-    out.append(cap(xs[3], 232, 256, "Typed or picked: white, with an edge."))
-    return kit.themed(f'<div style="position:relative;width:1280px;height:320px;background:#000;color:#fff;'
+    out.append(cap(xs[3], 232, 256, "Typed or picked: white, an edge."))
+    return kit.themed(f'<div style="position:relative;width:1280px;height:330px;background:#000;color:#fff;'
                       f'border-radius:6px;box-shadow:0 0 0 3px #c8c8cc;font-family:{kit.FONT},sans-serif;'
                       f'font-weight:500">{"".join(out)}</div>')
 
 
 B18_TITLE = "35.18 The first screen, in one frame"
 def B18():
-    return (proposal(B18_TITLE, "What the station shows when it starts: the match in use, on a frame where each zone "
-                                "has one job and each role one look, as CarPlay builds every screen from a few "
-                                "templates.") +
+    return (proposal(B18_TITLE, "The match in use, on a frame where each zone has one job and each role one look.") +
             row(first_screen(), top=28) +
-            row(col(640, head("THE FRAME: ONE ZONE, ONE JOB"), zone_map()),
+            row(col(640, head("THE FRAME"), zone_map()),
                 col(600, head("THE ZONES, ON EVERY PAGE"),
-                    note("<b>1 The rail:</b> the four parts by their icons; under them the rifle's unit, the Kestrel "
-                         "and the battery. Always there."),
-                    note("<b>2 The title bar:</b> Back, only under a part's first page; the page's name. In the "
-                         "trailing corner at most one grey action, then the orange next step, which is Enter. Never a "
-                         "value, a choice or a field."),
-                    note("<b>3 Worked out with:</b> the rifle, the wind and the air the holds come from, each by the "
-                         "icon of the part where it is changed. Read only, on every page that shows holds."),
-                    note("<b>4 The page:</b> one of five kinds, laid out the same wherever it is used: cards in a "
-                         "grid (the match), a table with its words (a stage), a list with the open one beside it "
-                         "(rifles, matches, settings), a form (weather, a rifle's values), a picture with its "
-                         "values (targets, wind)."),
-                    note("A short step (aim, the keypad, a question before what can't be undone) is a sheet over the "
-                         "page. Pages go three deep at most: a part, an item, one page under it.")),
+                    note("<b>1 The rail:</b> the four parts, the links, the battery."),
+                    note("<b>2 The title bar:</b> Back under a part's first page, the page's name; at most one grey "
+                         "action, then the orange next step (Enter)."),
+                    note("<b>3 Worked out with:</b> what the holds come from, read only."),
+                    note("<b>4 The page:</b> one of five kinds: a grid of cards, a table with its words, a list with "
+                         "the open one beside it, a form, a picture with its values."),
+                    note("A short step is a sheet over the page. Pages go three deep at most."),
+                    head2("FROM CARPLAY"),
+                    note("A fixed strip, a bar on top for the title and actions, a few templates for every screen, "
+                         "lists and depth kept short.")),
                 top=40, gap=40) +
-            row(col(1280, head("FOUR ROLES, FOUR LOOKS"), roles_strip()), top=40) +
-            row(col(400, head("FROM CARPLAY"),
-                    note("The car keeps a strip of its own (time, signal, apps); an app fills the rest. Every app "
-                         "screen is one of about twelve templates: the app picks one and fills it, the car draws it, "
-                         "so a list or a grid looks the same in every app."),
-                    note("A navigation bar on top: up to two buttons leading, the title, up to two trailing. Actions "
-                         "live there or in a footer, never in the content. Its rail and tab bar are icons."),
-                    note("Lists of 12 at most in some cars, grids of 8, two to five templates deep; a modal sheet "
-                         "for a short choice. A map carries no buttons: they sit in fixed places over it.")),
-                col(400, head("WHAT MIXED THE ROLES"),
-                    note("One grey card did six jobs on 35.1 to 35.6: a button, a place to go, a row read and never "
-                         "pressed (the dope), a typed value, a search field, a choice."),
-                    note("The top right held the main action, a second action, a choice or a field; on two pages "
-                         "the main action sat at the bottom. Back named nothing, and titles named their parent on "
-                         "one page and not another."),
-                    note("Words said again what an icon or the screen already said: the key line, the rail's "
-                         "names, Drops ready on most stages.")),
-                col(400, head("WHAT CHANGES FROM 35.1"),
-                    note("<b>Stage 4 →</b> in orange, top right: the next step, which is Enter, now a target for a "
-                         "finger too. Load a match is its icon, grey."),
-                    note("The rifle, the wind and the air on their own line, by icon; the match's line says only the "
-                         "match. No key line: the page reaches the bottom."),
-                    note("A stage says where it stands only when it is not simply ready: sent (its time), on the "
-                         "rifle (a tick and the rifle), or a tag. The rail is icons alone, 56 px narrower."),
-                    note("Every button, card and field has the cards' corner. Kept: the sizes, the pale fill, the "
-                         "tick, the tag, the ring and red.")),
-                top=40, gap=40))
+            row(col(1280, head("FOUR ROLES, FOUR LOOKS"), roles_strip()), top=40))
+
+
+def head2(label):
+    return kit.head2(label)
 
 
 BOARDS = [("35.12_station_settings", "StationSettings", B12_TITLE, B12),

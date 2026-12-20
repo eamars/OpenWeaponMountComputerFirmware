@@ -92,6 +92,8 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   input and page hierarchy"; a proposal of the screen seen at boot, from Apple's CarPlay Developer Guide (35.18). On
   its first draw: "your frame looks good to me", except the line of keys along the bottom, "unnecessary"; "too wordy.
   The places where icon can explain then do not need text besides it"; and "the button's filet should be consistent".
+  On the second draw, which put icons in place of names and states: "you went to the other extreme", "worse than
+  before": every word put back, the line of keys and the board's explaining notes left out.
 
 ## What we know
 
