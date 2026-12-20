@@ -2,8 +2,14 @@
 # views), generated fonts. ui/ and the services but *_esp.c draw and read only through LVGL, cJSON and st_platform.h,
 # so they build on a PC too (tools/sim).
 file(GLOB_RECURSE SRC_FILES "*.c")  # a new file needs `idf.py reconfigure`
+set(DEPS lvgl match cjson m5stack_tab5 nvs_flash esp_lvgl_port esp_hosted esp_driver_usb_serial_jtag espcoredump
+         esp_psram esp_timer esp_app_format rc_snap kestrel_service kestrel_link bt bmi270 esp_codec_dev
+         esp_io_expander esp_driver_i2c fatfs
+         # the ballistic resolver's interface (ADR-023), and its computing part where it is present, as the unit's
+         resolver)
+if(DEFINED ENV{OWMC_RESOLVER_DIR})
+    list(APPEND DEPS resolver_impl)
+endif()
 idf_component_register(SRCS ${SRC_FILES}
                        INCLUDE_DIRS app services ui ui/core ui/views fonts skins tools
-                       REQUIRES lvgl match cjson resolver m5stack_tab5 nvs_flash esp_lvgl_port esp_hosted
-                                esp_driver_usb_serial_jtag espcoredump esp_psram esp_timer esp_app_format rc_snap
-                                kestrel_service kestrel_link bt bmi270 esp_codec_dev esp_io_expander esp_driver_i2c fatfs)
+                       REQUIRES ${DEPS})
