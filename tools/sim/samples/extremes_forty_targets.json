@@ -1,0 +1,547 @@
+{
+ "format": "owmc-match/2",
+ "match": {
+  "name": "Extremes: a stage of forty targets"
+ },
+ "stages": [
+  {
+   "id": "1",
+   "name": "Forty plates",
+   "time": {
+    "s": 300
+   },
+   "rounds": 40,
+   "targets": [
+    {
+     "id": "T1",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 100
+     }
+    },
+    {
+     "id": "T2",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 110
+     }
+    },
+    {
+     "id": "T3",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 120
+     }
+    },
+    {
+     "id": "T4",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 130
+     }
+    },
+    {
+     "id": "T5",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 140
+     }
+    },
+    {
+     "id": "T6",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 150
+     }
+    },
+    {
+     "id": "T7",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 160
+     }
+    },
+    {
+     "id": "T8",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 170
+     }
+    },
+    {
+     "id": "T9",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 180
+     }
+    },
+    {
+     "id": "T10",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 190
+     }
+    },
+    {
+     "id": "T11",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 200
+     }
+    },
+    {
+     "id": "T12",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 210
+     }
+    },
+    {
+     "id": "T13",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 220
+     }
+    },
+    {
+     "id": "T14",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 230
+     }
+    },
+    {
+     "id": "T15",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 240
+     }
+    },
+    {
+     "id": "T16",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 250
+     }
+    },
+    {
+     "id": "T17",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 260
+     }
+    },
+    {
+     "id": "T18",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 270
+     }
+    },
+    {
+     "id": "T19",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 280
+     }
+    },
+    {
+     "id": "T20",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 290
+     }
+    },
+    {
+     "id": "T21",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 300
+     }
+    },
+    {
+     "id": "T22",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 310
+     }
+    },
+    {
+     "id": "T23",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 320
+     }
+    },
+    {
+     "id": "T24",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 330
+     }
+    },
+    {
+     "id": "T25",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 340
+     }
+    },
+    {
+     "id": "T26",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 350
+     }
+    },
+    {
+     "id": "T27",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 360
+     }
+    },
+    {
+     "id": "T28",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 370
+     }
+    },
+    {
+     "id": "T29",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 380
+     }
+    },
+    {
+     "id": "T30",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 390
+     }
+    },
+    {
+     "id": "T31",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 400
+     }
+    },
+    {
+     "id": "T32",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 410
+     }
+    },
+    {
+     "id": "T33",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 420
+     }
+    },
+    {
+     "id": "T34",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 430
+     }
+    },
+    {
+     "id": "T35",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 440
+     }
+    },
+    {
+     "id": "T36",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 450
+     }
+    },
+    {
+     "id": "T37",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 460
+     }
+    },
+    {
+     "id": "T38",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 470
+     }
+    },
+    {
+     "id": "T39",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 480
+     }
+    },
+    {
+     "id": "T40",
+     "look": "plate",
+     "shape": "round",
+     "w_mm": 100,
+     "range": {
+      "m": 490
+     }
+    }
+   ],
+   "steps": [
+    {
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 1
+      },
+      {
+       "target": "T2",
+       "rounds": 1
+      },
+      {
+       "target": "T3",
+       "rounds": 1
+      },
+      {
+       "target": "T4",
+       "rounds": 1
+      },
+      {
+       "target": "T5",
+       "rounds": 1
+      },
+      {
+       "target": "T6",
+       "rounds": 1
+      },
+      {
+       "target": "T7",
+       "rounds": 1
+      },
+      {
+       "target": "T8",
+       "rounds": 1
+      },
+      {
+       "target": "T9",
+       "rounds": 1
+      },
+      {
+       "target": "T10",
+       "rounds": 1
+      },
+      {
+       "target": "T11",
+       "rounds": 1
+      },
+      {
+       "target": "T12",
+       "rounds": 1
+      },
+      {
+       "target": "T13",
+       "rounds": 1
+      },
+      {
+       "target": "T14",
+       "rounds": 1
+      },
+      {
+       "target": "T15",
+       "rounds": 1
+      },
+      {
+       "target": "T16",
+       "rounds": 1
+      },
+      {
+       "target": "T17",
+       "rounds": 1
+      },
+      {
+       "target": "T18",
+       "rounds": 1
+      },
+      {
+       "target": "T19",
+       "rounds": 1
+      },
+      {
+       "target": "T20",
+       "rounds": 1
+      },
+      {
+       "target": "T21",
+       "rounds": 1
+      },
+      {
+       "target": "T22",
+       "rounds": 1
+      },
+      {
+       "target": "T23",
+       "rounds": 1
+      },
+      {
+       "target": "T24",
+       "rounds": 1
+      },
+      {
+       "target": "T25",
+       "rounds": 1
+      },
+      {
+       "target": "T26",
+       "rounds": 1
+      },
+      {
+       "target": "T27",
+       "rounds": 1
+      },
+      {
+       "target": "T28",
+       "rounds": 1
+      },
+      {
+       "target": "T29",
+       "rounds": 1
+      },
+      {
+       "target": "T30",
+       "rounds": 1
+      },
+      {
+       "target": "T31",
+       "rounds": 1
+      },
+      {
+       "target": "T32",
+       "rounds": 1
+      },
+      {
+       "target": "T33",
+       "rounds": 1
+      },
+      {
+       "target": "T34",
+       "rounds": 1
+      },
+      {
+       "target": "T35",
+       "rounds": 1
+      },
+      {
+       "target": "T36",
+       "rounds": 1
+      },
+      {
+       "target": "T37",
+       "rounds": 1
+      },
+      {
+       "target": "T38",
+       "rounds": 1
+      },
+      {
+       "target": "T39",
+       "rounds": 1
+      },
+      {
+       "target": "T40",
+       "rounds": 1
+      }
+     ],
+     "order": "fixed"
+    }
+   ],
+   "steps_complete": true,
+   "brief": "One round at each plate, T1 to T40, near to far."
+  }
+ ]
+}

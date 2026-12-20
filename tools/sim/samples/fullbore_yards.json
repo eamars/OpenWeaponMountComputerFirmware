@@ -1,0 +1,166 @@
+{
+ "format": "owmc-match/2",
+ "match": {
+  "name": "Test match: Fullbore, 5 stages",
+  "notes": [
+   "Made from a real matchbook for testing: its structure kept, every word replaced."
+  ]
+ },
+ "stages": [
+  {
+   "id": "1",
+   "name": "Rungs and skills",
+   "rounds": 12,
+   "targets": [
+    {
+     "id": "T1",
+     "label": "500yd",
+     "range": {
+      "yd": 500
+     }
+    }
+   ],
+   "steps": [
+    {
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 12
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from a position of choice",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "2",
+   "name": "Tyre stack",
+   "rounds": 12,
+   "targets": [
+    {
+     "id": "T1",
+     "label": "600yd",
+     "range": {
+      "yd": 600
+     }
+    }
+   ],
+   "steps": [
+    {
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 12
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from a position of choice",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "3",
+   "name": "Rail and ladder",
+   "rounds": 12,
+   "targets": [
+    {
+     "id": "T1",
+     "label": "600yd",
+     "range": {
+      "yd": 600
+     }
+    }
+   ],
+   "steps": [
+    {
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 12
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from a position of choice",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "4",
+   "name": "Drums and ramp",
+   "rounds": 17,
+   "targets": [
+    {
+     "id": "T1",
+     "label": "900yd",
+     "range": {
+      "yd": 900
+     }
+    }
+   ],
+   "steps": [
+    {
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 17
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from a",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "5",
+   "name": "Rooftop and rooftop",
+   "rounds": 17,
+   "targets": [
+    {
+     "id": "T1",
+     "label": "1000yd",
+     "range": {
+      "yd": 1000
+     }
+    }
+   ],
+   "steps": [
+    {
+     "engage": [
+      {
+       "target": "T1",
+       "rounds": 17
+      }
+     ]
+    }
+   ],
+   "steps_complete": true,
+   "brief": "On the start signal, from a",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read."
+   ]
+  }
+ ]
+}

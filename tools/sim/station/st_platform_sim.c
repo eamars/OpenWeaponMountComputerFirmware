@@ -1,0 +1,454 @@
+/*
+ * The station's platform on a PC (tools/sim): the card is a folder, and what the Tab5 reads from its hardware (the
+ * clock, the links, the battery, the wind) comes from a world file, so a screen can be shown in any state.
+ *
+ * world.json: {"clock": "08:40", "links": {"rifle": "quiet", "kestrel": "live"}, "battery": 82,
+ *              "wind": {"speed_ms": 2.0, "gust_ms": 3.5, "from_deg": 290, "readings": 3, "window_min": 2,
+ *                       "line_deg": 200 (the Kestrel's direction of fire as it read the wind; absent when typed)},
+ *              "attitude": {"yaw_deg": 24, "inclination_deg": 2}, "north": {"offset_deg": 232, "how": "rifle",
+ *              "at": "08:36"}, "keyboard": true, "settings": {"match": "...", "rifle": "..."}}
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cJSON.h"
+#include "sim_station.h"
+#include "st_platform.h"
+
+static char s_card[512] = "card";
+static cJSON *s_world;
+
+void sim_station_set(const char *card, const char *world_path) {
+    st_copy(s_card, sizeof s_card, card);
+    FILE *f = fopen(world_path, "rb");
+    if (!f) {
+        fprintf(stderr, "no world file %s: everything off\n", world_path);
+        s_world = cJSON_CreateObject();
+        return;
+    }
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *text = malloc((size_t)n + 1);
+    size_t got = fread(text, 1, (size_t)n, f);
+    text[got] = 0;
+    fclose(f);
+    s_world = cJSON_Parse(text);
+    free(text);
+    if (!s_world) {
+        fprintf(stderr, "%s is not JSON: everything off\n", world_path);
+        s_world = cJSON_CreateObject();
+    }
+}
+
+static const cJSON *get(const char *a, const char *b) {
+    const cJSON *o = cJSON_GetObjectItemCaseSensitive(s_world, a);
+    return b ? cJSON_GetObjectItemCaseSensitive(o, b) : o;
+}
+
+const char *st_platform_card(void) {
+    return s_card;
+}
+
+void st_platform_clock(char out[8]) {
+    const cJSON *c = get("clock", NULL);
+    st_copy(out, 8, cJSON_IsString(c) ? c->valuestring : "");
+}
+
+st_link_t st_platform_link(st_link_which_t which) {
+    const cJSON *l = get("links", which == ST_LINK_RIFLE ? "rifle" : "kestrel");
+    if (!cJSON_IsString(l)) {
+        return ST_LINK_OFF;
+    }
+    return strcmp(l->valuestring, "live") == 0 ? ST_LINK_LIVE : strcmp(l->valuestring, "quiet") == 0 ? ST_LINK_QUIET
+                                                                                                         : ST_LINK_OFF;
+}
+
+bool st_platform_rifle_offer(int stage) {
+    (void)stage;
+    return st_platform_link(ST_LINK_RIFLE) != ST_LINK_OFF;     /* the sim's {pull} key is the rifle's Pull */
+}
+
+int st_platform_battery(void) {
+    const cJSON *b = get("battery", NULL);
+    return cJSON_IsNumber(b) ? b->valueint : -1;
+}
+
+st_wind_t st_platform_wind(void) {
+    st_wind_t w = {0};
+    const cJSON *o = get("wind", NULL);
+    if (!cJSON_IsObject(o)) {
+        return w;
+    }
+    w.known = true;
+    w.speed_ms = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "speed_ms"));
+    w.gust_ms = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "gust_ms"));
+    w.from_deg = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "from_deg"));
+    w.readings = (int)cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "readings"));
+    w.window_min = (int)cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "window_min"));
+    const cJSON *line = cJSON_GetObjectItemCaseSensitive(o, "line_deg");
+    w.has_line = cJSON_IsNumber(line);
+    w.line_deg = w.has_line ? line->valuedouble : 0;
+    return w;
+}
+
+bool st_platform_setting(const char *name, char *out, size_t len) {
+    const cJSON *v = get("settings", name);
+    if (!cJSON_IsString(v)) {
+        return false;
+    }
+    st_copy(out, len, v->valuestring);
+    return true;
+}
+
+void st_platform_set_setting(const char *name, const char *value) {
+    cJSON *settings = cJSON_GetObjectItemCaseSensitive(s_world, "settings");
+    if (!settings) {
+        settings = cJSON_AddObjectToObject(s_world, "settings");
+    }
+    cJSON_DeleteItemFromObjectCaseSensitive(settings, name);
+    cJSON_AddStringToObject(settings, name, value);
+}
+
+static cJSON *obj(const char *key) {
+    cJSON *o = cJSON_GetObjectItemCaseSensitive(s_world, key);
+    if (!o) {
+        o = cJSON_AddObjectToObject(s_world, key);
+    }
+    return o;
+}
+
+static void put(cJSON *o, const char *key, double v) {
+    cJSON_DeleteItemFromObjectCaseSensitive(o, key);
+    cJSON_AddNumberToObject(o, key, v);
+}
+
+void sim_wind_rise(double by) {
+    cJSON *w = obj("wind");
+    put(w, "speed_ms", cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(w, "speed_ms")) + by);
+    put(w, "gust_ms", cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(w, "gust_ms")) + by);
+}
+
+void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg) {
+    cJSON *w = obj("wind");
+    put(w, "speed_ms", speed_ms);
+    put(w, "gust_ms", gust_ms);
+    put(w, "from_deg", from_deg);
+    cJSON_DeleteItemFromObjectCaseSensitive(w, "line_deg");     /* typed as a bearing: read against no line */
+}
+
+st_attitude_t st_platform_attitude(void) {
+    st_attitude_t a = {0};
+    const cJSON *o = get("attitude", NULL);
+    if (cJSON_IsObject(o)) {
+        a.known = true;
+        a.yaw_deg = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "yaw_deg"));
+        a.inclination_deg = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "inclination_deg"));
+    }
+    return a;
+}
+
+st_north_t st_platform_north(void) {
+    st_north_t n = {0};
+    const cJSON *o = get("north", NULL);
+    if (cJSON_IsObject(o)) {
+        n.set = true;
+        n.offset_deg = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "offset_deg"));
+        const cJSON *how = cJSON_GetObjectItemCaseSensitive(o, "how"), *at = cJSON_GetObjectItemCaseSensitive(o, "at");
+        st_copy(n.how, sizeof n.how, cJSON_IsString(how) ? how->valuestring : "");
+        st_copy(n.at, sizeof n.at, cJSON_IsString(at) ? at->valuestring : "");
+    }
+    return n;
+}
+
+void st_platform_set_north(double offset_deg, const char *how) {
+    cJSON *n = obj("north");
+    put(n, "offset_deg", offset_deg);
+    cJSON_DeleteItemFromObjectCaseSensitive(n, "how");
+    cJSON_AddStringToObject(n, "how", how);
+    char now[8];
+    st_platform_clock(now);
+    cJSON_DeleteItemFromObjectCaseSensitive(n, "at");
+    cJSON_AddStringToObject(n, "at", now);
+}
+
+void *st_platform_big(size_t size) {
+    return malloc(size);
+}
+
+bool st_platform_keyboard(void) {
+    const cJSON *k = get("keyboard", NULL);
+    return !cJSON_IsFalse(k);
+}
+
+/* ---- the weather, the wind's readings, the date, the card's folders ------------------------------------------- */
+
+static const char *const WEATHER_KEYS[ST_W_N] = {"temperature_c", "pressure_hpa", "humidity_pc", "latitude_deg"};
+
+st_weather_t st_platform_weather(void) {
+    st_weather_t w = {0};
+    const cJSON *o = get("weather", NULL);
+    if (!cJSON_IsObject(o)) {
+        w.age_s = -1;
+        return w;
+    }
+    const cJSON *src = cJSON_GetObjectItemCaseSensitive(o, "source");
+    w.kestrel = !cJSON_IsString(src) || strcmp(src->valuestring, "hand") != 0;
+    const cJSON *dev = cJSON_GetObjectItemCaseSensitive(o, "device");
+    st_copy(w.device, sizeof w.device, cJSON_IsString(dev) ? dev->valuestring : "Kestrel");
+    const cJSON *age = cJSON_GetObjectItemCaseSensitive(o, "age_s");
+    w.age_s = cJSON_IsNumber(age) ? age->valueint : -1;
+    w.meter = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(o, "meter"));
+    const cJSON *hand = cJSON_GetObjectItemCaseSensitive(o, "by_hand");
+    for (int i = 0; i < ST_W_N; i++) {
+        const cJSON *v = cJSON_GetObjectItemCaseSensitive(o, WEATHER_KEYS[i]);
+        w.known[i] = cJSON_IsNumber(v);
+        w.value[i] = w.known[i] ? v->valuedouble : 0;
+        const cJSON *h;
+        cJSON_ArrayForEach(h, hand) {
+            if (cJSON_IsString(h) && strcmp(h->valuestring, WEATHER_KEYS[i]) == 0) {
+                w.by_hand[i] = true;
+            }
+        }
+    }
+    return w;
+}
+
+void st_platform_set_weather_source(bool kestrel) {
+    cJSON *o = obj("weather");
+    cJSON_DeleteItemFromObjectCaseSensitive(o, "source");
+    cJSON_AddStringToObject(o, "source", kestrel ? "kestrel" : "hand");
+}
+
+/* A wind meter's ten minutes, a reading each second, as the boards draw it (station_boards.py _wind_record) */
+static int meter_readings(st_reading_t *out, int max) {
+    int n = 0;
+    for (int i = 0; i < 601 && n < max; i++) {
+        double t = i / 5.0;             /* the boards' 121 points, every 5 s, made every second */
+        int k = (int)lround(t);
+        double s = 2.2 + 0.5 * sin(t / 10.0) + 0.3 * sin(t / 3.4 + 1) +
+                   ((k == 28 || k == 29 || k == 66 || k == 104 || k == 105) && fabs(t - k) < 0.3 ? 1.2 : 0);
+        double d = 290 + 12 * sin(t / 16.0) + 5 * sin(t / 4.6);
+        out[n++] = (st_reading_t){.ago_min = 10 - t / 12, .speed_ms = s, .has_bearing = true, .from_deg = d};
+    }
+    return n;
+}
+
+int st_platform_wind_readings(st_reading_t *out, int max) {
+    const cJSON *o = get("weather", NULL);
+    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(o, "meter"))) {
+        return meter_readings(out, max);
+    }
+    const cJSON *r, *list = get("readings", NULL);
+    int n = 0;
+    cJSON_ArrayForEach(r, list) {
+        if (n >= max || cJSON_GetArraySize(r) < 2) {
+            break;
+        }
+        const cJSON *b = cJSON_GetArrayItem(r, 2);
+        out[n++] = (st_reading_t){.ago_min = cJSON_GetArrayItem(r, 0)->valuedouble,
+                                  .speed_ms = cJSON_GetArrayItem(r, 1)->valuedouble,
+                                  .has_bearing = cJSON_IsNumber(b),
+                                  .from_deg = cJSON_IsNumber(b) ? b->valuedouble : 0};
+    }
+    return n;
+}
+
+void st_platform_date(char out[11]) {
+    const cJSON *d = get("date", NULL);
+    st_copy(out, 11, cJSON_IsString(d) ? d->valuestring : "");
+}
+
+#ifdef _WIN32
+#include <direct.h>
+#include <windows.h>
+
+void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx) {
+    char pattern[600];
+    snprintf(pattern, sizeof pattern, "%s/*", folder);
+    WIN32_FIND_DATAA f;
+    HANDLE h = FindFirstFileA(pattern, &f);
+    if (h == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    do {
+        if (f.cFileName[0] != '.') {
+            fn(f.cFileName, ctx);
+        }
+    } while (FindNextFileA(h, &f));
+    FindClose(h);
+}
+
+bool st_platform_mkdir(const char *folder) {
+    return _mkdir(folder) == 0 || GetLastError() == ERROR_ALREADY_EXISTS;
+}
+#else
+#include <dirent.h>
+#include <errno.h>
+#include <sys/stat.h>
+
+void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx) {
+    DIR *d = opendir(folder);
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+        if (e->d_name[0] != '.') {
+            fn(e->d_name, ctx);
+        }
+    }
+    if (d) {
+        closedir(d);
+    }
+}
+
+bool st_platform_mkdir(const char *folder) {
+    return mkdir(folder, 0775) == 0 || errno == EEXIST;
+}
+#endif
+
+void st_platform_host(char out[64]) {
+    const cJSON *h = get("host", NULL);
+    st_copy(out, 64, cJSON_IsString(h) ? h->valuestring : "");
+}
+
+/* ---- the station's own hardware: stand-ins, from the world's battery and the settings ---------------------------- */
+
+static bool setting_is(const char *name, const char *value, bool otherwise) {
+    char v[16];
+    return st_platform_setting(name, v, sizeof v) ? strcmp(v, value) == 0 : otherwise;
+}
+
+st_power_t st_platform_power(void) {
+    st_power_t p = {0};
+    int b = st_platform_battery();
+    p.known = b >= 0;
+    p.percent = b;
+    p.pack_mv = b >= 0 ? 2 * (3300 + b * (4150 - 3300) / 100) : 0;
+    p.current_ma = -620;
+    p.fast_charge = setting_is("fast_charge", "1", false);
+    p.usb_out = setting_is("usb_out", "1", true);
+    return p;
+}
+
+void st_platform_set_fast_charge(bool on) {
+    st_platform_set_setting("fast_charge", on ? "1" : "0");
+}
+
+void st_platform_set_usb_out(bool on) {
+    st_platform_set_setting("usb_out", on ? "1" : "0");
+}
+
+void st_platform_switch_off(void) {
+}
+
+bool st_platform_set_time(int year, int month, int day, int hour, int minute, const char *how) {
+    (void)year;
+    (void)month;
+    (void)day;
+    (void)hour;
+    (void)minute;
+    st_platform_set_setting("time_from", how);
+    return true;
+}
+
+void st_platform_time_source(char out[16]) {
+    if (!st_platform_setting("time_from", out, 16)) {
+        st_copy(out, 16, "the Kestrel");
+    }
+}
+
+void st_platform_motion_source(char out[24]) {
+    st_copy(out, 24, "the station");
+}
+
+bool st_platform_motion_calibrate(void) {
+    return true;
+}
+
+void st_platform_beep(int hz, int ms) {
+    (void)hz;
+    (void)ms;
+}
+
+void st_platform_set_volume(int percent) {
+    char v[8];
+    snprintf(v, sizeof v, "%d", percent);
+    st_platform_set_setting("volume", v);
+}
+
+void st_platform_set_brightness(int percent) {
+    char v[8];
+    snprintf(v, sizeof v, "%d", percent);
+    st_platform_set_setting("brightness", v);
+}
+
+void st_platform_screen_on(bool on) {
+    (void)on;
+}
+
+void st_platform_version(char out[40]) {
+    st_copy(out, 40, "v1.5.0 (PC)");
+}
+
+bool st_platform_card_space(double *free_gb, double *total_gb) {
+    *free_gb = 12.4;
+    *total_gb = 15.9;
+    return true;
+}
+
+/* ---- Wi-Fi and the update: as the settings sim_wifi and sim_update say (a snap's world), connected and up to date
+ * by default ------------------------------------------------------------------------------------------------------ */
+
+st_wifi_t st_platform_wifi(void) {
+    st_wifi_t w = {0};
+    if (!st_platform_setting("sim_wifi", w.state, sizeof w.state)) {
+        st_copy(w.state, sizeof w.state, "connected");
+    }
+    w.on = strcmp(w.state, "off") != 0;
+    w.set_up = strcmp(w.state, "setting up") != 0;
+    st_copy(w.host, sizeof w.host, "owmc-station-2613496");
+    if (strcmp(w.state, "connected") == 0) {
+        st_copy(w.address, sizeof w.address, "192.168.2.41");
+    }
+    if (strcmp(w.state, "setting up") == 0) {
+        st_copy(w.setup_name, sizeof w.setup_name, "OWMC_STATION_2613496");
+        st_copy(w.pop, sizeof w.pop, "48213907");
+    }
+    return w;
+}
+
+void st_platform_wifi_on(bool on) {
+    st_platform_set_setting("sim_wifi", on ? "connected" : "off");
+}
+
+void st_platform_wifi_forget(void) {
+    st_platform_set_setting("sim_wifi", "setting up");
+}
+
+st_update_t st_platform_update(void) {
+    st_update_t u = {0};
+    if (!st_platform_setting("sim_update", u.state, sizeof u.state)) {
+        st_copy(u.state, sizeof u.state, "none");
+    }
+    if (strcmp(u.state, "offered") == 0 || strcmp(u.state, "installing") == 0 || strcmp(u.state, "installed") == 0) {
+        st_copy(u.version, sizeof u.version, "v1.6.0");
+    }
+    if (strcmp(u.state, "installing") == 0) {
+        st_copy(u.step, sizeof u.step, "downloading");
+        u.read = 2310 * 1024;
+        u.size = 5913 * 1024;
+    }
+    return u;
+}
+
+void st_platform_update_check(void) {
+    st_platform_set_setting("sim_update", "offered");
+}
+
+void st_platform_update_install(void) {
+    st_platform_set_setting("sim_update", "installing");
+}
+
+void st_platform_restart(void) {
+}

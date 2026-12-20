@@ -14,6 +14,7 @@ from 53 to 210 m, plates from 150 down to 50 mm), shot with a .22 rifle; the hol
 import argparse
 import json
 import math
+import random
 import pathlib
 import re
 import sys
@@ -57,7 +58,6 @@ INFO_RING = "border-radius:22px"       # information: no fill and no outline, so
 FOCUS_VISIBLE = False                   # the ring shows only while keys are pressed; the boards draw the station touched
 
 RIFLE = "TAC22-16"
-RIFLE_LINE = "319 m/s • zero 50 m"
 WIND = (2.0, 3.5, 290)                  # m/s, gust m/s, from
 
 
@@ -102,17 +102,6 @@ def holds_text(r):
     return f"{e:.1f}", f"R{wind_hold(r, WIND[0]):.1f}", f"{wind_hold(r, WIND[1]):.1f}"
 
 
-def gust_fits(r, size_mm):
-    """Held for the average wind, does the gust still keep the hit on the plate? The gust moves it by the difference of
-    the two holds; the plate gives half its width each side."""
-    return wind_hold(r, WIND[1]) - wind_hold(r, WIND[0]) <= mil(size_mm, r) / 2
-
-
-# ---- the screen and its parts ----------------------------------------------------------------------------------------
-
-# The station's colours (ADR-035): the screen is an IPS panel, lit whatever it shows, and read outdoors, so the
-# station is light by default; dark keeps the unit's look. A screen is drawn in the dark colours and turned light by
-# meaning: each dark colour below stands for one role (ON is the words on a coloured button, ON_SOFT their second line)
 THEME = "light"
 ON, ON_SOFT = "#fffffe", "#e0e0df"
 # One look for each state, on every page (ADR-035, "One look for each state"):
@@ -155,11 +144,11 @@ SKINS = {
     "claude": dict(colours=["#f3e3cb", "#fffaf2", "#ffd2a3", "#c4603f", "#d9465f", "#2a2024", "#6e5a52", "#c8611e",
                             "#3d2f2c", "#a8907e", "#a8907e", "#a8907e", "#e0c9a8", "#ecd5b4", "#b4652c", "#6e5a52",
                             "#4a3a38", "#ffe9d9", "#fffdf8", "#fffaf2", "#f08a3c"],
-                   face_field="#f0c27a", load_art="claude_tablet.png"),
+                   face_field="#f0c27a", load_art="claude_tablet.png", rail_art="claude_rail.jpg"),
     "deepseek": dict(colours=["#e3eaf7", "#f5f9ff", "#c9d8ff", "#4361f0", "#d9435f", "#1b2550", "#4f5d86", "#3651d6",
                               "#24305e", "#8fa2d8", "#8fa2d8", "#8fa2d8", "#b9c8f5", "#d6e0fb", "#3651d6", "#4f5d86",
                               "#2f3a66", "#dfe8ff", "#ffffff", "#f3f8ff", "#4d6bfe"],
-                     face_field="#c8ecff", load_art="deepseek_tablet.png"),
+                     face_field="#c8ecff", load_art="deepseek_tablet.png", rail_art="deepseek_rail.jpg"),
 }
 HEX6 = re.compile(r"#[0-9a-fA-F]{6}(?![0-9a-fA-F])")
 
@@ -182,7 +171,12 @@ def main_trim():
     """Her trim on the main action, as on the unit's action buttons (ADR-026): the same drawing, in the corner."""
     sys.path.insert(0, str(EDITIONS))
     import girl_boards as gb                                                    # noqa: E402
-    return gb.THEMES[SKIN]["trims"]["action"]
+    trim = gb.THEMES[SKIN]["trims"]["action"]
+    # the rail's buttons are 208 wide, narrower than the unit's: the trim smaller and tighter in its corner, clear
+    # of the words
+    return re.sub(r"right \d+px top \d+px / (\d+)px (\d+)px",
+                  lambda m: f"right 6px top 6px / {round(int(m.group(1)) * 0.7)}px {round(int(m.group(2)) * 0.7)}px",
+                  trim)
 
 
 def face(expression, size, field=None):
@@ -214,11 +208,130 @@ def picture(name, height):
 
 SMALL = []                               # words drawn under the floor on the screens of the board being drawn
 
+# The station's backdrop (ADR-035, 35.18): one picture under the whole screen behind a thick wash, the page's
+# material; the rail a glass layer floating on it, the picture through it with more of its colour. Nothing moves
+# under either, so the station keeps both baked into one picture and blurs nothing while it runs.
+RAIL_GLASS = (1048, 8, 224, 704)         # x, y, w, h: the rail's glass, on the right
+_BACKDROP = {}
+RAIL_MOOD = ""                           # her rail as the stage stands (35.20): "", "sent", "worried"
+
+
+def _stand_in_picture(w=1280, h=720):
+    """A stand-in until the skin's own picture: a range at the end of the day, sky, far hills, near ground."""
+    from PIL import Image, ImageDraw
+    rnd = random.Random(4)
+    img = Image.new("RGB", (w, h))
+    d = ImageDraw.Draw(img)
+    for y in range(h):
+        t = y / h
+        d.line([(0, y), (w, y)], fill=(int(178 + 50 * t), int(196 + 20 * t), int(214 - 30 * t)))
+    for base, amp, col in ((330, 40, (150, 160, 150)), (420, 30, (176, 160, 118)), (520, 22, (196, 170, 120)),
+                           (630, 14, (150, 120, 84))):
+        ph = [rnd.random() * 6 for _ in range(4)]
+        pts = [(0, h)] + [(x, base + sum(amp / (n + 1) * math.sin(x / (180 / (n + 1)) + ph[n]) for n in range(4)))
+                          for x in range(0, w + 8, 8)] + [(w, h)]
+        d.polygon(pts, fill=col)
+    return img
+
+
+def paper(alpha=1.0):
+    """Her paper (the page's role colour), as rgba: left alone by skinned(), which maps only #rrggbb."""
+    c = dict(zip(ROLES, SKINS[SKIN]["colours"]))["#f4f4f1"]
+    return f"rgba({int(c[1:3], 16)},{int(c[3:5], 16)},{int(c[5:7], 16)},{alpha})"
+
+
+def status_veil(top):
+    """In her skin, under the status lines from top (the first line's): her paper fading in over the line above, so
+    the words read on her picture however many lines there are. On Standard the rail is glass and needs none."""
+    if SKIN == "standard":
+        return ""
+    x, y, w, h = RAIL_GLASS
+    t = max(top - 48, 452)                       # never over the fourth action (to 448)
+    return (f'<div style="position:absolute;left:{x + 3}px;top:{t}px;width:{w - 6}px;height:{y + h - 3 - t}px;'
+            f'border-radius:0 0 19px 19px;background:linear-gradient({paper(0)},{paper(0.86)} {top - t}px)"></div>')
+
+
+def _backdrop_made():
+    """The page's material and the rail, each as the JPEG the boards carry and as its picture once read back."""
+    key = (THEME, SKIN, RAIL_MOOD if SKIN != "standard" else "")
+    if key not in _BACKDROP:
+        import io
+        from PIL import Image, ImageFilter
+
+        def jpeg(im, q=90):
+            buf = io.BytesIO()
+            im.save(buf, "JPEG", quality=q)
+            return buf.getvalue(), Image.open(io.BytesIO(buf.getvalue())).convert("RGB")
+        wash = Image.new("RGB", (W, H), (247, 247, 244) if THEME == "light" else (18, 18, 20))
+        x, y, w, h = RAIL_GLASS
+        if SKIN == "standard":
+            pic = _stand_in_picture()
+
+            def material(blur, amount, crop, size):
+                return jpeg(Image.blend(pic.filter(ImageFilter.GaussianBlur(blur)), wash, amount).crop(crop).resize(size))
+            _BACKDROP[key] = (material(90, 0.80, (0, 0, W, H), (160, 90)),
+                                      material(30, 0.50, (x, y, x + w, y + h), (56, 176)))
+        else:
+            art = SKINS[SKIN]["rail_art"].replace(".jpg", f"_{RAIL_MOOD}.jpg" if RAIL_MOOD else ".jpg")
+            pic = Image.open(EDITIONS / "art" / art).convert("RGB")                 # make_girls.py --rail
+            c = dict(zip(ROLES, SKINS[SKIN]["colours"]))["#f4f4f1"]
+            under = Image.new("RGB", (W, H), tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)))
+            page = Image.blend(pic.resize((W, H)).filter(ImageFilter.GaussianBlur(90)), under, 0.86).resize((160, 90))
+            _BACKDROP[key] = (jpeg(page), jpeg(pic.resize((w * 2, h * 2)), 86))
+    return _BACKDROP[key]
+
+
+def backdrop():
+    """The page's material and the rail, as pictures the screen stretches. On Standard the rail is glass on one
+    picture under the whole screen; in a girl's skin it is her own picture, her face where the rail is most often
+    empty (between the fourth action and the status lines), and the page takes its colours."""
+    import base64
+    return tuple("data:image/jpeg;base64," + base64.b64encode(made[0]).decode() for made in _backdrop_made())
+
+
+def backdrop_pictures():
+    """The same two pictures, as the screen shows them before stretching (for the firmware's art)."""
+    return tuple(made[1] for made in _backdrop_made())
+
+
+def glass_edge():
+    """The glass's edge: light on Standard; in a girl's skin, her frame's ring (a role colour, so hers)."""
+    if SKIN != "standard":
+        return "3px solid #c8c8cc"
+    return f"2px solid {'rgba(255,255,255,0.9)' if THEME == 'light' else 'rgba(255,255,255,0.14)'}"
+
+
+def glass(extra=""):
+    """Glass floating over the page (a dialog, a numpad, a drop-down): its blur made once, as it opens."""
+    light = THEME == "light"
+    return (f"background:{'rgba(250,250,247,0.72)' if light else 'rgba(30,30,32,0.72)'};backdrop-filter:blur(24px);"
+            f"border:{glass_edge()};border-radius:22px;"
+            f"box-sizing:border-box;box-shadow:0 8px 40px rgba(0,0,0,0.2);{extra}")
+
+
+def raised():
+    """A lighter shade of the page for a picture's surface: higher, as Android Auto shows height, never a box."""
+    return "rgba(255,255,255,0.35)" if THEME == "light" else "rgba(255,255,255,0.06)"
+
+
+def art_style():
+    """Her rail's picture for a board's page, once: every screen on the board shows it."""
+    return "" if SKIN == "standard" else f'<style>.rail-art{{background:url({backdrop()[1]}) 0 0/100% 100%}}</style>'
+
 
 def screen(inner):
     SMALL.extend(int(n) for n in re.findall(r"font-size:(\d+)px", inner) if int(n) < CAP)
-    return themed(f'<div class="scr" style="position:relative;padding:0;width:{W}px;height:{H}px;border-radius:6px;'
-                  f'background:#000;color:#fff">{inner}</div>')
+    page, rail_glass = backdrop()
+    x, y, w, h = RAIL_GLASS
+    page_ = (f'<div style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;border-radius:inherit;'
+             f'background:url({page}) 0 0/100% 100%"></div>')
+    art = 'class="rail-art" ' if SKIN != "standard" and not RAIL_MOOD else ""   # her picture: once in the page
+    # (art_style); a screen in one of her moods (35.20) carries its own
+    glass_ = (f'<div {art}style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:22px;'
+              f'box-sizing:border-box;{"" if art else f"background:url({rail_glass}) 0 0/100% 100%;"}'
+              f'border:{glass_edge()};box-shadow:0 2px 12px rgba(0,0,0,0.12)"></div>')
+    return themed(f'<div class="scr" data-bd="1" style="position:relative;padding:0;width:{W}px;height:{H}px;border-radius:6px;'
+                  f'color:#fff">{page_}{glass_}{inner}</div>')
 
 
 def card(x, y, w, h, inner="", bg=GREY, ring=False, style="", focus=False, tap=True):
@@ -366,11 +479,6 @@ def say_line(x, y, w, words, h=48):
                            f'line-height:30px;color:{CAPTION}">{her}<div>{words}</div></div>')
 
 
-def head2(label):
-    """A note's heading after another note: the manual's heading with room above it."""
-    return f'<div style="margin-top:22px">{head(label)}</div>'
-
-
 def match_head(name, stages, rounds, beyond=0, checks=0):
     """The match's page header: its name whole (two lines when long), and under it the stages, the rifle and the wind
     in use; the rifle tagged when it can't reach some stages. Load a match beside, tagged with what the file lacks."""
@@ -456,6 +564,10 @@ def state_words(state, time, ranges):
         return f'<span style="font-size:{CAP}px;color:{CAPTION}">Sent {time}</span>'
     if state == "find":
         return tag("Ranges?")                  # what the stage lacks, as a target row says "Range?"
+    if state.startswith("?"):
+        return tag(state[1:])                  # what a match file left the stage lacking, in the checks' words
+    if state.startswith("="):
+        return f'<span style="font-size:{CAP}px">{state[1:]}</span>'     # where it stands, in a match file's words
     if state == "drops":
         return f'<span style="font-size:{BODY}px">Drops ready</span>'
     return f'<span style="font-size:{BODY}px">Ready</span>'
@@ -466,49 +578,12 @@ def stage_card(x, y, w, h, s, far, step, current=False):
     quiet = state == "sent"
     inner = (f'<div style="height:100%;display:flex;flex-direction:column;padding:14px 14px 14px 18px;'
              f'box-sizing:border-box;{"opacity:0.62;" if quiet else ""}">'
-             f'<div style="font-size:{BODY}px;line-height:34px;max-height:68px;overflow:hidden">'
+             f'<div style="flex:none;font-size:{BODY}px;line-height:34px;height:68px;overflow:hidden">'
              f'<span style="color:{CAPTION}">{n}</span>&nbsp; {name}</div>'
              f'<div style="flex:1;display:flex;align-items:center">{range_strip(w - 32, ranges, far, step)}</div>'
-             f'<div style="flex:none;line-height:40px;white-space:nowrap">{state_words(state, time, ranges)}</div></div>')
+             f'<div style="flex:none;height:84px;display:flex;flex-direction:column;justify-content:flex-end;'
+             f'align-items:flex-start;line-height:40px;white-space:nowrap">{state_words(state, time, ranges)}</div></div>')
     return card(x, y, w, h, inner, focus=current)
-
-
-MATCH_KEYS = [("Enter", "open stage 4"), ("← → ↑ ↓", "stages"), ("W R S", "the other parts")]
-
-
-def match_screen():
-    head_ = match_head("Rimfire PRS, round two", 10, 106)
-    info = ""
-    far, step = scale_end(max(r for s in STAGES for r in s[2] if r))
-    cw, ch = (CW - 4 * GAP) // 5, 248
-    grid = "".join(stage_card(X0 + (i % 5) * (cw + GAP), 128 + (i // 5) * (ch + GAP), cw, ch, s, far, step,
-                              current=(i == 3)) for i, s in enumerate(STAGES))
-    return screen(rail("match") + head_ + info + grid + key_strip(X0, 656, CW, MATCH_KEYS))
-
-
-B1_TITLE = "35.1 The match"
-def B1():
-    """Board 35.1, drawn in the theme set when it is called."""
-    return (title(B1_TITLE, "The station's first page: the whole match from its matchbook, a card a stage, each saying how "
-                      "far its targets are and where it stands with the rifle.") +
-      row(match_screen(), top=28) +
-      row(col(400, head("A STAGE'S CARD"),
-              note("Its number and name, its targets on a line, and where it stands: no more, so it reads at arm's "
-                   "length. Rounds, time and targets are on the stage's page. The line runs to the match's farthest "
-                   "target, its ticks labelled: a near stage, a far one and a spread one tell apart at a glance."),
-              note("<b>Enter</b> opens the next stage to shoot, named on the line along the bottom; with keys "
-                   "pressed, the ring shows which, and the arrows move it.")),
-          col(400, head("WHERE IT STANDS"),
-              note("<b>Drops ready</b>: its ranges in and its drops worked out, its targets still to aim at its "
-                   "walk, the wind taken on T1's line until then; before the walks, that is most stages, so it is "
-                   "words, not a tag. It can be sent as it is. <b>Ready</b>: aimed too. <b>On the rifle</b>: the one stage the rifle holds now. <b>Sent</b> and when, drawn "
-                   "quieter: shot and done. A tag says look here: <b>Send again</b> under On the rifle when the wind "
-                   "moved its holds since, <b>Ranges?</b> when the matchbook gave none (what it lacks, as a target row says Range?).")),
-          col(400, head("WORKED OUT WITH"),
-              note("The rifle in use and the wind in use, with where each comes from. A stage not yet sent "
-                   "follows them; a stage sent keeps what it was sent with."),
-              head2("THE MATCH"),
-              note("Comes from a match file (35.6): the matchbook, as a person or an agent copied it.")), gap=40))
 
 
 # ---- 35.2 a stage: the dope, the matchbook's words, and the step to the rifle -----------------------------------------
@@ -655,79 +730,6 @@ def stage_screen(state="send", now=None, lost=(), battery=82):
                   key_strip(X0, 656, CW, STAGE_KEYS))
 
 
-PORT_WHOLE = ("At the start signal, go to the first position and shoot the largest plate twice. At each next "
-              "position shoot the next plate down twice, five positions in all, port holes in the barricade "
-              "from the left. Rounds left over at a position may be fired at the smallest plate. The rifle starts "
-              "unloaded, the action open, at the first position. Time stops on the last shot. Positions: five "
-              "port holes, numbered from the left; any support on the barricade, nothing on the ground. A shot "
-              "from the wrong port hole is a miss. Ten rounds, 120 seconds.")
-
-
-def brief_screen():
-    """The course of fire as printed, a page for reading: the whole content's width, the station's body size."""
-    head_ = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "Stage 4 • Port holes", "the course of fire, as printed",
-                                       w=CW - 96 - GAP)
-    words = box(X0, 128, CW, 512, para(28, 20, CW - 56, 472, PORT_WHOLE, BODY, "#fff"), INFO_RING)
-    keys = [("↑ ↓", "scroll"), ("Esc", "back to the stage")]
-    return screen(rail("match") + head_ + words + key_strip(X0, 656, CW, keys))
-
-
-def states_strip():
-    """The stage's step to the rifle in each of its states, as drawn in the header's corner."""
-    cells = [("wind", "No wind at all yet"), ("send", "Whole, not on the rifle"),
-             ("waiting", "Sent: taken on Pull"), ("on", "On the rifle"), ("again", "On the rifle, wind moved"),
-             ("nolink", "The rifle's link down")]
-    out = ""
-    for i, (st, cap) in enumerate(cells):
-        x, y = (i % 4) * 320, (i // 4) * 120
-        out += (f'<div style="position:absolute;left:{x}px;top:{y}px;width:300px;font:600 14px Inter,sans-serif;'
-                f'color:#55555a">{cap}</div>')
-        out += (f'<div style="position:absolute;left:{x}px;top:{y + 24}px;transform:scale(0.8);transform-origin:0 0">' +
-                themed(f'<div style="position:relative;width:316px;height:112px;background:#000;border-radius:6px">'
-                       f'{send_action(8, 8, 300, st)}</div>') + '</div>')
-    return f'<div style="position:relative;width:1280px;height:236px">{out}</div>'
-
-
-B2_TITLE = "35.2 A stage"
-def B2():
-    """Board 35.2, drawn in the theme set when it is called."""
-    return (title(B2_TITLE, "The dope for each target, the course of fire as printed, and the step to the rifle. The "
-                            "holds are the biggest thing on the screen: it is read at arm's length.") +
-      row(stage_screen(), top=28) +
-      row(states_strip(), top=28) +
-      row(col(1280, head("THE COURSE OF FIRE, WHOLE"), brief_screen()), top=32) +
-      row(col(400, head("THE DOPE"),
-              note("The resolver's numbers for each target in the matchbook's columns, the holds biggest: "
-                   "<b>Drop</b> and <b>Wind</b> in mil, the gust after the slash, then the range, then the plate's "
-                   "width in mil. Over them, what they are worked out from, the wind given as the unit gives it: the "
-                   "clock at T1. Each target's own clock is on its row in 35.3."),
-              note("<b>Rifle</b> is each target's row on the rifle's card, A, B, C, as the shooter will read it "
-                   "under the clock. Targets with the same holds share a row: Port holes' five plates at 113 m "
-                   "are one row. The line says how many rows of the card's 12 the stage takes. With a plan, the "
-                   "rifle carries the plan's holds, and the rows follow them (35.10).")),
-          col(400, head("THE STEP TO THE RIFLE"),
-              note("A stage goes to the rifle whole or not at all: while it lacks a range or the wind, the corner is "
-                   "that step, in orange (<b>Find ranges</b>, <b>Wind</b>), so no \"?\" ever reaches the rifle, "
-                   "where a blank would read as no hold. With no Kestrel and nothing typed, <b>Wind</b> opens the "
-                   "stage's wind (35.3). Targets not yet aimed are taken on T1's line, as on the unit."),
-              note("<b>Send to the rifle</b> readies the stage; the rifle takes it when Pull is pressed on it, "
-                   "and the corner says so until then. The rifle holds one stage: the one on it says <b>On the "
-                   "rifle</b>, and the others are done or still to send."),
-              note("A stage not yet sent follows the wind in use. Once sent, its holds are fixed; when the wind "
-                   "moves them by 0.1 mil or more, the corner becomes <b>Send again</b>. With the rifle's link "
-                   "down, the corner says so in place of Send, and is <b>Try again</b>: the station reaches for the "
-                   "rifle at once, as soon as it is awake.")),
-          col(400, head("THE MATCHBOOK'S PART"),
-              note("The course of fire as printed, its first lines a button: <b>Read it whole</b> opens it "
-                   "across the screen. Of 450 stages in 48 real matchbooks, 47 fit beside the table; all fit the "
-                   "page."),
-              note("What is done to the matchbook: its <b>Targets</b>, each one's range and direction (35.3), and "
-                   "<b>Change</b> the stage when the match director does (35.7). The table is for reading; ranges "
-                   "are typed and aimed on 35.3's rows."),
-              note("<b>How to shoot</b> is the shooter's plan for the stage, what is dialled and what is held "
-                   "(35.10).")), gap=40))
-
-
 # ---- 35.3 the stage's targets: the unit's resolver, at the station's size ---------------------------------------------
 
 # Stage 9's racks, left to right: (target, range or None where the matchbook gave none, bearing or None, how the
@@ -735,7 +737,6 @@ def B2():
 KYL = [("T1", 110, 232, "aimed", 2), ("T2", 135, 244, "typed", None), ("T3", 160, None, None, None),
        ("T4", None, None, None, None)]
 REF = 232                               # T1, the first aimed: down the range on From above, as on the unit
-ROWS3 = 128, 104, 96                    # the rows: top, step, height (a glove's 8 mm and more)
 LW3 = 560
 KX3, KW3 = X0 + LW3 + GAP, CW - LW3 - GAP
 NORTH_WORDS = "rifle • 4 min ago"
@@ -833,67 +834,8 @@ def from_above(w, h, targets=KYL, needle=None, north=True):
 def panel(x, y, w, h, draw):
     """A picture of the stage (From above, the wind's ring): on its own surface with a thin edge, so it stands out from
     the page and never looks like a button or a choice. draw(w, h) gives the picture for the inside."""
-    return box(x, y, w, h, draw(w - 4, h - 4), "background:#121214;border:2px solid #303033;border-radius:22px;"
-                                               "box-sizing:border-box;overflow:hidden")
-
-
-def north_button(x, y, north=True):
-    sub = NORTH_WORDS if north else tag("not set", CAP)
-    return card(x, y, 248, 96, stacked([("North", BODY, "#fff"), (sub, CAP, CAPTION)]))
-
-
-def targets_left(open_=1, typing="135", north=True):
-    top, step, h = ROWS3
-    out = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "Targets • Stage 9", "3 plate KYL", w=LW3 - 96 - GAP)
-    for i, t in enumerate(KYL):
-        out += target_row(X0, top + i * step, LW3, h, t, current=i == open_, typing=typing if i == open_ else None,
-                          north=north)
-    return out + field_row(X0, top + 4 * step, LW3, h, "Wind", f"{WIND[0]:.1f} / {WIND[1]:.1f} m/s",
-                           sub=f"from {WIND[2]}°" if north else f"from {unit_clock(WIND[2] - REF)} at T1")
-
-
-def typed_field(words, value, button="Keypad"):
-    """What is being typed, big, and beside it the button that opens or closes the screen's keypad."""
-    return (box(KX3, EDGE, KW3 - 196, 96, stacked([(words, CAP, CAPTION), (value, 40, "#fff")], pad=20), INFO_RING) +
-            card(KX3 + KW3 - 180, EDGE, 180, 96, centred(button, BODY)))
-
-
-TARGET_KEYS = [("Enter", "keep it, next"), ("A", "aim"), ("↑ ↓", "targets"), ("Esc", "back")]
-
-
-def targets_screen():
-    """On the keyboard: a range typed into the open target; its direction, aimed or typed, below; From above."""
-    t = KYL[1]
-    direction = field_row(KX3, 128, KW3 - 160 - GAP, 96, "Direction", f"{t[2]}°", sub=t[3])
-    aim = card(KX3 + KW3 - 160, 128, 160, 96, centred("Aim", BODY))
-    pic = panel(KX3, 240, KW3, 288, from_above) + north_button(KX3, 544)
-    nxt = action(KX3 + 248 + GAP, 544, KW3 - 248 - GAP, 96, "Next", "then T3", size=30)
-    return screen(rail("match") + targets_left() + typed_field("T2 • Range", f"135{CURSOR} m") + direction + aim +
-                  pic + nxt + key_strip(X0, 656, CW, TARGET_KEYS))
-
-
-def targets_keypad_screen():
-    """The keyboard not answering: the screen's keypad takes the right side, and the line along the bottom says why."""
-    warn = box(X0, 656, CW, 48, f'<div style="height:100%;display:flex;align-items:center">'
-                                f'{tag("Keyboard not answering: the keypad is on until it answers")}</div>')
-    return screen(rail("match") + targets_left() + typed_field("T2 • Range", f"135{CURSOR} m", "Close") +
-                  keypad(KX3, 128, KW3, kh=112) + warn)
-
-
-def aim_screen(north=True):
-    """Aiming at a target: the station upright, its back to the target. The live direction and inclination, the
-    needle on From above; Set keeps them."""
-    lw = 440
-    head_ = (back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "Aim at T3", "160 m", w=CW - 96 - 300 - 2 * GAP) +
-             action(X0 + CW - 300, EDGE, 300, 96, "Set", size=30))
-    big = f"256°" if north else "24° right of T1"
-    read = (box(X0, 128, lw, 160, stacked([("Direction", CAP, CAPTION), (big, HOLD if north else VALUE, "#fff")]),
-                INFO_RING) +
-            box(X0, 304, lw, 160, stacked([("Inclination", CAP, CAPTION), ("2° up", VALUE, "#fff")]), INFO_RING))
-    px, pw = X0 + lw + GAP, CW - lw - GAP
-    shown = KYL if north else [t for t in KYL if t[3] == "aimed"]     # a typed bearing needs north to be placed
-    pic = panel(px, 128, pw, 512, lambda w, h: from_above(w, h, shown, needle=("T3", 160, 256), north=north))
-    return screen(rail("match") + head_ + read + pic + key_strip(X0, 656, CW, [("Enter", "set"), ("Esc", "cancel")]))
+    return box(x, y, w, h, draw(w - 4, h - 4), f"background:{raised()};border-radius:22px;box-sizing:border-box;"
+                                               f"overflow:hidden")
 
 
 def wind_ring(w, h, picked=2):
@@ -926,71 +868,6 @@ def wind_ring(w, h, picked=2):
     return "".join(out)
 
 
-def wind_page():
-    """The unit's wind page: a speed, a gust, and where it is from: typed as a bearing, aimed into, read from the
-    Kestrel, or the clock at T1."""
-    lw = LW3
-    top, step, h = ROWS3
-    head_ = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "Wind • Stage 9", w=lw - 96 - GAP)
-    rows = (field_row(X0, top, lw, h, "Wind", "2.0 m/s") + field_row(X0, top + step, lw, h, "Gust", "3.5 m/s") +
-            field_row(X0, top + 2 * step, lw, h, "From", f"290{CURSOR}°", current=True) +
-            card(X0, top + 3 * step, lw, h, centred("Aim into the wind", BODY)) +
-            card(X0, top + 4 * step, lw, h, centred("Read the Kestrel", BODY)))
-    at = box(KX3, EDGE, KW3, 96, stacked([("at T1", CAP, CAPTION), ("from 2:00", VALUE, "#fff")], pad=20),
-             INFO_RING)
-    keys = [("0 … 9", "a bearing"), ("← →", "0:30 round the clock"), ("Enter", "keep it"), ("Esc", "back")]
-    return screen(rail("match") + head_ + rows + at + panel(KX3, 128, KW3, 512, wind_ring) +
-                  key_strip(X0, 656, CW, keys))
-
-
-def north_page():
-    """North, for the station has no compass: lined up with the rifle, or a bearing given to the way it points."""
-    top, step, h = ROWS3
-    head_ = (back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "North", NORTH_WORDS, w=LW3 - 96 - GAP) +
-             action(X0 + CW - 300, EDGE, 300, 96, "Set", size=30))
-    line_up = card(X0, top, LW3, h, f'<div style="height:100%;display:flex;align-items:center;justify-content:'
-                                    f'space-between;padding:0 20px;box-sizing:border-box"><div style="font-size:'
-                                    f'{BODY}px">Line up with the rifle</div>{CHECK}</div>')
-    this_way = field_row(X0, top + step, LW3, h, "This way is", f"0{CURSOR}°", current=True)
-    pic = panel(KX3, 128, KW3, 512, from_above)
-    keys = [("0 … 9", "a bearing"), ("Enter", "set"), ("Esc", "back")]
-    return screen(rail("match") + head_ + line_up + this_way + pic + key_strip(X0, 656, CW, keys))
-
-
-B3_TITLE = "35.3 The stage's targets"
-def B3():
-    """Board 35.3, drawn in the theme set when it is called."""
-    return (title(B3_TITLE, "The unit's resolver at the station's size: each target's range and direction, typed on "
-                            "paper or aimed in the field; the wind; north.") +
-      row(col(1280, head("THE TARGETS, ON THE KEYBOARD"), targets_screen()), top=28) +
-      row(col(1280, head("AIMING"), aim_screen()), top=32) +
-      row(col(1280, head("THE WIND"), wind_page()), top=32) +
-      row(col(1280, head("NORTH"), north_page()), top=32) +
-      row(col(1280, head("BEFORE NORTH IS SET"), aim_screen(north=False)), top=32) +
-      row(col(1280, head("THE KEYBOARD NOT ANSWERING: THE SCREEN'S KEYPAD"), targets_keypad_screen()), top=32) +
-      row(col(400, head("THE TARGETS"),
-              note("The unit's target card: each target's range, direction and the wind on its line, and its holds. "
-                   "<b>typed</b> or <b>aimed</b> says how the direction was found; an aim replaces a typed one. "
-                   "Not aimed, a target is taken on T1's line, as on the unit."),
-              note("Digits type into the open field: the range, then, after <b>Enter</b>, the direction. "
-                   "<b>Next</b> keeps it and opens the next target.")),
-          col(400, head("FROM ABOVE"),
-              note("Down T1's line, as the unit's: each target with a direction, the wind, north. A typed number or "
-                   "an aim lands on it at once."),
-              head2("AIMING"),
-              note("The station upright, its back to the target. <b>Set</b> keeps the direction and the "
-                   "inclination. Turns between targets come from the station's gyroscope, as the unit's do.")),
-          col(400, head("NORTH"),
-              note("Bearings as on the unit: magnetic. The station has no compass, so north is given: "
-                   "<b>Line up with the rifle</b>, the station beside it pointing the same way, takes the unit's "
-                   "heading; <b>This way is</b> takes a bearing for the way the station points (0 at north, or "
-                   "T1's bearing read off the unit). Until then, directions count from T1 and From above has no N."),
-              note("The GNSS module's compass, once fitted, is a third way."),
-              head2("KEPT APART FROM THE MATCHBOOK"),
-              note("Ranges, directions and north found here are kept beside the match file.")),
-          gap=40))
-
-
 def keypad(x, y, w, kh=104, main=True):
     """The screen's number keys; Next is the main action unless the screen has its own (main=False)."""
     kw = (w - 2 * GAP) // 3
@@ -1005,16 +882,6 @@ def keypad(x, y, w, kh=104, main=True):
     return "".join(out)
 
 # ---- 35.4 weather and wind -------------------------------------------------------------------------------------------
-
-def value_row(x, y, w, h, caption, value, source=None):
-    """A value of the weather. Its source is said once for the page; a value is marked only where it differs."""
-    mark = f'<div style="font-size:{CAP}px;line-height:30px;color:{CAPTION}">{source}</div>' if source else ""
-    inner = (f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px;'
-             f'box-sizing:border-box"><div style="font-size:{CAP}px;line-height:30px;color:{CAPTION}">{caption}</div>'
-             f'<div style="text-align:right"><div style="font-size:32px;line-height:38px">{value}</div>{mark}</div>'
-             f'</div>')
-    return card(x, y, w, h, inner)
-
 
 def choice(x, y, w, h, label, picked=False, size=BODY):
     """One of a set: the chosen one has a tick, a shape and not only a colour; the fill stays grey, as the pale fill
@@ -1096,69 +963,6 @@ def speed_strip(w, h, readings, window=2.0, joined=False):
     return "".join(out)
 
 
-def weather_screen(meter=False):
-    sub = "Wind: a meter, each second • the rest: Kestrel" if meter else "From the Kestrel 5700 • 2 s ago"
-    head_ = page_title(X0, EDGE, "Weather", sub, w=560)
-    cw = 236
-    src = (choice(X0 + CW - 2 * cw - GAP, EDGE, cw, 96, "Kestrel", True) +
-           choice(X0 + CW - cw, EDGE, cw, 96, "By hand"))
-    vw = (CW - 2 * GAP) // 3
-    vals = [("Temperature", "9.0 °C"), ("Pressure", "1004.6 hPa"), ("Humidity", "78 %"),
-            ("Latitude", "45.0° S", "by hand")]
-    grid = "".join(value_row(X0 + (i % 3) * (vw + GAP), 128 + (i // 3) * (96 + GAP), vw, 96, *v)
-                   for i, v in enumerate(vals))
-    grid += box(X0 + vw + GAP, 240, 2 * vw + GAP, 96, stacked([("Density altitude", CAP, CAPTION),
-                                                                 ("-120 m", 32, "#fff")]), INFO_RING)
-    readings = RECORD if meter else KESTREL_READINGS
-    dial_s = 288
-    dial = panel(X0, 352, dial_s, dial_s, lambda w, h: wind_dial(w, readings))
-    sw = CW - dial_s - 344 - 2 * GAP
-    strip = box(X0 + dial_s + GAP, 352, sw, dial_s,
-                f'<div style="position:absolute;left:16px;top:10px;font-size:{CAP}px;color:{CAPTION}">'
-                f'{"m/s, every second" if meter else "m/s, each reading"}</div>'
-                f'<div style="position:absolute;left:0;top:44px">{speed_strip(sw, dial_s - 44, readings, joined=meter)}</div>',
-                INFO_RING)
-    sx = X0 + CW - 344
-    count = "120 readings" if meter else "3 readings"
-    in_use = box(sx, 352, 344, 176, stacked([("Wind in use", CAP, CAPTION),
-                                             (f"{WIND[0]:.1f} / {WIND[1]:.1f} m/s", VALUE, "#fff"),
-                                             (f"from {WIND[2]}°", BODY, "#fff"),
-                                             (f"average of {count}", CAP, CAPTION)], pad=20, gap=4), INFO_RING)
-    spans = "".join(choice(sx + i * (104 + 16), 544, 104, 96, f"{m} min", m == 2, CAP) for i, m in enumerate((2, 5, 10)))
-    keys = [("← →", "2, 5 or 10 min"), ("Tab", "the next part"), ("M", "the match")]
-    return screen(rail("weather") + head_ + src + grid + dial + strip + in_use + spans + key_strip(X0, 656, CW, keys))
-
-
-B4_TITLE = "35.4 Weather and wind"
-def B4():
-    """Board 35.4, drawn in the theme set when it is called."""
-    return (title(B4_TITLE, "Where the weather comes from, its values, and the wind of the last ten minutes, from "
-                            "which the wind in use is taken.") +
-      row(col(1280, head("FROM A KESTREL: A READING NOW AND THEN"), weather_screen()), top=28) +
-      row(col(1280, head("FROM A WIND METER: EVERY SECOND"), weather_screen(meter=True)), top=32) +
-      row(col(400, head("THE SOURCE"),
-              note("<b>Kestrel</b>: a Kestrel 5700 set up as a weather station; its readings arrive by themselves, "
-                   "and the page says so once. <b>By hand</b>: tap a value to type it, as a Kestrel's Lock. A value "
-                   "typed by hand while the Kestrel feeds the rest says <b>by hand</b> under it, in words: a source, "
-                   "not a warning."),
-              note("<b>Density altitude</b> is worked out from the others: information, as the Kestrel shows it.")),
-          col(400, head("THE WIND"),
-              note("Drawn as it was read, never joined between readings. The dial: where each reading came from, "
-                   "north up, as far out as it was strong; those in the window in use solid, older ones faint, the "
-                   "average the orange line. Beside it, speed over ten minutes, the window shaded."),
-              note("A Kestrel sends the wind set on it, or caught by its Wind Capture, when that is done: dots at "
-                   "no fixed pace, a hollow one with no bearing. A wind meter on a tripod (an ultrasonic one, 1 Hz) "
-                   "fills the same dial with a cloud and the strip with a line. The wind in use says how many "
-                   "readings it is from: three readings are not two minutes of wind."),
-              note("The whole day's record is kept on the card.")),
-          col(400, head("ONE WIND IN USE"),
-              note("Every stage not yet sent follows the wind in use: its dope moves as the wind does. A stage sent "
-                   "keeps the wind it was sent with; when the wind in use would move its holds by 0.1 mil or more, it "
-                   "says <b>Send again</b>."),
-              note("Each stage gives the wind as the unit does, the clock at T1 (35.3).")),
-          gap=40))
-
-
 # ---- 35.5 rifles -----------------------------------------------------------------------------------------------------
 
 # Any number of rifles, kept on the card. In use first, then the most recently used.
@@ -1166,15 +970,6 @@ RIFLES = [(RIFLE, ".22 LR • used today"), ("6.5cm-140-24", "6.5 Creedmoor • 
           ("6.5cm-147-24", "6.5 Creedmoor • 14 Nov"), ("6br-108-hnd", "6 BR • 9 Nov"),
           ("308-175-20", ".308 Win • 3 Oct")]
 REMOVED = [("6.5cm-140-26 old barrel", "6.5 Creedmoor • removed 30 Nov"), ("22-ctx-std", ".22 LR • removed 2 Sep")]
-
-
-def rifle_row(x, y, w, h, name, line, in_use=False, here=False, focus=False):
-    """A rifle in the list: the one in use ticked (chosen); the one whose page is open filled (where you are)."""
-    tick = f'<div style="flex:none;width:28px">{CHECK if in_use else ""}</div>'
-    inner = (f'<div style="height:100%;display:flex;align-items:center;gap:12px;padding:0 16px;box-sizing:border-box">'
-             f'{tick}<div style="flex:1;min-width:0">{stacked([(name, BODY, "#fff"), (line, CAP, CAPTION)], pad=0)}'
-             f'</div></div>')
-    return card(x, y, w, h, inner, CURRENT if here else GREY, focus=focus)
 
 
 def find_box(x, y, w, typed, count):
@@ -1185,94 +980,10 @@ def find_box(x, y, w, typed, count):
                              f'color:{CAPTION}">{count}</div></div>')
 
 
-def edit_value(x, y, w, h, caption, value):
-    """A rifle's value: the whole row is the button that edits it."""
-    inner = (f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px;'
-             f'box-sizing:border-box">{stacked([(caption, CAP, CAPTION), (value, BODY, "#fff")], pad=0, gap=0)}'
-             f'</div>')
-    return card(x, y, w, h, inner)
-
-
 RIFLE_LW = 440
 
 
-def rifles_screen():
-    lw = RIFLE_LW
-    rx, rw = X0 + lw + GAP, CW - lw - GAP
-    head_ = page_title(X0, EDGE, "Rifles", f"{len(RIFLES) + 9} kept • {RIFLE} in use", w=lw)
-    add = (card(X0 + CW - 220, EDGE, 220, 96, centred("Add a rifle", BODY)) +
-           action(X0 + CW - 220 - GAP - 280, EDGE, 280, 96, "Use this rifle", size=BODY))
-    lst = find_box(X0, 128, lw, "6.5", "2 of 14")
-    shown = [r for r in RIFLES if "6.5" in r[0]]
-    lst += "".join(rifle_row(X0, 240 + i * 104, lw, 96, n, l, here=(i == 0), focus=(i == 0))
-                   for i, (n, l) in enumerate(shown))
-    name = "6.5cm-140-24"
-    page = box(rx, 128, rw, 64, stacked([(name, 32, "#fff"), ("from the Kestrel 5700 • 2 Dec", CAP, CAPTION)],
-                                         pad=0, gap=0))
-    vals = [("Velocity", "863 m/s"), ("Zero", "97 m"), ("Sight height", "48 mm"), ("Twist", "1:8 in, right"),
-            ("Drag", "G7 0.311"), ("Bullet", "140 gr • 0.264 in")]
-    vw = (rw - GAP) // 2
-    page += "".join(edit_value(rx + (i % 2) * (vw + GAP), 208 + (i // 2) * 104, vw, 96, *v) for i, v in enumerate(vals))
-    bw = (rw - 2 * GAP) // 3
-    page += (card(rx, 544, bw, 96, centred("Duplicate", BODY, sub="for a new load", sub_colour=CAPTION)) +
-             card(rx + bw + GAP, 544, bw, 96, centred("Rename", BODY)) +
-             card(rx + 2 * (bw + GAP), 544, bw, 96, centred("Remove", BODY)))
-    keys = [("a … z", "find"), ("↑ ↓", "rifles"), ("Enter", "use this rifle"), ("Tab", "its values")]
-    return screen(rail("rifles") + head_ + add + lst + page + key_strip(X0, 656, CW, keys))
-
-
-def removed_screen():
-    """The rifles removed: kept until removed for good, so a slip of the finger costs nothing."""
-    lw = RIFLE_LW
-    head_ = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "Removed rifles", "kept on the card until removed for good",
-                                       w=CW - 96 - GAP)
-    rows = ""
-    for i, (n, l) in enumerate(REMOVED):
-        y = 128 + i * 104
-        rows += (card(X0, y, CW - 220 - GAP, 96, stacked([(n, BODY, "#fff"), (l, CAP, CAPTION)], pad=20),
-                      focus=(i == 0)) +
-                 card(X0 + CW - 220, y, 220, 96, centred("Put back", BODY)))
-    forget = card(X0, 544, 360, 96, centred("Remove for good…", BODY, ON, "asks first", ON_SOFT), DANGER)
-    keys = [("↑ ↓", "rifles"), ("Enter", "put the first one back"), ("Esc", "back")]
-    return screen(rail("rifles") + head_ + rows + forget + key_strip(X0, 656, CW, keys))
-
-
-B5_TITLE = "35.5 Rifles"
-def B5():
-    """Board 35.5, drawn in the theme set when it is called."""
-    return (title(B5_TITLE, "Any number of rifles, kept on the card: found by typing, sorted by use, each with a page "
-                            "whose values are edited in place. Removing one can be undone.") +
-      row(rifles_screen(), top=28) +
-      row(col(1280, head("REMOVED RIFLES"), removed_screen()), top=32) +
-      row(col(400, head("THE LIST"),
-              note("In use first, ticked; then by when each was last used. Typing finds a rifle by any part of its "
-                   "name or calibre, and says how many of all match. The rifle whose page is open has the pale fill; "
-                   "the ring is the keyboard's place."),
-              note("<b>Add a rifle</b>: from a Kestrel 5700 (its guns, any number), from the Kestrel LiNK app, typed, "
-                   "or a rifle file on the card. Kept as one file each, so there is no limit but the card.")),
-          col(400, head("A RIFLE'S PAGE"),
-              note("Its values as rows: a tap opens the number editor. Where it came from and when. <b>Use this "
-                   "rifle</b>, in the header, is the page's one main action; for the rifle in use it is not drawn, "
-                   "the tick says it."),
-              note("<b>Duplicate</b> makes a copy for a new load or barrel, to change only what differs. "
-                   "<b>Rename</b> on the keyboard.")),
-          col(400, head("REMOVE, AND PUT BACK"),
-              note("<b>Remove</b> asks nothing: it can be undone. The rifle moves to <b>Removed rifles</b> (the "
-                   "list's last row while any is there), from which <b>Put back</b> restores it whole."),
-              note("<b>Remove for good</b> is only there, red, and asks first: the one step that loses a rifle, "
-                   "away from the buttons used every day. The rifle in use can't be removed.")), gap=40))
-
-
 # ---- 35.6 loading a match --------------------------------------------------------------------------------------------
-
-def file_row(x, y, w, h, name, line, in_use=False, focus=False):
-    """A match file: the one in use ticked; the one whose summary is beside the list filled (where you are)."""
-    tick = f'<div style="flex:none">{CHECK}</div>' if in_use else ""
-    inner = (f'<div style="height:100%;display:flex;align-items:center;gap:16px;padding:0 20px;box-sizing:border-box">'
-             f'{tick}<div style="flex:1;min-width:0">{stacked([(name, BODY, "#fff"), (line, CAP, CAPTION)], pad=0)}</div>'
-             f'</div>')
-    return card(x, y, w, h, inner, CURRENT if focus else GREY, focus=focus)
-
 
 def check_line(ok, words, detail):
     """What the file holds in plain words; what it lacks, a tag (look here). No mark for passed."""
@@ -1282,67 +993,9 @@ def check_line(ok, words, detail):
             f'<div style="font-size:{CAP}px;line-height:30px;color:{CAPTION}">{detail}</div></div>')
 
 
-def load_screen():
-    lw = 480
-    rx, rw = X0 + lw + GAP, CW - lw - GAP
-    head_ = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "Load a match", "on the card, or sent over Wi-Fi",
-                                        w=lw - 96 - GAP)
-    files = (file_row(X0, 128, lw, 104, "Rimfire PRS, round two", "10 stages", in_use=True, focus=True) +
-             file_row(X0, 248, lw, 104, "Centre-fire match", "15 stages • no ranges yet") +
-             file_row(X0, 368, lw, 104, "Club day", "4 stages"))
-    waiting = box(X0, 488, lw, 152, stacked([("Waiting over Wi-Fi at", CAP, CAPTION),
-                                             ("owmc-station-1234567.local", BODY, "#fff")], pad=20, gap=6), INFO_RING)
-    summary = box(rx, EDGE, rw, 512,
-                  f'<div style="padding:22px 24px">'
-                  f'<div style="font-size:32px;line-height:38px">Rimfire PRS, round two</div>'
-                  f'<div style="font-size:{CAP}px;line-height:30px;color:{CAPTION};margin-bottom:22px">'
-                  f'10 stages • 106 rounds • 37 targets</div>'
-                  + check_line(False, "Ranges for 33 of 37 targets", "stage 9 gives none: find them at the stage")
-                  + check_line(True, "Every course of fire spelled out", "but stage 8: its last position is the "
-                                                                         "shooter's choice")
-                  + check_line(False, "Plate sizes for 14 of 37 targets", "the others have no size in mil")
-                  + check_line(True, "Times and round counts", "120 s each, 106 rounds in all")
-                  + '</div>', INFO_RING)
-    use = action(rx, 544, rw, 96, "Use this match", size=30)
-    keys = [("↑ ↓", "matches"), ("Enter", "use this match"), ("Esc", "back")]
-    return screen(rail("match") + head_ + files + waiting + summary + use + key_strip(X0, 656, CW, keys))
-
-
-B6_TITLE = "35.6 Loading a match"
-def B6():
-    """Board 35.6, drawn in the theme set when it is called."""
-    return (title(B6_TITLE, "Where a match comes from: a match file, the matchbook as a person or an agent copied it, put on "
-                      "the station's card or sent to it over Wi-Fi. Before it is used, the station says what it holds "
-                      "and what it lacks.") +
-      row(load_screen(), top=28) +
-      row(col(400, head("THE MATCHES ON THE CARD"),
-              note("Every match file on the station's card, the newest first; the one in use has the tick. Tap one to "
-                   "see what it holds."),
-              note("Over Wi-Fi, the station waits at its own name on the network. A match sent there is saved on the "
-                   "card and listed at the top.")),
-          col(400, head("WHAT IT HOLDS, WHAT IT LACKS"),
-              note("Read before it is used: whether every range, every course of fire and every plate size is there. "
-                   "What is missing is said plainly, and what it costs: a target with no range has no dope; a plate "
-                   "with no size has no width in mil.")),
-          col(400, head("USE THIS MATCH"),
-              note("Makes it the match on the first page. The ranges and winds already found for it are kept, also "
-                   "after a corrected file replaces it.")), gap=40))
-
-
 # ---- 35.7 changing a stage at the match ------------------------------------------------------------------------------
 
-CHANGE_NOTE = "T5 damaged: pulled, its two rounds on T4."
-REASONS = ["Target damaged", "Shortened for time", "Match director's call", "Other: type it"]
-
-
-def change_target(x, y, w, h, tid, r, size_mm, pulled=False):
-    """A target while the stage is changed: what it is, and Pull (Put back once pulled), glove-sized."""
-    if pulled:
-        words = stacked([(f"<s>{tid}</s>", VALUE, CAPTION), ("pulled", CAP, CAPTION)], pad=12)
-    else:
-        words = stacked([(tid, VALUE, "#fff"), (f"{r} m", CAP, CAPTION)], pad=12)
-    return (box(x, y, w, h, "", INFO_RING) + box(x, y, w - 96, h, words) +
-            card(x + w - 96, y, 96, h, centred("Put back" if pulled else "Pull", CAP)))
+REASONS = ["Target damaged", "Shortened for time", "Match director's call", "Other"]
 
 
 def change_chip(x, y, w, h, pos, tid, rounds, was=None, picked=False):
@@ -1351,106 +1004,6 @@ def change_chip(x, y, w, h, pos, tid, rounds, was=None, picked=False):
                 focus=picked)
 
 
-def change_screen():
-    """The stage being changed: the targets, each with Pull; the shot order, one shot picked; its target and rounds,
-    and Add a shot; and why, picked from four."""
-    head_ = page_title(X0, EDGE, "Changing stage 4", "10 rounds as printed", w=CW - 240 - 2 * 200 - 4 * GAP)
-    printed = card(X0 + CW - 240 - 2 * GAP - 400, EDGE, 200, 96, centred("As printed", BODY))
-    cancel = card(X0 + CW - 240 - GAP - 200, EDGE, 200, 96, centred("Cancel", BODY))
-    done = action(X0 + CW - 240, EDGE, 240, 96, "Done", size=30)
-    tw = (CW - 4 * GAP) // 5
-    targets = "".join(change_target(X0 + i * (tw + GAP), 128, tw, 96, t[0], t[1], t[2], pulled=t[0] == "T5")
-                      for i, t in enumerate(PORT))
-    chips = [("Position 1", "T1", 2, None), ("Position 2", "T2", 2, None), ("Position 3", "T3", 2, None),
-             ("Position 4", "T4", 2, None), ("Position 5", "T4", 2, "T5")]
-    seq = (text(X0, 236, 600, "Shot order", CAP, CAPTION, "left", 30) +
-           "".join(change_chip(X0 + i * (tw + GAP), 268, tw, 96, *c, picked=i == 4) for i, c in enumerate(chips)))
-    by = 408
-    bar = text(X0, by - 32, 600, "Position 5", CAP, CAPTION, "left", 30)
-    bar += "".join(choice(X0 + i * 112, by, 96, 96, t, picked=t == "T4", size=BODY) for i, t in
-                   enumerate(["T1", "T2", "T3", "T4"]))
-    sx = X0 + 4 * 112 + 32
-    bar += (card(sx, by, 96, 96, centred("−", 40)) + box(sx + 96, by, 88, 96, centred("2", 40)) +
-            card(sx + 184, by, 96, 96, centred("+", 40)))
-    bar += card(X0 + CW - 280, by, 280, 96, centred("Add a shot", BODY, sub="after this one", sub_colour=CAPTION))
-    rw = (CW - 3 * GAP) // 4
-    why = text(X0, 516, 600, "Why", CAP, CAPTION, "left", 30)
-    why += "".join(choice(X0 + i * (rw + GAP), 548, rw, 96, r, picked=i == 0, size=CAP) for i, r in enumerate(REASONS))
-    keys = [("← →", "shots"), ("1 … 4", "its target"), ("+ -", "rounds"), ("Enter", "done"), ("Esc", "cancel")]
-    return screen(rail("match") + head_ + printed + cancel + done + targets + seq + bar + why +
-                  key_strip(X0, 656, CW, keys))
-
-
-def pulled_row(x, y, h, tid, r, size_mm):
-    """A target pulled at the match: kept in the table, struck through, with no row on the rifle."""
-    cells = [stacked([("–", VALUE, CAPTION)], pad=16),
-             stacked([(f"<s>{tid}</s>", VALUE, CAPTION)], pad=16),
-             stacked([(f"<s>{r} m</s>", 32, CAPTION)], pad=16),
-             stacked([(tag("Pulled at the match"), CAP, "#fff")], pad=16)]
-    widths = [w for _, w in COLS[:3]] + [sum(w for _, w in COLS[3:])]
-    out, cx = [], x
-    for w, c in zip(widths, cells):
-        out.append(box(cx, y, w, h, c))
-        cx += w
-    return box(x, y, TABLE_W, h, "", INFO_RING) + "".join(out)
-
-
-def changed_stage_screen():
-    """The stage after the change: the pulled target struck through, the matchbook's words as printed with the
-    change under them, and Send again."""
-    live = [t for t in PORT if t[0] != "T5"]
-    letters, used = rifle_rows(live)
-    rows = table_head(X0, 192)
-    for i, t in enumerate(PORT):
-        y = ROW0 + i * ROW_STEP
-        rows += pulled_row(X0, y, ROW_H, *t) if t[0] == "T5" else table_row(X0, y, ROW_H, letters[i], *t)
-    bx = X0 + TABLE_W + GAP
-    extra = (f'<span style="display:block;height:10px"></span>{tag("Changed 10:40")}<br>'
-             f'<span style="color:#fff">{CHANGE_NOTE}</span>')
-    head_ = stage_header("Stage 4 • Port holes", "10 rounds • 120 s", state="send")
-    head_ = head_.replace("then Pull on the rifle", "the change, then Pull").replace("Send to the rifle", "Send again")
-    return screen(rail("match") + head_ + wind_line(136, used) + rows +
-                  matchbook_column(bx, 192, X0 + CW - bx, 640 - 192, "At the start signal, go to the first "
-                                   "position and shoot the largest plate twice...", extra) +
-                  key_strip(X0, 656, CW, STAGE_KEYS))
-
-
-B7_TITLE = "35.7 Changing a stage at the match"
-def B7():
-    """Board 35.7, drawn in the theme set when it is called."""
-    return (title(B7_TITLE, "When the match director changes a stage on the day, a target pulled, its shots moved or "
-                            "more added, the stage is changed on the station as they say. The matchbook stays as "
-                            "printed; the change is kept beside it, with why.") +
-      row(col(1280, head("CHANGING IT")), top=28) +
-      row(change_screen(), top=8) +
-      row(col(1280, head("AFTER THE CHANGE")), top=28) +
-      row(changed_stage_screen(), top=8) +
-      row(col(400, head("PULL A TARGET"),
-              note("<b>Pull</b> takes a target out of the stage: struck through on the stage's page, left off what "
-                   "goes to the rifle. Its shots stay where they were, tagged, until they are given another target "
-                   "or taken away: the station never guesses where the match director moved them."),
-              note("<b>Put back</b> undoes it.")),
-          col(400, head("MOVE OR ADD SHOTS"),
-              note("Tap a shot to pick it, then its target and its rounds under it. <b>Add a shot</b> puts one after "
-                   "it; rounds down to none takes it away."),
-              note("<b>Why</b> is picked, not typed: four reasons cover the day, and <b>Other</b> opens a line to "
-                   "type. While that line is open, letters type into it."),
-              note("With the keyboard: the arrows move between shots, a target's number picks it, + and − the "
-                   "rounds, Enter is <b>Done</b>, Esc is <b>Cancel</b>.")),
-          col(400, head("THE MATCHBOOK STAYS"),
-              note("The match file is never changed. The stage's page draws the change over it: the course of fire as "
-                   "printed, then the change and why. Every changed shot says what it was."),
-              note("<b>As printed</b> drops the change, after asking. <b>Cancel</b> leaves the stage as it was. A "
-                   "jump away (M, W, R, S) keeps an unfinished change to come back to."),
-              head2("SEND IT AGAIN"),
-              note("A changed stage that is on the rifle says <b>Send again</b> in its corner and on the match's "
-                   "first page until it is sent.")), gap=40))
-
-
-# ---- 35.8 the keys ---------------------------------------------------------------------------------------------------
-
-# The keyboard's 5 rows of 14 as its firmware maps them (M5Tab5-Keyboard-Internal-FW, user_keyboard_handle.c); a key
-# with two signs gives the second with Sym held.
 KEY_ROWS = [["Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "+", "Del"],
             ["` ~", "! ?", "@", "#", "$", "%", "^", "&", "* /", "( <", ") >", "[ {", "] }", "\\ |"],
             ["Tab", "q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "; :", "' \"", "⌫"],
@@ -1459,16 +1012,6 @@ KEY_ROWS = [["Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "+", 
 FIELD_KEYS = {"Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "+", "⌫", "↑", "↓", "←", "→", "Enter",
               ". ,", "Tab"}
 JUMP_KEYS = {"m": "Match", "w": "Weather", "r": "Rifles", "s": "Settings"}
-
-
-def keys_in_use(make):
-    """A screen as it is while keys are pressed: the ring shown."""
-    global FOCUS_VISIBLE
-    FOCUS_VISIBLE = True
-    try:
-        return make()
-    finally:
-        FOCUS_VISIBLE = False
 
 
 def keyboard_drawing(kw=82, kh=76, g=6):
@@ -1499,127 +1042,15 @@ def keyboard_drawing(kw=82, kh=76, g=6):
             f'{"".join(out)}</div></div>')
 
 
-KEY_TABLE = [
-    ("", "The match", "A stage", "Its targets", "Changing a stage"),
-    ("Arrows", "move between stages", "move between targets", "move between targets; on the wind, ← → 0:30",
-     "move between targets and shots"),
-    ("Enter", "open the stage the arrows reach", "the orange step: what the stage lacks, else Send",
-     "keep it, next; aiming, Set",
-     "Done"),
-    ("Esc", "-", "back to the match", "back, all kept", "Cancel"),
-    ("Digits", "a stage's number, then Enter", "-", "type the range, then the direction", "pick a target by its number"),
-    ("A", "-", "-", "aim the open target", "-"),
-    ("+  -", "-", "-", "-", "the rounds of the picked shot"),
-    ("⌫", "-", "-", "take off a digit", "-"),
-    ("Tab", "the next part of the screen", "the next part of the screen", "the next part of the screen",
-     "the next part of the screen"),
-]
-
-
-def key_table():
-    rows = []
-    for i, cells in enumerate(KEY_TABLE):
-        tds = "".join(
-            f'<td style="padding:8px 12px;border-bottom:1px solid #d8d8dc;'
-            f'{"color:#6e6e73;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase" if i == 0 else "font-size:15px;color:" + ("#161616" if j else MAIN) + (";font-weight:600" if j == 0 else "")}">'
-            f'{c}</td>' for j, c in enumerate(cells))
-        rows.append(f"<tr>{tds}</tr>")
-    return (f'<table style="border-collapse:collapse;width:1280px;font-family:Inter,sans-serif;'
-            f'line-height:20px">{"".join(rows)}</table>')
-
-
-B8_TITLE = "35.8 The keys"
-def B8():
-    """Board 35.8, drawn in the theme set when it is called."""
-    return (title(B8_TITLE, "The keyboard stays on the station. What each key does, and which ones the field needs: "
-                            "one key each, along the edges, where a gloved thumb finds them by feel.") +
-      row(col(1290, keyboard_drawing()), top=28) +
-      row(col(1280, head("WHILE KEYS ARE PRESSED: THE RING ON THE NEXT STEP"), keys_in_use(stage_screen)), top=32) +
-      row(col(400, head("ORANGE: THE FIELD'S KEYS"),
-              note("The digits with <b>-</b>, <b>+</b> and the point, <b>Enter</b>, <b>⌫</b>, <b>Esc</b>, <b>Tab</b> "
-                   "and the arrows. Each one key, no <b>Sym</b> held: a range, a pressure or a wind is typed as it "
-                   "reads. A stage is ranged, changed and sent with these alone.")),
-          col(400, head("OUTLINED: LETTERS THAT JUMP"),
-              note("<b>M</b>, <b>W</b>, <b>R</b> and <b>S</b> go to Match, Weather, Rifles and Settings, as the rail "
-                   "does. A letter never sends, pulls or deletes: a gloved thumb can hit its neighbour, and a jump "
-                   "loses nothing.")),
-          col(400, head("GREY: WORDS"),
-              note("The other letters and signs only type: a note, a rifle's name. <b>Sym</b> gives a key's second "
-                   "sign, <b>Aa</b> a capital."),
-              note("The keys have no light: at night the line along the screen's bottom names them.")), gap=40) +
-      row(col(1280, head("ON EACH SCREEN"), key_table()), top=36) +
-      row(col(400, head("WHEN THE KEYBOARD FAILS"),
-              note("Not answering, taken off, or a key held for 10 s as water across its keys would do: the station "
-                   "stops reading it, says so, and opens the screen's keypad (35.3). It reads it again once every "
-                   "key is let go.")),
-          col(400, head("THE ORANGE RING"),
-              note("Where the keys go, shown only while keys are pressed: the first key brings it, on the screen's "
-                   "next step, and a touch puts it away, so on a touched screen it never stands beside a picked "
-                   "or open thing. Outside the edge, so it shows on an orange button too. <b>Enter</b> does what is "
-                   "ringed; the arrows move it. The line along the bottom names what Enter does either way.")),
-          col(400, head("READ AS PRESSES AND RELEASES"),
-              note("The station reads each key's press and release, so a held arrow or <b>+</b> repeats and a key "
-                   "that does not let go is noticed.")), gap=40))
-
-
-# ---- 35.9 extremes, bad input and exceptions ------------------------------------------------------------------------
-
 def _half(title_text, scr):
     return (f'<div style="width:620px;height:374px;overflow:hidden"><div style="font:600 14px Inter,sans-serif;'
             f'color:#55555a;height:24px">{title_text}</div><div style="transform:scale(0.48);transform-origin:0 0;'
             f'width:1280px;height:720px">{scr}</div></div>')
 
 
-B9_TITLE = "35.9 Extremes, bad input and exceptions"
-def B9():
-    """Board 35.9: the screens the rules make from match files written to break them (boards/extremes/)."""
-    import match_render as mr
-    ext = pathlib.Path(__file__).parent / "extremes"
-    forty, c40, _ = mr.load(ext / "forty_stages.json")
-    huge, _, _ = mr.load(ext / "huge_stage.json")
-    bad, cbad, _ = mr.load(ext / "badly_written.json")
-    _, _, refused = mr.load(ext / "not_json.json")
-    cant = next(st for st in bad["stages"] if st.get("_cant") and st["number"] is not None)
-    cells = [("Forty stages: page 2 of 3, Earlier and Later as cards", mr.match_screen(forty, c40, 1)),
-             ("A stage of 20 targets and 30 shots", mr.stage_screen(huge["stages"][0])),
-             ("A file written badly: the match, its checks in one row", mr.match_screen(bad, cbad, 0)),
-             ("Its checks, on Load a match", mr.checks_screen(bad, cbad, None, "badly_written.json")),
-             ("One stage it can't plan; the rest still works", mr.stage_screen(cant)),
-             ("A file cut short: refused, nothing changed", mr.checks_screen(None, [], refused, "not_json.json")),
-             ("The rifle's link down, the battery low: said where they are", stage_screen("nolink", lost=("Rifle",),
-                                                                                       battery=12))]
-    grid = (f'<div style="display:flex;flex-wrap:wrap;gap:16px 40px;width:1280px">'
-            f'{"".join(_half(t, scr) for t, scr in cells)}</div>')
-    return (title(B9_TITLE, "No limit is taken from the matchbooks. The screens follow a few rules, drawn here from "
-                            "match files made to break them: more than a page holds, more than a card carries, "
-                            "words too long, a file written badly, a file that is not one.") +
-      row(col(1280, grid), top=28) +
-      row(col(400, head("NOTHING DISAPPEARS"),
-              note("Past what fits, a list ends in a row or card that says how many more and leads to them: "
-                   "<b>16 more targets</b>, <b>3 more shots</b>. Up to twenty stages on one page; past that, pages, the last card "
-                   "leading on and the first leading back; the arrows run across them."),
-              note("Targets with the same holds share a row on the rifle's card. A stage that still needs more rows "
-                   "than the card takes says so with a tag before the stage; it is never sent in parts, which would "
-                   "need both hands on both devices under the clock.")),
-          col(400, head("READ WHAT CAN BE READ"),
-              note("A file is refused only when it is not a match file at all, with where and why, and nothing on "
-                   "the station changes. Otherwise every problem is kept where it is, marked on its stage, and "
-                   "counted in one row on the first page: <b>8 things to check</b>.")),
-          col(400, head("NO HOLD IT CAN'T STAND BEHIND"),
-              note("Past the rifle's reach a target reads <b>Beyond TAC22-16</b>, the rifle by name; a range nobody can shoot, "
-                   "<b>Range to check</b>. Nearer than the zero, the hold is signed: <b>-0.2</b> is a hold down."),
-              note("A name too long for the title is cut with … and given whole at the top of the brief."),
-              head2("A LINK LOST, THE BATTERY LOW"),
-              note("Said where it is: the rifle's icon grey and slashed on the rail, <b>Rifle not connected</b> "
-                   "with <b>Try again</b> in the corner where Send would be, and the battery a tag. Nothing else on "
-                   "the page changes.")), gap=40))
-
-
 # ---- 35.10 how to shoot: the shooter's plan on the dope -------------------------------------------------------------
 
 PRONE = [("T1", 89, 100), ("T2", 114, 75), ("T3", 143, 100), ("T4", 170, 150), ("T5", 202, 150)]
-PRONE_BRIEF = ("From the start, go prone at the mat and shoot the plates from near to far, two rounds each, ten rounds "
-               "in all.")
 WAYS = [("Dial each target", "each"), ("Dial once, then hold", "once"), ("Hold everything", "hold")]
 
 
@@ -1649,87 +1080,6 @@ def hold_words(h):
     return "dialled" if h == 0 else f"{abs(h):.1f} {'up' if h > 0 else 'down'}"
 
 
-
-
-def plan_screen(way="once", ring=None):
-    """How to shoot a stage: the three ways most shooters use down the left, what to dial before the start under them;
-    each shot on the right, its row on the rifle, its dial or its hold. The shooter chooses; the station does the
-    sums. Every row a finger switches is 96 px."""
-    head_ = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "How to shoot stage 3", "Prone • 10 rounds • 120 s",
-                                       w=CW - 96 - 240 - 3 * GAP)
-    done = action(X0 + CW - 240, EDGE, 240, 96, "Done", size=30)
-    ww = 360
-    ways = ""
-    for i, (label, key) in enumerate(WAYS):
-        picked = key == way
-        tick = f'<div style="flex:none;width:28px">{CHECK if picked else ""}</div>'
-        inner = (f'<div style="display:flex;align-items:center;gap:8px;height:100%;padding:0 14px;'
-                 f'box-sizing:border-box">{tick}<div style="min-width:0"><div style="font-size:{BODY}px;'
-                 f'line-height:34px;white-space:nowrap">{label}</div><div style="font-size:{CAP}px;line-height:30px;'
-                 f'color:{CAPTION};white-space:nowrap">{way_facts(key)}</div></div></div>')
-        ways += card(X0, 128 + i * (96 + GAP), ww, 96, inner, focus=picked and ring is None)
-    steps = plan_steps(way)
-    first = next((d for _, _, d, _ in steps if d is not None), None)
-    before = box(X0, 464, ww, 176, stacked([("Before the start", CAP, CAPTION),
-                                            (f"Dial {first:.1f}" if first is not None else "Turret at zero", VALUE,
-                                             "#fff"),
-                                            ("the rifle can't show it", CAP, CAPTION)], pad=20, gap=4), INFO_RING)
-    rx, rw = X0 + ww + GAP, CW - ww - GAP
-    cols = [64, 224, 144, rw - 64 - 224 - 144]
-    out = []
-    rows_on_rifle = {}                  # what the rifle carries: the plan's holds, equal ones sharing a row
-    for i, (tid, r, dial, hold) in enumerate(steps):
-        y = 128 + i * 104
-        e, w_, g = holds_text(r)
-        letter = rows_on_rifle.setdefault((hold, w_), chr(ord("A") + len(rows_on_rifle)))
-        turret = f'<b>Dial {dial:.1f}</b>' if dial is not None else f'<span style="color:{CAPTION}">stays</span>'
-        cells = [stacked([(letter, VALUE, "#fff")], pad=16),
-                 stacked([(f"{tid} ×2 • {r} m", BODY, "#fff"),
-                          (f'dope {e} • {w_}', CAP, CAPTION)], pad=12, gap=0),
-                 stacked([(turret, BODY, "#fff")], pad=12),
-                 stacked([(f"{hold_words(hold)} • {w_}", VALUE, "#fff" if hold else CAPTION)], pad=12)]
-        xs = [rx + sum(cols[:k]) for k in range(4)]
-        out.append(card(rx, y, rw, 96, "", focus=i == ring) +
-                   "".join(box(xs[k], y, cols[k], 96, c) for k, c in enumerate(cells)))
-    keys = [("↑ ↓", "the ways, then the shots"), ("Enter", "pick the way, or dial or hold the shot"), ("Esc", "back")]
-    return screen(rail("match") + head_ + done + ways + before + "".join(out) + key_strip(X0, 656, CW, keys))
-
-
-B10_TITLE = "35.10 How to shoot: the shooter's plan, on the dope"
-def B10():
-    """Board 35.10: the dope is the resolver's; how to shoot it is the shooter's, case by case."""
-    return (title(B10_TITLE, "The dope says where each target is for this rifle in this weather. How to shoot it is "
-                             "the shooter's call, stage by stage: dial to the first target and hold for the rest, "
-                             "dial every one, or hold them all. The station keeps the plan and does the sums; it "
-                             "does not choose.") +
-      row(plan_screen(), top=28) +
-      row(col(400, head("THE WAYS"),
-              note("Three ways most shooters use, each with what it costs: how many times the turret moves, and the "
-                   "largest hold. On this stage: dial each, five moves and no hold; dial once on T1, one move and "
-                   "holds up to 3.2; hold everything, no move and holds up to 3.9."),
-              note("A way only sets each step to dial or hold. Any step can then be switched: dial T1, hold T2 and "
-                   "T3, dial again for T4.")),
-          col(400, head("THE SUMS, NOT A CHOICE"),
-              note("The turret stays where it was last dialled; a step held is the dope less the turret: "
-                   "<b>0.6 up</b>, <b>0.2 down</b>, or <b>dialled</b>. The wind is held at each step, the dope's "
-                   "own value. The hold is the biggest thing on the page: it is what the rifle shows."),
-              note("When the wind or the weather changes, the dope changes and the plan's holds follow: the plan "
-                   "keeps only what is dialled and where.")),
-          col(400, head("WHERE IT GOES"),
-              note("The rifle takes the plan's numbers, so it never disagrees with the station: each row's hold, "
-                   "0.0 where the shot is dialled, and the wind. Equal holds share a row; <b>Rifle</b> is its "
-                   "letter on the rifle's card. What to dial, and when, is in <b>Turret</b>: the rifle can't say."),
-              note("The plan is kept on the station beside the match, with the ranges found at the stage. A stage "
-                   "with no plan sends the dope."),
-              note("No plan is needed. A stage's <b>How to shoot</b> says whether one is made; a stage with no "
-                   "dope has none to make.")),
-          gap=40))
-
-
-# ---- the boards ------------------------------------------------------------------------------------------------------
-
-# ---- 35.11 states and motion ------------------------------------------------------------------------------------------
-
 def _mini(inner, w=316, h=112):
     """A piece of a screen at 0.8 of its size, for the board."""
     return (f'<div style="width:{round(w * 0.8)}px;height:{round(h * 0.8)}px;overflow:hidden">'
@@ -1745,84 +1095,12 @@ def _swatch(label, meaning, inner):
             f'{_mini(inner)}</div>')
 
 
-def states_row():
-    looks = [("The ring", "the keys' place, only while keys are pressed",
-              keys_in_use(lambda: card(8, 8, 300, 96, centred("Targets", BODY), focus=True))),
-             ("The pale fill", "where you are: the part, the open row", card(8, 8, 300, 96, centred("Match", BODY), CURRENT)),
-             ("A tick", "chosen, in use, on: a shape, not a colour", choice(8, 8, 300, 96, "2 min", True)),
-             ("Solid orange", "the one main action of the screen", action(8, 8, 300, 96, "Send to the rifle", size=BODY)),
-             ("A yellow tag", "look here: something is missing or moved",
-              box(8, 8, 300, 96, centred(tag("Range?", BODY), BODY))),
-             ("Red", "can't be undone, and asks first", card(8, 8, 300, 96, centred("Remove for good…", BODY, ON), DANGER)),
-             ("Running dots", "work under way, never a fill", card(8, 8, 300, 96, centred("Waiting for Pull" + WORKING, BODY))),
-             ("A link's icon", "grey, slashed: off; orange: on; green, waves: messages flowing",
-              box(20, 2, 280, 108, link_line("Rifle", "off") + link_line("Rifle", "quiet") + link_line("Kestrel", "live")))]
-    return '<div style="display:flex;flex-wrap:wrap;gap:20px 18px">' + "".join(_swatch(*l) for l in looks) + "</div>"
-
-
 def _frames(title_text, frames):
     cells = "".join(f'<div><div style="font:600 14px Inter,sans-serif;color:#6e6e73;margin-bottom:4px">{t}</div>'
                     f'{_mini(inner)}</div>' for t, inner in frames)
     return (f'<div style="margin-bottom:22px"><div style="font:600 15px Inter,sans-serif;color:#161616;'
             f'margin-bottom:8px">{title_text}</div><div style="display:flex;gap:14px">{cells}</div></div>')
 
-
-def motion_rows():
-    dots = lambda k: (' <span style="letter-spacing:2px">' + "".join(
-        f'<span style="opacity:{1 if i == k else 0.25}">•</span>' for i in range(3)) + "</span>")
-    wait = [(f"{t} ms", card(8, 8, 300, 96, centred("Waiting for Pull" + dots(k), BODY, "#fff", "press Pull on the rifle",
-                                                     CAPTION, CAP))) for k, t in enumerate((0, 400, 800))]
-    tick = lambda o: CHECK.replace("<svg", f'<svg style="display:inline;vertical-align:-3px;opacity:{o}"')
-    landed = [("Pull: 0 ms", card(8, 8, 300, 96, centred(f"{tick(0)} On the rifle", BODY, "#fff", "since 08:42", CAPTION, CAP))),
-              ("120 ms", card(8, 8, 300, 96, centred(f"{tick(0.6)} On the rifle", BODY, "#fff", "since 08:42", CAPTION, CAP))),
-              ("200 ms", card(8, 8, 300, 96, centred(f"{tick(1)} On the rifle", BODY, "#fff", "since 08:42", CAPTION, CAP)))]
-    cell = lambda a: (card(8, 8, 300, 96, "", tap=False) +
-                      box(8, 8, 300, 96, f'<div style="position:absolute;inset:0;border-radius:22px;background:{CURRENT};'
-                                        f'opacity:{a}"></div><div style="position:relative;height:100%">' +
-                      stacked([("1.4 • R0.7", HOLD, "#fff")], pad=20) + "</div>"))
-    moved = [(f"{t} ms", cell(a)) for t, a in ((0, 1), (200, 0.5), (400, 0))]
-    grow = lambda w, h: card(8 + (300 - w) // 2, 8 + (96 - h) // 2, w, h, centred("4  Port holes", BODY), CURRENT,
-                             tap=False)
-    opened = [("0 ms", grow(180, 64)), ("100 ms", grow(240, 80)), ("200 ms", grow(300, 96))]
-    return (_frames("Waiting for Pull: the dots run, so the wait reads as work, not as stuck", wait) +
-            _frames("Pull pressed: the tick draws in, once", landed) +
-            _frames("A hold the wind moved, unasked: the cell lights and fades, so the change is seen", moved) +
-            _frames("A stage opened from its card: the card grows into the page; Back shrinks it home", opened))
-
-
-B11_TITLE = "35.11 States and motion"
-def B11():
-    """Board 35.11: one look for each state, on every page; and where motion carries something, and where it may not."""
-    return (title(B11_TITLE, "Every page uses one look for each state, and motion only where it tells something "
-                             "that would otherwise be missed. Drawn from Apple's and Samsung's guidance and the unit's "
-                             "own design rules.") +
-      row(states_row(), top=28) +
-      row(motion_rows(), top=32) +
-      row(col(400, head("ONE LOOK FOR EACH STATE"),
-              note("Apple keeps apart a row that shows where you are (a lasting highlight), an option chosen (a "
-                   "checkmark) and a toggle, and asks that a state never rest on colour alone. The station: the "
-                   "pale fill is only where you are; a tick only chosen or in use; the ring only the keyboard's "
-                   "place; orange only the main action; a yellow tag only look here; red only what can't be "
-                   "undone."),
-              note("The rail's links are status, not a choice, so no tick: each by its icon, a colour and a shape. "
-                   "Grey with a slash, not connected; orange, connected and quiet; green with two waves, messages "
-                   "flowing (the rifle reading the station, the Kestrel being read), steady, never blinking. Green "
-                   "is used for nothing else. The battery is plain, and a tag when low."),
-              note("In a picture, orange draws the wind in use: a line, never a fill. No row carries a <b>›</b>: a "
-                   "grey card is already a button.")),
-          col(400, head("WHEN THINGS MOVE"),
-              note("Only for work under way, a change the shooter didn't make, and where a page came from. 100 to "
-                   "300 ms (Samsung: 100 to 500), eased, never in the way: a tap during it acts at once."),
-              note("Never the only sign: the words change too. Nothing loops but work under way. Nothing moves "
-                   "while typing.")),
-          col(400, head("WHAT MAY NOT MOVE"),
-              note("Readings: a new wind reading appears, it is never slid between readings, which would draw wind "
-                   "nobody read. The dope's numbers change in place."),
-              note("Whole-screen slides at 1280 × 720 are measured on the Tab5 (step 5) before any is used; a fade "
-                   "is the fallback.")), gap=40))
-
-
-# ---- 35.0 the menu tree: every page and row, as the unit's (manual board 3.6) ------------------------------------------
 
 TREE_CSS = """<style>
 .tr{font-family:Inter,sans-serif}
@@ -1871,171 +1149,7 @@ def ttree(top, *nodes, board=""):
     return f'<div class="tr"><span class="top">{top}</span>{b}<ul>{"".join(nodes)}</ul></div>'
 
 
-MATCH_TREE = ttree(
-    "Match",
-    tn("The match", tch(note="its stages, a card each; Enter opens the next to shoot"),
-       tn("Load a match", "",
-          tn("The matches on the card", tch(note="newest first; the one in use ticked"), k="info"),
-          tn("What the file holds, what it lacks", k="info"),
-          tn("Use this match"),
-          tn("Waiting over Wi-Fi, at the station's name", k="info"), k="page", board="35.6"),
-       tn("Earlier · Later", tch(note="past twenty stages"), cond=True),
-       tn("A stage", tch(note="the dope, the course of fire"),
-          tn("Send to the rifle", tch(note="or what the stage lacks first, Find ranges or Wind; then Waiting for "
-                                          "Pull, On the rifle, Send again; Rifle not connected: Try again")),
-          tn("How to shoot", tch("Dial each target", "Dial once, then hold", "Hold everything"), k="page",
-             board="35.10"),
-          tn("Read it whole", tch(note="the course of fire as printed"), k="page"),
-          tn("Reading notes", tch(note="when the file has them"), k="page", cond=True),
-          tn("Targets", tch(note="the unit's resolver"),
-             tn("A target", tch(note="Range typed; Direction typed or aimed"),
-                tn("Aim", tch("Set", "Clear", "Cancel"), k="page"), k="page"),
-             tn("Add target"),
-             tn("Wind", tch(note="Wind, Gust, From"),
-                tn("From", tch("a bearing typed", "Aim into the wind", "Read the Kestrel", "the clock at T1")),
-                k="page"),
-             tn("North", tch(note="how it was set, and when"),
-                tn("Line up with the rifle", tch(note="the unit's heading: the next ADR")),
-                tn("This way is ___°"), k="page"),
-             tn("Keypad", tch(note="opens by itself when the keyboard stops answering")),
-             k="page", board="35.3"),
-          tn("Change the stage", tch(note="pull a target, move shots"),
-             tn("Why", tch("Target damaged", "Shortened for time", "Match director's call", "Other: type it")),
-             k="page", board="35.7"),
-          tn("Time the squad", tch(note="the timer paired"),
-             tn("Next: a name", tch(note="sent to the timer; the start is on the timer")),
-             tn("A run", tch(note="the shots as the timer hears them"), k="info"),
-             tn("Its hits", tch(note="PRS: by target"), k="page"),
-             tn("Its score", tch(note="IPSC: A · C · D · Miss · No-shoot · Procedural; the hit factor"),
-                k="page", cond=True),
-             tn("Time again", tch(note="asks first"), k="reset"),
-             k="todo", cond=True, board="35.15 proposal"),
-          tn("The calls", tch("Hit", "Low", "High", note="by how much, as the spotter said"),
-             k="todo", board="35.16 proposal"),
-          k="page", board="35.2"),
-       tn("An IPSC stage", tch(note="the match's discipline: a plan, no dope"),
-          tn("Walk it", tch(note="a place at a time: Next · Back"), k="page"),
-          tn("Plans", tch(note="the agent's, from the match file"),
-             tn("Use this plan"), tn("Make my own", tch(note="from a plan, a target moved by touch")), k="page"),
-          tn("The brief", tch(note="as printed"), k="page"),
-          k="todo", cond=True, board="35.14 proposal"),
-       tn("The match, as shot", tch(note="each stage's time, wind, hits; Save"), k="todo", board="35.17 proposal"),
-       k="root", board="35.1"),
-    tn("No match loaded", "",
-       tn("Load a match", tch(note="the main action")),
-       tn("Practice", tch(note="a stage made by hand on 35.3's screens; Send to the rifle"), k="page"),
-       tn("Dope card", tch(note="From · To · Step · Wind; Send to the rifle; Save, to print"), k="page"),
-       k="todo", cond=True, board="35.13 proposal"))
-
-SIDE_TREE = ttree(
-    "Weather",
-    tn("Source", tch("Kestrel", "By hand")),
-    tn("Temperature · Pressure · Humidity · Latitude", tch(note="a tap types one; by hand where it differs")),
-    tn("Density altitude", k="info"),
-    tn("The wind as read", tch(note="the dial, the speed over ten minutes"), k="info"),
-    tn("Wind in use", tch("2 min", "5 min", "10 min")), board="35.4")
-
-RIFLE_TREE = ttree(
-    "Rifles",
-    tn("Find", tch(note="typing, by name or calibre")),
-    tn("Add a rifle", tch("from a Kestrel 5700", "from Kestrel LiNK", "typed", "a file on the card")),
-    tn("A rifle", "",
-       tn("Use this rifle", tch(note="not drawn for the rifle in use, the tick says it")),
-       tn("Velocity · Zero · Sight height · Twist · Drag · Bullet", tch(note="a tap opens the number editor")),
-       tn("Duplicate", tch(note="for a new load or barrel")),
-       tn("Rename"),
-       tn("Remove", tch(note="asks nothing: it can be undone")),
-       tn("Rounds · Barrel", tch(note="counted from what was sent"), k="todo", board="35.17 proposal"),
-       tn("The log", tch(note="matches, practice, truing"), k="todo", board="35.17 proposal"),
-       tn("Truing", "",
-          tn("From the match's calls", tch("Keep", "Not now")),
-          tn("At one range, guided", tch("Keep", "Not now")), k="todo", board="35.16 proposal"), k="page"),
-    tn("Removed rifles", tch(note="while any is there"),
-       tn("Put back"),
-       tn("Remove for good…", tch(note="asks first"), k="reset"), k="page", cond=True), board="35.5")
-
-SETTINGS_TREE = ttree(
-    "Settings",
-    tn("Links", "",
-       tn("Rifle · Kestrel · Timer", tch(note="each its icon as on the rail; Forget · Pair")), k="page"),
-    tn("Wi-Fi", tch(note="for match files and updates"), k="page"),
-    tn("Screen and keys", "",
-       tn("Theme", tch("Light", "Dark", d="Light")),
-       tn("Brightness"), tn("Sleep after"),
-       tn("Keys", tch("As they come", "Keypad always", d="As they come", note="for gloves")), k="page"),
-    tn("The card", tch(note="its space, matches, rifles"), k="page"),
-    tn("This station", "",
-       tn("Name", tch(note="on Wi-Fi, for match files")), tn("Date and time", tch(note="from the Kestrel")),
-       tn("Version", tch(note="Check for an update, from GitHub")),
-       tn("The squad's units", tch(note="older ones updated from the station"), k="todo", cond=True,
-          board="35.17 proposal"), k="page"),
-    board="35.12 proposal")
-
-RAIL_TREE = ttree(
-    "Always on the rail",
-    tn("Match · Weather · Rifles · Settings", tch(note="the part you are in, filled")),
-    tn("Rifle · Kestrel · Timer", tch(note="each link's state: grey and slashed, orange, green with waves; the timer "
-                                           "once paired"), k="info"),
-    tn("Battery", tch(note="a tag when low"), k="info"))
-
-LATER_TREE = ttree(
-    "Not drawn yet",
-    tn("Line up with the rifle", tch(note="the unit's heading: the next ADR"), k="later"),
-    tn("North from a GNSS module", tch(note="once one is fitted"), k="later"),
-    tn("Truing the drag", tch(note="past the guided range: the Kestrel's drop scale"), k="later"),
-    tn("On a tripod", tch(note="its own reading distance"), k="later"))
-
-TREE_LEGEND = ('<div class="legend">'
-               '<span><b>A line</b>: a tap opens it</span>'
-               '<span><b style="color:#b34d00">Orange name</b>: a page</span>'
-               '<span><b>a · b · c</b>: its choices, <span style="color:#b34d00">the default</span> in orange</span>'
-               '<span><b>Dashed line</b>: shown only when it applies</span>'
-               '<span><b style="color:#c62828">Red</b>: asks first, it cannot be undone</span>'
-               '<span><i>Grey</i>: information</span>'
-               '<span><b style="border:1.5px dashed #6e6e73;border-radius:6px;padding:0 6px">Dashed box</b>: a '
-               'proposal, not approved</span>'
-               '<span><b style="color:#9a9a96">Pale</b>: not drawn yet</span>'
-               '<span><span style="font-size:12px;border:1px solid #c4c4c0;border-radius:6px;padding:0 5px">35.n'
-               '</span>: the board that draws it</span></div>')
-
-B0_TITLE = "35.0 The menu tree"
-def B0():
-    """Board 35.0: every page and row of the station, as the unit's tree (the manual's board 3.6)."""
-    settings = SETTINGS_TREE
-    return (TREE_CSS + title(B0_TITLE, "Four parts on the rail, each named by what you came to do; under each, every "
-                                       "page and row the boards draw. Every change is kept the moment it is made: "
-                                       "there is no Save.") +
-      row(col(1264, TREE_LEGEND), top=20) +
-      row(col(640, MATCH_TREE), col(588, SIDE_TREE, '<div style="height:22px"></div>', RIFLE_TREE,
-                                    '<div style="height:22px"></div>', RAIL_TREE), top=24) +
-      row(col(640, settings), col(588, LATER_TREE), top=28) +
-      row(col(400, head("WHERE THINGS ARE"),
-              note("The match first: it is what a station is for. The stage is where everything for a stage is: "
-                   "its dope, its targets, its plan, the step to the rifle. Weather and Rifles are the station's, "
-                   "not a stage's.")),
-          col(400, head("PROPOSALS, NOT APPROVED"),
-              note("In dashed boxes, drawn on 35.12 to 35.17 for the owner to judge (2026-12-18): Settings, "
-                   "practice and the dope card, an IPSC stage's plan with the agent's help, the timer and the "
-                   "squad, truing from hits, and the ideas. Each is built in its own ADR once approved.")),
-          col(400, head("AS THE UNIT"),
-              note("The unit's tree is the manual's board 3.6, drawn the same way. Where the station does what the "
-                   "unit does (a target, the wind, a rifle), its rows have the unit's names."),
-              note("Across every page: the keys (35.8), the extremes and exceptions (35.9), one look for each "
-                   "state and the motion (35.11).")), gap=40))
-
-
-BOARDS = [("35.0_station_tree", "StationTree", B0_TITLE, B0),
-          ("35.1_station_match", "StationMatch", B1_TITLE, B1),
-          ("35.2_station_stage", "StationStage", B2_TITLE, B2),
-          ("35.3_station_ranges", "StationRanges", B3_TITLE, B3),
-          ("35.4_station_weather", "StationWeather", B4_TITLE, B4),
-          ("35.5_station_rifles", "StationRifles", B5_TITLE, B5),
-          ("35.6_station_load", "StationLoad", B6_TITLE, B6),
-          ("35.7_station_change", "StationChange", B7_TITLE, B7),
-          ("35.8_station_keys", "StationKeys", B8_TITLE, B8),
-          ("35.9_station_extremes", "StationExtremes", B9_TITLE, B9),
-          ("35.10_station_plan", "StationPlan", B10_TITLE, B10),
-          ("35.11_station_motion", "StationMotion", B11_TITLE, B11)]
+BOARDS = []      # every board is in proposal_boards while the frame is a proposal
 
 
 OVERFLOW_JS = """<style>.scr * { text-overflow: clip !important }</style><script>
@@ -2079,7 +1193,7 @@ window.addEventListener('load', () => document.fonts.ready.then(settle).then(() 
 
 
 BOARD_BG = (246, 246, 244)              # the bright board, #f6f6f4: its last row ends the board
-TALLEST = 12000                         # the measuring window: a board as tall fails, never cut quietly
+TALLEST = 16000                         # the measuring window: a board as tall fails, never cut quietly
 
 
 def measured(chrome, html, png):

@@ -1,0 +1,284 @@
+{
+ "format": "owmc-match/2",
+ "match": {
+  "name": "Test match: Pistol, 18 stages",
+  "notes": [
+   "Made from a real matchbook for testing: its structure kept, every word replaced."
+  ]
+ },
+ "stages": [
+  {
+   "id": "1",
+   "rounds": 32,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "2",
+   "rounds": 24,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss.",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "3",
+   "rounds": 24,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start.",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "4",
+   "rounds": 12,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "5",
+   "rounds": 12,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss.",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "6",
+   "rounds": 12,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "7",
+   "rounds": 32,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "8",
+   "rounds": 12,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss.",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "9",
+   "rounds": 17,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start.",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read.",
+    "Note 5: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "10",
+   "rounds": 12,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "11",
+   "rounds": 12,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "12",
+   "rounds": 31,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss.",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "13",
+   "rounds": 24,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "14",
+   "rounds": 12,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the positions given, in the",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read.",
+    "Note 5: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "15",
+   "rounds": 24,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "16",
+   "rounds": 22,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "17",
+   "rounds": 12,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The stage is shot from the positions given, in",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read.",
+    "Note 5: a line the writer added on how the brief was read."
+   ]
+  },
+  {
+   "id": "18",
+   "rounds": 12,
+   "start": "At the start box, rifle unloaded",
+   "targets": [],
+   "steps": [],
+   "steps_complete": false,
+   "brief": "Engage the targets as the match director says. Muzzle stays downrange at all times. Rifles start unloaded with the action open. Time stops on the last shot. Any shot outside the fault lines is a miss. Equipment may be placed before the start. The",
+   "notes": [
+    "Note 1: a line the writer added on how the brief was read.",
+    "Note 2: a line the writer added on how the brief was read.",
+    "Note 3: a line the writer added on how the brief was read.",
+    "Note 4: a line the writer added on how the brief was read."
+   ]
+  }
+ ]
+}

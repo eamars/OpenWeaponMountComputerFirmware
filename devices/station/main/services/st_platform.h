@@ -1,0 +1,199 @@
+/*
+ * What the station reads from its device: the card, the clock, the links, the battery, the wind as read, its own
+ * settings. The Tab5 implements it in st_platform_esp.c; a PC (tools/sim) with its stand-ins, so the screens built on
+ * it run on both unchanged.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+
+/* Copies words into a field of `size`, cut to fit on purpose (a long name shown short), never mid-character */
+static inline void st_copy(char *dst, size_t size, const char *src) {
+    size_t n = src ? strlen(src) : 0;
+    if (n >= size) {
+        n = size - 1;
+        while (n > 0 && ((unsigned char)src[n] & 0xC0) == 0x80) {
+            n--;                    /* back to the start of a UTF-8 character */
+        }
+    }
+    if (n > 0) {
+        memcpy(dst, src, n);
+    }
+    dst[n] = 0;
+}
+
+typedef enum { ST_LINK_OFF, ST_LINK_QUIET, ST_LINK_LIVE } st_link_t;
+typedef enum { ST_LINK_RIFLE, ST_LINK_KESTREL } st_link_which_t;
+
+typedef struct {
+    bool known;
+    double speed_ms, gust_ms, from_deg;     /* the wind in use: its average, its gust, where it comes from */
+    int readings;                           /* how many readings it is the average of */
+    int window_min;                         /* over the last 2, 5 or 10 minutes */
+    bool has_line;                          /* the line its direction was read against: the Kestrel's direction of */
+    double line_deg;                        /* fire, a bearing; a target not aimed is on it (T1's line, as the unit) */
+} st_wind_t;
+
+/* The card's folder: "/sdcard" on the Tab5 */
+const char *st_platform_card(void);
+
+/* The time of day as "08:42", or "" while the clock is not set */
+void st_platform_clock(char out[8]);
+
+st_link_t st_platform_link(st_link_which_t which);
+
+/* Offer the rifle the stage in st_data's hands; it reads it when its Pull is pressed, and the link then calls
+ * st_data_pulled(). False when the rifle can't be reached. What is offered is the rifle link's (ADR-035 step 6). */
+bool st_platform_rifle_offer(int stage);
+
+/* The battery in percent, or -1 when not known */
+int st_platform_battery(void);
+
+/* The wind in use */
+st_wind_t st_platform_wind(void);
+
+/* The wind typed by hand (the weather By hand, 35.4; the stage's Wind, 35.3): it is the wind in use until the source
+ * gives another */
+void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg);
+
+/* Where the station points, from its own motion sensor: yaw in its own frame (degrees clockwise, its zero wherever it
+ * started) and the inclination of its back (up positive). North turns the yaw into a bearing. */
+typedef struct {
+    bool known;
+    double yaw_deg, inclination_deg;
+} st_attitude_t;
+st_attitude_t st_platform_attitude(void);
+
+/* North, given to the station (it has no compass): the bearing of its yaw's zero, how it was given ("rifle", "typed")
+ * and when ("08:36") */
+typedef struct {
+    bool set;
+    double offset_deg;
+    char how[16];
+    char at[8];
+} st_north_t;
+st_north_t st_platform_north(void);
+void st_platform_set_north(double offset_deg, const char *how);
+
+/* Whether the keyboard answers; when it does not, the screen's keypad takes its place */
+bool st_platform_keyboard(void);
+
+/* The weather in use (35.4): from a Kestrel set up as a weather station, or typed by hand */
+typedef enum { ST_W_TEMPERATURE, ST_W_PRESSURE, ST_W_HUMIDITY, ST_W_LATITUDE, ST_W_N } st_weather_value_t;
+typedef struct {
+    bool kestrel;               /* the source: the Kestrel; else by hand */
+    char device[24];            /* the Kestrel's model, "Kestrel 5700" */
+    int age_s;                  /* since its last reading; -1 never */
+    bool meter;                 /* the wind from a wind meter, a reading each second */
+    bool known[ST_W_N];
+    double value[ST_W_N];       /* degrees C, hPa (station pressure), %, degrees (south negative) */
+    bool by_hand[ST_W_N];       /* typed while the Kestrel gives the rest */
+} st_weather_t;
+st_weather_t st_platform_weather(void);
+void st_platform_set_weather_source(bool kestrel);
+
+/* The wind's readings of the last ten minutes, oldest first: how long ago, its speed, where it came from (a Kestrel's
+ * reading may have no bearing) */
+typedef struct {
+    double ago_min, speed_ms;
+    bool has_bearing;
+    double from_deg;
+} st_reading_t;
+int st_platform_wind_readings(st_reading_t *out, int max);
+
+/* Today's date, "2027-03-06", or "" while the clock is not set */
+void st_platform_date(char out[11]);
+
+/* The card's folders, for st_card: each name in a folder (files or folders, not "." and ".."), and making one */
+void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx);
+bool st_platform_mkdir(const char *folder);
+
+/* The station's name on the network, "owmc-station-1234567.local", or "" while it is not on Wi-Fi */
+void st_platform_host(char out[64]);
+
+/* A large block that lives as long as the station runs (a picture made once): in PSRAM on the Tab5. NULL when none */
+void *st_platform_big(size_t size);
+
+/* The station's own settings, kept off the card: a short string by name; false when not set */
+bool st_platform_setting(const char *name, char *out, size_t len);
+void st_platform_set_setting(const char *name, const char *value);
+
+/* ---- the station's own hardware: its supply, clock, motion sensor, sound and screen (Settings, 35.12) ---------- */
+
+/* The supply: the battery (NP-F550, two cells) as its monitor reads it, and what the station does with power */
+typedef struct {
+    bool known;                 /* the monitor answers */
+    int percent;                /* the battery's charge, from its voltage */
+    int pack_mv;                /* the battery's voltage */
+    int current_ma;             /* into the battery: > 0 charging, < 0 running from it */
+    bool charging;              /* charging now: the current in is more than a trickle */
+    bool fast_charge;           /* charging at 1 A, else 0.5 A */
+    bool usb_out;               /* 5 V on the USB-A port (the keyboard's) */
+} st_power_t;
+st_power_t st_platform_power(void);
+void st_platform_set_fast_charge(bool on);
+void st_platform_set_usb_out(bool on);
+void st_platform_switch_off(void);
+
+/* The clock: set from a source ("typed", "Kestrel", "Wi-Fi") as local time; how it was last set, "" never */
+bool st_platform_set_time(int year, int month, int day, int hour, int minute, const char *how);
+void st_platform_time_source(char out[16]);
+
+/* The motion sensor: where its readings come from ("the station", later "the GNSS module", which also has a
+ * compass); hold-still calibration of the gyroscope's zero, false while it is not still */
+void st_platform_motion_source(char out[24]);
+bool st_platform_motion_calibrate(void);
+
+/* The sound: a beep (volume as set), and the volume in percent, 0 silent */
+void st_platform_beep(int hz, int ms);
+void st_platform_set_volume(int percent);
+
+/* The screen: its brightness in percent */
+void st_platform_set_brightness(int percent);
+
+/* The screen lit (as bright as set) or dark, for Settings' Sleep after */
+void st_platform_screen_on(bool on);
+
+/* The firmware's version, "v1.5.0-140-g68dfcb3" */
+void st_platform_version(char out[40]);
+
+/* The card's room in GB; false with no card */
+bool st_platform_card_space(double *free_gb, double *total_gb);
+
+/* ---- Wi-Fi and the update (the unit's, shared: components/wifi_service, components/ota_update) ------------------ */
+
+/* Wi-Fi as Settings shows it. state: "off", "setting up" (the phone's app gives it a network), "connecting",
+ * "connected", "not connected", "no radio" */
+typedef struct {
+    char state[16];
+    bool on;                /* the user's switch */
+    bool set_up;            /* a network is known */
+    char host[32];          /* owmc-station-<n>, its name on the network (.local) */
+    char address[16];       /* while connected */
+    char setup_name[24];    /* while setting up: the network the station opens, and its proof of possession */
+    char pop[12];
+} st_wifi_t;
+
+st_wifi_t st_platform_wifi(void);
+void st_platform_wifi_on(bool on);
+void st_platform_wifi_forget(void);
+
+/* The update as Settings shows it. state: "waiting" (for Wi-Fi), "checking", "none" (up to date), "no answer",
+ * "offered", "installing", "installed" (restart to run it), "failed" */
+typedef struct {
+    char state[16];
+    char version[32];       /* offered */
+    char step[16];          /* installing: connecting, preparing, downloading, checking */
+    int read, size;         /* installing: bytes read of the firmware's */
+    char error[32];         /* failed: why */
+    bool critical;          /* the offer is important */
+} st_update_t;
+
+st_update_t st_platform_update(void);
+void st_platform_update_check(void);
+void st_platform_update_install(void);
+
+/* Restarted as asked: a firmware still proving itself is kept first when it may be (ADR-030) */
+void st_platform_restart(void);

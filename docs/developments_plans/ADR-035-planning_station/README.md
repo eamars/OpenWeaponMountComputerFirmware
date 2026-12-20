@@ -1,6 +1,12 @@
 # ADR-035: the planning station, a second device for the match
 
-Status: **Draft**, not approved.
+Status: **Open**. Approved by the owner on 2026-12-19, as formal development: boards 35.0 to 35.11 are the spec the
+station is built to; the proposals 35.12 to 35.17 are left out until the owner decides on each. On 2026-12-20 the
+owner approved the girls' parts of them: the Skin row of 35.12, her picture on the empty Match page of 35.13, and her
+face beside the one-line words. Later that day the owner had the screens redrawn in one frame (board 35.18) and
+approved the redraw for the firmware: 35.0's first page and tree, 35.1 to 35.11 and 35.18 are the spec in that frame
+(step 4d); the proposals stay proposals. In that frame her face and her picture on the empty Match page give way
+to her picture as the rail.
 
 ## What we want
 
@@ -68,6 +74,53 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   ("Real skins, own setting"); where her picture goes, "I want you to be smart and creative on this. You can use the
   qwen image to generate more girls if needed. Xiaoman HID is also a project of storing those assets."; and the
   editions drawn for every board, "Everything, proposals too".
+- 2026-12-19, on the AI agent: an interface for an agent to "1. Decode the match book. 2. Upload match book to the
+  station. 3. Manage and run the book keeping of the match book", designed on paper now, "I don't have the Tab 5
+  hardware yet", with "all use cases that an AI agent will need to interface with the station" mapped first.
+- 2026-12-19, on that design: "the station is primarily for preparation purposes", so no scores or results; "make
+  sure all shooting discipline are captured, not just PRS"; "I don't want the agent to hard code discipline of the
+  match": the match decoded "as the target placement, target type etc", the station providing "storage, interface and
+  widgets", the agent "serialized data", rendered by the station from the file ("like the draw.io", an analogy, not an
+  instruction). And: a renderer written now to verify the interface, to "become the foundation of the part of the
+  station firmware".
+- 2026-12-20, on the girls' version of the station: "build the skins for girls' version"; asked which parts, as the
+  approved boards already had her colours and trim, the girls' parts of the proposals, approved as recommended: the
+  Skin row (35.12), her picture filling Load a match on the empty Match page (35.13), her face beside the one-line
+  words. The rest of 35.12 and 35.13 stays a proposal.
+- 2026-12-20, on the repository's structure: "take a serious look at the project structure, in particular, how to
+  manage different hardware platform and software stack", for the unit, the station and the shot timer; the change
+  "founded into the ADR-035", with a place reserved for ADR-036. Asked whether the unit moves out of the
+  repository's root into a folder of its own, as the other devices have: "Move it".
+- 2026-12-20, on the screens' layout: "the lack of consistent layout. The layout confuses between information, buttons,
+  input and page hierarchy"; then, from the drawing board, one frame of two parts: the rail, which "replaces the hard
+  coded four actions" and "is dynamically built based on the content", and the content; the status lines numbered from
+  the rail's foot; what can't be undone "a popup dialog, with confirm in red, equal size, and make the background
+  blurry"; no page of its own for typing: "When the keyboard is detected and functional, then the typing should be in
+  place. When the keyboard is missing, then there should be a float keyboard widget, or num pad"; a drop-down that
+  opens upwards from the bottom right corner; long text capped, a scrolling list made generic. Words left out of the
+  old boards are left out "intentionally to not make the UI wordy". On the rail's background, after a white band and a
+  frosted strip were rejected, read against Apple's and Android Auto's guides: one picture under the whole screen and
+  the rail as glass on it. In the girls' skins, the rail is her own picture.
+- 2026-12-20, on building it: "build the LVGL part of the firmware based on the new design, including girls' skin";
+  asked how far, the approved set only (the frame, the first page, 35.1 to 35.11, the girls' parts); the first page
+  shows only the places that open a built page.
+- 2026-12-21, on the station's rifles: "the station should use the same way the OWMC is built, take rifle data from
+  either Kestrel LiNK, or Kestrel. I don't have plan to build the rifle on the station, as least for now. This way,
+  the station calculates the dope based on the cleanroom resolver, send dope to rifle." So the Kestrel's record is the
+  rifle, as on the unit, and the resolver takes it as it is; nothing typed on the station changes a rifle. Asked
+  whether Kestrel LiNK is in this ADR: "LiNK after Kestrel". And: "You should reuse the code if possible. Please avoid
+  making your own copy of code." Then: "the rifle build kept maximum number of 6 rifles. For you, I don't want you to
+  set a limit", "the station and the rifle build shall share the same code base", and "For the rifle storage, you
+  should start utilize the SD card, similar to the stage plans etc." Asked that the build support "the custom curve
+  other than G1 and G7, per clean room resolver".
+- 2026-12-21, before the Tab5 came: "This is not only the UI we designed, but also the house keeping settings similar
+  to what OWMC offers there too, including screen, audio, beeper, camera (?), house keeping supply, IMU, battery
+  management etc." And the M5Stack GNSS module (a GNSS receiver, a BMI270, a BMM150 compass and a BMP280 barometer on
+  the M5-Bus): "the support should be considered during design stage. I need this add on for the IMU, but later ADR
+  will include the actual GNSS integration."
+- 2026-12-21, on the station's update: "Prepare the OTA as well. This includes the C6 chip." Asked how the station is
+  given its Wi-Fi network: as the unit, through the phone's provisioning app, now; a list of networks typed on the
+  station later, with Settings' board.
 
 ## What we know
 
@@ -109,6 +162,21 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   Target Card in Phone mode (ADR-007).
 - The release workflow builds one project and publishes one `manifest.json`, which every unit reads for its updates
   (ADR-015).
+
+**The layout, looked at again with the station built and the timer drafted** (2026-12-20):
+- The root was two things at once: the unit's project (`main/`, `sdkconfig.defaults*`, `partitions.csv`,
+  `dependencies.lock`) and the folder that holds every other device. A reader with no context took the repository for
+  one firmware.
+- `components/` held the unit's own drivers beside the shared parts, so the station named each shared part it used,
+  to keep the unit's patched copy of an ESP-IDF component out of its build. The timer would have done the same.
+- CI had one job a device, each a copy of the other with its own paths and its own rule for warnings.
+- The three boards are two families. The StopWatch is nearer the unit than the station: an ESP32-S3 driving a QSPI
+  AMOLED of the CO5300 family, as the unit's panel is (`bsp.c`), where the Tab5 is an ESP32-P4 on MIPI-DSI with
+  Espressif's board package. What two boards have in common is known only once the second is built.
+- The stack already agrees: both `dependencies.lock` pin ESP-IDF 6.1.1 and LVGL 9.6.0~1 (`esp_lvgl_port` 2.9.2 on
+  the unit, 2.9.3 on the station).
+- No branch but this one holds changes to the unit (`main` is not ahead of it), and ADR-036's holds only its README
+  and boards: moving the unit's files collides with nothing.
 
 **The radios, for a link between the devices** (checked 2026-12-19):
 - **All three carry Bluetooth LE and 2.4 GHz Wi-Fi on one radio:** the unit's and the StopWatch's ESP32-S3, the Tab5's
@@ -173,7 +241,7 @@ size the standard measures, and by the characters the station must tell apart. P
 words about 20% narrower than Montserrat, and its I (with serifs), l (with a tail) and 1 differ, where in Montserrat,
 Inter and Barlow the I and l are the same bar. Its 0 differs from O only by width; on the station a 0 is nearly always
 among figures ("R0.5", "110 m"). Its figures are all one width, so numbers shrink little (about 5%) but the holds line
-up in their columns. The firmware gets it from lv_font_conv at the sizes above, as `main/fonts/` gets Montserrat.
+up in their columns. The firmware gets it from lv_font_conv at the sizes above, as the unit's `main/fonts/` gets Montserrat.
 
 **The full kit, modelled** (`case/`, 2026-12-17; its README gives every source and check). The four parts are in one
 Fusion model, fitted as they are used, with keep-outs for what a case must leave open:
@@ -190,48 +258,94 @@ Fusion model, fitted as they are used, with keep-outs for what a case must leave
 
 ## What we do
 
-### 1. Where the code goes: one repository, two projects
+### 1. Where the code goes: one repository, a project for each device
 
-The station lives in this repository, as a second ESP-IDF project of its own. It is not the unit's firmware with a
-board switch: a different chip, screen, sensors and job would turn `main/` into two products tangled by `#if`.
+Every device lives in this repository, as an ESP-IDF project of its own in `devices/`. The station is not the unit's
+firmware with a board switch: a different chip, screen, sensors and job would turn `main/` into products tangled by
+`#if`.
 
-It belongs in this repository because both devices must agree on the data they exchange and on the holds. A stage sent
+They belong in one repository because the devices must agree on the data they exchange and on the holds. A stage sent
 by the station must read the same on the unit, and the same rifle and weather must give the same holds on both. In one
-repository the exchange's format and the resolver change in the same commit on both sides. In two, a shared submodule
+repository the exchange's format and the resolver change in the same commit on every side. In two, a shared submodule
 would carry them, and a station and its units could disagree in the field.
 
 ```
-CMakeLists.txt  main/  sdkconfig.defaults*      the rifle's unit, as today
-components/                                     shared parts, and the unit's own drivers
-  kestrel_link/  resolver/                      both devices (today)
-  bno08x/  esp_lcd_touch_ft3168/  ...           the unit only
-station/                                        the station: its own ESP-IDF project
-  CMakeLists.txt                                names each shared component it uses
-  main/{app,board,common,services,ui}           ADR-012's roles
-  sdkconfig.defaults  sdkconfig.defaults.esp32p4
-  idf_component.yml  dependencies.lock          the Tab5's board package, ESP-Hosted, LVGL
-  partitions.csv
-cmake/resolver.cmake                            the resolver's switch (ADR-023), included by both projects
+devices/
+  rifle/                                   the rifle's unit
+    CMakeLists.txt  main/  sdkconfig.defaults*  partitions.csv  dependencies.lock
+    components/                            its own drivers: bno08x, esp_lcd_touch_ft3168, XPowersLib
+  station/                                 the station: the Tab5
+    CMakeLists.txt  main/{app,services,ui,tools,fonts,skins}  sdkconfig.defaults*  partitions.csv  dependencies.lock
+    components/match/                      the match file's reader, the station's own
+    components/radio_image/                the C6's radio, carried in the station's image
+    radio/                                 the C6's radio, a project of its own, built with the station
+  timer/                                   reserved for the shot timer (ADR-036): no project yet
+components/                                the parts two devices or more use
+  resolver/  kestrel_link/  kestrel_service/  common/  wifi_service/  ota_update/  rc_snap/  rc_core/
+  esp_driver_usb_serial_jtag/              the patched copy of ESP-IDF's, for the unit's and the station's consoles
+  owmc_link/                               reserved: the link's messages, written in step 6
+cmake/device.cmake                         what every device's project includes
+tools/                                     host tools
+  sim/<device>/                            a device's own screens on a PC, with the PC's stand-ins for its hardware
+  link/                                    reserved: a PC playing a station or a timer (step 6)
 ```
 
-- **The unit stays at the root.** Moving it into a folder of its own would change every path in CI, the scripts,
-  AGENTS.md and the release for symmetry alone.
-- **The station names each shared component** in its `EXTRA_COMPONENT_DIRS` instead of the whole `components/`. That
-  whole folder would bring the unit's patched copy of an ESP-IDF component into the station's build.
-- **The resolver's switch** (`OWMC_RESOLVER_DIR`, the `+resolver` version) moves into `cmake/resolver.cmake`, included
-  by both projects. It stays in one place and both devices build with the resolver or without it the same way.
-- **Shared parts move into `components/` when the station first needs them, not before.** The rifles, weather and
-  stage model comes out of `ballistics.c` without its calls into the unit's services, in the step that first uses it on
-  the station. The same goes for the settings' storage (`load_config` and `save_config`) and the unit's number. Until a
-  part is shared, it stays where it is.
-- **One version for both.** One tag and one release carry both images. The station reads its own manifest
-  (`station_manifest.json`), so neither device is ever offered the other's firmware. The unit's update path does not
-  change.
-- **CI builds both** in the same container, and fails on a warning from either's code.
-- **One ESP-IDF for both** if 6.1.1 runs the Tab5 (step 5 finds out). If it does not, the station pins its own version,
-  and CI runs two containers. That cost is known before anything else is built on the station.
+- **Every device has the same shape, the unit included** (the owner, 2026-12-20). On 2026-12-17 the unit was left at
+  the root: moving it "would change every path in CI, the scripts, AGENTS.md and the release for symmetry alone".
+  That was for two devices, before the station was built. Built, the cost of the root showed (What we know), and a
+  third device would have paid it again. The move is paid once, while one branch holds every change to the unit.
+- **The folders are named as the link names the kinds of device:** `rifle`, `station`, `timer`. One word names a
+  device in the tree, on the link and on the station's screens ("Send to the rifle").
+- **The unit's firmware is what it was.** Its project and its image keep their names, and `manifest.json` its name
+  and place, so units in the field update as before. Built before and after the move with the same `sdkconfig`,
+  the two images differ in 74 bytes: the version's `-dirty`, the build's time and the two checksums.
+- **A device's own parts are in its own `components/`; the shared ones in `components/` at the root,** which
+  `cmake/device.cmake` gives to every device whole. Only what a device's `main` requires is built, so a shared part
+  costs a device nothing until it uses it. The station no longer names each shared part: the reason it did, the
+  unit's patched copy of an ESP-IDF component, is now in the unit's folder.
+- **A part is shared when a second device first needs it, not before,** and moves in the step that needs it. A shared
+  part has no board in it and includes nothing from a device's folder. One with no ESP-IDF call in it (a protocol, a
+  file's format) builds on a PC too, as the station's `match` does. Where the sharing is expected, each decided in
+  the step named:
+
+  | Part | Where it is | The step that would move it |
+  |---|---|---|
+  | The link's messages (`owmc_link`) | not written | Step 6: written as a shared part |
+  | The rifles, the weather and the stage, out of `ballistics.c` without its calls into the unit's services | the unit's `main/services` | Step 6, when the station gives the resolver a rifle |
+  | The Kestrel's Bluetooth side (`kestrel_service`) | `components/kestrel_service`, each device filling in its port | Moved in step 6, when the station read a Kestrel |
+  | The settings' storage and a device's number (`common`) | `components/common` | Moved in step 6, with the Kestrel service |
+  | Wi-Fi (`wifi_service`) and the update's engine (`ota_update`) | `components/`, each device filling in its port | Moved in step 6, for the station's Wi-Fi and update |
+  | The patched USB console (`esp_driver_usb_serial_jtag`) | `components/` | Moved in step 5, for the station's remote control |
+  | The remote control's snap (`rc_snap`) | `components/rc_snap` | Moved for the station's remote control (step 5) |
+  | The remote control's core (`rc_core`): the reader of lines on the USB console, the step that runs a command in the LVGL task, the pointer behind a tap | `components/rc_core` | Moved after the review of 2026-12-21, which found the station's `st_remote.c` had written each again |
+  | The remote control's commands, and the unit's Wi-Fi transport (`rc_net`) | each device's `main/tools` (`remote_control.c`, `st_remote.c`) | Not moved: a device's commands are its own. `rc_net` moves when the station is to be driven over Wi-Fi |
+  | The QSPI AMOLED's flush and its LVGL port | the unit's `main/board` | ADR-036, if the StopWatch's panel takes the unit's path; measured there |
+  | IBM Plex Sans Condensed and its generator | the station's `main/fonts` | ADR-036: the timer's face is set in it, at its own sizes |
+
+- **A board is its device's own.** The unit brings its board up in `main/board`; the station through Espressif's
+  board package. Two boards that have a part in common share it as a component, never as a switch in one device's
+  code.
+- **A device's screens on a PC** are its own UI sources built against the same LVGL (`tools/sim`). What a device
+  reads from its hardware goes through one header (the station's `st_platform.h`), implemented on the device in
+  `*_esp.c` and on the PC in `tools/sim/<device>/`. The timer, which has no hardware yet, is drawn the same way.
+- **One stack.** One ESP-IDF for every device, the build workflow's container, if 6.1.1 runs the Tab5 (step 5 finds
+  out). If it does not, the station pins its own version and CI runs two containers. That cost is known before
+  anything else is built on the station. The same LVGL version in every device's `dependencies.lock`, so a screen
+  draws the same on each device and on a PC. Each device keeps its own `sdkconfig.defaults*`, partitions and lock.
+- **One version for all.** A device's version is the repository's, and one tag and one release carry every device's
+  image. The station reads its own manifest (`station_manifest.json`), so no device is ever offered another's
+  firmware. The unit's update path does not change.
+- **CI builds every device** from one job and a list of devices, in the same container, and fails on a warning from
+  a device's code or from the shared parts. A release is drafted only when every device builds.
+- **Host tools stay in `tools/`,** named for what they do. `scripts/ota_host.py` stays where the published release
+  notes say it is.
 - **Names:** the station goes by `owmc-station-<n>` on the network, by its own 7-digit number, as the unit's names do.
-- **AGENTS.md** gains a short part on the two projects once the station's skeleton is in.
+- **Reserved for the shot timer** (ADR-036, a Draft on its own branch): the folder `devices/timer/`, its line in
+  CI's list of devices, `tools/sim/timer/`, and its place in the table above. ADR-036 decides its project (its step
+  4) and what of the unit's board it shares. Nothing of it is built here.
+- **The ADRs before this one name the unit's files from the root** (`main/...`, `components/bno08x`). They are records
+  and are not rewritten: read them as under `devices/rifle/`.
+- **AGENTS.md** opens with the devices and this layout.
 
 ### 2. The P4 and the C6: who does what
 
@@ -297,8 +411,11 @@ The boards:
 - **35.4 Weather and wind:** the sources (a Kestrel 5700 as a weather station, or by hand, as the unit has them), the
   values with their source said once, and the wind of the last ten minutes, from which the one wind in use is taken:
   drawn for a Kestrel's readings now and then, and for a wind meter's every second.
-- **35.5 Rifles:** any number, kept on the card, found by typing and sorted by use; a rifle's page with its values
-  edited in place, Duplicate and Rename; Remove that can be undone, from a Removed list.
+- **35.5 Rifles:** each as a Kestrel sent it, from a Kestrel 5700 or the Kestrel LiNK app, as the unit takes one
+  (ADR-027 steps 5 and 6), its values read only: a rifle is changed on the Kestrel and read again (the owner,
+  2026-12-21). Any number, kept on the card, found by typing and sorted by use; Remove that can be undone, from a
+  Removed list. Until 2026-12-21 a rifle was also typed or taken from a file, its values edited in place, with
+  Duplicate and Rename.
 - **35.6 Loading a match:** the match files on the card, the station waiting at its name for one over Wi-Fi, and what
   the chosen file holds and lacks before it is used.
 - **35.7 Changing a stage at the match:** a target pulled, its shots moved or more added, as the match director says,
@@ -314,8 +431,35 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   **35.15 The timer and the squad**, **35.16 Truing from hits**, **35.17 Ideas: the rifle's rounds, the match as
   shot, the squad's updates**.
 
-The left rail moves between the station's parts: Match, Weather, Rifles and Settings. It is always shown, so nothing is
-hidden behind a swipe. Under it, the links (the rifle's unit, the Kestrel) and the battery.
+**The frame (35.18, 2026-12-20).** Every page has two parts. **The rail** on the right, 208 px wide: up to four actions,
+the first the page's main action in orange (one or none), built from the page, so it replaces the parts' fixed
+buttons; under them six status lines of 40 px, numbered from the foot (the battery Status 1, then each link; the
+keyboard only when it stops answering). **The content:** a title line (Back and the page's name, none on the first
+page), then a body of 1024 × 576. The first page is the root: its places (Match, Weather, Rifles, Settings), and the
+station starts on the match when one is loaded, Back leading to the first page. A question puts its answers on the
+rail; what can't be undone asks in a dialog over the blurred page, Cancel and a red Confirm of one size. A value is
+typed the way its field was opened: where it stands when reached by the keys, on a numpad or keyboard floating over
+the page when touched, and always on those while the keyboard does not answer. A
+drop-down opens to whichever side has room. Long lists and tables scroll; their words are capped, never wrapped into
+paragraphs. One picture lies under the whole screen behind a thick wash, and the rail is glass on it (Apple's
+sidebar, Android Auto's shades of one background); in a girl's skin the rail is her own picture, her face where the
+rail is most often empty, and her paper fades in behind the status lines.
+
+**The rail on the right (the owner, 2026-12-20).** First drawn on the left; there Back and the main action stood
+16 px apart in one corner, so a slip with gloves turned leaving into sending. CarPlay and Android Auto keep an
+app's Back at the start of its header and its actions at the other end. Moved to the right: Back top left, the main
+action top right, the status lines bottom right. Weighed and not taken: Back on the rail (it would stand among the
+actions), and a status bar at the top or bottom in place of the rail (on a 1280 × 720 screen height runs out
+first: two to four fewer rows on every list, and her rail picture gone). What the rail holds is to be refined.
+
+**Her rail on the range (35.20, the owner, 2026-12-20).** In the girls' skins she stands on a range in her own
+world (Claude under a shelter at sunset among her flowers, DeepSeek at a seaside range with her whales), ear
+protection on and shooting glasses, a tinted wraparound shield, never reading glasses; she looks left, at the
+page, her face just under the fourth action. Her rail follows the stage, the same picture with only her face and a
+hand changed: ready on every page; a thumbs-up once the stage is on the rifle; worried, a hand to her ear
+protection, at what only the shooter can put right (a stage that can't be planned, a range nobody can shoot, the
+rifle not linked). The stage page takes her mood from the same next step as its main action, so the two never
+disagree. Two more pictures each, 1.3 MB of flash in all.
 
 **The keyboard, the screen's keypad, gloves and rain** (the owner, 2026-12-17: the keyboard stays on; the screen's
 keypad stays in the design, so the station still works when the keyboard fails; gloves and rain are designed for).
@@ -346,14 +490,17 @@ How the screens are made for it:
   next stage on the match, Use for the stage on the weather), so Enter alone walks the normal path. The arrows and Tab
   move the ring, and so does a touch. Nothing else is ringed in orange; what is picked or current is marked by a tick
   or a fill (the rail's part, a rifle or match in use, a choice).
-- **A line of keys along the screen's bottom edge,** just above the keys it names: what Enter, Esc and the arrows do on
-  this screen. It takes the place of a key under every button's words.
+- **No line of keys along the bottom** (35.18): Enter is the rail's main action, Esc is Back, as on every page.
 - **The screen's keypad** (LVGL's button matrix, keys at least 120 px):
   - opens by itself when the keyboard does not answer or is taken off, and the station says so ("Keyboard not
     answering: the screen's keypad is on");
-  - opens from a **Keypad** button beside any number being typed, for a key that has died or a glove too thick for
-    9 mm keys (it then reads **Hide keypad**);
-  - and the screen's text keyboard likewise for words.
+  - opens when a number's field is touched, keyboard or not, so the station flat on a bag, a key that has died or a
+    glove too thick for 9 mm keys all type by touch (the owner, 2026-12-20: in place of a **Keypad** button beside
+    every number, and of a "keypad always" setting); a key pressed while it is open closes it, and the typing goes on
+    in place (built the same day for the targets' fields and north's bearing, the fields the
+    station has; checked on the PC by a touch and by the keys);
+  - and the screen's text keyboard likewise for words (built 2026-12-20 for Rifles' find box, the one place the
+    station takes words yet).
 - **Gloves on the screen:** what the field uses is at least 96 px high (about 8 mm, the unit's own rows), the keys a
   number is typed on 112, each 16 px from its neighbour. No
   gesture: no swipe, long press, drag or double tap. A list scrolls by its arrows and by the keys as well as by a
@@ -364,7 +511,7 @@ How the screens are made for it:
 - **Rain in the keyboard:** water across its matrix can press keys by itself. A key held for 10 s (no key needs that)
   or presses faster than a thumb make the station stop reading the keyboard; it says so and the keypad opens. It reads
   the keyboard again once every key is let go.
-- **No light in the keys:** at night the line along the bottom names the keys; nothing needs a key's label read.
+- **No light in the keys:** nothing needs a key's label read; the field's keys are found by feel.
 
 **Light, not dark** (the owner, 2026-12-17: the Tab5's panel is IPS, not AMOLED). The unit is dark because its
 AMOLED lights only what it draws: black costs nothing and reads well in the sun. An IPS panel is lit from behind
@@ -376,18 +523,21 @@ setting away for a tent at night. Whether the panel is bright enough for the lig
 step 5.
 
 **Skins** (the owner, 2026-12-19). The station wears the unit's three skins, Standard, Claude and DeepSeek (ADR-028),
-chosen on its own, in Settings, Screen and keys (35.12); it does not follow the unit's. A skin changes the colours, by
+chosen on its own, in Settings, Screen (35.12); it does not follow the unit's. A skin changes the colours, by
 their meaning as the light theme's (`SKINS` in `boards/station_boards.py`), and puts her trim on the main action, as
 on the unit's buttons. Two colours stay the same in every skin, because they mean the same thing: the yellow tag (look
 here) and green (messages flowing). Her picture goes only where it hides nothing to be read:
 - **She says the station's one-line words.** Each line of caption words on a screen gets her face beside it, a round
   picture 44 px across, the words unchanged. Her faces are her expression set from XiaomanHID (the owner's desktop
-  companion, the same two girls), cut round, under the same terms as her other pictures (`main/skins/README.md`).
+  companion, the same two girls), cut round, under the same terms as her other pictures
+  (`devices/rifle/main/skins/README.md`).
 - **The empty Match page.** With no match loaded (35.13), her picture fills the main action, Load a match, under its
   words: she holds the station up to you.
 
 The editions draw every board in each girl's skin (`docs/user_manual/editions/girl_boards.py claude|deepseek
 --station`), on her own page with her words, as the unit's editions do; they are checked as the station's boards are.
+Her face and her picture are the boards' own, made by `station_boards.face` and `station_boards.picture` and written
+for the firmware by `tools/skins/make_station_skins.py`, so the station shows what the editions draw.
 
 ### The screens are made from the match file
 
@@ -412,7 +562,14 @@ for a matchbook, but made from any match file by a few rules, so a new match nee
 - **Each stage's page, from its own data:** the dope, the brief, how to shoot, the main action. Ten stages
   show in two rows of five on the first page, fifteen in three, twenty in four; more go in pages.
 
-`boards/match_render.py` runs these rules on any match file and draws every screen of it, the first page and each
+The rules are code since 2026-12-19: `devices/station/components/match` reads a match file (format 2, below), and the
+station's firmware (`devices/station/main/ui`) makes its pages to boards 35.1 to 35.11. The same sources build on a PC:
+`tools/sim/sim.py` builds them with Visual Studio's compiler against the station's LVGL and IBM Plex Sans
+Condensed, and shows them in a window, or draws any page of any match file to a PNG. A stage's picture
+(`match_view_picture`) is drawn where a stage has no dope: from above when its places and targets are measured, as
+drawn (no scale) when read off a matchbook's drawing, along the range when it has only ranges.
+
+`boards/match_render.py` runs these rules on any match file of format 1 and draws every screen of it, the first page and each
 stage, at about half size. Run on both real matchbooks (2026-12-17), all 25 stages came out whole, nothing clipped or
 guessed, after the rules were put right from what the first run showed (notes overflowing the brief, a narrow range
 column, "your pick" on every card). Every matchbook added later is run through it before its screens are trusted;
@@ -422,6 +579,17 @@ what it shows wrong changes the rules, not the match file.
 
 How a match reaches the station, written by a person or an agent from the matchbook: [match_file.md](match_file.md),
 checked by [match.schema.json](match.schema.json).
+- **Format 2, no discipline** (2026-12-19, the owner's direction above): each stage is its elements, `targets`,
+  `places` and `props`, each with a look from the station's catalogue (a plate, a rack, a popper, rings, a figure, a
+  clay; a box, a firing point; a wall, a fault line, a barrel...), where it stands (measured, or read off the
+  matchbook's drawing), and `steps`, the course of fire that ties them. Kinds of target used in several stages are
+  written once (`defs`); what differs by class or team is a `variant`. A look the station lacks is drawn plain and
+  named. What format 1 kept only in the brief's words now has a place: any order, sighters, exposures, strings,
+  teams, a pistol string, moving targets, angles, colours, points per hit, firing points at several distances,
+  headings ("Range 2"), stage ids that are not numbers. The 48 files below were turned into format 2 by
+  `boards/match_v1_to_v2.py`, every one passing; three kinds of source format 1 could not hold were decoded blind
+  into it (agent.md: a pistol nationals' stage drawings, a fullbore programme, a service rifle shoot's score sheet).
+  The boards and `match_render.py` are still drawn from format 1 (`match_v1.schema.json`).
 - **One JSON file a match,** the matchbook as printed: stages, targets, plates, positions, the course of fire spelled
   out where the brief fixes it, and the brief's own words. What the matchbook does not say is left out; what the writer
   inferred, or found printed twice with different values, goes in `notes`.
@@ -447,12 +615,14 @@ checked by [match.schema.json](match.schema.json).
   ranges printed differently. Stage numbers printed twice or skipped are put right by the writer and said in the
   stage's notes. The brief is always shown, so nothing is lost; the station just plans no more of it than the
   file holds.
-- **Who it is for:** PRS, rimfire PRS and long range: several plates a stage, real ranges, a time. Service rifle and
-  fullbore use it as a list of distances with a hold for each. Pistol and IPSC have nothing to plan (10 to 25 yards,
-  targets given as counts): their files load and show their briefs, and no more is built for them.
-- **Two ways in:** `PUT http://owmc-station-<n>.local/match` over Wi-Fi, answered with what the station read or the
-  first problem; or copied into `matches/` on the card from a PC.
-- **The station never changes a match file.** What the shooter adds (ranges found at the stage, positions chosen, each
+- **Who it is for:** every kind of match, by what each stage holds rather than by name. With a rifle for the match,
+  the station works out holds: several plates a stage, real ranges, a time (PRS, rimfire, long range), or a list of
+  distances (service rifle, fullbore). With none (a pistol, a shotgun), it shows the stage, its drawing and its
+  course of fire, and asks for no range.
+- **Two ways in:** `PUT http://owmc-station-<n>.local/api/v1/matches/<date>_<name>` over Wi-Fi, answered with what
+  the station read or the first problem; or copied into `matches/` on the card from a PC. Both are the agent's
+  interface, below.
+- **The station never changes a match file.** What the shooter adds (ranges found at the stage, places chosen, each
   stage's wind, when it went to the rifle, changes made at the match) is kept beside it, so a corrected matchbook
   loaded again keeps them.
 
@@ -462,7 +632,7 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
 - **The rifle holds one stage.** Its dope card is one card of 10, 12 or 15 rows (12 by default), named A, B, C or
   1, 2, 3 (`dope_view.h`), and a Pull replaces it whole. So exactly one stage is **On the rifle**; the ones before it
   are **Sent** and done, drawn quieter.
-- **Each target's row on the rifle is on the station.** The stage's table has a Rifle column (A, B, C): under the
+- **Each target's row on the rifle is on the station.** The stage's table names each target with its row ("A: T1"): under the
   clock the shooter reads the rifle's letters, not the station's T1 or FR. Targets with the same holds share one row
   (Port holes' five plates at 113 m are row A), which is also less to read on the rifle and leaves room on its card
   (the owner, 2026-12-17). The cost, accepted: the shooter must know which plates share a letter, which the station's
@@ -505,7 +675,7 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
 - **A stage with a plan sends the plan's numbers** (the owner, 2026-12-17): the hold on a held step, its elevation
   0.0 on a dialled one, the wind held as the dope's in both. So the station and the rifle never disagree: a shooter
   who dials T1 and reads the rifle for T3 reads the 1.3 to hold, not the dope's 2.0. Targets merge into rows by
-  these numbers, and the stage's Rifle column and 35.10's show the same letters. The unit's card needs no change: a
+  these numbers, and the stage's table and 35.10's show the same letters. The unit's card needs no change: a
   row carries a hold. The cost, accepted: the rifle can't say which row is dialled, so what to dial, and when, is
   the shooter's, from 35.10's Turret column. A stage with no plan sends the dope.
 - **A hold is written as on the unit:** drop "1.3", wind "R0.6", the gust after it; the table says mil once.
@@ -525,10 +695,12 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   an option chosen and a switch for on, and asks that a state never rest on colour alone. It also follows the
   unit's rule (`embedded-ui-design`) of a tick for what is selected. The earlier boards used the pale fill for
   chosen too; that is gone.
-- **Motion only where it tells something** (35.11): work under way (Waiting for Pull), a change the shooter didn't
-  make (a hold the wind moved lights and fades), and where a page came from (a stage grows from its card). 100 to
-  300 ms, never in the way, never the only sign, nothing looping but work under way. Readings are never slid between:
-  that would draw wind nobody read. Whole-screen slides at 1280 × 720 are measured on a Tab5 in step 5 first.
+- **Motion only where it tells something** (35.11): work under way (Waiting for Pull) and a change the shooter
+  didn't make here (the rifle took the stage; a hold the wind moved lights and fades), each on its own small part of
+  the screen, never in the way, never the only sign, nothing looping but work under way. Pages change at once, with
+  no slide, fade or grow between them (the owner, 2026-12-20: one rule for every page, and nothing that redraws the
+  whole screen to say nothing new; a stage first grew from its card, and that is gone). Readings are never slid
+  between: that would draw wind nobody read.
 - **Every button at least 96 px on its short side;** a row read, not pressed (the dope table), is drawn as such.
 - **The wind is drawn as it was read** (35.4). A Kestrel sends the wind set on it, or caught by its Wind Capture,
   when that is done; the unit reads it with the live solution once a second (`kestrel_service.c`), so it changes
@@ -646,19 +818,52 @@ one row ("2 things to check"), which opens the list Load a match shows.
 | The keyboard fails | The screen's keypad (above) |
 | The battery runs low | The minutes left; everything kept is already on the card |
 
+### The agent's interface
+
+The owner's agent writes the match file from the matchbook, puts it on the station, and keeps the record of the
+match with the shooter: [agent.md](agent.md) designs it on paper, and [agent_guide.md](agent_guide.md) is the guide
+the station would serve. In short:
+- **Its use cases mapped first:** 17 sentences a shooter will say, in three groups (decode, upload, the bookkeeping),
+  each marked on record, a proposal or new, with the 48 real files' counts beside them (107 of 450 stages lack some
+  range, 32 name no target, the writers left 1588 notes).
+- **The agent decodes, the station reads:** the station serves the format and the writer's rules, and answers a match
+  file with its reading, what must not be missed first; measured on the 48 files by a prototype, 0.5 to 3.8 KB.
+- **The match file is what the match publishes; the record is the rest.** A corrected matchbook or a range card the
+  match director posts is a new edition of the match file. What the shooter learns, chooses and does is the
+  station's record beside it, changed by asking the station, never by writing it on the card. No scores or results:
+  the station is for preparation.
+- **Three doors, one guide:** the station over Wi-Fi, its card (the guide at its root) and the project's page on
+  GitHub, for an agent in the cloud that cannot reach the home network.
+- **Twenty-one paths, each with one job** (a stage's pictures among them); every write whole and with a way back (a replaced or removed match file kept in
+  `matches/removed/`, a stage's additions answered with what was there before); nothing deleted for good and nothing
+  sent to the rifle over Wi-Fi; one error body; an event list with who did each thing.
+- **Reachable at home:** recommended, the station keeps Wi-Fi while on USB power, and on battery while Load a match or
+  Settings, Wi-Fi is open, which settles 35.12's open question. No PIN, as the unit's remote control has none.
+- **Rehearsed before it is built** (step 4b), on a PC stand-in, by agents that know nothing, with the owner's real
+  matchbooks. The decode, which needs no station, was tried already: a small model given only the card's guide and a
+  real rimfire matchbook wrote a file whose every range matches the paper, and told the shooter what to check; the
+  plate sizes it left in words changed the reading and the guide (agent.md, Tried already). Then, on format 2, three
+  other kinds: all three files pass, a pistol stage drawn recognisably from its sheet once the guide said to copy walls
+  and fault lines and to keep the matchbook's counts.
+
 ### Storage: the microSD card
 
 The card holds what the user makes, as plain files a PC or an agent can read; the internal flash holds the firmware
 and the settings, as on the unit.
 
 ```
-matches/<date>_<name>.json          a match file, as it came; never changed by the station
-matches/<date>_<name>.plan.json     what the shooter added to it: ranges, each target's direction (typed or aimed)
+matches/<date>_<name>/match.json   a match file, as it came; never changed by the station
+matches/<date>_<name>/pictures/     the stages' pictures from the matchbook, as they came
+matches/<date>_<name>/plan.json     what the shooter added to it: ranges, each target's direction (typed or aimed)
                                     and inclination, north (how and when it was set), winds, changes at the match,
                                     how each stage is to be shot, what went to the rifle
-rifles/<name>.json                  a rifle: its values, where it came from (the Kestrel's 430-byte record kept in
-                                    it when it came from one), when it was last used; one file each, no limit
+rifles/<name>.json                  a rifle: the Kestrel's 430-byte record, which is the rifle, and its values as
+                                    read from it, for reading only; where it came from, when it was last used; one
+                                    file each, no limit
 rifles/removed/<name>.json          a rifle removed, until Put back or Remove for good
+matches/removed/<name>.<time>/     a match removed or replaced by a corrected edition, with its pictures and
+                                    record, until Put back
+agent.md  match.schema.json         the agent's guide and the match file's format, as the firmware has them
 weather/<date>.csv                  every reading of the day: time, temperature, pressure, humidity, wind, direction
 log/<date>.txt                      the station's own log
 ```
@@ -729,8 +934,8 @@ link still to be made between the station and the timer (step 8). What is decide
   choice of 2026-12-17 (the Kestrel's protocol, the unit as the station's HUD); the owner, 2026-12-19, has no strong
   opinion on the Kestrel's protocol between our own devices. The Kestrel's protocol stays where a Kestrel or its app
   is on the other end: the station reads a Kestrel, a unit with no station pulls from one as today, and the station
-  may play a Kestrel to fetch data over Kestrel LiNK (the owner, 2026-12-19), as the unit does to take rifles from
-  the Kestrel app (ADR-027 step 5).
+  plays a Kestrel to take rifles from the Kestrel LiNK app (the owner, 2026-12-19 and 2026-12-21), as the unit does
+  (ADR-027 step 5).
 - **The unit's Stream following the station's current target,** which came free with the Kestrel's link, is not
   carried: the owner's use is the dope and the time. It would be one more thing to tell, when wanted.
 - **The unit does change:** its Pull gains the station as a source, and it asks before it links.
@@ -764,10 +969,79 @@ again**.
 
 ### 4. The station's skeleton, built without the device
 
-`station/` as laid out in step 1: it builds for the ESP32-P4 with the Tab5's board package and ESP-Hosted, starts
-LVGL, and draws the left rail and an empty Match page. CI builds it next to the unit. The resolver's switch moves into
-`cmake/resolver.cmake`, and the unit's build is checked to be unchanged (the same version string, and `sdkconfig` the
-same).
+`devices/station/` as laid out in step 1: it builds for the ESP32-P4 with the Tab5's board package and ESP-Hosted,
+starts LVGL, and draws the left rail and an empty Match page. CI builds it next to the unit. The resolver's switch
+moves into `cmake/device.cmake`, and the unit's build is checked to be unchanged (the same version string, and
+`sdkconfig` the same).
+
+The skeleton was first built as `station/` beside the unit at the root, with the switch in `cmake/resolver.cmake`.
+On 2026-12-20 both devices moved under `devices/` (step 1), and the unit's image was compared before and after.
+
+### 4b. The agent's interface, rehearsed on a PC
+
+`tools/station_api/station_api.py` serves the interface of [agent.md](agent.md) from a folder laid out as the card,
+with the guide and the schemas the firmware will compile in, and no resolver. Fresh agents, each in an empty folder
+with `curl` and a shooter's sentence, put three of the owner's real matchbooks on it and keep their records, as
+agent.md lays out. What they trip on changes the interface or the guide, never the sentence they are given. Done when
+no agent is stopped, none acts on a false belief, every number the station would use from their files matches the
+paper, and every error in the matchbook (listed from the paper before the run) reaches the shooter and the file's
+`errors`. Passed 2026-12-20 on the first three; what the agents found and what changed is in agent.md. The errors'
+part, added after, is still to rehearse.
+
+### 4c. The match's screens, built and drawn on a PC
+
+`devices/station/components/match` (the match file read) and the station's pages build on a PC with `tools/sim` and draw any
+page of a match file to a picture (the first renderer done 2026-12-19, for format 2; the pages to the boards since).
+Every change to the format or the rules is drawn here first, on the samples and the owner's 48 files, and looked at.
+Each page was built to its board and looked at beside it (2026-12-20): boards 35.1 to 35.11, the files written to
+break the rules (`tools/sim/samples/extremes_*`), the motion at its moments (`--settle`), and both girls' skins.
+
+Checked again after the move under `devices/` (2026-12-20), each screen of 35.1 to 35.10 beside its board, cut from
+the board at the same scale and measured, in all three skins: the canvas's boards are the scripts' own, byte for
+byte. The match page's stage cards were 6 to 8 px low inside the card (the name took LVGL's 39 px line, not the
+board's 34; the state's words sat in a shorter block than the board's), and a card of the four-row match wrapped a
+name the board fits on one line; both now within 2 px of the boards. What still differs, on purpose:
+- the course of fire's preview shows the brief's own first lines, where boards 35.2 and 35.8 draw a shorter text
+  than the brief they print in full; on a changed stage it shows three lines and the change's note whole, where 35.7
+  cuts the note mid-line;
+- the key line says what Enter does there ("send again", "try again"), where 35.7 and 35.9 say "send to the rifle";
+- a file that can't be read says where it stops making sense, not why (35.9: "a comma is missing"): the station's
+  reader knows only where;
+- a three-row match's cards say their state without a range strip, which the renderer draws across a two-line name.
+
+The boards name these, but draw no screen for them, so they are not built: each is drawn and approved first.
+- **A value typed in place:** the weather by hand (35.4, "tap a value to type it"); a rifle's values until 2026-12-21,
+  when a rifle became the Kestrel's record.
+- **Words typed:** Rename (35.5, until 2026-12-21), on the screen's text keyboard. The change's reason is a choice of four, the last
+  "Other" (it read "Other: type it" until 2026-12-20, when nothing could be typed there).
+- **Add a rifle** (35.5): from a Kestrel 5700 or the Kestrel LiNK app (typed and a file on the card until 2026-12-21).
+- **The question before what can't be undone:** Remove for good (35.5) and As printed (35.7) ask first; neither
+  asks yet, and As printed puts the stage back at once. Both ask since step 4d, in 35.18's dialog.
+
+### 4d. The screens again, in 35.18's frame
+
+The station's pages, built to the old boards in step 4c, rebuilt in the frame, one change at a time, each drawn on a
+PC beside its board in the three skins: the frame first (its sizes, the rail from the page's actions, the status
+lines from the foot, the title line, the backdrop and the rail's glass or her picture, kept small in flash and
+stretched once into PSRAM), with the moves between pages (the first page the root, Back, Esc and Enter); then the
+pages in the tree's order (the first page, 35.1, 35.6, 35.2, 35.10, 35.3, 35.7, 35.4, 35.5, the Skin row of 35.12),
+the extremes (35.9) and the motion (35.11); 35.18's own parts (the dialog over the blurred page, the floating numpad
+and keyboard, the drop-down, typing in place) where a page first needs one. Done when every page draws within 2 px of
+its board in each skin, the extremes' files draw as 35.9 does, and the Tab5 build is clean.
+
+Built 2026-12-20. Every page above drawn on the PC beside its board: all of them in Standard, the stage, first page
+and settings in Claude's skin, the load page, the numpad and the dialog in DeepSeek's; the frame's parts, the rail's
+words and her trim, and the stage table's rows brought within 2 px; what still differs is the fonts' drawing and the
+sample data. The old rail of four parts, the line of keys, the one-line words with her face and her picture on the
+empty Match page went with the old frame: in her skins the rail is her picture. The extremes' files draw as 35.9 does.
+The Tab5 build is clean (GCC warned on four calls the PC's compiler let pass). Where the firmware is not the board yet:
+- How to shoot stays on the rail after a stage is sent: the run's own pages (35.15, 35.16) are proposals.
+- The plan's shot rows keep a fill: each is tapped to switch between dialling and holding.
+- The wind row's Read the Kestrel does nothing yet: the platform reads no wind from the Kestrel. North from the rifle
+  waits for the rifle's link.
+- Rifles: no Add a rifle and no Edit (its page is not drawn), so nothing to remove or duplicate from there.
+- The match's Next does not skip a stage that cannot be planned, and such a stage has no How to shoot.
+- Weather typed by hand is not typed yet (as in step 4c).
 
 ### 5. On a Tab5: the first hour
 
@@ -784,11 +1058,93 @@ The cheapest checks that would show the layout or the split wrong, in this order
 - The keyboard in Normal mode: every key's row and column as its firmware's map says, a press and a release, a key held.
   The owner's gloves on its keys and on the screen, and drops of water on the screen: what the touch reports.
 
+Ready before the Tab5 came (2026-12-21), so the first hour is spent on these checks:
+- **Two images**, one for each family of P4 (ESP-IDF builds for one or the other): revisions below 3, as the repository
+  builds, and 3 and later. The P4's revision, read before flashing, picks one.
+- **It starts with what is there:** without a card, a screen or an answering C6 the station starts all the same and says
+  what it lacks. The C6 is powered and ESP-Hosted brought up after the screen, on a task of its own, with ESP-Hosted's
+  own Tab5 pins; a C6 that does not answer never restarts the P4. ESP-Hosted 3.x talks to a C6 that still has its 2.x
+  firmware (ESP-Hosted's migration guide).
+- **The remote control on the USB-C port** (`main/tools/st_remote.c`), in the unit's protocol, so `rc_run.py` drives
+  both: `state` (the version, the P4's revision, the screen, the card, the free memory, the C6), `snap`, `tap`, `key`,
+  `open`, `rot`, `ls`, `lastreset`, `reboot`. Its commands are the station's own; the reader, the step into the LVGL
+  task and the tap's pointer are the unit's (`components/rc_core`).
+- **The screen's way up is set, not built in:** the panel stands 720 × 1280 and is turned 90 degrees; `rot 3` turns it
+  the other way, and the setting is kept.
+
 ### 6. End to end: one stage from the station to the dope card
 
 A rifle fetched from the Kestrel, the weather from the Kestrel or typed, and the rimfire match loaded from its match
 file, sent over Wi-Fi. One stage's holds are worked out on the station and arrive on the unit's dope card, with the
 stage's time on its timer.
+
+**The rifle: the Kestrel's record, as on the unit** (the owner, 2026-12-21). The station keeps each rifle as the
+Kestrel's record and gives the resolver that record, as the unit does, so the resolver's interface does not change.
+The unit's code does it already, and is shared rather than copied: the parts the station needs move from the unit's
+`main/` into `components/` in the change that first needs them (the Kestrel's protocol is there already,
+`kestrel_link`). In this order, each proven before the next:
+1. **From a Kestrel 5700**, as the unit's Kestrel 5700 page (ADR-027 step 6): the Kestrel's guns a list in its order,
+   the selected one ticked, Keep keeps the ticked ones; one with a kept rifle's name replaces it, the old one going to
+   Removed. The station has no limit of six.
+2. **From the Kestrel LiNK app,** as the unit's waiting page (ADR-027 step 5): the station advertising as a meter while
+   the page is open, Override or Append as picked in the app.
+3. **Its holds:** the rifle in use given to the resolver, the dope worked out on the station and sent to the rifle.
+   Its first change (the owner, 2026-12-21): the unit's care of the resolver moves out of `ballistics.c` into the
+   shared part, and both devices use it. The resolver holds one rifle for every solve, so one task talks to it at a
+   time, and a gun only looked at (a Kestrel's guns listed) leaves the rifle in use in it. The station's own reading
+   of a gun (`st_holds_decode`) keeps neither yet: after a Kestrel's guns are listed the resolver holds the last one
+   listed, which shows nowhere while the station works out no holds. Proven on a unit, the same holds before and
+   after, before the station's holds are built on it.
+
+Built before the Tab5 came (2026-12-21), proven on a PC and, for the shared code, on a unit:
+- **The card:** every file the station keeps is written whole under a new name and then takes the old one's place, and
+  a read finishes a swap a power cut interrupted (`st_card`; each cut case tried on a PC). Folders are listed with no
+  limit.
+- **A rifle's file** (`rifles/<name>.json`): the Kestrel's record in hex, where it came from, when added and used, and
+  its values as the resolver read them when it was kept. A real Kestrel gun with its own drag curve was kept through the
+  station's code and the resolver on a PC, its record read back byte for byte; its drag reads "Custom curve".
+- **The Kestrel service, the unit's,** moved into `components/` with a port each device fills in, and the settings'
+  storage with it (`common`). On the unit after the move: a search, a pull and a read of the guns from the Kestrel
+  emulator. On the station it runs in phone mode, its controller the C6's over ESP-Hosted; whether the C6's firmware
+  carries Bluetooth is seen on the first Tab5.
+- **Add a rifle, Kestrel 5700 and Kestrel LiNK** as 35.5 draws them. With no Kestrel picked, the Kestrel 5700 page
+  first lists the Kestrels near to pick from, which no board draws yet. The app's Override moves the kept rifles to
+  Removed rifles, where the unit clears its six.
+
+**The station's own hardware** (the owner, 2026-12-21). What M5Stack's own library has for the Tab5, on its internal
+I2C bus: the INA226 at 0x41 with a 5 mOhm shunt, the RX8130CE clock at 0x32, the second I/O expander at 0x44 (the
+charger's enable, its 1 A select, the USB-A port's 5 V, the power-off line) and the BMI270 at 0x68. Built to Settings'
+proposal form (35.12) ahead of its board, so the owner can try it on the Tab5; the board follows what the owner keeps:
+- **Screen:** the skin, the brightness, and sleep after a time untouched; the touch that wakes it does nothing else.
+- **Sound:** a beep on the speaker, its volume.
+- **Power:** the battery's charge from its voltage (3.3 to 4.15 V a cell), its voltage and current, the charger at
+  0.5 A (the default: less heat in the case) or 1 A, the USB-A port's 5 V for the keyboard, Switch off (asks first).
+- **Motion sensor:** the back's inclination from gravity, the turn since start from the gyroscope, and the gyroscope's
+  zero held still. It is one source behind one interface, so the GNSS module's BMI270 and compass take the Tab5's place
+  when it is fitted; the module, its GNSS and its barometer come with a later ADR.
+- **This station:** the date and time (kept by the clock chip in UTC, shown in New Zealand time; set over the remote
+  control until a source sets it), the version. **The card:** its free room.
+- **The camera** has no job on the station yet, so it is left unpowered.
+- To check on the first Tab5: the sign of the battery's current, the BMI270's axes against the station's, the clock
+  keeping its time over a power-off.
+
+**Wi-Fi and the update, as the unit's** (the owner, 2026-12-21). The unit's Wi-Fi service and the engine of its update
+(its sources, its manifest, its tasks, and the check a firmware passes before it is kept, ADR-029) are shared in
+`components/`, each device filling in a port; the unit keeps its own screens. On the unit after the move: a check
+answered by the release, then the local host's build offered, installed, restarted, and kept after its minute.
+- **The station's own manifest,** `station_manifest.json`, on the local host (`ota_host.py --device station`) and the
+  release, so no device is ever offered another's firmware. A release carries the station's files beside the unit's.
+- **Wi-Fi set up as on the unit:** the phone's provisioning app, from a code shown in Settings, Wi-Fi and update. The
+  station is `owmc-station-<n>.local`.
+- **The C6's radio is ours:** ESP-Hosted's co-processor with Wi-Fi and Bluetooth's controller (`devices/station/radio`),
+  at exactly the station's ESP-Hosted version, built with the station and carried inside its image (1.4 MB). At start
+  the station puts it on a C6 that runs another, once, and restarts; an image that fails twice is not tried again, and
+  `state` says so. So a station flashed over USB or updated over the air brings its C6 with it, and its Bluetooth does
+  not hang on what the C6 shipped with. A station firmware still proving itself is kept before that restart: it reached
+  the C6, and a fall-back there would take the C6's radio back too.
+- What only the Tab5 shows: whether the C6's factory firmware takes an image over ESP-Hosted (its version, and a second
+  slot as large as the radio). If it does not, the station runs on the factory radio, and the C6 needs flashing by its
+  own pins.
 
 **How the stage reaches the unit: the OWMC link** (above, and [link.md](link.md); the owner, 2026-12-19). In this
 order, each proven before the next:
@@ -809,6 +1165,9 @@ order, each proven before the next:
 - **Two kinds of link at once from the station:** the OWMC link to the unit, and the Kestrel's own to the real
   Kestrel, as a phone (its weather). Both are the station connecting out, which NimBLE allows; that it holds them,
   and a third for the timer, through ESP-Hosted is checked in step 5.
+- **The agent's part needed for it** (agent.md, What is built when): the doors, the guide, the index, the schema,
+  the station, the matches and their reading, the removed ones, the hello and the events. The rimfire match is sent
+  by an agent, and the firmware answers the requests of step 4b's rehearsal as the stand-in did.
 - **To settle in this step:** what drops the link most (the unit idle, or off), so **Rifle not connected** says what
   to do; and how long a unit that wakes takes to be connected again.
 
@@ -904,8 +1263,9 @@ and not approved, and for a look at other ballistic calculators first. Drawn on 
 - **35.13 Practice and the dope card** as planned above. With no match, the Match page offers Load a match, Practice
   and Dope card. The dope card's table has the wind across at 1 to 4 m/s, as a printed range card; Send puts its
   ranges on the unit's card with one wind.
-- **35.14 An IPSC stage.** For all divisions (the owner); the rifle's unit has no part in it. The match file's
-  discipline turns the stage page into its plan: the places in order, the targets from each, the rounds, where the
+- **35.14 An IPSC stage.** For all divisions (the owner); the rifle's unit has no part in it. With no rifle for the
+  match, the stage's own places, targets and course of fire turn the stage page into its plan (format 2 has no
+  discipline; the board's words are from before it): the places in order, the targets from each, the rounds, where the
   magazine runs out. The agent, which already writes the match file from the match book, also writes the bay as a
   drawing and one to three plans with their reasons and a time (the owner asked for the agent's help, 2026-12-18).
   **Walk it** shows the plan a place at a time for the walkthrough; the plan has no Aim, as the rules allow no sighting
@@ -915,6 +1275,8 @@ and not approved, and for a look at other ballistic calculators first. Drawn on 
   the hit factor for IPSC. The timer is the rail's third link.
 - **35.16 Truing from hits.** After a stage, each target's call (Hit, Low, High, by how much). Over a match, the
   velocity the calls fit is offered with its change, Keep or Not now; at one range, guided as the Kestrel does it.
+  Since 2026-12-21 a rifle is the Kestrel's record, changed only on the Kestrel: where a velocity trued here goes
+  is open.
 - **35.17 Ideas:** each rifle's rounds and barrel life, from what was sent; the match as shot (each stage's time,
   wind and hits); the station updating the squad's older units where there is no internet.
 
@@ -935,9 +1297,9 @@ and not approved, and for a look at other ballistic calculators first. Drawn on 
 2. **The external timer.** What is known (the M5Stack page, 2026-12-17): the StopWatch is an ESP32-S3, the unit's
    chip, with a 1.75" round touch AMOLED, two buttons and a power button, a 1 W speaker, a microphone, a vibration
    motor, a BMI270, a clock chip and a 450 mAh battery; the page lists Wi-Fi only, the S3 has Bluetooth too. Its
-   factory firmware's protocol is not published. Proposed: our own firmware on it, a third project beside `main/`
-   and `station/`; the station connecting out to it over Bluetooth, as to the unit and the Kestrel (a range has no
-   Wi-Fi network); the timer timing on its own, start beep, shots and the final time kept on it and sent after, so a
+   factory firmware's protocol is not published. Proposed: our own firmware on it, a third project, beside the
+   unit's and the station's (step 1: `devices/timer/`); the station connecting out to it over Bluetooth, as to the
+   unit and the Kestrel (a range has no Wi-Fi network); the timer timing on its own, start beep, shots and the final time kept on it and sent after, so a
    dropped link never loses a time; the OWMC link (above) carrying the stage's time and the next shooter to it and its
    runs back; on
    the station a "timer" link a commercial Bluetooth shot timer could fill later. Timing others brings a squad list:
@@ -945,11 +1307,11 @@ and not approved, and for a look at other ballistic calculators first. Drawn on 
    microphone hears shots well enough to count them (a .22 and a centre-fire), else the time stops on a button (the
    unit's recoil start proved unreliable, and its timer starts on its button, ADR-006); and whether the station holds
    three Bluetooth links at once through the C6.
-3. **Other disciplines.** The match file already has `match.discipline`; the screens would follow its rules as they
-   follow the file. PRS and NRL22 keep the dope. IPSC and USPSA have no dope: the stage page becomes the stage's plan
+3. **Other disciplines.** The match file (format 2) has no discipline: what a stage holds decides its page, and the
+   rifle chosen decides whether there are holds. PRS and NRL22 keep the dope. IPSC and USPSA have no dope: the stage page becomes the stage's plan
    (the minimum rounds, the order targets are shot in, positions and reloads, steel and no-shoots, the course of fire
    as printed beside it), and with the timer, scoring (points over time, the hit factor). 35.10's plan is its seed.
-   This changes "Pistol and IPSC have nothing to plan" above for that ADR, not this one. Its sources: the matchbooks
+   Format 2 already holds such a stage (its drawing, steel, no-shoots, the course of fire) and draws it. Its sources: the matchbooks
    researched for this ADR (outside the repository) hold one IPSC match book with its stage maps, an interclub match
    book and an action shoot's course of fire; most IPSC match books are behind a members' sign-in and were not
    collected. The rules themselves are to be read before any board is drawn.
@@ -967,12 +1329,13 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 
 ## How the unit shows it works
 
-- [ ] The owner approves boards 35.0 to 35.11, and decides on each proposal, 35.12 to 35.17 (step 8). What only hands and a real panel judge, each in the owner's hands:
+- [x] The owner approves boards 35.0 to 35.11 (2026-12-19).
+- [ ] The owner decides on each proposal, 35.12 to 35.17 (step 8).
+- [ ] What only hands and a real panel judge, each in the owner's hands:
   - the type at arm's length: a screen's picture full height on a 6.1" phone in landscape is close to real size, so
     this one can be done before a Tab5 arrives;
   - on a Tab5: the light theme in full sun; gloves on the 96 px rows and the wind's ring; aiming the station at a
-    target, upright, its back to it; and the key line along the bottom still above the keys with the keyboard
-    latched on.
+    target, upright, its back to it.
 - [x] Every matchbook the owner has, as a match file, drawn by `match_render.py`: every stage whole, nothing
       clipped or guessed. All 48 files draw (2026-12-17); looked at: a stage of each discipline and the largest of
       each kind (most stages, targets, positions, notes, the longest brief and name), after the match page gained a
@@ -981,11 +1344,55 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
       count, a bad file refused with where and why, a bad stage marked alone (all six pass, 2026-12-17).
 - [x] The match file holds both real matchbooks, written by an agent given only the format, and passes its
       schema; what a matchbook leaves out reads as missing, not guessed (2026-12-17).
-- [ ] `station/` builds in CI next to the unit, with no warning from our code. The unit's build is unchanged: the same
-      version and the same `sdkconfig`.
+- [ ] The owner approves the agent's interface on paper ([agent.md](agent.md)): its use cases, and the guide.
+- [ ] The owner approves format 2 ([match_file.md](match_file.md)): no discipline, the catalogue of looks, where
+      things stand, the course of fire.
+- [x] The match's screens as the firmware's own code (`devices/station/components/match`), drawn on a PC by
+      `tools/sim`: the 7 samples and the 48 files in format 2 draw, 450 stage pages, none refused; each
+      stage's main action follows from its data alone (Add targets on 32, Find ranges on 107, as counted from the
+      files) (2026-12-19).
+- [x] Format 2 decoded blind from three kinds format 1 could not hold (pistol stage drawings, a fullbore programme,
+      a service rifle score sheet): each passes the schema, and its pages were looked at beside the paper
+      (agent.md, 2026-12-19).
+- [x] The station's pages measured against boards 35.1 to 35.11, each screen beside its board on a PC, and in the
+      Claude and DeepSeek skins beside the editions' (2026-12-20); the Tab5 build clean. Measured again after the
+      move under `devices/`, the stage cards brought within 2 px (step 4c).
+- [x] The station's pages rebuilt in 35.18's frame (step 4d), measured beside the boards in the three skins; the
+      Tab5 build clean (2026-12-20).
+- [x] Her rail on the range and as the stage stands (35.20): drawn, approved and built, each mood beside the board
+      in both skins; the Tab5 build clean (2026-12-20).
+- [ ] The rail's content refined, now it stands on the right (the owner, 2026-12-20): drawn, approved, built.
+- [ ] What 35.4, 35.5 and 35.7 name but do not draw (step 4c: a value typed in place, words typed, Add a rifle, the
+      question before what can't be undone): drawn, approved, built and measured as the rest. The question and typing
+      in place are drawn in 35.18 and built (typing on the targets page); words typed and Add a rifle are not.
+- [ ] The rifles as the Kestrel's records (the owner, 2026-12-21): 35.5 redrawn and approved; a rifle read from a
+      Kestrel 5700, then from Kestrel LiNK, through the unit's code moved into `components/`; its holds from the
+      resolver on a Tab5.
+- [x] The girls' parts of 35.12 and 35.13, approved 2026-12-20, built and measured beside the editions' boards: the
+      Skin row in Settings (the page holds only it, the rest of 35.12 being a proposal), her picture filling Load a
+      match on the empty Match page (Practice and the dope card left out), her face beside the one-line words (on the
+      stage page's "Holds need ..." line, the one such line built). The Tab5 build clean.
+- [ ] The boards drawn from format 2.
+- [x] The guide's decode part, tried blind by the card's door: a small model, a real matchbook, the file checked
+      against the paper; what it found changed the reading and the guide, and a second run took the change
+      (agent.md, 2026-12-19).
+- [ ] Rehearsed on the PC stand-in (step 4b): blind agents put three real matchbooks on it and keep their records; no
+      agent stopped, none acting on a false belief, every number the station would use matching the paper, the
+      card's folder as it was after "put it all back" (passed 2026-12-20: ten runs, Sonnet 5.5 at low effort; the
+      reading is the firmware's own, `st_reading.c`; agent.md), and every error in each matchbook, listed from the
+      paper first, reaching the shooter and the file's `errors` (to rehearse).
+- [ ] Every device builds in CI from `devices/`, with no warning from our code.
+- [x] The move under `devices/` left the unit's firmware as it was (2026-12-20): built before and after with the same
+      `sdkconfig`, the same size in every part, and an image the same byte for byte but for 74: the version's
+      `-dirty`, the build's time and the two checksums. The station builds from its new folder, and its pages draw
+      on a PC as before.
+- [ ] The remote control's core, shared (`components/rc_core`, 2026-12-21), on a unit over its USB cable: flashed,
+      `scenario state_change` passes, and `tap`, `swipe` and `snap` answer as before. Both devices build with it with
+      no warning; no unit was connected when it was moved. On a Tab5, the station's `state`, `snap` and `tap`.
 - [ ] On a Tab5: the station starts on the ESP-IDF in use, draws its Match page, finds the Kestrel through the C6 and
       reads its weather, and is found by its name on the network.
-- [ ] The rimfire match, sent to the station as a match file over Wi-Fi, lands on the card and on its first page.
+- [ ] The rimfire match, sent to the station as a match file over Wi-Fi by an agent given only the station's name,
+      lands on the card and on its first page; the firmware answers step 4b's requests as the stand-in did.
 - [ ] On a unit, with the link open and two devices connected: free internal RAM and the largest DMA block as on the
       build before, `state_change` passes, `layer_tour` passes its memory mark; a unit with nothing linked never
       starts Bluetooth for the link; the owner's Kestrel still pulls and streams.
@@ -1019,8 +1426,6 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
   `link_run.py` as the timer.
 - **Line up with the rifle** needs the unit's `heading` on the link: defined in [link.md](link.md), built as the
   first step of the next ADR. Until then, north is set with **This way is ___°**.
-- The station playing a Kestrel to fetch data over Kestrel LiNK, as the unit does for rifles from the Kestrel app
-  (ADR-027 step 5): allowed (the owner, 2026-12-19), not built here.
 - The unit's link kept open while it is dark: a change to the unit's firmware, open to discussion (the owner,
   2026-12-19).
 - North from the M5Stack GNSS module's compass (its BMM150), once one is fitted: its own ADR, with its calibration
@@ -1031,5 +1436,8 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
   tripod mode.
 - The station's screens beyond what step 6 needs: built in the ADRs after this one, to the approved boards.
 - A match file written by the station itself from a photo or a PDF: the agent writes it, off the station.
+- The agent's writes to a stage's record (ranges found, changes at the match, how to shoot): designed in
+  [agent.md](agent.md), built with the screens they serve, in the ADRs after this one. Calls and results with their
+  proposals.
 - The unit showing which row is dialled, or the turret's setting; and any help in choosing how to shoot a PRS stage
   (an agent's or the station's). An IPSC stage's plans written by the agent are proposed on 35.14.

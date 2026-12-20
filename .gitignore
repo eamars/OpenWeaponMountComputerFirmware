@@ -1,4 +1,4 @@
-# Build output and generated configuration (ESP-IDF)
+# Build output and generated configuration (ESP-IDF), in every device's folder (devices/<device>/)
 build/
 sdkconfig
 sdkconfig.old
@@ -20,3 +20,10 @@ __pycache__/
 
 # Device-test session logs (tools/remote_control/rc_run.py)
 logs/
+
+# The devices' screens built on a PC (tools/sim): the build, and the demo cards make_card.py writes
+build_sim/
+tools/sim/card/
+tools/sim/card_targets/
+tools/sim/card_changed/
+tools/sim/card_extremes/

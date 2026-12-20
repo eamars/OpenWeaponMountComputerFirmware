@@ -4,8 +4,8 @@
 
 Each trim is taken as its edition's boards draw it (girl_boards.THEMES: `trims`, an SVG and where it sits on the
 button), rendered at its size by the same headless Chrome the boards are shot with, and written as LVGL RGB565A8 data
-(the colours, then one alpha byte a pixel): main/skins/<girl>_<meaning>.bin, embedded by main/CMakeLists.txt and
-placed on the buttons by main/skins/skin_trims.c. Regenerate; do not edit them.
+(the colours, then one alpha byte a pixel): devices/rifle/main/skins/<girl>_<meaning>.bin, embedded by the unit's main/CMakeLists.txt and
+placed on the buttons by its skins/skin_trims.c. Regenerate; do not edit them.
 """
 import pathlib
 import re
@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "docs" / "user_manual" / "tools"))
 import girl_boards  # noqa: E402
 from build import find_chrome  # noqa: E402
 
-OUT = ROOT / "main" / "skins"
+OUT = ROOT / "devices" / "rifle" / "main" / "skins"
 # Where skin_trims.c places each trim; the boards' CSS must say the same, or this stops
 PLACES = {"right 10px top 8px / 24px 24px no-repeat": (24, 24),
           "right 10px top 10px / 34px 20px no-repeat": (34, 20),
@@ -53,9 +53,8 @@ def rgb565a8(img):
     return bytes(colours + alphas)
 
 
-def main():
-    items = list(trims())
-    # One row, each at its size 8 px apart, on a clear page
+def render(items):
+    """Each (name, svg, (w, h)) drawn at its size by headless Chrome, one row 8 px apart: {name: RGBA image}."""
     x = 0
     cells = []
     html = ['<!doctype html><html><body style="margin:0;background:transparent">']
@@ -75,9 +74,11 @@ def main():
                         f"--screenshot={shot}", f"--window-size={max(x, 400)},200", page.as_uri()],
                        check=True, capture_output=True)
         sheet = Image.open(shot).convert("RGBA")
+    return {name: sheet.crop((left, 0, left + w, h)) for name, left, w, h in cells}
 
-    for name, left, w, h in cells:
-        img = sheet.crop((left, 0, left + w, h))
+
+def main():
+    for name, img in render(list(trims())).items():
         path = OUT / f"{name}.bin"
         path.write_bytes(rgb565a8(img))
         print(path, img.size, path.stat().st_size)

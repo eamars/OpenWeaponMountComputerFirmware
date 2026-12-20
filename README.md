@@ -60,7 +60,7 @@ The unit is built around an ESP32-S3, an AMOLED touch screen, a BNO085 motion se
 
 ## Working on the firmware
 
-The firmware is an ESP-IDF project. Clone it with its submodules (`git clone --recursive`), then build and flash it with `idf.py build` and `idf.py -p <port> flash`. The ESP-IDF version it is built with is the one the [build workflow](.github/workflows/firmware.yml) uses.
+Each device's firmware is an ESP-IDF project of its own in `devices/`; the unit's is `devices/rifle`. Clone the repository with its submodules (`git clone --recursive`), then build and flash from that folder with `idf.py build` and `idf.py -p <port> flash`. The ESP-IDF version it is built with is the one the [build workflow](.github/workflows/firmware.yml) uses.
 
 Before changing it, read [AGENTS.md](AGENTS.md): where code goes, the rules it keeps, and how a change is proven on a unit.
 
@@ -74,7 +74,7 @@ Tools:
 
 The firmware is GPLv3. See [LICENSE](LICENSE).
 
-The girls' pictures in the Claude and DeepSeek skins (`main/skins/*_level_*`, and their art in `docs/user_manual/editions/art`) are not under the GPL:
+The girls' pictures in the Claude and DeepSeek skins (`devices/rifle/main/skins/*_level_*`, and their art in `docs/user_manual/editions/art`) are not under the GPL:
 - The DeepSeek whale girl is a design by 上善无形 (ZipZipPipe), under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); her pictures here are redrawn from it and shared on the same terms.
 - The Claude girl is fan art, for non-commercial use only.
 

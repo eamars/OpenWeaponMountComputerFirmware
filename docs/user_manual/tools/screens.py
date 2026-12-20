@@ -117,7 +117,7 @@ def swatch(colour):
 # A row's words keep out of the band a skin's trim may take along the button's top and bottom, in every skin
 # (ADR-028, UI_TRIM_INSET_PX): the label at the largest of 24, 20 and 18 px at which it and its value fit between the
 # bands (18 when none does). Measured as the unit measures: LVGL's own Montserrat, its line heights, the row's widths in settings_ui.c
-FONT_FILE = (pathlib.Path(__file__).resolve().parents[3] / "managed_components" / "lvgl__lvgl" / "scripts" /
+FONT_FILE = (pathlib.Path(__file__).resolve().parents[3] / "devices" / "rifle" / "managed_components" / "lvgl__lvgl" / "scripts" /
              "generators" / "built_in_font" / "Montserrat-Medium.ttf")
 LINE_PX = {18: 21, 20: 22, 24: 27}
 TRIM_INSET_PX = 14
@@ -127,7 +127,7 @@ TRIM_INSET_PX = 14
 def _font(size):
     from PIL import ImageFont
     if not FONT_FILE.exists():
-        raise SystemExit(f"{FONT_FILE} not found: build the firmware once (idf.py reconfigure) to fetch LVGL")
+        raise SystemExit(f"{FONT_FILE} not found: build the unit's firmware once (idf.py -C devices/rifle reconfigure) to fetch LVGL")
     return ImageFont.truetype(str(FONT_FILE), size)
 
 

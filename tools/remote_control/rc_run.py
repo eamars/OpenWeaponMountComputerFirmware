@@ -72,7 +72,7 @@ CRASH_MARKERS = (RESET_MARKER, "Guru Meditation", ABORT_MARKER)  # expected in t
 # Every @ok reply starts with the command's own prefix, so a stale reply cannot answer the next command
 REPLY_PREFIXES = {
     "help": "@ok help",
-    "state": "@ok tile=",
+    "state": ("@ok tile=", "@ok station "),  # the unit's, the planning station's (ADR-035)
     "stats": "@ok free_int=",
     "sleep": "@ok sleep",
     "lastreset": "@ok lastreset",
@@ -80,6 +80,9 @@ REPLY_PREFIXES = {
     "grav": "@ok grav",
     "bt": "@ok bt",
     "pmic": "@ok pmic",
+    "power": "@ok power",       # the planning station's supply (ADR-035)
+    "motion": "@ok motion",
+    "time": "@ok time",
     "snap": "@ok snap",
     "outline": "@ok outline",
     "kestrel": "@ok kestrel",
@@ -107,6 +110,10 @@ REPLY_PREFIXES = {
     "stage": "@ok stage",
     "weather": "@ok weather",
     "solve": "@ok solve",
+    # the planning station's own (devices/station/main/tools/st_remote.h)
+    "key": "@ok key",
+    "open": "@ok open",
+    "ls": "@ok ls",
 }
 FAILURE_MARKERS = (
     RESET_MARKER,

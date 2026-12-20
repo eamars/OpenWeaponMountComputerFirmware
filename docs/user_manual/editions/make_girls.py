@@ -4,6 +4,7 @@
     venv/Scripts/python docs/user_manual/editions/make_girls.py claude|deepseek --mood focus|worried|cheer|teach
     venv/Scripts/python docs/user_manual/editions/make_girls.py --extend art/<name>.png [left top right]
     venv/Scripts/python docs/user_manual/editions/make_girls.py --faces <XiaomanHID checkout>
+    venv/Scripts/python docs/user_manual/editions/make_girls.py claude|deepseek --rail [sky|glasses|cut <png>]
 
 A pose is drawn new by her character route (Anima Turbo with her LoRA): art/<girl>_<pose>_<n>.png. A mood is her
 explaining picture (art/<girl>_explain_2.png) edited by Qwen-Image's edit route, so her face, outfit and style stay
@@ -18,7 +19,12 @@ white. Anything white she holds (a whiteboard) needs a closed frame and a grey f
 --faces cuts her round faces (art/faces/<girl>_<expression>.png, 512 px, still on their white paper) from the
 expression set of XiaomanHID, the owner's desktop companion with the same two girls
 (tools/face_bake/characters/<girl>/seeds): the station says its one-line words beside her smile (ADR-035), the timer
-shows her happy and her eyes closed (ADR-036)."""
+shows her happy and her eyes closed (ADR-036).
+
+--rail is her picture for the station's rail (ADR-035), a tall window into her world: three scenes drawn by her
+character route (art/<girl>_scene_<n>.png); `sky` grows the pick's sky upwards by Qwen's extend, so her face can sit
+low; `glasses` puts proper eye protection on her (a tinted wraparound shield, never reading glasses); `cut` cuts the pick to the rail's shape (RAIL_CUT: her face between the fourth action and the status lines) as
+art/<girl>_rail.jpg."""
 import json
 import pathlib
 import sys
@@ -111,6 +117,81 @@ MOODS.update({
 })
 
 
+# The station's rail (ADR-035): her world, its sky grown upwards, and where the rail is cut from it
+RAIL_SCENES = {
+    # on a range in her own world, ear protection and shooting glasses on, looking left: the rail stands on the
+    # right (35.18), so she looks at the page, as a spotter watches the shooter's work
+    "claude": "cowboy shot, standing, wearing orange over-ear ear protection headphones, wearing clear safety glasses, "
+              "looking to the left, three-quarter view, gentle smile, at an outdoor rifle range, a black bolt-action "
+              "precision rifle with a scope resting on a wooden shooting bench beside her, small steel targets far "
+              "away on a green hillside, orange flowers along the range, falling orange petals, warm golden afternoon "
+              "light, cream and peach sky, soft pastel colours, bright, high key, headroom, scenery above her",
+    "deepseek": "cowboy shot, standing, wearing navy blue over-ear ear protection headphones, wearing clear safety "
+                "glasses, looking to the left, three-quarter view, smile, at a seaside rifle range on a grassy cliff, "
+                "a black bolt-action precision rifle with a scope and a bipod resting on a shooting mat beside her, "
+                "small steel targets far away along the shore, the bright turquoise ocean behind, two whales breaching "
+                "in the sea, sea spray, soft pastel colours, bright, high key, headroom, scenery above her",
+}
+RAIL_SKY = {
+    "claude": ("more of the warm golden evening sky above the range, soft peach clouds, orange petals drifting in the "
+               "air, the same art style and colours", 640),
+    "deepseek": ("more of the bright blue summer sky above the sea, soft white clouds, a few seabirds, the same art "
+                 "style and colours", 384),
+}
+# Eye protection, never reading glasses: a wraparound shield, tinted, her eyes still seen through it
+RAIL_GLASSES = {
+    "claude": "amber orange tinted",
+    "deepseek": "light ice blue tinted",
+}
+GLASSES = ("Replace her glasses with sporty wraparound shooting safety glasses: one single curved {tint} lens shield "
+           "across both eyes that wraps around to the sides of her face, side shields, a thin black sporty frame along "
+           "the top, black arms over her ears under the ear protection. No round frames, no reading glasses. Her eyes "
+           "and expression stay clearly visible through the tinted lens. Keep her face, hair, ear protection, outfit, "
+           "pose, the background, the art style and the colours the same.")
+# Her rail as the stage stands (a proposal on the canvas): the same picture, only her face and a hand changed
+RAIL_MOODS = {
+    "sent": "Change her expression to a bright happy open-mouthed smile, eyes closed in delight. Raise one hand close "
+            "beside her cheek in a thumbs-up, the thumb at the height of her eyes, the hand touching her hair. Keep her shooting glasses, ear protection, face, hair, outfit, the background, the art style "
+            "and the colours the same.",
+    "worried": "Change her expression to worried: eyebrows raised and drawn together, a small unsure frown, a small "
+               "sweat drop by her head. Raise one hand to touch the side of her ear protection, at the height of "
+               "her eyes, as if listening hard. Keep her shooting glasses, ear protection, face, hair, outfit, the background, the art style and "
+               "the colours the same.",
+}
+RAIL_CUT = {"claude": (245, 71, 400), "deepseek": (255, 255, 420)}   # her eyes just under the fourth action      # left, top, width in the grown pick; 224:704
+
+
+def rail(name, args):
+    girl = GIRLS[name]
+    if not args:
+        run(girl["workflow"], {"prompt": girl["identity"] + RAIL_SCENES[name], "batch_size": 3, "seed": 20261220,
+                               "width": 704, "height": 1536}, ART / f"{name}_scene")
+    elif args[0] == "sky":
+        prompt, top = RAIL_SKY[name]
+        png = pathlib.Path(args[1])
+        for i, seed in enumerate(SEEDS[:2]):
+            run("qwen-image-2.1-edit", {"prompt": prompt, "extend": {"left": 0, "top": top, "right": 0},
+                                        "seed": seed, "input_image": upload(png)}, png.with_name(f"{png.stem}_sky{i}"))
+    elif args[0] == "glasses":
+        png = pathlib.Path(args[1])
+        prompt = GLASSES.format(tint=RAIL_GLASSES[name])
+        for i, seed in enumerate(SEEDS):
+            run("qwen-image-2.1-edit", {"prompt": prompt, "seed": seed, "input_image": upload(png)},
+                png.with_name(f"{png.stem}_eyes{i}"))
+    elif args[0] == "mood":
+        png = pathlib.Path(args[2])
+        for i, seed in enumerate(SEEDS):
+            run("qwen-image-2.1-edit", {"prompt": RAIL_MOODS[args[1]], "seed": seed, "input_image": upload(png)},
+                png.with_name(f"{name}_rail_{args[1]}{i}"))
+    elif args[0] == "cut":
+        from PIL import Image
+        left, top, width = RAIL_CUT[name]
+        img = Image.open(args[1]).convert("RGB").crop((left, top, left + width, top + round(width * 704 / 224)))
+        out = ART / (f"{name}_rail_{args[2]}.jpg" if len(args) > 2 else f"{name}_rail.jpg")   # a mood's own
+        img.resize((448, 1408), Image.LANCZOS).save(out, quality=92)
+        print(out)
+
+
 def call(path, body=None):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(API + path, data=data, headers={"Content-Type": "application/json"})
@@ -180,6 +261,8 @@ def main():
         return
     name, girl = args[0], GIRLS[args[0]]
     ART.mkdir(exist_ok=True)
+    if args[1:2] == ["--rail"]:
+        return rail(name, args[2:])
     if args[1:2] == ["--mood"]:
         mood = args[2]
         source = upload(ART / f"{name}_explain_2.png")

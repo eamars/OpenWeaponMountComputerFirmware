@@ -1,0 +1,183 @@
+/*
+ * The match in use and what the station keeps beside it (ADR-035, agent.md "One stage: four parts"): the match file
+ * as printed, the shooter's additions (ranges found, directions aimed or typed) and the record (what was sent, when,
+ * in what wind). From them each stage's targets as the station uses them, and where the stage stands.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#include "match_model.h"
+#include "st_holds.h"
+
+#define ST_TARGETS_MAX 32
+
+typedef enum {
+    ST_STATE_TARGETS,   /* the matchbook names no target: Targets? */
+    ST_STATE_FIND,      /* a target has no range: Ranges? */
+    ST_STATE_DROPS,     /* ranges in, holds worked out, targets still to aim: Drops ready */
+    ST_STATE_READY,     /* aimed too: Ready */
+    ST_STATE_ON,        /* the one stage the rifle holds */
+    ST_STATE_AGAIN,     /* on the rifle, and the wind moved its holds since: Send again */
+    ST_STATE_SENT,      /* sent before, shot and done */
+    ST_STATE_PLAN,      /* no holds to work out (no rifle, or no resolver): the stage as printed */
+    ST_STATE_CANT,      /* the file makes it impossible to plan (no number, a shot at a target it lacks): Can't plan */
+    ST_STATE_CHECK,     /* a range nobody can shoot: Check range */
+    ST_STATE_BEYOND,    /* every target past the rifle's reach: Beyond reach */
+} st_state_t;
+
+typedef struct {
+    const match_target_t *t;
+    match_range_t range;        /* in use: found at the stage, else as printed */
+    bool found;                 /* the range was added by the shooter, not printed */
+    bool has_bearing;
+    double bearing_deg;         /* from north, as the unit's compass gives it */
+    bool aimed;                 /* aimed with the station; else typed */
+    bool pulled;                /* taken out at the match (35.7): kept in the table, struck through, not on the rifle */
+    bool bad_range;             /* a range nobody can shoot (not 1 to 3000 m): kept as written, no holds */
+} st_target_t;
+
+typedef struct {
+    const match_stage_t *s;
+    int n;                      /* its targets, no-shoots left out */
+    st_target_t t[ST_TARGETS_MAX];
+    st_state_t state;
+    bool sent;                  /* sent to the rifle at least once (its record says so) */
+    char sent_at[8];            /* when it was last sent, "08:42"; "" when never, or sent while the clock was not set */
+    double sent_wind_ms, sent_gust_ms, sent_from_deg;
+    char cant[112];             /* why it can't be planned, "" when it can */
+    bool changed;               /* changed at the match (35.7) */
+    bool change_unsent;         /* changed since it was sent: it goes again */
+    char changed_at[8];         /* when, "10:40"; "" when made while the clock was not set */
+    char change_note[128];      /* the change in words, under the matchbook's */
+} st_stage_t;
+
+/* One shot of a stage's order: where from, at what, how many rounds; `was` the target it replaced at a change */
+typedef struct {
+    char label[24];
+    char target[12];
+    int rounds;
+    char was[12];
+} st_shot_t;
+
+#define ST_SHOTS_MAX 32
+#define ST_REASONS 4
+extern const char *const st_reasons[ST_REASONS];   /* why a stage is changed, as 35.7 offers them */
+
+/* Loads the match in the card's matches/<name>/; false, with why, when it can't be read */
+bool st_data_load(const char *name, char *problem, int len);
+
+/* The match in use, or NULL */
+const match_t *st_data_match(void);
+
+/* Each stage of it, as the station uses it */
+void st_data_stage(int i, st_stage_t *out);
+
+/* The stage Enter opens: the first not yet sent */
+int st_data_next(void);
+
+/* A target's range, found at the stage (typed), kept beside the match file; false when it can't be saved */
+bool st_data_set_range(int stage, const char *target, double value, bool yards);
+
+/* A target's direction from north: aimed with the station (with its inclination), or typed */
+bool st_data_set_bearing(int stage, const char *target, double bearing_deg, bool aimed, double inclination_deg);
+
+/* What a match file holds and lacks (35.6), said before it is used: each check a heading, whether it is all there
+ * (when not, the heading is a tag), and a line of detail */
+typedef struct {
+    char words[64];
+    bool ok;
+    char detail[128];
+} st_check_t;
+
+#define ST_CHECKS_MAX 16
+
+typedef struct {
+    bool refused;               /* not a match file the station can use: `refusal` says why, and nothing changed */
+    char refusal[200];
+    int problems;               /* things to check in the file itself (35.9); the checks are those, else the content */
+    char name[96];              /* the match's own name */
+    char folder[64];            /* its folder under the card's matches/ */
+    char date[11];
+    int stages, rounds, targets, with_range;
+    st_check_t checks[ST_CHECKS_MAX];
+    int n_checks;
+} st_summary_t;
+
+/* Why a file can't be used, in plain words, from match_read's problem; ends "Nothing on the station changed." */
+void st_data_refusal_words(const char *problem, char *out, size_t len);
+
+/* The matches on the card, the newest first */
+int st_data_matches(st_summary_t *out, int max);
+
+/* A target's line for its wind hold, a bearing: its own once aimed; else T1's, as on the unit; before T1 is aimed,
+ * the line the wind was read against. *known false when there is none (a wind typed as a bearing, nothing aimed). */
+double st_data_line(const st_stage_t *st, int i, bool *known);
+
+/* Send a stage to the rifle: offered until the rifle's Pull reads it (35.11 "Waiting for Pull"), kept beside the
+ * match (plan.json "offered") so a link that drops or a restart loses nothing; the rifle link offers it again when the
+ * rifle connects (ADR-035 step 6). False when the rifle can't be reached. */
+bool st_data_send(int stage);
+
+/* The stage waiting for the rifle's Pull, or -1 */
+int st_data_waiting(void);
+
+/* The rifle's Pull read the stage offered: recorded as sent now, with the wind in use, and the one on the rifle */
+void st_data_pulled(void);
+
+/* The stage that just landed on the rifle, once: for the tick drawn in (35.11); -1 after */
+int st_data_landed(void);
+
+/* Called after the station's data changed outside a page (a Pull, the wind): the UI makes its page again */
+void st_data_on_change(void (*cb)(void));
+
+/* The match in use's checks (35.9: "8 to check" beside Load a match) */
+void st_data_checks(st_summary_t *out);
+
+/* The stages in the order shown: by number, those with none last, two with one number in the file's order */
+int st_data_order(int *out, int max);
+
+/* The match in use's folder, "" with none */
+const char *st_data_in_use(void);
+
+/* The stage's shot order: as changed at the match, else as printed (its steps, one shot an engagement) */
+int st_data_shots(int stage, st_shot_t *out, int max);
+
+/* The order as printed, ignoring a change */
+int st_data_printed_shots(int stage, st_shot_t *out, int max);
+
+/* Keeps a change made at the match: the targets pulled, the new order, why (one of st_reasons) */
+bool st_data_set_change(int stage, const char *const *pulled, int n_pulled, const st_shot_t *shots, int n_shots,
+                        int reason);
+
+/* Back to the stage as printed */
+bool st_data_clear_change(int stage);
+
+/* A change made at the match on a stage that a corrected edition since changed too: kept until the shooter keeps or
+ * drops it (plan.json's changed.to_decide) */
+bool st_data_to_decide(int stage);
+
+/* How to shoot a stage (35.10): the way chosen, and for each shot of its order whether it is dialled (else held) */
+typedef enum { ST_WAY_NONE = -1, ST_WAY_EACH, ST_WAY_ONCE, ST_WAY_HOLD, ST_WAYS } st_way_t;
+extern const char *const st_way_names[ST_WAYS];
+st_way_t st_data_plan(int stage, bool *dial, int max);
+bool st_data_set_plan(int stage, st_way_t way, const bool *dial, int n);
+
+/* A target's row on the rifle's card: its holds now, and the row's letter; targets with the same holds share a row */
+typedef struct {
+    bool has;                   /* holds worked out (a resolver, a rifle, a wind, a range, not pulled) */
+    st_hold_t h;
+    char key[24];               /* the holds as shown */
+    char letter;
+} st_row_t;
+
+/* Each target's row; the number of rows the stage takes on the rifle's card */
+int st_data_rows(const st_stage_t *st, st_row_t *rows);
+
+/* A wind hold as the screens and the reading write it: "R0.6", "L1.2" (its side, mil to a tenth) */
+void st_data_hold_words(bool right, double mil, char *out, size_t len);
+
+/* A range as printed, to check against the paper: "113 m", "412 yd", "≈488 m" when approximate (`plain`:
+ * "~488 m", for an agent); "?" when there is none */
+void st_data_range_words(match_range_t r, bool plain, char *out, size_t len);

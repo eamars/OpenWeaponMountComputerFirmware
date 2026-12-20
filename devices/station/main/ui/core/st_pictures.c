@@ -1,0 +1,409 @@
+#include "st_pictures.h"
+
+#include "st_frame.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "st_platform.h"
+#include "st_theme.h"
+
+/* How wide caption words are (for words set to end at a place) */
+static float st_text_px(const char *t) {
+    lv_point_t p;
+    lv_text_get_size(&p, t, st_font(ST_CAP), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return (float)p.x;
+}
+
+#define RAD(d) ((d) * 3.14159265358979323846 / 180.0)
+
+lv_obj_t *st_panel(lv_obj_t *parent, int x, int y, int w, int h) {
+    lv_obj_t *p = lv_obj_create(parent);
+    lv_obj_remove_style_all(p);
+    lv_obj_set_pos(p, x, y);
+    lv_obj_set_size(p, w, h);
+    lv_obj_set_scrollable(p, false);
+    lv_obj_set_clickable(p, false);
+    st_raised(p);                               /* a lighter shade of the page, never a white box (35.18) */
+    lv_obj_set_style_clip_corner(p, true, 0);
+    return p;
+}
+
+/* ---- drawing helpers -------------------------------------------------------------------------------------------- */
+
+static void line(lv_layer_t *layer, float x1, float y1, float x2, float y2, lv_color_t c, int w, bool round_ends,
+                 int dash, int gap) {
+    lv_draw_line_dsc_t d;
+    lv_draw_line_dsc_init(&d);
+    d.p1.x = x1;
+    d.p1.y = y1;
+    d.p2.x = x2;
+    d.p2.y = y2;
+    d.color = c;
+    d.width = w;
+    d.round_start = d.round_end = round_ends;
+    if (dash <= 0) {
+        lv_draw_line(layer, &d);
+        return;
+    }
+    /* dashes drawn one by one: LVGL dashes only lines along an axis */
+    float len = hypotf(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+    for (float at = 0; at < len; at += (float)(dash + gap)) {
+        float end = fminf(at + (float)dash, len);
+        d.p1.x = x1 + ux * at;
+        d.p1.y = y1 + uy * at;
+        d.p2.x = x1 + ux * end;
+        d.p2.y = y1 + uy * end;
+        lv_draw_line(layer, &d);
+    }
+}
+
+static void dot(lv_layer_t *layer, float x, float y, int r, lv_color_t c) {
+    lv_draw_arc_dsc_t d;
+    lv_draw_arc_dsc_init(&d);
+    d.center.x = (int32_t)lroundf(x);
+    d.center.y = (int32_t)lroundf(y);
+    d.radius = r;
+    d.width = r;
+    d.start_angle = 0;
+    d.end_angle = 360;
+    d.color = c;
+    lv_draw_arc(layer, &d);
+}
+
+/* An arrow's head at (x, y), pointing along (hx, hy), `len` long and `half` wide each side */
+static void head(lv_layer_t *layer, float x, float y, float hx, float hy, float len, float half, lv_color_t c) {
+    lv_draw_triangle_dsc_t t;
+    lv_draw_triangle_dsc_init(&t);
+    t.p[0].x = x;
+    t.p[0].y = y;
+    t.p[1].x = x + len * hx - half * hy;
+    t.p[1].y = y + len * hy + half * hx;
+    t.p[2].x = x + len * hx + half * hy;
+    t.p[2].y = y + len * hy - half * hx;
+    t.color = c;
+    t.opa = LV_OPA_COVER;
+    lv_draw_triangle(layer, &t);
+}
+
+/* Words with their baseline at y: left of x, centred on it or right of it, as SVG's text-anchor */
+static void words(lv_layer_t *layer, const char *text, float x, float baseline, int size, lv_color_t c,
+                  lv_text_align_t align) {
+    const lv_font_t *f = st_font(size);
+    int lh = lv_font_get_line_height(f);
+    int top = (int)lroundf(baseline) - (lh - f->base_line);
+    lv_draw_label_dsc_t d;
+    lv_draw_label_dsc_init(&d);
+    d.font = f;
+    d.color = c;
+    d.text = text;
+    d.text_local = 1;
+    d.align = align;
+    int ix = (int)lroundf(x);
+    lv_area_t a = {ix, top, ix + 200, top + lh};
+    if (align == LV_TEXT_ALIGN_CENTER) {
+        a.x1 = ix - 100;
+        a.x2 = ix + 100;
+    }
+    lv_draw_label(layer, &d, &a);
+}
+
+/* ---- From above ------------------------------------------------------------------------------------------------- */
+
+static void above_draw(lv_event_t *e) {
+    lv_obj_t *obj = lv_event_get_target_obj(e);
+    const st_above_t *s = lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_content_coords(obj, &a);
+    float w = (float)lv_area_get_width(&a), h = (float)lv_area_get_height(&a);
+    float ox = (float)a.x1, oy = (float)a.y1, cx = ox + w / 2, cy = oy + h - 30;
+    double far = 0;
+    for (int i = 0; i < s->n; i++) {
+        far = fmax(far, s->marks[i].range_m);
+    }
+    if (s->needle) {
+        far = fmax(far, s->aim.range_m);
+    }
+    double px = far > 0 ? (h - 84) / far : 0;
+
+    if (s->wind_known) {                                /* the wind, coming in towards the shooter */
+        double wa = RAD(s->wind_from_deg - s->ref_deg);
+        float hx = (float)sin(wa), hy = (float)-cos(wa);
+        line(layer, cx + 250 * hx, cy + 250 * hy, cx + 150 * hx, cy + 150 * hy, st_c->accent, 5, true, 0, 0);
+        head(layer, cx + 150 * hx, cy + 150 * hy, hx, hy, 22, 11, st_c->accent);
+    }
+    for (int i = 0; i < s->n; i++) {
+        const st_mark_t *m = &s->marks[i];
+        double ta = RAD(m->bearing_deg - s->ref_deg);
+        float x = cx + (float)(m->range_m * px * sin(ta)), y = cy - (float)(m->range_m * px * cos(ta));
+        line(layer, cx, cy, x, y, st_c->frame, 2, false, 0, 0);
+        dot(layer, x, y, 9, st_c->ink);
+        words(layer, m->id, x - 14, y - 16, ST_CAP, st_c->ink, LV_TEXT_ALIGN_CENTER);
+    }
+    if (s->needle) {
+        double na = RAD(s->aim.bearing_deg - s->ref_deg);
+        float x = cx + (float)(s->aim.range_m * 1.08 * px * sin(na)), y = cy - (float)(s->aim.range_m * 1.08 * px * cos(na));
+        line(layer, cx, cy, x, y, st_c->ink, 4, false, 12, 8);
+        words(layer, s->aim.id, x + 16, y + 4, ST_CAP, st_c->ink, LV_TEXT_ALIGN_LEFT);
+    }
+    dot(layer, cx, cy, 12, st_c->ink);
+    if (s->north) {
+        double n = RAD(-s->ref_deg);
+        float sx = (float)sin(n), sy = (float)cos(n);
+        line(layer, ox + 52 - 26 * sx, oy + 64 + 26 * sy, ox + 52 + 26 * sx, oy + 64 - 26 * sy, st_c->caption, 4, true,
+             0, 0);
+        dot(layer, ox + 52 + 26 * sx, oy + 64 - 26 * sy, 6, st_c->caption);
+        words(layer, "N", ox + 52 + 50 * sx, oy + 64 - 50 * sy + 8, ST_CAP, st_c->caption, LV_TEXT_ALIGN_CENTER);
+    }
+}
+
+static void free_data(lv_event_t *e) {
+    lv_free(lv_event_get_user_data(e));
+}
+
+void st_from_above(lv_obj_t *panel, const st_above_t *what) {
+    st_above_t *s = lv_malloc(sizeof *s);
+    *s = *what;
+    lv_obj_add_event_cb(panel, above_draw, LV_EVENT_DRAW_MAIN_END, s);
+    lv_obj_add_event_cb(panel, free_data, LV_EVENT_DELETE, s);
+}
+
+/* ---- the wind's clock ------------------------------------------------------------------------------------------- */
+
+typedef struct {
+    double clock_deg;
+    void (*picked)(double);
+    char ref[16];               /* the reference target's name, at 12 */
+} ring_t;
+
+static void ring_geometry(lv_obj_t *obj, float *cx, float *cy, float *ro, float *ri) {
+    lv_area_t a;
+    lv_obj_get_content_coords(obj, &a);
+    float w = (float)lv_area_get_width(&a), h = (float)lv_area_get_height(&a);
+    *cx = a.x1 + w / 2;
+    *cy = a.y1 + h / 2;
+    *ro = fminf(w, h) / 2 - 20;
+    *ri = *ro - 96;
+}
+
+static void ring_draw(lv_event_t *e) {
+    lv_obj_t *obj = lv_event_get_target_obj(e);
+    const ring_t *r = lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    float cx, cy, ro, ri;
+    ring_geometry(obj, &cx, &cy, &ro, &ri);
+    lv_draw_arc_dsc_t band;
+    lv_draw_arc_dsc_init(&band);
+    band.center.x = (int32_t)cx;
+    band.center.y = (int32_t)cy;
+    band.radius = (uint16_t)ro;
+    band.width = 96;
+    band.start_angle = 0;
+    band.end_angle = 360;
+    band.color = st_c->card;
+    lv_draw_arc(layer, &band);
+    line(layer, cx, cy, cx, cy - ri + 14, st_c->ink, 3, false, 10, 8);        /* the reference line: 12 o'clock */
+    words(layer, r->ref, cx + 14, cy - ri + 40, ST_CAP, st_c->ink, LV_TEXT_ALIGN_LEFT);
+    double wa = RAD(r->clock_deg);
+    float hx = (float)sin(wa), hy = (float)-cos(wa);
+    line(layer, cx + (ri - 6) * hx, cy + (ri - 6) * hy, cx + 44 * hx, cy + 44 * hy, st_c->accent, 6, true, 0, 0);
+    head(layer, cx + 44 * hx, cy + 44 * hy, hx, hy, 24, 12, st_c->accent);
+    dot(layer, cx, cy, 11, st_c->ink);
+    float rm = ri + 48;
+    for (int hr = 1; hr <= 12; hr++) {
+        char t[4];
+        snprintf(t, sizeof t, "%d", hr);
+        double ha = RAD(hr * 30);
+        words(layer, t, cx + rm * (float)sin(ha), cy - rm * (float)cos(ha) + 11, ST_VALUE, st_c->ink,
+              LV_TEXT_ALIGN_CENTER);
+    }
+}
+
+static void ring_press(lv_event_t *e) {
+    lv_obj_t *obj = lv_event_get_target_obj(e);
+    ring_t *r = lv_event_get_user_data(e);
+    lv_point_t p;
+    lv_indev_get_point(lv_indev_active(), &p);
+    float cx, cy, ro, ri;
+    ring_geometry(obj, &cx, &cy, &ro, &ri);
+    double dx = p.x - cx, dy = p.y - cy;
+    if (hypot(dx, dy) < 40) {
+        return;                                         /* the middle says nothing about a side */
+    }
+    double deg = fmod(atan2(dx, -dy) * 180 / 3.14159265358979323846 + 360, 360);
+    deg = fmod(round(deg / 15) * 15, 360);              /* 0:30 steps */
+    if (deg != r->clock_deg) {
+        r->clock_deg = deg;
+        lv_obj_invalidate(obj);
+        if (r->picked) {
+            r->picked(deg);
+        }
+    }
+}
+
+void st_wind_ring(lv_obj_t *panel, const char *ref, double clock_deg, void (*picked)(double clock_deg)) {
+    ring_t *r = lv_malloc(sizeof *r);
+    st_copy(r->ref, sizeof r->ref, ref);
+    r->clock_deg = clock_deg;
+    r->picked = picked;
+    lv_obj_set_clickable(panel, true);
+    lv_obj_add_event_cb(panel, ring_draw, LV_EVENT_DRAW_MAIN_END, r);
+    lv_obj_add_event_cb(panel, ring_press, LV_EVENT_PRESSING, r);
+    lv_obj_add_event_cb(panel, free_data, LV_EVENT_DELETE, r);
+}
+
+/* ---- the wind of the last ten minutes (35.4) ----------------------------------------------------------------- */
+
+typedef struct {
+    st_reading_t *r;
+    int n;
+    double window_min, mean_from;
+    bool mean_known;
+} wind_pic_t;
+
+static void wind_free(lv_event_t *e) {
+    wind_pic_t *w = lv_event_get_user_data(e);
+    lv_free(w->r);
+    lv_free(w);
+}
+
+static wind_pic_t *wind_copy(const st_reading_t *r, int n, double window_min, bool mean_known, double mean_from) {
+    wind_pic_t *w = lv_malloc(sizeof *w);
+    w->r = lv_malloc(sizeof *r * (size_t)(n > 0 ? n : 1));
+    memcpy(w->r, r, sizeof *r * (size_t)n);
+    w->n = n;
+    w->window_min = window_min;
+    w->mean_known = mean_known;
+    w->mean_from = mean_from;
+    return w;
+}
+
+static void dot_opa(lv_layer_t *layer, float x, float y, int r, lv_color_t c, lv_opa_t opa) {
+    lv_draw_arc_dsc_t d;
+    lv_draw_arc_dsc_init(&d);
+    d.center.x = (int32_t)lroundf(x);
+    d.center.y = (int32_t)lroundf(y);
+    d.radius = r;
+    d.width = r;
+    d.start_angle = 0;
+    d.end_angle = 360;
+    d.color = c;
+    d.opa = opa;
+    lv_draw_arc(layer, &d);
+}
+
+static void ring_line(lv_layer_t *layer, float cx, float cy, float r, int width, lv_color_t c) {
+    lv_draw_arc_dsc_t d;
+    lv_draw_arc_dsc_init(&d);
+    d.center.x = (int32_t)lroundf(cx);
+    d.center.y = (int32_t)lroundf(cy);
+    d.radius = (uint16_t)lroundf(r + width / 2.0f);
+    d.width = width;
+    d.start_angle = 0;
+    d.end_angle = 360;
+    d.color = c;
+    lv_draw_arc(layer, &d);
+}
+
+static void dial_draw(lv_event_t *e) {
+    lv_obj_t *obj = lv_event_get_target_obj(e);
+    const wind_pic_t *w = lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_content_coords(obj, &a);
+    float size = (float)lv_area_get_width(&a), c = size / 2, r = size / 2 - 30;
+    float ox = (float)a.x1, oy = (float)a.y1;
+    double strongest = 0;
+    for (int i = 0; i < w->n; i++) {
+        strongest = fmax(strongest, w->r[i].speed_ms);
+    }
+    int top = 2 * (int)ceil(strongest / 2);         /* the outer ring: the strongest read, in 2 m/s */
+    top = top < 2 ? 2 : top;
+    for (int v = 2; v <= top; v += 2) {
+        ring_line(layer, ox + c, oy + c, r * v / top, 2, st_c->frame);
+    }
+    char t[12];
+    snprintf(t, sizeof t, "%d", top);
+    words(layer, t, ox + c + 6, oy + c - r + 26, ST_CAP, st_c->caption, LV_TEXT_ALIGN_LEFT);
+    static const char *const NESW[4] = {"N", "E", "S", "W"};
+    for (int k = 0; k < 4; k++) {
+        double g = RAD(k * 90);
+        words(layer, NESW[k], ox + c + (r + 16) * (float)sin(g), oy + c - (r + 16) * (float)cos(g) + 8, ST_CAP,
+              st_c->caption, LV_TEXT_ALIGN_CENTER);
+    }
+    if (w->mean_known) {                            /* the average, under the readings so none is hidden */
+        double m = RAD(w->mean_from);
+        line(layer, ox + c, oy + c, ox + c + r * 0.95f * (float)sin(m), oy + c - r * 0.95f * (float)cos(m), st_c->accent,
+             5, true, 0, 0);
+    }
+    bool dense = w->n > 30;
+    for (int i = 0; i < w->n; i++) {
+        const st_reading_t *x = &w->r[i];
+        if (!x->has_bearing) {
+            continue;
+        }
+        double b = RAD(x->from_deg);
+        float px = ox + c + r * (float)(x->speed_ms / top * sin(b)), py = oy + c - r * (float)(x->speed_ms / top * cos(b));
+        bool inside = x->ago_min <= w->window_min;
+        lv_opa_t opa = dense ? (inside ? 230 : 64) : (inside ? LV_OPA_COVER : 77);
+        dot_opa(layer, px, py, dense ? 3 : 8, st_c->ink, opa);
+    }
+}
+
+void st_wind_dial(lv_obj_t *panel, const st_reading_t *r, int n, double window_min, bool mean_known,
+                  double mean_from) {
+    wind_pic_t *w = wind_copy(r, n, window_min, mean_known, mean_from);
+    lv_obj_add_event_cb(panel, dial_draw, LV_EVENT_DRAW_MAIN_END, w);
+    lv_obj_add_event_cb(panel, wind_free, LV_EVENT_DELETE, w);
+}
+
+static void strip_draw(lv_event_t *e) {
+    lv_obj_t *obj = lv_event_get_target_obj(e);
+    const wind_pic_t *w = lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    float ox = (float)a.x1, oy = (float)a.y1, wd = (float)lv_area_get_width(&a), ht = (float)lv_area_get_height(&a);
+    const float pl = 52, pr = 12, pt = 12, pb = 40, smax = 6;
+    float gw = wd - pl - pr, gh = ht - pt - pb;
+#define SX(ago) (ox + pl + gw * (float)(10 - (ago)) / 10)
+#define SY(sp) (oy + pt + gh - (float)(sp) / smax * gh)
+    lv_draw_rect_dsc_t shade;
+    lv_draw_rect_dsc_init(&shade);
+    shade.bg_color = st_c->accent;
+    shade.bg_opa = 36;                              /* 0.14 */
+    lv_area_t sa = {(int32_t)SX(w->window_min), (int32_t)(oy + pt), (int32_t)SX(0), (int32_t)(oy + pt + gh)};
+    lv_draw_rect(layer, &shade, &sa);
+    for (int v = 0; v <= 6; v += 3) {
+        line(layer, ox + pl, SY(v), ox + pl + gw, SY(v), st_c->frame, 1, false, 0, 0);
+        char t[4];
+        snprintf(t, sizeof t, "%d", v);
+        words(layer, t, ox + pl - 10 - st_text_px(t), SY(v) + 8, ST_CAP, st_c->caption, LV_TEXT_ALIGN_LEFT);
+    }
+    bool joined = w->n > 30;                        /* a meter's every second as a line; a Kestrel's as dots */
+    for (int i = 0; i < w->n; i++) {
+        const st_reading_t *x = &w->r[i];
+        if (joined) {
+            if (i > 0) {
+                line(layer, SX(w->r[i - 1].ago_min), SY(w->r[i - 1].speed_ms), SX(x->ago_min), SY(x->speed_ms),
+                     st_c->ink, 3, true, 0, 0);
+            }
+        } else if (x->has_bearing) {
+            dot(layer, SX(x->ago_min), SY(x->speed_ms), 8 + 1, st_c->ink);
+        } else {
+            ring_line(layer, SX(x->ago_min), SY(x->speed_ms), 8 - 1.5f, 3, st_c->ink);
+        }
+    }
+    words(layer, "10 min ago", ox + pl, oy + ht - 8, ST_CAP, st_c->caption, LV_TEXT_ALIGN_LEFT);
+    words(layer, "now", ox + pl + gw - st_text_px("now"), oy + ht - 8, ST_CAP, st_c->caption, LV_TEXT_ALIGN_LEFT);
+#undef SX
+#undef SY
+}
+
+void st_speed_strip(lv_obj_t *box, const st_reading_t *r, int n, double window_min) {
+    wind_pic_t *w = wind_copy(r, n, window_min, false, 0);
+    lv_obj_add_event_cb(box, strip_draw, LV_EVENT_DRAW_MAIN_END, w);
+    lv_obj_add_event_cb(box, wind_free, LV_EVENT_DELETE, w);
+}

@@ -781,89 +781,158 @@ def with_boot_screens(file, inner, t):
 # Its boards are drawn in her skin by the station's own script (station_boards.set_skin: the colours by role, her face
 # beside the station's one-line words, her picture on the empty Match page); here they get her page and her words.
 STATION = HERE.parents[2] / "docs" / "developments_plans" / "ADR-035-planning_station" / "boards"
+# Her picture and words for each board, by its file: the boards' order is the menu tree's and may change again.
 STATION_ART = {
-    "claude": ["teach", "tablet", "explain_2", "sight", "kestrel", "wink_0", "tablet", "focus", "tap", "worried",
-               "teach", "explain_2", "wink_0", "binoculars", "focus", "stopwatch", "cheer", "explain_2"],
-    "deepseek": ["teach", "tablet", "rifle_screen", "aim", "wink_2", "rifle_up", "tablet", "focus", "explain_2",
-                 "worried", "teach", "explain_2", "wink_2", "cheer", "focus", "stopwatch", "cheer", "explain_2"],
+    "claude": {"35.0_station_tree": "teach", "35.0_station_first": "tablet", "35.1_station_match": "tablet",
+               "35.6_station_load": "tablet", "35.2_station_stage": "explain_2", "35.10_station_plan": "teach",
+               "35.3_station_ranges": "sight", "35.7_station_change": "focus", "35.15_station_timer": "stopwatch",
+               "35.16_station_truing": "cheer", "35.14_station_ipsc": "focus", "35.13_station_practice": "binoculars",
+               "35.4_station_weather": "kestrel", "35.5_station_rifles": "wink_0", "35.12_station_settings": "wink_0",
+               "35.17_station_ideas": "explain_2", "35.18_station_frame": "teach", "35.8_station_keys": "tap",
+               "35.9_station_extremes": "worried", "35.11_station_motion": "explain_2",
+               "35.20_station_rail_moods": "cheer"},
+    "deepseek": {"35.0_station_tree": "teach", "35.0_station_first": "wink_2", "35.1_station_match": "tablet",
+                 "35.6_station_load": "tablet", "35.2_station_stage": "rifle_screen", "35.10_station_plan": "teach",
+                 "35.3_station_ranges": "aim", "35.7_station_change": "focus", "35.15_station_timer": "stopwatch",
+                 "35.16_station_truing": "cheer", "35.14_station_ipsc": "focus", "35.13_station_practice": "cheer",
+                 "35.4_station_weather": "wink_2", "35.5_station_rifles": "rifle_up", "35.12_station_settings": "wink_2",
+                 "35.17_station_ideas": "explain_2", "35.18_station_frame": "teach", "35.8_station_keys": "explain_2",
+                 "35.9_station_extremes": "worried", "35.11_station_motion": "explain_2",
+                 "35.20_station_rail_moods": "cheer"},
 }
 STATION_SAY = {
-    "claude": [
-        "Four parts on my rail, each named for what you came to do ♪ Every change is kept the moment you make it: "
-        "there's no Save to forget.",
-        "The whole match on one page, a card a stage ♪ Each says how far its targets are and where it stands with the "
-        "rifle. A yellow tag means look here!",
-        "The holds are the biggest thing I show, so you can read them at arm's length ♪ <b>Send to the rifle</b>, then "
-        "Pull on the rifle.",
-        "My resolver, as the unit has it, just bigger ♪ Each target's range and direction, typed from paper or aimed "
-        "in the field; then the wind, and north.",
-        "Where my weather comes from, its values, and ten minutes of wind ♪ The wind in use is taken from those "
-        "readings.",
-        "Keep as many rifles as you like ♪ Type to find one; the one you use most comes first. Removed one by "
-        "mistake? It can be undone.",
-        "A match comes as a match file, on my card or over Wi-Fi ♪ Before you use it, I tell you what it holds and "
-        "what it lacks.",
-        "The match director changed a stage? Change it here as they say ♪ The matchbook stays as printed; I keep the "
-        "change beside it, with why.",
-        "My keyboard stays on ♪ The keys the field needs are one key each along the edges, where a gloved thumb "
-        "finds them by feel.",
-        "Too many stages, words too long, a file written badly, or no match file at all? I have a rule for each, "
-        "drawn here ♪",
-        "How to shoot is your call: dial the first and hold the rest, dial each, or hold them all ♪ I keep your plan "
-        "and do the sums; I never choose.",
-        "One look for each state, on every page ♪ And I only move where it tells you something you'd otherwise miss.",
-        "My own settings: the list on the left, the page on the right ♪ My skin is in <b>Screen and keys</b>: "
-        "Standard, Claude or DeepSeek.",
-        "No match today? Practise on a target or a few typed by hand, or make a dope card to send or print ♪",
-        "IPSC has no dope, so the stage page is its plan ♪ The agent writes plans from the brief; you pick one or make "
-        "your own, then walk it.",
-        "Pair the StopWatch as my third link and it times the squad, stage by stage ♪ Each run's shots as it heard "
-        "them, then the hits.",
-        "Where your shots went tells me how fast the rifle really is ♪ I always offer the correction, and never use "
-        "it without your yes.",
-        "Ideas nobody asked for, drawn so you can judge them ♪ Each from what I already know, a small step on a page "
-        "I already have.",
-    ],
-    "deepseek": [
-        "Four doors on my rail, one for each thing you came to do~ Every change is kept right away, so there's no "
-        "Save to forget ♡",
-        "Your whole match, one card a stage~ Each shows how far its targets are and where it stands with the rifle. "
-        "A yellow tag means look here ♡",
-        "The holds are my biggest numbers, read from arm's length~ Tap <b>Send to the rifle</b>, then Pull on the "
-        "rifle, and they swim across ♡",
-        "Each target's range and direction, typed from paper or aimed out in the field~ The same resolver as the "
-        "unit, just bigger ♡",
-        "Where my weather comes from, and the wind of the last ten minutes~ The wind I use is taken from those "
-        "readings ♡",
-        "As many rifles as you like, the most used first~ Type to find one, edit it right where it is, and a removed "
-        "rifle can come back ♡",
-        "Bring me a match file on my card or over Wi-Fi~ Before we use it, I tell you what it holds and what's "
-        "missing ♡",
-        "Stage changed on the day? Change it as the director says~ The matchbook stays as printed; I keep the change "
-        "beside it, with why ♡",
-        "My keyboard stays on~ The keys you need in the field sit along the edges, one each, where a gloved thumb "
-        "finds them ♡",
-        "More than a page holds, words too long, a broken file~ I have a rule for each, drawn here from files made to "
-        "break me ♡",
-        "Dial the first and hold the rest, dial each, or hold them all? Your call~ I keep your plan and do the sums, "
-        "but I never choose ♡",
-        "Every state has one look, on every page~ I only move when it tells you something you might miss ♡",
-        "My settings: the list on the left, the page on the right~ Pick my skin in <b>Screen and keys</b>: Standard, "
-        "Claude or DeepSeek ♡",
-        "No match today? Type a target or a few to practise, or make a dope card to send to the rifle or print~ ♡",
-        "No dope in IPSC, so the stage is its plan~ The agent writes plans from the brief; pick one or make your own, "
-        "then walk it ♡",
-        "Pair the StopWatch as my third link~ It times the squad stage by stage: each run's shots as heard, then its "
-        "hits ♡",
-        "Where your shots went tells me the rifle's real speed~ I always offer the correction, and never apply it "
-        "without your yes ♡",
-        "Some ideas nobody asked for, drawn so you can judge~ Each from what I already know, a small step on a page I "
-        "already have ♡",
-    ],
+    "claude": {
+        "35.0_station_tree":
+            "Everything starts from my first page ♪ Each page sits under the one that opens it, and on my rail "
+            "its main action comes first, in orange.",
+        "35.0_station_first":
+            "With a match loaded I open on it; without one, here ♪ Practice, a dope card, the weather, your rifles "
+            "and my settings, one tap each.",
+        "35.1_station_match":
+            "The whole match on one page, a card a stage ♪ The next stage to shoot waits on my rail. A yellow tag "
+            "means look here!",
+        "35.6_station_load":
+            "A match comes as a match file, on my card or over Wi-Fi ♪ Open one and I tell you what it holds and "
+            "what it lacks.",
+        "35.2_station_stage":
+            "The holds, big enough for arm's length ♪ <b>Send</b>, then Pull on the rifle. Once it's there, the "
+            "squad's timer or your calls take How to shoot's place.",
+        "35.10_station_plan":
+            "How to shoot is your call: dial each, dial once and hold, or hold them all ♪ I keep your plan and do "
+            "the sums; I never choose.",
+        "35.3_station_ranges":
+            "My resolver, as the unit has it, just bigger ♪ Type each target's range in its row, aim its "
+            "direction, then set the wind on my clock.",
+        "35.7_station_change":
+            "The match director changed a stage? Change it here as they say ♪ Pull a target, move its shots, say "
+            "why, then send it again.",
+        "35.15_station_timer":
+            "Pair the StopWatch and it times the squad, stage by stage ♪ Each run's shots as it heard them, then "
+            "the hits.",
+        "35.16_station_truing":
+            "Where your shots went tells me how fast the rifle really is ♪ I always offer the correction, and "
+            "never use it until you say <b>Keep</b>.",
+        "35.14_station_ipsc":
+            "IPSC has no dope, so the stage is its plan ♪ The agent writes plans from the brief; pick one, then "
+            "walk it a place at a time.",
+        "35.13_station_practice":
+            "No match today? Practise on a target or a few typed by hand, or make a dope card to send or print ♪",
+        "35.4_station_weather":
+            "Where my weather comes from, and ten minutes of wind ♪ The wind in use is taken from those readings, "
+            "over 2, 5 or 10 minutes.",
+        "35.5_station_rifles":
+            "Bring your rifles from the Kestrel 5700 or Kestrel LiNK, as many as you like ♪ Type to find one. "
+            "Removed one by mistake? Put it back.",
+        "35.12_station_settings":
+            "My own settings: the list on the left, the open one beside it ♪ My skin is in <b>Screen</b>: "
+            "Standard, Claude or DeepSeek.",
+        "35.17_station_ideas":
+            "Ideas nobody asked for, drawn so you can judge them ♪ Each from what I already know, a small step on "
+            "a page I already have.",
+        "35.18_station_frame":
+            "Every page of mine is built the same: the page on the left, my rail on the right ♪ Each place "
+            "has a fixed size, so nothing gets wordy.",
+        "35.20_station_rail_moods":
+            "On the range with you, ear muffs on ♪ A thumbs-up when your stage is on the rifle, and a worried look "
+            "when something needs you.",
+        "35.8_station_keys":
+            "Enter is my main action and Esc is Back, on every page ♪ Press keys and a ring shows where they act; "
+            "touch a number and my numpad opens.",
+        "35.9_station_extremes":
+            "Too many stages, words too long, a file written badly, or no match file at all? I have a rule for "
+            "each, drawn here ♪",
+        "35.11_station_motion":
+            "One look for each state, on every page ♪ And I only move where it tells you something you'd "
+            "otherwise miss.",
+    },
+    "deepseek": {
+        "35.0_station_tree":
+            "It all starts on my first page~ Each page sits under the one that opens it, its main action first "
+            "on my rail, in orange ♡",
+        "35.0_station_first":
+            "Match loaded? I open right on it~ No match? Here: practice, a dope card, the weather, your rifles, my "
+            "settings, one tap each ♡",
+        "35.1_station_match":
+            "Your whole match, one card a stage~ The next stage to shoot waits on my rail. A yellow tag means look "
+            "here ♡",
+        "35.6_station_load":
+            "Bring me a match file on my card or over Wi-Fi~ Open one and I tell you what it holds and what's "
+            "missing ♡",
+        "35.2_station_stage":
+            "The holds are my biggest numbers~ Tap <b>Send</b>, then Pull on the rifle. Once they're across, the "
+            "squad's timer or your calls step in ♡",
+        "35.10_station_plan":
+            "Dial each, dial once and hold, or hold them all? Your call~ I keep your plan and do the sums, but I "
+            "never choose ♡",
+        "35.3_station_ranges":
+            "The same resolver as the unit, just bigger~ Type each range right in its row, aim each direction, "
+            "then turn the wind on my clock ♡",
+        "35.7_station_change":
+            "Stage changed on the day? Change it as the director says~ Pull a target, move its shots, say why, "
+            "then send it again ♡",
+        "35.15_station_timer":
+            "Pair the StopWatch with me~ It times the squad stage by stage: each run's shots as heard, then its "
+            "hits ♡",
+        "35.16_station_truing":
+            "Where your shots went tells me the rifle's real speed~ I always offer the correction, and never apply "
+            "it until you say <b>Keep</b> ♡",
+        "35.14_station_ipsc":
+            "No dope in IPSC, so the stage is its plan~ The agent writes plans from the brief; pick one, then walk "
+            "it place by place ♡",
+        "35.13_station_practice":
+            "No match today? Type a target or a few to practise, or make a dope card to send to the rifle or "
+            "print~ ♡",
+        "35.4_station_weather":
+            "Where my weather comes from, and the wind of the last ten minutes~ The wind I use is taken over 2, 5 "
+            "or 10 of them ♡",
+        "35.5_station_rifles":
+            "Bring rifles from your Kestrel 5700 or Kestrel LiNK, as many as you like~ Type to find one, and a "
+            "removed rifle can always come back ♡",
+        "35.12_station_settings":
+            "My settings: the list on the left, the open one beside it~ Pick my skin in <b>Screen</b>: "
+            "Standard, Claude or DeepSeek ♡",
+        "35.17_station_ideas":
+            "Some ideas nobody asked for, drawn so you can judge~ Each from what I already know, a small step on a "
+            "page I already have ♡",
+        "35.18_station_frame":
+            "Every page I show is built the same~ The page on the left, my rail on the right, each place a "
+            "fixed size so nothing gets wordy ♡",
+        "35.20_station_rail_moods":
+            "Glasses on, ears covered, watching your page from the rail~ Thumbs up when it's on the rifle, and I'll "
+            "fret with you when something's wrong ♡",
+        "35.8_station_keys":
+            "Enter is my main action and Esc is Back, on every page~ Press a key and a ring shows where it acts, "
+            "touch a number and my numpad pops up ♡",
+        "35.9_station_extremes":
+            "More than a page holds, words too long, a broken file~ I have a rule for each, drawn here from files "
+            "made to break me ♡",
+        "35.11_station_motion":
+            "Every state has one look, on every page~ I only move when it tells you something you might miss ♡",
+    },
 }
 STATION_CSS = """
-.girl .sb .scr{border-radius:6px!important;background-image:none!important;
-  box-shadow:0 0 0 3px {edge},0 12px 26px {shadow}!important}
+.girl .sb .scr{border-radius:6px!important;box-shadow:0 0 0 3px {edge},0 12px 26px {shadow}!important}
+.girl .sb .scr:not([data-bd]){background-image:none!important}
 .girl .sb{font-family:'Zen Maru Gothic',sans-serif}
 .girl .sb .scr{font-family:'IBM Plex Sans Condensed',sans-serif;font-weight:500}
 .girl .sb .rnd{border-radius:50%!important;box-shadow:none!important}
@@ -880,12 +949,12 @@ def station_boards(girl):
     sb.set_theme("light")
     sb.set_skin(girl)
     out = []
-    for i, (file, canvas_name, title, make) in enumerate(sb.BOARDS + pb.BOARDS):
+    for file, canvas_name, title, make in sb.BOARDS + pb.BOARDS:
         sb.SMALL.clear()
-        art = f"{girl}_{STATION_ART[girl][i]}.png"
+        art = f"{girl}_{STATION_ART[girl][file]}.png"
         if not (ART / art).exists():          # a picture still to be made: her explaining one stands in
             art = f"{girl}_explain_2.png"
-        out.append((file, canvas_name, title, sb.skinned(make()), STATION_SAY[girl][i], art))
+        out.append((file, canvas_name, title, sb.skinned(make()), STATION_SAY[girl][file], art))
     return out, sb
 
 
@@ -1006,7 +1075,7 @@ def main():
 
 def station_main(args, t, chrome):
     boards, sb = station_boards(args.girl)
-    boards_main(args, t, chrome, boards, sb.FONT_LINK, sb.overflows)
+    boards_main(args, t, chrome, boards, sb.FONT_LINK + sb.art_style(), sb.overflows)
 
 
 def timer_main(args, t, chrome):
@@ -1028,7 +1097,7 @@ def boards_main(args, t, chrome, boards, head, check):
         html = OUT / f"{args.girl}_{file}.html"
         png = OUT / f"{args.girl}_{file}.png"
         html.write_text(html_of(t, title, page(t, file, inner, None, say, art, width), extra), encoding="utf-8")
-        build.shoot(chrome, html, png, 9000, width)
+        build.shoot(chrome, html, png, 16000, width)
         height = measure(png)
         root = page(t, file, inner, height, say, art, width)
         html.write_text(html_of(t, title, root, extra), encoding="utf-8")

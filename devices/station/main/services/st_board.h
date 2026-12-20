@@ -1,0 +1,15 @@
+/*
+ * The Tab5's own hardware for the station (st_board_esp.c): started once at boot, after the screen. The station reads
+ * it through st_platform.h; these are for app_main and the remote control.
+ */
+#pragma once
+
+#include <stddef.h>
+
+void st_board_start(void);
+
+/* The motion sensor's newest readings, for the remote control's `motion` */
+void st_board_motion_raw(char *out, size_t len);
+
+/* The brightness kept in the settings, in percent */
+int st_board_brightness(void);

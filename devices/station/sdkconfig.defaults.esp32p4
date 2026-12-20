@@ -1,0 +1,57 @@
+# The Tab5's ESP32-P4 (ADR-035). The target is in sdkconfig.defaults; everything else is here.
+# The chip's revision is checked on the owner's Tab5 at its first start (step 5)
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_FREERTOS_HZ=1000
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+# The console on the USB-C port (the P4's USB Serial/JTAG), as on the unit: its log and the remote control
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+# The board's parts give their errors back, so a screen or card that does not start never restarts the station
+CONFIG_BSP_ERROR_CHECK=n
+# The C6, through ESP-Hosted, wired as ESP-Hosted's own Tab5 board has it (SDIO: CLK 12, CMD 13, D0-D3 11-8), its
+# reset on G15. The station starts it once the board has powered the C6 (an I/O expander's pin), never before
+# app_main, and a C6 that does not answer never restarts the P4
+CONFIG_ESP32P4_TAB5_C6_BOARD=y
+CONFIG_ESP_HOSTED_HOST_RESET_GPIO=15
+CONFIG_ESP_HOSTED_AUTO_CALL_INIT_BEFORE_APP_MAIN=n
+CONFIG_ESP_HOSTED_HOST_TRANSPORT_RESTART_ON_FAILURE=n
+# LVGL: the station's own fonts only (main/fonts), RGB565 as the panel takes it
+CONFIG_LV_COLOR_DEPTH_16=y
+# its memory from the heap (the PSRAM's 32 MB), not a fixed 64 KB pool: a match of fifteen stages needs more
+CONFIG_LV_USE_CLIB_MALLOC=y
+CONFIG_LV_FONT_MONTSERRAT_14=y
+CONFIG_LV_USE_FLOAT=y
+CONFIG_LV_USE_OBSERVER=y
+# the remote control's copy of the screen (snap)
+CONFIG_LV_USE_SNAPSHOT=y
+
+# Bluetooth LE for the Kestrel (35.5): the unit's Kestrel service, on NimBLE as on the unit, its controller the C6's
+# over ESP-Hosted (the P4 has no radio). Peripheral (the station as a Kestrel to Kestrel LiNK) and central with
+# scanning (the station reads a Kestrel 5700 as the phone app does), one connection, host memory in PSRAM
+CONFIG_ESP_HOSTED_HOST_FEAT_BT=y
+CONFIG_BT_ENABLED=y
+CONFIG_BT_CONTROLLER_DISABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_TRANSPORT_UART=n
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
+CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y
+CONFIG_BT_NIMBLE_SVC_GAP_DEVICE_NAME="HUD"
+# as the unit's (ADR-026): a Kestrel's requests answered as they come
+CONFIG_BT_NIMBLE_DEFER_CONN_EVENTS_UNTIL_CONNECT=n
+
+# The update, as the unit's (ADR-015, ADR-029): a firmware installed over the air proves itself or the station falls
+# back; the local update host answers over plain HTTP, on a network you trust
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP=y
+# Wi-Fi's set-up as the unit's: the phone's provisioning app, with its proof of possession, and its code on the screen
+CONFIG_ESP_PROTOCOMM_SUPPORT_SECURITY_VERSION_1=y
+CONFIG_LV_USE_QRCODE=y
+CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM=y
+CONFIG_MDNS_MEMORY_ALLOC_SPIRAM=y
+CONFIG_MDNS_ENABLE_CONSOLE_CLI=n

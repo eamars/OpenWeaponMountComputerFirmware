@@ -1,49 +1,81 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "owmc-match/1",
-  "title": "A match for the OWMC planning station, as its matchbook gives it (match_file.md)",
+  "$id": "owmc-match/2",
+  "title": "A match for the OWMC planning station, as its matchbook gives it: what is on each stage and how it is shot (match_file.md).",
   "type": "object",
+  "additionalProperties": false,
   "required": [
     "format",
     "match",
     "stages"
   ],
-  "additionalProperties": false,
   "properties": {
     "format": {
-      "const": "owmc-match/1"
+      "const": "owmc-match/2"
     },
     "match": {
       "type": "object",
-      "required": [
-        "name"
-      ],
       "additionalProperties": false,
       "properties": {
         "name": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "As printed. With no cover page, from what you were given, said in notes."
         },
         "date": {
           "type": "string",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "The first day, YYYY-MM-DD."
         },
-        "discipline": {
-          "type": "string"
+        "word": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What the matchbook calls its parts, when not 'Stage': 'Serial', 'Match', 'Detail'."
+        },
+        "classes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The classes or divisions, as printed, when stages differ by them."
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The general rules, one each, as printed."
         },
         "notes": {
           "type": "array",
           "items": {
             "type": "string"
           }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/error"
+          },
+          "description": "What is wrong with the matchbook as a whole: a stage numbered twice or skipped, a summary table that disagrees with the stages."
         }
-      }
+      },
+      "description": "The match, as the cover gives it.",
+      "required": [
+        "name"
+      ]
     },
-    "rules": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
+    "defs": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9_.-]{1,16}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/target_kind"
+      },
+      "description": "Kinds of target used more than once, by id."
     },
     "stages": {
       "type": "array",
@@ -54,87 +86,791 @@
     }
   },
   "$defs": {
-    "text": {
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "count": {
-      "type": [
-        "integer",
-        "null"
-      ],
-      "minimum": 0
-    },
-    "id": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9_-]{1,12}$"
-    },
-    "stage": {
+    "point": {
       "type": "object",
-      "required": [
-        "number",
-        "targets",
-        "sequence",
-        "sequence_complete",
-        "brief"
-      ],
       "additionalProperties": false,
       "properties": {
-        "number": {
-          "type": "integer",
-          "minimum": 1
+        "x": {
+          "type": "number"
         },
-        "name": {
-          "$ref": "#/$defs/text"
-        },
-        "par_time_s": {
+        "y": {
+          "type": "number"
+        }
+      },
+      "description": "A position in the stage's frame: x across (right is positive), y downrange (away from the shooter).",
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "line": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "$ref": "#/$defs/point"
+      },
+      "description": "Points in the stage's frame, joined in order."
+    },
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "m": {
           "type": [
-            "integer",
+            "number",
             "null"
           ],
-          "minimum": 1
+          "description": "Metres, as printed.",
+          "minimum": 0
         },
-        "time_text": {
-          "$ref": "#/$defs/text"
+        "yd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Yards, as printed. Never with m.",
+          "minimum": 0
         },
-        "rounds": {
-          "$ref": "#/$defs/count"
+        "approx": {
+          "type": "boolean",
+          "description": "true when printed approximate or to be confirmed: 'appx 488m', '681m TBC'."
+        }
+      },
+      "description": "A distance as printed: in metres or in yards, never converted. Left out when not printed, printed as a bound ('700+m'), unknown ('????m') or different by class."
+    },
+    "time": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Seconds, when the time is one number.",
+          "minimum": 0
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "As printed: '120sec', '5 exposures x 3 sec'."
+        }
+      },
+      "description": "A time as printed, and its seconds when it is one number."
+    },
+    "zone": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "As printed: V, 5, A, C, D, vitals."
+        },
+        "shape": {
+          "enum": [
+            "round",
+            "rect",
+            "other"
+          ]
+        },
+        "w_mm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Width in millimetres (diameter, if round).",
+          "minimum": 0
+        },
+        "h_mm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Height in millimetres.",
+          "minimum": 0
         },
         "points": {
           "type": [
             "number",
             "null"
           ],
+          "description": "Points for a hit in it, as printed."
+        }
+      },
+      "description": "A scoring zone or ring, the centre first.",
+      "required": [
+        "name"
+      ]
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "big, small, 1, 2... or the matchbook's own word; a step's part names one."
+        },
+        "shape": {
+          "enum": [
+            "round",
+            "rect",
+            "other"
+          ]
+        },
+        "w_mm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Width in millimetres (diameter, if round): the station works out its size in mil from it.",
           "minimum": 0
         },
-        "start": {
-          "$ref": "#/$defs/text"
+        "h_mm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Height in millimetres.",
+          "minimum": 0
         },
-        "positions": {
+        "colour": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "As printed."
+        },
+        "points": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Points for a hit, as printed."
+        }
+      },
+      "description": "One plate of a target that has several, largest first."
+    },
+    "target_kind": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Its words as printed: '1 (Left)', 'Plate under deer's chin'."
+        },
+        "look": {
+          "enum": [
+            "plate",
+            "rack",
+            "spinner",
+            "star",
+            "popper",
+            "rings",
+            "figure",
+            "clay",
+            "other"
+          ],
+          "description": "From the station's catalogue: plate: a steel plate; its outline from shape, its size from w_mm and h_mm; rack: several plates on one stand (a KYL rack, a tree); each plate one of parts, largest first; spinner: a plate that spins when hit; star: plates on a wheel that turns as they fall (a Texas star); each plate one of parts; popper: falling steel, knocked down by a hit; rings: a paper face scored by concentric rings; each ring one of zones, the centre first; figure: a paper or steel figure with scoring zones (IPSC, IDPA, a service figure, an animal); each zone one of zones; clay: a clay or other frangible target; other: anything else: drawn as its shape with its label."
+        },
+        "shape": {
+          "enum": [
+            "round",
+            "rect",
+            "other"
+          ],
+          "description": "Its outline, when one plate."
+        },
+        "w_mm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Width in millimetres (diameter, if round): the station works out its size in mil from it. Converted from inches only when a number is printed.",
+          "minimum": 0
+        },
+        "h_mm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Height in millimetres.",
+          "minimum": 0
+        },
+        "parts": {
           "type": "array",
           "items": {
-            "type": "object",
-            "required": [
-              "id"
-            ],
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "$ref": "#/$defs/id"
-              },
-              "text": {
-                "$ref": "#/$defs/text"
-              }
+            "$ref": "#/$defs/part"
+          },
+          "description": "Its plates, when it has several on one stand at one range."
+        },
+        "zones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/zone"
+          },
+          "description": "Its scoring zones or rings, the centre first."
+        },
+        "size_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Its size as printed: '125mm', 'KYL Rack', '100/50mm', '12\"'. Words only: the station uses w_mm."
+        },
+        "colour": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "As printed: 'Blue', 'pink/white'."
+        },
+        "points": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Points for a hit, when the matchbook gives one number."
+        }
+      },
+      "description": "A kind of target used more than once in the match (one face for every distance, one rack in three stages), defined once and named by a target's use."
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,16}$",
+          "description": "Its name as the matchbook uses it: T1, NL, Pig, PL1, NS1. With no names printed, the brief's own short words, or the look and a number (NS1 for the first no-shoot)."
+        },
+        "use": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,16}$",
+          "description": "A def's id: the target takes the def's fields, and its own fields win."
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Its words as printed: '1 (Left)', 'Plate under deer's chin'."
+        },
+        "look": {
+          "enum": [
+            "plate",
+            "rack",
+            "spinner",
+            "star",
+            "popper",
+            "rings",
+            "figure",
+            "clay",
+            "other"
+          ],
+          "description": "From the station's catalogue: plate: a steel plate; its outline from shape, its size from w_mm and h_mm; rack: several plates on one stand (a KYL rack, a tree); each plate one of parts, largest first; spinner: a plate that spins when hit; star: plates on a wheel that turns as they fall (a Texas star); each plate one of parts; popper: falling steel, knocked down by a hit; rings: a paper face scored by concentric rings; each ring one of zones, the centre first; figure: a paper or steel figure with scoring zones (IPSC, IDPA, a service figure, an animal); each zone one of zones; clay: a clay or other frangible target; other: anything else: drawn as its shape with its label."
+        },
+        "shape": {
+          "enum": [
+            "round",
+            "rect",
+            "other"
+          ],
+          "description": "Its outline, when one plate."
+        },
+        "w_mm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Width in millimetres (diameter, if round): the station works out its size in mil from it. Converted from inches only when a number is printed.",
+          "minimum": 0
+        },
+        "h_mm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Height in millimetres.",
+          "minimum": 0
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/part"
+          },
+          "description": "Its plates, when it has several on one stand at one range."
+        },
+        "zones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/zone"
+          },
+          "description": "Its scoring zones or rings, the centre first."
+        },
+        "size_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Its size as printed: '125mm', 'KYL Rack', '100/50mm', '12\"'. Words only: the station uses w_mm."
+        },
+        "colour": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "As printed: 'Blue', 'pink/white'."
+        },
+        "points": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Points for a hit, when the matchbook gives one number."
+        },
+        "role": {
+          "enum": [
+            "shoot",
+            "no_shoot",
+            "stop"
+          ],
+          "description": "shoot (when left out); no_shoot: a hit costs points; stop: the plate that ends a string."
+        },
+        "range": {
+          "$ref": "#/$defs/range"
+        },
+        "at": {
+          "$ref": "#/$defs/point"
+        },
+        "side": {
+          "enum": [
+            "left",
+            "right",
+            "centre"
+          ],
+          "description": "When the matchbook says which side and no position is drawn."
+        },
+        "angle_deg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The angle up or down to it, as printed ('7deg'), without a sign."
+        },
+        "motion": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "look": {
+              "enum": [
+                "swing",
+                "move",
+                "turn",
+                "bob",
+                "appear",
+                "drop",
+                "other"
+              ]
+            },
+            "activated_by": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]{1,16}$",
+              "description": "The target whose hit starts it."
+            },
+            "text": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "As printed."
             }
+          },
+          "description": "How it moves, when it does."
+        }
+      },
+      "description": "Something shot at.",
+      "required": [
+        "id"
+      ]
+    },
+    "place": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,16}$",
+          "description": "P1, P2... in the order the shooter first uses them, or as printed (Box A, FP300)."
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Its words as printed: 'low left port', '300 m mound'."
+        },
+        "look": {
+          "enum": [
+            "area",
+            "point",
+            "other"
+          ],
+          "description": "From the station's catalogue: area: where the shooter may stand: a shooting area or box; its outline, or a point; point: a mark, a firing point or a spot on the ground; other: anything else: drawn as a point with its label."
+        },
+        "on": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,16}$",
+          "description": "The prop the shooter shoots from or over (a barricade, a tyre)."
+        },
+        "at": {
+          "$ref": "#/$defs/point"
+        },
+        "outline": {
+          "$ref": "#/$defs/line"
+        },
+        "range": {
+          "$ref": "#/$defs/range"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The position or support, as printed: 'prone', 'kneeling', 'shooter's choice'."
+        }
+      },
+      "description": "Where the shooter shoots from. range is its distance to the targets when the matchbook gives it for the place (a firing point at 300 m); it then counts for every target shot from here.",
+      "required": [
+        "id"
+      ]
+    },
+    "prop": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,16}$",
+          "description": "W1, F1, B1... or as printed."
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Its words as printed."
+        },
+        "look": {
+          "enum": [
+            "wall",
+            "fault_line",
+            "barricade",
+            "port",
+            "barrel",
+            "tyre",
+            "table",
+            "vehicle",
+            "start",
+            "other"
+          ],
+          "description": "From the station's catalogue: wall: a wall or a vision barrier, along line; fault_line: a line on the ground the shooter must not step over, along line; barricade: a barricade or a frame to shoot from or over; port: an opening in a wall or a barricade to shoot through; barrel: a barrel or a drum; tyre: a tyre; table: a table, a bench or a box; vehicle: a vehicle; start: the start mark; other: anything else: drawn as its outline or a point, with its label."
+        },
+        "at": {
+          "$ref": "#/$defs/point"
+        },
+        "line": {
+          "$ref": "#/$defs/line"
+        },
+        "outline": {
+          "$ref": "#/$defs/line"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "As printed."
+        }
+      },
+      "description": "Something on the stage that is not shot at and not stood in: drawn on the stage's picture only.",
+      "required": [
+        "id"
+      ]
+    },
+    "engage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,16}$",
+          "description": "A target's id of this stage."
+        },
+        "part": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "One of that target's parts by name."
+        },
+        "rounds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "The rounds fired at it."
+        },
+        "hits": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "The hits needed."
+        },
+        "until_hit": {
+          "type": "boolean",
+          "description": "true for 'until an impact', 'hit to move on': fire until hits (1 when left out)."
+        }
+      },
+      "description": "One target engaged, in order.",
+      "required": [
+        "target"
+      ]
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "place": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,16}$",
+          "description": "Where it is shot from; left out when the brief leaves it open."
+        },
+        "engage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/engage"
           }
         },
-        "positions_text": {
-          "$ref": "#/$defs/text"
+        "order": {
+          "enum": [
+            "fixed",
+            "any"
+          ],
+          "description": "fixed (when left out): the targets in the order listed; any: all of them, in any order."
         },
-        "placards": {
-          "$ref": "#/$defs/text"
+        "time": {
+          "$ref": "#/$defs/time"
+        },
+        "exposures": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "How many times the targets show."
+            },
+            "s": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Seconds each time.",
+              "minimum": 0
+            }
+          },
+          "description": "Targets that show and hide."
+        },
+        "repeat": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "How many times the step is shot (strings)."
+        },
+        "counts": {
+          "type": "boolean",
+          "description": "false for sighters or practice shots that do not count."
+        },
+        "shooter": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Which shooter of a team fires it, as printed."
+        },
+        "firearm": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When it is fired with another firearm than the rest: 'pistol'."
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The brief's words for this step."
+        }
+      },
+      "description": "One step of the course of fire, in order."
+    },
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "for": {
+          "type": "string",
+          "description": "The class, division or team it is for, as printed: 'Vets', 'Youth', 'Team'."
+        },
+        "time": {
+          "$ref": "#/$defs/time"
+        },
+        "rounds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Its round count."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "steps_complete": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Its words as printed."
+        }
+      },
+      "description": "What differs for one class or for a team: the stage's own values are the open class's.",
+      "required": [
+        "for"
+      ]
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,16}$",
+          "description": "As printed: 4, A, MM, Sighters. Unique in the match; one printed twice or skipped is put right and said in notes."
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "As printed."
+        },
+        "group": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A heading the stage is printed under: 'Range 2', 'Saturday', 'Bay 3'."
+        },
+        "time": {
+          "$ref": "#/$defs/time"
+        },
+        "rounds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "The round count, as printed (rounds to be scored, minimum rounds)."
+        },
+        "points": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The points available, as printed."
+        },
+        "start": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The start position, as printed."
+        },
+        "ready": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The firearm's state at the start, as printed."
+        },
+        "equipment": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What may be used, as printed."
+        },
+        "places_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The matchbook's line on the positions, as printed: 'Five ports in the wall'."
+        },
+        "frame": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "unit": {
+              "enum": [
+                "m",
+                "yd",
+                "drawing"
+              ],
+              "description": "m or yd: positions measured, from a map with a scale. drawing: read off a drawing with no scale, x from 0 (left) to 100 (right), y from 0 at the shooter's end; used to draw, never for a range."
+            },
+            "text": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Where the positions were read from."
+            }
+          },
+          "description": "The unit of every at, line and outline in the stage. Needed when any is given.",
+          "required": [
+            "unit"
+          ]
+        },
+        "places": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/place"
+          }
         },
         "targets": {
           "type": "array",
@@ -142,131 +878,105 @@
             "$ref": "#/$defs/target"
           }
         },
-        "sequence": {
+        "props": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/shot"
+            "$ref": "#/$defs/prop"
           }
         },
-        "sequence_complete": {
-          "type": "boolean"
-        },
-        "brief": {
-          "type": "string"
-        },
-        "notes": {
+        "steps": {
           "type": "array",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/step"
+          },
+          "description": "The course of fire spelled out where the brief fixes it."
+        },
+        "steps_complete": {
+          "type": "boolean",
+          "description": "true when steps are the whole course of fire; false when the brief leaves choices or is unfinished. The brief stays the authority."
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/variant"
           }
-        }
-      }
-    },
-    "target": {
-      "type": "object",
-      "required": [
-        "id"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
         },
-        "label": {
-          "$ref": "#/$defs/text"
-        },
-        "range_m": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "minimum": 1,
-          "maximum": 3000
-        },
-        "range_yd": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "minimum": 1,
-          "maximum": 3300
-        },
-        "range_approx": {
-          "type": "boolean"
-        },
-        "plates": {
+        "pictures": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "name": {
-                "type": "string"
+              "file": {
+                "type": "string",
+                "pattern": "^[a-z0-9_-]{1,40}\\.(jpg|png)$"
               },
-              "width_mm": {
+              "text": {
                 "type": [
-                  "integer",
+                  "string",
                   "null"
                 ],
-                "minimum": 1
-              },
-              "height_mm": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "minimum": 1
+                "description": "What it shows: 'the stage drawing'."
               }
-            }
+            },
+            "description": "A picture from the matchbook kept with the match (pictures/<file>).",
+            "required": [
+              "file"
+            ]
           }
         },
-        "size_text": {
-          "$ref": "#/$defs/text"
+        "brief": {
+          "type": "string",
+          "description": "The stage's words, as printed, whole."
         },
-        "side": {
-          "enum": [
-            "left",
-            "right",
-            null
-          ]
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What the writer worked out rather than read, one line each: a count added up, a unit supplied. What is wrong with the paper goes in errors."
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/error"
+          },
+          "description": "What is wrong with the matchbook here (an error each), apart from the notes."
         }
-      }
-    },
-    "shot": {
-      "type": "object",
+      },
+      "description": "One part of the match the shooter shoots as one: a stage, a serial, a match at one distance, as the matchbook divides it.",
       "required": [
-        "target",
-        "rounds"
-      ],
+        "id",
+        "steps_complete",
+        "brief"
+      ]
+    },
+    "error": {
+      "type": "object",
       "additionalProperties": false,
       "properties": {
-        "position": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/id"
-            },
-            {
-              "type": "null"
-            }
-          ]
+        "what": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What it is about, by the matchbook's names: \"rounds\", \"T3's range\", \"stage number 5\"."
         },
-        "target": {
-          "$ref": "#/$defs/id"
+        "printed": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the paper says, each place it says it: \"8 on the stage page, 10 in the summary table\"."
         },
-        "plate": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "rounds": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "until_hit": {
-          "type": "boolean"
+        "did": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the file holds for it, and why: \"left out, both kept in the brief\", \"8, the stage page's\"."
         }
-      }
+      },
+      "description": "Something wrong with the matchbook, for the shooter to check on the paper: a value printed twice with different values, a count that does not add up, a number printed twice or skipped, a line that cannot be read. The station lists every one before the stages; tell the shooter each.",
+      "required": [
+        "what",
+        "printed",
+        "did"
+      ]
     }
   }
 }

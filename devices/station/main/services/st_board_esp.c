@@ -1,0 +1,572 @@
+/*
+ * The Tab5's own hardware for the station (Settings, 35.12): its supply, its clock, its motion sensor, its sound and
+ * its screen. On the board's internal I2C bus (the BSP's): the INA226 that measures the battery (0x41, a 5 mOhm
+ * shunt), the second I/O expander (0x44: the charger's enable and its 1 A select, the USB-A port's 5 V, the
+ * power-off line), the RX8130CE clock (0x32) and the BMI270 (0x68). Addresses and pins as M5Stack's own library has
+ * them for the Tab5.
+ *
+ * The motion sensor is a source behind one interface, so the GNSS module's (a BMI270 with a BMM150 compass, on the
+ * M5-Bus) can take the Tab5's place when it is fitted; that module, its GNSS and its barometer come with a later ADR.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/time.h>
+#include <time.h>
+
+#include "bmi270.h"
+#include "bsp/esp-bsp.h"
+#include "driver/i2c_master.h"
+#include "esp_app_desc.h"
+#include "esp_codec_dev.h"
+#include "esp_io_expander.h"
+#include "esp_log.h"
+#include "esp_vfs_fat.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
+#include "firmware_check.h"
+#include "st_board.h"
+#include "st_platform.h"
+
+static const char *TAG = "board";
+
+#define I2C_MS 50
+
+static i2c_master_bus_handle_t s_bus;
+
+static i2c_master_dev_handle_t add(uint8_t addr) {
+    i2c_device_config_t cfg = {.dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = addr, .scl_speed_hz = 400000};
+    i2c_master_dev_handle_t dev = NULL;
+    if (!s_bus || i2c_master_bus_add_device(s_bus, &cfg, &dev) != ESP_OK) {
+        return NULL;
+    }
+    return dev;
+}
+
+static bool read_regs(i2c_master_dev_handle_t dev, uint8_t reg, uint8_t *out, size_t n) {
+    return dev && i2c_master_transmit_receive(dev, &reg, 1, out, n, I2C_MS) == ESP_OK;
+}
+
+static bool write_regs(i2c_master_dev_handle_t dev, uint8_t reg, const uint8_t *data, size_t n) {
+    uint8_t buf[16];
+    if (!dev || n + 1 > sizeof buf) {
+        return false;
+    }
+    buf[0] = reg;
+    memcpy(buf + 1, data, n);
+    return i2c_master_transmit(dev, buf, n + 1, I2C_MS) == ESP_OK;
+}
+
+/* ---- the supply: INA226 and the charger's pins ------------------------------------------------------------------ */
+
+#define INA226_ADDR 0x41
+#define INA_SHUNT_OHM 0.005
+#define INA_MAX_A 2.0
+#define INA_LSB_A (INA_MAX_A / 32768.0)
+
+#define PIN_USB5V IO_EXPANDER_PIN_NUM_3
+#define PIN_PWROFF IO_EXPANDER_PIN_NUM_4
+#define PIN_NCHG_QC IO_EXPANDER_PIN_NUM_5      /* low: 1 A */
+#define PIN_CHG_EN IO_EXPANDER_PIN_NUM_7
+
+static i2c_master_dev_handle_t s_ina;
+static esp_io_expander_handle_t s_io1;
+static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
+static st_power_t s_power;
+
+static bool ina_write16(uint8_t reg, uint16_t v) {
+    uint8_t b[2] = {(uint8_t)(v >> 8), (uint8_t)v};
+    return write_regs(s_ina, reg, b, 2);
+}
+
+static bool ina_read16(uint8_t reg, uint16_t *v) {
+    uint8_t b[2];
+    if (!read_regs(s_ina, reg, b, 2)) {
+        return false;
+    }
+    *v = (uint16_t)(b[0] << 8 | b[1]);
+    return true;
+}
+
+static void power_start(void) {
+    s_ina = add(INA226_ADDR);
+    uint16_t id = 0;
+    if (!ina_read16(0xFF, &id) || id != 0x2260) {
+        ESP_LOGW(TAG, "the battery monitor does not answer (id %04x)", id);
+        s_ina = NULL;
+    } else {
+        /* 16 samples averaged, 1.1 ms each for the bus and the shunt, both continuously */
+        ina_write16(0x00, 0x4000 | (2 << 9) | (4 << 6) | (4 << 3) | 7);
+        ina_write16(0x05, (uint16_t)(0.00512 / (INA_LSB_A * INA_SHUNT_OHM)));
+    }
+    s_io1 = bsp_io_expander1_init();
+    if (s_io1) {
+        uint32_t out = PIN_CHG_EN | PIN_NCHG_QC | PIN_PWROFF;
+        esp_io_expander_set_dir(s_io1, out, IO_EXPANDER_OUTPUT);
+        esp_io_expander_set_level(s_io1, PIN_PWROFF, 0);
+        esp_io_expander_set_level(s_io1, PIN_CHG_EN, 1);       /* the Tab5 charges the battery while it is on */
+    }
+    char v[8] = "";
+    st_platform_set_fast_charge(st_platform_setting("fast_charge", v, sizeof v) && strcmp(v, "1") == 0);
+    st_platform_set_usb_out(!(st_platform_setting("usb_out", v, sizeof v) && strcmp(v, "0") == 0));
+}
+
+/* The monitor's readings; only they are written back, so a setting changed by another task meanwhile stays */
+static void power_read(void) {
+    uint16_t bus, cur;
+    st_power_t p = {0};
+    p.known = s_ina && ina_read16(0x02, &bus) && ina_read16(0x04, &cur);
+    if (p.known) {
+        p.pack_mv = (int)(bus * 1.25);
+        p.current_ma = (int)(-1000.0 * (int16_t)cur * INA_LSB_A);  /* the monitor reads the other way: + is into it */
+        int cell = p.pack_mv / 2;
+        p.percent = (cell - 3300) * 100 / (4150 - 3300);
+        p.percent = p.percent < 0 ? 0 : p.percent > 100 ? 100 : p.percent;
+        p.charging = p.current_ma > 10;
+    }
+    taskENTER_CRITICAL(&s_lock);
+    s_power.known = p.known;
+    if (p.known) {                  /* not answering: the last readings are kept, as before, with known false */
+        s_power.pack_mv = p.pack_mv;
+        s_power.current_ma = p.current_ma;
+        s_power.percent = p.percent;
+        s_power.charging = p.charging;
+    }
+    taskEXIT_CRITICAL(&s_lock);
+}
+
+st_power_t st_platform_power(void) {
+    taskENTER_CRITICAL(&s_lock);
+    st_power_t p = s_power;
+    taskEXIT_CRITICAL(&s_lock);
+    return p;
+}
+
+int st_platform_battery(void) {
+    st_power_t p = st_platform_power();
+    return p.known ? p.percent : -1;
+}
+
+void st_platform_set_fast_charge(bool on) {
+    if (s_io1) {
+        esp_io_expander_set_level(s_io1, PIN_NCHG_QC, on ? 0 : 1);
+    }
+    taskENTER_CRITICAL(&s_lock);
+    s_power.fast_charge = on;
+    taskEXIT_CRITICAL(&s_lock);
+    st_platform_set_setting("fast_charge", on ? "1" : "0");
+}
+
+void st_platform_set_usb_out(bool on) {
+    bsp_feature_enable(BSP_FEATURE_USB, on);
+    taskENTER_CRITICAL(&s_lock);
+    s_power.usb_out = on;
+    taskEXIT_CRITICAL(&s_lock);
+    st_platform_set_setting("usb_out", on ? "1" : "0");
+}
+
+void st_platform_switch_off(void) {
+    ESP_LOGW(TAG, "switching off");
+    firmware_check_restart_asked();         /* asked for: a firmware still proving itself is kept first (ADR-030) */
+    bsp_display_backlight_off();
+    for (int i = 0; s_io1 && i < 10; i++) {                  /* the power controller's off: pulses on its line */
+        esp_io_expander_set_level(s_io1, PIN_PWROFF, i & 1);
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+}
+
+/* ---- the clock: RX8130CE, kept in UTC; shown in the station's time zone ------------------------------------------ */
+
+#define RTC_ADDR 0x32
+#define TZ_DEFAULT "NZST-12NZDT,M9.5.0,M4.1.0/3"     /* New Zealand; Settings' time zone, when it is made */
+
+static i2c_master_dev_handle_t s_rtc;
+static bool s_clock_set;
+
+static uint8_t bcd(int v) {
+    return (uint8_t)((v / 10) << 4 | v % 10);
+}
+
+static int unbcd(uint8_t v) {
+    return (v >> 4) * 10 + (v & 0x0F);
+}
+
+static void clock_start(void) {
+    char tz[48];
+    setenv("TZ", st_platform_setting("tz", tz, sizeof tz) ? tz : TZ_DEFAULT, 1);
+    tzset();
+    s_rtc = add(RTC_ADDR);
+    uint8_t flags = 0, t[7], ctl;
+    if (!read_regs(s_rtc, 0x1D, &flags, 1)) {
+        ESP_LOGW(TAG, "the clock does not answer");
+        s_rtc = NULL;
+        return;
+    }
+    if (read_regs(s_rtc, 0x1F, &ctl, 1)) {
+        ctl |= 0x30;                                        /* its backup kept charged, as M5Stack's library does */
+        write_regs(s_rtc, 0x1F, &ctl, 1);
+    }
+    if ((flags & 0x80) || !read_regs(s_rtc, 0x10, t, 7)) {
+        ESP_LOGW(TAG, "the clock lost its time (flags %02x): not set", flags);
+        return;
+    }
+    struct tm tm = {.tm_sec = unbcd(t[0] & 0x7F), .tm_min = unbcd(t[1] & 0x7F), .tm_hour = unbcd(t[2] & 0x3F),
+                    .tm_mday = unbcd(t[4] & 0x3F), .tm_mon = unbcd(t[5] & 0x1F) - 1, .tm_year = unbcd(t[6]) + 100};
+    char *old = getenv("TZ") ? strdup(getenv("TZ")) : NULL;
+    setenv("TZ", "UTC0", 1);
+    tzset();
+    time_t utc = mktime(&tm);
+    setenv("TZ", old ? old : TZ_DEFAULT, 1);
+    tzset();
+    free(old);
+    if (tm.tm_year + 1900 < 2025) {
+        ESP_LOGW(TAG, "the clock says %d: not set", tm.tm_year + 1900);
+        return;
+    }
+    struct timeval tv = {.tv_sec = utc};
+    settimeofday(&tv, NULL);
+    s_clock_set = true;
+    ESP_LOGI(TAG, "the time from the clock: %04d-%02d-%02d %02d:%02d UTC", tm.tm_year + 1900, tm.tm_mon + 1,
+             tm.tm_mday, tm.tm_hour, tm.tm_min);
+}
+
+static bool time_known(struct tm *out) {
+    if (!s_clock_set) {
+        return false;
+    }
+    time_t now = time(NULL);
+    localtime_r(&now, out);
+    return true;
+}
+
+void st_platform_clock(char out[8]) {
+    struct tm tm;
+    if (time_known(&tm)) {
+        strftime(out, 8, "%H:%M", &tm);
+    } else {
+        out[0] = 0;
+    }
+}
+
+void st_platform_date(char out[11]) {
+    struct tm tm;
+    if (time_known(&tm)) {
+        strftime(out, 11, "%Y-%m-%d", &tm);
+    } else {
+        out[0] = 0;
+    }
+}
+
+bool st_platform_set_time(int year, int month, int day, int hour, int minute, const char *how) {
+    struct tm tm = {.tm_year = year - 1900, .tm_mon = month - 1, .tm_mday = day, .tm_hour = hour, .tm_min = minute,
+                    .tm_isdst = -1};
+    time_t t = mktime(&tm);                                 /* local time, in the station's zone */
+    if (t < 0 || year < 2025 || year > 2099) {
+        return false;
+    }
+    struct timeval tv = {.tv_sec = t};
+    settimeofday(&tv, NULL);
+    s_clock_set = true;
+    st_platform_set_setting("time_from", how);
+    struct tm u;
+    gmtime_r(&t, &u);
+    uint8_t r[7] = {bcd(u.tm_sec), bcd(u.tm_min), bcd(u.tm_hour), (uint8_t)(1u << u.tm_wday), bcd(u.tm_mday),
+                    bcd(u.tm_mon + 1), bcd(u.tm_year - 100)};
+    bool ok = write_regs(s_rtc, 0x10, r, 7);
+    uint8_t clear = 0x7F;                                   /* the low-voltage flag cleared: the time is good */
+    ok &= write_regs(s_rtc, 0x1D, &clear, 1);
+    ESP_LOGI(TAG, "time set (%s): %04d-%02d-%02d %02d:%02d local%s", how, year, month, day, hour, minute,
+             ok ? "" : ", the clock chip not written");
+    return true;
+}
+
+void st_platform_time_source(char out[16]) {
+    if (!s_clock_set || !st_platform_setting("time_from", out, 16)) {
+        out[0] = 0;
+    }
+}
+
+/* ---- the motion sensor ------------------------------------------------------------------------------------------ */
+
+/* A source of motion: acceleration in g and rotation in degrees a second, in the station's frame (x to the right of
+ * the screen, y up the screen, z out of the screen towards the user) */
+typedef struct {
+    const char *name;
+    bool (*start)(void);
+    bool (*read)(float acc[3], float gyro[3]);
+} motion_source_t;
+
+static bmi270_handle_t *s_imu;
+
+static bool tab5_start(void) {
+    bmi270_driver_config_t cfg = {.addr = BMI270_I2C_ADDRESS_L, .interface = BMI270_USE_I2C, .i2c_bus = s_bus};
+    if (bmi270_create(&cfg, &s_imu) != ESP_OK) {
+        return false;
+    }
+    bmi270_config_t run = {.acce_odr = BMI270_ACC_ODR_100_HZ, .acce_range = BMI270_ACC_RANGE_2_G,
+                           .gyro_odr = BMI270_GYR_ODR_100_HZ, .gyro_range = BMI270_GYR_RANGE_250_DPS};
+    return bmi270_start(s_imu, &run) == ESP_OK;
+}
+
+/* The BMI270's axes as the station's: as fitted on the Tab5's board (to be checked on the first Tab5) */
+static bool tab5_read(float acc[3], float gyro[3]) {
+    float a[3], g[3];
+    if (bmi270_get_acce_data(s_imu, &a[0], &a[1], &a[2]) != ESP_OK ||
+        bmi270_get_gyro_data(s_imu, &g[0], &g[1], &g[2]) != ESP_OK) {
+        return false;
+    }
+    memcpy(acc, a, sizeof a);
+    memcpy(gyro, g, sizeof g);
+    return true;
+}
+
+static const motion_source_t SOURCES[] = {
+    /* the GNSS module's BMI270 and BMM150 go first here when it is supported: a compass gives a true north */
+    {"the station", tab5_start, tab5_read},
+};
+
+static const motion_source_t *s_motion;
+static portMUX_TYPE s_mlock = portMUX_INITIALIZER_UNLOCKED;
+static st_attitude_t s_att;
+static float s_bias[3], s_raw_acc[3], s_raw_gyro[3];
+static float s_still_sum[3];
+static int s_still_n;
+static volatile bool s_calibrate;
+
+static void motion_start(void) {
+    for (size_t i = 0; i < sizeof SOURCES / sizeof SOURCES[0] && !s_motion; i++) {
+        if (SOURCES[i].start()) {
+            s_motion = &SOURCES[i];
+            ESP_LOGI(TAG, "motion from %s", s_motion->name);
+        }
+    }
+    if (!s_motion) {
+        ESP_LOGW(TAG, "no motion sensor answers");
+    }
+    char b[48];
+    if (st_platform_setting("gyro_zero", b, sizeof b)) {
+        sscanf(b, "%f %f %f", &s_bias[0], &s_bias[1], &s_bias[2]);
+    }
+}
+
+/* Inclination from gravity; yaw by the rotation about the vertical, its zero where it started */
+static void motion_step(float dt) {
+    float a[3], g[3];
+    if (!s_motion || !s_motion->read(a, g)) {
+        return;
+    }
+    float n = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+    if (n < 0.5f || n > 1.5f) {
+        return;                                             /* shaken: no reading of gravity now */
+    }
+    float up[3] = {a[0] / n, a[1] / n, a[2] / n};
+    float w[3] = {g[0] - s_bias[0], g[1] - s_bias[1], g[2] - s_bias[2]};
+    bool still = fabsf(w[0]) < 1.0f && fabsf(w[1]) < 1.0f && fabsf(w[2]) < 1.0f && fabsf(n - 1.0f) < 0.05f;
+    if (s_calibrate) {                                      /* held still: the gyroscope's zero, from 2 s of it */
+        for (int i = 0; i < 3 && s_still_n > 0; i++) {
+            if (fabsf(g[i] - s_still_sum[i] / (float)s_still_n) > 2.0f) {     /* moved: start again */
+                s_still_n = 0;
+                memset(s_still_sum, 0, sizeof s_still_sum);
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            s_still_sum[i] += g[i];
+        }
+        if (++s_still_n >= 100) {
+            for (int i = 0; i < 3; i++) {
+                s_bias[i] = s_still_sum[i] / (float)s_still_n;
+            }
+            char b[48];
+            snprintf(b, sizeof b, "%.3f %.3f %.3f", (double)s_bias[0], (double)s_bias[1], (double)s_bias[2]);
+            st_platform_set_setting("gyro_zero", b);
+            ESP_LOGI(TAG, "gyroscope zero %s dps", b);
+            s_calibrate = false;
+            s_still_n = 0;
+            memset(s_still_sum, 0, sizeof s_still_sum);
+        }
+    }
+    /* the back of the station points out of the screen's far side, -z: its inclination up from level */
+    float incl = asinf(-up[2]) * 180.0f / (float)M_PI;
+    /* clockwise seen from above: against the rotation about up */
+    float yaw_rate = -(w[0] * up[0] + w[1] * up[1] + w[2] * up[2]);
+    taskENTER_CRITICAL(&s_mlock);
+    s_att.known = true;
+    s_att.inclination_deg = incl;
+    if (!still) {
+        s_att.yaw_deg = fmod(s_att.yaw_deg + yaw_rate * dt + 360.0, 360.0);
+    }
+    memcpy(s_raw_acc, a, sizeof a);
+    memcpy(s_raw_gyro, g, sizeof g);
+    taskEXIT_CRITICAL(&s_mlock);
+}
+
+st_attitude_t st_platform_attitude(void) {
+    taskENTER_CRITICAL(&s_mlock);
+    st_attitude_t a = s_att;
+    taskEXIT_CRITICAL(&s_mlock);
+    return a;
+}
+
+void st_platform_motion_source(char out[24]) {
+    st_copy(out, 24, s_motion ? s_motion->name : "");
+}
+
+bool st_platform_motion_calibrate(void) {
+    if (!s_motion) {
+        return false;
+    }
+    s_calibrate = true;
+    return true;
+}
+
+void st_board_motion_raw(char *out, size_t len) {
+    taskENTER_CRITICAL(&s_mlock);
+    float a[3], g[3];
+    memcpy(a, s_raw_acc, sizeof a);
+    memcpy(g, s_raw_gyro, sizeof g);
+    st_attitude_t att = s_att;
+    taskEXIT_CRITICAL(&s_mlock);
+    snprintf(out, len, "source=%s acc=%.3f,%.3f,%.3f g gyro=%.2f,%.2f,%.2f dps zero=%.2f,%.2f,%.2f incl=%.1f yaw=%.1f "
+             "calibrating=%d", s_motion ? s_motion->name : "none", (double)a[0], (double)a[1], (double)a[2],
+             (double)g[0], (double)g[1], (double)g[2], (double)s_bias[0], (double)s_bias[1], (double)s_bias[2],
+             att.inclination_deg, att.yaw_deg, (int)s_calibrate);
+}
+
+/* ---- the sound: the speaker, a beep at a time, on its own task ------------------------------------------------- */
+
+#define SOUND_RATE 16000
+
+typedef struct {
+    int hz, ms;
+} beep_t;
+
+static QueueHandle_t s_beeps;
+static esp_codec_dev_handle_t s_speaker;
+static int s_volume = 60;
+
+static void sound_task(void *arg) {
+    (void)arg;
+    static int16_t buf[SOUND_RATE / 50 * 2];               /* 20 ms, stereo */
+    beep_t b;
+    for (;;) {
+        if (xQueueReceive(s_beeps, &b, portMAX_DELAY) != pdTRUE || !s_speaker || s_volume == 0) {
+            continue;
+        }
+        esp_codec_dev_set_out_vol(s_speaker, s_volume);
+        int frames = SOUND_RATE * b.ms / 1000, at = 0;
+        while (at < frames) {
+            int n = SOUND_RATE / 50 < frames - at ? SOUND_RATE / 50 : frames - at;
+            for (int i = 0; i < n; i++) {
+                float t = (float)(at + i) / SOUND_RATE;
+                /* a sine, faded in and out over 5 ms so it does not click */
+                float edge = fminf(1.0f, fminf((float)(at + i), (float)(frames - at - i)) / (SOUND_RATE / 200.0f));
+                int16_t v = (int16_t)(12000.0f * edge * sinf(2.0f * (float)M_PI * (float)b.hz * t));
+                buf[2 * i] = buf[2 * i + 1] = v;
+            }
+            esp_codec_dev_write(s_speaker, buf, n * 2 * (int)sizeof(int16_t));
+            at += n;
+        }
+    }
+}
+
+static void sound_start(void) {
+    char v[8];
+    if (st_platform_setting("volume", v, sizeof v)) {
+        s_volume = atoi(v);
+    }
+    bsp_feature_enable(BSP_FEATURE_SPEAKER, true);
+    s_speaker = bsp_audio_codec_speaker_init();
+    if (s_speaker) {
+        esp_codec_dev_sample_info_t fs = {.sample_rate = SOUND_RATE, .channel = 2, .bits_per_sample = 16};
+        if (esp_codec_dev_open(s_speaker, &fs) != ESP_CODEC_DEV_OK) {
+            ESP_LOGW(TAG, "the speaker did not open");
+            s_speaker = NULL;
+        }
+    } else {
+        ESP_LOGW(TAG, "no speaker");
+    }
+    s_beeps = xQueueCreate(4, sizeof(beep_t));
+    xTaskCreate(sound_task, "sound", 4096, NULL, 4, NULL);
+}
+
+void st_platform_beep(int hz, int ms) {
+    beep_t b = {hz, ms};
+    if (s_beeps) {
+        xQueueSend(s_beeps, &b, 0);
+    }
+}
+
+void st_platform_set_volume(int percent) {
+    char v[8];
+    s_volume = percent < 0 ? 0 : percent > 100 ? 100 : percent;
+    snprintf(v, sizeof v, "%d", s_volume);
+    st_platform_set_setting("volume", v);
+}
+
+/* ---- the screen ------------------------------------------------------------------------------------------------ */
+
+void st_platform_set_brightness(int percent) {
+    char v[8];
+    percent = percent < 10 ? 10 : percent > 100 ? 100 : percent;
+    bsp_display_brightness_set(percent);
+    snprintf(v, sizeof v, "%d", percent);
+    st_platform_set_setting("brightness", v);
+}
+
+int st_board_brightness(void) {
+    char v[8];
+    return st_platform_setting("brightness", v, sizeof v) ? atoi(v) : 80;
+}
+
+/* ---- the task that reads them --------------------------------------------------------------------------------- */
+
+static void board_task(void *arg) {
+    (void)arg;
+    TickType_t last = xTaskGetTickCount();
+    int n = 0;
+    for (;;) {
+        vTaskDelayUntil(&last, pdMS_TO_TICKS(20));
+        motion_step(0.02f);
+        if (n++ % 50 == 0) {
+            power_read();
+        }
+    }
+}
+
+void st_board_start(void) {
+    if (bsp_i2c_init() != ESP_OK) {
+        ESP_LOGE(TAG, "the internal I2C bus did not start");
+        return;
+    }
+    s_bus = bsp_i2c_get_handle();
+    power_start();
+    clock_start();
+    motion_start();
+    sound_start();
+    power_read();
+    xTaskCreate(board_task, "board", 4096, NULL, 5, NULL);
+}
+
+void st_platform_screen_on(bool on) {
+    if (on) {
+        bsp_display_brightness_set(st_board_brightness());
+    } else {
+        bsp_display_backlight_off();
+    }
+}
+
+void st_platform_version(char out[40]) {
+    st_copy(out, 40, esp_app_get_description()->version);
+}
+
+bool st_platform_card_space(double *free_gb, double *total_gb) {
+    uint64_t total = 0, free_bytes = 0;
+    if (esp_vfs_fat_info(BSP_SD_MOUNT_POINT, &total, &free_bytes) != ESP_OK) {
+        return false;
+    }
+    *free_gb = (double)free_bytes / 1e9;
+    *total_gb = (double)total / 1e9;
+    return true;
+}

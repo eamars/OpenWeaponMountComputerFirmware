@@ -1,0 +1,427 @@
+#include "st_nav.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "st_icons.h"
+#include "st_kit.h"
+#include "st_platform.h"
+
+#define STACK_MAX 12
+#define PAGES_MAX 32
+#define FOCUS_MAX 64
+
+typedef struct {
+    const st_page_t *page;
+    int arg;
+} entry_t;
+
+static entry_t s_stack[STACK_MAX];
+static int s_depth;
+static lv_obj_t *s_scr;
+static const st_page_t *s_pages[PAGES_MAX];
+static int s_n_pages;
+static const st_page_t *s_home;             /* the first page: the root of every path */
+
+static lv_obj_t *s_focus[FOCUS_MAX];
+static int s_n_focus, s_at;
+static bool s_keys_in_use;
+static void (*s_modal)(uint32_t key);         /* what is open over the page takes the keys */
+static bool s_on_rail;                          /* Tab put the keys on the rail: the arrows move between its actions */
+static bool s_again;                         /* the page being built is made again in its place, not opened */
+static bool s_page_moved;                   /* the page's own key moved what is picked: the focus goes with it */
+
+#define LISTS_MAX 4
+static struct {
+    lv_obj_t *list;
+    lv_obj_t *shown;            /* the row that must be in view, or NULL */
+    int32_t x, y;               /* where it was scrolled, kept across the page made again in place */
+} s_lists[LISTS_MAX];
+static int s_n_lists;
+
+/* ---- the focus ring ----------------------------------------------------------------------------------------------- */
+
+/* The ring is the page's own object, drawn around the thing in focus, so no list's edge cuts it: the thing in focus is
+ * always whole in view (the keys scroll a list to it, a touch puts the ring away) */
+static lv_obj_t *s_ring;
+
+static void ring(bool on) {
+    if (!s_ring) {
+        return;
+    }
+    if (!on || s_at < 0 || s_at >= s_n_focus) {
+        lv_obj_set_hidden(s_ring, true);
+        return;
+    }
+    lv_obj_t *o = s_focus[s_at];
+    lv_obj_scroll_to_view(o, LV_ANIM_OFF);          /* the keys' place is always seen: a list scrolls to it */
+    lv_area_t a, page;
+    lv_obj_get_coords(o, &a);
+    lv_obj_get_coords(s_scr, &page);
+    lv_obj_set_pos(s_ring, a.x1 - page.x1, a.y1 - page.y1);
+    lv_obj_set_size(s_ring, lv_area_get_width(&a), lv_area_get_height(&a));
+    lv_obj_set_style_radius(s_ring, lv_obj_get_style_radius(o, 0), 0);
+    lv_obj_set_hidden(s_ring, false);
+}
+
+static void ring_make(void) {
+    s_ring = st_box(s_scr, 0, 0, 1, 1);             /* over the page, taking no touch */
+    lv_obj_set_style_outline_width(s_ring, 4, 0);   /* 4 px, a gap of 4 outside the edge */
+    lv_obj_set_style_outline_pad(s_ring, 4, 0);
+    lv_obj_set_style_outline_color(s_ring, st_c->accent, 0);
+    lv_obj_set_style_outline_opa(s_ring, LV_OPA_COVER, 0);
+    lv_obj_set_hidden(s_ring, true);
+}
+
+void st_nav_list(lv_obj_t *list, lv_obj_t *shown) {
+    if (s_n_lists < LISTS_MAX) {
+        s_lists[s_n_lists].list = list;
+        s_lists[s_n_lists].shown = shown;
+        s_n_lists++;
+    }
+}
+
+void st_focus_add(lv_obj_t *obj, bool first) {
+    if (s_n_focus < FOCUS_MAX) {
+        if (first) {
+            s_at = s_n_focus;
+        }
+        s_focus[s_n_focus++] = obj;
+    }
+}
+
+static void centre_of(lv_obj_t *o, int *x, int *y) {
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    *x = (a.x1 + a.x2) / 2;
+    *y = (a.y1 + a.y2) / 2;
+}
+
+/* A thing on the rail: its centre on the rail's glass, right of the content (35.18) */
+static bool in_rail(lv_obj_t *o) {
+    int x, y;
+    centre_of(o, &x, &y);
+    return x >= ST_GLASS_X;
+}
+
+/* The nearest focusable thing in a direction: along it first, then across */
+static void move_in(int dx, int dy, bool rail_only) {
+    if (s_at < 0 || s_n_focus == 0) {
+        return;
+    }
+    int x0, y0, best = -1;
+    long best_d = 0;
+    centre_of(s_focus[s_at], &x0, &y0);
+    for (int i = 0; i < s_n_focus; i++) {
+        if (i == s_at) {
+            continue;
+        }
+        if (rail_only && !in_rail(s_focus[i])) {
+            continue;
+        }
+        int x, y;
+        centre_of(s_focus[i], &x, &y);
+        long along = (long)(x - x0) * dx + (long)(y - y0) * dy;
+        long across = labs((long)(x - x0) * dy) + labs((long)(y - y0) * dx);
+        if (along <= 0) {
+            continue;
+        }
+        long d = along + 3 * across;
+        if (best < 0 || d < best_d) {
+            best = i;
+            best_d = d;
+        }
+    }
+    if (best >= 0) {
+        ring(false);
+        s_at = best;
+        ring(true);
+    }
+}
+
+static void move(int dx, int dy) {
+    move_in(dx, dy, false);
+}
+
+static void touched(lv_event_t *e) {
+    (void)e;
+    s_on_rail = false;
+    if (s_keys_in_use) {
+        s_keys_in_use = false;
+        ring(false);
+    }
+}
+
+/* ---- pages -------------------------------------------------------------------------------------------------------- */
+
+/* A list's row in view, scrolled as little as it takes: a row already in view stays, and the list never scrolls past
+ * its end (a list that snaps its rows to the top would put the row there, past the end) */
+static void shown_in(lv_obj_t *list, lv_obj_t *row) {
+    lv_area_t l, r;
+    lv_obj_get_coords(list, &l);
+    lv_obj_get_coords(row, &r);
+    if (r.y1 >= l.y1 && r.y2 <= l.y2) {
+        return;
+    }
+    lv_obj_scroll_to_view(row, LV_ANIM_OFF);
+    int32_t past = lv_obj_get_scroll_bottom(list);
+    if (past < 0) {
+        lv_obj_scroll_by(list, 0, -past, LV_ANIM_OFF);
+    }
+}
+
+static void build_now(void) {
+    entry_t *top = &s_stack[s_depth - 1];
+    /* the page made again in its place keeps the keys' place: a change of data, a tap or Enter must not move it;
+     * when the page's own key moved what is picked (the next rifle), the focus goes where the page puts it */
+    static const st_page_t *last_page;
+    static int last_arg;
+    bool again = last_page == top->page && last_arg == top->arg;
+    int keep = again && !s_page_moved ? s_at : -1;
+    s_on_rail = s_on_rail && keep >= 0;             /* a new page starts with the arrows on its content */
+    s_page_moved = false;
+    /* and its lists where they were scrolled: a tap, a key or new data must not move what is read */
+    int kept = again ? s_n_lists : 0;
+    for (int i = 0; i < kept; i++) {
+        s_lists[i].x = lv_obj_get_scroll_x(s_lists[i].list);
+        s_lists[i].y = lv_obj_get_scroll_y(s_lists[i].list);
+    }
+    s_n_lists = 0;
+    if (s_scr) {
+        lv_obj_delete(s_scr);
+        s_ring = NULL;
+    }
+    s_n_focus = 0;
+    s_at = -1;
+    s_scr = st_box(lv_screen_active(), 0, 0, ST_W, ST_H);
+    lv_obj_set_style_bg_color(s_scr, st_c->screen, 0);
+    lv_obj_set_style_bg_opa(s_scr, LV_OPA_COVER, 0);
+    lv_obj_set_clickable(s_scr, true);
+    lv_obj_add_event_cb(s_scr, touched, LV_EVENT_PRESSED, NULL);
+    s_again = again;
+    top->page->build(s_scr, top->arg);
+    ring_make();
+    if (keep >= 0 && keep < s_n_focus) {
+        s_at = keep;
+    }
+    if (s_at < 0 && s_n_focus > 0) {
+        s_at = 0;
+    }
+    last_page = top->page;
+    last_arg = top->arg;
+    lv_obj_update_layout(s_scr);
+    for (int i = 0; i < s_n_lists; i++) {
+        if (i < kept) {
+            lv_obj_scroll_to(s_lists[i].list, s_lists[i].x, s_lists[i].y, LV_ANIM_OFF);
+        }
+        if (s_lists[i].shown) {
+            shown_in(s_lists[i].list, s_lists[i].shown);
+        }
+    }
+    ring(s_keys_in_use);
+}
+
+static void build_later(void *unused) {
+    (void)unused;
+    build_now();
+}
+
+static void rebuild(void) {
+    lv_async_call(build_later, NULL);
+}
+
+void st_nav_register(const st_page_t *page) {
+    for (int i = 0; i < s_n_pages; i++) {
+        if (s_pages[i] == page) {
+            return;
+        }
+    }
+    if (s_n_pages < PAGES_MAX) {
+        s_pages[s_n_pages++] = page;
+    }
+}
+
+static const st_page_t *by_name(const char *name) {
+    for (int i = 0; i < s_n_pages; i++) {
+        if (strcmp(s_pages[i]->name, name) == 0) {
+            return s_pages[i];
+        }
+    }
+    return NULL;
+}
+
+void st_nav_start(const st_page_t *home, const st_page_t *first, int arg) {
+    s_home = home;
+    s_depth = 1;
+    s_stack[0] = (entry_t){.page = home, .arg = 0};
+    if (first && first != home) {
+        s_stack[s_depth++] = (entry_t){.page = first, .arg = arg};
+    }
+    build_now();
+}
+
+void st_nav_go(const st_page_t *page, int arg) {
+    if (s_depth < STACK_MAX) {
+        s_stack[s_depth++] = (entry_t){.page = page, .arg = arg};
+    } else {
+        s_stack[s_depth - 1] = (entry_t){.page = page, .arg = arg};
+    }
+    rebuild();
+}
+
+void st_nav_back(void) {
+    if (s_depth > 1) {
+        s_depth--;
+        rebuild();
+    }
+}
+
+void st_nav_place(const st_page_t *page) {
+    if (!page || !s_home) {
+        return;
+    }
+    s_depth = 1;
+    if (page != s_home) {
+        s_stack[s_depth++] = (entry_t){.page = page, .arg = 0};
+    }
+    rebuild();
+}
+
+bool st_nav_again(void) {
+    return s_again;
+}
+
+void st_nav_refresh(void) {
+    rebuild();
+}
+
+void st_nav_replace(int arg) {
+    s_stack[s_depth - 1].arg = arg;
+    rebuild();
+}
+
+const st_page_t *st_nav_current(int *arg) {
+    if (arg) {
+        *arg = s_stack[s_depth - 1].arg;
+    }
+    return s_stack[s_depth - 1].page;
+}
+
+bool st_nav_open(const char *path) {
+    char name[32];
+    const char *slash = strchr(path, '/');
+    size_t n = slash ? (size_t)(slash - path) : strlen(path);
+    if (n >= sizeof name) {
+        return false;
+    }
+    memcpy(name, path, n);
+    name[n] = 0;
+    int arg = slash ? atoi(slash + 1) : 0;
+    const st_page_t *p = by_name(name);
+    if (!p || !s_home) {
+        return false;
+    }
+    s_depth = 1;                                /* the path from the first page: Back leads there */
+    s_stack[0] = (entry_t){.page = s_home, .arg = 0};
+    if (p != s_home) {
+        s_stack[s_depth++] = (entry_t){.page = p, .arg = arg};
+    }
+    build_now();
+    return true;
+}
+
+/* Tab: the keys from the content to the rail and back. On the rail the arrows move between its actions; in the
+ * content they work the page. The focus starts on the rail's main action with the keys on the content, so the first
+ * Tab only gives the rail the keys. */
+static void across(void) {
+    if (s_at < 0 || s_n_focus == 0) {
+        return;
+    }
+    bool at_rail = in_rail(s_focus[s_at]);
+    if (at_rail && !s_on_rail) {
+        s_on_rail = true;
+        return;
+    }
+    for (int i = 0; i < s_n_focus; i++) {
+        if (in_rail(s_focus[i]) != at_rail) {
+            ring(false);
+            s_at = i;
+            ring(true);
+            break;
+        }
+    }
+    s_on_rail = !at_rail;
+}
+
+/* The focus on the rail: one of its actions */
+static bool on_rail(void) {
+    return s_at >= 0 && s_at < s_n_focus && in_rail(s_focus[s_at]);
+}
+
+void st_nav_modal(void (*key)(uint32_t key)) {
+    s_modal = key;
+}
+
+void st_nav_key(uint32_t key) {
+    if (s_modal) {
+        s_modal(key);
+        return;
+    }
+    entry_t *top = &s_stack[s_depth - 1];
+    /* the arrows move within the part that has the focus: on the rail, between its actions, not the page's rows */
+    bool arrow = key == LV_KEY_UP || key == LV_KEY_DOWN || key == LV_KEY_LEFT || key == LV_KEY_RIGHT;
+    if (arrow && s_on_rail && on_rail()) {
+        move_in(key == LV_KEY_LEFT ? -1 : key == LV_KEY_RIGHT ? 1 : 0, key == LV_KEY_UP ? -1 : key == LV_KEY_DOWN ? 1 : 0,
+                true);
+        return;
+    }
+    if (top->page->key && top->page->key(key, top->arg)) {
+        s_page_moved = true;
+        return;                                 /* a page's own keys (digits typed, its rows) act at once */
+    }
+    if (!s_keys_in_use) {
+        s_keys_in_use = true;
+        ring(true);
+        return;                                 /* the first key shows where the focus is */
+    }
+    switch (key) {
+    case LV_KEY_UP:
+        move(0, -1);
+        break;
+    case LV_KEY_DOWN:
+        move(0, 1);
+        break;
+    case LV_KEY_LEFT:
+        move(-1, 0);
+        break;
+    case LV_KEY_RIGHT:
+        move(1, 0);
+        break;
+    case LV_KEY_NEXT:
+        across();
+        break;
+    case LV_KEY_ENTER:
+        if (s_at >= 0 && s_at < s_n_focus) {
+            lv_obj_send_event(s_focus[s_at], LV_EVENT_CLICKED, NULL);
+        }
+        break;
+    case LV_KEY_ESC:
+        st_nav_back();
+        break;
+    case 'm': case 'M':                         /* the first page's places, from anywhere (35.8) */
+        st_nav_place(by_name("match"));
+        break;
+    case 'w': case 'W':
+        st_nav_place(by_name("weather"));
+        break;
+    case 'r': case 'R':
+        st_nav_place(by_name("rifles"));
+        break;
+    case 's': case 'S':
+        st_nav_place(by_name("settings"));
+        break;
+    default:
+        break;
+    }
+}

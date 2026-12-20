@@ -1,36 +1,65 @@
 # Working on this repository
 
-Firmware for the Open Weapon Mount Computer: an ESP32-S3 with an AMOLED touch screen, a BNO085 motion sensor and an AXP2101 power manager, mounted on a rifle (see [README](README.md) and the [technical brief](docs/technical_brief.md)). This page is for anyone, person or agent, about to change it.
+Firmware for the Open Weapon Mount Computer and the devices that work with it (see [README](README.md)). This page is for anyone, person or agent, about to change it.
+
+## The devices and the layout
+
+Each device is a folder in `devices/`, its own ESP-IDF project (ADR-035):
+
+| Folder | The device | Its hardware | Where it stands |
+|---|---|---|---|
+| `devices/rifle/` | **The unit**, on the rifle: the level, the timer, the dope card | An ESP32-S3 with an AMOLED touch screen, a BNO085 motion sensor and an AXP2101 power manager ([technical brief](docs/technical_brief.md)) | Released; units are in the field |
+| `devices/station/` | **The planning station**, beside the shooter (ADR-035) | An M5Stack Tab5: an ESP32-P4, with an ESP32-C6 as its radio | Builds, and its pages run on a PC; not yet on a Tab5 |
+| `devices/timer/` | **The shot timer** (ADR-036, a draft) | An M5Stack StopWatch: an ESP32-S3 with a round AMOLED | Reserved: no project yet |
+
+```
+devices/<device>/    one device: CMakeLists.txt, main/, sdkconfig.defaults*, partitions.csv, dependencies.lock,
+                     and in its components/ the drivers only it uses
+components/          the parts two devices or more use: resolver, kestrel_link
+cmake/device.cmake   what every device's project includes: the shared components, the resolver's switch
+tools/  scripts/     host tools; tools/sim/<device> is a device's own screens on a PC
+docs/                the ADRs, the user manual and its boards, the releases
+```
+
+- **A device is a folder, never a switch.** Another board or another job is another folder in `devices/`, not an `#if` in a device's code.
+- **A part is shared once a second device uses it.** It then moves to `components/`, in the change that first needs it there, and not before. A shared part has no board in it and includes nothing from a device's folder. One with no ESP-IDF call in it (a protocol, a file's format) also builds on a PC, as `devices/station/components/match` does.
+- **One stack for every device:** the ESP-IDF of the [build workflow](.github/workflows/firmware.yml)'s container, and the same LVGL version in every device's `dependencies.lock`, so a screen draws the same on each device and on a PC. Each device keeps its own `sdkconfig.defaults*`, partitions and lock.
+- **One version:** a device's version is the repository's (`git describe`), so one tag names every device's firmware. A release carries the unit's files and the station's, each with its own manifest (ADR-035). CI builds each device and fails on a warning from its code or from `components/`.
+- **A new device** is a folder with the same shape, a line in the build workflow's list of devices, and a row in the table above.
+
+Most of this page is about the unit, the one device in the field. Where it says "the unit", it means `devices/rifle`.
 
 ## Build, flash, update
 
-- **Build:** ESP-IDF, at the version the [build workflow](.github/workflows/firmware.yml) uses (its container image). Clone with `--recursive`; `components/XPowersLib` and `components/bno08x/sh2` are submodules.
-  - `idf.py build`, then `idf.py -p <port> flash`. Flashing and opening the unit's serial port can reset it.
-  - `sdkconfig` is generated and not tracked. Change `sdkconfig.defaults` (the target) or `sdkconfig.defaults.esp32s3` (everything else), then delete `sdkconfig` and run `idf.py reconfigure`. Compare the old and new `sdkconfig`: only the change you meant should appear.
-  - `main/` is built by a recursive glob: after adding or removing a source file, run `idf.py reconfigure`.
+- **Build:** ESP-IDF, at the version the [build workflow](.github/workflows/firmware.yml) uses (its container image). Clone with `--recursive`; the unit's `components/XPowersLib` and `components/bno08x/sh2` are submodules.
+  - A device is built in its folder: `cd devices/rifle`, then `idf.py build` and `idf.py -p <port> flash`; or from the root, `idf.py -C devices/rifle build`. The commands below are run in the device's folder. Flashing and opening the unit's serial port can reset it.
+  - `sdkconfig` is generated and not tracked. Change the device's `sdkconfig.defaults` (the target) or its `sdkconfig.defaults.<target>` (everything else; the unit's is `sdkconfig.defaults.esp32s3`), then delete `sdkconfig` and run `idf.py reconfigure`. Compare the old and new `sdkconfig`: only the change you meant should appear.
+  - A device's `main/` is built by a recursive glob: after adding or removing a source file, run `idf.py reconfigure`.
   - `dependencies.lock` is tracked; a build must not change it.
-  - **The ballistic resolver** (ADR-023) is built only where the environment variable `OWMC_RESOLVER_DIR` names its component folder; everywhere else, CI included, `components/resolver` gives a stand-in and the unit has no stage card. The configure step prints which it builds, and a build with it has `+resolver` in its version. After setting or clearing the variable, run `idf.py reconfigure`: a build alone keeps the last choice.
-- **Over the air:** after its Wi-Fi connects at boot, a unit asks `owmc_update.local` for an update, and only if that does not answer, the latest published GitHub release (its `manifest.json`, over HTTPS; ADR-015). `scripts/ota_host.py` is that local host: it serves the build (or a release's OTA package) to units on the local network; see its docstring. Releases: [docs/releases/README.md](docs/releases/README.md).
+  - **The ballistic resolver** (ADR-023) is built only where the environment variable `OWMC_RESOLVER_DIR` names its component folder; everywhere else, CI included, `components/resolver` gives a stand-in and the unit has no stage card. The switch is the same for every device (`cmake/device.cmake`). The configure step prints which it builds, and a build with it has `+resolver` in its version. After setting or clearing the variable, run `idf.py reconfigure`: a build alone keeps the last choice.
+- **The station on a PC** (ADR-035): the station's pages are built from its own sources (`devices/station/main/ui` and `main/services`, all but its `*_esp.c`) for a PC: `venv/Scripts/python.exe tools/sim/sim.py` opens them in a window, or `--snap <page>...` draws them to `logs/sim/` and names on stderr any part inside a button that would take a touch itself (`dead touch`); a page's keys after `+` may include `{tap:x,y}`, a touch (Visual Studio's compiler, CMake, Ninja, and SDL2 where `OWMC_SDL2_DIR` says).
+- **The station on a Tab5:** `rc_run.py --port <port> send <command>` drives it over its USB-C console as it does a unit; its commands are in `devices/station/main/tools/st_remote.h` (`state`, `snap`, `tap`, `key`, `open`, `rot`, `ls`, `lastreset`, `reboot`).
+- **Over the air:** after its Wi-Fi connects at boot, a unit asks `owmc_update.local` for an update, and only if that does not answer, the latest published GitHub release (its `manifest.json`, over HTTPS; ADR-015). The station does the same with its own manifest (`station_manifest.json`), and its update carries its C6's radio (`devices/station/radio`), which it puts on the C6 at start when the C6 runs another. `scripts/ota_host.py` is that local host: it serves a device's build (`devices/rifle/build` by default, `--device station`, or a release's OTA package) on the local network; see its docstring. A station's firmware installed over the air proves itself only once an update source answers, and no release carries `station_manifest.json` until one is made with it: while testing, keep the host running (without `--force`, once installed) until `ota` says `pending=0`. Releases: [docs/releases/README.md](docs/releases/README.md).
 - **Host tools:** Python from the venv at the repo root (`venv/`, built from `requirements.txt`). Never a second venv.
 
-## Where code goes
+## Where the unit's code goes
 
-`main/` is in folders by role (ADR-012):
+The unit's `main/` (`devices/rifle/main/`) is in folders by role (ADR-012), the roles the station's `main/` uses too:
 
 | Folder | What belongs there |
 |---|---|
 | `app/` | `app_main`: start-up order and wiring. `app_cfg.h`: memory placement, the parts fitted (`USE_*`), task sizes and periods, profiling switches |
 | `board/` | Bring-up of the board: panel and touch (`bsp`), the LVGL port and input devices (`lvgl_display`), the panel flush (`display_flush`). `board_cfg.h`: buses, pins, the panel |
-| `common/` | Helpers with no UI: settings storage in NVS (`common`), memory diagnostics (`mem_diag`), small data structures |
-| `services/` | Each owns its state and one task, and is started at boot without the UI: Wi-Fi, PMIC, Kestrel, buzzer, sensor frame, countdown timer, low power, OTA, the check a new firmware passes before it is kept (`firmware_check`; ADR-029), ballistics (the resolver's rifle, weather and target; ADR-023), the compass's calibration by the user (ADR-025) |
+| `common/` | Helpers with no UI: memory diagnostics (`mem_diag`), small data structures |
+| `services/` | Each owns its state and one task, and is started at boot without the UI: PMIC, buzzer, sensor frame, countdown timer, low power, the update's screens (`ota_mode`) and the device's side of the shared services (`*_port.c`), ballistics (the resolver's rifle, weather and target; ADR-023), the compass's calibration by the user (ADR-025) |
 | `ui/core/` | The boot screen, shown while the unit starts and deleted after (`boot_screen`; ADR-032), the tile view (`main_tileview_jump_to()` for jumps between tiles), the theme (`ui_theme`: every colour by its meaning, the button looks), the question before something that cannot be undone (`ui_confirm`), the settings page framework (`settings_ui`), the value editor, corner geometry, the UI bridge |
 | `ui/views/` | The tiles: level (its styles, the band), timer, dope, sensor calibration (the factory's), compass calibration (the user's; ADR-025), the resolver and its set-up (only in a build with the resolver; ADR-023); three disabled tiles kept for a later decision |
 | `ui/settings/` | The settings pages, one file each (`*_page.c`), the hub, and two settings records with their rows (`system_config`, `sensor_config`) |
-| `tools/` | Device tests and diagnostics: the remote control, its serial and Wi-Fi transports (`rc_serial`, `rc_net`), the crash report |
+| `tools/` | Device tests and diagnostics: the remote control's commands (`remote_control`) and its Wi-Fi transport (`rc_net`), the crash report |
 | `fonts/` | Generated fonts (lv_font_conv); regenerate, do not edit |
 | `skins/` | The skins' pictures on the levelled screen (ADR-026), from `tools/skins/make_level_pictures.py`; regenerate, do not edit. The skins' colours are in `ui/core/ui_theme.c` (the screens) and `ui/views/digital_level_view.c` (the level) |
 
-Our own drivers live in `components/`: `bno08x`, `esp_lcd_touch_ft3168`, `kestrel_link`, and `esp_driver_usb_serial_jtag` (a patched copy of the ESP-IDF component; its README says why and how to re-apply it on an ESP-IDF upgrade).
+The unit's own drivers live in `devices/rifle/components/`: `bno08x`, `esp_lcd_touch_ft3168` and `XPowersLib`. The Kestrel's protocol (`kestrel_link`) and its service (`kestrel_service`: the pull, Stream, reading a Kestrel's guns, receiving from Kestrel LiNK; each device fills in its `kestrel_port.h`), the settings' storage in NVS and the device's number (`common`), Wi-Fi (`wifi_service`), the update and the check a new firmware passes before it is kept (`ota_update`: its sources, its manifest, its tasks, `firmware_check`; ADR-015, ADR-029; each device fills in its `ota_port.h`), the remote control's snap (`rc_snap`) and its core (`rc_core`: the reader of command lines on the USB console, the step that runs a command's screen work in the LVGL task, the pointer behind `tap` and `swipe`; a device's commands are its own), the resolver's interface (`resolver`) and `esp_driver_usb_serial_jtag` (a patched copy of the ESP-IDF component that the unit's and the station's USB consoles use; its README says why and how to re-apply it on an ESP-IDF upgrade) are shared, in `components/` at the root.
 
 **Work runs on the task that owns it** (ADR-024): a task, ISR, timer or event handler that notices something (a reading, a command, a shot, an event) posts it to the owner and does not do the owner's work on its own stack. LVGL work runs in the LVGL task (`lv_async_call`, an LVGL timer reading an atomic, or the task's own callbacks). `lv_obj_update_layout`, `lv_obj_align_to`, the scroll functions and `lv_obj_clean` lay out the whole screen in the calling task, every tile's handlers included: call them only from the LVGL task. Work that maps the flash (`esp_ota_*`, `esp_partition_mmap`) needs a stack in internal RAM: asked from the LVGL task or the remote control's, whose stacks are in PSRAM, it aborts (ADR-030); `firmware_check` does it on its own task.
 
@@ -39,12 +68,12 @@ Our own drivers live in `components/`: `bno08x`, `esp_lcd_touch_ft3168`, `kestre
 - The UI reads services through their getters.
 - Two older modules cross it, and stay as they are unless they need changing for another reason:
   - `low_power_mode` switches the display (it is its power switch; ADR-005);
-  - `ota_mode` holds the update's screens with its tasks. It works, and it is the path that delivers fixes to units in the field.
+  - `ota_mode` holds the update's screens, and fills in the shared update's port (`components/ota_update`). It works, and it is the path that delivers fixes to units in the field.
 
 To see what crosses it:
 
 ```bash
-cd main && for f in services/*; do for inc in $(grep -oE '#include "[a-z0-9_]+\.h"' $f | sed 's/#include "//; s/"//'); do loc=$(find . -name "$inc" | head -1); case "$loc" in ./ui/*|./tools/*|./board/*) echo "$f -> $loc";; esac; done; done
+cd devices/rifle/main && for f in services/*; do for inc in $(grep -oE '#include "[a-z0-9_]+\.h"' $f | sed 's/#include "//; s/"//'); do loc=$(find . -name "$inc" | head -1); case "$loc" in ./ui/*|./tools/*|./board/*) echo "$f -> $loc";; esac; done; done
 ```
 
 Only those two older modules should print.
@@ -54,12 +83,12 @@ Only those two older modules should print.
 - The struct's layout is the stored format: changing it resets that module's saved settings on units in the field. If it only grows by appending, use `load_config_grown`.
 - Never change a stored struct's layout without saying so in the ADR.
 
-**Warnings:** CI fails on any compiler warning from `main/` or `components/` (ESP-IDF's and managed components' own warnings do not count). Keep the build clean locally too: a clean build prints none from our code.
+**Warnings:** CI fails on any compiler warning from a device's `main/` or `components/`, or from the shared `components/` (ESP-IDF's and managed components' own warnings do not count). Keep the build clean locally too: a clean build prints none from our code.
 
 **Skins** (ADR-026, ADR-028): Standard, Claude and DeepSeek are all supported; a screen must work in each.
 - The boards (`docs/user_manual/tools`, and an ADR's own board scripts) draw Standard. The editions draw the same boards in the girls' skins: `docs/user_manual/editions/girl_boards.py claude|deepseek` (`--resolver` for ADR-027's boards).
 - A change to a board draws both editions again in the same change, and checks her words beside it against what the screen now does.
-- A change to a skin's colours, trims or pictures is looked at in that skin on a unit; the girls' pictures are not under the firmware's licence (`main/skins/README.md`).
+- A change to a skin's colours, trims or pictures is looked at in that skin on a unit; the girls' pictures are not under the firmware's licence (`devices/rifle/main/skins/README.md`).
 
 **Style:** the skills in `.agents/skills`:
 - `c-style` for all C and C++;
@@ -75,7 +104,7 @@ Changes are proven on a real unit, not only built. `tools/remote_control/rc_run.
   - `state`;
   - `grav` (the sensor's live gravity and cant);
   - `pmic` (battery, USB and the charge state); `pmic regs` (the charger's registers, raw and decoded; reads only; ADR-016); `pmic dump` (every register from 0x00 to 0xA4 in hex, reads only); `pmic ilim <mA>` (the USB input current limit, RAM only; ADR-024);
-  - `lastreset` (ADR-024): why this boot began (the reset reason; after a crash the watchdog's late tasks and the stored dump's task, address and backtrace, `bt=`, for `xtensa-esp32s3-elf-addr2line -pfiaC -e build/OpenWeaponMountComputerFirmware.elf` of the same build), the uptime, and `fellback=` the version that did not start, if the unit fell back since the last update (ADR-029). After a start from no power (`reason=POWERON`), why the unit was off (ADR-033): `off=menu`, `off=sleep` (the Sleep timeout), `off=low_battery`, `off=too_flat` (a press under 10% on its battery; ADR-034) or `off=not_charging` (waiting to charge, the charger gone or too weak; ADR-034), with the battery then (`soc=`, `vbat=`, `usb=`) and how long it had run (`ran_s=`); or `off=none` when the firmware did not switch it off, then the PMIC's own reason (`pmic=button` for a 10 s press, `vsys_low`, `die_hot` and others). The boot's first lines go to the USB console only, so this is how to read them over Wi-Fi;
+  - `lastreset` (ADR-024): why this boot began (the reset reason; after a crash the watchdog's late tasks and the stored dump's task, address and backtrace, `bt=`, for `xtensa-esp32s3-elf-addr2line -pfiaC -e devices/rifle/build/OpenWeaponMountComputerFirmware.elf` of the same build), the uptime, and `fellback=` the version that did not start, if the unit fell back since the last update (ADR-029). After a start from no power (`reason=POWERON`), why the unit was off (ADR-033): `off=menu`, `off=sleep` (the Sleep timeout), `off=low_battery`, `off=too_flat` (a press under 10% on its battery; ADR-034) or `off=not_charging` (waiting to charge, the charger gone or too weak; ADR-034), with the battery then (`soc=`, `vbat=`, `usb=`) and how long it had run (`ran_s=`); or `off=none` when the firmware did not switch it off, then the PMIC's own reason (`pmic=button` for a 10 s press, `vsys_low`, `die_hot` and others). The boot's first lines go to the USB console only, so this is how to read them over Wi-Fi;
   - `snap` (the screen as a PNG under `logs/rc/snaps/`);
   - `tile <col> <row>`;
   - `settings open <page title>`;

@@ -15,11 +15,11 @@ The virtual environment **must** be located at the project root in a folder name
 <project_root>/
 ├── venv/          ← always here
 ├── .agents/
-├── main/
+├── devices/
 └── ...
 ```
 
-**Never create a venv inside `.agents/`, `tools/` or any other subdirectory.** The project root is the repository root, the directory that contains `.agents/` and `main/`. Use the latest Python available.
+**Never create a venv inside `.agents/`, `tools/` or any other subdirectory.** The project root is the repository root, the directory that contains `.agents/` and `devices/`. Use the latest Python available.
 
 ## Workflow
 

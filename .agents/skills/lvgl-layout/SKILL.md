@@ -7,7 +7,7 @@ description: Understand, review, and improve LVGL UI layout in this ESP-IDF firm
 
 Use this skill to reason about LVGL layout from the parent container down through its children, then make focused changes that fit this firmware's direct C style.
 
-This project uses LVGL 9.x through `main/idf_component.yml` (`lvgl/lvgl: ^9.5.0`) with `CONFIG_LV_USE_FLEX=y` and `CONFIG_LV_USE_GRID=y` in `sdkconfig`. Also apply the repository `c-style` skill when editing C/C++ files.
+This project uses LVGL 9.x through each device's `main/idf_component.yml` (the unit's is `devices/rifle/main/idf_component.yml`, `lvgl/lvgl: ^9.5.0`) with `CONFIG_LV_USE_FLEX=y` and `CONFIG_LV_USE_GRID=y` in `sdkconfig`. Also apply the repository `c-style` skill when editing C/C++ files.
 
 ## First Pass
 
@@ -83,13 +83,13 @@ Set these with the per-flag setters (`lv_obj_set_ignore_layout()`, `lv_obj_set_h
 
 ## Project Patterns
 
-The firmware builds views imperatively in `main/*.c`:
+The unit's firmware builds views imperatively in `devices/rifle/main/`:
 
 - `create_*_view(parent)` creates objects, styles them, attaches callbacks, and returns or stores object pointers.
 - `set_rotation_*` functions mutate layout flow, size, scroll direction, object order, and alignment for the current `system_config.rotation`.
 - `LV_EVENT_SIZE_CHANGED` callbacks reapply rotation-dependent layout.
-- Tile screens are created under `main/ui/core/main_tileview.c`; many views need to fill their tile with `lv_pct(100)`. To switch tiles from code, use `main_tileview_jump_to()`: it runs the tile change and returns the tile to come back to.
-- Sizes, gaps, corners and colours follow the `embedded-ui-design` skill (122 px targets, 20 px gaps, 8 px margin, concentric corners, black background). Settings pages use `settings_ui` (`main/ui/core/settings_ui.h`); the old `lv_menu` settings and their helpers were removed in ADR-008.
+- Tile screens are created under `devices/rifle/main/ui/core/main_tileview.c`; many views need to fill their tile with `lv_pct(100)`. To switch tiles from code, use `main_tileview_jump_to()`: it runs the tile change and returns the tile to come back to.
+- Sizes, gaps, corners and colours follow the `embedded-ui-design` skill (122 px targets, 20 px gaps, 8 px margin, concentric corners, black background). Settings pages use `settings_ui` (`devices/rifle/main/ui/core/settings_ui.h`); the old `lv_menu` settings and their helpers were removed in ADR-008.
 
 For rotation-aware screens, keep all rotation layout policy in one `set_rotation_*` function and call it both during creation and from the size-change callback. Avoid scattering orientation conditionals through child setup unless the child is itself a separate reusable widget.
 

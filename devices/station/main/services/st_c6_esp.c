@@ -1,0 +1,181 @@
+/*
+ * The C6 on the Tab5: its power is a pin of the board's second I/O expander, so ESP-Hosted starts here, once the board
+ * is up, and never before app_main (sdkconfig.defaults.esp32p4). What it found is logged and kept for `state`.
+ *
+ * The C6 runs the station's radio (devices/station/radio), the image this firmware carries: when it runs another, the
+ * station puts its own on it over ESP-Hosted and restarts, once. An image is tried twice at most; after that the C6
+ * keeps what it runs and the station says so. Then Wi-Fi, the update and the firmware's check start, which need it.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "bsp/esp-bsp.h"
+#include "esp_hosted.h"
+#include "esp_hosted_ota.h"
+#include "firmware_check.h"
+#include "ota_update.h"
+#include "radio_image.h"
+#include "st_platform.h"
+#include "wifi.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "st_c6.h"
+
+static const char *TAG = "c6";
+
+static char s_status[48] = "off";
+static volatile bool s_up;          /* answering: its Wi-Fi and Bluetooth can be used */
+
+#define RADIO_CHUNK 1500                /* bytes a write, as ESP-Hosted's own example */
+#define RADIO_TRIES 2                   /* an image put on the C6 at most this many times */
+
+static void set_status(const char *words, int code) {
+    char s[sizeof s_status];
+    if (code) {
+        snprintf(s, sizeof s, "%s %d", words, code);
+    } else {
+        snprintf(s, sizeof s, "%s", words);
+    }
+    memcpy(s_status, s, sizeof s_status);       /* read by `state` from another task: whole words, never torn */
+    ESP_LOGI(TAG, "%s", s_status);
+}
+
+/* The radio's identity: the first bytes of its ELF's SHA-256, from its app description (after the image's and the
+ * first segment's headers), in hex */
+static void radio_id(const uint8_t *image, size_t len, char out[17]) {
+    out[0] = 0;
+    if (len < 32 + 176 || image[0] != 0xE9) {
+        return;
+    }
+    for (int i = 0; i < 8; i++) {
+        snprintf(out + 2 * i, 3, "%02x", image[32 + 144 + i]);
+    }
+}
+
+/* Whether this image is to go on the C6: not when it already went, nor after it failed RADIO_TRIES times */
+static bool radio_wanted(const char *id) {
+    char kept[24], tries[32];
+    if (!id[0] || (st_platform_setting("c6_radio", kept, sizeof kept) && strcmp(kept, id) == 0)) {
+        return false;
+    }
+    int n = 0;
+    if (st_platform_setting("c6_tries", tries, sizeof tries) && strncmp(tries, id, 16) == 0) {
+        n = atoi(tries + 16);
+    }
+    if (n >= RADIO_TRIES) {
+        set_status("radio not updated", n);
+        return false;
+    }
+    snprintf(tries, sizeof tries, "%s%d", id, n + 1);       /* counted before: a crash mid-way counts too */
+    st_platform_set_setting("c6_tries", tries);
+    return true;
+}
+
+/* The station's radio onto the C6 over ESP-Hosted, then the C6 and the station restarted; returns only on a failure */
+static void radio_put(const uint8_t *image, size_t len, const char *id, const esp_hosted_coprocessor_fwver_t *v) {
+    ESP_LOGW(TAG, "the C6 runs another radio: putting this firmware's on it (%u bytes)", (unsigned)len);
+    esp_err_t err = esp_hosted_cp_ota_begin();
+    for (size_t at = 0; err == ESP_OK && at < len; at += RADIO_CHUNK) {
+        size_t n = len - at < RADIO_CHUNK ? len - at : RADIO_CHUNK;
+        err = esp_hosted_cp_ota_write(image + at, n);
+        if (at % (64 * RADIO_CHUNK) == 0) {
+            char s[24];
+            snprintf(s, sizeof s, "updating %u%%", (unsigned)(at * 100 / len));
+            set_status(s, 0);
+        }
+    }
+    if (err == ESP_OK) {
+        err = esp_hosted_cp_ota_end();
+    }
+    /* a C6 from ESP-Hosted 2.6 on switches to the new image when asked; an older one does when the image ends */
+    if (err == ESP_OK && (v->major1 > 2 || (v->major1 == 2 && v->minor1 > 5))) {
+        err = esp_hosted_cp_ota_activate();
+    }
+    if (err != ESP_OK) {
+        set_status("radio update failed", err);
+        return;
+    }
+    st_platform_set_setting("c6_radio", id);
+    set_status("radio updated: restarting", 0);
+    /* A station firmware still to prove itself (ADR-029) would fall back at this restart, and the C6 with it: it
+     * reached the C6 and put its radio on it, which is proof enough to keep it */
+    firmware_check_keep_now();
+    esp_hosted_deinit();
+    vTaskDelay(pdMS_TO_TICKS(2000));        /* the C6's own restart into its new radio, as ESP-Hosted's example waits */
+    esp_restart();
+}
+
+/* Once the C6 answers: Wi-Fi, the update's tasks, and the firmware's check, which needs an update source to answer */
+static void network_start(void) {
+    esp_err_t err = wifi_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Wi-Fi did not start: %s", esp_err_to_name(err));
+        return;
+    }
+    ota_update_start();
+}
+
+static void c6_task(void *arg) {
+    (void)arg;
+    set_status("starting", 0);
+    esp_err_t err = bsp_feature_enable(BSP_FEATURE_WIFI, true);
+    if (err != ESP_OK) {
+        set_status("no power", err);
+        firmware_check_start();
+        vTaskDelete(NULL);
+        return;
+    }
+    vTaskDelay(pdMS_TO_TICKS(100));             /* the C6's own start, before its reset pin is driven */
+    int r = esp_hosted_init();
+    if (r != 0) {
+        set_status("hosted init failed", r);
+        firmware_check_start();
+        vTaskDelete(NULL);
+        return;
+    }
+    r = esp_hosted_connect_to_slave();
+    if (r != 0) {
+        set_status("no answer", r);
+        firmware_check_start();
+        vTaskDelete(NULL);
+        return;
+    }
+    esp_hosted_coprocessor_fwver_t v = {0};
+    bool versioned = esp_hosted_get_coprocessor_fwversion(&v) == 0;
+    size_t len;
+    const uint8_t *image = radio_image(&len);
+    char id[17];
+    radio_id(image, len, id);
+    if (radio_wanted(id)) {
+        radio_put(image, len, id, &v);      /* restarts when it went on */
+    }
+    s_up = true;
+    char s[sizeof s_status];
+    if (versioned) {
+        snprintf(s, sizeof s, "up %u.%u.%u", (unsigned)v.major1, (unsigned)v.minor1, (unsigned)v.patch1);
+    } else {
+        snprintf(s, sizeof s, "up, version not read");
+    }
+    if (strncmp(s_status, "radio", 5) != 0) {       /* a radio's failure stays said */
+        set_status(s, 0);
+    }
+    network_start();
+    firmware_check_start();
+    vTaskDelete(NULL);
+}
+
+void st_c6_start(void) {
+    if (xTaskCreate(c6_task, "c6", 8192, NULL, 3, NULL) != pdPASS) {
+        set_status("no task", 0);
+    }
+}
+
+void st_c6_status(char *out, size_t len) {
+    snprintf(out, len, "%s", s_status);
+}
+
+bool st_c6_up(void) {
+    return s_up;
+}
