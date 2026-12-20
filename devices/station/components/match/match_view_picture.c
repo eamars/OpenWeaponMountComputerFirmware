@@ -13,7 +13,7 @@
 
 typedef struct {
     const match_stage_t *s;
-    const match_view_opts_t *o;
+    match_view_opts_t o;        /* a copy: the caller's options may be gone when the picture is drawn */
 } picture_t;
 
 /* What is already drawn, so a name goes where it covers nothing: beside its mark, else above, left or below. */
@@ -358,7 +358,7 @@ static void draw_positions(lv_layer_t *layer, const lv_area_t *area, const pictu
         if (s->targets[i].at.set) {
             float x, y;
             to_screen(&f, s->targets[i].at, &x, &y);
-            draw_target(layer, &s->targets[i], x, y, pic->o->fonts.caption);
+            draw_target(layer, &s->targets[i], x, y, pic->o.fonts.caption);
             take(&taken, (int)x - 17, (int)y - 18, (int)x + 17, (int)y + 18);
         }
     }
@@ -373,11 +373,11 @@ static void draw_positions(lv_layer_t *layer, const lv_area_t *area, const pictu
         if (s->targets[i].at.set) {
             float x, y;
             to_screen(&f, s->targets[i].at, &x, &y);
-            name_beside(layer, &taken, (int)x, (int)y, 18, s->targets[i].id, pic->o->fonts.caption, MV_INK);
+            name_beside(layer, &taken, (int)x, (int)y, 18, s->targets[i].id, pic->o.fonts.caption, MV_INK);
         }
     }
     for (int i = 0; i < s->n_places; i++) {
-        draw_place(layer, &f, &s->places[i], pic->o->fonts.caption, &taken);
+        draw_place(layer, &f, &s->places[i], pic->o.fonts.caption, &taken);
     }
     if (s->frame != MATCH_FRAME_DRAWING) {
         /* a scale bar: the largest round length that fits a quarter of the width */
@@ -394,7 +394,7 @@ static void draw_positions(lv_layer_t *layer, const lv_area_t *area, const pictu
         line(layer, x0, y0, x0 + (float)(len * unit_px), y0, MV_INK, 3, 0);
         char t[24];
         snprintf(t, sizeof t, "%g %s", len, s->frame == MATCH_FRAME_YD ? "yd" : "m");
-        words(layer, x0 + (int)(len * unit_px) + 12, y0 - 16, 160, t, pic->o->fonts.caption, MV_CAPTION,
+        words(layer, x0 + (int)(len * unit_px) + 12, y0 - 16, 160, t, pic->o.fonts.caption, MV_CAPTION,
               LV_TEXT_ALIGN_LEFT);
     }
 }
@@ -403,7 +403,7 @@ static void draw_positions(lv_layer_t *layer, const lv_area_t *area, const pictu
 
 static void draw_along(lv_layer_t *layer, const lv_area_t *area, const picture_t *pic) {
     const match_stage_t *s = pic->s;
-    const lv_font_t *font = pic->o->fonts.caption;
+    const lv_font_t *font = pic->o.fonts.caption;
     double far = 0;
     for (int i = 0; i < s->n_targets; i++) {
         if (s->targets[i].range.set) {
@@ -463,7 +463,7 @@ static void picture_delete_cb(lv_event_t *e) {
 void mv_picture(lv_obj_t *panel, const match_stage_t *s, const match_view_opts_t *o) {
     picture_t *pic = lv_malloc(sizeof *pic);
     pic->s = s;
-    pic->o = o;
+    pic->o = *o;
     lv_obj_add_event_cb(panel, picture_draw_cb, LV_EVENT_DRAW_MAIN_END, pic);
     lv_obj_add_event_cb(panel, picture_delete_cb, LV_EVENT_DELETE, pic);
 }

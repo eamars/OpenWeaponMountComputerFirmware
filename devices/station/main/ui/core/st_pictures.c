@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "st_platform.h"
 #include "st_theme.h"
 
 /* How wide caption words are (for words set to end at a place) */
@@ -174,6 +175,7 @@ void st_from_above(lv_obj_t *panel, const st_above_t *what) {
 typedef struct {
     double clock_deg;
     void (*picked)(double);
+    char ref[16];               /* the reference target's name, at 12 */
 } ring_t;
 
 static void ring_geometry(lv_obj_t *obj, float *cx, float *cy, float *ro, float *ri) {
@@ -202,8 +204,8 @@ static void ring_draw(lv_event_t *e) {
     band.end_angle = 360;
     band.color = st_c->card;
     lv_draw_arc(layer, &band);
-    line(layer, cx, cy, cx, cy - ri + 14, st_c->ink, 3, false, 10, 8);        /* T1's line: 12 o'clock */
-    words(layer, "T1", cx + 14, cy - ri + 40, ST_CAP, st_c->ink, LV_TEXT_ALIGN_LEFT);
+    line(layer, cx, cy, cx, cy - ri + 14, st_c->ink, 3, false, 10, 8);        /* the reference line: 12 o'clock */
+    words(layer, r->ref, cx + 14, cy - ri + 40, ST_CAP, st_c->ink, LV_TEXT_ALIGN_LEFT);
     double wa = RAD(r->clock_deg);
     float hx = (float)sin(wa), hy = (float)-cos(wa);
     line(layer, cx + (ri - 6) * hx, cy + (ri - 6) * hy, cx + 44 * hx, cy + 44 * hy, st_c->accent, 6, true, 0, 0);
@@ -241,8 +243,9 @@ static void ring_press(lv_event_t *e) {
     }
 }
 
-void st_wind_ring(lv_obj_t *panel, double clock_deg, void (*picked)(double clock_deg)) {
+void st_wind_ring(lv_obj_t *panel, const char *ref, double clock_deg, void (*picked)(double clock_deg)) {
     ring_t *r = lv_malloc(sizeof *r);
+    st_copy(r->ref, sizeof r->ref, ref);
     r->clock_deg = clock_deg;
     r->picked = picked;
     lv_obj_set_clickable(panel, true);

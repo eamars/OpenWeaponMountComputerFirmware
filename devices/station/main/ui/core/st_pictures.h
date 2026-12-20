@@ -33,10 +33,11 @@ typedef struct {
 /* The stage from above, down T1's line, as the unit's From above: each target placed, the wind coming in, north */
 void st_from_above(lv_obj_t *panel, const st_above_t *what);
 
-/* Where the wind is from, as the clock at T1: a ring round the shooter, T1's line at 12, the hours on the ring. The
+/* Where the wind is from, as the clock at the reference target `ref` (the first with a direction, as the matchbook
+ * names it): a ring round the shooter, its line at 12, the hours on the ring. The
  * ring is the control: a press or a drag picks the hour (0:30 steps), and `picked` is called with the clock in
  * degrees (0 down T1's line, clockwise). */
-void st_wind_ring(lv_obj_t *panel, double clock_deg, void (*picked)(double clock_deg));
+void st_wind_ring(lv_obj_t *panel, const char *ref, double clock_deg, void (*picked)(double clock_deg));
 
 /* Where the wind came from, north up: each reading a dot at its bearing, as far out as it was strong; those in the
  * window in use solid, older ones faint; the average the orange line. It never joins readings. */

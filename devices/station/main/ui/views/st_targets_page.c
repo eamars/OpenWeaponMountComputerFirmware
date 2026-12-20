@@ -38,7 +38,7 @@ static double wrap360(double d) {
     return fmod(fmod(d, 360) + 360, 360);
 }
 
-/* T1's line: the first target with a direction, as the unit takes it */
+/* The reference line: the first target with a direction, as the unit takes it */
 static bool reference(const st_stage_t *st, double *ref) {
     for (int i = 0; i < st->n; i++) {
         if (st->t[i].has_bearing) {
@@ -47,6 +47,26 @@ static bool reference(const st_stage_t *st, double *ref) {
         }
     }
     return false;
+}
+
+/* ... and its name, as the matchbook prints it ("T1", "Near", "KYL1"); the first target's before any has a direction */
+static const char *ref_name(const st_stage_t *st) {
+    for (int i = 0; i < st->n; i++) {
+        if (st->t[i].has_bearing) {
+            return st->t[i].t->id;
+        }
+    }
+    return st->n > 0 ? st->t[0].t->id : "";
+}
+
+/* The names' column: as wide as the stage's widest name, so every range starts at one place */
+static int name_w(const st_stage_t *st) {
+    int w = 56;
+    for (int i = 0; i < st->n; i++) {
+        int tw = st_text_width(st->t[i].t->id, ST_VALUE);
+        w = tw > w ? tw : w;
+    }
+    return w < 160 ? w : 160;
 }
 
 static void title_words(int stage, const char *what, char *out, int len) {
@@ -129,15 +149,16 @@ static void shown(char *out, int len, bool typing, double kept, bool has, const 
     }
 }
 
-static void target_row(lv_obj_t *list, const st_stage_t *st, int i, double ref, bool has_ref) {
+static void target_row(lv_obj_t *list, const st_stage_t *st, int i, double ref, bool has_ref, int id_w) {
     const st_target_t *t = &st->t[i];
     bool open = i == s_t.open;
     st_north_t north = st_platform_north();
     st_wind_t w = st_platform_wind();
     lv_obj_t *r = st_card(list, 0, i * STEP, ST_LIST_ROW_W, ST_LIST_ROW_H, open ? st_c->current : st_c->card, true);
     st_on_tap(r, open_row, (void *)(intptr_t)i);
-    lv_obj_align(st_line(r, t->t->id, ST_VALUE, st_c->ink, 0), LV_ALIGN_LEFT_MID, 20, 0);
-    lv_obj_t *mid = st_box(r, 20 + 56 + 16, 0, ST_LIST_ROW_W - 20 - 56 - 16 - 20, ST_LIST_ROW_H);
+    bool cut = st_text_width(t->t->id, ST_VALUE) > id_w;
+    lv_obj_align(st_line(r, t->t->id, ST_VALUE, st_c->ink, cut ? id_w : 0), LV_ALIGN_LEFT_MID, 20, 0);
+    lv_obj_t *mid = st_box(r, 20 + id_w + 16, 0, ST_LIST_ROW_W - 20 - id_w - 16 - 20, ST_LIST_ROW_H);
     lv_obj_set_event_bubble(mid, true);
     lv_obj_t *col = st_stacked(mid, 0);
     lv_obj_set_style_pad_row(col, 2, 0);
@@ -149,9 +170,9 @@ static void target_row(lv_obj_t *list, const st_stage_t *st, int i, double ref, 
     if (t->has_bearing && !north.set && has_ref) {
         double d = wrap360(t->bearing_deg - ref + 180) - 180;
         if (fabs(d) < 0.5) {
-            snprintf(how, sizeof how, "T1's line");
+            snprintf(how, sizeof how, "%s's line", ref_name(st));
         } else {
-            snprintf(how, sizeof how, "%.0f\xc2\xb0 %s of T1", fabs(d), d > 0 ? "right" : "left");
+            snprintf(how, sizeof how, "%.0f\xc2\xb0 %s of %s", fabs(d), d > 0 ? "right" : "left", ref_name(st));
         }
     }
     const char *unit = t->range.set && t->range.yards ? " yd" : " m";
@@ -197,7 +218,7 @@ static void wind_row(lv_obj_t *list, const st_stage_t *st, double ref, bool has_
     } else {
         char clock[8];
         st_clock_words(w.from_deg - ref, clock, sizeof clock);
-        snprintf(b, sizeof b, "from %s at T1", clock);
+        snprintf(b, sizeof b, "from %s at %s", clock, ref_name(st));
     }
     st_line(col, a, ST_BODY, st_c->ink, 0);
     st_line(col, b, ST_CAP, st_c->caption, 0);
@@ -359,7 +380,7 @@ static void target_detail(lv_obj_t *scr, const st_stage_t *st, double ref, bool 
     st_from_above(st_panel(scr, ST_DETAIL_X, PIC_Y, ST_DETAIL_W, ST_BODY_Y + ST_BODY_H - PIC_Y), &above);
 }
 
-static void wind_detail(lv_obj_t *scr, double ref) {
+static void wind_detail(lv_obj_t *scr, double ref, const char *ref_id) {
     st_wind_t w = st_platform_wind();
     st_north_t north = st_platform_north();
     static const char *const NAMES[2] = {"Wind", "Gust"};
@@ -374,14 +395,14 @@ static void wind_detail(lv_obj_t *scr, double ref) {
         st_on_tap(f, field_tap, (void *)(intptr_t)i);
     }
     lv_obj_t *panel = st_panel(scr, ST_DETAIL_X, PIC_Y, ST_DETAIL_W, ST_BODY_Y + ST_BODY_H - PIC_Y);
-    st_wind_ring(panel, wrap360(w.from_deg - ref), wind_picked);
+    st_wind_ring(panel, ref_id, wrap360(w.from_deg - ref), wind_picked);
     /* where it is from, said once: the bearing typed or picked, and its clock at T1, in the ring's corner */
     lv_obj_t *corner = st_box(scr, ST_DETAIL_X + 20, PIC_Y + 16, 200, 96);
     lv_obj_t *col = st_stacked(corner, 0);
     lv_obj_set_style_pad_row(col, 2, 0);
     char clock[8], at[24], v[16];
     st_clock_words(w.from_deg - ref, clock, sizeof clock);
-    snprintf(at, sizeof at, "%s at T1", clock);
+    snprintf(at, sizeof at, "%s at %s", clock, ref_id);
     bool typing = s_t.field == F_FROM;
     if (north.set || typing) {
         shown(v, sizeof v, typing, w.from_deg, w.known, "%.0f");
@@ -389,7 +410,9 @@ static void wind_detail(lv_obj_t *scr, double ref) {
         st_line(col, at, ST_CAP, st_c->caption, 0);
     } else {
         st_line(col, clock, ST_VALUE, st_c->ink, 0);
-        st_line(col, "at T1", ST_CAP, st_c->caption, 0);
+        char at_ref[24];
+        snprintf(at_ref, sizeof at_ref, "at %s", ref_id);
+        st_line(col, at_ref, ST_CAP, st_c->caption, 0);
     }
     st_on_tap(corner, field_tap, (void *)(intptr_t)F_FROM);
 }
@@ -443,14 +466,15 @@ static void build_targets(lv_obj_t *scr, int stage) {
 
     /* the targets, then the wind */
     lv_obj_t *list = st_list(scr, ST_BODY_Y);
+    int id_w = name_w(&st);
     for (int i = 0; i < st.n; i++) {
-        target_row(list, &st, i, ref, has_ref);
+        target_row(list, &st, i, ref, has_ref, id_w);
     }
     wind_row(list, &st, ref, has_ref);
     st_nav_list(list, lv_obj_get_child(list, s_t.open));
 
     if (wind_open(&st)) {
-        wind_detail(scr, ref);
+        wind_detail(scr, ref, ref_name(&st));
     } else {
         target_detail(scr, &st, ref, has_ref);
     }
@@ -570,9 +594,9 @@ static void build_aim(lv_obj_t *scr, int stage) {
             snprintf(big, sizeof big, "%.0f\xc2\xb0", wrap360(bearing));
         } else if (has_ref) {
             double d = wrap360(bearing - ref + 180) - 180;
-            snprintf(big, sizeof big, "%.0f\xc2\xb0 %s of T1", fabs(d), d >= 0 ? "right" : "left");
+            snprintf(big, sizeof big, "%.0f\xc2\xb0 %s of %s", fabs(d), d >= 0 ? "right" : "left", ref_name(&st));
         } else {
-            snprintf(big, sizeof big, "T1's line");
+            snprintf(big, sizeof big, "%s's line", ref_name(&st));
         }
         snprintf(incl, sizeof incl, "%.0f\xc2\xb0 %s", fabs(a.inclination_deg), a.inclination_deg >= 0 ? "up" : "down");
     }
