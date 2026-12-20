@@ -962,6 +962,52 @@ def keyboard_screen():
     return screen(page_with_field() + "".join(out))
 
 
+# ---- 35.18, a drop-down list, a choice of a set and a stepper --------------------------------------------------------
+
+DD_ROW_H, DD_ROWS = 96, 4                # the list's rows: buttons, 16 apart; four fit under a field at the top
+DD_X, DD_Y, DD_W = FIELD_X, FIELD_Y + FIELD_H + 8, FIELD_W
+DD_H = 16 + DD_ROWS * DD_ROW_H + (DD_ROWS - 1) * 16 + 16    # 464
+assert DD_Y + DD_H <= 704
+
+CHOICE_W, CHOICES = 208, 4               # a choice of a set: up to four, shown whole
+STEP_KEY, STEP_VALUE = 96, 240           # a stepper: minus, the value, plus
+CHOICE_Y = FIELD_Y
+STEP_Y = CHOICE_Y + 96 + 48
+
+DD_PLACES = [("Drop-down, closed", f"{FIELD_W} × {FIELD_H}", "A field showing the value picked. Enter or a tap "
+                                                              "opens it."),
+             ("The list", f"{DD_W} × {DD_H}", "Over the page, right under its field. Four rows show; more scroll, "
+                                               "by the arrows or a finger."),
+             ("Item", f"{DD_W - 32} × {DD_ROW_H}", "One value at 32 px; the picked one ticked. ↑ ↓ move, Enter or a "
+                                                   "tap picks, Esc closes it as it was.")]
+OTHER_PLACES = [("Choice", f"{CHOICE_W} × 96", f"One of a set of up to {CHOICES}, shown whole: white with an edge, the "
+                                                "picked one ticked. ← → or a tap picks. On and off is a set of two."),
+                ("Minus, plus", f"{STEP_KEY} × {STEP_KEY}", "Step the value down or up; the − and + keys too."),
+                ("Stepper's value", f"{STEP_VALUE} × 96", "A field: stepped, or typed in place as any field.")]
+
+
+def dropdown_screen():
+    closed = slot(FIELD_X, FIELD_Y, FIELD_W, FIELD_H, f"Drop-down, open<br>{FIELD_W} × {FIELD_H}",
+                  f"background:{CURRENT}")
+    items = "".join(slot(DD_X + 16, DD_Y + 16 + i * (DD_ROW_H + 16), DD_W - 32, DD_ROW_H,
+                         ("✓ " if i == 1 else "") + f"Item {i + 1}" + ("  ·  picked" if i == 1 else "") +
+                         f"<br>{DD_W - 32} × {DD_ROW_H}")
+                    for i in range(DD_ROWS))
+    return screen(frame_parts(content_words=False) + closed + overlay(DD_X, DD_Y, DD_W, DD_H) + items)
+
+
+def inputs_screen():
+    choices = "".join(slot(FIELD_X + i * (CHOICE_W + 16), CHOICE_Y, CHOICE_W, 96,
+                           ("✓ " if i == 0 else "") + f"Choice {i + 1}<br>{CHOICE_W} × 96",
+                           "background:#121214")
+                      for i in range(CHOICES))
+    sx = FIELD_X
+    stepper = (slot(sx, STEP_Y, STEP_KEY, STEP_KEY, "−") +
+               slot(sx + STEP_KEY + 16, STEP_Y, STEP_VALUE, 96, f"Value<br>{STEP_VALUE} × 96", "background:#121214") +
+               slot(sx + STEP_KEY + 16 + STEP_VALUE + 16, STEP_Y, STEP_KEY, STEP_KEY, "+"))
+    return screen(frame_parts(content_words=False) + choices + stepper)
+
+
 def frame_label(words):
     return (f'<div style="font:600 15px/20px Inter,sans-serif;color:#55555a;letter-spacing:.04em;margin-bottom:12px">'
             f'{words}</div>')
@@ -981,7 +1027,11 @@ def B18():
             row(col(1280, frame_label("A NUMBER, NO KEYBOARD: A NUMPAD OVER THE PAGE"), numpad_screen()), top=48) +
             row(places_rows(PAD_PLACES), top=20) +
             row(col(1280, frame_label("WORDS, NO KEYBOARD: A KEYBOARD OVER THE PAGE"), keyboard_screen()), top=48) +
-            row(places_rows(KB_PLACES), top=20))
+            row(places_rows(KB_PLACES), top=20) +
+            row(col(1280, frame_label("A DROP-DOWN LIST: OPEN OVER THE PAGE, UNDER ITS FIELD"), dropdown_screen()),
+                top=48) + row(places_rows(DD_PLACES), top=20) +
+            row(col(1280, frame_label("A CHOICE OF A SET, A STEPPER: IN PLACE"), inputs_screen()), top=48) +
+            row(places_rows(OTHER_PLACES), top=20))
 
 
 BOARDS = [("35.12_station_settings", "StationSettings", B12_TITLE, B12),
