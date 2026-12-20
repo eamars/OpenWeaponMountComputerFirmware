@@ -956,6 +956,15 @@ def rifles_framed():
     return screen(rail_actions(acts) + status_lines3() + title_of("Rifles") + find + rows + detail)
 
 
+def rifles_none_framed():
+    """What is typed matches no rifle: the list says so in its place, and Show all clears what is typed."""
+    n = len(kit.RIFLES)
+    find = kit.find_box(CONTENT_X, BODY_Y, LIST_ROW_W, "6.8", "none")
+    none = label(CONTENT_X + 20, BODY_Y + 112, LIST_ROW_W - 20, "No rifle matches “6.8”", sub=f"{n} rifles in all")
+    acts = [("Show all", f"{n} rifles", True), ("Add a rifle", "", False), ("Removed", "2 rifles", False)]
+    return screen(rail_actions(acts) + status_lines3() + title_of("Rifles") + find + none)
+
+
 def removed_framed():
     rows = list_rows([(n, l, False, i == 0) for i, (n, l) in enumerate(kit.REMOVED)])
     detail = label(DX, BODY_Y, DW, "6.5cm-140-26 old barrel", sub="removed 30 Nov")
@@ -1025,6 +1034,7 @@ def B5():
     return (title(B5_TITLE, "In 35.18's frame: the rifles a list found by typing, the open one's values beside it, "
                                "read only; a rifle is changed on its own page.") +
             row(rifles_framed(), top=28) +
+            row(col(1280, frame_label("WHAT IS TYPED MATCHES NO RIFLE"), rifles_none_framed()), top=48) +
             row(col(1280, frame_label("REMOVED RIFLES"), removed_framed()), top=48))
 
 
