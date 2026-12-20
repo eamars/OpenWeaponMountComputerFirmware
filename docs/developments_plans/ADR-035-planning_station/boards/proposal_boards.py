@@ -757,34 +757,26 @@ def B17():
 # ---- 35.18 The frame ---------------------------------------------------------------------------------------------------
 
 FRAME_RAIL = 208                         # wide enough for an action's words at 32 px
+STATUS_TOP = 704 - 3 * 36                # the rail's foot: room for three lines of status
+SLOTS = (STATUS_TOP - GAP - EDGE + GAP) // (96 + GAP)      # the most 96 px actions that fit above it: 5
 
 
-def frame_rail(actions, main, main_sub=""):
-    """The rail: only the actions the page's content offers, the main one last and orange; under them the links
-    and the battery."""
-    out = [card(EDGE, EDGE + i * (96 + GAP), FRAME_RAIL, 96, centred(a)) for i, a in enumerate(actions)]
-    out.append(action(EDGE, EDGE + len(actions) * (96 + GAP), FRAME_RAIL, 96, main, main_sub))
-    lines = (kit.link_line("Rifle", "quiet") + kit.link_line("Kestrel", "live") +
-             f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, kit.rail_icon("battery"))}'
-             f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">82%</div>'
-             f'</div>')
-    return "".join(out) + box(EDGE + 4, 704 - 3 * 36, FRAME_RAIL - 4, 3 * 36, lines)
+def slot(x, y, w, h):
+    """A placeholder: a place in the frame, nothing in it yet."""
+    return box(x, y, w, h, "", "border:2px dashed #757575;border-radius:22px;box-sizing:border-box")
 
 
 def frame_screen():
+    rail_ = "".join(slot(EDGE, EDGE + i * (96 + GAP), FRAME_RAIL, 96) for i in range(SLOTS))
+    foot = slot(EDGE, STATUS_TOP, FRAME_RAIL, 704 - STATUS_TOP)
     x = EDGE + FRAME_RAIL + GAP
-    content = box(x, EDGE, kit.W - x - EDGE, kit.H - 2 * EDGE,
-                  f'<div style="height:100%;display:flex;align-items:center;justify-content:center;font-size:{BODY}px;'
-                  f'color:{CAPTION}">The content</div>',
-                  "border:2px dashed #757575;border-radius:22px;box-sizing:border-box")
-    return screen(frame_rail(["Load a match"], "Next: stage 4", "Port holes") +
-                  content)
+    return screen(rail_ + foot + slot(x, EDGE, kit.W - x - EDGE, kit.H - 2 * EDGE))
 
 
 B18_TITLE = "35.18 The frame"
 def B18():
-    return (proposal(B18_TITLE, "Two parts: the rail, built from what the content offers, and the links; the content, "
-                                "everything else. Drawn on the match page.") +
+    return (proposal(B18_TITLE, "Two parts: the rail, five places for actions and one for status at its foot; the "
+                                "content, everything else.") +
             row(frame_screen(), top=28))
 
 
