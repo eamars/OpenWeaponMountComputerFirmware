@@ -759,7 +759,7 @@ static void build_link(lv_obj_t *scr, int arg) {
     lv_obj_t *box = st_box(scr, ST_CONTENT_X, ST_BODY_Y, ST_CONTENT_W, ST_BODY_H - 96);
     lv_obj_t *col = lv_obj_create(box);
     lv_obj_remove_style_all(col);
-    lv_obj_remove_flag(col, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(col, false);
     lv_obj_set_size(col, ST_CONTENT_W, LV_SIZE_CONTENT);
     lv_obj_center(col);
     lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);

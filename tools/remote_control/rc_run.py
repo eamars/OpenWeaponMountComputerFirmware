@@ -80,6 +80,9 @@ REPLY_PREFIXES = {
     "grav": "@ok grav",
     "bt": "@ok bt",
     "pmic": "@ok pmic",
+    "power": "@ok power",       # the planning station's supply (ADR-035)
+    "motion": "@ok motion",
+    "time": "@ok time",
     "snap": "@ok snap",
     "outline": "@ok outline",
     "kestrel": "@ok kestrel",

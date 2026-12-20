@@ -311,3 +311,88 @@ void st_platform_host(char out[64]) {
     const cJSON *h = get("host", NULL);
     st_copy(out, 64, cJSON_IsString(h) ? h->valuestring : "");
 }
+
+/* ---- the station's own hardware: stand-ins, from the world's battery and the settings ---------------------------- */
+
+static bool setting_is(const char *name, const char *value, bool otherwise) {
+    char v[16];
+    return st_platform_setting(name, v, sizeof v) ? strcmp(v, value) == 0 : otherwise;
+}
+
+st_power_t st_platform_power(void) {
+    st_power_t p = {0};
+    int b = st_platform_battery();
+    p.known = b >= 0;
+    p.percent = b;
+    p.pack_mv = b >= 0 ? 2 * (3300 + b * (4150 - 3300) / 100) : 0;
+    p.current_ma = -620;
+    p.fast_charge = setting_is("fast_charge", "1", false);
+    p.usb_out = setting_is("usb_out", "1", true);
+    return p;
+}
+
+void st_platform_set_fast_charge(bool on) {
+    st_platform_set_setting("fast_charge", on ? "1" : "0");
+}
+
+void st_platform_set_usb_out(bool on) {
+    st_platform_set_setting("usb_out", on ? "1" : "0");
+}
+
+void st_platform_switch_off(void) {
+}
+
+bool st_platform_set_time(int year, int month, int day, int hour, int minute, const char *how) {
+    (void)year;
+    (void)month;
+    (void)day;
+    (void)hour;
+    (void)minute;
+    st_platform_set_setting("time_from", how);
+    return true;
+}
+
+void st_platform_time_source(char out[16]) {
+    if (!st_platform_setting("time_from", out, 16)) {
+        st_copy(out, 16, "the Kestrel");
+    }
+}
+
+void st_platform_motion_source(char out[24]) {
+    st_copy(out, 24, "the station");
+}
+
+bool st_platform_motion_calibrate(void) {
+    return true;
+}
+
+void st_platform_beep(int hz, int ms) {
+    (void)hz;
+    (void)ms;
+}
+
+void st_platform_set_volume(int percent) {
+    char v[8];
+    snprintf(v, sizeof v, "%d", percent);
+    st_platform_set_setting("volume", v);
+}
+
+void st_platform_set_brightness(int percent) {
+    char v[8];
+    snprintf(v, sizeof v, "%d", percent);
+    st_platform_set_setting("brightness", v);
+}
+
+void st_platform_screen_on(bool on) {
+    (void)on;
+}
+
+void st_platform_version(char out[40]) {
+    st_copy(out, 40, "v1.5.0 (PC)");
+}
+
+bool st_platform_card_space(double *free_gb, double *total_gb) {
+    *free_gb = 12.4;
+    *total_gb = 15.9;
+    return true;
+}

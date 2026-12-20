@@ -6,4 +6,4 @@ idf_component_register(SRCS ${SRC_FILES}
                        INCLUDE_DIRS app services ui ui/core ui/views fonts skins tools
                        REQUIRES lvgl match cjson resolver m5stack_tab5 nvs_flash esp_lvgl_port esp_hosted
                                 esp_driver_usb_serial_jtag espcoredump esp_psram esp_timer esp_app_format rc_snap
-                                kestrel_service kestrel_link bt)
+                                kestrel_service kestrel_link bt bmi270 esp_codec_dev esp_io_expander esp_driver_i2c fatfs)

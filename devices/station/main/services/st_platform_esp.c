@@ -1,7 +1,8 @@
 /*
- * The station's platform on the Tab5. The card is the BSP's mount; the station's own settings are in NVS. The links,
- * the battery, the clock, the motion sensor, the weather and the keyboard are not read yet (step 5 brings them up on a Tab5): until
- * then each says it does not know, and the screens show nothing for it rather than a made-up value. The keyboard not
+ * The station's platform on the Tab5. The card is the BSP's mount; the station's own settings are in NVS; the
+ * battery, the clock, the motion sensor, the sound and the screen's brightness are st_board_esp.c's. The links, the
+ * weather and the keyboard are not read yet: until then each says it does not know, and the screens show nothing for
+ * it rather than a made-up value. The keyboard not
  * answering, the screen's keypad is shown.
  */
 #include <dirent.h>
@@ -21,10 +22,6 @@ const char *st_platform_card(void) {
     return BSP_SD_MOUNT_POINT;
 }
 
-void st_platform_clock(char out[8]) {
-    out[0] = 0;
-}
-
 st_link_t st_platform_link(st_link_which_t which) {
     (void)which;
     return ST_LINK_OFF;
@@ -35,10 +32,6 @@ bool st_platform_rifle_offer(int stage) {
     return false;                       /* no rifle link yet */
 }
 
-int st_platform_battery(void) {
-    return -1;
-}
-
 static st_wind_t s_wind;            /* the wind typed by hand, until the links bring one */
 
 st_wind_t st_platform_wind(void) {
@@ -47,10 +40,6 @@ st_wind_t st_platform_wind(void) {
 
 void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg) {
     s_wind = (st_wind_t){.known = true, .speed_ms = speed_ms, .gust_ms = gust_ms, .from_deg = from_deg};
-}
-
-st_attitude_t st_platform_attitude(void) {
-    return (st_attitude_t){0};
 }
 
 static st_north_t s_north;
@@ -111,9 +100,6 @@ int st_platform_wind_readings(st_reading_t *out, int max) {
     return 0;
 }
 
-void st_platform_date(char out[11]) {
-    out[0] = 0;
-}
 
 void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx) {
     DIR *d = opendir(folder);

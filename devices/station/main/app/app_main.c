@@ -15,6 +15,7 @@
 #include "esp_psram.h"
 #include "esp_system.h"
 #include "nvs_flash.h"
+#include "st_board.h"
 #include "st_c6.h"
 #include "st_kestrel.h"
 #include "st_platform.h"
@@ -71,6 +72,7 @@ void app_main(void) {
         bool r270 = st_platform_setting("rot", rot, sizeof rot) && atoi(rot) == 3;
         bsp_display_rotate(disp, r270 ? LV_DISPLAY_ROTATION_270 : LV_DISPLAY_ROTATION_90);
         bsp_display_backlight_on();
+        bsp_display_brightness_set(st_board_brightness());
         bsp_display_lock(0);
         lv_async_call(ui_start, NULL);
         bsp_display_unlock();
@@ -79,6 +81,7 @@ void app_main(void) {
         ESP_LOGE(TAG, "no screen: the panel or its touch did not start");
     }
 
+    st_board_start();               /* the supply, the clock, the motion sensor, the sound */
     st_remote_start();
     st_c6_start();
     st_kestrel_start();             /* its radio waits for the C6: a job before then says so */

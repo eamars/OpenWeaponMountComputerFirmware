@@ -24,7 +24,9 @@
 #include "freertos/task.h"
 #include "lvgl.h"
 #include "rc_snap.h"
+#include "st_board.h"
 #include "st_c6.h"
+#include "st_kestrel.h"
 #include "st_nav.h"
 #include "st_platform.h"
 #include "st_remote.h"
@@ -352,6 +354,83 @@ static void cmd_ls(const char *sub) {
     }
 }
 
+/* ---- the station's own hardware and its Kestrel ---------------------------------------------------------------- */
+
+static void cmd_power(int argc, char **argv) {
+    if (argc == 3 && strcmp(argv[1], "fast") == 0) {
+        st_platform_set_fast_charge(atoi(argv[2]) != 0);
+    } else if (argc == 3 && strcmp(argv[1], "usb") == 0) {
+        st_platform_set_usb_out(atoi(argv[2]) != 0);
+    } else if (argc != 1) {
+        reply("@err power [fast 0|1 | usb 0|1]");
+        return;
+    }
+    st_power_t p = st_platform_power();
+    reply("@ok power known=%d percent=%d pack_mv=%d current_ma=%d charging=%d fast=%d usb_out=%d", p.known, p.percent,
+          p.pack_mv, p.current_ma, p.charging, p.fast_charge, p.usb_out);
+}
+
+static void cmd_motion(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "cal") == 0 && !st_platform_motion_calibrate()) {
+        reply("@err motion no_sensor");
+        return;
+    }
+    char raw[220];
+    st_board_motion_raw(raw, sizeof raw);
+    reply("@ok motion %s", raw);
+}
+
+static void cmd_time(int argc, char **argv) {
+    int y, mo, d, h, mi;
+    if (argc == 4 && strcmp(argv[1], "set") == 0) {
+        if (sscanf(argv[2], "%d-%d-%d", &y, &mo, &d) != 3 || sscanf(argv[3], "%d:%d", &h, &mi) != 2 ||
+            !st_platform_set_time(y, mo, d, h, mi, "typed")) {
+            reply("@err time set YYYY-MM-DD HH:MM (local)");
+            return;
+        }
+    } else if (argc != 1) {
+        reply("@err time [set YYYY-MM-DD HH:MM]");
+        return;
+    }
+    char date[11], clock[8], from[16];
+    st_platform_date(date);
+    st_platform_clock(clock);
+    st_platform_time_source(from);
+    reply("@ok time date=%s clock=%s from=%s", date[0] ? date : "-", clock[0] ? clock : "-", from[0] ? from : "-");
+}
+
+static void cmd_kestrel(int argc, char **argv) {
+    bool ok = true;
+    if (argc == 2 && strcmp(argv[1], "find") == 0) {
+        ok = st_kestrel_search();
+    } else if (argc == 3 && strcmp(argv[1], "pick") == 0) {
+        ok = st_kestrel_pick(atoi(argv[2]));
+    } else if (argc == 2 && strcmp(argv[1], "guns") == 0) {
+        ok = st_kestrel_read_guns();
+    } else if (argc == 2 && strcmp(argv[1], "receive") == 0) {
+        ok = st_kestrel_receive();
+    } else if (argc == 2 && strcmp(argv[1], "stop") == 0) {
+        st_kestrel_stop();
+    } else if (argc != 1) {
+        reply("@err kestrel [find | pick <i> | guns | receive | stop]");
+        return;
+    }
+    st_kestrel_status_t k;
+    st_kestrel_status(&k);
+    int n = snprintf(s_reply, sizeof s_reply, "%s kestrel state=%d kestrel=%s found=%d guns=%d read=%d selected=%d "
+                     "all=%d received=%" PRIu32 " msg=%s", ok ? "@ok" : "@err", (int)k.state,
+                     k.kestrel[0] ? k.kestrel : "-", k.found, k.guns, k.read, k.selected, k.all, k.received, k.message);
+    for (int i = 0; i < k.found && n < (int)sizeof s_reply - 32; i++) {
+        n += snprintf(s_reply + n, sizeof s_reply - n, " %d=%s", i, k.found_names[i]);
+    }
+    for (int i = 0; i < k.guns && n < (int)sizeof s_reply - 64; i++) {
+        st_gun_t g;
+        if (st_kestrel_gun(i, &g)) {
+            n += snprintf(s_reply + n, sizeof s_reply - n, " g%d=%s", i, g.v.name);
+        }
+    }
+}
+
 /* ---- the reader -------------------------------------------------------------------------------------------------- */
 
 static void reboot_task(void *arg) {
@@ -369,7 +448,7 @@ static void execute(char *line) {
     if (argc == 0) {
         reply("@err empty");
     } else if (strcmp(argv[0], "help") == 0) {
-        reply("@ok help state snap tap key open rot ls lastreset reboot");
+        reply("@ok help state snap tap key open rot ls lastreset reboot power motion time beep kestrel");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
     } else if (strcmp(argv[0], "snap") == 0) {
@@ -384,6 +463,17 @@ static void execute(char *line) {
         cmd_rot(atoi(argv[1]));
     } else if (strcmp(argv[0], "ls") == 0) {
         cmd_ls(argc >= 2 ? argv[1] : "");
+    } else if (strcmp(argv[0], "power") == 0) {
+        cmd_power(argc, argv);
+    } else if (strcmp(argv[0], "motion") == 0) {
+        cmd_motion(argc, argv);
+    } else if (strcmp(argv[0], "time") == 0) {
+        cmd_time(argc, argv);
+    } else if (strcmp(argv[0], "beep") == 0) {
+        st_platform_beep(argc >= 2 ? atoi(argv[1]) : 2000, argc >= 3 ? atoi(argv[2]) : 150);
+        reply("@ok beep");
+    } else if (strcmp(argv[0], "kestrel") == 0) {
+        cmd_kestrel(argc, argv);
     } else if (strcmp(argv[0], "lastreset") == 0) {
         cmd_lastreset();
     } else if (strcmp(argv[0], "reboot") == 0) {

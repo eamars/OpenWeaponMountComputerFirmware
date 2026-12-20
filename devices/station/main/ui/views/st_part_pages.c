@@ -1,8 +1,11 @@
 /*
- * Settings (35.12), in 35.18's frame: a proposal, of which only the Skin row is approved (2026-12-20), so the page is
- * the board's frame with that row alone: the list with Screen open, the Skin row beside it. The other
- * settings are not shown until they are approved and built.
+ * Settings (35.12), in 35.18's frame: the station's own settings, a group a row, the open group beside the list. Of
+ * the proposal only the Skin row is approved (2026-12-20); the station's housekeeping groups (Sound, Power, Motion
+ * sensor, This station, The card) are built to the proposal's form for the owner to try on a Tab5. A setting is
+ * changed where it is, a tap at a time, and kept at once; only Switch off asks first. Links and Wi-Fi come with them.
  */
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "st_frame.h"
@@ -14,7 +17,27 @@
 static const char *const SKIN_KEYS[ST_SKINS] = {"standard", "claude", "deepseek"};
 static const char *const SKIN_NAMES[ST_SKINS] = {"Standard", "Claude", "DeepSeek"};
 
-/* The next skin, kept at once and worn at once: a setting is changed where it is, and nothing asks first */
+enum { G_SCREEN, G_SOUND, G_POWER, G_MOTION, G_STATION, G_CARD, G_COUNT };
+static const char *const GROUPS[G_COUNT] = {"Screen", "Sound", "Power", "Motion sensor", "This station", "The card"};
+static int s_open = G_SCREEN;
+
+static int setting_int(const char *name, int otherwise) {
+    char v[16];
+    return st_platform_setting(name, v, sizeof v) ? atoi(v) : otherwise;
+}
+
+/* The next of a set of steps, after the one set (the first when it is none of them) */
+static int next_of(const int *steps, int n, int now) {
+    for (int i = 0; i < n; i++) {
+        if (steps[i] == now) {
+            return steps[(i + 1) % n];
+        }
+    }
+    return steps[0];
+}
+
+/* ---- the groups' taps ------------------------------------------------------------------------------------------- */
+
 static void next_skin(void *arg) {
     (void)arg;
     const char *next = SKIN_KEYS[(st_theme_skin() + 1) % ST_SKINS];
@@ -23,20 +46,221 @@ static void next_skin(void *arg) {
     st_nav_refresh();
 }
 
+static const int BRIGHT[] = {20, 40, 60, 80, 100};
+static void next_brightness(void *arg) {
+    (void)arg;
+    st_platform_set_brightness(next_of(BRIGHT, 5, setting_int("brightness", 80)));
+    st_nav_refresh();
+}
+
+static const int SLEEP_MIN[] = {0, 2, 5, 10};
+static void next_sleep(void *arg) {
+    (void)arg;
+    char v[8];
+    snprintf(v, sizeof v, "%d", next_of(SLEEP_MIN, 4, setting_int("sleep_min", 5)));
+    st_platform_set_setting("sleep_min", v);
+    st_nav_refresh();
+}
+
+static const int VOLUME[] = {0, 25, 50, 75, 100};
+static void next_volume(void *arg) {
+    (void)arg;
+    st_platform_set_volume(next_of(VOLUME, 5, setting_int("volume", 50)));
+    st_platform_beep(2000, 150);                    /* heard at the new volume */
+    st_nav_refresh();
+}
+
+static void next_charge(void *arg) {
+    (void)arg;
+    st_platform_set_fast_charge(!st_platform_power().fast_charge);
+    st_nav_refresh();
+}
+
+static void next_usb(void *arg) {
+    (void)arg;
+    st_platform_set_usb_out(!st_platform_power().usb_out);
+    st_nav_refresh();
+}
+
+static void switch_off(void *arg) {
+    (void)arg;
+    st_platform_switch_off();
+}
+
+static void switch_off_tap(void *arg) {
+    (void)arg;
+    st_ask("Switch the station off?", "It starts again with its power button. Everything is kept.", "Switch off",
+           switch_off, NULL);
+}
+
+static void calibrate_tap(void *arg) {
+    (void)arg;
+    st_platform_motion_calibrate();
+    st_nav_refresh();
+}
+
+static void open_tap(void *arg) {
+    s_open = (int)(intptr_t)arg;
+    st_nav_refresh();
+}
+
+/* ---- the page --------------------------------------------------------------------------------------------------- */
+
+/* What a group holds now, under its name in the list */
+static void group_line(int g, char *out, size_t len) {
+    st_power_t p;
+    char from[24];
+    double free_gb, total_gb;
+    switch (g) {
+    case G_SCREEN:
+        snprintf(out, len, "%s \xe2\x80\xa2 %d%%", SKIN_NAMES[st_theme_skin()], setting_int("brightness", 80));
+        break;
+    case G_SOUND:
+        snprintf(out, len, setting_int("volume", 50) ? "volume %d%%" : "silent", setting_int("volume", 50));
+        break;
+    case G_POWER:
+        p = st_platform_power();
+        if (p.known) {
+            snprintf(out, len, "%d%%%s", p.percent, p.charging ? " \xe2\x80\xa2 charging" : "");
+        } else {
+            snprintf(out, len, "battery not read");
+        }
+        break;
+    case G_MOTION:
+        st_platform_motion_source(from);
+        snprintf(out, len, from[0] ? "from %s" : "no sensor", from);
+        break;
+    case G_STATION:
+        snprintf(out, len, "time, version");
+        break;
+    default:
+        if (st_platform_card_space(&free_gb, &total_gb)) {
+            snprintf(out, len, "%.1f GB free", free_gb);
+        } else {
+            snprintf(out, len, "no card");
+        }
+        break;
+    }
+}
+
+#define ROW_Y(i) (ST_BODY_Y + (i) * (96 + ST_GAP))
+
+static void field(lv_obj_t *scr, int i, const char *caption, const char *value, const char *sub,
+                  void (*tap)(void *arg), bool first) {
+    lv_obj_t *r = st_field_row(scr, ST_DETAIL_X, ROW_Y(i), ST_DETAIL_W, 96, caption, value, sub, false, false);
+    st_on_tap(r, tap, NULL);
+    st_focus_add(r, first);
+}
+
+static void value(lv_obj_t *scr, int i, const char *caption, const char *words, const char *mark) {
+    lv_obj_t *r = st_value_row(scr, ST_DETAIL_X, ROW_Y(i), ST_DETAIL_W, caption, words, mark);
+    lv_obj_set_clickable(r, false);                 /* read, not touched */
+}
+
+static void build_screen(lv_obj_t *scr) {
+    char b[16], s[16];
+    snprintf(b, sizeof b, "%d%%", setting_int("brightness", 80));
+    int sleep_min = setting_int("sleep_min", 5);
+    snprintf(s, sizeof s, sleep_min ? "%d min" : "never", sleep_min);
+    field(scr, 0, "Skin", SKIN_NAMES[st_theme_skin()], NULL, next_skin, true);
+    field(scr, 1, "Brightness", b, NULL, next_brightness, false);
+    field(scr, 2, "Sleep after", s, "untouched; a touch wakes it", next_sleep, false);
+}
+
+static void build_sound(lv_obj_t *scr) {
+    char v[16];
+    int vol = setting_int("volume", 50);
+    snprintf(v, sizeof v, vol ? "%d%%" : "off", vol);
+    field(scr, 0, "Volume", v, "a beep at each change", next_volume, true);
+}
+
+static void build_power(lv_obj_t *scr) {
+    st_power_t p = st_platform_power();
+    char v[24], mark[48];
+    if (p.known) {
+        snprintf(v, sizeof v, "%d%%", p.percent);
+        snprintf(mark, sizeof mark, "%.2f V \xe2\x80\xa2 %s %.2f A", p.pack_mv / 1000.0,
+                 p.charging ? "charging" : p.current_ma < -10 ? "using" : "idle", abs(p.current_ma) / 1000.0);
+    }
+    value(scr, 0, "Battery", p.known ? v : "not read", p.known ? mark : NULL);
+    field(scr, 1, "Charge at", p.fast_charge ? "1 A" : "0.5 A", "from the USB-C port", next_charge, true);
+    field(scr, 2, "USB-A power", p.usb_out ? "on" : "off", "for the keyboard", next_usb, false);
+    st_on_tap(st_rail_action(scr, 0, "Switch off", NULL, false), switch_off_tap, NULL);
+}
+
+static void build_motion(lv_obj_t *scr) {
+    char from[24], incl[24], yaw[24];
+    st_platform_motion_source(from);
+    st_attitude_t a = st_platform_attitude();
+    snprintf(incl, sizeof incl, "%+.1f\xc2\xb0", a.inclination_deg);
+    snprintf(yaw, sizeof yaw, "%.0f\xc2\xb0", a.yaw_deg);
+    value(scr, 0, "From", from[0] ? from : "none", NULL);
+    value(scr, 1, "Its back's inclination", a.known ? incl : "\xe2\x80\x94", NULL);
+    value(scr, 2, "Turned since it started", a.known ? yaw : "\xe2\x80\x94", "clockwise");
+    if (from[0]) {
+        st_on_tap(st_rail_action(scr, 0, "Calibrate", "held still, 2 s", false), calibrate_tap, NULL);
+    }
+}
+
+static void build_station(lv_obj_t *scr) {
+    char date[11], clock[8], from[16], when[32], ver[40], mark[32];
+    st_platform_date(date);
+    st_platform_clock(clock);
+    st_platform_time_source(from);
+    snprintf(when, sizeof when, "%s %s", date, clock);
+    snprintf(mark, sizeof mark, "from %s", from);
+    st_platform_version(ver);
+    value(scr, 0, "Date and time", date[0] ? when : "not set", date[0] && from[0] ? mark : NULL);
+    value(scr, 1, "Version", ver, NULL);
+}
+
+static void build_card(lv_obj_t *scr) {
+    double free_gb, total_gb;
+    char v[32];
+    if (st_platform_card_space(&free_gb, &total_gb)) {
+        snprintf(v, sizeof v, "%.1f of %.1f GB", free_gb, total_gb);
+        value(scr, 0, "Free", v, NULL);
+    } else {
+        value(scr, 0, "Card", "none", "a FAT32 microSD card in its slot");
+    }
+}
+
+/* Power and the motion sensor change as they are read: their values redraw each second while one is open */
+static void live_step(lv_timer_t *t) {
+    (void)t;
+    st_nav_refresh();
+}
+
+static void live_gone(lv_event_t *e) {
+    lv_timer_delete(lv_event_get_user_data(e));
+}
+
 static void build_settings(lv_obj_t *scr, int arg) {
     (void)arg;
     st_frame(scr, "Settings", ST_FRAME_BACK);
-    /* the list: the one group there is, open; its second line what it holds now */
-    lv_obj_t *row = st_card(scr, ST_CONTENT_X, ST_BODY_Y, ST_LIST_ROW_W, ST_LIST_ROW_H, st_c->current, false);
-    lv_obj_t *c = st_stacked(row, 16);
-    lv_obj_set_style_pad_row(c, 0, 0);
-    st_line(c, "Screen", ST_BODY, st_c->ink, ST_LIST_ROW_W - 32);
-    st_line(c, SKIN_NAMES[st_theme_skin()], ST_CAP, st_c->caption, ST_LIST_ROW_W - 32);
-    /* beside it, the Skin row: a tap wears the next */
-    lv_obj_t *skin = st_field_row(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, 96, "Skin", SKIN_NAMES[st_theme_skin()], NULL,
-                                  false, false);
-    st_on_tap(skin, next_skin, NULL);
-    st_focus_add(skin, true);
+    lv_obj_t *list = st_list(scr, ST_BODY_Y);
+    lv_obj_t *open_row = NULL;
+    for (int g = 0; g < G_COUNT; g++) {
+        char line[48];
+        group_line(g, line, sizeof line);
+        lv_obj_t *r = st_list_row(list, g, GROUPS[g], line, false, g == s_open);
+        st_on_tap(r, open_tap, (void *)(intptr_t)g);
+        open_row = g == s_open ? r : open_row;
+    }
+    st_nav_list(list, open_row);
+    switch (s_open) {
+    case G_SCREEN: build_screen(scr); break;
+    case G_SOUND: build_sound(scr); break;
+    case G_POWER: build_power(scr); break;
+    case G_MOTION: build_motion(scr); break;
+    case G_STATION: build_station(scr); break;
+    default: build_card(scr); break;
+    }
+    if (s_open == G_POWER || s_open == G_MOTION) {
+        lv_obj_t *anchor = st_box(scr, 0, 0, 1, 1);
+        lv_timer_t *t = lv_timer_create(live_step, 1000, NULL);
+        lv_obj_add_event_cb(anchor, live_gone, LV_EVENT_DELETE, t);
+    }
 }
 
 const st_page_t st_page_settings = {.name = "settings", .build = build_settings};

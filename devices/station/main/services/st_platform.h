@@ -119,3 +119,45 @@ void *st_platform_big(size_t size);
 /* The station's own settings, kept off the card: a short string by name; false when not set */
 bool st_platform_setting(const char *name, char *out, size_t len);
 void st_platform_set_setting(const char *name, const char *value);
+
+/* ---- the station's own hardware: its supply, clock, motion sensor, sound and screen (Settings, 35.12) ---------- */
+
+/* The supply: the battery (NP-F550, two cells) as its monitor reads it, and what the station does with power */
+typedef struct {
+    bool known;                 /* the monitor answers */
+    int percent;                /* the battery's charge, from its voltage */
+    int pack_mv;                /* the battery's voltage */
+    int current_ma;             /* into the battery: > 0 charging, < 0 running from it */
+    bool charging;              /* charging now: the current in is more than a trickle */
+    bool fast_charge;           /* charging at 1 A, else 0.5 A */
+    bool usb_out;               /* 5 V on the USB-A port (the keyboard's) */
+} st_power_t;
+st_power_t st_platform_power(void);
+void st_platform_set_fast_charge(bool on);
+void st_platform_set_usb_out(bool on);
+void st_platform_switch_off(void);
+
+/* The clock: set from a source ("typed", "Kestrel", "Wi-Fi") as local time; how it was last set, "" never */
+bool st_platform_set_time(int year, int month, int day, int hour, int minute, const char *how);
+void st_platform_time_source(char out[16]);
+
+/* The motion sensor: where its readings come from ("the station", later "the GNSS module", which also has a
+ * compass); hold-still calibration of the gyroscope's zero, false while it is not still */
+void st_platform_motion_source(char out[24]);
+bool st_platform_motion_calibrate(void);
+
+/* The sound: a beep (volume as set), and the volume in percent, 0 silent */
+void st_platform_beep(int hz, int ms);
+void st_platform_set_volume(int percent);
+
+/* The screen: its brightness in percent */
+void st_platform_set_brightness(int percent);
+
+/* The screen lit (as bright as set) or dark, for Settings' Sleep after */
+void st_platform_screen_on(bool on);
+
+/* The firmware's version, "v1.5.0-140-g68dfcb3" */
+void st_platform_version(char out[40]);
+
+/* The card's room in GB; false with no card */
+bool st_platform_card_space(double *free_gb, double *total_gb);
