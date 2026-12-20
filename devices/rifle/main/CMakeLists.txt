@@ -53,9 +53,10 @@ set(ALL_DEPS
     # The log kept across a restart, written through the cache (ADR-024)
     esp_mm
 
-    # Kestrel pull over BLE (ADR-007)
+    # Kestrel pull over BLE (ADR-007), the service shared with the planning station (ADR-035)
     bt
     kestrel_link
+    kestrel_service
 
     # The ballistic resolver's interface (ADR-023), and its computing part where it is present
     resolver

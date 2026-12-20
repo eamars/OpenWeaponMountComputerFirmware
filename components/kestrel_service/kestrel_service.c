@@ -22,13 +22,17 @@
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
 
-#include "app_cfg.h"
-#include "common.h"
-#include "low_power_mode.h"
-#include "mem_diag.h"
-#include "ota_mode.h"
-#include "pmic_axp2101.h"
-#include "wifi.h"
+#include "esp_attr.h"
+#include "esp_heap_caps.h"
+#include "kestrel_port.h"
+
+// Its buffers and its task's stack in PSRAM where the device allows them there, as the unit has had them
+#define HEAPS_CAPS_ATTR EXT_RAM_BSS_ATTR
+#if CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM
+#define HEAPS_CAPS_ALLOC_DEFAULT_FLAGS MALLOC_CAP_SPIRAM
+#else
+#define HEAPS_CAPS_ALLOC_DEFAULT_FLAGS (MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)
+#endif
 
 #define TAG "Kestrel"
 #define NVS_NAMESPACE "KESTREL"
@@ -143,7 +147,7 @@ Settings
 */
 
 esp_err_t load_kestrel_settings(void) {
-    esp_err_t ret = load_config(NVS_NAMESPACE, &kestrel_settings, &kestrel_settings_default, sizeof(kestrel_settings));
+    esp_err_t ret = kestrel_port_load(NVS_NAMESPACE, &kestrel_settings, &kestrel_settings_default, sizeof(kestrel_settings));
     if (kestrel_settings.mode > KESTREL_MODE_PHONE) {
         kestrel_settings.mode = KESTREL_MODE_OFF;
     }
@@ -158,7 +162,7 @@ void kestrel_settings_reset(void) {
 
 
 esp_err_t save_kestrel_settings(void) {
-    return save_config(NVS_NAMESPACE, &kestrel_settings, sizeof(kestrel_settings));
+    return kestrel_port_save(NVS_NAMESPACE, &kestrel_settings, sizeof(kestrel_settings));
 }
 
 
@@ -339,7 +343,7 @@ static int battery_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_c
     if (ctxt->op != BLE_GATT_ACCESS_OP_READ_CHR) {
         return BLE_ATT_ERR_UNLIKELY;
     }
-    const int percent = pmic_get_status().battery_percentage;
+    const int percent = kestrel_port_battery_percent();
     const uint8_t level = (uint8_t) (percent < 0 ? 0 : percent > 100 ? 100 : percent);
     return os_mbuf_append(ctxt->om, &level, 1) == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
 }
@@ -1010,7 +1014,7 @@ static bool wait_link(EventBits_t bits, uint32_t timeout_ms) {
         if (got & ends) {
             return false;
         }
-        update_low_power_mode_last_activity_event();
+        kestrel_port_activity();
     }
 }
 
@@ -1021,9 +1025,15 @@ static esp_err_t stack_start(void) {
     xStreamBufferReset(rx_stream);
     conn_handle = BLE_HS_CONN_HANDLE_NONE;
 
-    esp_err_t ret = nimble_port_init();
+    esp_err_t ret = kestrel_port_bt_up();
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Bluetooth controller: %s", esp_err_to_name(ret));
+        return ret;
+    }
+    ret = nimble_port_init();
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "nimble_port_init: %s", esp_err_to_name(ret));
+        kestrel_port_bt_down();
         return ret;
     }
     ble_hs_cfg.sync_cb = on_sync;
@@ -1039,6 +1049,7 @@ static esp_err_t stack_start(void) {
     if (rc != 0) {
         ESP_LOGE(TAG, "GATT setup failed: %d", rc);
         nimble_port_deinit();
+        kestrel_port_bt_down();
         return ESP_FAIL;
     }
     nimble_port_freertos_init(host_task);
@@ -1060,6 +1071,7 @@ static void stack_stop(void) {
     ble_gap_adv_stop();
     if (nimble_port_stop() == 0) {
         nimble_port_deinit();
+        kestrel_port_bt_down();
     }
     else {
         ESP_LOGE(TAG, "nimble_port_stop failed");
@@ -1303,7 +1315,7 @@ static void run_pull(int count) {
 
     central = run_settings.mode == KESTREL_MODE_PHONE;
     set_status(KESTREL_PULL_RUNNING, "Starting Bluetooth");
-    mem_diag_log_checkpoint("kestrel: before BLE start");
+    kestrel_port_checkpoint("kestrel: before BLE start");
     kl_self_test();
 
     if ((ret = stack_start()) != ESP_OK) {
@@ -1311,7 +1323,7 @@ static void run_pull(int count) {
         goto stop;
     }
     stack_up = true;
-    mem_diag_log_checkpoint("kestrel: BLE started");
+    kestrel_port_checkpoint("kestrel: BLE started");
     phase_done(KESTREL_PHASE_START);
 
     if (!central) {
@@ -1484,7 +1496,7 @@ stop:
     }
     stack_stop();
     phase_done(KESTREL_PHASE_STOP);
-    mem_diag_log_checkpoint("kestrel: BLE stopped");
+    kestrel_port_checkpoint("kestrel: BLE stopped");
 
     uint32_t total = now_ms() - start_ms;
     xSemaphoreTake(status_mutex, portMAX_DELAY);
@@ -1807,7 +1819,7 @@ static esp_err_t meter_serve(void) {
             quiet_since_ms = now_ms();
         }
         if (now_ms() - quiet_since_ms < KESTREL_RECEIVE_WAIT_MS) {
-            update_low_power_mode_last_activity_event();
+            kestrel_port_activity();
         }
         kl_packet_t p;
         esp_err_t ret = recv_packet(1000, &p);
@@ -2007,13 +2019,7 @@ static const char * stream_blocked(void) {
     if (kestrel_settings.mode != KESTREL_MODE_HUD) {
         return "Stream needs Kestrel mode HUD";
     }
-    if (wifi_get_status().state == WIRELESS_STATE_PROVISIONING) {
-        return "Not while Wi-Fi is being set up";
-    }
-    if (ota_mode_is_active()) {
-        return "Not while updating";
-    }
-    return NULL;
+    return kestrel_port_radio_blocked();
 }
 
 
@@ -2045,12 +2051,12 @@ static void run_stream(void) {
     central = false;
     stream_running = true;
     set_stream(KESTREL_STREAM_WAITING, "Starting Bluetooth");
-    mem_diag_log_checkpoint("kestrel: before BLE start");
+    kestrel_port_checkpoint("kestrel: before BLE start");
     if (stack_start() != ESP_OK) {
         failure = "Bluetooth did not start";
         goto stop;
     }
-    mem_diag_log_checkpoint("kestrel: BLE started");
+    kestrel_port_checkpoint("kestrel: BLE started");
 
     while (failure == NULL && !stream_stopping()) {
         // Every connection starts afresh, authentication included (ICD H-12)
@@ -2154,7 +2160,7 @@ static void run_stream(void) {
 
 stop:
     stack_stop();
-    mem_diag_log_checkpoint("kestrel: BLE stopped");
+    kestrel_port_checkpoint("kestrel: BLE stopped");
     stream_running = false;
     set_stream(KESTREL_STREAM_OFF, "%s", failure != NULL ? failure : stream_suspended ? "Asleep" : "Off");
 }
@@ -2254,13 +2260,11 @@ static esp_err_t radio_allowed(void) {
         set_status(KESTREL_PULL_FAILED, "Not while Stream is on");
         return ESP_ERR_INVALID_STATE;
     }
-    // BLE with a phone on the unit's access point is the unstable mix (Espressif); an update needs the radio
-    if (wifi_get_status().state == WIRELESS_STATE_PROVISIONING) {
-        set_status(KESTREL_PULL_FAILED, "Not while Wi-Fi is being set up");
-        return ESP_ERR_INVALID_STATE;
-    }
-    if (ota_mode_is_active()) {
-        set_status(KESTREL_PULL_FAILED, "Not while updating");
+    // The device's own reasons: on the unit, BLE with a phone on its access point is the unstable mix (Espressif),
+    // and an update needs the radio
+    const char * blocked = kestrel_port_radio_blocked();
+    if (blocked != NULL) {
+        set_status(KESTREL_PULL_FAILED, "%s", blocked);
         return ESP_ERR_INVALID_STATE;
     }
     return ESP_OK;
@@ -2498,7 +2502,7 @@ esp_err_t kestrel_service_init(void) {
     memset(table_value, 0xff, sizeof(table_value));
 
     // The name the Kestrel lists: "HUD-" and the unit's number, so it stays the same
-    unit_number(hud_serial, sizeof(hud_serial));
+    kestrel_port_number(hud_serial, sizeof(hud_serial));
     snprintf(hud_name, sizeof(hud_name), "HUD-%s", hud_serial);
     snprintf(receive_name, sizeof(receive_name), "ELITE - %s", hud_serial);
     snprintf(status.message, sizeof(status.message), "No pull yet");
