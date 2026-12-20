@@ -88,12 +88,6 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   manage different hardware platform and software stack", for the unit, the station and the shot timer; the change
   "founded into the ADR-035", with a place reserved for ADR-036. Asked whether the unit moves out of the
   repository's root into a folder of its own, as the other devices have: "Move it".
-- 2026-12-20, on the station's look: "the lack of consistent layout. The layout confuses between information, buttons,
-  input and page hierarchy"; a proposal of the screen seen at boot, from Apple's CarPlay Developer Guide (35.18). On
-  its first draw: "your frame looks good to me", except the line of keys along the bottom, "unnecessary"; "too wordy.
-  The places where icon can explain then do not need text besides it"; and "the button's filet should be consistent".
-  On the second draw, which put icons in place of names and states: "you went to the other extreme", "worse than
-  before": every word put back, the line of keys and the board's explaining notes left out.
 
 ## What we know
 
@@ -393,8 +387,7 @@ The boards:
 Proposals, drawn for the owner to judge and marked so on each board (2026-12-18; step 8 says what each holds):
 - **35.12 Settings**, **35.13 Practice and the dope card**, **35.14 An IPSC stage: the plan, with the agent's help**,
   **35.15 The timer and the squad**, **35.16 Truing from hits**, **35.17 Ideas: the rifle's rounds, the match as
-  shot, the squad's updates**, and (2026-12-20) **35.18 The first screen, in one frame**: one zone for each job and one
-  look for each role, on every page.
+  shot, the squad's updates**.
 
 The left rail moves between the station's parts: Match, Weather, Rifles and Settings. It is always shown, so nothing is
 hidden behind a swipe. Under it, the links (the rifle's unit, the Kestrel) and the battery.
