@@ -195,7 +195,8 @@ def slot(x, y, w, h, words="", style=""):
     """A placeholder: a place in the frame, its name and size written in it."""
     return box(x, y, w, h, f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;'
                            f'justify-content:center;font-size:{CAP}px;line-height:28px;color:{CAPTION}">{words}</div>',
-               f"border:2px dashed #757575;border-radius:22px;box-sizing:border-box;{style}")
+               f"border:2px dashed #757575;border-radius:22px;box-sizing:border-box;"
+               f"{f'background:{kit.paper(0.8)};' if kit.SKIN != 'standard' and x < CONTENT_X else ''}{style}")
 
 
 def rail_slots(words, main=True):
@@ -264,7 +265,7 @@ QUESTION_PLACES = [(f"Answer 1 to {ACTIONS}", f"{RAIL_W_} × {ACTION_H}",
 
 def status_rows():
     """The status lines, numbered from the bottom: Status 1 at the rail's foot, the last innermost."""
-    return "".join(slot(RAIL_X, 704 - (i + 1) * STATUS_ROW, RAIL_W_, STATUS_ROW,
+    return kit.status_veil(704 - STATUS_ROWS * STATUS_ROW) + "".join(slot(RAIL_X, 704 - (i + 1) * STATUS_ROW, RAIL_W_, STATUS_ROW,
                         f"Status {i + 1}  ·  {RAIL_W_} × {STATUS_ROW}",
                         "border-radius:0;border-width:1px 2px;" if 0 < i < STATUS_ROWS - 1 else
                         ("border-radius:0 0 12px 12px;border-top-width:1px;" if i == 0 else
@@ -574,7 +575,8 @@ def status_lines(links=("Rifle", "Kestrel"), live=("Kestrel",), battery=82):
                  f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">'
                  f'{battery}%</div></div>')
     n = len(lines)                          # seated at the rail's foot: the battery Status 1, the links above it
-    return "".join(box(RAIL_X + 4, 704 - (n - i) * STATUS_ROW + 2, RAIL_W_ - 4, 36, ln) for i, ln in enumerate(lines))
+    return kit.status_veil(704 - n * STATUS_ROW) + "".join(
+        box(RAIL_X + 4, 704 - (n - i) * STATUS_ROW + 2, RAIL_W_ - 4, 36, ln) for i, ln in enumerate(lines))
 
 
 def rail_actions(acts):
@@ -775,7 +777,8 @@ def status_lines3(rifle="quiet", keys=None, extra=(), battery=82):
               f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">'
               f'{tag(f"{battery}%", CAP, pad=8) if battery <= 15 else f"{battery}%"}</div></div>']
     n = len(lines)
-    return "".join(box(RAIL_X + 4, 704 - (n - i) * STATUS_ROW + 2, RAIL_W_ - 4, 36, ln) for i, ln in enumerate(lines))
+    return kit.status_veil(704 - n * STATUS_ROW) + "".join(
+        box(RAIL_X + 4, 704 - (n - i) * STATUS_ROW + 2, RAIL_W_ - 4, 36, ln) for i, ln in enumerate(lines))
 
 
 def target_line(i, t, open_=False, typing=None):

@@ -144,11 +144,11 @@ SKINS = {
     "claude": dict(colours=["#f3e3cb", "#fffaf2", "#ffd2a3", "#c4603f", "#d9465f", "#2a2024", "#6e5a52", "#c8611e",
                             "#3d2f2c", "#a8907e", "#a8907e", "#a8907e", "#e0c9a8", "#ecd5b4", "#b4652c", "#6e5a52",
                             "#4a3a38", "#ffe9d9", "#fffdf8", "#fffaf2", "#f08a3c"],
-                   face_field="#f0c27a", load_art="claude_tablet.png", backdrop_art="claude_flat.png"),
+                   face_field="#f0c27a", load_art="claude_tablet.png", rail_art="claude_rail.jpg"),
     "deepseek": dict(colours=["#e3eaf7", "#f5f9ff", "#c9d8ff", "#4361f0", "#d9435f", "#1b2550", "#4f5d86", "#3651d6",
                               "#24305e", "#8fa2d8", "#8fa2d8", "#8fa2d8", "#b9c8f5", "#d6e0fb", "#3651d6", "#4f5d86",
                               "#2f3a66", "#dfe8ff", "#ffffff", "#f3f8ff", "#4d6bfe"],
-                     face_field="#c8ecff", load_art="deepseek_tablet.png", backdrop_art="deepseek_flat.png"),
+                     face_field="#c8ecff", load_art="deepseek_tablet.png", rail_art="deepseek_rail.jpg"),
 }
 HEX6 = re.compile(r"#[0-9a-fA-F]{6}(?![0-9a-fA-F])")
 
@@ -233,38 +233,51 @@ def _stand_in_picture(w=1280, h=720):
     return img
 
 
-def _her_picture(w=1280, h=720):
-    """Her picture for the backdrop: her own on a field of her colours, at the left, so the rail's glass shows her."""
-    from PIL import Image
-    c = dict(zip(ROLES, SKINS[SKIN]["colours"]))
-    top, foot = (tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) for v in (c["#f4f4f1"], c["#fbd9bb"]))
-    img = Image.new("RGB", (w, h))
-    for y in range(h):
-        t = y / h
-        img.paste(tuple(int(a + (b - a) * t) for a, b in zip(top, foot)), (0, y, w, y + 1))
-    her = Image.open(EDITIONS / "art" / SKINS[SKIN]["backdrop_art"]).convert("RGBA")       # her flat picture
-    her = her.resize((round(her.width * h / her.height), h))
-    img.paste(her, (0, 0), her)
-    return img
+def paper(alpha=1.0):
+    """Her paper (the page's role colour), as rgba: left alone by skinned(), which maps only #rrggbb."""
+    c = dict(zip(ROLES, SKINS[SKIN]["colours"]))["#f4f4f1"]
+    return f"rgba({int(c[1:3], 16)},{int(c[3:5], 16)},{int(c[5:7], 16)},{alpha})"
+
+
+def status_veil(top):
+    """In her skin, under the status lines from top (the first line's): her paper fading in over the line above, so
+    the words read on her picture however many lines there are. On Standard the rail is glass and needs none."""
+    if SKIN == "standard":
+        return ""
+    x, y, w, h = RAIL_GLASS
+    t = max(top - 48, 452)                       # never over the fourth action (to 448)
+    return (f'<div style="position:absolute;left:{x + 3}px;top:{t}px;width:{w - 6}px;height:{y + h - 3 - t}px;'
+            f'border-radius:0 0 19px 19px;background:linear-gradient({paper(0)},{paper(0.86)} {top - t}px)"></div>')
 
 
 def backdrop():
-    """The page's material and the rail's glass, as small pictures the screen stretches (a blur scales up cleanly)."""
+    """The page's material and the rail, as pictures the screen stretches. On Standard the rail is glass on one
+    picture under the whole screen; in a girl's skin it is her own picture, her face where the rail is most often
+    empty (between the fourth action and the status lines), and the page takes its colours."""
     if (THEME, SKIN) not in _BACKDROP:
         import base64
         import io
         from PIL import Image, ImageFilter
-        pic = _stand_in_picture() if SKIN == "standard" else _her_picture()
-        wash = Image.new("RGB", pic.size, (247, 247, 244) if THEME == "light" else (18, 18, 20))
 
-        def material(blur, amount, crop, size):
-            im = Image.blend(pic.filter(ImageFilter.GaussianBlur(blur)), wash, amount).crop(crop).resize(size)
+        def uri(im, q=90):
             buf = io.BytesIO()
-            im.save(buf, "JPEG", quality=90)
+            im.save(buf, "JPEG", quality=q)
             return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+        wash = Image.new("RGB", (W, H), (247, 247, 244) if THEME == "light" else (18, 18, 20))
         x, y, w, h = RAIL_GLASS
-        _BACKDROP[THEME, SKIN] = (material(90, 0.80, (0, 0, W, H), (160, 90)),
-                                  material(30, 0.50, (x, y, x + w, y + h), (56, 176)))
+        if SKIN == "standard":
+            pic = _stand_in_picture()
+
+            def material(blur, amount, crop, size):
+                return uri(Image.blend(pic.filter(ImageFilter.GaussianBlur(blur)), wash, amount).crop(crop).resize(size))
+            _BACKDROP[THEME, SKIN] = (material(90, 0.80, (0, 0, W, H), (160, 90)),
+                                      material(30, 0.50, (x, y, x + w, y + h), (56, 176)))
+        else:
+            pic = Image.open(EDITIONS / "art" / SKINS[SKIN]["rail_art"]).convert("RGB")  # make_girls.py --rail
+            c = dict(zip(ROLES, SKINS[SKIN]["colours"]))["#f4f4f1"]
+            under = Image.new("RGB", (W, H), tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)))
+            page = Image.blend(pic.resize((W, H)).filter(ImageFilter.GaussianBlur(90)), under, 0.86).resize((160, 90))
+            _BACKDROP[THEME, SKIN] = (uri(page), uri(pic.resize((w * 2, h * 2)), 86))
     return _BACKDROP[THEME, SKIN]
 
 
@@ -288,15 +301,23 @@ def raised():
     return "rgba(255,255,255,0.35)" if THEME == "light" else "rgba(255,255,255,0.06)"
 
 
+def art_style():
+    """Her rail's picture for a board's page, once: every screen on the board shows it."""
+    return "" if SKIN == "standard" else f'<style>.rail-art{{background:url({backdrop()[1]}) 0 0/100% 100%}}</style>'
+
+
 def screen(inner):
     SMALL.extend(int(n) for n in re.findall(r"font-size:(\d+)px", inner) if int(n) < CAP)
     page, rail_glass = backdrop()
     x, y, w, h = RAIL_GLASS
-    glass_ = (f'<div style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:22px;'
-              f'box-sizing:border-box;background:url({rail_glass}) 0 0/100% 100%;border:{glass_edge()};'
-              f'box-shadow:0 2px 12px rgba(0,0,0,0.12)"></div>')
+    page_ = (f'<div style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;border-radius:inherit;'
+             f'background:url({page}) 0 0/100% 100%"></div>')
+    art = 'class="rail-art" ' if SKIN != "standard" else ""         # her picture: once in the page (art_style)
+    glass_ = (f'<div {art}style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:22px;'
+              f'box-sizing:border-box;{"" if art else f"background:url({rail_glass}) 0 0/100% 100%;"}'
+              f'border:{glass_edge()};box-shadow:0 2px 12px rgba(0,0,0,0.12)"></div>')
     return themed(f'<div class="scr" data-bd="1" style="position:relative;padding:0;width:{W}px;height:{H}px;border-radius:6px;'
-                  f'background:url({page}) 0 0/100% 100%;color:#fff">{glass_}{inner}</div>')
+                  f'color:#fff">{page_}{glass_}{inner}</div>')
 
 
 def card(x, y, w, h, inner="", bg=GREY, ring=False, style="", focus=False, tap=True):

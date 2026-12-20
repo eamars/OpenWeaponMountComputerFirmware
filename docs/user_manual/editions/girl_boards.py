@@ -1064,7 +1064,7 @@ def main():
 
 def station_main(args, t, chrome):
     boards, sb = station_boards(args.girl)
-    boards_main(args, t, chrome, boards, sb.FONT_LINK, sb.overflows)
+    boards_main(args, t, chrome, boards, sb.FONT_LINK + sb.art_style(), sb.overflows)
 
 
 def timer_main(args, t, chrome):

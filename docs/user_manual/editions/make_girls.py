@@ -4,6 +4,7 @@
     venv/Scripts/python docs/user_manual/editions/make_girls.py claude|deepseek --mood focus|worried|cheer|teach
     venv/Scripts/python docs/user_manual/editions/make_girls.py --extend art/<name>.png [left top right]
     venv/Scripts/python docs/user_manual/editions/make_girls.py --faces <XiaomanHID checkout>
+    venv/Scripts/python docs/user_manual/editions/make_girls.py claude|deepseek --rail [sky <png> | cut <png>]
 
 A pose is drawn new by her character route (Anima Turbo with her LoRA): art/<girl>_<pose>_<n>.png. A mood is her
 explaining picture (art/<girl>_explain_2.png) edited by Qwen-Image's edit route, so her face, outfit and style stay
@@ -18,7 +19,12 @@ white. Anything white she holds (a whiteboard) needs a closed frame and a grey f
 --faces cuts her round faces (art/faces/<girl>_<expression>.png, 512 px, still on their white paper) from the
 expression set of XiaomanHID, the owner's desktop companion with the same two girls
 (tools/face_bake/characters/<girl>/seeds): the station says its one-line words beside her smile (ADR-035), the timer
-shows her happy and her eyes closed (ADR-036)."""
+shows her happy and her eyes closed (ADR-036).
+
+--rail is her picture for the station's rail (ADR-035), a tall window into her world: three scenes drawn by her
+character route (art/<girl>_scene_<n>.png); `sky` grows the pick's sky upwards by Qwen's extend, so her face can sit
+low; `cut` cuts the pick to the rail's shape (RAIL_CUT: her face between the fourth action and the status lines) as
+art/<girl>_rail.jpg."""
 import json
 import pathlib
 import sys
@@ -111,6 +117,44 @@ MOODS.update({
 })
 
 
+# The station's rail (ADR-035): her world, its sky grown upwards, and where the rail is cut from it
+RAIL_SCENES = {
+    "claude": "cowboy shot, standing, looking at viewer, gentle smile, holding an open book, in a bright sunlit garden "
+              "of orange flowers, falling orange petals, warm golden afternoon light, cream and peach sky, gold "
+              "sparkles, soft pastel colours, bright, high key, headroom, scenery above her",
+    "deepseek": "cowboy shot, floating underwater, looking at viewer, smile, hair floating, bubbles, sunlight rays from "
+                "the water surface above, two small whales swimming above her, small fish, bright light blue and "
+                "turquoise water, soft pastel colours, bright, high key, headroom, scenery above her",
+}
+RAIL_SKY = {
+    "claude": ("more of the arch of orange flowers and green leaves overhead and the warm golden evening sky above, "
+               "orange petals falling, the same art style and colours", 640),
+    "deepseek": ("more of the bright blue ocean above, sunlight rays from the water surface, bubbles, one more small "
+                 "whale swimming, the same art style and colours", 512),
+}
+RAIL_CUT = {"claude": (180, 95, 385), "deepseek": (95, 32, 510)}      # left, top, width in the grown pick; 224:704
+
+
+def rail(name, args):
+    girl = GIRLS[name]
+    if not args:
+        run(girl["workflow"], {"prompt": girl["identity"] + RAIL_SCENES[name], "batch_size": 3, "seed": 20261220,
+                               "width": 704, "height": 1536}, ART / f"{name}_scene")
+    elif args[0] == "sky":
+        prompt, top = RAIL_SKY[name]
+        png = pathlib.Path(args[1])
+        for i, seed in enumerate(SEEDS[:2]):
+            run("qwen-image-2.1-edit", {"prompt": prompt, "extend": {"left": 0, "top": top, "right": 0},
+                                        "seed": seed, "input_image": upload(png)}, png.with_name(f"{png.stem}_sky{i}"))
+    elif args[0] == "cut":
+        from PIL import Image
+        left, top, width = RAIL_CUT[name]
+        img = Image.open(args[1]).convert("RGB").crop((left, top, left + width, top + round(width * 704 / 224)))
+        out = ART / f"{name}_rail.jpg"
+        img.resize((448, 1408), Image.LANCZOS).save(out, quality=92)
+        print(out)
+
+
 def call(path, body=None):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(API + path, data=data, headers={"Content-Type": "application/json"})
@@ -180,6 +224,8 @@ def main():
         return
     name, girl = args[0], GIRLS[args[0]]
     ART.mkdir(exist_ok=True)
+    if args[1:2] == ["--rail"]:
+        return rail(name, args[2:])
     if args[1:2] == ["--mood"]:
         mood = args[2]
         source = upload(ART / f"{name}_explain_2.png")
