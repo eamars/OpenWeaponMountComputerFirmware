@@ -171,6 +171,12 @@ bool st_rifles_put_back(const char *name) {
     return move(name, false);
 }
 
+bool st_rifles_forget(const char *name) {
+    char path[256];
+    path_of(path, sizeof path, name, true);         /* only one in Removed rifles */
+    return remove(path) == 0;
+}
+
 bool st_rifles_duplicate(const char *name) {
     char from[256], to[256], copy[64];
     path_of(from, sizeof from, name, false);

@@ -27,6 +27,7 @@ bool st_rifles_use(const char *name);
 bool st_rifles_duplicate(const char *name);   /* "<name> copy", for a new load or barrel */
 bool st_rifles_remove(const char *name);      /* to Removed rifles; never the one in use */
 bool st_rifles_put_back(const char *name);
+bool st_rifles_forget(const char *name);      /* a removed rifle, for good: its file deleted */
 
 /* "2 Dec", "today", from "2026-12-02" */
 void st_rifles_day(const char *iso, char *out, int len);

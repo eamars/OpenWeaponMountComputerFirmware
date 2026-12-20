@@ -28,6 +28,7 @@ static lv_obj_t *s_focus[FOCUS_MAX];
 static int s_n_focus, s_at;
 static bool s_keys_in_use;
 static void (*s_modal)(uint32_t key);         /* what is open over the page takes the keys */
+static bool s_on_rail;                          /* Tab put the keys on the rail: the arrows move between its actions */
 static bool s_page_moved;                   /* the page's own key moved what is picked: the focus goes with it */
 
 #define LISTS_MAX 4
@@ -97,7 +98,7 @@ static void centre_of(lv_obj_t *o, int *x, int *y) {
 }
 
 /* The nearest focusable thing in a direction: along it first, then across */
-static void move(int dx, int dy) {
+static void move_in(int dx, int dy, bool rail_only) {
     if (s_at < 0 || s_n_focus == 0) {
         return;
     }
@@ -110,6 +111,9 @@ static void move(int dx, int dy) {
         }
         int x, y;
         centre_of(s_focus[i], &x, &y);
+        if (rail_only && x >= ST_CONTENT_X) {
+            continue;
+        }
         long along = (long)(x - x0) * dx + (long)(y - y0) * dy;
         long across = labs((long)(x - x0) * dy) + labs((long)(y - y0) * dx);
         if (along <= 0) {
@@ -128,8 +132,13 @@ static void move(int dx, int dy) {
     }
 }
 
+static void move(int dx, int dy) {
+    move_in(dx, dy, false);
+}
+
 static void touched(lv_event_t *e) {
     (void)e;
+    s_on_rail = false;
     if (s_keys_in_use) {
         s_keys_in_use = false;
         ring(false);
@@ -162,6 +171,7 @@ static void build_now(void) {
     static int last_arg;
     bool again = last_page == top->page && last_arg == top->arg;
     int keep = again && !s_page_moved ? s_at : -1;
+    s_on_rail = s_on_rail && keep >= 0;             /* a new page starts with the arrows on its content */
     s_page_moved = false;
     /* and its lists where they were scrolled: a tap, a key or new data must not move what is read */
     int kept = again ? s_n_lists : 0;
@@ -314,23 +324,41 @@ bool st_nav_open(const char *path) {
 }
 
 /* Tab: from the rail to the content and back, to the first thing the keys reach there */
+/* Tab: the keys from the content to the rail and back. On the rail the arrows move between its actions; in the
+ * content they work the page. The focus starts on the rail's main action with the keys on the content, so the first
+ * Tab only gives the rail the keys. */
 static void across(void) {
     if (s_at < 0 || s_n_focus == 0) {
         return;
     }
     int x, y;
     centre_of(s_focus[s_at], &x, &y);
-    bool in_rail = x < ST_CONTENT_X;
+    bool at_rail = x < ST_CONTENT_X;
+    if (at_rail && !s_on_rail) {
+        s_on_rail = true;
+        return;
+    }
     for (int i = 0; i < s_n_focus; i++) {
         int fx, fy;
         centre_of(s_focus[i], &fx, &fy);
-        if ((fx < ST_CONTENT_X) != in_rail) {
+        if ((fx < ST_CONTENT_X) != at_rail) {
             ring(false);
             s_at = i;
             ring(true);
-            return;
+            break;
         }
     }
+    s_on_rail = !at_rail;
+}
+
+/* The focus on the rail: an action left of the content */
+static bool on_rail(void) {
+    if (s_at < 0 || s_at >= s_n_focus) {
+        return false;
+    }
+    int x, y;
+    centre_of(s_focus[s_at], &x, &y);
+    return x < ST_CONTENT_X;
 }
 
 void st_nav_modal(void (*key)(uint32_t key)) {
@@ -343,6 +371,13 @@ void st_nav_key(uint32_t key) {
         return;
     }
     entry_t *top = &s_stack[s_depth - 1];
+    /* the arrows move within the part that has the focus: on the rail, between its actions, not the page's rows */
+    bool arrow = key == LV_KEY_UP || key == LV_KEY_DOWN || key == LV_KEY_LEFT || key == LV_KEY_RIGHT;
+    if (arrow && s_on_rail && on_rail()) {
+        move_in(key == LV_KEY_LEFT ? -1 : key == LV_KEY_RIGHT ? 1 : 0, key == LV_KEY_UP ? -1 : key == LV_KEY_DOWN ? 1 : 0,
+                true);
+        return;
+    }
     if (top->page->key && top->page->key(key, top->arg)) {
         s_page_moved = true;
         return;                                 /* a page's own keys (digits typed, its rows) act at once */
