@@ -144,11 +144,11 @@ SKINS = {
     "claude": dict(colours=["#f3e3cb", "#fffaf2", "#ffd2a3", "#c4603f", "#d9465f", "#2a2024", "#6e5a52", "#c8611e",
                             "#3d2f2c", "#a8907e", "#a8907e", "#a8907e", "#e0c9a8", "#ecd5b4", "#b4652c", "#6e5a52",
                             "#4a3a38", "#ffe9d9", "#fffdf8", "#fffaf2", "#f08a3c"],
-                   face_field="#f0c27a", load_art="claude_tablet.png"),
+                   face_field="#f0c27a", load_art="claude_tablet.png", backdrop_art="claude_flat.png"),
     "deepseek": dict(colours=["#e3eaf7", "#f5f9ff", "#c9d8ff", "#4361f0", "#d9435f", "#1b2550", "#4f5d86", "#3651d6",
                               "#24305e", "#8fa2d8", "#8fa2d8", "#8fa2d8", "#b9c8f5", "#d6e0fb", "#3651d6", "#4f5d86",
                               "#2f3a66", "#dfe8ff", "#ffffff", "#f3f8ff", "#4d6bfe"],
-                     face_field="#c8ecff", load_art="deepseek_tablet.png"),
+                     face_field="#c8ecff", load_art="deepseek_tablet.png", backdrop_art="deepseek_flat.png"),
 }
 HEX6 = re.compile(r"#[0-9a-fA-F]{6}(?![0-9a-fA-F])")
 
@@ -171,7 +171,12 @@ def main_trim():
     """Her trim on the main action, as on the unit's action buttons (ADR-026): the same drawing, in the corner."""
     sys.path.insert(0, str(EDITIONS))
     import girl_boards as gb                                                    # noqa: E402
-    return gb.THEMES[SKIN]["trims"]["action"]
+    trim = gb.THEMES[SKIN]["trims"]["action"]
+    # the rail's buttons are 208 wide, narrower than the unit's: the trim smaller and tighter in its corner, clear
+    # of the words
+    return re.sub(r"right \d+px top \d+px / (\d+)px (\d+)px",
+                  lambda m: f"right 6px top 6px / {round(int(m.group(1)) * 0.7)}px {round(int(m.group(2)) * 0.7)}px",
+                  trim)
 
 
 def face(expression, size, field=None):
@@ -228,13 +233,28 @@ def _stand_in_picture(w=1280, h=720):
     return img
 
 
+def _her_picture(w=1280, h=720):
+    """Her picture for the backdrop: her own on a field of her colours, at the left, so the rail's glass shows her."""
+    from PIL import Image
+    c = dict(zip(ROLES, SKINS[SKIN]["colours"]))
+    top, foot = (tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) for v in (c["#f4f4f1"], c["#fbd9bb"]))
+    img = Image.new("RGB", (w, h))
+    for y in range(h):
+        t = y / h
+        img.paste(tuple(int(a + (b - a) * t) for a, b in zip(top, foot)), (0, y, w, y + 1))
+    her = Image.open(EDITIONS / "art" / SKINS[SKIN]["backdrop_art"]).convert("RGBA")       # her flat picture
+    her = her.resize((round(her.width * h / her.height), h))
+    img.paste(her, (0, 0), her)
+    return img
+
+
 def backdrop():
     """The page's material and the rail's glass, as small pictures the screen stretches (a blur scales up cleanly)."""
-    if THEME not in _BACKDROP:
+    if (THEME, SKIN) not in _BACKDROP:
         import base64
         import io
         from PIL import Image, ImageFilter
-        pic = _stand_in_picture()
+        pic = _stand_in_picture() if SKIN == "standard" else _her_picture()
         wash = Image.new("RGB", pic.size, (247, 247, 244) if THEME == "light" else (18, 18, 20))
 
         def material(blur, amount, crop, size):
@@ -243,16 +263,23 @@ def backdrop():
             im.save(buf, "JPEG", quality=90)
             return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
         x, y, w, h = RAIL_GLASS
-        _BACKDROP[THEME] = (material(90, 0.80, (0, 0, W, H), (160, 90)),
-                            material(30, 0.50, (x, y, x + w, y + h), (56, 176)))
-    return _BACKDROP[THEME]
+        _BACKDROP[THEME, SKIN] = (material(90, 0.80, (0, 0, W, H), (160, 90)),
+                                  material(30, 0.50, (x, y, x + w, y + h), (56, 176)))
+    return _BACKDROP[THEME, SKIN]
+
+
+def glass_edge():
+    """The glass's edge: light on Standard; in a girl's skin, her frame's ring (a role colour, so hers)."""
+    if SKIN != "standard":
+        return "3px solid #c8c8cc"
+    return f"2px solid {'rgba(255,255,255,0.9)' if THEME == 'light' else 'rgba(255,255,255,0.14)'}"
 
 
 def glass(extra=""):
     """Glass floating over the page (a dialog, a numpad, a drop-down): its blur made once, as it opens."""
     light = THEME == "light"
     return (f"background:{'rgba(250,250,247,0.72)' if light else 'rgba(30,30,32,0.72)'};backdrop-filter:blur(24px);"
-            f"border:2px solid {'rgba(255,255,255,0.9)' if light else 'rgba(255,255,255,0.14)'};border-radius:22px;"
+            f"border:{glass_edge()};border-radius:22px;"
             f"box-sizing:border-box;box-shadow:0 8px 40px rgba(0,0,0,0.2);{extra}")
 
 
@@ -265,11 +292,10 @@ def screen(inner):
     SMALL.extend(int(n) for n in re.findall(r"font-size:(\d+)px", inner) if int(n) < CAP)
     page, rail_glass = backdrop()
     x, y, w, h = RAIL_GLASS
-    edge = "rgba(255,255,255,0.9)" if THEME == "light" else "rgba(255,255,255,0.14)"
     glass_ = (f'<div style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:22px;'
-              f'box-sizing:border-box;background:url({rail_glass}) 0 0/100% 100%;border:2px solid {edge};'
+              f'box-sizing:border-box;background:url({rail_glass}) 0 0/100% 100%;border:{glass_edge()};'
               f'box-shadow:0 2px 12px rgba(0,0,0,0.12)"></div>')
-    return themed(f'<div class="scr" style="position:relative;padding:0;width:{W}px;height:{H}px;border-radius:6px;'
+    return themed(f'<div class="scr" data-bd="1" style="position:relative;padding:0;width:{W}px;height:{H}px;border-radius:6px;'
                   f'background:url({page}) 0 0/100% 100%;color:#fff">{glass_}{inner}</div>')
 
 
