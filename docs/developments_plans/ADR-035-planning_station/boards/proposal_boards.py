@@ -805,10 +805,56 @@ def B18():
             row(frame_screen(), top=28) + row(places_table(), top=28))
 
 
+# ---- 35.19 The frame of a question -------------------------------------------------------------------------------------
+# The same frame: the content is the question, and the rail holds its answers in place of the actions.
+
+QUESTION_H = 112                         # the question: two lines at 32 px at most
+DETAIL_Y = CONTENT_Y + QUESTION_H + 16   # under it, what each answer does
+DETAIL_H = CONTENT_Y + CONTENT_H - DETAIL_Y
+
+QUESTION_PLACES = [(f"Answer 1 to {ACTIONS}", f"{RAIL_W_} × {ACTION_H}",
+                    "One answer: its words at 32 px, a second line at 24 px."),
+                   (f"Status 1 to {STATUS_ROWS}", f"{RAIL_W_} × {STATUS_ROW}", "As on every page."),
+                   ("Question", f"{CONTENT_W} × {QUESTION_H}", "The question: at most two lines at 32 px."),
+                   ("What it does", f"{CONTENT_W} × {DETAIL_H}", "What the answers change: lines at 24 px.")]
+
+
+def status_rows():
+    return "".join(slot(RAIL_X, STATUS_Y + i * STATUS_ROW, RAIL_W_, STATUS_ROW,
+                        f"Status {i + 1}  ·  {RAIL_W_} × {STATUS_ROW}",
+                        "border-radius:0;border-width:1px 2px;" if 0 < i < STATUS_ROWS - 1 else
+                        ("border-radius:12px 12px 0 0;border-bottom-width:1px;" if i == 0 else
+                         "border-radius:0 0 12px 12px;border-top-width:1px;"))
+                   for i in range(STATUS_ROWS))
+
+
+def question_screen():
+    rail_ = "".join(slot(RAIL_X, 16 + i * (ACTION_H + 16), RAIL_W_, ACTION_H,
+                         f"Answer {i + 1}<br>{RAIL_W_} × {ACTION_H}") for i in range(ACTIONS))
+    content = (slot(CONTENT_X, CONTENT_Y, CONTENT_W, QUESTION_H, f"Question<br>{CONTENT_W} × {QUESTION_H}") +
+               slot(CONTENT_X, DETAIL_Y, CONTENT_W, DETAIL_H, f"What it does<br>{CONTENT_W} × {DETAIL_H}"))
+    return screen(rail_ + status_rows() + content)
+
+
+def question_table():
+    cell = "padding:8px 16px 8px 0;border-bottom:1px solid #d8d8dc;vertical-align:top;font-size:15px;color:#2a2a2e"
+    rows = "".join(f'<tr><td style="{cell};width:160px"><b>{n}</b></td><td style="{cell};width:120px">{size}</td>'
+                   f'<td style="{cell}">{what}</td></tr>' for n, size, what in QUESTION_PLACES)
+    return f'<table style="width:1280px;border-collapse:collapse;font-family:Inter,sans-serif">{rows}</table>'
+
+
+B19_TITLE = "35.19 The frame of a question"
+def B19():
+    return (proposal(B19_TITLE, "35.18's frame asking a question: the content is the question, the rail its answers, "
+                                "at most four. Sizes in px on the 1280 × 720 screen.") +
+            row(question_screen(), top=28) + row(question_table(), top=28))
+
+
 BOARDS = [("35.12_station_settings", "StationSettings", B12_TITLE, B12),
           ("35.13_station_practice", "StationPractice", B13_TITLE, B13),
           ("35.14_station_ipsc", "StationIpsc", B14_TITLE, B14),
           ("35.15_station_timer", "StationTimer", B15_TITLE, B15),
           ("35.16_station_truing", "StationTruing", B16_TITLE, B16),
           ("35.17_station_ideas", "StationIdeas", B17_TITLE, B17),
-          ("35.18_station_frame", "StationFrame", B18_TITLE, B18)]
+          ("35.18_station_frame", "StationFrame", B18_TITLE, B18),
+          ("35.19_station_question", "StationQuestion", B19_TITLE, B19)]
