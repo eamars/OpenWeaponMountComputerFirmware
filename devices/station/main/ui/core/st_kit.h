@@ -68,6 +68,9 @@ lv_obj_t *st_icon(lv_obj_t *parent, const lv_image_dsc_t *icon, lv_color_t colou
 /* A tap on an object calls cb with the object's user data */
 void st_on_tap(lv_obj_t *obj, void (*cb)(void *arg), void *arg);
 
+/* Whether the tap being answered is a touch, not Enter on the keys: a field touched types on the numpad (35.18) */
+bool st_tap_by_touch(void);
+
 /* Words in several colours on one run of lines (a spangroup): made empty, then filled span by span */
 lv_obj_t *st_spans(lv_obj_t *parent, int w, int size, int max_lines);
 void st_span(lv_obj_t *group, const char *words, lv_color_t colour, int size);

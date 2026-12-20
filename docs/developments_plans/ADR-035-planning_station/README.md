@@ -471,7 +471,8 @@ How the screens are made for it:
   - opens when a number's field is touched, keyboard or not, so the station flat on a bag, a key that has died or a
     glove too thick for 9 mm keys all type by touch (the owner, 2026-12-20: in place of a **Keypad** button beside
     every number, and of a "keypad always" setting); a key pressed while it is open closes it, and the typing goes on
-    in place;
+    in place (built the same day for the targets' fields and north's bearing, the fields the
+    station has; checked on the PC by a touch and by the keys);
   - and the screen's text keyboard likewise for words.
 - **Gloves on the screen:** what the field uses is at least 96 px high (about 8 mm, the unit's own rows), the keys a
   number is typed on 112, each 16 px from its neighbour. No

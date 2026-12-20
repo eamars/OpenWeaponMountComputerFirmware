@@ -729,7 +729,7 @@ int st_data_matches(st_summary_t *out, int max) {
 /* ---- a stage changed at the match (35.7) ------------------------------------------------------------------------- */
 
 const char *const st_reasons[ST_REASONS] = {"Target damaged", "Shortened for time", "Match director's call",
-                                            "Other: type it"};
+                                            "Other"};
 
 int st_data_printed_shots(int stage, st_shot_t *out, int max) {
     if (!s_match || stage < 0 || stage >= s_match->n_stages) {

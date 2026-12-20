@@ -180,13 +180,21 @@ typedef struct {
     void *arg;
 } tap_t;
 
+static bool s_by_touch;
+
 static void tap_event(lv_event_t *e) {
     tap_t *t = lv_event_get_user_data(e);
     if (lv_event_get_code(e) == LV_EVENT_DELETE) {
         lv_free(t);
         return;
     }
+    lv_indev_t *in = lv_indev_active();                 /* none for Enter, which the keys send as a click */
+    s_by_touch = in && lv_indev_get_type(in) == LV_INDEV_TYPE_POINTER;
     t->cb(t->arg);
+}
+
+bool st_tap_by_touch(void) {
+    return s_by_touch;
 }
 
 void st_on_tap(lv_obj_t *obj, void (*cb)(void *arg), void *arg) {

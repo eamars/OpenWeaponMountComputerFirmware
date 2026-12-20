@@ -1,6 +1,6 @@
 /*
  * Settings (35.12), in 35.18's frame: a proposal, of which only the Skin row is approved (2026-12-20), so the page is
- * the board's frame with that row alone: the list with Screen and keys open, the Skin row beside it. The other
+ * the board's frame with that row alone: the list with Screen open, the Skin row beside it. The other
  * settings are not shown until they are approved and built.
  */
 #include <string.h>
@@ -30,7 +30,7 @@ static void build_settings(lv_obj_t *scr, int arg) {
     lv_obj_t *row = st_card(scr, ST_CONTENT_X, ST_BODY_Y, ST_LIST_ROW_W, ST_LIST_ROW_H, st_c->current, false);
     lv_obj_t *c = st_stacked(row, 16);
     lv_obj_set_style_pad_row(c, 0, 0);
-    st_line(c, "Screen and keys", ST_BODY, st_c->ink, ST_LIST_ROW_W - 32);
+    st_line(c, "Screen", ST_BODY, st_c->ink, ST_LIST_ROW_W - 32);
     st_line(c, SKIN_NAMES[st_theme_skin()], ST_CAP, st_c->caption, ST_LIST_ROW_W - 32);
     /* beside it, the Skin row: a tap wears the next */
     lv_obj_t *skin = st_field_row(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, 96, "Skin", SKIN_NAMES[st_theme_skin()], NULL,

@@ -34,7 +34,7 @@ WORLD = ROOT / "tools" / "sim" / "world.json"
 STATION_NAME = "owmc-station-1234567"
 NAME_RULE = re.compile(r"^\d{4}(-\d{2}){0,2}_[a-z0-9-]+$")
 REASONS = {"damaged": "Target damaged", "time": "Shortened for time", "match_director": "Match director's call",
-           "other": "Other: type it"}
+           "other": "Other"}
 STATES = {"needs_targets": "Targets?", "needs_ranges": "Ranges?", "drops_ready": "Drops ready", "ready": "Ready",
           "on_rifle": "On the rifle", "send_again": "Send again", "sent": "Sent", "cant_plan": "Can't plan",
           "check_range": "Check range", "beyond_reach": "Beyond reach",

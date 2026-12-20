@@ -6,7 +6,8 @@
  *   --read NAME, --worked-out NAME ID, --check FILE, --station: the station's reading as JSON on stdout, for the agent's
  *   interface stand-in (tools/station_api); --no-resolver before them for a station without the resolver
  *   --settle MS before --snap: how long each page and its keys run before the picture (450: its motion done)
- *   keys after '+' also take {wind} (the wind rises 1 m/s) and {pull} (the rifle's Pull)
+ *   keys after '+' also take {wind} (the wind rises 1 m/s), {pull} (the rifle's Pull) and {tap:X,Y} (a finger
+ *   on the screen at X,Y: a press and a release, as a touch, not a key)
  *   --skin NAME before --snap: wear that skin (standard, claude, deepseek) in place of the world's
  *   --match NAME before --snap: that match folder in use in place of the world's (the world file is not changed)
  *
@@ -116,6 +117,31 @@ static int save_png(const char *path) {
     return 0;
 }
 
+/* A finger for the snaps: {tap:X,Y} presses and lets go through a pointer of its own, so a page sees a touch */
+static lv_indev_t *s_finger;
+static lv_point_t s_finger_at;
+static bool s_finger_down;
+
+static void finger_read(lv_indev_t *indev, lv_indev_data_t *data) {
+    (void)indev;
+    data->point = s_finger_at;
+    data->state = s_finger_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
+static void tap(int x, int y) {
+    if (!s_finger) {
+        s_finger = lv_indev_create();
+        lv_indev_set_type(s_finger, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_read_cb(s_finger, finger_read);
+    }
+    s_finger_at.x = x;
+    s_finger_at.y = y;
+    s_finger_down = true;
+    lv_indev_read(s_finger);
+    s_finger_down = false;
+    lv_indev_read(s_finger);
+}
+
 /* Presses the keys after a page's '+', as the keyboard would */
 static void press(const char *keys) {
     static const struct {
@@ -132,6 +158,15 @@ static void press(const char *keys) {
                 lv_timer_handler();
             }
             keys += 6;
+            continue;
+        }
+        int tx, ty, used = 0;
+        if (sscanf(keys, "{tap:%d,%d}%n", &tx, &ty, &used) == 2 && used > 0) {
+            tap(tx, ty);
+            for (int i = 0; i < 3; i++) {
+                lv_timer_handler();
+            }
+            keys += used;
             continue;
         }
         if (strncmp(keys, "{pull}", 6) == 0) {         /* the rifle's Pull */
