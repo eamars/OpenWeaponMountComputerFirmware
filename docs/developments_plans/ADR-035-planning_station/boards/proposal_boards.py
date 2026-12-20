@@ -951,9 +951,45 @@ def rifles_framed():
     detail = label(DX, BODY_Y, DW, "6.5cm-140-24", sub="from the Kestrel 5700 • 2 Dec")
     detail += "".join(value_box(DX + (i % 2) * (HALF + 16), BODY_Y + 88 + (i // 2) * 112, HALF, *v)
                       for i, v in enumerate(vals))
-    acts = [("Use this rifle", "", True), ("Add a rifle", "", False), ("Edit", "this rifle", False),
+    acts = [("Use this rifle", "", True), ("Add a rifle", "", False), ("Remove", "this rifle", False),
             ("Removed", "2 rifles", False)]
     return screen(rail_actions(acts) + status_lines3() + title_of("Rifles") + find + rows + detail)
+
+
+# Where a rifle comes from: a Kestrel, as on the unit (ADR-027 steps 5 and 6, its words), never typed (the owner,
+# 2026-12-21). The station reads a Kestrel as a phone does, and plays a Kestrel 5700 for the Kestrel LiNK app.
+def add_rifle_framed():
+    rows = list_rows_([("Kestrel 5700", "With the phone app closed", "", False, ""),
+                       ("Kestrel LiNK", "Sent from the phone", "", False, "")])
+    return screen(status_lines3() + title_of("Add a rifle") + rows)
+
+
+# The Kestrel's guns in its order as they arrive (about 3 s each), the one selected on it ticked at once; a gun with a
+# kept rifle's name replaces it, the kept one going to Removed.
+KESTREL_GUNS = [("6.5cm-147-24", "838 m/s • zero 100 m", True, True, "kept"),
+                ("22-lapua-mm", "327 m/s • zero 50 m", True, False, ""),
+                ("308-175-20", "830 m/s • zero 100 m", False, False, "kept"),
+                ("243-105-24", "905 m/s • zero 100 m", False, False, "")]
+
+def kestrel_read_framed():
+    rows = list_rows_([(n, sub, TICK if ticked else "&nbsp;", open_, "") for n, sub, ticked, open_, _ in KESTREL_GUNS])
+    reading = card(CONTENT_X, BODY_Y + len(KESTREL_GUNS) * (LIST_ROW_H + 16), LIST_ROW_W, LIST_ROW_H,
+                   stacked([("Reading the guns…", BODY, ORANGE), ("4 read", CAP, CAPTION)], pad=16), tap=False)
+    vals = [("Velocity", "838 m/s"), ("Zero", "100 m"), ("Sight height", "48 mm"), ("Twist", "1:8 in, right"),
+            ("Drag", "G7 0.315"), ("Bullet", "147 gr • 0.264 in")]
+    detail = label(DX, BODY_Y, DW, "6.5cm-147-24", sub="selected on the Kestrel • replaces the kept one")
+    detail += "".join(value_box(DX + (i % 2) * (HALF + 16), BODY_Y + 88 + (i // 2) * 112, HALF, *v)
+                      for i, v in enumerate(vals))
+    return screen(rail_actions([("Keep", "2 ticked", True)]) + status_lines3() + title_of("Kestrel 5700") + rows +
+                  reading + detail)
+
+
+# The station a Kestrel 5700 in the app's scan while this page is open, named as the unit names itself there.
+def link_wait_framed():
+    words = stacked([("In Kestrel LiNK, connect to", BODY, CAPTION), ("ELITE - 7654321", kit.HOLD, "#fff"),
+                     ("Waiting for the phone…", BODY, ORANGE)], pad=0, align="center", gap=16)
+    return screen(rail_actions([("Stop", "", False)]) + status_lines3() + title_of("Kestrel LiNK") +
+                  box(CONTENT_X, BODY_Y, CONTENT_W, BODY_H - 96, words))
 
 
 def rifles_none_framed():
@@ -1032,9 +1068,15 @@ def B4():
 B5_TITLE = "35.5 Rifles"
 def B5():
     return (title(B5_TITLE, "In 35.18's frame: the rifles a list found by typing, the open one's values beside it, "
-                               "read only; a rifle is changed on its own page.") +
+                               "as its Kestrel sent them. A rifle comes from a Kestrel, as on the unit, and is changed "
+                               "on the Kestrel and read again.") +
             row(rifles_framed(), top=28) +
             row(col(1280, frame_label("WHAT IS TYPED MATCHES NO RIFLE"), rifles_none_framed()), top=48) +
+            row(col(1280, frame_label("ADD A RIFLE: FROM A KESTREL"), add_rifle_framed()), top=48) +
+            row(col(1280, frame_label("FROM A KESTREL 5700: ITS GUNS AS THEY ARRIVE, THE SELECTED ONE TICKED"),
+                    kestrel_read_framed()), top=48) +
+            row(col(1280, frame_label("FROM KESTREL LiNK: THE STATION WAITS AS A KESTREL 5700"), link_wait_framed()),
+                top=48) +
             row(col(1280, frame_label("REMOVED RIFLES"), removed_framed()), top=48))
 
 
@@ -1487,7 +1529,7 @@ def rifle_life_framed():
     detail = label(DX, BODY_Y, DW, kit.RIFLE, sub="trued 18 Dec, from a match's calls")
     detail += "".join(value_box(DX + (i % 2) * (HALF + 16), BODY_Y + 88 + (i // 2) * 112, HALF, *v)
                       for i, v in enumerate(vals))
-    acts = [("Add a rifle", "", False), ("Edit", "this rifle", False), ("Removed", "2 rifles", False)]
+    acts = [("Add a rifle", "", False), ("Remove", "this rifle", False), ("Removed", "2 rifles", False)]
     return screen(rail_actions(acts) + status_lines3() + title_of("Rifles") + find + rows + detail)
 
 
@@ -1561,13 +1603,15 @@ FIRST_TREE = ttree(
        k="todo", board="35.13 proposal"),
     tn("Weather", kit.tch("Kestrel", "By hand", note="the values; the wind's dial; in use over 2 · 5 · 10 min"),
        k="root", board="35.4"),
-    tn("Rifles", rail_of("Use this rifle", "Add a rifle", "Edit", "Removed", main="Use this rifle") +
-       kit.tch(note="found by typing; the open one's values beside it"),
-       tn("Edit", kit.tch(note="the rifle's own page: its values, rounds and barrel"),
-          tn("Truing", rail_of("Keep", "Not now", main="Keep") + kit.tch(note="from a match's calls, or guided"),
-             k="todo", board="35.16 proposal"),
-          tn("The log", kit.tch(note="matches, practice, truing, by date"), k="todo", board="35.17 proposal"),
+    tn("Rifles", rail_of("Use this rifle", "Add a rifle", "Remove", "Removed", main="Use this rifle") +
+       kit.tch(note="found by typing; the open one's values beside it, as its Kestrel sent them"),
+       tn("Add a rifle", kit.tch("Kestrel 5700", "Kestrel LiNK"),
+          tn("Kestrel 5700", rail_of("Keep", main="Keep") + kit.tch(note="its guns as they arrive; tap to tick"), k="page"),
+          tn("Kestrel LiNK", rail_of("Stop") + kit.tch(note="waits as a Kestrel 5700 for the phone"), k="page"),
           k="page"),
+       tn("Truing", rail_of("Keep", "Not now", main="Keep") + kit.tch(note="from a match's calls, or guided"),
+          k="todo", board="35.16 proposal"),
+       tn("The log", kit.tch(note="matches, practice, truing, by date"), k="todo", board="35.17 proposal"),
        tn("Removed", rail_of("Put back", "Remove for good", main="Put back"), k="page", cond=True),
        k="root", board="35.5"),
     tn("Settings", kit.tch(note="the groups a list, the open one beside it"),
@@ -1591,7 +1635,6 @@ EVERY_PAGE_TREE = ttree(
 
 LATER_TREE_ = ttree(
     "Not drawn yet",
-    tn("A rifle's Edit page", kit.tch(note="its values typed in place"), k="later"),
     tn("Line up with the rifle", kit.tch(note="the unit's heading: the next ADR"), k="later"),
     tn("North from a GNSS module", kit.tch(note="once one is fitted"), k="later"),
     tn("On a tripod", kit.tch(note="its own reading distance"), k="later"))
