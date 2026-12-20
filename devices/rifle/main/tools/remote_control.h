@@ -12,6 +12,10 @@ extern "C" {
 // Longest command line accepted, without the line ending
 #define REMOTE_CONTROL_LINE_MAX 128
 
+// The stack of every task that calls remote_control_execute (over USB and over Wi-Fi): each runs every command, so
+// each needs room for the deepest one. In PSRAM
+#define REMOTE_CONTROL_TASK_STACK 6144
+
 
 typedef struct {
     bool serial_enable;     // over USB

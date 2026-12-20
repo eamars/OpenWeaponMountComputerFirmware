@@ -129,7 +129,7 @@ esp_err_t rc_serial_start(void) {
     BaseType_t rtos_return = xTaskCreateWithCaps(
         rc_serial_task,
         "rc_serial",
-        RC_SERIAL_TASK_STACK,
+        REMOTE_CONTROL_TASK_STACK,
         NULL,
         RC_SERIAL_TASK_PRIORITY,
         &rc_serial_task_handle,

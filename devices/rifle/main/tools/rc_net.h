@@ -14,7 +14,6 @@ extern "C" {
 #define RC_NET_MDNS_SERVICE "_owmc-rc"
 #define RC_NET_MDNS_PROTO "_tcp"
 
-#define RC_NET_TASK_STACK 5120     // 840 B left at 4096 after snaps and `stats` (ADR-013); in PSRAM
 #define RC_NET_TASK_PRIORITY 3
 
 
