@@ -754,9 +754,43 @@ def B17():
                          "(35.13).")), gap=40))
 
 
+# ---- 35.18 The frame ---------------------------------------------------------------------------------------------------
+
+FRAME_RAIL = 208                         # wide enough for an action's words at 32 px
+
+
+def frame_rail(actions, main, main_sub=""):
+    """The rail: the page's actions, the main one last and orange; under them the links and the battery."""
+    out = [card(EDGE, EDGE + i * (96 + GAP), FRAME_RAIL, 96, centred(a)) for i, a in enumerate(actions)]
+    out.append(action(EDGE, EDGE + len(actions) * (96 + GAP), FRAME_RAIL, 96, main, main_sub))
+    lines = (kit.link_line("Rifle", "quiet") + kit.link_line("Kestrel", "live") +
+             f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, kit.rail_icon("battery"))}'
+             f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">82%</div>'
+             f'</div>')
+    return "".join(out) + box(EDGE + 4, 704 - 3 * 36, FRAME_RAIL - 4, 3 * 36, lines)
+
+
+def frame_screen():
+    x = EDGE + FRAME_RAIL + GAP
+    content = box(x, EDGE, kit.W - x - EDGE, kit.H - 2 * EDGE,
+                  f'<div style="height:100%;display:flex;align-items:center;justify-content:center;font-size:{BODY}px;'
+                  f'color:{CAPTION}">The content</div>',
+                  "border:2px dashed #757575;border-radius:22px;box-sizing:border-box")
+    return screen(frame_rail(["Load a match", "Weather", "Rifles", "Settings"], "Next: stage 4", "Port holes") +
+                  content)
+
+
+B18_TITLE = "35.18 The frame"
+def B18():
+    return (proposal(B18_TITLE, "Two parts: the rail, with the page's actions and the links; the content, everything "
+                                "else. Drawn on the match page.") +
+            row(frame_screen(), top=28))
+
+
 BOARDS = [("35.12_station_settings", "StationSettings", B12_TITLE, B12),
           ("35.13_station_practice", "StationPractice", B13_TITLE, B13),
           ("35.14_station_ipsc", "StationIpsc", B14_TITLE, B14),
           ("35.15_station_timer", "StationTimer", B15_TITLE, B15),
           ("35.16_station_truing", "StationTruing", B16_TITLE, B16),
-          ("35.17_station_ideas", "StationIdeas", B17_TITLE, B17)]
+          ("35.17_station_ideas", "StationIdeas", B17_TITLE, B17),
+          ("35.18_station_frame", "StationFrame", B18_TITLE, B18)]
