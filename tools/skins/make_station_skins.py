@@ -62,6 +62,13 @@ def backdrops():
             rail = rail.resize((w, h), Image.LANCZOS)              # the boards show it at the rail's size
         out.append(array(f"{skin}_page", rgb888(page)))
         out.append(array(f"{skin}_rail", rgb565(rail) if rail.size == (w, h) else rgb888(rail)))
+        moods = ""
+        if skin != "standard":                                    # her rail as the stage stands (35.20)
+            for mood in ("sent", "worried"):
+                kit.RAIL_MOOD = mood
+                out.append(array(f"{skin}_rail_{mood}", rgb565(kit.backdrop_pictures()[1].resize((w, h), Image.LANCZOS))))
+                kit.RAIL_MOOD = ""
+            moods = f", .moods = {{{skin}_rail_sent, {skin}_rail_worried}}"
         if skin == "standard":                                    # 2px, white at 0.9
             edge = "0xffffff, .edge_w = 2, .edge_opa = 230"
         else:                                                     # 3px, her frame's ring
@@ -69,7 +76,7 @@ def backdrops():
             edge = f"0x{ring[1:]}, .edge_w = 3, .edge_opa = 255"
         entries.append(f"    [ST_SKIN_{skin.upper()}] = {{.page = {skin}_page, .page_w = {page.width}, "
                        f".page_h = {page.height}, .rail = {skin}_rail, .rail_w = {rail.width}, "
-                       f".rail_h = {rail.height},\n        .edge = {edge}}},")
+                       f".rail_h = {rail.height}{moods},\n        .edge = {edge}}},")
     out.append("const st_backdrop_art_t st_backdrop_art[ST_SKINS] = {")
     out.extend(entries)
     out.append("};")

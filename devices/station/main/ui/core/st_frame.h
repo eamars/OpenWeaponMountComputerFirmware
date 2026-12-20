@@ -12,6 +12,8 @@
 enum {
     ST_FRAME_BACK = 1 << 0,     /* Back in the title line: every page but the first */
     ST_FRAME_WIFI = 1 << 1,     /* a status line for Wi-Fi, while the page uses it (loading a match) */
+    ST_FRAME_SENT = 1 << 2,     /* her rail glad: the stage is on the rifle (35.20) */
+    ST_FRAME_WORRIED = 1 << 3,  /* her rail worried: something needs the shooter (35.20) */
 };
 
 /* Starts a page in its frame, in scr (the screen's size): the picture, the rail and its status lines, the title line */

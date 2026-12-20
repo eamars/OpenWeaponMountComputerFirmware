@@ -425,6 +425,15 @@ action top right, the status lines bottom right. Weighed and not taken: Back on 
 actions), and a status bar at the top or bottom in place of the rail (on a 1280 × 720 screen height runs out
 first: two to four fewer rows on every list, and her rail picture gone). What the rail holds is to be refined.
 
+**Her rail on the range (35.20, the owner, 2026-12-20).** In the girls' skins she stands on a range in her own
+world (Claude under a shelter at sunset among her flowers, DeepSeek at a seaside range with her whales), ear
+protection on and shooting glasses, a tinted wraparound shield, never reading glasses; she looks left, at the
+page, her face just under the fourth action. Her rail follows the stage, the same picture with only her face and a
+hand changed: ready on every page; a thumbs-up once the stage is on the rifle; worried, a hand to her ear
+protection, at what only the shooter can put right (a stage that can't be planned, a range nobody can shoot, the
+rifle not linked). The stage page takes her mood from the same next step as its main action, so the two never
+disagree. Two more pictures each, 1.3 MB of flash in all.
+
 **The keyboard, the screen's keypad, gloves and rain** (the owner, 2026-12-17: the keyboard stays on; the screen's
 keypad stays in the design, so the station still works when the keyboard fails; gloves and rain are designed for).
 
@@ -1233,6 +1242,8 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
       move under `devices/`, the stage cards brought within 2 px (step 4c).
 - [x] The station's pages rebuilt in 35.18's frame (step 4d), measured beside the boards in the three skins; the
       Tab5 build clean (2026-12-20).
+- [x] Her rail on the range and as the stage stands (35.20): drawn, approved and built, each mood beside the board
+      in both skins; the Tab5 build clean (2026-12-20).
 - [ ] The rail's content refined, now it stands on the right (the owner, 2026-12-20): drawn, approved, built.
 - [ ] What 35.4, 35.5 and 35.7 name but do not draw (step 4c: a value typed in place, words typed, Add a rifle, the
       question before what can't be undone): drawn, approved, built and measured as the rest. The question and typing

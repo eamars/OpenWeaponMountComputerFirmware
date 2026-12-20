@@ -789,14 +789,16 @@ STATION_ART = {
                "35.16_station_truing": "cheer", "35.14_station_ipsc": "focus", "35.13_station_practice": "binoculars",
                "35.4_station_weather": "kestrel", "35.5_station_rifles": "wink_0", "35.12_station_settings": "wink_0",
                "35.17_station_ideas": "explain_2", "35.18_station_frame": "teach", "35.8_station_keys": "tap",
-               "35.9_station_extremes": "worried", "35.11_station_motion": "explain_2"},
+               "35.9_station_extremes": "worried", "35.11_station_motion": "explain_2",
+               "35.20_station_rail_moods": "cheer"},
     "deepseek": {"35.0_station_tree": "teach", "35.0_station_first": "wink_2", "35.1_station_match": "tablet",
                  "35.6_station_load": "tablet", "35.2_station_stage": "rifle_screen", "35.10_station_plan": "teach",
                  "35.3_station_ranges": "aim", "35.7_station_change": "focus", "35.15_station_timer": "stopwatch",
                  "35.16_station_truing": "cheer", "35.14_station_ipsc": "focus", "35.13_station_practice": "cheer",
                  "35.4_station_weather": "wink_2", "35.5_station_rifles": "rifle_up", "35.12_station_settings": "wink_2",
                  "35.17_station_ideas": "explain_2", "35.18_station_frame": "teach", "35.8_station_keys": "explain_2",
-                 "35.9_station_extremes": "worried", "35.11_station_motion": "explain_2"},
+                 "35.9_station_extremes": "worried", "35.11_station_motion": "explain_2",
+                 "35.20_station_rail_moods": "cheer"},
 }
 STATION_SAY = {
     "claude": {
@@ -847,8 +849,11 @@ STATION_SAY = {
             "Ideas nobody asked for, drawn so you can judge them ♪ Each from what I already know, a small step on "
             "a page I already have.",
         "35.18_station_frame":
-            "Every page of mine is built the same: my rail of glass on the left, the page beside it ♪ Each place "
+            "Every page of mine is built the same: the page on the left, my rail on the right ♪ Each place "
             "has a fixed size, so nothing gets wordy.",
+        "35.20_station_rail_moods":
+            "On the range with you, ear muffs on ♪ A thumbs-up when your stage is on the rifle, and a worried look "
+            "when something needs you.",
         "35.8_station_keys":
             "Enter is my main action and Esc is Back, on every page ♪ While you press keys, a ring shows where "
             "they act.",
@@ -908,8 +913,11 @@ STATION_SAY = {
             "Some ideas nobody asked for, drawn so you can judge~ Each from what I already know, a small step on a "
             "page I already have ♡",
         "35.18_station_frame":
-            "Every page I show is built the same~ My glass rail on the left, the page beside it, each place a "
+            "Every page I show is built the same~ The page on the left, my rail on the right, each place a "
             "fixed size so nothing gets wordy ♡",
+        "35.20_station_rail_moods":
+            "Glasses on, ears covered, watching your page from the rail~ Thumbs up when it's on the rifle, and I'll "
+            "fret with you when something's wrong ♡",
         "35.8_station_keys":
             "Enter is my main action and Esc is Back, on every page~ Press a key and a ring shows where it acts ♡",
         "35.9_station_extremes":

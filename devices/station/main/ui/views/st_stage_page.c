@@ -271,30 +271,77 @@ static lv_obj_t *standing(lv_obj_t *scr) {
  * stage is not ready to send. Returns what took the main action's place: How to shoot, Change, or nothing. */
 typedef enum { MAIN_SEND, MAIN_PLAN, MAIN_CHANGE, MAIN_NONE } main_t;
 
-static main_t send_action(lv_obj_t *scr, const st_stage_t *st, int used, int stage) {
-    char t[32];
+/* The stage's next step towards the rifle: what the main action says, and her rail's mood with it (35.20) */
+typedef enum {
+    STEP_NONE,      /* nothing to send: printed only, sent and done, no targets, beyond reach */
+    STEP_CHANGE,    /* can't be planned: change it */
+    STEP_RANGES,    /* a range missing, or one nobody can shoot */
+    STEP_WIND,
+    STEP_ROWS,      /* more rows than the rifle's card: how to shoot first */
+    STEP_WAITING,   /* offered, the rifle to Pull */
+    STEP_NOLINK,    /* the rifle not linked */
+    STEP_ON,
+    STEP_AGAIN,
+    STEP_SEND,
+} step_t;
+
+static step_t next_step(const st_stage_t *st, int used, int stage) {
     if (st->state == ST_STATE_PLAN || st->state == ST_STATE_SENT || st->state == ST_STATE_TARGETS ||
         st->state == ST_STATE_BEYOND) {
-        return MAIN_NONE;
+        return STEP_NONE;
     }
     if (st->state == ST_STATE_CANT) {
-        st_on_tap(st_rail_action(scr, 0, "Change", "to put it right", true), open_change, (void *)(intptr_t)stage);
-        return MAIN_CHANGE;
+        return STEP_CHANGE;
     }
     if (st->state == ST_STATE_FIND || st->state == ST_STATE_CHECK) {
-        st_on_tap(st_rail_action(scr, 0, "Ranges", "then Send", true), open_targets, (void *)(intptr_t)stage);
-        return MAIN_SEND;
+        return STEP_RANGES;
     }
     if (!st_platform_wind().known) {
-        st_on_tap(st_rail_action(scr, 0, "Wind", "then Send", true), open_wind, (void *)(intptr_t)stage);
-        return MAIN_SEND;
+        return STEP_WIND;
     }
     if (used > CARD_ROWS) {
+        return STEP_ROWS;
+    }
+    if (st_data_waiting() == stage) {
+        return STEP_WAITING;
+    }
+    if (st_platform_link(ST_LINK_RIFLE) == ST_LINK_OFF) {
+        return STEP_NOLINK;
+    }
+    return st->state == ST_STATE_ON ? STEP_ON : st->state == ST_STATE_AGAIN ? STEP_AGAIN : STEP_SEND;
+}
+
+/* Glad once the stage is on the rifle; worried at what only the shooter can put right */
+static unsigned mood(const st_stage_t *st, step_t step) {
+    if (step == STEP_ON) {
+        return ST_FRAME_SENT;
+    }
+    bool wrong = step == STEP_CHANGE || step == STEP_NOLINK || (step == STEP_RANGES && st->state == ST_STATE_CHECK);
+    return wrong ? ST_FRAME_WORRIED : 0;
+}
+
+static main_t send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int used, int stage) {
+    char t[32];
+    switch (step) {
+    case STEP_NONE:
+        return MAIN_NONE;
+    case STEP_CHANGE:
+        st_on_tap(st_rail_action(scr, 0, "Change", "to put it right", true), open_change, (void *)(intptr_t)stage);
+        return MAIN_CHANGE;
+    case STEP_RANGES:
+        st_on_tap(st_rail_action(scr, 0, "Ranges", "then Send", true), open_targets, (void *)(intptr_t)stage);
+        return MAIN_SEND;
+    case STEP_WIND:
+        st_on_tap(st_rail_action(scr, 0, "Wind", "then Send", true), open_wind, (void *)(intptr_t)stage);
+        return MAIN_SEND;
+    case STEP_ROWS:
         snprintf(t, sizeof t, "%d rows of %d", used, CARD_ROWS);
         st_on_tap(st_rail_action(scr, 0, "How to shoot", t, true), open_plan, (void *)(intptr_t)stage);
         return MAIN_PLAN;
+    default:
+        break;
     }
-    if (st_data_waiting() == stage) {
+    if (step == STEP_WAITING) {
         /* offered: the rifle reads it at its Pull. The dots run, so the wait reads as work, not as stuck */
         lv_obj_t *b = standing(scr);
         lv_obj_t *col = st_stacked(b, 0);
@@ -310,14 +357,14 @@ static main_t send_action(lv_obj_t *scr, const st_stage_t *st, int used, int sta
         st_focus_add(b, true);
         return MAIN_SEND;
     }
-    if (st_platform_link(ST_LINK_RIFLE) == ST_LINK_OFF) {
+    if (step == STEP_NOLINK) {
         lv_obj_t *b = standing(scr);
         st_centred(b, "Try again", ST_BODY, st_c->ink, "rifle not linked", st_c->caption, ST_CAP);
         st_on_tap(b, send_tap, (void *)(intptr_t)stage);
         st_focus_add(b, true);
         return MAIN_SEND;
     }
-    if (st->state == ST_STATE_ON) {
+    if (step == STEP_ON) {
         lv_obj_t *b = standing(scr);
         lv_obj_t *col = st_stacked(b, 0);
         lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -337,7 +384,7 @@ static main_t send_action(lv_obj_t *scr, const st_stage_t *st, int used, int sta
         st_focus_add(b, true);
         return MAIN_SEND;
     }
-    if (st->state == ST_STATE_AGAIN) {
+    if (step == STEP_AGAIN) {
         if (st->change_unsent) {
             snprintf(t, sizeof t, "with the change");
         } else {
@@ -362,10 +409,11 @@ static void build(lv_obj_t *scr, int stage) {
     int used = st_data_rows(&st, holds);
     char title[96];
     st_stage_title(stage, title, sizeof title);
-    st_frame(scr, title, ST_FRAME_BACK);
+    step_t step = next_step(&st, used, stage);
+    st_frame(scr, title, ST_FRAME_BACK | mood(&st, step));
 
     /* the rail: the step to the rifle, then what else the stage offers */
-    main_t main = send_action(scr, &st, used, stage);
+    main_t main = send_action(scr, &st, step, used, stage);
     int i = main == MAIN_NONE ? 0 : 1;
     /* How to shoot, before the stage is sent and after: the run that takes its place on the board, the squad's
      * timing or the calls, waits for 35.15 and 35.16 */

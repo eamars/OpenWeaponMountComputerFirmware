@@ -213,6 +213,7 @@ SMALL = []                               # words drawn under the floor on the sc
 # under either, so the station keeps both baked into one picture and blurs nothing while it runs.
 RAIL_GLASS = (1048, 8, 224, 704)         # x, y, w, h: the rail's glass, on the right
 _BACKDROP = {}
+RAIL_MOOD = ""                           # her rail as the stage stands (35.20): "", "sent", "worried"
 
 
 def _stand_in_picture(w=1280, h=720):
@@ -252,7 +253,8 @@ def status_veil(top):
 
 def _backdrop_made():
     """The page's material and the rail, each as the JPEG the boards carry and as its picture once read back."""
-    if (THEME, SKIN) not in _BACKDROP:
+    key = (THEME, SKIN, RAIL_MOOD if SKIN != "standard" else "")
+    if key not in _BACKDROP:
         import io
         from PIL import Image, ImageFilter
 
@@ -267,15 +269,16 @@ def _backdrop_made():
 
             def material(blur, amount, crop, size):
                 return jpeg(Image.blend(pic.filter(ImageFilter.GaussianBlur(blur)), wash, amount).crop(crop).resize(size))
-            _BACKDROP[THEME, SKIN] = (material(90, 0.80, (0, 0, W, H), (160, 90)),
+            _BACKDROP[key] = (material(90, 0.80, (0, 0, W, H), (160, 90)),
                                       material(30, 0.50, (x, y, x + w, y + h), (56, 176)))
         else:
-            pic = Image.open(EDITIONS / "art" / SKINS[SKIN]["rail_art"]).convert("RGB")  # make_girls.py --rail
+            art = SKINS[SKIN]["rail_art"].replace(".jpg", f"_{RAIL_MOOD}.jpg" if RAIL_MOOD else ".jpg")
+            pic = Image.open(EDITIONS / "art" / art).convert("RGB")                 # make_girls.py --rail
             c = dict(zip(ROLES, SKINS[SKIN]["colours"]))["#f4f4f1"]
             under = Image.new("RGB", (W, H), tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)))
             page = Image.blend(pic.resize((W, H)).filter(ImageFilter.GaussianBlur(90)), under, 0.86).resize((160, 90))
-            _BACKDROP[THEME, SKIN] = (jpeg(page), jpeg(pic.resize((w * 2, h * 2)), 86))
-    return _BACKDROP[THEME, SKIN]
+            _BACKDROP[key] = (jpeg(page), jpeg(pic.resize((w * 2, h * 2)), 86))
+    return _BACKDROP[key]
 
 
 def backdrop():
@@ -322,7 +325,8 @@ def screen(inner):
     x, y, w, h = RAIL_GLASS
     page_ = (f'<div style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;border-radius:inherit;'
              f'background:url({page}) 0 0/100% 100%"></div>')
-    art = 'class="rail-art" ' if SKIN != "standard" else ""         # her picture: once in the page (art_style)
+    art = 'class="rail-art" ' if SKIN != "standard" and not RAIL_MOOD else ""   # her picture: once in the page
+    # (art_style); a screen in one of her moods (35.20) carries its own
     glass_ = (f'<div {art}style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:22px;'
               f'box-sizing:border-box;{"" if art else f"background:url({rail_glass}) 0 0/100% 100%;"}'
               f'border:{glass_edge()};box-shadow:0 2px 12px rgba(0,0,0,0.12)"></div>')

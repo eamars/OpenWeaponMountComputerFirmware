@@ -1640,6 +1640,32 @@ def B18():
             row(places_rows(TABLE_PLACES), top=20))
 
 
+B20_TITLE = "35.20 Her rail as the stage stands"
+
+
+def _rail_mood(mood, make):
+    """A screen drawn with her rail in one of its moods (the girls' skins; Standard's glass has none)."""
+    kit.RAIL_MOOD = mood
+    try:
+        return make()
+    finally:
+        kit.RAIL_MOOD = ""
+
+
+def B20():
+    cant = box(CONTENT_X, BODY_Y, CONTENT_W, 2 * LABEL_H,
+               stacked([(tag("Can't be planned", CAP), CAP, "#fff"),
+                        ("Its order names T6, which the stage doesn't have", BODY, "#fff")], pad=0, gap=8))
+    cells = [("Ready: what every page shows", stage_framed("send")),
+             ("The stage on the rifle: a thumbs-up", _rail_mood("sent", lambda: stage_framed("on"))),
+             ("Something wrong (a stage that can't be planned, the rifle's link down): she worries with you",
+              _rail_mood("worried", lambda: stage_framed("change", [], "Stage 9 • Prone", extra=cant, table=False)))]
+    grid = (f'<div style="display:flex;flex-wrap:wrap;gap:16px 40px;width:1280px">'
+            f'{"".join(kit._half(t, scr) for t, scr in cells)}</div>')
+    return (title(B20_TITLE, "In the girls' skins her rail follows the stage: the same picture, only her face and "
+                                "a hand change. Standard's glass stays as it is.") + row(grid, top=28))
+
+
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
@@ -1659,4 +1685,5 @@ BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.18_station_frame", "StationFrame", B18_TITLE, B18),
           ("35.8_station_keys", "StationKeys", B8_TITLE, B8),
           ("35.9_station_extremes", "StationExtremes", B9_TITLE, B9),
-          ("35.11_station_motion", "StationMotion", B11_TITLE, B11)]
+          ("35.11_station_motion", "StationMotion", B11_TITLE, B11),
+          ("35.20_station_rail_moods", "StationRailMoods", B20_TITLE, B20)]

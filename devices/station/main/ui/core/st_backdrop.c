@@ -75,6 +75,12 @@ const lv_image_dsc_t *st_backdrop_page(void) {
     return s_page.data ? &s_page : NULL;
 }
 
-const lv_image_dsc_t *st_backdrop_rail(void) {
+const lv_image_dsc_t *st_backdrop_rail(st_mood_t mood) {
+    const st_backdrop_art_t *a = &st_backdrop_art[st_theme_skin()];
+    if (mood != ST_MOOD_READY && a->moods[mood - 1]) {
+        static lv_image_dsc_t moods[2];
+        describe(&moods[mood - 1], a->moods[mood - 1], ST_GLASS_W, ST_GLASS_H);
+        return &moods[mood - 1];
+    }
     return s_rail.data ? &s_rail : NULL;
 }

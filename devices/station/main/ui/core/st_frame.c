@@ -144,7 +144,7 @@ static void veil(lv_obj_t *scr, int top) {
     lv_obj_set_style_bg_grad_stop(v, (int32_t)((top - t) * 255 / (bottom - t)), 0);
 }
 
-static void rail_glass(lv_obj_t *scr) {
+static void rail_glass(lv_obj_t *scr, unsigned flags) {
     /* its shadow, under the picture */
     lv_obj_t *shade = st_box(scr, ST_GLASS_X, ST_GLASS_Y, ST_GLASS_W, ST_GLASS_H);
     lv_obj_set_style_radius(shade, ST_RADIUS, 0);
@@ -154,7 +154,9 @@ static void rail_glass(lv_obj_t *scr) {
     lv_obj_set_style_shadow_offset_y(shade, 2, 0);
     lv_obj_set_style_shadow_color(shade, lv_color_black(), 0);
     lv_obj_set_style_shadow_opa(shade, (lv_opa_t)(0.12 * 255), 0);
-    const lv_image_dsc_t *rail = st_backdrop_rail();
+    const lv_image_dsc_t *rail = st_backdrop_rail(flags & ST_FRAME_WORRIED ? ST_MOOD_WORRIED
+                                                  : flags & ST_FRAME_SENT  ? ST_MOOD_SENT
+                                                                           : ST_MOOD_READY);
     if (rail) {
         lv_obj_t *img = lv_image_create(scr);
         lv_image_set_src(img, rail);
@@ -187,7 +189,7 @@ void st_frame(lv_obj_t *scr, const char *title, unsigned flags) {
         lv_obj_set_pos(img, 0, 0);
         lv_obj_set_clickable(img, false);
     }
-    rail_glass(scr);
+    rail_glass(scr, flags);
     if (st_theme_skin() != ST_SKIN_STANDARD) {
         veil(scr, status_top(flags));
     }
