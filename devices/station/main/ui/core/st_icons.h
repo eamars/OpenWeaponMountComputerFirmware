@@ -3,10 +3,6 @@
 
 #include "lvgl.h"
 
-extern const lv_image_dsc_t st_icon_match;
-extern const lv_image_dsc_t st_icon_weather;
-extern const lv_image_dsc_t st_icon_rifles;
-extern const lv_image_dsc_t st_icon_settings;
 extern const lv_image_dsc_t st_icon_bluetooth;
 extern const lv_image_dsc_t st_icon_bluetooth_off;
 extern const lv_image_dsc_t st_icon_waves;

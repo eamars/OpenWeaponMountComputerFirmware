@@ -63,9 +63,9 @@ ICONS = {
                  f'stroke-linecap="round"/><path d="M3 3 L21 21" stroke="{C}" stroke-width="2.6" '
                  f'stroke-linecap="round"/>'),
 }
-# The first page's places (35.0): the parts' icons at 72 px
+# The first page's places (35.0), at 72 px: drawn once as above, kept only at this size
 for _name in ("match", "weather", "rifles", "settings"):
-    ICONS["place_" + _name] = (72, 72) + ICONS[_name][2:]
+    ICONS["place_" + _name] = (72, 72) + ICONS.pop(_name)[2:]
 
 
 

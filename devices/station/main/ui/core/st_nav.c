@@ -279,11 +279,6 @@ void st_nav_place(const st_page_t *page) {
     rebuild();
 }
 
-void st_nav_part(st_part_t part) {
-    static const char *const NAMES[] = {"match", "weather", "rifles", "settings"};
-    st_nav_place(by_name(NAMES[part]));
-}
-
 void st_nav_refresh(void) {
     rebuild();
 }
@@ -425,73 +420,5 @@ void st_nav_key(uint32_t key) {
         break;
     default:
         break;
-    }
-}
-
-/* ---- the rail ----------------------------------------------------------------------------------------------------- */
-
-static void part_tap(void *arg) {
-    st_nav_part((st_part_t)(intptr_t)arg);
-}
-
-static void link_line(lv_obj_t *col, const char *name, st_link_t state) {
-    lv_obj_t *row = lv_obj_create(col);
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, LV_SIZE_CONTENT, 36);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, 4, 0);
-    lv_color_t c = state == ST_LINK_OFF ? st_c->caption : state == ST_LINK_LIVE ? st_c->live : st_c->accent;
-    st_icon(row, state == ST_LINK_OFF ? &st_icon_bluetooth_off : &st_icon_bluetooth, c);
-    if (state == ST_LINK_LIVE) {
-        st_icon(row, &st_icon_waves, c);
-    } else {
-        lv_obj_t *gap = lv_obj_create(row);
-        lv_obj_remove_style_all(gap);
-        lv_obj_set_size(gap, 14, 26);
-    }
-    lv_obj_t *l = st_line(row, name, ST_CAP, state == ST_LINK_OFF ? st_c->caption : st_c->ink, 0);
-    lv_obj_set_style_margin_left(l, 4, 0);
-}
-
-void st_rail(lv_obj_t *scr, st_part_t current) {
-    static const struct {
-        const lv_image_dsc_t *icon;
-        const char *label;
-    } PARTS[] = {
-        {&st_icon_match, "Match"}, {&st_icon_weather, "Weather"}, {&st_icon_rifles, "Rifles"},
-        {&st_icon_settings, "Settings"},
-    };
-    for (int i = 0; i < 4; i++) {
-        lv_obj_t *c = st_card(scr, ST_EDGE, ST_EDGE + i * (122 + ST_GAP), ST_RAIL_W, 122,
-                              i == (int)current ? st_c->current : st_c->card, true);
-        lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_row(c, 10, 0);
-        st_icon(c, PARTS[i].icon, st_c->accent);
-        st_line(c, PARTS[i].label, ST_BODY, st_c->ink, 0);
-        st_on_tap(c, part_tap, (void *)(intptr_t)i);
-    }
-    /* the links and the battery: information, not buttons */
-    lv_obj_t *col = st_box(scr, ST_EDGE + 4, 590, ST_RAIL_W - 4, 704 - 590);
-    lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
-    link_line(col, "Rifle", st_platform_link(ST_LINK_RIFLE));
-    link_line(col, "Kestrel", st_platform_link(ST_LINK_KESTREL));
-    int battery = st_platform_battery();
-    if (battery >= 0) {
-        lv_obj_t *row = lv_obj_create(col);
-        lv_obj_remove_style_all(row);
-        lv_obj_set_size(row, LV_SIZE_CONTENT, 36);
-        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_column(row, 4, 0);
-        st_icon(row, &st_icon_battery, st_c->ink);
-        lv_obj_t *gap = lv_obj_create(row);
-        lv_obj_remove_style_all(gap);
-        lv_obj_set_size(gap, 14, 26);
-        char t[16];
-        snprintf(t, sizeof t, "%d%%", battery);
-        lv_obj_t *l = battery <= 15 ? st_tag(row, t, ST_CAP) : st_line(row, t, ST_CAP, st_c->ink, 0);
-        lv_obj_set_style_margin_left(l, 4, 0);
     }
 }

@@ -9,12 +9,7 @@
 /* The screen, 1280 x 720 landscape, and the boards' grid */
 #define ST_W 1280
 #define ST_H 720
-#define ST_EDGE 16
 #define ST_GAP 16
-#define ST_RAIL_W 168
-#define ST_X0 (ST_EDGE + ST_RAIL_W + ST_GAP)    /* the content's left edge */
-#define ST_CW (ST_W - ST_X0 - ST_EDGE)          /* the content's width */
-#define ST_KEYS_Y 656                           /* the key strip along the bottom */
 #define ST_RADIUS 22
 #define ST_BUTTON 96                            /* a button's short side, at least */
 

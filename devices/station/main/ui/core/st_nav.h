@@ -17,11 +17,8 @@
 
 #include "lvgl.h"
 
-typedef enum { ST_PART_MATCH, ST_PART_WEATHER, ST_PART_RIFLES, ST_PART_SETTINGS } st_part_t;
-
 typedef struct {
     const char *name;                       /* for opening by path: "stage" in "stage/4" */
-    st_part_t part;                         /* the rail's part it belongs to */
     void (*build)(lv_obj_t *scr, int arg);  /* makes the page in scr, 1280 x 720 */
     bool (*key)(uint32_t key, int arg);     /* a key the page takes itself; NULL for none */
 } st_page_t;
@@ -35,11 +32,8 @@ void st_nav_place(const st_page_t *page);
 /* Opens a page on top of this one; back returns here */
 void st_nav_go(const st_page_t *page, int arg);
 
-/* Back to the page before; on the part's first page, nothing */
+/* Back to the page before; on the first page, nothing */
 void st_nav_back(void);
-
-/* A part of the rail: its first page, alone */
-void st_nav_part(st_part_t part);
 
 /* The page in view made again with another argument (a page of a long list), in its place */
 void st_nav_replace(int arg);
@@ -70,5 +64,3 @@ void st_nav_list(lv_obj_t *list, lv_obj_t *shown);
 /* While a page is built: a thing the keys can reach, in reading order; `first` is where the focus starts */
 void st_focus_add(lv_obj_t *obj, bool first);
 
-/* The rail's part to open for a page part (used by the rail) */
-void st_rail(lv_obj_t *scr, st_part_t current);

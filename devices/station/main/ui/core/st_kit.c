@@ -76,13 +76,15 @@ static lv_obj_t *column(lv_obj_t *parent, lv_flex_align_t cross, int gap) {
 void st_centred(lv_obj_t *parent, const char *label, int size, lv_color_t colour, const char *sub,
                 lv_color_t sub_colour, int sub_size) {
     lv_obj_t *c = column(parent, LV_FLEX_ALIGN_CENTER, 0);
-    /* words longer than the button are cut with "..." inside it, never past its edges */
-    int32_t w = lv_obj_get_style_width(parent, LV_PART_MAIN) - 16;
-    w = w > 0 && w < 2000 ? w : 0;
+    /* words longer than the button are cut with "..." inside it, never past its edges: the label may reach them (the
+     * boards' "Use this match"), its second line keeps 8 px from each */
+    int32_t w = lv_obj_get_style_width(parent, LV_PART_MAIN);
+    w = w > 16 && w < 2000 ? w : 0;
     lv_obj_t *l = st_line(c, label, size, colour, st_text_width(label, size) > w ? w : 0);
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     if (sub && sub[0]) {
-        lv_obj_t *s = st_line(c, sub, sub_size, sub_colour, st_text_width(sub, sub_size) > w ? w : 0);
+        int32_t sw = w ? w - 16 : 0;
+        lv_obj_t *s = st_line(c, sub, sub_size, sub_colour, st_text_width(sub, sub_size) > sw ? sw : 0);
         lv_obj_set_style_text_align(s, LV_TEXT_ALIGN_CENTER, 0);
     }
 }
@@ -173,43 +175,6 @@ lv_obj_t *st_value_row(lv_obj_t *parent, int x, int y, int w, const char *captio
     return r;
 }
 
-lv_obj_t *st_say_line(lv_obj_t *parent, int x, int y, int w, const char *words) {
-    lv_obj_t *b = st_box(parent, x, y, w, 48);
-    const lv_image_dsc_t *face = &st_art[st_theme_skin()].face;
-    int fx = 0;
-    if (face->data) {
-        /* in her skin she says it: her face beside the words, ringed in her accent; the words keep size and colour */
-        lv_obj_t *img = lv_image_create(b);
-        lv_image_set_src(img, face);
-        lv_obj_align(img, LV_ALIGN_LEFT_MID, 2, 0);
-        lv_obj_set_style_radius(img, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_outline_width(img, 2, 0);
-        lv_obj_set_style_outline_color(img, st_c->accent, 0);
-        lv_obj_set_style_outline_pad(img, 0, 0);
-        fx = 2 + (int)face->header.w + 12;
-    }
-    lv_obj_t *l = st_line(b, words, ST_CAP, st_c->caption, w - fx);
-    lv_obj_align(l, LV_ALIGN_LEFT_MID, fx, 0);
-    return b;
-}
-
-void st_key_strip(lv_obj_t *parent, const char *const *keys) {
-    lv_obj_t *row = st_box(parent, ST_X0, ST_KEYS_Y, ST_CW, 48);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    for (int i = 0; keys[i] && keys[i + 1]; i += 2) {
-        lv_obj_t *cap = st_line(row, keys[i], ST_CAP, st_c->ink, 0);
-        lv_obj_set_style_border_color(cap, st_c->caption, 0);
-        lv_obj_set_style_border_width(cap, 2, 0);
-        lv_obj_set_style_radius(cap, 8, 0);
-        lv_obj_set_style_pad_hor(cap, 8, 0);
-        lv_obj_set_style_pad_ver(cap, 0, 0);
-        lv_obj_t *words = st_line(row, keys[i + 1], ST_CAP, st_c->soft, 0);
-        lv_obj_set_style_margin_left(words, 8, 0);
-        lv_obj_set_style_margin_right(words, 24, 0);
-    }
-}
-
 typedef struct {
     void (*cb)(void *arg);
     void *arg;
@@ -257,42 +222,6 @@ int st_text_width(const char *words, int size) {
     lv_point_t p;
     lv_text_get_size(&p, words, st_font(size), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     return p.x;
-}
-
-typedef struct {
-    void (*key)(uint32_t key);
-    uint32_t code;
-} keypad_key_t;
-
-static void keypad_tap(lv_event_t *e) {
-    keypad_key_t *k = lv_event_get_user_data(e);
-    k->key(k->code);
-}
-
-static void keypad_free(lv_event_t *e) {
-    lv_free(lv_event_get_user_data(e));
-}
-
-void st_keypad(lv_obj_t *parent, int x, int y, int w, int kh, bool main, void (*key)(uint32_t key)) {
-    static const char *const KEYS[12] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Next"};
-    int kw = (w - 2 * ST_GAP) / 3;
-    for (int i = 0; i < 12; i++) {
-        int kx = x + (i % 3) * (kw + ST_GAP), ky = y + (i / 3) * (kh + ST_GAP);
-        bool digit = KEYS[i][1] == 0;
-        lv_obj_t *b;
-        if (i == 11 && main) {
-            b = st_main(parent, kx, ky, kw, kh);
-            st_centred(b, "Next", 30, st_c->on, NULL, st_c->on, ST_CAP);
-        } else {
-            b = st_card(parent, kx, ky, kw, kh, st_c->card, true);
-            st_centred(b, KEYS[i], digit ? 40 : ST_BODY, st_c->ink, NULL, st_c->ink, ST_CAP);
-        }
-        keypad_key_t *k = lv_malloc(sizeof *k);
-        k->key = key;
-        k->code = digit ? (uint32_t)KEYS[i][0] : i == 9 ? LV_KEY_BACKSPACE : LV_KEY_ENTER;
-        lv_obj_add_event_cb(b, keypad_tap, LV_EVENT_CLICKED, k);
-        lv_obj_add_event_cb(b, keypad_free, LV_EVENT_DELETE, k);
-    }
 }
 
 lv_obj_t *st_typed(lv_obj_t *parent, const char *value, const char *after, int size, bool cursor) {

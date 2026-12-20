@@ -261,4 +261,4 @@ static void build(lv_obj_t *scr, int arg) {
     st_nav_list(grid, NULL);
 }
 
-const st_page_t st_page_match = {.name = "match", .part = ST_PART_MATCH, .build = build};
+const st_page_t st_page_match = {.name = "match", .build = build};

@@ -62,14 +62,8 @@ void st_page_title(lv_obj_t *parent, int x, int y, int w, const char *words, con
 lv_obj_t *st_value_row(lv_obj_t *parent, int x, int y, int w, const char *caption, const char *value,
                        const char *mark);
 
-/* A line of caption words (the boards' say_line); in her skin, her face beside it */
-lv_obj_t *st_say_line(lv_obj_t *parent, int x, int y, int w, const char *words);
-
 /* An icon in a colour */
 lv_obj_t *st_icon(lv_obj_t *parent, const lv_image_dsc_t *icon, lv_color_t colour);
-
-/* What each key does on this page, along the bottom: pairs of key and words, ended by NULL */
-void st_key_strip(lv_obj_t *parent, const char *const *keys);
 
 /* A tap on an object calls cb with the object's user data */
 void st_on_tap(lv_obj_t *obj, void (*cb)(void *arg), void *arg);
@@ -80,10 +74,6 @@ void st_span(lv_obj_t *group, const char *words, lv_color_t colour, int size);
 
 /* How wide words are at a size, in pixels */
 int st_text_width(const char *words, int size);
-
-/* The screen's number keys, 3 across: 1 to 9, Clear, 0, Next (the main action unless the screen has its own).
- * `key` gets '0'..'9', LV_KEY_BACKSPACE for Clear, LV_KEY_ENTER for Next. */
-void st_keypad(lv_obj_t *parent, int x, int y, int w, int kh, bool main, void (*key)(uint32_t key));
 
 /* A row with a caption on the left and a value on the right, its source under it (the boards' field_row); the
  * value's words may carry an orange cursor where typing goes ("135|") */

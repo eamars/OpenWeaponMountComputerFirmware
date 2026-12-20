@@ -208,7 +208,7 @@ lv_obj_t *st_rail_action(lv_obj_t *scr, int i, const char *label, const char *su
     lv_obj_t *b;
     if (main) {
         b = st_main(scr, ST_ACTION_X, y, ST_ACTION_W, ST_ACTION_H);
-        st_centred(b, label, ST_BODY, st_c->on, sub, st_c->on_soft, ST_CAP);
+        st_centred(b, label, ST_BODY, st_c->on, sub, st_c->on, ST_CAP);
     } else {
         b = st_card(scr, ST_ACTION_X, y, ST_ACTION_W, ST_ACTION_H, st_c->card, true);
         st_centred(b, label, ST_BODY, st_c->ink, sub, st_c->caption, ST_CAP);

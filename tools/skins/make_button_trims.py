@@ -53,9 +53,8 @@ def rgb565a8(img):
     return bytes(colours + alphas)
 
 
-def main():
-    items = list(trims())
-    # One row, each at its size 8 px apart, on a clear page
+def render(items):
+    """Each (name, svg, (w, h)) drawn at its size by headless Chrome, one row 8 px apart: {name: RGBA image}."""
     x = 0
     cells = []
     html = ['<!doctype html><html><body style="margin:0;background:transparent">']
@@ -75,9 +74,11 @@ def main():
                         f"--screenshot={shot}", f"--window-size={max(x, 400)},200", page.as_uri()],
                        check=True, capture_output=True)
         sheet = Image.open(shot).convert("RGBA")
+    return {name: sheet.crop((left, 0, left + w, h)) for name, left, w, h in cells}
 
-    for name, left, w, h in cells:
-        img = sheet.crop((left, 0, left + w, h))
+
+def main():
+    for name, img in render(list(trims())).items():
         path = OUT / f"{name}.bin"
         path.write_bytes(rgb565a8(img))
         print(path, img.size, path.stat().st_size)
