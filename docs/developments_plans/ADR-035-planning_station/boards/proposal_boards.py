@@ -1114,6 +1114,44 @@ def table_screen():
     return screen(frame_parts(body=head + rows + bar))
 
 
+# ---- 35.1 redrawn in 35.18's frame ---------------------------------------------------------------------------------------
+
+def status_lines(links=("Rifle", "Kestrel"), live=("Kestrel",), battery=82):
+    """The rail's status: each link by its icon, then the battery, one to a status line."""
+    lines = [kit.link_line(n, "live" if n in live else "quiet") for n in links]
+    lines.append(f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, kit.rail_icon("battery"))}'
+                 f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">'
+                 f'{battery}%</div></div>')
+    return "".join(box(RAIL_X + 4, STATUS_Y + i * STATUS_ROW + 2, RAIL_W_ - 4, 36, ln) for i, ln in enumerate(lines))
+
+
+def rail_actions(acts):
+    """The rail's actions, the first the main one: (words, second line, main)."""
+    return "".join(kit.action(RAIL_X, 16 + i * (ACTION_H + 16), RAIL_W_, ACTION_H, w, sub) if main else
+                   card(RAIL_X, 16 + i * (ACTION_H + 16), RAIL_W_, ACTION_H, centred(w, BODY, sub=sub))
+                   for i, (w, sub, main) in enumerate(acts))
+
+
+def title_of(words):
+    return back(CONTENT_X, CONTENT_Y) + kit.page_title(TITLE_X, CONTENT_Y, words, w=TITLE_W)
+
+
+def match_framed():
+    far, step = kit.scale_end(max(r for st in kit.STAGES for r in st[2] if r))
+    cw, ch = (CONTENT_W - 4 * 16) // 5, (BODY_H - 16) // 2
+    grid = "".join(kit.stage_card(CONTENT_X + (i % 5) * (cw + 16), BODY_Y + (i // 5) * (ch + 16), cw, ch, st, far, step)
+                   for i, st in enumerate(kit.STAGES))
+    acts = [("Next: stage 4", "Port holes", True), ("Load a match", "", False)]
+    return screen(rail_actions(acts) + status_lines() + title_of("Rimfire PRS, round two") + grid)
+
+
+B1_TITLE = "35.1 The match"
+def B1():
+    return (proposal(B1_TITLE, "In 35.18's frame: a card a stage, how far its targets are and where it stands; the "
+                               "next stage to shoot is the main action.") +
+            row(match_framed(), top=28))
+
+
 def frame_label(words):
     return (f'<div style="font:600 15px/20px Inter,sans-serif;color:#55555a;letter-spacing:.04em;margin-bottom:12px">'
             f'{words}</div>')
@@ -1149,7 +1187,8 @@ def B18():
             row(places_rows(TABLE_PLACES), top=20))
 
 
-BOARDS = [("35.12_station_settings", "StationSettings", B12_TITLE, B12),
+BOARDS = [("35.1_station_match", "StationMatch", B1_TITLE, B1),
+          ("35.12_station_settings", "StationSettings", B12_TITLE, B12),
           ("35.13_station_practice", "StationPractice", B13_TITLE, B13),
           ("35.14_station_ipsc", "StationIpsc", B14_TITLE, B14),
           ("35.15_station_timer", "StationTimer", B15_TITLE, B15),

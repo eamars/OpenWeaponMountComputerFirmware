@@ -473,44 +473,6 @@ def stage_card(x, y, w, h, s, far, step, current=False):
     return card(x, y, w, h, inner, focus=current)
 
 
-MATCH_KEYS = [("Enter", "open stage 4"), ("← → ↑ ↓", "stages"), ("W R S", "the other parts")]
-
-
-def match_screen():
-    head_ = match_head("Rimfire PRS, round two", 10, 106)
-    info = ""
-    far, step = scale_end(max(r for s in STAGES for r in s[2] if r))
-    cw, ch = (CW - 4 * GAP) // 5, 248
-    grid = "".join(stage_card(X0 + (i % 5) * (cw + GAP), 128 + (i // 5) * (ch + GAP), cw, ch, s, far, step,
-                              current=(i == 3)) for i, s in enumerate(STAGES))
-    return screen(rail("match") + head_ + info + grid + key_strip(X0, 656, CW, MATCH_KEYS))
-
-
-B1_TITLE = "35.1 The match"
-def B1():
-    """Board 35.1, drawn in the theme set when it is called."""
-    return (title(B1_TITLE, "The station's first page: the whole match from its matchbook, a card a stage, each saying how "
-                      "far its targets are and where it stands with the rifle.") +
-      row(match_screen(), top=28) +
-      row(col(400, head("A STAGE'S CARD"),
-              note("Its number and name, its targets on a line, and where it stands: no more, so it reads at arm's "
-                   "length. Rounds, time and targets are on the stage's page. The line runs to the match's farthest "
-                   "target, its ticks labelled: a near stage, a far one and a spread one tell apart at a glance."),
-              note("<b>Enter</b> opens the next stage to shoot, named on the line along the bottom; with keys "
-                   "pressed, the ring shows which, and the arrows move it.")),
-          col(400, head("WHERE IT STANDS"),
-              note("<b>Drops ready</b>: its ranges in and its drops worked out, its targets still to aim at its "
-                   "walk, the wind taken on T1's line until then; before the walks, that is most stages, so it is "
-                   "words, not a tag. It can be sent as it is. <b>Ready</b>: aimed too. <b>On the rifle</b>: the one stage the rifle holds now. <b>Sent</b> and when, drawn "
-                   "quieter: shot and done. A tag says look here: <b>Send again</b> under On the rifle when the wind "
-                   "moved its holds since, <b>Ranges?</b> when the matchbook gave none (what it lacks, as a target row says Range?).")),
-          col(400, head("WORKED OUT WITH"),
-              note("The rifle in use and the wind in use, with where each comes from. A stage not yet sent "
-                   "follows them; a stage sent keeps what it was sent with."),
-              head2("THE MATCH"),
-              note("Comes from a match file (35.6): the matchbook, as a person or an agent copied it.")), gap=40))
-
-
 # ---- 35.2 a stage: the dope, the matchbook's words, and the step to the rifle -----------------------------------------
 
 PORT = [("T1", 113, 150), ("T2", 113, 125), ("T3", 113, 100), ("T4", 113, 75), ("T5", 113, 50)]
@@ -2022,7 +1984,6 @@ def B0():
 
 
 BOARDS = [("35.0_station_tree", "StationTree", B0_TITLE, B0),
-          ("35.1_station_match", "StationMatch", B1_TITLE, B1),
           ("35.2_station_stage", "StationStage", B2_TITLE, B2),
           ("35.3_station_ranges", "StationRanges", B3_TITLE, B3),
           ("35.4_station_weather", "StationWeather", B4_TITLE, B4),
