@@ -109,7 +109,15 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   the station calculates the dope based on the cleanroom resolver, send dope to rifle." So the Kestrel's record is the
   rifle, as on the unit, and the resolver takes it as it is; nothing typed on the station changes a rifle. Asked
   whether Kestrel LiNK is in this ADR: "LiNK after Kestrel". And: "You should reuse the code if possible. Please avoid
-  making your own copy of code."
+  making your own copy of code." Then: "the rifle build kept maximum number of 6 rifles. For you, I don't want you to
+  set a limit", "the station and the rifle build shall share the same code base", and "For the rifle storage, you
+  should start utilize the SD card, similar to the stage plans etc." Asked that the build support "the custom curve
+  other than G1 and G7, per clean room resolver".
+- 2026-12-21, before the Tab5 came: "This is not only the UI we designed, but also the house keeping settings similar
+  to what OWMC offers there too, including screen, audio, beeper, camera (?), house keeping supply, IMU, battery
+  management etc." And the M5Stack GNSS module (a GNSS receiver, a BMI270, a BMM150 compass and a BMP280 barometer on
+  the M5-Bus): "the support should be considered during design stage. I need this add on for the IMU, but later ADR
+  will include the actual GNSS integration."
 
 ## What we know
 
@@ -1071,6 +1079,38 @@ The unit's code does it already, and is shared rather than copied: the parts the
 2. **From the Kestrel LiNK app,** as the unit's waiting page (ADR-027 step 5): the station advertising as a meter while
    the page is open, Override or Append as picked in the app.
 3. **Its holds:** the rifle in use given to the resolver, the dope worked out on the station and sent to the rifle.
+
+Built before the Tab5 came (2026-12-21), proven on a PC and, for the shared code, on a unit:
+- **The card:** every file the station keeps is written whole under a new name and then takes the old one's place, and
+  a read finishes a swap a power cut interrupted (`st_card`; each cut case tried on a PC). Folders are listed with no
+  limit.
+- **A rifle's file** (`rifles/<name>.json`): the Kestrel's record in hex, where it came from, when added and used, and
+  its values as the resolver read them when it was kept. A real Kestrel gun with its own drag curve was kept through the
+  station's code and the resolver on a PC, its record read back byte for byte; its drag reads "Custom curve".
+- **The Kestrel service, the unit's,** moved into `components/` with a port each device fills in, and the settings'
+  storage with it (`common`). On the unit after the move: a search, a pull and a read of the guns from the Kestrel
+  emulator. On the station it runs in phone mode, its controller the C6's over ESP-Hosted; whether the C6's firmware
+  carries Bluetooth is seen on the first Tab5.
+- **Add a rifle, Kestrel 5700 and Kestrel LiNK** as 35.5 draws them. With no Kestrel picked, the Kestrel 5700 page
+  first lists the Kestrels near to pick from, which no board draws yet. The app's Override moves the kept rifles to
+  Removed rifles, where the unit clears its six.
+
+**The station's own hardware** (the owner, 2026-12-21). What M5Stack's own library has for the Tab5, on its internal
+I2C bus: the INA226 at 0x41 with a 5 mOhm shunt, the RX8130CE clock at 0x32, the second I/O expander at 0x44 (the
+charger's enable, its 1 A select, the USB-A port's 5 V, the power-off line) and the BMI270 at 0x68. Built to Settings'
+proposal form (35.12) ahead of its board, so the owner can try it on the Tab5; the board follows what the owner keeps:
+- **Screen:** the skin, the brightness, and sleep after a time untouched; the touch that wakes it does nothing else.
+- **Sound:** a beep on the speaker, its volume.
+- **Power:** the battery's charge from its voltage (3.3 to 4.15 V a cell), its voltage and current, the charger at
+  0.5 A (the default: less heat in the case) or 1 A, the USB-A port's 5 V for the keyboard, Switch off (asks first).
+- **Motion sensor:** the back's inclination from gravity, the turn since start from the gyroscope, and the gyroscope's
+  zero held still. It is one source behind one interface, so the GNSS module's BMI270 and compass take the Tab5's place
+  when it is fitted; the module, its GNSS and its barometer come with a later ADR.
+- **This station:** the date and time (kept by the clock chip in UTC, shown in New Zealand time; set over the remote
+  control until a source sets it), the version. **The card:** its free room.
+- **The camera** has no job on the station yet, so it is left unpowered.
+- To check on the first Tab5: the sign of the battery's current, the BMI270's axes against the station's, the clock
+  keeping its time over a power-off.
 
 **How the stage reaches the unit: the OWMC link** (above, and [link.md](link.md); the owner, 2026-12-19). In this
 order, each proven before the next:
