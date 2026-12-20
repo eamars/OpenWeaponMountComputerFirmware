@@ -618,79 +618,6 @@ def stage_screen(state="send", now=None, lost=(), battery=82):
                   key_strip(X0, 656, CW, STAGE_KEYS))
 
 
-PORT_WHOLE = ("At the start signal, go to the first position and shoot the largest plate twice. At each next "
-              "position shoot the next plate down twice, five positions in all, port holes in the barricade "
-              "from the left. Rounds left over at a position may be fired at the smallest plate. The rifle starts "
-              "unloaded, the action open, at the first position. Time stops on the last shot. Positions: five "
-              "port holes, numbered from the left; any support on the barricade, nothing on the ground. A shot "
-              "from the wrong port hole is a miss. Ten rounds, 120 seconds.")
-
-
-def brief_screen():
-    """The course of fire as printed, a page for reading: the whole content's width, the station's body size."""
-    head_ = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "Stage 4 • Port holes", "the course of fire, as printed",
-                                       w=CW - 96 - GAP)
-    words = box(X0, 128, CW, 512, para(28, 20, CW - 56, 472, PORT_WHOLE, BODY, "#fff"), INFO_RING)
-    keys = [("↑ ↓", "scroll"), ("Esc", "back to the stage")]
-    return screen(rail("match") + head_ + words + key_strip(X0, 656, CW, keys))
-
-
-def states_strip():
-    """The stage's step to the rifle in each of its states, as drawn in the header's corner."""
-    cells = [("wind", "No wind at all yet"), ("send", "Whole, not on the rifle"),
-             ("waiting", "Sent: taken on Pull"), ("on", "On the rifle"), ("again", "On the rifle, wind moved"),
-             ("nolink", "The rifle's link down")]
-    out = ""
-    for i, (st, cap) in enumerate(cells):
-        x, y = (i % 4) * 320, (i // 4) * 120
-        out += (f'<div style="position:absolute;left:{x}px;top:{y}px;width:300px;font:600 14px Inter,sans-serif;'
-                f'color:#55555a">{cap}</div>')
-        out += (f'<div style="position:absolute;left:{x}px;top:{y + 24}px;transform:scale(0.8);transform-origin:0 0">' +
-                themed(f'<div style="position:relative;width:316px;height:112px;background:#000;border-radius:6px">'
-                       f'{send_action(8, 8, 300, st)}</div>') + '</div>')
-    return f'<div style="position:relative;width:1280px;height:236px">{out}</div>'
-
-
-B2_TITLE = "35.2 A stage"
-def B2():
-    """Board 35.2, drawn in the theme set when it is called."""
-    return (title(B2_TITLE, "The dope for each target, the course of fire as printed, and the step to the rifle. The "
-                            "holds are the biggest thing on the screen: it is read at arm's length.") +
-      row(stage_screen(), top=28) +
-      row(states_strip(), top=28) +
-      row(col(1280, head("THE COURSE OF FIRE, WHOLE"), brief_screen()), top=32) +
-      row(col(400, head("THE DOPE"),
-              note("The resolver's numbers for each target in the matchbook's columns, the holds biggest: "
-                   "<b>Drop</b> and <b>Wind</b> in mil, the gust after the slash, then the range, then the plate's "
-                   "width in mil. Over them, what they are worked out from, the wind given as the unit gives it: the "
-                   "clock at T1. Each target's own clock is on its row in 35.3."),
-              note("<b>Rifle</b> is each target's row on the rifle's card, A, B, C, as the shooter will read it "
-                   "under the clock. Targets with the same holds share a row: Port holes' five plates at 113 m "
-                   "are one row. The line says how many rows of the card's 12 the stage takes. With a plan, the "
-                   "rifle carries the plan's holds, and the rows follow them (35.10).")),
-          col(400, head("THE STEP TO THE RIFLE"),
-              note("A stage goes to the rifle whole or not at all: while it lacks a range or the wind, the corner is "
-                   "that step, in orange (<b>Find ranges</b>, <b>Wind</b>), so no \"?\" ever reaches the rifle, "
-                   "where a blank would read as no hold. With no Kestrel and nothing typed, <b>Wind</b> opens the "
-                   "stage's wind (35.3). Targets not yet aimed are taken on T1's line, as on the unit."),
-              note("<b>Send to the rifle</b> readies the stage; the rifle takes it when Pull is pressed on it, "
-                   "and the corner says so until then. The rifle holds one stage: the one on it says <b>On the "
-                   "rifle</b>, and the others are done or still to send."),
-              note("A stage not yet sent follows the wind in use. Once sent, its holds are fixed; when the wind "
-                   "moves them by 0.1 mil or more, the corner becomes <b>Send again</b>. With the rifle's link "
-                   "down, the corner says so in place of Send, and is <b>Try again</b>: the station reaches for the "
-                   "rifle at once, as soon as it is awake.")),
-          col(400, head("THE MATCHBOOK'S PART"),
-              note("The course of fire as printed, its first lines a button: <b>Read it whole</b> opens it "
-                   "across the screen. Of 450 stages in 48 real matchbooks, 47 fit beside the table; all fit the "
-                   "page."),
-              note("What is done to the matchbook: its <b>Targets</b>, each one's range and direction (35.3), and "
-                   "<b>Change</b> the stage when the match director does (35.7). The table is for reading; ranges "
-                   "are typed and aimed on 35.3's rows."),
-              note("<b>How to shoot</b> is the shooter's plan for the stage, what is dialled and what is held "
-                   "(35.10).")), gap=40))
-
-
 # ---- 35.3 the stage's targets: the unit's resolver, at the station's size ---------------------------------------------
 
 # Stage 9's racks, left to right: (target, range or None where the matchbook gave none, bearing or None, how the
@@ -1985,7 +1912,6 @@ def B0():
 
 
 BOARDS = [("35.0_station_tree", "StationTree", B0_TITLE, B0),
-          ("35.2_station_stage", "StationStage", B2_TITLE, B2),
           ("35.3_station_ranges", "StationRanges", B3_TITLE, B3),
           ("35.4_station_weather", "StationWeather", B4_TITLE, B4),
           ("35.5_station_rifles", "StationRifles", B5_TITLE, B5),

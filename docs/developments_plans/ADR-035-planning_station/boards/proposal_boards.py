@@ -1192,6 +1192,80 @@ def B1():
             row(match_framed(), top=28))
 
 
+# ---- 35.2 redrawn in 35.18's frame ---------------------------------------------------------------------------------------
+
+def rail_send(x, y, state="send", time="08:42", moved="0.2"):
+    """The stage's step to the rifle, the rail's main action, in each of its states."""
+    w = RAIL_W_
+    if state == "wind":
+        return card(x, y, w, 96, centred("Wind", BODY, kit.ON, "then Send", kit.ON_SOFT, CAP), kit.MAIN)
+    if state == "send":
+        return card(x, y, w, 96, centred("Send", BODY, kit.ON, "to the rifle", kit.ON_SOFT, CAP), kit.MAIN)
+    if state == "waiting":
+        return card(x, y, w, 96, centred("Waiting" + kit.WORKING, BODY, "#fff", "Pull on the rifle", CAPTION, CAP))
+    if state == "on":
+        return card(x, y, w, 96, centred(f"{kit.CHECK_INLINE} On the rifle", 28, "#fff", f"since {time}", CAPTION, CAP))
+    if state == "again":
+        return card(x, y, w, 96, centred("Send again", BODY, kit.ON, f"holds moved {moved}", kit.ON_SOFT, CAP), kit.MAIN)
+    return card(x, y, w, 96, centred("Try again", BODY, "#fff", "rifle not linked", CAPTION, CAP))
+
+
+DOPE_COLS = [("Rifle", 120), ("Target", 140), ("Range", 180), ("Size, mil", 160), ("Drop, mil", 160), ("Wind, mil", 240)]
+assert sum(w for _, w in DOPE_COLS) == TABLE_ROW_W
+
+
+def dope_table(targets):
+    """The stage's dope in 35.18's table: a header that stays, a row of 48 for each target, read, not tapped."""
+    letters, _ = kit.rifle_rows(targets)
+    cell = lambda w, inner: (f'<div style="flex:none;width:{w}px;padding-left:16px;box-sizing:border-box;'
+                             f'white-space:nowrap">{inner}</div>')
+    head_ = "".join(cell(w, n) for n, w in DOPE_COLS)
+    out = [box(CONTENT_X, BODY_Y, TABLE_ROW_W, TABLE_HEAD_H,
+               f'<div style="height:100%;display:flex;align-items:center;font-size:{CAP}px;color:{CAPTION}">{head_}</div>')]
+    for i, (tid, r, size_mm) in enumerate(targets):
+        e, w_, g = kit.holds_text(r)
+        vals = [(letters[i], VALUE, "#fff"), (tid, VALUE, "#fff"), (f"{r} m", BODY, "#fff"),
+                (f"{kit.mil(size_mm, r):.2f}", BODY, CAPTION), (e, VALUE, "#fff"),
+                (f'{w_}<span style="font-size:{CAP}px;color:{CAPTION}"> /{g}</span>', VALUE, "#fff")]
+        cells = "".join(cell(w, f'<span style="font-size:{sz}px;color:{c}">{v}</span>')
+                        for (_, w), (v, sz, c) in zip(DOPE_COLS, vals))
+        out.append(box(CONTENT_X, BODY_Y + TABLE_HEAD_H + 8 + i * TABLE_ROW_H, TABLE_ROW_W, TABLE_ROW_H,
+                       f'<div style="height:100%;display:flex;align-items:center;line-height:44px">{cells}</div>',
+                       "border-bottom:2px solid #424242;box-sizing:border-box"))
+    return "".join(out)
+
+
+def stage_framed(state="send"):
+    acts = card(RAIL_X, 16 + 112, RAIL_W_, 96, centred("How to shoot", BODY, sub="no plan yet", sub_colour=CAPTION)) + \
+        card(RAIL_X, 16 + 224, RAIL_W_, 96, centred("Targets", BODY, sub="range, aim", sub_colour=CAPTION)) + \
+        card(RAIL_X, 16 + 336, RAIL_W_, 96, centred("Change", BODY, sub="the stage", sub_colour=CAPTION))
+    return screen(rail_send(RAIL_X, 16, state) + acts + status_lines() + title_of("Stage 4 • Port holes") +
+                  dope_table(kit.PORT))
+
+
+def send_states():
+    """The main action in each of its states, at the rail's size."""
+    cells = [("wind", "No wind at all yet"), ("send", "Whole, not on the rifle"), ("waiting", "Sent: taken on Pull"),
+             ("on", "On the rifle"), ("again", "On the rifle, wind moved"), ("nolink", "The rifle's link down")]
+    out = ""
+    for i, (st, cap) in enumerate(cells):
+        x, y = (i % 3) * 256, (i // 3) * 148
+        out += (f'<div style="position:absolute;left:{x}px;top:{y}px;width:240px;font:600 14px Inter,sans-serif;'
+                f'color:#55555a">{cap}</div>')
+        out += (f'<div style="position:absolute;left:{x}px;top:{y + 24}px">' +
+                kit.themed(f'<div style="position:relative;width:224px;height:112px;background:#000;border-radius:6px">'
+                           f'{rail_send(8, 8, st)}</div>') + '</div>')
+    return f'<div style="position:relative;width:1280px;height:284px">{out}</div>'
+
+
+B2_TITLE = "35.2 A stage"
+def B2():
+    return (proposal(B2_TITLE, "In 35.18's frame: the stage's dope in a table, the step to the rifle the main "
+                               "action, the matchbook's Targets and Change beside it.") +
+            row(stage_framed(), top=28) +
+            row(col(1280, frame_label("THE MAIN ACTION, IN EACH OF ITS STATES"), send_states()), top=40))
+
+
 def frame_label(words):
     return (f'<div style="font:600 15px/20px Inter,sans-serif;color:#55555a;letter-spacing:.04em;margin-bottom:12px">'
             f'{words}</div>')
@@ -1229,6 +1303,7 @@ def B18():
 
 BOARDS = [("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
+          ("35.2_station_stage", "StationStage", B2_TITLE, B2),
           ("35.12_station_settings", "StationSettings", B12_TITLE, B12),
           ("35.13_station_practice", "StationPractice", B13_TITLE, B13),
           ("35.14_station_ipsc", "StationIpsc", B14_TITLE, B14),
