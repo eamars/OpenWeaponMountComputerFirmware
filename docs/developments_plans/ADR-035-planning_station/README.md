@@ -5,7 +5,8 @@ station is built to; the proposals 35.12 to 35.17 are left out until the owner d
 owner approved the girls' parts of them: the Skin row of 35.12, her picture on the empty Match page of 35.13, and her
 face beside the one-line words. Later that day the owner had the screens redrawn in one frame (board 35.18) and
 approved the redraw for the firmware: 35.0's first page and tree, 35.1 to 35.11 and 35.18 are the spec in that frame
-(step 4d); the proposals stay proposals.
+(step 4d); the proposals stay proposals. In that frame her face and her picture on the empty Match page give way
+to her picture as the rail.
 
 ## What we want
 
@@ -966,7 +967,7 @@ The boards name these, but draw no screen for them, so they are not built: each 
 - **Words typed:** Rename (35.5) and the change's "Other: type it" (35.7), on the screen's text keyboard.
 - **Add a rifle** (35.5): from a Kestrel 5700, the Kestrel LiNK app, typed, or a file on the card.
 - **The question before what can't be undone:** Remove for good (35.5) and As printed (35.7) ask first; neither
-  asks yet, and As printed puts the stage back at once.
+  asks yet, and As printed puts the stage back at once. Both ask since step 4d, in 35.18's dialog.
 
 ### 4d. The screens again, in 35.18's frame
 
@@ -978,6 +979,20 @@ pages in the tree's order (the first page, 35.1, 35.6, 35.2, 35.10, 35.3, 35.7, 
 the extremes (35.9) and the motion (35.11); 35.18's own parts (the dialog over the blurred page, the floating numpad
 and keyboard, the drop-down, typing in place) where a page first needs one. Done when every page draws within 2 px of
 its board in each skin, the extremes' files draw as 35.9 does, and the Tab5 build is clean.
+
+Built 2026-12-20. Every page above drawn on the PC beside its board: all of them in Standard, the stage, first page
+and settings in Claude's skin, the load page, the numpad and the dialog in DeepSeek's; the frame's parts, the rail's
+words and her trim, and the stage table's rows brought within 2 px; what still differs is the fonts' drawing and the
+sample data. The old rail of four parts, the line of keys, the one-line words with her face and her picture on the
+empty Match page went with the old frame: in her skins the rail is her picture. The extremes' files draw as 35.9 does.
+The Tab5 build is clean (GCC warned on four calls the PC's compiler let pass). Where the firmware is not the board yet:
+- How to shoot stays on the rail after a stage is sent: the run's own pages (35.15, 35.16) are proposals.
+- The plan's shot rows keep a fill: each is tapped to switch between dialling and holding.
+- The wind row's Read the Kestrel does nothing yet: the platform reads no wind from the Kestrel. North from the rifle
+  waits for the rifle's link.
+- Rifles: no Add a rifle and no Edit (its page is not drawn), so nothing to remove or duplicate from there.
+- The match's Next does not skip a stage that cannot be planned, and such a stage has no How to shoot.
+- Weather typed by hand is not typed yet (as in step 4c).
 
 ### 5. On a Tab5: the first hour
 
@@ -1209,9 +1224,11 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 - [x] The station's pages measured against boards 35.1 to 35.11, each screen beside its board on a PC, and in the
       Claude and DeepSeek skins beside the editions' (2026-12-20); the Tab5 build clean. Measured again after the
       move under `devices/`, the stage cards brought within 2 px (step 4c).
-- [ ] The station's pages rebuilt in 35.18's frame (step 4d), measured beside the boards in the three skins.
+- [x] The station's pages rebuilt in 35.18's frame (step 4d), measured beside the boards in the three skins; the
+      Tab5 build clean (2026-12-20).
 - [ ] What 35.4, 35.5 and 35.7 name but do not draw (step 4c: a value typed in place, words typed, Add a rifle, the
-      question before what can't be undone): drawn, approved, built and measured as the rest.
+      question before what can't be undone): drawn, approved, built and measured as the rest. The question and typing
+      in place are drawn in 35.18 and built (typing on the targets page); words typed and Add a rifle are not.
 - [x] The girls' parts of 35.12 and 35.13, approved 2026-12-20, built and measured beside the editions' boards: the
       Skin row in Settings (the page holds only it, the rest of 35.12 being a proposal), her picture filling Load a
       match on the empty Match page (Practice and the dope card left out), her face beside the one-line words (on the
