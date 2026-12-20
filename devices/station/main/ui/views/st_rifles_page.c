@@ -114,6 +114,13 @@ static void keyboard_key(uint32_t k) {
     key(k, -1);
 }
 
+static void show_all_tap(void *arg) {
+    (void)arg;
+    s_r.find[0] = 0;
+    s_r.open[0] = 0;
+    st_nav_refresh();
+}
+
 static void build_list(lv_obj_t *scr, int arg);
 
 static void build(lv_obj_t *scr, int arg) {
@@ -148,10 +155,18 @@ static void build_list(lv_obj_t *scr, int arg) {
     }
     bool this_in_use = open >= 0 && any_in_use && strcmp(s_list[open].name, in_use.name) == 0;
 
-    /* the rail: Use this rifle, unless it is the one in use (its tick says so); Removed, while any is there */
+    bool none = s_r.find[0] && n_shown == 0;   /* what is typed matches no rifle (35.5) */
+
+    /* the rail: Use this rifle, unless it is the one in use (its tick says so); Show all, while nothing is found;
+     * Removed, while any is there */
     int a = 0;
     if (open >= 0 && !this_in_use) {
         st_on_tap(st_rail_action(scr, a++, "Use this rifle", NULL, true), use_tap, NULL);
+    }
+    char all[24];
+    snprintf(all, sizeof all, "%d rifle%s", n, n == 1 ? "" : "s");
+    if (none) {
+        st_on_tap(st_rail_action(scr, a++, "Show all", all, true), show_all_tap, NULL);
     }
     if (n_removed > 0) {
         char sub[24];
@@ -164,6 +179,9 @@ static void build_list(lv_obj_t *scr, int arg) {
     st_on_tap(find, find_tap, NULL);
     if (s_r.find[0]) {
         lv_obj_align(st_typed(find, s_r.find, NULL, ST_BODY, true), LV_ALIGN_LEFT_MID, 20, 0);
+        if (none) {
+            lv_obj_align(st_line(find, "none", ST_CAP, st_c->caption, 0), LV_ALIGN_RIGHT_MID, -20, 0);
+        }
     } else {
         lv_obj_align(st_line(find, "Type to find a rifle", ST_BODY, st_c->caption, 0), LV_ALIGN_LEFT_MID, 20, 0);
     }
@@ -182,6 +200,12 @@ static void build_list(lv_obj_t *scr, int arg) {
         open_row = shown[k] == open ? row : open_row;
     }
     st_nav_list(list, open_row);
+    if (none) {
+        char words[64];
+        snprintf(words, sizeof words, "No rifle matches \xe2\x80\x9c%s\xe2\x80\x9d", s_r.find);
+        snprintf(all + strlen(all), sizeof all - strlen(all), " in all");
+        st_label(scr, ST_CONTENT_X + 20, ST_BODY_Y + 96 + ST_GAP, ST_LIST_ROW_W - 20, words, ST_BODY, all, false);
+    }
     if (open < 0) {
         return;
     }
