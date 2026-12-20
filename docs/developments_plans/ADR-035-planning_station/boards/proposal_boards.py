@@ -1295,6 +1295,131 @@ def B2():
             row(col(1280, frame_label("THE MAIN ACTION, IN EACH OF ITS STATES"), send_states()), top=40))
 
 
+# ---- 35.3 redrawn in 35.18's frame ---------------------------------------------------------------------------------------
+
+DX, DW = CONTENT_X + LIST_W + 16, CONTENT_W - LIST_W - 16      # the detail beside the list
+HALF = (DW - 16) // 2
+KEYS_ICON = ('<rect x="1.5" y="5" width="21" height="14" rx="2.5" fill="none" stroke="{c}" stroke-width="2.2"></rect>'
+             '<path d="M5 9 L7 9 M10 9 L12 9 M15 9 L17 9 M7 15 L17 15" stroke="{c}" stroke-width="2.2" '
+             'stroke-linecap="round"></path>')
+
+
+def status_lines3(rifle="quiet", keys=None):
+    """The rail's status, from the foot: the battery, the Kestrel, the rifle, and the keyboard when it stops answering."""
+    lines = []
+    if keys:
+        c = CAPTION
+        icon = KEYS_ICON.format(c=c) + f'<path d="M3 3 L21 21" stroke="{c}" stroke-width="2.6" stroke-linecap="round"></path>'
+        lines.append(f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, icon)}'
+                     f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px;'
+                     f'color:{CAPTION}">Keyboard</div></div>')
+    lines += [kit.link_line("Rifle", rifle), kit.link_line("Kestrel", "live"),
+              f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, kit.rail_icon("battery"))}'
+              f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">82%</div></div>']
+    n = len(lines)
+    return "".join(box(RAIL_X + 4, 704 - (n - i) * STATUS_ROW + 2, RAIL_W_ - 4, 36, ln) for i, ln in enumerate(lines))
+
+
+def target_line(i, t, open_=False, typing=None):
+    """A target in the list: its name, its range and direction, how the direction was found and the wind's clock."""
+    tid, r, brg, how, _ = t
+    rng = f"{typing}{kit.CURSOR} m" if typing is not None else f"{r} m" if r else tag("Range?", CAP)
+    where = f" • {brg}°" if brg is not None else ""
+    clock_ = kit.unit_clock(kit.WIND[2] - (brg if brg is not None else kit.REF))
+    second = f"{how or 'not aimed'} • Wind {clock_}" if r else (how or "not aimed")
+    inner = (f'<div style="height:100%;display:flex;align-items:center;padding:0 20px;gap:16px;box-sizing:border-box">'
+             f'<div style="font-size:{VALUE}px;line-height:40px;width:56px">{tid}</div>'
+             f'<div style="flex:1;min-width:0">{stacked([(rng + where, BODY, "#fff"), (second, CAP, CAPTION)], pad=0)}'
+             f'</div></div>')
+    return card(CONTENT_X, BODY_Y + i * (LIST_ROW_H + 16), LIST_ROW_W, LIST_ROW_H, inner, CURRENT if open_ else kit.GREY)
+
+
+def targets_list(open_=1, typing="135"):
+    rows = "".join(target_line(i, t, i == open_, typing if i == open_ else None) for i, t in enumerate(kit.KYL))
+    wind = stacked([(f"Wind {kit.WIND[0]:.1f} / {kit.WIND[1]:.1f} m/s", BODY, "#fff"), (f"from {kit.WIND[2]}°", CAP, CAPTION)])
+    rows += card(CONTENT_X, BODY_Y + 4 * (LIST_ROW_H + 16), LIST_ROW_W, LIST_ROW_H, wind,
+                 CURRENT if open_ == 4 else kit.GREY)
+    return rows
+
+
+def value_box(x, y, w, name, value, h=96):
+    return box(x, y, w, h, stacked([(name, CAP, CAPTION), (value, VALUE, "#fff")]), kit.INFO_RING)
+
+
+def target_detail(t=kit.KYL[1]):
+    """The open target: its direction, its holds, and the stage from above."""
+    tid, r, brg, how, _ = t
+    e, wh = kit.target_holds(r, brg)
+    return (kit.field_row(DX, BODY_Y, HALF, 96, "Direction", f"{brg}°", sub=how) +
+            value_box(DX + HALF + 16, BODY_Y, HALF, "Holds, mil", f"{e}&nbsp;&nbsp;{wh}") +
+            kit.panel(DX, BODY_Y + 112, DW, BODY_H - 112, kit.from_above))
+
+
+def targets_framed(keys=True):
+    acts = [("Next", "then T3", True), ("Aim", "T2", False), ("North", kit.NORTH_WORDS, False)]
+    body = targets_list() + target_detail()
+    if not keys:                             # the numpad over the detail, the open row's range beside it
+        px = 1264 - PAD_W
+        body += overlay(px, PAD_Y, PAD_W, PAD_H) + \
+            box(px + 16, PAD_Y + 16, PAD_W - 32, PAD_HEAD, stacked([("T2 • Range", CAP, CAPTION),
+                                                                   (f"135{kit.CURSOR} m", VALUE, "#fff")]),
+                f"background:{CURRENT};border-radius:22px")
+        keys_ = [["1", "2", "3", "Delete"], ["4", "5", "6", "Cancel"], ["7", "8", "9", "OK"], ["−", "0", ".", None]]
+        ky = PAD_Y + 16 + PAD_HEAD + 16
+        for r_, line in enumerate(keys_):
+            for c_, k in enumerate(line):
+                if k is None:
+                    continue
+                kx, kyy = px + 16 + c_ * (PAD_KEY + PAD_GAP), ky + r_ * (PAD_KEY + PAD_GAP)
+                if k == "OK":
+                    body += kit.action(kx, kyy, PAD_KEY, 2 * PAD_KEY + PAD_GAP, "OK")
+                else:
+                    body += card(kx, kyy, PAD_KEY, PAD_KEY, centred(k, 40 if len(k) == 1 else CAP))
+    return screen(rail_actions(acts) + status_lines3(keys=not keys) + title_of("Targets • Stage 9") + body)
+
+
+def wind_framed():
+    """The Wind row open: the wind's values in the detail, the clock at T1 the control under them."""
+    acts = [("Read", "the Kestrel", False), ("Aim", "into the wind", False), ("North", kit.NORTH_WORDS, False)]
+    detail = (kit.field_row(DX, BODY_Y, HALF, 96, "Wind", "2.0 m/s") +
+              kit.field_row(DX + HALF + 16, BODY_Y, HALF, 96, "Gust", "3.5 m/s") +
+              kit.field_row(DX, BODY_Y + 112, HALF, 96, "From", "290°") +
+              value_box(DX + HALF + 16, BODY_Y + 112, HALF, "at T1", "from 2:00") +
+              kit.panel(DX, BODY_Y + 224, DW, BODY_H - 224, kit.wind_ring))
+    return screen(rail_actions(acts) + status_lines3() + title_of("Targets • Stage 9") + targets_list(open_=4) + detail)
+
+
+def aim_framed(north=True):
+    """Aiming at a target, the station upright, its back to it: the live direction and inclination, the needle."""
+    big = "256°" if north else "24° right of T1"
+    vals = value_box(CONTENT_X, BODY_Y, 296, "Direction", big) + value_box(CONTENT_X, BODY_Y + 112, 296, "Inclination",
+                                                                         "2° up")
+    shown = kit.KYL if north else [t for t in kit.KYL if t[3] == "aimed"]
+    pic = kit.panel(CONTENT_X + 312, BODY_Y, CONTENT_W - 312, BODY_H,
+                    lambda w, h: kit.from_above(w, h, shown, needle=("T3", 160, 256), north=north))
+    return screen(rail_actions([("Set", "T3, 160 m", True)]) + status_lines3() + title_of("Aim at T3") + vals + pic)
+
+
+def north_framed():
+    """North, the station having no compass: from the rifle, lined up beside it, or a bearing for the way it points."""
+    picks = choice(CONTENT_X, BODY_Y, 208, 96, "Rifle", picked=True) + choice(CONTENT_X + 224, BODY_Y, 208, 96, "Bearing")
+    pic = kit.panel(CONTENT_X + 448, BODY_Y, CONTENT_W - 448, BODY_H, kit.from_above)
+    return screen(rail_actions([("Set", "lined up", True)]) + status_lines3() + title_of("North") + picks + pic)
+
+
+B3_TITLE = "35.3 The stage's targets"
+def B3():
+    return (proposal(B3_TITLE, "In 35.18's frame: the targets a list, the open one's direction, holds and the stage "
+                               "from above beside it; the wind the list's last row; aiming and north pages of their own.") +
+            row(col(1280, frame_label("THE TARGETS, A RANGE TYPED IN THE OPEN ROW"), targets_framed()), top=28) +
+            row(col(1280, frame_label("THE WIND ROW OPEN"), wind_framed()), top=48) +
+            row(col(1280, frame_label("AIMING"), aim_framed()), top=48) +
+            row(col(1280, frame_label("NORTH"), north_framed()), top=48) +
+            row(col(1280, frame_label("BEFORE NORTH IS SET"), aim_framed(north=False)), top=48) +
+            row(col(1280, frame_label("THE KEYBOARD NOT ANSWERING: THE NUMPAD OVER THE DETAIL"),
+                    targets_framed(keys=False)), top=48))
+
+
 def frame_label(words):
     return (f'<div style="font:600 15px/20px Inter,sans-serif;color:#55555a;letter-spacing:.04em;margin-bottom:12px">'
             f'{words}</div>')
@@ -1333,6 +1458,7 @@ def B18():
 BOARDS = [("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
           ("35.2_station_stage", "StationStage", B2_TITLE, B2),
+          ("35.3_station_ranges", "StationRanges", B3_TITLE, B3),
           ("35.12_station_settings", "StationSettings", B12_TITLE, B12),
           ("35.13_station_practice", "StationPractice", B13_TITLE, B13),
           ("35.14_station_ipsc", "StationIpsc", B14_TITLE, B14),

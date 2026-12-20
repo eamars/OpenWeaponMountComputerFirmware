@@ -727,65 +727,6 @@ def panel(x, y, w, h, draw):
                                                "box-sizing:border-box;overflow:hidden")
 
 
-def north_button(x, y, north=True):
-    sub = NORTH_WORDS if north else tag("not set", CAP)
-    return card(x, y, 248, 96, stacked([("North", BODY, "#fff"), (sub, CAP, CAPTION)]))
-
-
-def targets_left(open_=1, typing="135", north=True):
-    top, step, h = ROWS3
-    out = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "Targets • Stage 9", "3 plate KYL", w=LW3 - 96 - GAP)
-    for i, t in enumerate(KYL):
-        out += target_row(X0, top + i * step, LW3, h, t, current=i == open_, typing=typing if i == open_ else None,
-                          north=north)
-    return out + field_row(X0, top + 4 * step, LW3, h, "Wind", f"{WIND[0]:.1f} / {WIND[1]:.1f} m/s",
-                           sub=f"from {WIND[2]}°" if north else f"from {unit_clock(WIND[2] - REF)} at T1")
-
-
-def typed_field(words, value, button="Keypad"):
-    """What is being typed, big, and beside it the button that opens or closes the screen's keypad."""
-    return (box(KX3, EDGE, KW3 - 196, 96, stacked([(words, CAP, CAPTION), (value, 40, "#fff")], pad=20), INFO_RING) +
-            card(KX3 + KW3 - 180, EDGE, 180, 96, centred(button, BODY)))
-
-
-TARGET_KEYS = [("Enter", "keep it, next"), ("A", "aim"), ("↑ ↓", "targets"), ("Esc", "back")]
-
-
-def targets_screen():
-    """On the keyboard: a range typed into the open target; its direction, aimed or typed, below; From above."""
-    t = KYL[1]
-    direction = field_row(KX3, 128, KW3 - 160 - GAP, 96, "Direction", f"{t[2]}°", sub=t[3])
-    aim = card(KX3 + KW3 - 160, 128, 160, 96, centred("Aim", BODY))
-    pic = panel(KX3, 240, KW3, 288, from_above) + north_button(KX3, 544)
-    nxt = action(KX3 + 248 + GAP, 544, KW3 - 248 - GAP, 96, "Next", "then T3", size=30)
-    return screen(rail("match") + targets_left() + typed_field("T2 • Range", f"135{CURSOR} m") + direction + aim +
-                  pic + nxt + key_strip(X0, 656, CW, TARGET_KEYS))
-
-
-def targets_keypad_screen():
-    """The keyboard not answering: the screen's keypad takes the right side, and the line along the bottom says why."""
-    warn = box(X0, 656, CW, 48, f'<div style="height:100%;display:flex;align-items:center">'
-                                f'{tag("Keyboard not answering: the keypad is on until it answers")}</div>')
-    return screen(rail("match") + targets_left() + typed_field("T2 • Range", f"135{CURSOR} m", "Close") +
-                  keypad(KX3, 128, KW3, kh=112) + warn)
-
-
-def aim_screen(north=True):
-    """Aiming at a target: the station upright, its back to the target. The live direction and inclination, the
-    needle on From above; Set keeps them."""
-    lw = 440
-    head_ = (back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "Aim at T3", "160 m", w=CW - 96 - 300 - 2 * GAP) +
-             action(X0 + CW - 300, EDGE, 300, 96, "Set", size=30))
-    big = f"256°" if north else "24° right of T1"
-    read = (box(X0, 128, lw, 160, stacked([("Direction", CAP, CAPTION), (big, HOLD if north else VALUE, "#fff")]),
-                INFO_RING) +
-            box(X0, 304, lw, 160, stacked([("Inclination", CAP, CAPTION), ("2° up", VALUE, "#fff")]), INFO_RING))
-    px, pw = X0 + lw + GAP, CW - lw - GAP
-    shown = KYL if north else [t for t in KYL if t[3] == "aimed"]     # a typed bearing needs north to be placed
-    pic = panel(px, 128, pw, 512, lambda w, h: from_above(w, h, shown, needle=("T3", 160, 256), north=north))
-    return screen(rail("match") + head_ + read + pic + key_strip(X0, 656, CW, [("Enter", "set"), ("Esc", "cancel")]))
-
-
 def wind_ring(w, h, picked=2):
     """Where the wind is from, as the clock at T1: a ring round the shooter, T1's line at 12. The ring
     is the control: a tap or a drag at the side the flags blow from; the arrows step 0:30. The wind's arrow, in the
@@ -814,71 +755,6 @@ def wind_ring(w, h, picked=2):
                    f'</text>')
     out.append('</svg>')
     return "".join(out)
-
-
-def wind_page():
-    """The unit's wind page: a speed, a gust, and where it is from: typed as a bearing, aimed into, read from the
-    Kestrel, or the clock at T1."""
-    lw = LW3
-    top, step, h = ROWS3
-    head_ = back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "Wind • Stage 9", w=lw - 96 - GAP)
-    rows = (field_row(X0, top, lw, h, "Wind", "2.0 m/s") + field_row(X0, top + step, lw, h, "Gust", "3.5 m/s") +
-            field_row(X0, top + 2 * step, lw, h, "From", f"290{CURSOR}°", current=True) +
-            card(X0, top + 3 * step, lw, h, centred("Aim into the wind", BODY)) +
-            card(X0, top + 4 * step, lw, h, centred("Read the Kestrel", BODY)))
-    at = box(KX3, EDGE, KW3, 96, stacked([("at T1", CAP, CAPTION), ("from 2:00", VALUE, "#fff")], pad=20),
-             INFO_RING)
-    keys = [("0 … 9", "a bearing"), ("← →", "0:30 round the clock"), ("Enter", "keep it"), ("Esc", "back")]
-    return screen(rail("match") + head_ + rows + at + panel(KX3, 128, KW3, 512, wind_ring) +
-                  key_strip(X0, 656, CW, keys))
-
-
-def north_page():
-    """North, for the station has no compass: lined up with the rifle, or a bearing given to the way it points."""
-    top, step, h = ROWS3
-    head_ = (back(X0, EDGE) + page_title(X0 + 96 + GAP, EDGE, "North", NORTH_WORDS, w=LW3 - 96 - GAP) +
-             action(X0 + CW - 300, EDGE, 300, 96, "Set", size=30))
-    line_up = card(X0, top, LW3, h, f'<div style="height:100%;display:flex;align-items:center;justify-content:'
-                                    f'space-between;padding:0 20px;box-sizing:border-box"><div style="font-size:'
-                                    f'{BODY}px">Line up with the rifle</div>{CHECK}</div>')
-    this_way = field_row(X0, top + step, LW3, h, "This way is", f"0{CURSOR}°", current=True)
-    pic = panel(KX3, 128, KW3, 512, from_above)
-    keys = [("0 … 9", "a bearing"), ("Enter", "set"), ("Esc", "back")]
-    return screen(rail("match") + head_ + line_up + this_way + pic + key_strip(X0, 656, CW, keys))
-
-
-B3_TITLE = "35.3 The stage's targets"
-def B3():
-    """Board 35.3, drawn in the theme set when it is called."""
-    return (title(B3_TITLE, "The unit's resolver at the station's size: each target's range and direction, typed on "
-                            "paper or aimed in the field; the wind; north.") +
-      row(col(1280, head("THE TARGETS, ON THE KEYBOARD"), targets_screen()), top=28) +
-      row(col(1280, head("AIMING"), aim_screen()), top=32) +
-      row(col(1280, head("THE WIND"), wind_page()), top=32) +
-      row(col(1280, head("NORTH"), north_page()), top=32) +
-      row(col(1280, head("BEFORE NORTH IS SET"), aim_screen(north=False)), top=32) +
-      row(col(1280, head("THE KEYBOARD NOT ANSWERING: THE SCREEN'S KEYPAD"), targets_keypad_screen()), top=32) +
-      row(col(400, head("THE TARGETS"),
-              note("The unit's target card: each target's range, direction and the wind on its line, and its holds. "
-                   "<b>typed</b> or <b>aimed</b> says how the direction was found; an aim replaces a typed one. "
-                   "Not aimed, a target is taken on T1's line, as on the unit."),
-              note("Digits type into the open field: the range, then, after <b>Enter</b>, the direction. "
-                   "<b>Next</b> keeps it and opens the next target.")),
-          col(400, head("FROM ABOVE"),
-              note("Down T1's line, as the unit's: each target with a direction, the wind, north. A typed number or "
-                   "an aim lands on it at once."),
-              head2("AIMING"),
-              note("The station upright, its back to the target. <b>Set</b> keeps the direction and the "
-                   "inclination. Turns between targets come from the station's gyroscope, as the unit's do.")),
-          col(400, head("NORTH"),
-              note("Bearings as on the unit: magnetic. The station has no compass, so north is given: "
-                   "<b>Line up with the rifle</b>, the station beside it pointing the same way, takes the unit's "
-                   "heading; <b>This way is</b> takes a bearing for the way the station points (0 at north, or "
-                   "T1's bearing read off the unit). Until then, directions count from T1 and From above has no N."),
-              note("The GNSS module's compass, once fitted, is a third way."),
-              head2("KEPT APART FROM THE MATCHBOOK"),
-              note("Ranges, directions and north found here are kept beside the match file.")),
-          gap=40))
 
 
 def keypad(x, y, w, kh=104, main=True):
@@ -1912,7 +1788,6 @@ def B0():
 
 
 BOARDS = [("35.0_station_tree", "StationTree", B0_TITLE, B0),
-          ("35.3_station_ranges", "StationRanges", B3_TITLE, B3),
           ("35.4_station_weather", "StationWeather", B4_TITLE, B4),
           ("35.5_station_rifles", "StationRifles", B5_TITLE, B5),
           ("35.6_station_load", "StationLoad", B6_TITLE, B6),
