@@ -1131,6 +1131,13 @@ Aa 57 ms (257), opening it 71 ms (255); three rounds of every page, the worst fr
 Stage, Plan and Match was left as it is: what the wind changes there is most of the stage's table, so a part would draw
 nearly what the page draws now. The Change page's timing on the Tab5 waits for a match on its card.
 
+**No tap lost** (the owner, 2026-12-21: "your virtual keyboard seems oddly not responsive"). The port read the touch in
+LVGL's task, once for each of the controller's reports and as it stood then: a tap that began and ended while LVGL
+drew was read as a finger already up, and lost. The touch is now read in its own task at each report (the
+controller's interrupt) and each press, move and release queued; LVGL takes the queue in order, several in one read
+(`board/st_touch_esp.c`). On the Tab5, `touch burst` queues taps as the task queues a finger's: 25 Deletes then 15
+letters, each tap 10 ms down and 10 ms apart while each redraw took 47 ms, typed 15 letters; no sample dropped.
+
 **The keyboard, the sound and Wi-Fi on the first Tab5** (2026-12-21):
 - The beep sounds, both tones heard.
 - The keyboard answers on Ext.Port1's own I2C bus (GPIO 0 and 1, its interrupt on 50, firmware 1) and is read in

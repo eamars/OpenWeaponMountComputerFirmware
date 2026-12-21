@@ -208,7 +208,7 @@ bool st_tap_by_touch(void) {
 uint32_t st_quiet_begin(lv_obj_t *parent) {
     lv_display_t *d = lv_obj_get_display(parent);
     lv_display_enable_invalidation(d, false);
-    lv_obj_add_flag(parent, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(parent, true);
     lv_display_enable_invalidation(d, true);
     return lv_obj_get_child_count(parent);
 }
@@ -217,7 +217,7 @@ void st_quiet_end(lv_obj_t *parent, uint32_t from) {
     lv_display_t *d = lv_obj_get_display(parent);
     lv_obj_update_layout(parent);               /* placed while hidden: a move marks where it came from */
     lv_display_enable_invalidation(d, false);
-    lv_obj_remove_flag(parent, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(parent, false);
     lv_display_enable_invalidation(d, true);
     for (uint32_t i = from; i < lv_obj_get_child_count(parent); i++) {
         lv_obj_invalidate(lv_obj_get_child(parent, (int32_t)i));

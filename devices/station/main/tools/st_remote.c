@@ -30,6 +30,7 @@
 #include "st_c6.h"
 #include "st_kestrel.h"
 #include "st_keyboard.h"
+#include "st_touch.h"
 #include "st_nav.h"
 #include "st_platform.h"
 #include "st_remote.h"
@@ -558,7 +559,7 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         reply("@err empty");
     } else if (strcmp(argv[0], "help") == 0) {
         reply("@ok help state snap tap swipe perf key open rot ls lastreset reboot power motion time beep kestrel "
-              "keyboard wifi ota");
+              "keyboard touch wifi ota");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
     } else if (strcmp(argv[0], "snap") == 0 && argc == 3 && strcmp(argv[1], "line") == 0) {
@@ -598,6 +599,24 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         char s[160];
         st_keyboard_status(s, sizeof s);
         reply("@ok keyboard %s", s);
+    } else if (strcmp(argv[0], "touch") == 0 && argc == 6 && strcmp(argv[1], "burst") == 0) {
+        /* n quick taps at x y, each held ms and ms apart, queued as the touch task queues a finger's: none lost */
+        int x = atoi(argv[2]), y = atoi(argv[3]), n = atoi(argv[4]), ms = atoi(argv[5]);
+        n = n < 1 ? 1 : n > 50 ? 50 : n;
+        ms = ms < 1 ? 1 : ms > 500 ? 500 : ms;
+        for (int i = 0; i < n; i++) {
+            st_touch_inject(true, x, y);
+            vTaskDelay(pdMS_TO_TICKS(ms));
+            st_touch_inject(false, x, y);
+            vTaskDelay(pdMS_TO_TICKS(ms));
+        }
+        char s[160];
+        st_touch_status(s, sizeof s);
+        reply("@ok touch %s", s);
+    } else if (strcmp(argv[0], "touch") == 0) {
+        char s[160];
+        st_touch_status(s, sizeof s);
+        reply("@ok touch %s", s);
     } else if (strcmp(argv[0], "lastreset") == 0) {
         cmd_lastreset();
     } else if (strcmp(argv[0], "reboot") == 0) {

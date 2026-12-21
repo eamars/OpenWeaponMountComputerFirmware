@@ -87,6 +87,7 @@ REPLY_PREFIXES = {
     "motion": "@ok motion",
     "perf": "@ok perf",         # the station's frame times
     "keyboard": "@ok keyboard", # the station's keyboard
+    "touch": "@ok touch",       # the station's touch screen
     "time": "@ok time",
     "snap": "@ok snap",
     "outline": "@ok outline",

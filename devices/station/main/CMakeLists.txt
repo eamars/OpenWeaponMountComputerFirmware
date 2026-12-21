@@ -4,7 +4,7 @@
 file(GLOB_RECURSE SRC_FILES "*.c")  # a new file needs `idf.py reconfigure`
 set(DEPS lvgl match cjson m5stack_tab5 nvs_flash esp_lvgl_port esp_hosted esp_driver_usb_serial_jtag espcoredump
          esp_psram esp_timer esp_app_format rc_snap rc_core kestrel_service kestrel_link bt bmi270 esp_codec_dev
-         esp_io_expander esp_driver_i2c fatfs esp_driver_ppa esp_lcd
+         esp_io_expander esp_driver_i2c fatfs esp_driver_ppa esp_lcd esp_lcd_touch
          # Wi-Fi and the update, as the unit's (ADR-035); the C6's radio, carried to put on it
          wifi_service ota_update radio_image
          # the ballistic resolver's interface (ADR-023), and its computing part where it is present, as the unit's

@@ -20,6 +20,7 @@
 #include "st_board.h"
 #include "st_c6.h"
 #include "st_display.h"
+#include "st_touch.h"
 #include "st_keyboard.h"
 #include "st_kestrel.h"
 #include "st_platform.h"
@@ -82,6 +83,7 @@ void app_main(void) {
         bsp_display_brightness_set(st_board_brightness());
         bsp_display_lock(0);
         st_display_flush_start(disp, BSP_LCD_H_RES, BSP_LCD_V_RES);
+        st_touch_start();
         lv_async_call(ui_start, NULL);
         bsp_display_unlock();
         ESP_LOGI(TAG, "screen up, turned %d degrees", r270 ? 270 : 90);
