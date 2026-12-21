@@ -1100,6 +1100,12 @@ page still slow, accepted for now. If it is taken up again, the page's picture i
   charging, a slow red blink at 15% or less on the battery, fast at 5%; the other the radios, blue blinking while
   Bluetooth works, cyan while Wi-Fi is connected, blinking while it connects or waits to be set up.
 - Wi-Fi set up from the phone (ESP SoftAP Prov): connected, and found as `owmc-station-4884066.local`.
+- The update over the air from `scripts/ota_host.py --device station` (`--force`: a build between releases is offered
+  only so, the station comparing the release's number alone): 6.1 MB in 13 s, installed, restarted. The first try
+  fell back: the new firmware put its radio on the C6 at its first start and restarted while still proving itself,
+  its keep asked of a check not yet started. Every new version carries another radio (its image holds the version),
+  so no update could be kept. Now a firmware proves itself on the radio the C6 runs and puts its own on at the next
+  start, once kept. The same build installed over itself was kept after its minute, the host answering.
 
 ### 6. End to end: one stage from the station to the dope card
 
