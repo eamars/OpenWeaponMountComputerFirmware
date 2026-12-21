@@ -1085,7 +1085,9 @@ waited. Now (as Espressif advises for the P4, and as the espp Tab5 package does)
 A new page now draws in 80–115 ms (its build 15–35 ms before), a scroll frame in 22 ms (about 44 a second, 30 before).
 Tried and left out: the C library's copies (no gain); a 256 KB L2 cache (pages twice as slow: it takes the internal
 RAM the C6's link needs); draw buffers in internal RAM (too little of it). The rest of a page's time is LVGL's own
-drawing, the page's picture behind the cards the largest part of it (about 40 ms). The owner, on the Tab5: a scroll now smooth; a new
+drawing: every picture on the screen together took about 40 ms of it, the page's picture alone (the wash under the
+whole screen) 15-22 ms of a new page (68-86 ms without it) and 5 ms of a scroll frame (17.5). The owner, on the Tab5:
+a scroll now smooth; a new
 page still slow, accepted for now. If it is taken up again, the page's picture is the next part to cut.
 
 **Landscape drawn natively, without the turn?** (the owner, 2026-12-21: the station never turns to portrait). Measured
@@ -1095,7 +1097,12 @@ all that drawing natively could win. It would cost much more: the panel (MIPI-DS
 with no frame memory of its own, so its frame buffer stays portrait whatever is drawn; drawing into it turned means
 LVGL laying out, clipping, scrolling and touching in turned coordinates, which its renderer does not do (turned fonts
 and pictures are the small part), a patch carried through every LVGL upgrade, and the station's pages no longer the
-PC's. Kept: the PPA's turn.
+PC's. Kept: the PPA's turn.
+
+**The page's picture, in each skin:** every skin has one, stretched from 160 × 90 to the screen: on Standard a picture
+blurred and washed 80% toward the page's near-white; in Claude's and DeepSeek's, her rail picture blurred and washed
+86% into her paper colour, so the page carries her tint. Without it each is its flat page colour; the rail (Standard's
+glass, her own picture) is another picture and stays.
 
 **The keyboard, the sound and Wi-Fi on the first Tab5** (2026-12-21):
 - The beep sounds, both tones heard.
