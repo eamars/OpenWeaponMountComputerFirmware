@@ -40,8 +40,6 @@ static const char *TAG = "st_keyboard";
 
 #define ROWS 5
 #define COLS 14
-#define REPEAT_AFTER_MS 400         /* a held arrow, + or - steps on after this, every REPEAT_MS */
-#define REPEAT_MS 80
 #define STUCK_MS 10000              /* a key held this long (none needs it): water across the matrix, or a key stuck */
 #define BURST 20                    /* more presses than this in a second: no thumb types that fast */
 #define CHECK_MS 1000               /* whether it answers, and still in our mode (a keyboard plugged in again is not) */
@@ -188,7 +186,7 @@ static void event(uint8_t e, int64_t now) {
     if (repeats(key)) {
         s_repeat_r = r;
         s_repeat_c = c;
-        s_repeat_next = now + REPEAT_AFTER_MS * 1000;
+        s_repeat_next = now + ST_KEY_REPEAT_AFTER_MS * 1000;
     }
 }
 
@@ -206,7 +204,7 @@ static void keys_tick(int64_t now) {
     }
     if (s_repeat_r >= 0 && now >= s_repeat_next) {
         send(KEYS[shifted()][s_repeat_r][s_repeat_c]);
-        s_repeat_next = now + REPEAT_MS * 1000;
+        s_repeat_next = now + ST_KEY_REPEAT_MS * 1000;
     }
 }
 

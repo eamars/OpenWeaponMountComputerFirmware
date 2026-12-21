@@ -1136,7 +1136,10 @@ LVGL's task, once for each of the controller's reports and as it stood then: a t
 drew was read as a finger already up, and lost. The touch is now read in its own task at each report (the
 controller's interrupt) and each press, move and release queued; LVGL takes the queue in order, several in one read
 (`board/st_touch_esp.c`). On the Tab5, `touch burst` queues taps as the task queues a finger's: 25 Deletes then 15
-letters, each tap 10 ms down and 10 ms apart while each redraw took 47 ms, typed 15 letters; no sample dropped.
+letters, each tap 10 ms down and 10 ms apart while each redraw took 47 ms, typed 15 letters; no sample dropped. The owner then
+typed on it: 123 presses read, all taken by LVGL. A held Delete on the screen's keyboard steps on as a held key on
+the keyboard does (`st_on_tap_held`; after 400 ms, then every 80 ms, one setting for both): held 1000 ms on the
+Tab5 it took 8 letters, and a tap after it one.
 
 **The keyboard, the sound and Wi-Fi on the first Tab5** (2026-12-21):
 - The beep sounds, both tones heard.

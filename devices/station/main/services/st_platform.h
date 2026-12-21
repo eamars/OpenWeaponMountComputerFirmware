@@ -25,6 +25,10 @@ static inline void st_copy(char *dst, size_t size, const char *src) {
     dst[n] = 0;
 }
 
+/* A held key steps on after ST_KEY_REPEAT_AFTER_MS, then every ST_KEY_REPEAT_MS: the keyboard's and the screen's */
+#define ST_KEY_REPEAT_AFTER_MS 400
+#define ST_KEY_REPEAT_MS 80
+
 typedef enum { ST_LINK_OFF, ST_LINK_QUIET, ST_LINK_LIVE } st_link_t;
 typedef enum { ST_LINK_RIFLE, ST_LINK_KESTREL } st_link_which_t;
 

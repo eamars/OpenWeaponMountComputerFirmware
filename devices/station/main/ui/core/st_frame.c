@@ -710,7 +710,11 @@ static void kb_keys(lv_obj_t *kb) {
                     s_kb_aa = b;
                 }
             }
-            st_on_tap(b, kb_tap, (void *)(uintptr_t)keys[k].key);
+            if (keys[k].key == LV_KEY_BACKSPACE) {
+                st_on_tap_held(b, kb_tap, (void *)(uintptr_t)keys[k].key);
+            } else {
+                st_on_tap(b, kb_tap, (void *)(uintptr_t)keys[k].key);
+            }
             x += w + KB_GAP;
         }
     }

@@ -1,5 +1,7 @@
 #include "st_kit.h"
 
+#include "st_platform.h"
+
 #include "st_skin_art.h"
 
 #include <stdio.h>
@@ -199,6 +201,72 @@ static void tap_event(lv_event_t *e) {
     lv_indev_t *in = lv_indev_active();                 /* none for Enter, which the keys send as a click */
     s_by_touch = in && lv_indev_get_type(in) == LV_INDEV_TYPE_POINTER;
     t->cb(t->arg);
+}
+
+/* A held key: one timer, as one finger holds one key */
+static lv_timer_t *s_held_timer;
+static lv_obj_t *s_held;
+static bool s_held_stepped;                     /* it stepped while held: its release is no tap of its own */
+
+static void held_stop(void) {
+    if (s_held_timer) {
+        lv_timer_delete(s_held_timer);
+        s_held_timer = NULL;
+    }
+}
+
+static void held_step(lv_timer_t *timer) {
+    tap_t *t = lv_timer_get_user_data(timer);
+    s_held_stepped = true;
+    s_by_touch = true;
+    lv_timer_set_period(timer, ST_KEY_REPEAT_MS);
+    t->cb(t->arg);
+}
+
+static void held_event(lv_event_t *e) {
+    tap_t *t = lv_event_get_user_data(e);
+    lv_obj_t *obj = lv_event_get_current_target(e);
+    switch (lv_event_get_code(e)) {
+    case LV_EVENT_PRESSED:
+        held_stop();
+        s_held = obj;
+        s_held_stepped = false;
+        s_held_timer = lv_timer_create(held_step, ST_KEY_REPEAT_AFTER_MS, t);
+        break;
+    case LV_EVENT_RELEASED:
+        held_stop();
+        break;
+    case LV_EVENT_PRESS_LOST:                   /* the finger slid off: no tap follows */
+        held_stop();
+        s_held = NULL;
+        break;
+    case LV_EVENT_CLICKED: {
+        bool stepped = s_held == obj && s_held_stepped;
+        s_held = NULL;
+        s_held_stepped = false;
+        if (!stepped) {
+            tap_event(e);
+        }
+        break;
+    }
+    case LV_EVENT_DELETE:
+        if (s_held == obj) {
+            held_stop();
+            s_held = NULL;
+        }
+        lv_free(t);
+        break;
+    default:
+        break;
+    }
+}
+
+void st_on_tap_held(lv_obj_t *obj, void (*cb)(void *arg), void *arg) {
+    tap_t *t = lv_malloc(sizeof *t);
+    t->cb = cb;
+    t->arg = arg;
+    lv_obj_set_clickable(obj, true);
+    lv_obj_add_event_cb(obj, held_event, LV_EVENT_ALL, t);
 }
 
 bool st_tap_by_touch(void) {

@@ -81,6 +81,9 @@ void st_quiet_end(lv_obj_t *parent, uint32_t from);
 /* obj's children deleted one by one: LVGL draws again only their own areas, not all of obj's */
 void st_empty(lv_obj_t *obj);
 
+/* As st_on_tap, and held it steps on as a held key does (ST_KEY_REPEAT_AFTER_MS, then every ST_KEY_REPEAT_MS): Delete */
+void st_on_tap_held(lv_obj_t *obj, void (*cb)(void *arg), void *arg);
+
 /* What a tap on obj does, taken away: obj kept for another use (the frame's rail action on the next page) */
 void st_tap_clear(lv_obj_t *obj);
 
