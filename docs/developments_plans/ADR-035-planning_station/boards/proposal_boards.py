@@ -1762,14 +1762,14 @@ def top_screen(title_w=240, back=True, body=None):
     """A page in the frame without the rail: Back, the title, the status in the top row; the rest the content's."""
     out = [band()]
     sx = 1264 - STATUS21_W
-    tx = 16 + 96 + 16                    # Back's place is kept on every page, blank on the first
+    tx = 16 + 96 + 16
     tw = sx - 16 - tx                    # the title: everything from Back to the status
     out.append(veil(sx, STATUS21_W))
-    if back:
+    if back:                             # no Back, no title: the first page
         out.append(slot(16, ROW_Y, 96, ROW_H, "Back<br>96 × 96", f"background:{kit.paper(0.82)}" if kit.SKIN != "standard" else ""))
-    out.append(veil(tx, min(title_w, tw)) +
-               slot(tx, ROW_Y, tw, ROW_H, f'<span style="align-self:flex-start;padding-left:24px">Title, its words'
-                                          f'<br>{tw} × 96</span>', "border-style:dotted"))
+        out.append(veil(tx, min(title_w, tw)) +
+                   slot(tx, ROW_Y, tw, ROW_H, f'<span style="align-self:flex-start;padding-left:24px">Title, its words'
+                                              f'<br>{tw} × 96</span>', "border-style:dotted"))
     places = [(sx, ROW_Y + 4, 96, "1  ·  %")] + [(sx + 104 + i * 48, ROW_Y + 4, 40, str(i + 2)) for i in range(2)] + \
              [(sx + i * 48, ROW_Y + 52, 40, str(i + 4)) for i in range(3)]
     for px, py, pw, words in places:
@@ -1802,10 +1802,10 @@ def first21():
     w, h = (BODY21_W - 48) // 4, (BODY21_H - 16) // 2
     places = "".join(slot(BODY21_X + c * (w + 16), BODY21_Y + r * (h + 16), w, h, f"Place {r * 4 + c + 1}<br>{w} × {h}")
                      for r in range(2) for c in range(4))
-    return top_screen(title_w=226, back=False, body=places)
+    return top_screen(back=False, body=places)
 
 
-TOP_PLACES = [("Back", "96 × 96", "Top left, as before: Esc. Its place stays blank on the first page."),
+TOP_PLACES = [("Back", "96 × 96", "Top left, as before: Esc. The first page has none, and no title either."),
               ("Title", "from Back to the status", "The page's name at 32 px from x 128; its place runs to the "
                                                    "status, its words as long as they are. In her skins her paper "
                                                    "lies behind the words only, so her face shows in the rest."),
@@ -1831,7 +1831,7 @@ def B21():
             row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN: HER WORLD BEHIND THE ROW"),
                     in_skin("deepseek", lambda: top_screen())), top=48) +
             row(places_rows(TOP_PLACES), top=20) +
-            row(col(1280, frame_label("THE FIRST PAGE: NO BACK, ITS PLACE BLANK"), first21()), top=48) +
+            row(col(1280, frame_label("THE FIRST PAGE: NO BACK, NO TITLE"), first21()), top=48) +
             row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN"), in_skin("deepseek", first21)), top=48))
 
 
