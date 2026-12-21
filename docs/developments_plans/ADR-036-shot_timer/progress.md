@@ -93,6 +93,12 @@ The owner asked for the timer to work, and to be proven to, before it works with
   (the time and count follow).
 - `timer_drill` PASS (its PRS stage now the stage time set) and `timer_keep` PASS on this build.
 
+**Put right after** (the owner, on the StopWatch: the capsule did nothing to a finger)
+- The touch read the CST816S as a grid of 233 steps and doubled it; it reports the round's own pixels, 0 to 465. A
+  finger below about a third of the screen landed on its last row, so the capsule and the lower rows took no touch.
+  The remote control's `tap` goes to LVGL by its own pointer, so every walk above passed without it. Read on the
+  StopWatch: the capsule y 400, the left edge x 19, the right x 455; a finger now opens the menu.
+
 **Not built, so not shown** (a row that does nothing is not drawn)
 - IPSC's Par; the Companion; Settings' Microphone (36.4: its bar and From the range wait for the range test), so
   "No shots heard" has no yellow yet; Screen (the skins are next), Power (Off after), Station, Check for update.

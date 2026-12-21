@@ -29,7 +29,6 @@ static const char *TAG = "tm_display";
 
 #define CST816S_ADDR            0x15
 #define CST9217_ADDR            0x5A
-#define CST816S_GRID            233             /* its coordinates run 0 to 233, half the screen's */
 
 static esp_lcd_panel_io_handle_t s_io;
 static esp_lcd_panel_handle_t s_panel;
@@ -153,9 +152,9 @@ static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data) {
     }
     int raw_x = ((d[1] & 0x0F) << 8) | d[2];
     int raw_y = ((d[3] & 0x0F) << 8) | d[4];
-    /* the grid's 233 steps over the round's 466 pixels (tm_screen.h) */
-    int x = TM_ROUND_X + raw_x * TM_ROUND_D / CST816S_GRID;
-    int y = TM_ROUND_Y + raw_y * TM_ROUND_D / CST816S_GRID;
+    /* the round's own pixels, 0 to 465 (a touch at the foot reads 455), from the round's place on the frame */
+    int x = TM_ROUND_X + raw_x;
+    int y = TM_ROUND_Y + raw_y;
     x = x < 0 ? 0 : x >= TM_SCREEN_W ? TM_SCREEN_W - 1 : x;
     y = y < 0 ? 0 : y >= TM_SCREEN_H ? TM_SCREEN_H - 1 : y;
     if (!pressed) {
