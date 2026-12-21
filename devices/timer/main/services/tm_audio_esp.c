@@ -233,7 +233,8 @@ typedef struct {
 static void sound_end(listen_t *l) {
     float peak_db = db((float)l->peak);
     uint32_t t_ms = (uint32_t)((l->s0 - l->start) * 1000 / TM_AUDIO_RATE);
-    ESP_LOGI(TAG, "sound t=%" PRIu32 " peak=%.1f rise_us=%" PRIu32 " clip_ms=%.1f len_ms=%" PRIu32, t_ms, peak_db,
+    ESP_LOGI(TAG, "sound t=%" PRIu32 " at=%" PRIu64 " peak=%.1f rise_us=%" PRIu32 " clip_ms=%.1f len_ms=%" PRIu32, t_ms,
+             l->s0 * 1000 / TM_AUDIO_RATE, peak_db,
              (uint32_t)((l->peak_at - l->s0) * 1000000 / TM_AUDIO_RATE), l->clips * 1000.0f / TM_AUDIO_RATE,
              (uint32_t)((l->last_above - l->s0) * 1000 / TM_AUDIO_RATE));
     s_state.sounds++;

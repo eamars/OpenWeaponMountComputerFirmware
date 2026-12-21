@@ -265,5 +265,8 @@ on the remote control counts LVGL's refreshes and how long each takes (`full`: t
 - **Not proven:** with the owner tapping during a drill, 17 sounds were taken out, yet some taps still counted and the
   first clicks were lost (the times off by whole clicks). The press is stamped with the samples the audio task has
   taken in, which may lag the click by more than the window, and a touch may be seen late. The log now gives each
-  press as `handled t=<ms>` on the clock of `sound t=`: taps by hand give the real offset, and the window follows it.
+  press as `handled t=<ms>`, and each sound its `at=<ms>`, on the codec's clock from its start; `rc_run.py scenario
+  timer_hands` (30 s of taps and presses by hand) pairs them and gives the offsets, and the window follows them.
+  Known: the press is stamped early by 5 to 25 ms (a sample is counted when its 10 ms block is read, up to 20 ms more
+  queued), inside the window; what a touch adds is what the hand gives.
 

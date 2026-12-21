@@ -1203,6 +1203,35 @@ def timer_restart(session: Session) -> dict:
     return timer_run(session)
 
 
+def scenario_timer_hands(session: Session):
+    """How a hand on the timer is heard (ADR-036): for 30 s, tap the screen and press Yellow and Blue (Blue's presses
+    make ready and back, nothing starts). Each press or let-go the timer saw (`handled t=`) is paired with the nearest
+    sound heard (its `at=`, the same sample clock): the offsets, sound minus press, say where the window round a press
+    must reach. Needs a hand; a measurement, so no verdict."""
+    session.command("face")
+    session.command("timer ipsc")
+    session.pump(1.0)
+    start = len(session.lines)
+    print("TAP NOW: for 30 s, tap the screen, press Yellow, press Blue twice now and then", flush=True)
+    session.pump(30.0)
+    session.command("button yellow")            # back to Ready if Blue left it made ready
+    clean = lambda l: re.sub(r"\x1b\[[0-9;]*m", "", l)
+    edges = [int(m.group(1)) for l in session.lines[start:] if (m := re.search(r"handled t=(\d+)", clean(l)))]
+    sounds = [int(m.group(1)) for l in session.lines[start:] if (m := re.search(r"sound t=\d+ at=(\d+)", clean(l)))]
+    offsets = []
+    for e in edges:
+        near = min(sounds, key=lambda t: abs(t - e), default=None)
+        if near is not None and abs(near - e) <= 300:
+            offsets.append(near - e)
+    unpaired = len(edges) - len(offsets)
+    print(f"READING hands presses={len(edges)} sounds={len(sounds)} paired={len(offsets)} unpaired={unpaired} "
+          f"offsets_ms={sorted(offsets)}")
+    if offsets:
+        print(f"READING hands offset_min_ms={min(offsets)} offset_max_ms={max(offsets)}")
+    if not edges:
+        session.failures.append("no press or touch seen: nobody touched the timer?")
+
+
 def scenario_timer_keep(session: Session):
     """What the timer keeps across a restart (ADR-036, board 36.8), over Wi-Fi so the session survives it: a drilled
     string's result comes back as it was, said kept; a string cut short by a restart comes back as far as it was
@@ -1342,6 +1371,7 @@ SCENARIOS = {
     "timer_bringup": scenario_timer_bringup,
     "timer_drill": scenario_timer_drill,
     "timer_keep": scenario_timer_keep,
+    "timer_hands": scenario_timer_hands,
     "profile": scenario_profile,
     "layer_tour": scenario_layer_tour,
     "state_change": scenario_state_change,
