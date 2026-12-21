@@ -1775,12 +1775,16 @@ def top_screen(acts, title_w=240, back=True, body=None, first=False):
         x += w + 16
     ax = xs[0][0] if xs else 1264
     sx = ax - 16 - STATUS21_W
-    tx = 16 + (96 + 16 if back else 0)
-    tw = min(title_w, sx - 16 - tx)
+    tx = 16 + 96 + 16                    # Back's place is kept on every page: on the first, the station's mark
+    tw = sx - 16 - tx                    # the title: everything from Back to the status
     out.append(veil(sx, STATUS21_W))
     if back:
         out.append(slot(16, ROW_Y, 96, ROW_H, "Back<br>96 × 96", f"background:{kit.paper(0.82)}" if kit.SKIN != "standard" else ""))
-    out.append(veil(tx, tw) + slot(tx, ROW_Y, tw, ROW_H, f"Title<br>{tw} × 96"))
+    else:
+        out.append(mark())
+    out.append(veil(tx, min(title_w, tw)) +
+               slot(tx, ROW_Y, tw, ROW_H, f'<span style="align-self:flex-start;padding-left:24px">Title, its words'
+                                          f'<br>{tw} × 96</span>', "border-style:dotted;align-items:flex-start"))
     places = [(sx, ROW_Y + 4, 96, "1  ·  %")] + [(sx + 104 + i * 48, ROW_Y + 4, 40, str(i + 2)) for i in range(2)] + \
              [(sx + i * 48, ROW_Y + 52, 40, str(i + 4)) for i in range(3)]
     for px, py, pw, words in places:
@@ -1794,6 +1798,14 @@ def top_screen(acts, title_w=240, back=True, body=None, first=False):
     out.append(body if body is not None else
                slot(BODY21_X, BODY21_Y, BODY21_W, BODY21_H, f"Content<br>{BODY21_W} × {BODY21_H}"))
     return top_shell("".join(out))
+
+
+def mark():
+    """In Back's place on the first page, which has none: the station's mark in the skin's colour; not a button, so
+    no fill and no edge. Her skins show her in the band already: a second of her beside it would be one too many."""
+    icon = f'<svg width="64" height="64" viewBox="0 0 24 24">{place_icon("practice", kit.MAIN)}</svg>'
+    return box(16, ROW_Y, 96, ROW_H, f'<div style="height:100%;display:flex;align-items:center;'
+                                      f'justify-content:center">{icon}</div>')
 
 
 def top_shell(inner):
@@ -1814,24 +1826,28 @@ def in_skin(name, make):
 
 
 TWO = [("Action 2", "its second line"), ("Main action", "its second line")]
-FOUR = [("How to shoot", "no plan yet"), ("Targets", "range 3 of 5"), ("Change", "the stage"), ("Send", "to the rifle")]
+THREE = [("How to shoot", "no plan yet"), ("Targets", "range 3 of 5"), ("Send", "to the rifle")]
 
 
 def first21():
     w, h = (BODY21_W - 48) // 4, (BODY21_H - 16) // 2
     places = "".join(slot(BODY21_X + c * (w + 16), BODY21_Y + r * (h + 16), w, h, f"Place {r * 4 + c + 1}<br>{w} × {h}")
                      for r in range(2) for c in range(4))
-    return top_screen([("Load a match", "")], title_w=260, back=False, body=places, first=True)
+    return top_screen([("Load a match", "")], title_w=226, back=False, body=places, first=True)
 
 
 TOP_PLACES = [("Back", "96 × 96", "Top left, as before: Esc."),
-              ("Title", "its words", "The page's name at 32 px, from x 128; as wide as its words, up to the status."),
+              ("Mark", "96 × 96", "Back's place on the first page, which has none: the station's mark, in the "
+                                   "skin's colour. Not a button: no fill, no edge."),
+              ("Title", "from Back to the status", "The page's name at 32 px from x 128; its place runs to the "
+                                                   "status, its words as long as they are. In her skins her paper "
+                                                   "lies behind the words only, so her face shows in the rest."),
               ("Status 1 to 6", "96 × 40, 40 × 40", "Left of the actions, two rows: the battery and its percent, then "
                                                      "each device linked by its own icon, its state by colour; the "
                                                      "keyboard only when it stops answering."),
               ("Actions", "words + 48 × 96", "From the right: the main action in the top right corner (Enter), "
                                               "the others to its left, each as wide as its words, at least 128. At "
-                                              "most four."),
+                                              "most three: a page's fourth (the stage's Change) is in its body."),
               ("Her band", "1280 × 128", "Her skins only: her world in landscape behind the row, her face after the "
                                          "title; her paper behind the words on it. Standard has none."),
               ("Content", f"{BODY21_W} × {BODY21_H}", "Everything the page shows: 224 px wider than the rail's frame.")]
@@ -1848,11 +1864,12 @@ def B21():
             row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN: HER WORLD BEHIND THE ROW"),
                     in_skin("deepseek", lambda: top_screen(TWO))), top=48) +
             row(places_rows(TOP_PLACES), top=20) +
-            row(col(1280, frame_label("FOUR ACTIONS, THE MOST: THE STAGE PAGE'S, THE TITLE LEFT 156 PX"),
-                    top_screen(FOUR)), top=48) +
-            row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN: HER FACE UNDER THE STATUS"),
-                    in_skin("deepseek", lambda: top_screen(FOUR))), top=48) +
-            row(col(1280, frame_label("THE FIRST PAGE, IN DEEPSEEK'S SKIN: ITS PLACES, ONE ACTION"),
+            row(col(1280, frame_label("THREE ACTIONS, THE MOST: THE STAGE PAGE'S; ITS CHANGE IS IN ITS BODY"),
+                    top_screen(THREE, title_w=300)), top=48) +
+            row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN: A FULL ROW, HER FACE UNDER THE STATUS"),
+                    in_skin("deepseek", lambda: top_screen(THREE, title_w=300))), top=48) +
+            row(col(1280, frame_label("THE FIRST PAGE: NO BACK, THE STATION'S MARK IN ITS PLACE"), first21()), top=48) +
+            row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN"),
                     in_skin("deepseek", first21)), top=48))
 
 
