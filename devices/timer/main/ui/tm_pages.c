@@ -327,7 +327,7 @@ static void review(tk_page_t *page) {
         shot_row((int)i, r, i);
     }
     tk_list_end();
-    tk_hints("Back", TK_JOB_BACK, "Start", TK_JOB_START);
+    tk_hints("Back", TK_JOB_BACK, "Ready", TK_JOB_START);
 }
 
 /* ---- a shot --------------------------------------------------------------------------------------------------------- */

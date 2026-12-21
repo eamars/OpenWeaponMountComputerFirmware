@@ -230,3 +230,40 @@ on the remote control counts LVGL's refreshes and how long each takes (`full`: t
   22 ms a frame on average, 28 at most (`perf start`, a swipe, `perf take`). Before, a row's width was set once, at
   rest, and a scroll's end left it as it was: the check that refits it compared against a list it had already let go.
 
+## 2026-12-22: her face alive, her touch, the RO's start, a hand on the timer
+
+**Her face** (36.10, the engine copied at the owner's word)
+- She is composed behind every screen of the timer (`devices/timer/main/her`, copied from XiaomanHID and cut: no
+  speech, wardrobe, layouts or agent), blinks, glances and eases between her pack's 19 expressions. Her pack is read
+  at start into PSRAM (2.1 MB). `her` on the remote control: who she is and what composing her costs; `her on [dim]`,
+  `her off`, `her face <expression>`.
+- Dimmed to half as she is composed (36.10: what is read over her reads). LVGL blending her at half opacity cost a
+  whole frame 61 ms and made the menu's scroll stutter; dimmed in her own frame, the screen copies her.
+- Measured on the StopWatch: a blink or a glance composed in 4 to 6 ms and drawn in about 6 ms; her whole face (an
+  expression) composed in 44 ms at most; the whole screen with her 38.6 ms (30 without her); the menu scrolled over
+  her 26 ms a frame on average, 32 at most (22 and 27 without her).
+- The sim does not draw her yet (`tools/sim/timer/her_view_sim.c` says she is not there).
+
+**Her touch** (the owner: scripted, no agent)
+- Her touch map (XiaomanHID's `touch_map.py`, copied) is baked into her pack. A tap that nothing on the screen takes,
+  while the timer is ready, makes her react by where it lands: her hair, bangs or chin a smile, her forehead a laugh,
+  an eye or a brow a wink, a cheek or an ear shy, her lips a tease, her nose, neck or chest surprised. Never during a
+  string or a stage. Checked by the remote's taps (the log names the place and the face); the capsule still opens the
+  menu.
+
+**The RO's start** (the owner: Blue twice, so the RO calls the start)
+- Blue in Ready makes ready (IPSC: "Ready" in the middle; PRS: "Ready" over the stage time; yellow Back); Blue again
+  starts, as the Start setting says ("On the button": the beep at once). Ready with nothing run shows 0.00 and "Ready,
+  then Start". The remote's `drill` presses twice. `timer_drill` and `timer_keep` PASS on this build.
+- Not yet as the boards draw it: boards 36.2, 36.3, 36.8 and 36.9 draw one press.
+
+**A hand on the timer heard as shots** (found: the owner's taps during a drill counted 18 shots more than 20)
+- A tap on the screen or a press of a button is a click at the microphone, as loud as the drill's clicks (-8 to
+  -9.5 dBFS); in PRS each press of Hit marked the shot and then counted its own click as a shot.
+- Built (the owner chose it over a loudness line): a sound 30 ms before to 60 ms after a press or a let-go of either
+  button or of the screen is not a shot, and a shot heard just before one is taken back (`handled=` in `run`).
+- **Not proven:** with the owner tapping during a drill, 17 sounds were taken out, yet some taps still counted and the
+  first clicks were lost (the times off by whole clicks). The press is stamped with the samples the audio task has
+  taken in, which may lag the click by more than the window, and a touch may be seen late. The log now gives each
+  press as `handled t=<ms>` on the clock of `sound t=`: taps by hand give the real offset, and the window follows it.
+

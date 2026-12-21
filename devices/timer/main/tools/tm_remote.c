@@ -414,13 +414,13 @@ static void cmd_run(void) {
         reply("@err busy");
         return;
     }
-    static const char *STATES[] = {"ready", "standby", "running"};
+    static const char *STATES[] = {"ready", "standby", "running", "armed"};
     const tm_run_t *r = &s_run_copy.run;
     size_t len = (size_t)snprintf(s_reply, s_reply_size,
                                   "@ok run face=%d timer=%s state=%s string=%" PRIu32 " result=%d kept=%d cut_short=%d"
-                                  " shots=%" PRIu32 " elapsed_ms=%" PRIu32 " stage_ms=%" PRIu32 " at_ms=",
+                                  " shots=%" PRIu32 " handled=%u elapsed_ms=%" PRIu32 " stage_ms=%" PRIu32 " at_ms=",
                                   s_run_copy.shown, r->timer == TM_TIMER_PRS ? "prs" : "ipsc", STATES[r->state],
-                                  r->string_no, r->has_result, r->kept, r->cut_short, r->shots, r->elapsed_ms,
+                                  r->string_no, r->has_result, r->kept, r->cut_short, r->shots, (unsigned)r->handled, r->elapsed_ms,
                                   tm_settings()->prs_stage_ms);
     for (uint32_t i = 0; i < r->shots && len + 24 < s_reply_size; i++) {
         len += (size_t)snprintf(s_reply + len, s_reply_size - len, "%s%" PRIu32 "%s%s%s", i ? "," : "",
@@ -471,6 +471,7 @@ static void cmd_drill(int argc, char **argv) {
         reply("@err drill <clicks 1-20> <every_ms 500-5000>");
         return;
     }
+    tm_face_press(TM_BUTTON_BLUE, false);      /* Ready, then Start */
     tm_face_press(TM_BUTTON_BLUE, false);
     reply("@ok drill clicks=%" PRIu32 " every_ms=%" PRIu32, clicks, every);
 }

@@ -319,25 +319,14 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    - **Shared once the timer uses it** (ADR-035's table): IBM Plex Sans Condensed and its generator are in
      `components/plex_fonts`, with the timer's sizes (64 and 96 for its words, its figures at 140); the same LVGL as
      the others.
-   - **Her face's engine from XiaomanHID,** where it lives and is proven (its `face_layers.c` and the clock in its
-     `face_view.c`; both projects are the owner's, under GPLv3): taken as a component, not copied, so one engine
-     moves her on both. XiaomanHID's tools bake her pack for the timer: a round layout of its own, and two faces
-     the timer adds (listening, and the beep). Her pack is about 5 MB a girl on XiaomanHID for its layouts; one
-     round layout is estimated at 2 to 3 MB (not measured), in a 16 MB flash beside two app slots. XiaomanHID
-     composes a whole frame of her in 25 to 29 ms (measured there, 280 x 456); the round's whole face is about a
-     third more pixels, and she is the whole screen while a string runs too. Measured on the StopWatch before her
-     screens are built on it.
-   - **Her speed, estimated from XiaomanHID's measurements** (the same ESP32-S3, the same PSRAM; the owner, 2026-12-21:
-     estimate from XiaomanHID until the StopWatch is measured). XiaomanHID composes a whole frame of her in 18 to 20 ms
-     with her layers in PSRAM (25 to 29 ms from flash), and 4 to 10 ms a frame on average while she blinks and
-     glances (only what changed is composed). The round is 1.34 times the pixels, so about 24 to 27 ms a whole frame
-     and 5 to 13 ms on average. Sending a whole frame to the panel at 80 MHz on four lines takes about 11 ms. So she
-     moves at 30 frames a second while she blinks and glances, and at 20 to 28 while her whole face changes (an
-     expression); the run's figures are drawn first and never wait for her.
-   - **Her pack's size, estimated:** XiaomanHID's pack is 1.95 MB a girl for a face 280 px across. Her face across
-     the round is 466 px, 2.8 times the pixels: about 3 to 5 MB a girl. The flash's `her` partition is 7.75 MB beside
-     two app slots of 4 MB (the app is 1.1 MB): one girl's pack fits; both girls' at once need the app slots cut to
-     about 2.5 MB each. To be decided when her pack is baked and measured.
+   - **Her face's engine copied from XiaomanHID** (its `face_pack.c`, `face_layers.c`, the clock in its
+     `face_view.c`, and its bake tools; both projects are the owner's, under GPLv3). The owner, 2026-12-22: copied, not
+     shared, as the timer changes much of it. It is in `devices/timer/main/her`, and `tools/her_face` bakes her round
+     pack from XiaomanHID's layer sets, which stay there. Her nose is at the round's middle (the owner, 2026-12-22).
+     `idf.py flash` writes the girl's pack (`HER_GIRL`) to the `her` partition. Measured on the StopWatch: see
+     progress.md (2026-12-22).
+   - **Her pack's size, measured:** 2.1 MB for Claude and 2.0 MB for DeepSeek, with her touch map, in the `her`
+     partition of 7.75 MB: both girls fit beside the two app slots.
    - **On the PC,** the sim draws her from the same pack through the same engine, so her screens are judged there
      first.
 

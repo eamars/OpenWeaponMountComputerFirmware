@@ -79,19 +79,26 @@ static void ipsc(const tm_run_t *r) {
         return;
     }
     tk_battery();
-    tk_pill("IPSC");
-    if (!r->has_result) {
+    if (r->state == TM_STATE_ARMED) {           /* made ready: Start is the RO's call */
         tk_caption(TK_CAP_Y, "IPSC");
         tk_middle("Ready");
         tk_caption(TK_LINE_Y, start_words(r, true));
-        tk_hints(NULL, TK_JOB_NONE, "Start", TK_JOB_RUN);
+        tk_hints("Back", TK_JOB_RUN, "Start", TK_JOB_RUN);
+        return;
+    }
+    tk_pill("IPSC");
+    if (!r->has_result) {
+        tk_caption(TK_CAP_Y, "IPSC");
+        tk_number("0.00", TK_CAPTION);
+        tk_caption(TK_LINE_Y, "Ready, then Start");
+        tk_hints(NULL, TK_JOB_NONE, "Ready", TK_JOB_RUN);
         return;
     }
     snprintf(a, sizeof a, "String %u%s", (unsigned)r->string_no, r->kept ? ", kept" : "");
     tk_caption(TK_CAP_Y, a);
     if (!last) {
         tk_tag_words(TM_ROUND_R - 22, "No shots heard");
-        tk_hints(NULL, TK_JOB_NONE, "Start", TK_JOB_RUN);    /* Microphone (36.5) waits for its page (36.4) */
+        tk_hints(NULL, TK_JOB_NONE, "Ready", TK_JOB_RUN);    /* Microphone (36.5) waits for its page (36.4) */
         return;
     }
     tk_seconds(a, sizeof a, r->elapsed_ms);
@@ -107,7 +114,7 @@ static void ipsc(const tm_run_t *r) {
         snprintf(a, sizeof a, "%u shot%s \xC2\xB7 first %s", (unsigned)counted, counted == 1 ? "" : "s", b);
     }
     tk_body(TK_LINE_Y, a);
-    tk_hints("Review", TK_JOB_REVIEW, "Start", TK_JOB_RUN);
+    tk_hints("Review", TK_JOB_REVIEW, "Ready", TK_JOB_RUN);
 }
 
 /* ---- PRS (board 36.3) ----------------------------------------------------------------------------------------------- */
@@ -160,13 +167,21 @@ static void prs(const tm_run_t *r) {
         return;
     }
     tk_battery();
+    if (r->state == TM_STATE_ARMED) {           /* made ready: Start is the RO's call */
+        tk_caption(TK_CAP_Y, "Ready");
+        tk_mmss(a, sizeof a, tm_settings()->prs_stage_ms, false);
+        tk_number(a, TK_WHITE);
+        tk_caption(TK_LINE_Y, start_words(r, true));
+        tk_hints("Back", TK_JOB_RUN, "Start", TK_JOB_RUN);
+        return;
+    }
     tk_pill("PRS");
     if (!r->has_result) {
         tk_caption(TK_CAP_Y, "Stage time");
         tk_mmss(a, sizeof a, tm_settings()->prs_stage_ms, false);
         tk_number(a, TK_WHITE);
         tk_caption(TK_LINE_Y, warn_words());
-        tk_hints(NULL, TK_JOB_NONE, "Start", TK_JOB_RUN);
+        tk_hints(NULL, TK_JOB_NONE, "Ready", TK_JOB_RUN);
         return;
     }
     const char *cap = r->cut_short ? "Kept" : r->kept ? "Time, kept" : "Time";
@@ -197,7 +212,7 @@ static void prs(const tm_run_t *r) {
         snprintf(a, sizeof a, "hits of %u \xC2\xB7 last %s", (unsigned)in_time, b);
     }
     tk_body(TK_LINE_Y, a);
-    tk_hints("Review", TK_JOB_REVIEW, "Start", TK_JOB_RUN);
+    tk_hints("Review", TK_JOB_REVIEW, "Ready", TK_JOB_RUN);
 }
 
 /* ---- the screen ----------------------------------------------------------------------------------------------------- */
