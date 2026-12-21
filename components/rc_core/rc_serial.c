@@ -38,9 +38,25 @@ EXT_RAM_BSS_ATTR static char rc_serial_line[RC_LINE_MAX + 1];
 EXT_RAM_BSS_ATTR static char rc_serial_reply[RC_SERIAL_REPLY_SIZE];
 
 
-// A command's lines before its reply (the snap data), on the console as they come
+// A command's lines before its reply (the snap data), each whole into the console's driver, waiting while the PC reads.
+// The console's own writes wait 50 ms at most, then drop the rest without waiting: a large screen's snap was lost
+// and kept its task from ever yielding. A line the PC does not take within the wait ends the command's lines.
+#define RC_SERIAL_LINE_WAIT_MS 1000
+EXT_RAM_BSS_ATTR static char rc_serial_out[RC_SERIAL_REPLY_SIZE + 1];
+static bool rc_serial_out_stalled;
+
 static void rc_serial_write_line(const char *line, void *ctx) {
-    printf("%s\n", line);
+    if (rc_serial_out_stalled) {
+        return;
+    }
+    int n = snprintf(rc_serial_out, sizeof(rc_serial_out), "%s\n", line);
+    if (n >= (int)sizeof(rc_serial_out)) {
+        n = sizeof(rc_serial_out) - 1;
+    }
+    flockfile(stdout);      // the log's lines are not split by ours
+    fflush(stdout);
+    rc_serial_out_stalled = usb_serial_jtag_write_bytes(rc_serial_out, n, pdMS_TO_TICKS(RC_SERIAL_LINE_WAIT_MS)) != n;
+    funlockfile(stdout);
 }
 
 
@@ -86,6 +102,7 @@ static void rc_serial_task(void *p) {
                         rc_serial_line[line_len] = '\0';
 
                         rc_serial_park_if_requested();
+                        rc_serial_out_stalled = false;
                         rc_serial_config->execute(rc_serial_line, rc_serial_reply, sizeof(rc_serial_reply),
                                                   rc_serial_write_line, NULL);
                         rc_serial_print_reply();

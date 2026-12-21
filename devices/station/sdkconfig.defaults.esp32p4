@@ -6,6 +6,9 @@ CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_SPEED_200M=y
+# The code and its constants run from the PSRAM, as the unit's do: a flash write then keeps the cache on, so the
+# settings can be saved from a task whose stack is in the PSRAM (the Kestrel service's); without it that asserts
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
 CONFIG_FREERTOS_HZ=1000
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y

@@ -136,6 +136,8 @@ st_power_t st_platform_power(void);
 void st_platform_set_fast_charge(bool on);
 void st_platform_set_usb_out(bool on);
 void st_platform_switch_off(void);
+/* The supply's registers as read now, for the remote control (reads only): the monitor's and the charger's pins */
+void st_platform_power_regs(char *out, size_t len);
 
 /* The clock: set from a source ("typed", "Kestrel", "Wi-Fi") as local time; how it was last set, "" never */
 bool st_platform_set_time(int year, int month, int day, int hour, int minute, const char *how);

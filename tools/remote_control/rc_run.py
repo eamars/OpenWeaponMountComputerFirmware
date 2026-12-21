@@ -53,6 +53,9 @@ DEFAULT_SNAP_DIR = DEFAULT_LOG_DIR / "snaps"
 PANEL_CORNER_RADIUS_PX = 30
 
 COMMAND_TIMEOUT_S = 5.0
+SNAP_TIMEOUT_S = 60.0     # the station's 1280 x 720 screen, a picture behind it: some MB of data
+SNAP_LINE_TRIES = 3       # a lost snap line asked for again at most this many times
+SNAP_PAIRS_BYTES = 384    # a snap line's pairs, all but the last (components/rc_snap)
 READY_TIMEOUT_S = 60.0
 READY_PROBE_PERIOD_S = 2.0
 STATS_PERIOD_S = 30.0
@@ -243,6 +246,29 @@ def find_units() -> list:
     return sorted(found.items())
 
 
+def _pixel_count(chunks) -> int:
+    """How many pixels a snap's run-length pairs cover."""
+    return sum(count for count, _ in struct.iter_unpack("<HH", b"".join(chunks)))
+
+
+def _snap_line(item: str, lines: int):
+    """A numbered snap line ("<i> <base64>") as (i, its pairs), or (None, None) when it arrived short or broken.
+
+    Every line but the last holds 96 pairs (384 bytes); the last one is checked by the image's pixel count.
+    """
+    number, _, data = item.partition(" ")
+    if not number.isdigit():
+        return None, None
+    index = int(number)
+    try:
+        pairs = base64.b64decode(data, validate=True)
+    except ValueError:
+        return None, None
+    if index >= lines or len(pairs) % 4 or (index < lines - 1 and len(pairs) != SNAP_PAIRS_BYTES):
+        return None, None
+    return index, pairs
+
+
 class Session:
     """One session, over the serial console or Wi-Fi: port, log file, reply matching, marker counting and readings."""
 
@@ -292,6 +318,7 @@ class Session:
         self.last_stats_time = None
         self.snap_header = None   # "@snap <w> <h> <format>" of the screen copy being received
         self.snap_data = []       # its "@sd" base64 lines
+        self.station = False      # the device is a planning station (its `state` says so)
 
     def close(self):
         """Close the port and the log file."""
@@ -325,6 +352,11 @@ class Session:
         deadline = time.monotonic() + duration_s
         while True:
             chunk = self.port.read(4096)
+            while len(chunk) % 4096 == 0 and chunk:     # more waiting: a large snap outruns one read a poll
+                more = self.port.read(4096)
+                chunk += more
+                if len(more) < 4096:
+                    break
             if chunk:
                 self.rx_buffer += chunk
                 *complete, self.rx_buffer = self.rx_buffer.split(b"\n")
@@ -409,6 +441,7 @@ class Session:
             reply = self._exchange("state", READY_PROBE_PERIOD_S)
             if reply is not None and reply.startswith("@ok"):
                 self.booting = False
+                self.station = reply.startswith("@ok station")     # a square panel: no corners to mark
                 print(f"ready: {reply}")
                 # Probes sent while the device booted may be answered in a burst; drop those answers
                 self.pump(READY_DRAIN_S)
@@ -419,16 +452,17 @@ class Session:
         self.failures.append(f"device not ready within {READY_TIMEOUT_S:.0f} s")
         return False
 
-    def command(self, line: str) -> str:
+    def command(self, line: str, timeout_s: float = COMMAND_TIMEOUT_S) -> str:
         """Send one command, record a failure unless it answers @ok, and return the reply.
 
         Args:
             line: Command line without line ending, e.g. "rot 1".
+            timeout_s: How long to wait for the reply.
 
         Returns:
             The reply line, or an empty string on timeout.
         """
-        reply = self._exchange(line, COMMAND_TIMEOUT_S)
+        reply = self._exchange(line, timeout_s)
         if reply is None:
             self.failures.append(f"timeout: {line}")
             print(f"> {line}\n  (no reply)")
@@ -443,6 +477,9 @@ class Session:
     def snap(self, path: pathlib.Path) -> bool:
         """Copy the screen (`snap`) and save it as a PNG; the panel's rounded corners are tinted red.
 
+        Lines that arrive numbered ("@sd <i> <data>") and are lost or short are asked for again (`snap line <i>`):
+        the station's USB console loses a packet now and then, which on its large screen leaves no copy whole.
+
         Args:
             path: PNG file to write.
 
@@ -451,25 +488,57 @@ class Session:
         """
         self.snap_header = None
         self.snap_data = []
-        reply = self.command("snap")
+        reply = self.command("snap", SNAP_TIMEOUT_S)
         if not reply.startswith("@ok snap") or self.snap_header is None:
             return False
         _, width, height, fmt = self.snap_header.split()
         width, height = int(width), int(height)
         lines = int(reply.split("lines=")[1])
-        if fmt != "rgb565rle" or len(self.snap_data) != lines:
-            self.failures.append(f"snap: {len(self.snap_data)} of {lines} data lines")
+        if fmt != "rgb565rle":
+            self.failures.append(f"snap: format {fmt}")
             return False
 
-        pairs = b"".join(base64.b64decode(chunk) for chunk in self.snap_data)
+        numbered = bool(self.snap_data) and " " in self.snap_data[0]
+        if not numbered:        # a unit from before the lines were numbered: all or nothing
+            if len(self.snap_data) != lines:
+                self.failures.append(f"snap: {len(self.snap_data)} of {lines} data lines")
+                return False
+            chunks = [base64.b64decode(chunk) for chunk in self.snap_data]
+        else:
+            got = {}
+            for item in self.snap_data:
+                index, data = _snap_line(item, lines)
+                if index is not None:
+                    got[index] = data
+            for index in range(lines):
+                for _ in range(SNAP_LINE_TRIES):
+                    if index in got:
+                        break
+                    self.snap_data = []
+                    if self.command(f"snap line {index}").startswith("@ok") and self.snap_data:
+                        number, data = _snap_line(self.snap_data[-1], lines)
+                        if number == index:
+                            got[index] = data
+                if index not in got:
+                    self.failures.append(f"snap: line {index} of {lines} lost")
+                    return False
+            chunks = [got[i] for i in range(lines)]
+            # the last line has no fixed length: a short one shows only in the count, and is asked for once more
+            if _pixel_count(chunks) != width * height:
+                self.snap_data = []
+                if self.command(f"snap line {lines - 1}").startswith("@ok") and self.snap_data:
+                    number, data = _snap_line(self.snap_data[-1], lines)
+                    if number == lines - 1:
+                        chunks[-1] = data
+
         pixels = []
-        for count, value in struct.iter_unpack("<HH", pairs):
+        for count, value in struct.iter_unpack("<HH", b"".join(chunks)):
             pixels.extend([value] * count)
         if len(pixels) != width * height:
             self.failures.append(f"snap: {len(pixels)} pixels, expected {width * height}")
             return False
 
-        write_snap_png(path, width, height, pixels)
+        write_snap_png(path, width, height, pixels, 0 if self.station else PANEL_CORNER_RADIUS_PX)
         self._write_log("#", f"snap saved: {path}")
         print(f"snap: {path}")
         return True
@@ -578,9 +647,9 @@ def outside_panel(x: int, y: int, width: int, height: int, radius: int = PANEL_C
     return (x - cx) ** 2 + (y - cy) ** 2 > radius ** 2
 
 
-def write_snap_png(path: pathlib.Path, width: int, height: int, pixels: list):
-    """Write RGB565 pixels as an RGB PNG; pixels the panel cannot show are tinted red, so content cut by a
-    corner stands out."""
+def write_snap_png(path: pathlib.Path, width: int, height: int, pixels: list, radius: int = PANEL_CORNER_RADIUS_PX):
+    """Write RGB565 pixels as an RGB PNG; pixels the panel cannot show (its corners rounded by `radius`, the unit's)
+    are tinted red, so content cut by a corner stands out."""
     rows = bytearray()
     for y in range(height):
         rows.append(0)  # PNG filter: none
@@ -589,7 +658,7 @@ def write_snap_png(path: pathlib.Path, width: int, height: int, pixels: list):
             r = ((v >> 11) & 0x1F) * 255 // 31
             g = ((v >> 5) & 0x3F) * 255 // 63
             b = (v & 0x1F) * 255 // 31
-            if outside_panel(x, y, width, height):
+            if radius and outside_panel(x, y, width, height, radius):
                 r, g, b = (r + 255) // 2, g // 2, b // 2
             rows += bytes((r, g, b))
 

@@ -8,6 +8,7 @@
 #include "esp_crc.h"
 #include "esp_heap_caps.h"
 #include "esp_mac.h"
+#include "soc/soc_caps.h"
 #include <inttypes.h>
 #include <stdio.h>
 
@@ -147,8 +148,13 @@ esp_err_t load_config_grown(const char *ns, void *cfg, const void *default_cfg, 
 
 void unit_number(char *buf, size_t size) {
     // As the Kestrel HUD name has been since ADR-007, so a unit paired with a Kestrel keeps its name
+    // A chip with no radio of its own (the station's P4) has no Bluetooth address: its factory address instead
     uint8_t mac[6] = {0};
+#if SOC_BT_SUPPORTED
     esp_read_mac(mac, ESP_MAC_BT);
+#else
+    esp_read_mac(mac, ESP_MAC_EFUSE_FACTORY);
+#endif
     uint32_t number = ((uint32_t) mac[3] << 16 | mac[4] << 8 | mac[5]) % 10000000;
     snprintf(buf, size, "%07" PRIu32, number);
 }

@@ -153,8 +153,13 @@ static void snap_job(void *arg) {
     }
 }
 
+/* The copy stays until the next snap, so a line the PC lost can be asked for again (`snap line <i>`): the station's
+ * USB console loses a packet now and then, which on a screen of some MB leaves no copy whole */
 static void cmd_snap(void) {
-    s_snap = NULL;
+    if (s_snap) {
+        lv_draw_buf_destroy(s_snap);
+        s_snap = NULL;
+    }
     if (!lv_display_get_default() || !in_lvgl(snap_job, NULL)) {
         reply("@err busy");
         return;
@@ -165,9 +170,18 @@ static void cmd_snap(void) {
     }
     uint32_t w = s_snap->header.w, h = s_snap->header.h;
     uint32_t lines = rc_snap_print(s_snap->data, w, h, s_snap->header.stride, snap_line, NULL);
-    lv_draw_buf_destroy(s_snap);
-    s_snap = NULL;
     reply("@ok snap %" PRIu32 " %" PRIu32 " lines=%" PRIu32, w, h, lines);
+}
+
+static void cmd_snap_line(uint32_t index) {
+    if (!s_snap) {
+        reply("@err no snap");
+    } else if (!rc_snap_print_line(s_snap->data, s_snap->header.w, s_snap->header.h, s_snap->header.stride, index,
+                                   snap_line, NULL)) {
+        reply("@err no such line");
+    } else {
+        reply("@ok snap line %" PRIu32, index);
+    }
 }
 
 /* ---- tap: a finger of its own --------------------------------------------------------------------------------------- */
@@ -299,8 +313,13 @@ static void cmd_power(int argc, char **argv) {
         st_platform_set_fast_charge(atoi(argv[2]) != 0);
     } else if (argc == 3 && strcmp(argv[1], "usb") == 0) {
         st_platform_set_usb_out(atoi(argv[2]) != 0);
+    } else if (argc == 2 && strcmp(argv[1], "regs") == 0) {
+        char regs[200];
+        st_platform_power_regs(regs, sizeof regs);
+        reply("@ok power regs %s", regs);
+        return;
     } else if (argc != 1) {
-        reply("@err power [fast 0|1 | usb 0|1]");
+        reply("@err power [fast 0|1 | usb 0|1 | regs]");
         return;
     }
     st_power_t p = st_platform_power();
@@ -428,6 +447,8 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         reply("@ok help state snap tap key open rot ls lastreset reboot power motion time beep kestrel wifi ota");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
+    } else if (strcmp(argv[0], "snap") == 0 && argc == 3 && strcmp(argv[1], "line") == 0) {
+        cmd_snap_line((uint32_t)strtoul(argv[2], NULL, 10));
     } else if (strcmp(argv[0], "snap") == 0) {
         cmd_snap();
     } else if (strcmp(argv[0], "tap") == 0 && argc >= 3) {

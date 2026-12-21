@@ -342,6 +342,10 @@ void st_platform_set_usb_out(bool on) {
 void st_platform_switch_off(void) {
 }
 
+void st_platform_power_regs(char *out, size_t len) {
+    snprintf(out, len, "none on a PC");
+}
+
 bool st_platform_set_time(int year, int month, int day, int hour, int minute, const char *how) {
     (void)year;
     (void)month;

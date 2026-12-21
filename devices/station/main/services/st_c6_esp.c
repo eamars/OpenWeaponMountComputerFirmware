@@ -28,7 +28,7 @@ static const char *TAG = "c6";
 static char s_status[48] = "off";
 static volatile bool s_up;          /* answering: its Wi-Fi and Bluetooth can be used */
 
-#define RADIO_CHUNK 1500                /* bytes a write, as ESP-Hosted's own example */
+#define RADIO_CHUNK 1024                /* bytes a write: within one SDIO frame with its headers, for the Tab5's 1.4.1 */
 #define RADIO_TRIES 2                   /* an image put on the C6 at most this many times */
 
 static void set_status(const char *words, int code) {
@@ -77,9 +77,15 @@ static bool radio_wanted(const char *id) {
 static void radio_put(const uint8_t *image, size_t len, const char *id, const esp_hosted_coprocessor_fwver_t *v) {
     ESP_LOGW(TAG, "the C6 runs another radio: putting this firmware's on it (%u bytes)", (unsigned)len);
     esp_err_t err = esp_hosted_cp_ota_begin();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "the C6 refused to begin: %d", err);
+    }
     for (size_t at = 0; err == ESP_OK && at < len; at += RADIO_CHUNK) {
         size_t n = len - at < RADIO_CHUNK ? len - at : RADIO_CHUNK;
         err = esp_hosted_cp_ota_write(image + at, n);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "the C6 refused the write at %u of %u: %d", (unsigned)at, (unsigned)len, err);
+        }
         if (at % (64 * RADIO_CHUNK) == 0) {
             char s[24];
             snprintf(s, sizeof s, "updating %u%%", (unsigned)(at * 100 / len));
@@ -88,6 +94,9 @@ static void radio_put(const uint8_t *image, size_t len, const char *id, const es
     }
     if (err == ESP_OK) {
         err = esp_hosted_cp_ota_end();
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "the C6 refused the image at its end: %d", err);
+        }
     }
     /* a C6 from ESP-Hosted 2.6 on switches to the new image when asked; an older one does when the image ends */
     if (err == ESP_OK && (v->major1 > 2 || (v->major1 == 2 && v->minor1 > 5))) {
