@@ -11,6 +11,7 @@
 
 #include "lvgl.h"
 #include "plex_fonts.h"
+#include "her_view.h"
 #include "tm_kit.h"
 #include "tm_pages.h"
 #include "tm_run.h"
@@ -251,6 +252,7 @@ void tm_ui_button(tm_button_t button, bool held) {
 }
 
 void tm_ui_stop(void) {
+    her_view_delete();
     if (s_clock) {
         lv_timer_delete(s_clock);
         s_clock = NULL;
@@ -259,12 +261,38 @@ void tm_ui_stop(void) {
     tk_round = NULL;                        /* the screen's parts go with the screen's next owner */
 }
 
+/* Her face behind the timer's screens, when a pack of hers is in flash (RAM only until Settings, Screen is built);
+ * dimmed so what is read over her reads (36.10: half) */
+static bool s_her = true;
+static uint8_t s_her_dim = 128;
+
+void tm_ui_her(bool on, uint8_t dim) {
+    s_her = on;
+    s_her_dim = dim;
+    if (!tk_round) {
+        return;
+    }
+    if (on && her_present()) {
+        if (her_view_shown()) {
+            her_view_dim(dim);
+        } else {
+            her_view_create(lv_obj_get_parent(tk_round), dim);
+        }
+    } else {
+        her_view_delete();
+    }
+}
+
 void tm_ui_start(void) {
     lv_obj_t *scr = lv_screen_active();
+    her_view_delete();
     lv_obj_clean(scr);
     lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_set_scrollable(scr, false);
+    if (s_her && her_present()) {
+        her_view_create(scr, s_her_dim);
+    }
     tk_round = lv_obj_create(scr);
     lv_obj_remove_style_all(tk_round);
     lv_obj_set_size(tk_round, TM_ROUND_D, TM_ROUND_D);

@@ -1,0 +1,51 @@
+{
+ "about": "How a face of layers moves (ADR-007's animation stage), for every character unless her own characters/<name>/animation.json changes part of it. animation.py checks it against her layer set and compiles it into her face pack, which the board reads. Times in ms.",
+ "expressions": {
+  "about": "Each expression as the seed of each part. glances: she looks around with it. turn: her head's small turn with it, [across, up-down] as a share of a full turn (+ is right and down on the screen). when: what it shows, for whichever agent chooses her face; an expression without it is not offered.",
+  "neutral": {"eyeL": "calm", "eyeR": "calm", "brows": "calm", "mouth": "calm", "face": "calm", "glances": true, "when": "at rest, calm"},
+  "happy": {"eyeL": "happy", "eyeR": "happy", "brows": "happy", "mouth": "happy", "face": "calm", "turn": [0, -0.3], "when": "pleased, a happy smile with your eyes closed"},
+  "laugh": {"eyeL": "laugh", "eyeR": "laugh", "brows": "laugh", "mouth": "laugh", "face": "calm", "turn": [0, -0.3], "when": "something is funny"},
+  "wink": {"eyeL": "calm", "eyeR": "happy", "brows": "calm", "mouth": "happy", "face": "calm", "when": "playful, a cheeky wink"},
+  "shy": {"eyeL": "shy", "eyeR": "shy", "brows": "shy", "mouth": "shy", "face": "shy", "turn": [-0.4, 0.7], "when": "embarrassed or flattered, blushing"},
+  "surprised": {"eyeL": "surprised", "eyeR": "surprised", "brows": "surprised", "mouth": "surprised", "face": "calm", "turn": [0, -0.5], "when": "startled or amazed"},
+  "thinking": {"eyeL": "thinking", "eyeR": "thinking", "brows": "thinking", "mouth": "thinking", "face": "calm", "turn": [0.6, -0.7], "when": "working something out"},
+  "sad": {"eyeL": "sad", "eyeR": "sad", "brows": "sad", "mouth": "sad", "face": "calm", "turn": [0, 0.8], "when": "hurt or let down"},
+  "pout": {"eyeL": "pout", "eyeR": "pout", "brows": "pout", "mouth": "pout", "face": "calm", "turn": [0.4, 0], "when": "a little cross, pouting"},
+  "sleepy": {"eyeL": "sleepy", "eyeR": "sleepy", "brows": "calm", "mouth": "calm", "face": "calm", "turn": [0, 0.5], "when": "tired, drowsy"},
+  "dizzy": {"eyeL": "dizzy", "eyeR": "dizzy", "brows": "dizzy", "mouth": "dizzy", "face": "calm", "when": "dizzy, spun or shaken about"},
+  "smile": {"eyeL": "smile", "eyeR": "smile", "brows": "smile", "mouth": "smile", "face": "calm", "when": "content, friendly"},
+  "angry": {"eyeL": "angry", "eyeR": "angry", "brows": "angry", "mouth": "angry", "face": "calm", "turn": [0, 0.3], "when": "angry, really cross"},
+  "disgust": {"eyeL": "disgust", "eyeR": "disgust", "brows": "disgust", "mouth": "disgust", "face": "disgust", "turn": [0, -0.6], "when": "disgusted, looking down on something gross"},
+  "sulk": {"eyeL": "closed", "eyeR": "closed", "brows": "pout", "mouth": "pout", "face": "calm", "turn": [0.9, -0.5], "when": "sulking, ignoring someone on purpose"},
+  "sultry": {"eyeL": "sultry", "eyeR": "sultry", "brows": "sultry", "mouth": "sultry", "face": "sultry", "when": "flirting, seductive"},
+  "flushed": {"eyeL": "flushed", "eyeR": "flushed", "brows": "flushed", "mouth": "flushed", "face": "flushed", "turn": [0, 0.3], "when": "flustered and breathless, overwhelmed"},
+  "kiss": {"eyeL": "kiss", "eyeR": "kiss", "brows": "kiss", "mouth": "kiss", "face": "kiss", "turn": [0, -0.3], "when": "offering a kiss"},
+  "tease": {"eyeL": "calm", "eyeR": "happy", "brows": "calm", "mouth": "tease", "face": "calm", "when": "teasing, sticking your tongue out"}
+ },
+ "moments": {
+  "about": "Faces nobody holds for long: shown for ms, then settled into another (null: back to the one before).",
+  "happy": ["smile", 2500], "laugh": ["smile", 2000], "wink": ["smile", 700], "surprised": [null, 1500], "dizzy": [null, 2500],
+  "kiss": ["smile", 1800], "tease": ["smile", 1500]
+ },
+ "blink": {
+  "about": "Her lids, each held so long; a double blink one time in double_in; a blink every so often (from, to).",
+  "once": [["sleepy", 40], ["closed", 70], ["sleepy", 50]],
+  "twice": [["sleepy", 40], ["closed", 70], ["sleepy", 50], ["closed", 60], ["sleepy", 40]],
+  "double_in": 7,
+  "every": [2500, 6000],
+  "dip": {"about": "Under her lids her irises turn down and toward her nose, as shares of the eye white's width.", "down": 0.10, "in": 0.04}
+ },
+ "looks": {
+  "about": "Where she looks: her irises as a share of the eye white's width and height, and her head's turn with them.",
+  "left": {"gaze": [-0.2, 0], "turn": [-1, 0]},
+  "right": {"gaze": [0.2, 0], "turn": [1, 0]},
+  "up": {"gaze": [0, -0.15], "turn": [0, -1]},
+  "down": {"gaze": [0, 0.12], "turn": [0, 1]}
+ },
+ "glance": {"about": "She looks aside for look ms, at you for rest ms, and first after a look she was told: after.", "look": [700, 1800], "rest": [2500, 7000], "after": [1500, 4000]},
+ "talk": {"about": "While she talks her mouth changes every so often to one of these (null: her expression's own).", "every": [90, 150], "mouths": ["talk_a", "talk", "surprised", "talk", "talk_a", null]},
+ "change": {
+  "about": "Between expressions: her irises, brows, gaze and head ease this share of the way each 10 ms; an eye opening or shutting shows these lids so long; her blush fades over blush ms. A change of what she wears (ADR-013) takes wear ms: the new item fades in over the old in its first half, the old fades out in its second.",
+  "ease": 0.12, "pass": ["sleepy", 50], "blush": 300, "wear": 800
+ }
+}

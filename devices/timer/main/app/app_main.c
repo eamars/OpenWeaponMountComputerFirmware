@@ -15,6 +15,7 @@
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "her_view.h"
 #include "nvs_flash.h"
 #include "tm_audio.h"
 #include "tm_board.h"
@@ -69,6 +70,9 @@ void app_main(void) {
     if (tm_board_start() == ESP_OK) {
         bool screen = tm_display_start(LVGL_TASK_STACK) == ESP_OK;
         tm_audio_start();                       /* before the face, which listens from its first frame */
+        if (screen) {
+            her_pack_start();                   /* reads flash: here, on this task's internal stack */
+        }
         if (screen) {
             lvgl_port_lock(0);
             lv_async_call(ui_start, NULL);

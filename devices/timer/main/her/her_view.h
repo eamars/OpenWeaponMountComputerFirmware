@@ -1,0 +1,37 @@
+#ifndef HER_VIEW_H
+#define HER_VIEW_H
+
+/* Her face alive behind the timer's screens (ADR-036, 36.10): composed from her pack in the `her` partition
+ * (face_pack, face_layers, copied from XiaomanHID) and moved by XiaomanHID's clock: she blinks, glances about, and
+ * eases from one expression to the next. On the LVGL task only, but her_pack_start. */
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "lvgl.h"
+
+/* Map her pack and copy it into PSRAM. Flash work: call on a task whose stack is in internal RAM (app_main) */
+void her_pack_start(void);
+
+/* Whether a pack of hers is in flash */
+bool her_present(void);
+
+/* Her face as the bottom of `parent`, at the round's place, composed and moving; `dim` 0 (none) to 255 (black) */
+void her_view_create(lv_obj_t *parent, uint8_t dim);
+
+/* Her face taken away (its timer stopped); her frame is kept for the next */
+void her_view_delete(void);
+
+bool her_view_shown(void);
+
+/* An expression of her pack's ("calm", "happy", "laugh"...); false when she has none of that name */
+bool her_view_express(const char *name);
+
+void her_view_dim(uint8_t dim);
+
+/* Her name, and what composing her has cost since the last call: frames, their mean and longest time, the share of
+ * the round composed */
+const char *her_name(void);
+void her_view_stats(uint32_t *frames, uint32_t *mean_us, uint32_t *max_us, uint32_t *area_pct);
+
+#endif

@@ -140,6 +140,7 @@ REPLY_PREFIXES = {
     "drill": "@ok drill",
     "timer": "@ok timer ",
     "perf": "@ok perf",
+    "her": "@ok her",
 }
 FAILURE_MARKERS = (
     RESET_MARKER,

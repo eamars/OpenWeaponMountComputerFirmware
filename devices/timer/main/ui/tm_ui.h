@@ -16,5 +16,8 @@ void tm_ui_start(void);
 /* The face no longer shown: it stops following the run (before the screen is cleaned for another) */
 void tm_ui_stop(void);
 
+/* Her face behind the screens, or not; dim 0 (none) to 255 */
+void tm_ui_her(bool on, uint8_t dim);
+
 /* A button pressed (held: Blue held 1 s, after its press): it does what its word on the rim says. In the run's task */
 void tm_ui_button(tm_button_t button, bool held);

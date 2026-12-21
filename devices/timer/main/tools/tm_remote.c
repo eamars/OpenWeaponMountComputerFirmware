@@ -31,6 +31,8 @@
 #include "tm_board.h"
 #include "tm_display.h"
 #include "tm_face.h"
+#include "tm_ui.h"
+#include "her_view.h"
 #include "tm_network.h"
 #include "tm_settings.h"
 
@@ -305,6 +307,48 @@ static void parts_job(void *arg) {
     draw_whole_us();
 }
 
+/* ---- her face ---------------------------------------------------------------------------------------------------- */
+
+static struct {
+    int argc;
+    char *const *argv;
+    bool ok;
+} s_her_cmd;
+
+static void her_job(void *arg) {
+    (void)arg;
+    int argc = s_her_cmd.argc;
+    char *const *argv = s_her_cmd.argv;
+    s_her_cmd.ok = true;
+    if (argc >= 2 && strcmp(argv[1], "on") == 0) {
+        tm_ui_her(true, argc >= 3 ? (uint8_t)atoi(argv[2]) : 128);
+    } else if (argc == 2 && strcmp(argv[1], "off") == 0) {
+        tm_ui_her(false, 0);
+    } else if (argc == 3 && strcmp(argv[1], "face") == 0) {
+        s_her_cmd.ok = her_view_express(argv[2]);
+    } else if (argc != 1) {
+        s_her_cmd.ok = false;
+    }
+}
+
+/* her: who, and what composing her has cost since last asked; her on [dim] | off | face <expression> */
+static void cmd_her(int argc, char *const *argv) {
+    s_her_cmd.argc = argc;
+    s_her_cmd.argv = argv;
+    if (!lv_display_get_default() || !in_lvgl(her_job, NULL)) {
+        reply("@err busy");
+        return;
+    }
+    if (!s_her_cmd.ok) {
+        reply("@err her [on [dim 0-255] | off | face <expression>]");
+        return;
+    }
+    uint32_t frames, mean_us, max_us, area;
+    her_view_stats(&frames, &mean_us, &max_us, &area);
+    reply("@ok her girl=%s present=%d shown=%d frames=%" PRIu32 " compose_mean_ms=%.1f compose_max_ms=%.1f area_pct=%"
+          PRIu32, her_name(), her_present(), her_view_shown(), frames, mean_us / 1000.0f, max_us / 1000.0f, area);
+}
+
 /* ---- the board ------------------------------------------------------------------------------------------------------ */
 
 static void cmd_power(void) {
@@ -486,7 +530,7 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
         reply("@err empty");
     } else if (strcmp(c, "help") == 0) {
         reply("@ok help state snap tap lastreset reboot power off i2c reg pin bright vib touch beep sweep listen vol "
-              "gain audio face check button shot run drill timer swipe perf wifi");
+              "gain audio face check button shot run drill timer swipe perf her wifi");
     } else if (strcmp(c, "wifi") == 0) {
         cmd_wifi(argc, argv);
     } else if (strcmp(c, "pin") == 0 && argc == 3) {
@@ -533,6 +577,8 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
             tm_board_vibrate((uint32_t)ms, argc >= 3 ? atoi(argv[2]) : 100);
             reply("@ok vib %d", ms);
         }
+    } else if (strcmp(c, "her") == 0) {
+        cmd_her(argc, argv);
     } else if (strcmp(c, "perf") == 0 && argc == 2 && strcmp(argv[1], "parts") == 0) {
         s_parts[0] = 0;
         if (!in_lvgl(parts_job, NULL)) {

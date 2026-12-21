@@ -2,3 +2,4 @@
 pyserial    # tools/remote_control: the unit's USB console
 zeroconf    # scripts/ota_host.py: announces owmc_update.local
 pillow      # tools/remote_control/ui_snaps.py: compares screen snaps
+numpy       # tools/her_face/bake_her.py: bakes her face for the timer
