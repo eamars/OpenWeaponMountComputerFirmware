@@ -263,6 +263,9 @@ typedef struct {
     bool drew;
     uint32_t frames, flushes;
     int64_t total_us, max_us, flush_us, wait_us;
+    uint32_t marked;                            /* areas marked to draw again, and the largest of them */
+    int32_t largest;
+    lv_area_t largest_area;
 } perf_t;
 static perf_t s_perf;
 static bool s_perf_on;
@@ -276,6 +279,16 @@ static void perf_event(lv_event_t *e) {
     case LV_EVENT_FLUSH_FINISH: s_perf.flush_us += now - s_perf.flush_at; break;
     case LV_EVENT_FLUSH_WAIT_START: s_perf.wait_at = now; break;
     case LV_EVENT_FLUSH_WAIT_FINISH: s_perf.wait_us += now - s_perf.wait_at; break;
+    case LV_EVENT_INVALIDATE_AREA: {             /* what was marked to draw again: how many, and the largest */
+        const lv_area_t *a = lv_event_get_param(e);
+        int32_t size = lv_area_get_size(a);
+        s_perf.marked++;
+        if (size > s_perf.largest) {
+            s_perf.largest = size;
+            s_perf.largest_area = *a;
+        }
+        break;
+    }
     case LV_EVENT_REFR_READY:
         if (s_perf.drew) {
             int64_t t = now - s_perf.refr_at;
@@ -313,10 +326,11 @@ static void cmd_perf(bool start) {
     lvgl_port_unlock();
     uint32_t n = p.frames ? p.frames : 1;
     reply("@ok perf s=%.1f frames=%" PRIu32 " frame_ms=%.1f max_ms=%.1f flushes=%" PRIu32 " flush_ms=%.1f wait_ms=%.1f "
-          "build_ms=%" PRIu32,
+          "build_ms=%" PRIu32 " marked=%" PRIu32 " largest=%d,%d-%d,%d",
           (double)(esp_timer_get_time() - p.since) / 1e6, p.frames, (double)p.total_us / n / 1000.0,
           (double)p.max_us / 1000.0, p.flushes, (double)p.flush_us / n / 1000.0, (double)p.wait_us / n / 1000.0,
-          st_nav_build_ms());
+          st_nav_build_ms(), p.marked, (int)p.largest_area.x1, (int)p.largest_area.y1, (int)p.largest_area.x2,
+          (int)p.largest_area.y2);
 }
 
 static void cmd_key(const char *name) {

@@ -31,6 +31,18 @@ static struct {
     bool edited;                /* something changed here, not yet kept */
 } s_c = {.stage = -1};
 
+/* The page's parts, each made again alone when a tap changes what it shows (st_nav_part) */
+static struct {
+    int rail, targets, order, bar, why;
+} s_part;
+
+static void again(int a, int b, int c, int d) {
+    int parts[4] = {a, b, c, d};
+    for (int i = 0; i < 4; i++) {
+        st_nav_part_again(parts[i]);
+    }
+}
+
 static bool is_pulled(const char *id) {
     for (int i = 0; i < s_c.n_pulled; i++) {
         if (strcmp(s_c.pulled[i], id) == 0) {
@@ -113,12 +125,12 @@ static void pull_tap(void *arg) {
     } else {
         pull(id);
     }
-    st_nav_refresh();
+    again(s_part.targets, s_part.order, s_part.bar, s_part.rail);
 }
 
 static void shot_tap(void *arg) {
     s_c.picked = (int)(intptr_t)arg;
-    st_nav_refresh();
+    again(s_part.order, s_part.bar, s_part.rail, -1);
 }
 
 static void target_tap(void *arg) {
@@ -134,7 +146,7 @@ static void target_tap(void *arg) {
             sh->was[0] = 0;
         }
     }
-    st_nav_refresh();
+    again(s_part.order, s_part.bar, -1, -1);
 }
 
 static void rounds_tap(void *arg) {
@@ -142,7 +154,7 @@ static void rounds_tap(void *arg) {
     st_shot_t *sh = &s_c.shots[s_c.picked];
     int d = (int)(intptr_t)arg;
     sh->rounds = sh->rounds + d < 1 ? 1 : sh->rounds + d > 99 ? 99 : sh->rounds + d;
-    st_nav_refresh();
+    again(s_part.order, s_part.bar, -1, -1);
 }
 
 static void add_tap(void *arg) {
@@ -158,12 +170,12 @@ static void add_tap(void *arg) {
     snprintf(s_c.shots[at].label, sizeof s_c.shots[at].label, "Added");
     s_c.n++;
     s_c.picked = at;
-    st_nav_refresh();
+    again(s_part.order, s_part.bar, s_part.rail, -1);
 }
 
 static void reason_tap(void *arg) {
     s_c.reason = (int)(intptr_t)arg;
-    st_nav_refresh();
+    st_nav_part_again(s_part.why);
 }
 
 static void done_tap(void *arg) {
@@ -202,25 +214,20 @@ static lv_obj_t *caption(lv_obj_t *scr, int y, const char *words) {
     return st_text(scr, ST_CONTENT_X, y, 600, words, ST_CAP, st_c->caption, LV_TEXT_ALIGN_LEFT, CAP_H);
 }
 
-static void build(lv_obj_t *scr, int stage) {
-    if (!st_data_has_stage(stage)) {
-        st_frame(scr, "", ST_FRAME_BACK);
-        return;
-    }
-    if (s_c.stage != stage) {
-        start(stage);
-    }
-    st_stage_t st;
-    st_data_stage(stage, &st);
-    char title[48], after[24];
-    snprintf(title, sizeof title, "Changing stage %s", st.s->id);
-    st_frame(scr, title, ST_FRAME_BACK);
+static void make_rail(lv_obj_t *scr, int arg) {
+    (void)arg;
+    char after[24];
     st_on_tap(st_rail_action(scr, 0, "Done", NULL, true), done_tap, NULL);
     snprintf(after, sizeof after, "after %d", s_c.picked + 1);
     st_on_tap(st_rail_action(scr, 1, "Add a shot", after, false), add_tap, NULL);
     st_on_tap(st_rail_action(scr, 2, "As printed", NULL, false), printed_tap, NULL);
+}
 
-    /* the targets: a tap pulls one, or puts it back */
+/* the targets: a tap pulls one, or puts it back */
+static void make_targets(lv_obj_t *scr, int arg) {
+    (void)arg;
+    st_stage_t st;
+    st_data_stage(s_c.stage, &st);
     caption(scr, ST_BODY_Y, "Targets");
     for (int i = 0; i < st.n && i < 5; i++) {
         const st_target_t *t = &st.t[i];
@@ -240,8 +247,11 @@ static void build(lv_obj_t *scr, int stage) {
         st_on_tap(b, pull_tap, (void *)(intptr_t)i);
         st_focus_add(b, false);
     }
+}
 
-    /* the shot order, one shot picked */
+/* the shot order, one shot picked */
+static void make_order(lv_obj_t *scr, int arg) {
+    (void)arg;
     caption(scr, ORDER_Y - CAP_H, "Shot order");
     lv_obj_t *order = st_box(scr, ST_CONTENT_X, ORDER_Y, ST_CONTENT_W, 96);
     lv_obj_set_scrollable(order, s_c.n > 5);
@@ -266,8 +276,13 @@ static void build(lv_obj_t *scr, int stage) {
         picked = k == s_c.picked ? chip : picked;
     }
     st_nav_list(order, picked);
+}
 
-    /* the picked shot: its target and its rounds */
+/* the picked shot: its target and its rounds */
+static void make_bar(lv_obj_t *scr, int arg) {
+    (void)arg;
+    st_stage_t st;
+    st_data_stage(s_c.stage, &st);
     if (s_c.n > 0) {
         const st_shot_t *sh = &s_c.shots[s_c.picked];
         caption(scr, BAR_Y - CAP_H, sh->label);
@@ -292,14 +307,37 @@ static void build(lv_obj_t *scr, int stage) {
         st_centred(plus, "+", 40, st_c->ink, NULL, st_c->ink, ST_CAP);
         st_on_tap(plus, rounds_tap, (void *)(intptr_t)1);
     }
+}
 
-    /* why */
+/* why */
+static void make_why(lv_obj_t *scr, int arg) {
+    (void)arg;
     int rw = (ST_CONTENT_W - 3 * ST_GAP) / 4;
     for (int i = 0; i < ST_REASONS; i++) {
         lv_obj_t *c = st_choice(scr, ST_CONTENT_X + i * (rw + ST_GAP), WHY_Y, rw, 96, st_reasons[i], i == s_c.reason,
                                 ST_CAP);
         st_on_tap(c, reason_tap, (void *)(intptr_t)i);
     }
+}
+
+static void build(lv_obj_t *scr, int stage) {
+    if (!st_data_has_stage(stage)) {
+        st_frame(scr, "", ST_FRAME_BACK);
+        return;
+    }
+    if (s_c.stage != stage) {
+        start(stage);
+    }
+    st_stage_t st;
+    st_data_stage(stage, &st);
+    char title[48];
+    snprintf(title, sizeof title, "Changing stage %s", st.s->id);
+    st_frame(scr, title, ST_FRAME_BACK);
+    s_part.rail = st_nav_part(scr, make_rail, 0);
+    s_part.targets = st_nav_part(scr, make_targets, 0);
+    s_part.order = st_nav_part(scr, make_order, 0);
+    s_part.bar = st_nav_part(scr, make_bar, 0);
+    s_part.why = st_nav_part(scr, make_why, 0);
 }
 
 static bool key(uint32_t k, int stage) {
@@ -328,7 +366,7 @@ static bool key(uint32_t k, int stage) {
     } else {
         return false;
     }
-    st_nav_refresh();
+    again(s_part.order, s_part.bar, s_part.rail, -1);
     return true;
 }
 

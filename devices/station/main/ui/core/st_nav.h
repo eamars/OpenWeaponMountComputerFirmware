@@ -67,6 +67,18 @@ void st_nav_list(lv_obj_t *list, lv_obj_t *shown);
  * touch changes changes in its place: a list keeps the order it opened with until the page is left. */
 bool st_nav_again(void);
 
+/* While a page is built: a part of it made by its own function, make(box, arg), into a box the page's size (so its
+ * objects are placed as on the page), in parent. Returns its handle for st_nav_part_again, or -1 when it could not be
+ * a part (within another, or too many): then it is made as the page's own. */
+int st_nav_part(lv_obj_t *parent, void (*make)(lv_obj_t *box, int arg), int arg);
+
+/* The part made again, alone, once the tap or key that asks is done: only it is drawn again; its focus, its lists'
+ * scroll and its rail actions stay where they were. A part of a page since made anew is left alone. */
+void st_nav_part_again(int part);
+
+/* The part being made, or -1: the page itself (for the frame's rail actions) */
+int st_nav_making(void);
+
 /* While a page is built: a thing the keys can reach, in reading order; `first` is where the focus starts */
 void st_focus_add(lv_obj_t *obj, bool first);
 

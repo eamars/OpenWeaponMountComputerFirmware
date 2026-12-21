@@ -72,6 +72,15 @@ lv_obj_t *st_icon(lv_obj_t *parent, const lv_image_dsc_t *icon, lv_color_t colou
 /* A tap on an object calls cb with the object's user data */
 void st_on_tap(lv_obj_t *obj, void (*cb)(void *arg), void *arg);
 
+/* Objects made in parent between these two, without the marks LVGL makes where each starts (the parent's corner,
+ * before it is placed): past 32 marks in one refresh LVGL draws the whole screen. Parent hidden meanwhile, unseen;
+ * at the end each new child is marked once, where it is. Begin returns what end takes. */
+uint32_t st_quiet_begin(lv_obj_t *parent);
+void st_quiet_end(lv_obj_t *parent, uint32_t from);
+
+/* obj's children deleted one by one: LVGL draws again only their own areas, not all of obj's */
+void st_empty(lv_obj_t *obj);
+
 /* What a tap on obj does, taken away: obj kept for another use (the frame's rail action on the next page) */
 void st_tap_clear(lv_obj_t *obj);
 

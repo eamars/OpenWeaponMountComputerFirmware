@@ -1115,6 +1115,22 @@ for pixel; `sim.py --snap` now also keeps the screen as the redraws leave it and
 page made again 48 ms; a scroll unchanged (22.5 ms); three rounds of every page, the worst frame 53-90 ms (82-114),
 no restart. The keys and touch reach the rail's actions kept from the page before.
 
+**A tap draws what it changed** (step 2, 2026-12-21). A page may be made of parts (`st_nav_part`), each by its own
+piece of the page's build, one way to show each state as before; a tap makes again only the parts it changed, and only
+they are drawn. Built on the Change page (each tap remakes its row: the targets, the shot order, the picked shot, why,
+the rail) and the screen's keyboard (its words as typed; Aa changes its letters in place). Two causes of whole-screen
+redraws found and removed on the way: LVGL keeps 32 areas to draw again and past that draws the screen, and each new
+object marked twice more than it needs (where it starts, at its parent's corner, and where it moved from): parts and
+the frame's changes are now made with their parent hidden and each object marked once where it ends (`st_quiet_*`).
+And a blurred widget is drawn again whole for any change within it (LVGL): the glass of the keyboard, the numpad and
+the dialog was blurred, so each key drew the whole screen; the owner: "If the full screen blur is costly then I'm happy
+to remove". Without the blur the page's words read through it, so the glass is solid now; the dialog's veil keeps its
+blur. On the PC, on the Change page a tap draws 10-28% of the screen (all of it before); every page and every tap
+draws as the old build did, but the keyboard's solid glass. On the Tab5, the screen's keyboard: a letter 46 ms (225),
+Aa 57 ms (257), opening it 71 ms (255); three rounds of every page, the worst frame 34-94 ms, no restart. The wind on
+Stage, Plan and Match was left as it is: what the wind changes there is most of the stage's table, so a part would draw
+nearly what the page draws now. The Change page's timing on the Tab5 waits for a match on its card.
+
 **The keyboard, the sound and Wi-Fi on the first Tab5** (2026-12-21):
 - The beep sounds, both tones heard.
 - The keyboard answers on Ext.Port1's own I2C bus (GPIO 0 and 1, its interrupt on 50, firmware 1) and is read in

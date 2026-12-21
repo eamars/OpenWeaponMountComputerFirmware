@@ -202,9 +202,22 @@ static void show_all_tap(void *arg) {
 }
 
 static void build_list(lv_obj_t *scr, int arg);
+static int s_list_part = -1;                   /* the list and its rifle, made again as words are typed */
+
+/* A key typed into Find: the list and the keyboard's words drawn again, not the page */
+static void typed(void) {
+    if (s_list_part < 0) {
+        st_nav_refresh();
+        return;
+    }
+    st_nav_part_again(s_list_part);
+    if (s_r.keyboard) {
+        st_keyboard_typed(s_r.find);
+    }
+}
 
 static void build(lv_obj_t *scr, int arg) {
-    build_list(scr, arg);
+    s_list_part = st_nav_part(scr, build_list, arg);
     if (s_r.keyboard) {
         st_keyboard(scr, "Find a rifle", s_r.find, keyboard_key);
     }
@@ -344,7 +357,11 @@ static bool key(uint32_t k, int arg) {
         }
         return closed;
     }
-    st_nav_refresh();
+    if (closed) {
+        st_nav_refresh();                       /* the screen's keyboard goes: the page as a whole */
+    } else {
+        typed();
+    }
     return true;
 }
 

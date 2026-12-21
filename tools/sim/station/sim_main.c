@@ -9,7 +9,8 @@
  *   keys after '+' also take {wind} (the wind rises 1 m/s), {pull} (the rifle's Pull) and {tap:X,Y} (a finger
  *   on the screen at X,Y: a press and a release, as a touch, not a key)
  *   each page snapped names on stderr any part inside a button that would take its touch ("dead touch"), and any
- *   pixels the redraws left as they were though the page changed them ("stale")
+ *   pixels the redraws left as they were though the page changed them ("stale"); with SIM_DRAWN set, how much of the
+ *   screen its last redraw took ("drawn"), so a change drawn in part shows as one
  *   --skin NAME before --snap: wear that skin (standard, claude, deepseek) in place of the world's
  *   --match NAME before --snap: that match folder in use in place of the world's (the world file is not changed)
  *
@@ -40,6 +41,16 @@
 #define FB_W 1280
 #define FB_H 720
 static uint8_t s_fb[FB_W * FB_H * 4];
+static const char *s_snap_dir;
+static long s_drawn_px, s_last_drawn_px;     /* drawn in the refresh going on, and in the last that drew */
+
+static void refr_ready(lv_event_t *e) {
+    (void)e;
+    if (s_drawn_px) {
+        s_last_drawn_px = s_drawn_px;
+        s_drawn_px = 0;
+    }
+}
 
 static void flush_fb(lv_display_t *d, const lv_area_t *area, uint8_t *px) {
     int32_t w = lv_area_get_width(area);
@@ -47,6 +58,7 @@ static void flush_fb(lv_display_t *d, const lv_area_t *area, uint8_t *px) {
     for (int32_t y = area->y1; y <= area->y2; y++) {
         memcpy(s_fb + ((size_t)y * FB_W + (size_t)area->x1) * 4, px + (size_t)(y - area->y1) * stride, (size_t)w * 4);
     }
+    s_drawn_px += (long)w * lv_area_get_height(area);
     lv_display_flush_ready(d);
 }
 
@@ -101,6 +113,10 @@ static lv_draw_buf_t *screen_drawn(lv_color_format_t cf) {
     return buf;
 }
 
+/* A blur drawn in strips samples its edges unlike one drawn whole: up to 9 levels of 255 inside glass, two steps of
+ * the panel's 16-bit colour, unseen. A part left as it was differs by far more. */
+#define STALE_LEVELS 12
+
 /* A part that changed and was not drawn again (35.18's frame keeps its parts between pages): the screen as the
  * redraws left it against the screen drawn afresh; the pixels that differ, named on stderr */
 static int stale(const char *name) {
@@ -114,7 +130,8 @@ static int stale(const char *name) {
     for (int y = 0; y < FB_H; y++) {
         const uint8_t *row = buf->data + (size_t)y * buf->header.stride;
         for (int x = 0; x < FB_W; x++) {
-            if (memcmp(row + x * 4, s_fb + ((size_t)y * FB_W + (size_t)x) * 4, 3) != 0) {
+            const uint8_t *a = row + x * 4, *b = s_fb + ((size_t)y * FB_W + (size_t)x) * 4;
+            if (abs(a[0] - b[0]) > STALE_LEVELS || abs(a[1] - b[1]) > STALE_LEVELS || abs(a[2] - b[2]) > STALE_LEVELS) {
                 n++;
                 x1 = x < x1 ? x : x1;
                 x2 = x > x2 ? x : x2;
@@ -126,6 +143,25 @@ static int stale(const char *name) {
     lv_draw_buf_destroy(buf);
     if (n) {
         fprintf(stderr, "stale %s: %ld pixels not drawn again, in %d,%d to %d,%d\n", name, n, x1, y1, x2, y2);
+        if (s_snap_dir) {                       /* the screen as the redraws left it, beside the snap */
+            char path[600];
+            snprintf(path, sizeof path, "%s/%s_screen.png", s_snap_dir, name);
+            unsigned char *rgb = malloc((size_t)FB_W * FB_H * 3);
+            for (size_t i = 0; i < (size_t)FB_W * FB_H; i++) {
+                rgb[i * 3 + 0] = s_fb[i * 4 + 2];
+                rgb[i * 3 + 1] = s_fb[i * 4 + 1];
+                rgb[i * 3 + 2] = s_fb[i * 4 + 0];
+            }
+            unsigned char *png = NULL;
+            size_t len = 0;
+            FILE *f = lodepng_encode24(&png, &len, rgb, FB_W, FB_H) ? NULL : fopen(path, "wb");
+            if (f) {
+                fwrite(png, 1, len, f);
+                fclose(f);
+            }
+            lv_free(png);
+            free(rgb);
+        }
     }
     return n != 0;
 }
@@ -376,6 +412,8 @@ int main(int argc, char **argv) {
         static uint8_t buf[1280 * 72 * 4];
         lv_display_set_buffers(d, buf, NULL, sizeof buf, LV_DISPLAY_RENDER_MODE_PARTIAL);
         lv_display_set_flush_cb(d, flush_fb);
+        s_snap_dir = snap;
+        lv_display_add_event_cb(d, refr_ready, LV_EVENT_REFR_READY, NULL);
         st_ui_start();
         int failed = 0;
         for (int i = first_page; i < argc; i++) {
@@ -406,6 +444,9 @@ int main(int argc, char **argv) {
             snprintf(path, sizeof path, "%s/%s.png", snap, name);
             failed += dead_touch(lv_screen_active(), false, name) + dead_touch(lv_layer_top(), false, name);
             failed += stale(name);
+            if (getenv("SIM_DRAWN")) {          /* how much of the screen the last redraw took: a part, or all */
+                fprintf(stderr, "drawn %s: %ld%%\n", name, s_last_drawn_px * 100 / (FB_W * FB_H));
+            }
             failed += save_png(path);
             printf("%s\n", path);
         }

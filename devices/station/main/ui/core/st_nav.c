@@ -27,6 +27,7 @@ static int s_n_pages;
 static const st_page_t *s_home;             /* the first page: the root of every path */
 
 static lv_obj_t *s_focus[FOCUS_MAX];
+static uint32_t s_focus_key[FOCUS_MAX];     /* its place in reading order: (stamp << 8) | its place in its part */
 static int s_n_focus, s_at;
 static bool s_keys_in_use;
 static void (*s_modal)(uint32_t key);         /* what is open over the page takes the keys */
@@ -34,9 +35,26 @@ static bool s_on_rail;                          /* Tab put the keys on the rail:
 static bool s_again;                         /* the page being built is made again in its place, not opened */
 static bool s_page_moved;                   /* the page's own key moved what is picked: the focus goes with it */
 
+/* A page's parts (st_nav_part): each made by its own function, and made again on its own */
+#define PARTS_MAX 16
+static struct {
+    lv_obj_t *box;
+    void (*make)(lv_obj_t *box, int arg);
+    int arg;
+    uint32_t stamp;
+} s_parts[PARTS_MAX];
+static int s_n_parts;
+static int s_making = -1;                   /* the part being made, or -1: the page */
+static uint32_t s_stamp;                    /* reading order: one for each thing the page adds, one for each part */
+static uint32_t s_part_sub;                 /* the place within the part being made */
+static uint32_t s_gen;                      /* the page made anew: parts of the one before are gone */
+static uint32_t s_dirty;                    /* parts to make again */
+static bool s_remaking;                     /* a part made again: the focus stays where it was */
+
 #define LISTS_MAX 4
 static struct {
     lv_obj_t *list;
+    int part;                   /* the part it is in, or -1 */
     lv_obj_t *shown;            /* the row that must be in view, or NULL */
     int32_t x, y;               /* where it was scrolled, kept across the page made again in place */
 } s_lists[LISTS_MAX];
@@ -80,16 +98,31 @@ void st_nav_list(lv_obj_t *list, lv_obj_t *shown) {
     if (s_n_lists < LISTS_MAX) {
         s_lists[s_n_lists].list = list;
         s_lists[s_n_lists].shown = shown;
+        s_lists[s_n_lists].part = s_making;
         s_n_lists++;
     }
 }
 
 void st_focus_add(lv_obj_t *obj, bool first) {
-    if (s_n_focus < FOCUS_MAX) {
-        if (first) {
-            s_at = s_n_focus;
-        }
-        s_focus[s_n_focus++] = obj;
+    if (s_n_focus >= FOCUS_MAX) {
+        return;
+    }
+    /* in reading order: a part made again puts its things where its things were */
+    uint32_t key = s_making >= 0 ? (s_parts[s_making].stamp << 8) | (s_part_sub++ & 0xFF) : ++s_stamp << 8;
+    int at = s_n_focus;
+    while (at > 0 && s_focus_key[at - 1] > key) {
+        at--;
+    }
+    memmove(&s_focus[at + 1], &s_focus[at], sizeof s_focus[0] * (size_t)(s_n_focus - at));
+    memmove(&s_focus_key[at + 1], &s_focus_key[at], sizeof s_focus_key[0] * (size_t)(s_n_focus - at));
+    s_focus[at] = obj;
+    s_focus_key[at] = key;
+    s_n_focus++;
+    if (s_at >= at) {
+        s_at++;
+    }
+    if (first && !s_remaking) {
+        s_at = at;
     }
 }
 
@@ -202,17 +235,27 @@ static void build_page(void) {
     if (!lv_color_eq(lv_obj_get_style_bg_color(s_base, 0), st_c->screen)) {
         lv_obj_set_style_bg_color(s_base, st_c->screen, 0);     /* a new skin's: set only then, as it redraws all */
     }
-    lv_obj_t *old;
-    while ((old = lv_obj_get_child(s_scr, 0)) != NULL) {
-        lv_obj_delete(old);
+    /* a part's box is the page's size: its own objects go first, and it after, unseen, so only they are drawn again */
+    for (int p = 0; p < s_n_parts; p++) {
+        st_empty(s_parts[p].box);
+        lv_display_enable_invalidation(lv_display_get_default(), false);
+        lv_obj_delete(s_parts[p].box);
+        lv_display_enable_invalidation(lv_display_get_default(), true);
     }
+    s_n_parts = 0;
+    s_dirty = 0;
+    s_gen++;
+    s_stamp = 0;
+    st_empty(s_scr);
     s_ring = NULL;
     s_n_focus = 0;
     s_at = -1;
     s_again = again;
     st_frame_begin(s_base);
+    uint32_t from = st_quiet_begin(s_scr);      /* its objects marked once each, where they are */
     top->page->build(s_scr, top->arg);
-    st_frame_end();
+    st_frame_end(-1);
+    st_quiet_end(s_scr, from);
     ring_make();
     if (keep >= 0 && keep < s_n_focus) {
         s_at = keep;
@@ -235,6 +278,127 @@ static void build_page(void) {
 }
 
 static uint32_t s_build_ms;
+
+/* ---- a page's parts ----------------------------------------------------------------------------------------------- */
+
+int st_nav_part(lv_obj_t *parent, void (*make)(lv_obj_t *box, int arg), int arg) {
+    if (s_making >= 0 || s_n_parts >= PARTS_MAX) {
+        make(parent, arg);                      /* within a part, or past the most: made with what holds it */
+        return -1;
+    }
+    /* its box, the page's size, so its objects are placed as on the page; made unseen, as it shows nothing */
+    lv_display_enable_invalidation(lv_display_get_default(), false);
+    lv_obj_t *box = st_box(parent, 0, 0, ST_W, ST_H);
+    lv_display_enable_invalidation(lv_display_get_default(), true);
+    int p = s_n_parts++;
+    s_parts[p].box = box;
+    s_parts[p].make = make;
+    s_parts[p].arg = arg;
+    s_parts[p].stamp = ++s_stamp;
+    s_making = p;
+    s_part_sub = 0;
+    make(box, arg);
+    s_making = -1;
+    return (int)((s_gen & 0xFFFFFF) << 4) | p;
+}
+
+static void part_make(int p) {
+    uint32_t stamp = s_parts[p].stamp;
+    /* where the focus stood in it, by its place there */
+    int first = -1, off = -1;
+    for (int i = 0; i < s_n_focus; i++) {
+        if ((s_focus_key[i] >> 8) == stamp) {
+            first = first < 0 ? i : first;
+            off = i == s_at ? i - first : off;
+        }
+    }
+    int n = 0, at = -1;
+    for (int i = 0; i < s_n_focus; i++) {
+        if ((s_focus_key[i] >> 8) == stamp) {
+            continue;
+        }
+        at = i == s_at ? n : at;                /* the focus outside the part: where it is once the part is out */
+        s_focus[n] = s_focus[i];
+        s_focus_key[n++] = s_focus_key[i];
+    }
+    s_n_focus = n;
+    s_at = at;
+    /* its lists, where they were scrolled */
+    int32_t sx[LISTS_MAX], sy[LISTS_MAX];
+    int saved = 0, kept = 0;
+    for (int i = 0; i < s_n_lists; i++) {
+        if (s_lists[i].part == p) {
+            sx[saved] = lv_obj_get_scroll_x(s_lists[i].list);
+            sy[saved++] = lv_obj_get_scroll_y(s_lists[i].list);
+            continue;
+        }
+        s_lists[kept++] = s_lists[i];
+    }
+    s_n_lists = kept;
+
+    st_frame_begin_part(p);
+    st_empty(s_parts[p].box);
+    /* made quietly (st_quiet_begin): its objects marked once each, where they are */
+    lv_obj_t *box = s_parts[p].box;
+    uint32_t from = st_quiet_begin(box);
+    s_making = p;
+    s_part_sub = 0;
+    s_again = true;
+    s_remaking = true;
+    s_parts[p].make(box, s_parts[p].arg);
+    s_remaking = false;
+    s_making = -1;
+    st_frame_end(p);
+    st_quiet_end(box, from);
+
+    if (off >= 0) {
+        int start = -1, count = 0;
+        for (int i = 0; i < s_n_focus; i++) {
+            if ((s_focus_key[i] >> 8) == stamp) {
+                start = start < 0 ? i : start;
+                count++;
+            }
+        }
+        s_at = count > 0 ? start + (off < count ? off : count - 1) : (s_n_focus > 0 ? 0 : -1);
+    }
+    lv_obj_update_layout(s_scr);
+    for (int i = 0, k = 0; i < s_n_lists; i++) {
+        if (s_lists[i].part != p) {
+            continue;
+        }
+        if (k < saved) {
+            lv_obj_scroll_to(s_lists[i].list, sx[k], sy[k], LV_ANIM_OFF);
+        }
+        k++;
+        if (s_lists[i].shown) {
+            shown_in(s_lists[i].list, s_lists[i].shown);
+        }
+    }
+}
+
+static void parts_later(void *unused) {
+    (void)unused;
+    uint32_t t = lv_tick_get();
+    uint32_t dirty = s_dirty;
+    s_dirty = 0;
+    for (int p = 0; p < s_n_parts; p++) {
+        if (dirty & (1u << p)) {
+            part_make(p);
+        }
+    }
+    ring(s_keys_in_use);
+    s_build_ms = lv_tick_elaps(t);
+}
+
+void st_nav_part_again(int part) {
+    if (part < 0 || (uint32_t)part >> 4 != (s_gen & 0xFFFFFF) || (part & 0xF) >= s_n_parts) {
+        return;                                 /* a part of a page made anew since, or none */
+    }
+    if (!s_dirty) {
+        lv_async_call(parts_later, NULL);       /* after the tap that asks: its object may be in the part */
+    }
+    s_dirty |= 1u << (part & 0xF);
+}
 
 static void build_now(void) {
     uint32_t t = lv_tick_get();
@@ -310,6 +474,10 @@ void st_nav_place(const st_page_t *page) {
         s_stack[s_depth++] = (entry_t){.page = page, .arg = 0};
     }
     rebuild();
+}
+
+int st_nav_making(void) {
+    return s_making;
 }
 
 bool st_nav_again(void) {

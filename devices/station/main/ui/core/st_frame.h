@@ -24,13 +24,17 @@ void st_frame(lv_obj_t *scr, const char *title, unsigned flags);
 /* Around a page's making, by st_nav: the frame's parts in base (under the page) and its rail actions claimed afresh;
  * after it, the actions the page did not ask for taken away */
 void st_frame_begin(lv_obj_t *base);
-void st_frame_end(void);
+void st_frame_end(int part);
+
+/* Around one part of the page made again (st_nav_part): the rail actions it asked for claimed afresh, and after it,
+ * those it did not ask for again taken away; part -1 at st_frame_end: the whole page's */
+void st_frame_begin_part(int part);
 
 /* The rail's action at place i (0 at the top): its verb, and under it a second line (or NULL). The main action is
  * filled in the main colour, her trim in its corner, and is where the keys start. */
 lv_obj_t *st_rail_action(lv_obj_t *scr, int i, const char *label, const char *sub, bool main);
 
-/* Glass over the page (a dialog, a keypad, a list): what is under it blurred, a light edge */
+/* Glass over the page (a dialog, a keypad, a list): the page faint under it, a light edge */
 lv_obj_t *st_glass(lv_obj_t *parent, int x, int y, int w, int h);
 
 /* A picture's surface (a stage drawn from above, the wind's ring): a lighter shade of the page, never a white box */
@@ -59,6 +63,9 @@ void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *u
  * shows them as capitals until pressed again), the point, the dash, ' ' for Space, Backspace for Delete, Esc for
  * Cancel, Enter for OK */
 void st_keyboard(lv_obj_t *scr, const char *what, const char *words, void (*key)(uint32_t key));
+
+/* The keyboard's words as they now stand, after a key typed: only its top is drawn again */
+void st_keyboard_typed(const char *words);
 
 /* What can't be undone asks first (35.18): a dialog in the middle of the screen over the page, blurred and taking
  * no touch; what will be done, what is lost, then Cancel and a red Confirm of one size. Confirm calls yes(arg); Cancel

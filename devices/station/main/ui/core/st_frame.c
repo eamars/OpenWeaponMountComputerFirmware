@@ -20,13 +20,6 @@ static lv_obj_t *s_layers[LAYERS];
 static unsigned s_flags;                        /* the page's, for the status lines kept live between pages */
 static bool s_framed;
 
-/* A part's objects deleted one by one: LVGL then draws again only their own areas, not the layer's whole screen */
-static void empty(lv_obj_t *layer) {
-    lv_obj_t *c;
-    while ((c = lv_obj_get_child(layer, 0)) != NULL) {
-        lv_obj_delete(c);
-    }
-}
 
 static lv_color_t edge_colour(void) {
     uint32_t e = st_backdrop_art[st_theme_skin()].edge;
@@ -163,7 +156,9 @@ static void status_lines(unsigned flags) {
             if (s_line_objs[n]) {
                 lv_obj_delete(s_line_objs[n]);
             }
+            uint32_t from = st_quiet_begin(s_layers[L_STATUS]);
             s_line_objs[n] = line_make(s_layers[L_STATUS], i, y, k.value);
+            st_quiet_end(s_layers[L_STATUS], from);
             s_line_keys[n] = k;
         }
         n++;
@@ -242,13 +237,15 @@ static void picture(void) {
     if (s_picture_skin == (int)st_theme_skin()) {
         return;
     }
-    empty(s_layers[L_PICTURE]);
+    st_empty(s_layers[L_PICTURE]);
     const lv_image_dsc_t *page = st_backdrop_page();
     if (page) {
+        uint32_t from = st_quiet_begin(s_layers[L_PICTURE]);
         lv_obj_t *img = lv_image_create(s_layers[L_PICTURE]);
         lv_image_set_src(img, page);
         lv_obj_set_pos(img, 0, 0);
         lv_obj_set_clickable(img, false);
+        st_quiet_end(s_layers[L_PICTURE], from);
     }
     s_picture_skin = (int)st_theme_skin();
 }
@@ -266,12 +263,14 @@ static void rail(unsigned flags) {
     if (memcmp(&k, &s_rail_key, sizeof k) == 0) {
         return;
     }
-    empty(s_layers[L_RAIL]);
+    st_empty(s_layers[L_RAIL]);
+    uint32_t from = st_quiet_begin(s_layers[L_RAIL]);
     rail_glass(s_layers[L_RAIL], flags);
     if (hers) {
         veil(s_layers[L_RAIL], k.top);
     }
     rail_edge(s_layers[L_RAIL]);
+    st_quiet_end(s_layers[L_RAIL], from);
     s_rail_key = k;
 }
 
@@ -291,7 +290,8 @@ static void title_line(const char *title, bool back) {
     bool fits = snprintf(k.title, sizeof k.title, "%s", title ? title : "") < (int)sizeof k.title;
     if (!fits || memcmp(&k, &s_title_key, sizeof k) != 0) {
         lv_obj_t *l = s_layers[L_TITLE];
-        empty(l);
+        st_empty(l);
+        uint32_t from = st_quiet_begin(l);
         s_back = NULL;
         if (back) {
             s_back = st_back(l, ST_CONTENT_X, ST_CONTENT_Y);
@@ -300,6 +300,7 @@ static void title_line(const char *title, bool back) {
         } else {
             st_page_title(l, ST_CONTENT_X, ST_CONTENT_Y, ST_CONTENT_W - 24, title, NULL, ST_BODY);
         }
+        st_quiet_end(l, from);
         memcpy(&s_title_key, &k, sizeof k);
         if (!fits) {
             s_title_key.skin = -1;              /* too long to tell from another: made again each time */
@@ -321,6 +322,7 @@ typedef struct {
 static struct {
     lv_obj_t *obj;
     bool claimed;                               /* by the page being made */
+    int owner;                                  /* the page's part that asked for it (st_nav_part), or -1 */
     slot_key_t key;
 } s_slots[SLOTS];
 
@@ -357,9 +359,17 @@ void st_frame_begin(lv_obj_t *base) {
     }
 }
 
-void st_frame_end(void) {
+void st_frame_begin_part(int part) {
     for (int i = 0; i < SLOTS; i++) {
-        if (s_slots[i].obj && !s_slots[i].claimed) {
+        if (s_slots[i].owner == part) {
+            s_slots[i].claimed = false;
+        }
+    }
+}
+
+void st_frame_end(int part) {
+    for (int i = 0; i < SLOTS; i++) {
+        if (s_slots[i].obj && !s_slots[i].claimed && (part < 0 || s_slots[i].owner == part)) {
             lv_obj_delete(s_slots[i].obj);
             s_slots[i].obj = NULL;
         }
@@ -394,7 +404,9 @@ lv_obj_t *st_rail_action(lv_obj_t *scr, int i, const char *label, const char *su
             if (s_slots[i].obj) {
                 lv_obj_delete(s_slots[i].obj);
             }
+            uint32_t from = st_quiet_begin(s_layers[L_ACTIONS]);
             b = action_make(s_layers[L_ACTIONS], i, label, sub, main);
+            st_quiet_end(s_layers[L_ACTIONS], from);
             s_slots[i].obj = b;
             memcpy(&s_slots[i].key, &k, sizeof k);
             if (!fits) {
@@ -402,6 +414,7 @@ lv_obj_t *st_rail_action(lv_obj_t *scr, int i, const char *label, const char *su
             }
         }
         s_slots[i].claimed = true;
+        s_slots[i].owner = st_nav_making();
     }
     st_focus_add(b, main);
     return b;
@@ -412,9 +425,10 @@ lv_obj_t *st_glass(lv_obj_t *parent, int x, int y, int w, int h) {
     lv_obj_t *g = st_box(parent, x, y, w, h);
     lv_obj_set_style_radius(g, ST_RADIUS, 0);
     lv_obj_set_style_bg_color(g, lv_color_make(250, 250, 247), 0);
-    lv_obj_set_style_bg_opa(g, (lv_opa_t)(0.72 * 255), 0);
-    lv_obj_set_style_blur_backdrop(g, true, 0);
-    lv_obj_set_style_blur_radius(g, 24, 0);
+    /* solid, not blurred: LVGL draws a blurred widget again whole for any change within it (a key on the screen's
+     * keyboard, 225 ms on the Tab5), and without the blur the page's words read through it. Solid, what it covers
+     * is not drawn at all. */
+    lv_obj_set_style_bg_opa(g, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(g, a->edge_w, 0);
     lv_obj_set_style_border_color(g, edge_colour(), 0);
     lv_obj_set_style_border_opa(g, a->edge_opa, 0);
@@ -587,12 +601,31 @@ typedef struct {
 
 static void (*s_kb_key)(uint32_t key);
 static bool s_kb_caps;
+static const char *s_kb_what;
+static char s_kb_words[64];
+static int s_kb_head = -1;                      /* its part: what is typed (st_nav_part) */
+static lv_obj_t *s_kb_letters[26], *s_kb_aa;    /* Aa changes these in place: only they are drawn again */
+static char s_kb_chars[26];
+static int s_kb_n_letters;
+
+/* A part made again; one that is not a part (the keyboard made within another) is made with the page */
+static void part_again(int part) {
+    if (part < 0) {
+        st_nav_refresh();
+    } else {
+        st_nav_part_again(part);
+    }
+}
 
 static void kb_tap(void *arg) {
     uint32_t k = (uint32_t)(uintptr_t)arg;
     if (k == KB_CAPS) {
         s_kb_caps = !s_kb_caps;
-        st_nav_refresh();
+        for (int i = 0; i < s_kb_n_letters; i++) {
+            char t[2] = {s_kb_caps ? (char)(s_kb_chars[i] - 'a' + 'A') : s_kb_chars[i], 0};
+            lv_label_set_text(s_kb_letters[i], t);
+        }
+        lv_obj_set_style_bg_color(s_kb_aa, s_kb_caps ? st_c->current : st_c->card, 0);
         return;
     }
     if (k == LV_KEY_ESC || k == LV_KEY_ENTER) {
@@ -603,12 +636,9 @@ static void kb_tap(void *arg) {
     }
 }
 
-void st_keyboard(lv_obj_t *scr, const char *what, const char *words, void (*key)(uint32_t key)) {
-    static const char *const ROWS[4] = {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"};
-    s_kb_key = key;
-    int kx = (ST_W - KB_W) / 2, ky = ST_H - 16 - KB_H;
-    lv_obj_t *kb = st_glass(scr, kx, ky, KB_W, KB_H);
-    lv_obj_set_scrollable(kb, false);
+/* Its top: what is typed, named */
+static void kb_head(lv_obj_t *kb, int arg) {
+    (void)arg;
     lv_obj_t *head = st_box(kb, 16, 16, KB_W - 32, KB_HEAD);
     lv_obj_set_style_bg_color(head, st_c->current, 0);
     lv_obj_set_style_bg_opa(head, LV_OPA_COVER, 0);
@@ -621,8 +651,14 @@ void st_keyboard(lv_obj_t *scr, const char *what, const char *words, void (*key)
     lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(line, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(line, 20, 0);
-    st_line(line, what, ST_CAP, st_c->caption, 0);
-    st_typed(line, words, NULL, ST_BODY, true);
+    st_line(line, s_kb_what, ST_CAP, st_c->caption, 0);
+    st_typed(line, s_kb_words, NULL, ST_BODY, true);
+}
+
+/* Its keys: the letters small or capitals, as Aa stands */
+static void kb_keys(lv_obj_t *kb) {
+    static const char *const ROWS[4] = {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"};
+    s_kb_n_letters = 0;
     int y0 = 16 + KB_HEAD + 16;
     for (int r = 0; r < 5; r++) {
         int y = y0 + r * (KB_KEY_H + KB_GAP), x = 16;
@@ -662,11 +698,38 @@ void st_keyboard(lv_obj_t *scr, const char *what, const char *words, void (*key)
                 b = st_card(kb, x, y, w, KB_KEY_H, on ? st_c->current : st_c->card, true);
                 bool word = strlen(keys[k].label) > 3;
                 st_centred(b, keys[k].label, word ? ST_CAP : ST_BODY, st_c->ink, NULL, st_c->ink, ST_CAP);
+                uint32_t c = keys[k].key;
+                if (c >= 'a' && c <= 'z' && s_kb_n_letters < 26) {      /* its words: the card's column's first */
+                    lv_obj_t *l = lv_obj_get_child(lv_obj_get_child(b, 0), 0);
+                    /* the key's width, small or capital: Aa marks one area a key, not two (LVGL keeps 32, then
+                     * draws the whole screen) */
+                    lv_obj_set_width(l, w);
+                    s_kb_chars[s_kb_n_letters] = (char)c;
+                    s_kb_letters[s_kb_n_letters++] = l;
+                } else if (c == KB_CAPS) {
+                    s_kb_aa = b;
+                }
             }
             st_on_tap(b, kb_tap, (void *)(uintptr_t)keys[k].key);
             x += w + KB_GAP;
         }
     }
+}
+
+void st_keyboard(lv_obj_t *scr, const char *what, const char *words, void (*key)(uint32_t key)) {
+    s_kb_key = key;
+    s_kb_what = what;
+    st_copy(s_kb_words, sizeof s_kb_words, words);
+    int kx = (ST_W - KB_W) / 2, ky = ST_H - 16 - KB_H;
+    lv_obj_t *kb = st_glass(scr, kx, ky, KB_W, KB_H);
+    lv_obj_set_scrollable(kb, false);
+    s_kb_head = st_nav_part(kb, kb_head, 0);
+    kb_keys(kb);
+}
+
+void st_keyboard_typed(const char *words) {
+    st_copy(s_kb_words, sizeof s_kb_words, words);
+    part_again(s_kb_head);
 }
 
 /* ---- the dialog ------------------------------------------------------------------------------------------------- */
