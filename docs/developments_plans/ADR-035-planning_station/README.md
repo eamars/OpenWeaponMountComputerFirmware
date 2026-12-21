@@ -1085,7 +1085,8 @@ waited. Now (as Espressif advises for the P4, and as the espp Tab5 package does)
 A new page now draws in 80–115 ms (its build 15–35 ms before), a scroll frame in 22 ms (about 44 a second, 30 before).
 Tried and left out: the C library's copies (no gain); a 256 KB L2 cache (pages twice as slow: it takes the internal
 RAM the C6's link needs); draw buffers in internal RAM (too little of it). The rest of a page's time is LVGL's own
-drawing, the page's picture behind the cards the largest part of it (about 40 ms).
+drawing, the page's picture behind the cards the largest part of it (about 40 ms). The owner, on the Tab5: a scroll now smooth; a new
+page still slow, accepted for now. If it is taken up again, the page's picture is the next part to cut.
 
 ### 6. End to end: one stage from the station to the dope card
 
