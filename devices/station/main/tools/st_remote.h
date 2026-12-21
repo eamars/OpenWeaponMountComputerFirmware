@@ -5,8 +5,8 @@
  * snap, snap line <i> (one data line of the last snap again), tap <x> <y> [ms], swipe <x0> <y0> <x1> <y1> <ms>,
  * perf start then perf (the frames drawn since, their mean and longest time), key <name>, open <page>, rot <1|3>,
  * ls [path], lastreset, reboot; the hardware: power [fast 0|1 | usb 0|1 | regs], motion [cal],
- * time [set YYYY-MM-DD HH:MM], beep [hz ms]; the Kestrel: kestrel [find | pick <i> | guns | receive | stop]; Wi-Fi and
- * the update: wifi [on | off | forget], ota [check | install].
+ * time [set YYYY-MM-DD HH:MM], beep [hz ms], keyboard; the Kestrel: kestrel [find | pick <i> | guns | receive | stop];
+ * Wi-Fi and the update: wifi [on | off | forget], ota [check | install].
  */
 #pragma once
 

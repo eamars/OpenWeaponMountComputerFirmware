@@ -20,6 +20,7 @@
 #include "st_board.h"
 #include "st_c6.h"
 #include "st_display.h"
+#include "st_keyboard.h"
 #include "st_kestrel.h"
 #include "st_platform.h"
 #include "st_remote.h"
@@ -89,6 +90,7 @@ void app_main(void) {
     }
 
     st_board_start();               /* the supply, the clock, the motion sensor, the sound */
+    st_keyboard_start();            /* after the supply: its 5 V is the USB-A port's */
     st_remote_start();
     st_c6_start();
     st_kestrel_start();             /* its radio waits for the C6: a job before then says so */

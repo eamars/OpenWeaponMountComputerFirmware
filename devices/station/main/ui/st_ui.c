@@ -51,6 +51,27 @@ static void sleep_watch(lv_timer_t *t) {
     st_platform_screen_on(false);
 }
 
+/* The keyboard's keys, taken in the LVGL task. The key that wakes the screen does nothing else, as the touch that
+ * does; the keyboard plugged in or taken off redraws the page, the screen's keypad going or coming */
+static void key_watch(lv_timer_t *t) {
+    (void)t;
+    static bool had = true;
+    uint32_t key;
+    while (st_platform_key(&key)) {
+        if (s_sleep_cover) {
+            wake(NULL);
+            continue;
+        }
+        lv_display_trigger_activity(NULL);
+        st_nav_key(key);
+    }
+    bool has = st_platform_keyboard();
+    if (has != had) {
+        had = has;
+        st_nav_refresh();
+    }
+}
+
 static void data_changed(void) {
     st_nav_refresh();
 }
@@ -77,6 +98,7 @@ void st_ui_start(void) {
     st_data_on_change(data_changed);
     lv_timer_create(wind_watch, 1000, NULL);
     lv_timer_create(sleep_watch, 1000, NULL);
+    lv_timer_create(key_watch, 15, NULL);
     char name[96];
     if (st_platform_setting("match", name, sizeof name)) {
         char problem[160];

@@ -29,6 +29,7 @@
 #include "st_board.h"
 #include "st_c6.h"
 #include "st_kestrel.h"
+#include "st_keyboard.h"
 #include "st_nav.h"
 #include "st_platform.h"
 #include "st_remote.h"
@@ -542,8 +543,8 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     if (argc == 0) {
         reply("@err empty");
     } else if (strcmp(argv[0], "help") == 0) {
-        reply("@ok help state snap tap swipe perf key open rot ls lastreset reboot power motion time beep kestrel wifi "
-              "ota");
+        reply("@ok help state snap tap swipe perf key open rot ls lastreset reboot power motion time beep kestrel "
+              "keyboard wifi ota");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
     } else if (strcmp(argv[0], "snap") == 0 && argc == 3 && strcmp(argv[1], "line") == 0) {
@@ -579,6 +580,10 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         cmd_wifi(argc, argv);
     } else if (strcmp(argv[0], "ota") == 0) {
         cmd_ota(argc, argv);
+    } else if (strcmp(argv[0], "keyboard") == 0) {
+        char s[160];
+        st_keyboard_status(s, sizeof s);
+        reply("@ok keyboard %s", s);
     } else if (strcmp(argv[0], "lastreset") == 0) {
         cmd_lastreset();
     } else if (strcmp(argv[0], "reboot") == 0) {

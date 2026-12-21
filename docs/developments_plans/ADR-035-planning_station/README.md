@@ -1088,6 +1088,19 @@ RAM the C6's link needs); draw buffers in internal RAM (too little of it). The r
 drawing, the page's picture behind the cards the largest part of it (about 40 ms). The owner, on the Tab5: a scroll now smooth; a new
 page still slow, accepted for now. If it is taken up again, the page's picture is the next part to cut.
 
+**The keyboard, the sound and Wi-Fi on the first Tab5** (2026-12-21):
+- The beep sounds, both tones heard.
+- The keyboard answers on Ext.Port1's own I2C bus (GPIO 0 and 1, its interrupt on 50, firmware 1) and is read in
+  Normal mode (`services/st_keyboard_esp.c`, the protocol and key map from the keyboard's own firmware, M5Stack's,
+  MIT). The owner typed the arrows, a held arrow, Enter, Esc, Backspace, digits and letters: each key's row and column
+  as the map says, the ring moved, Enter and Esc did what they do. The keys pressed before the station reads it are
+  dropped (the first build took 32 old presses and walked to Load). A held arrow, `+`, `-` or Backspace repeats; a
+  key held 10 s or more than 20 presses in a second stops the reading until every key is let go, as above.
+- Its two lights are the station's (the owner, 2026-12-21: charging and the radios): one the power, green while
+  charging, a slow red blink at 15% or less on the battery, fast at 5%; the other the radios, blue blinking while
+  Bluetooth works, cyan while Wi-Fi is connected, blinking while it connects or waits to be set up.
+- Wi-Fi set up from the phone (ESP SoftAP Prov): connected, and found as `owmc-station-4884066.local`.
+
 ### 6. End to end: one stage from the station to the dope card
 
 A rifle fetched from the Kestrel, the weather from the Kestrel or typed, and the rimfire match loaded from its match
