@@ -155,7 +155,7 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    | 36.7 | The unit, started by the companion |
    | 36.8 | The states and the buttons: IPSC and PRS, and what the timer keeps |
    | 36.9 | The states and the buttons: the Companion, and its link |
-   | 36.10 | Her timer: the screens in the girls' skins (drawn in the editions only) |
+   | 36.10 | Her timer, alive: the screens in the girls' skins, moving (drawn in the editions only) |
 
    They are drawn by `boards/timer_boards.py` in the station's frame and with its board check, plus a check of its own:
    no words or targets off the round or under a button's word. They sit on their own canvas.
@@ -199,22 +199,35 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
      of the timer's own: no yellow or blue is drawn but a button's arc, so Claude's gold and DeepSeek's blue stay off
      the screen (her orange line is Claude's orange, DeepSeek's mint). The buttons' arcs, the look-here tag, the green
      of a live link and the case are the same in every skin. **Her timer** (36.10; the owner, 2026-12-21: her
-     screens are arranged around her, not Standard's with a face added). Three layouts, by what is read:
-     - with no number to read (starting, Ready before the first string, Standby, Armed, No shots heard, going off)
-       she is the screen, large, the state in words under her;
-     - with a result to read she sits at the top of the round, above the caption, and reacts to it; the battery
-       joins the caption;
-     - while an IPSC string runs she rises from the bottom rim under the time, and covers nothing.
+     screens are arranged around her, not Standard's with a face added; and alive, the owner the same day: her
+     face moved as XiaomanHID moves it, and the time told in new ways). Her face is XiaomanHID's (the owner's desktop
+     companion, the same two girls), moved by that project's own engine: she blinks, glances about, and eases from one
+     expression to the next. The time is told by shapes as well as figures:
+     - **a string as a dial:** 12 o'clock is the beep, one turn 20 s; each shot heard lands as a dot on the rim where
+       its time falls, so the result keeps the string's rhythm (the draw, the pairs, the reloads) beside its time;
+     - **a stage as her wreath:** over the top of the round with her face its clasp, a petal for every 3 s; it closes
+       in on her from both ends as the time runs, red from 10 s left; at Time it blooms back as the score, a hit a
+       petal, a miss a grey bud, and on a clean stage the petals burst;
+     - **a sound as a ripple:** a far beep comes in from the rim, faint and grey, and she opens one eye toward it; the
+       officer's beep goes out from her, bright;
+     - **her words in her bubble,** as on XiaomanHID: the timer's name, Ready, Standby, Beep!.
+     - **the timer's name is her name tag,** under her face wherever she is, and opens the menu as Standard's name at
+       the foot does: a tap on her or on it. So with her at the top of a result, the dial or the wreath has the whole
+       round, and the caption goes to the foot.
 
-     Each face means one thing: eyes closed, listening for the beep (Standby, Armed); smile, ready, or a stage done;
-     calm, watching a string; happy, hello, or a result; laughing, a clean stage only (every shot a hit, none late);
-     dizzy, back after a restart with the string kept; thinking, something to sort out; shy, asking the unit to
-     link; sleepy, the battery low, or going off. She never judges an IPSC time, never frowns at a miss, and is
-     never drawn under a button's word or over a number; the buttons, their words and every number stay where
-     Standard has them. The faces are her expression set from XiaomanHID (the owner's desktop companion, the same two
-     girls), cut round on her darkest tone, under the same terms as her other pictures (`main/skins/README.md`). The
-     editions draw every board in each skin (`docs/user_manual/editions/girl_boards.py claude|deepseek --timer`),
-     and 36.10 in them only.
+     With nothing timed she fills the round (starting, Ready, Standby, Armed, going off); over a result she sits at the
+     top of the round; while a string runs she peeks from the rim. In Standby she shuts her eyes and the dark closes
+     in from the rim at one pace whatever the wait, so it never tells the wait's length; on the beep her eyes and
+     mouth open with it. Each face means one thing: eyes shut, listening for the beep; eyes and mouth open, the beep;
+     smile, ready or a stage done; focus, a stage; happy, hello or a result; laughing, a clean stage only (every shot
+     a hit, none late); dizzy, a restart that kept the string; thinking, something to sort out; shy, asking the unit
+     to link; sleepy, going off. She never judges an IPSC time and never frowns at a miss. Every number that is read
+     stays where Standard has it and at its size, and nothing of hers is under a button's word. What the timer does
+     is never late for her: the shots are timed on the codec's sample clock, the number is drawn before her frame,
+     and a frame of hers that would be late is skipped. Her pictures are under the same terms as her other pictures
+     (`main/skins/README.md`). The editions draw every board in each skin
+     (`docs/user_manual/editions/girl_boards.py claude|deepseek --timer`) and 36.10 in them only, its screens moving
+     (`boards/her_motion.py`, which needs a XiaomanHID checkout: her frames come from its own tools).
    - Two exceptions to the rules, on purpose:
      - the Microphone page shows its bar above the rows that change it, as the unit's Power page keeps its battery
        on top;
@@ -281,8 +294,16 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
      script of those events, in each skin, to `logs/sim/`, and names a dead touch, as the station's does.
    - **Shared once the timer uses it** (ADR-035's table): IBM Plex Sans Condensed's generator moves from the station
      to `components/`, the timer's sizes 24, 32, 48 and 64 px and its figures at 140; the same LVGL as the others.
-   - **Her faces** as images in `main/skins`, each at the sizes 36.10 draws: about 1 MB for each girl as raw images
-     with their alpha (computed, not measured), in a 16 MB flash.
+   - **Her face's engine from XiaomanHID,** where it lives and is proven (its `face_layers.c` and the clock in its
+     `face_view.c`; both projects are the owner's, under GPLv3): taken as a component, not copied, so one engine
+     moves her on both. XiaomanHID's tools bake her pack for the timer: a round layout of its own, and two faces
+     the timer adds (listening, and the beep). Her pack is about 5 MB a girl on XiaomanHID for its layouts; one
+     round layout is estimated at 2 to 3 MB (not measured), in a 16 MB flash beside two app slots. XiaomanHID
+     composes a whole frame of her in 25 to 29 ms (measured there, 280 x 456); the round's whole face is about a
+     third more pixels, her peek during a string about a quarter. Measured on the StopWatch before her screens are
+     built on it.
+   - **On the PC,** the sim draws her from the same pack through the same engine, so her screens are judged there
+     first.
 
    Proven on the PC before the device: each screen beside its board in the three skins, and every row of 36.8's and
    36.9's tables played through by keys.
