@@ -1078,6 +1078,8 @@ def scenario_timer_bringup(session: Session):
         print("note: the touch is not read (state says which chip answered)")
     print(f"READING i2c {session.command('i2c')}")
     print(f"READING {session.command('power')}")
+    session.command("check")
+    session.pump(1.0)
     session.snap(TIMER_SNAPS / "check.png")
 
     start = len(session.lines)
@@ -1117,7 +1119,6 @@ def scenario_timer_bringup(session: Session):
     session.command("button blue")
     session.pump(1.0)
     session.snap(TIMER_SNAPS / "face_result.png")
-    session.command("check")
 
 
 # Profile (ADR-022): the same measurements before and after a dependency update

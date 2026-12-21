@@ -19,9 +19,9 @@
 #include "tm_audio.h"
 #include "tm_board.h"
 #include "tm_display.h"
+#include "tm_face.h"
 #include "tm_network.h"
 #include "tm_remote.h"
-#include "tm_check.h"
 
 static const char *TAG = "timer";
 
@@ -31,9 +31,10 @@ static const char *TAG = "timer";
 /* The panel is lit once its first frame is drawn: before that its memory shows noise */
 #define BRIGHTNESS      200
 
+/* The timer's face, which takes the buttons and listens; the check of the board is behind `check` */
 static void ui_start(void *unused) {
     (void)unused;
-    tm_check_start();
+    tm_face_show(true);
     ESP_LOGI(TAG, "screen built");
 }
 
@@ -66,15 +67,17 @@ void app_main(void) {
     tm_remote_start();
 
     if (tm_board_start() == ESP_OK) {
-        if (tm_display_start(LVGL_TASK_STACK) == ESP_OK) {
+        bool screen = tm_display_start(LVGL_TASK_STACK) == ESP_OK;
+        tm_audio_start();                       /* before the face, which listens from its first frame */
+        if (screen) {
             lvgl_port_lock(0);
             lv_async_call(ui_start, NULL);
             lvgl_port_unlock();
             vTaskDelay(pdMS_TO_TICKS(150));
             tm_display_brightness(BRIGHTNESS);
+        } else {
+            tm_board_buttons_start(button_log_cb, NULL);    /* no face to take them: the log shows them */
         }
-        tm_board_buttons_start(button_log_cb, NULL);
-        tm_audio_start();
     }
     /* the network last, its internal memory taken after the screen's and the sound's; then the remote control over it */
     if (tm_network_start() == ESP_OK) {

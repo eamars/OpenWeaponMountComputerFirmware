@@ -1,6 +1,6 @@
 /*
  * Which screen the StopWatch shows: the check (what works of the board, live) or the timer's face, its run owned by the
- * LVGL task (ADR-024). While the board is brought up it starts on the check; `face` over the remote control switches.
+ * LVGL task (ADR-024). It starts on the face; `check` and `face` over the remote control switch.
  */
 #pragma once
 
