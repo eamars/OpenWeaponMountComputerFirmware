@@ -225,4 +225,8 @@ on the remote control counts LVGL's refreshes and how long each takes (`full`: t
 - LVGL's own S3 assembly (esp_lvgl_port's SIMD) is built only for LVGL 9.1; this is 9.6, so it is not used.
 - `timer_drill` PASS on this build: the times as before (each shot -1 ms).
 - Not measured: what 240 MHz costs the battery.
+- The lists follow the round as they scroll (the owner, as LVGL's example "translate children while scrolling"):
+  each row as wide as the round allows where it is in that frame, not where it will rest. A swipe's glide and snap:
+  22 ms a frame on average, 28 at most (`perf start`, a swipe, `perf take`). Before, a row's width was set once, at
+  rest, and a scroll's end left it as it was: the check that refits it compared against a list it had already let go.
 

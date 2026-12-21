@@ -238,43 +238,58 @@ lv_obj_t *tk_target(int x, int y, int w, int h, int radius, lv_event_cb_t cb, in
 
 #define ROW_PITCH       (ROW_H + ROW_GAP)
 
-static lv_obj_t *s_list;                /* the list being made, or shown */
+static lv_obj_t *s_list;                /* the list being made */
+static lv_obj_t *s_shown;               /* the list on the screen */
 static tk_page_t *s_list_page;
 static int s_list_total;
 static lv_obj_t *s_mark;                /* the scroll mark's bright part */
 
-/* Each row as wide as the round allows at the slot it is shown in */
-static void list_fit(int first) {
-    uint32_t n = lv_obj_get_child_count(s_list);
+/* Each row as wide as the round allows where it is now, scrolled by scroll_y: the rows follow the round's edge as they
+ * move (LVGL's "translate children while scrolling", in widths) */
+static void list_fit(lv_obj_t *list, int scroll_y) {
+    uint32_t n = lv_obj_get_child_count(list);
     for (uint32_t k = 0; k < n; k++) {
         int x, w;
-        tk_fit(ROW_Y0 + ((int)k - first) * ROW_PITCH, ROW_H, &x, &w);
-        lv_obj_t *row = lv_obj_get_child(s_list, (int32_t)k);
-        lv_obj_set_x(row, x);
-        lv_obj_set_width(row, w);
+        tk_fit(ROW_Y0 + (int)k * ROW_PITCH - scroll_y, ROW_H, &x, &w);
+        lv_obj_t *row = lv_obj_get_child(list, (int32_t)k);
+        if (lv_obj_get_x(row) != x || lv_obj_get_width(row) != w) {
+            lv_obj_set_x(row, x);
+            lv_obj_set_width(row, w);
+        }
     }
 }
 
-static void mark_set(int first) {
+static void mark_set(int scroll_y) {
     if (!s_mark) {
         return;
     }
     const int span = 40, a0 = 90 - span / 2;
-    int from = a0 + span * first / s_list_total, to = a0 + span * (first + TK_ROWS) / s_list_total;
+    int top = s_list_total * ROW_PITCH;
+    int from = a0 + span * scroll_y / top, to = a0 + span * (scroll_y + TK_ROWS * ROW_PITCH) / top;
+    from = from < a0 ? a0 : from;
+    to = to > a0 + span ? a0 + span : to;
     lv_arc_set_angles(s_mark, (uint32_t)lv_deg(from), (uint32_t)lv_deg(to));
+}
+
+static void list_scrolling_cb(lv_event_t *e) {
+    lv_obj_t *list = lv_event_get_target_obj(e);
+    if (list != s_shown) {
+        return;
+    }
+    int y = lv_obj_get_scroll_y(list);
+    list_fit(list, y);
+    mark_set(y);
 }
 
 static void list_scrolled_cb(lv_event_t *e) {
     lv_obj_t *list = lv_event_get_target_obj(e);
-    if (list != s_list || !s_list_page) {
+    if (list != s_shown || !s_list_page) {
         return;
     }
     int first = (lv_obj_get_scroll_y(list) + ROW_PITCH / 2) / ROW_PITCH;
     int last_first = s_list_total > TK_ROWS ? s_list_total - TK_ROWS : 0;
     first = first < 0 ? 0 : first > last_first ? last_first : first;
     s_list_page->first = first;
-    list_fit(first);
-    mark_set(first);
 }
 
 void tk_list_begin(tk_page_t *page, int total) {
@@ -289,6 +304,7 @@ void tk_list_begin(tk_page_t *page, int total) {
     lv_obj_set_scroll_dir(s_list, LV_DIR_VER);
     lv_obj_set_scroll_snap_y(s_list, LV_SCROLL_SNAP_START);
     lv_obj_set_scrollbar_mode(s_list, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_add_event_cb(s_list, list_scrolling_cb, LV_EVENT_SCROLL, NULL);
     lv_obj_add_event_cb(s_list, list_scrolled_cb, LV_EVENT_SCROLL_END, NULL);
 }
 
@@ -305,10 +321,11 @@ void tk_list_end(void) {
         lv_obj_set_snappable(lv_obj_get_child(s_list, (int32_t)k), false);
     }
     lv_obj_update_layout(s_list);
-    lv_obj_scroll_to_y(s_list, s_list_page->first * ROW_PITCH, LV_ANIM_OFF);
-    list_fit(s_list_page->first);
-    mark_set(s_list_page->first);
+    s_shown = s_list;
     s_list = NULL;
+    lv_obj_scroll_to_y(s_shown, s_list_page->first * ROW_PITCH, LV_ANIM_OFF);
+    list_fit(s_shown, s_list_page->first * ROW_PITCH);
+    mark_set(s_list_page->first * ROW_PITCH);
 }
 
 lv_obj_t *tk_row(int i, lv_event_cb_t cb, intptr_t user) {

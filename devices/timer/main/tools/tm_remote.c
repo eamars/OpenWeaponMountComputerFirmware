@@ -226,6 +226,8 @@ static void cmd_swipe(const char *dir) {
 static bool s_perf_full;
 static tm_display_timing_t s_perf;
 
+static void perf_reply(bool full);
+
 static void perf_job(void *arg) {
     (void)arg;
     s_perf = tm_display_take_timing(s_perf_full);
@@ -248,6 +250,22 @@ static void cmd_perf(int seconds, bool full) {
         reply("@err busy");
         return;
     }
+    perf_reply(full);
+}
+
+/* A window open across other commands (a swipe): `perf start`, then `perf take` */
+static void cmd_perf_window(bool start) {
+    s_perf_full = false;
+    if (!lv_display_get_default() || !in_lvgl(perf_job, NULL)) {
+        reply("@err busy");
+    } else if (start) {
+        reply("@ok perf started");
+    } else {
+        perf_reply(false);
+    }
+}
+
+static void perf_reply(bool full) {
     reply("@ok perf full=%d frames=%" PRIu32 " fps=%.1f refresh_avg_ms=%.1f refresh_max_ms=%.1f", full,
           s_perf.frames, s_perf.window_ms ? s_perf.frames * 1000.0f / s_perf.window_ms : 0.0f,
           s_perf.avg_us / 1000.0f, s_perf.max_us / 1000.0f);
@@ -522,6 +540,8 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
         } else {
             reply("@ok perf %s", s_parts);
         }
+    } else if (strcmp(c, "perf") == 0 && argc == 2 && (strcmp(argv[1], "start") == 0 || strcmp(argv[1], "take") == 0)) {
+        cmd_perf_window(strcmp(argv[1], "start") == 0);
     } else if (strcmp(c, "perf") == 0 && argc >= 2) {
         cmd_perf(atoi(argv[1]), argc >= 3 && strcmp(argv[2], "full") == 0);
     } else if (strcmp(c, "touch") == 0 && argc == 2) {
