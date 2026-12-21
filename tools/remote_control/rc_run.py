@@ -139,6 +139,7 @@ REPLY_PREFIXES = {
     "run": "@ok run",
     "drill": "@ok drill",
     "timer": "@ok timer ",
+    "perf": "@ok perf",
 }
 FAILURE_MARKERS = (
     RESET_MARKER,

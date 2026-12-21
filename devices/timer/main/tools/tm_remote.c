@@ -221,6 +221,72 @@ static void cmd_swipe(const char *dir) {
     }
 }
 
+/* ---- how the screen is drawn ---------------------------------------------------------------------------------------- */
+
+static bool s_perf_full;
+static tm_display_timing_t s_perf;
+
+static void perf_job(void *arg) {
+    (void)arg;
+    s_perf = tm_display_take_timing(s_perf_full);
+}
+
+/* The refreshes over s seconds: as the screen draws itself, or with the whole screen drawn every frame (full) */
+static void cmd_perf(int seconds, bool full) {
+    if (seconds < 1 || seconds > 30) {
+        reply("@err perf <s 1-30> [full]");
+        return;
+    }
+    s_perf_full = full;
+    if (!lv_display_get_default() || !in_lvgl(perf_job, NULL)) {
+        reply("@err busy");
+        return;
+    }
+    vTaskDelay(pdMS_TO_TICKS(seconds * 1000));
+    s_perf_full = false;
+    if (!in_lvgl(perf_job, NULL)) {
+        reply("@err busy");
+        return;
+    }
+    reply("@ok perf full=%d frames=%" PRIu32 " fps=%.1f refresh_avg_ms=%.1f refresh_max_ms=%.1f", full,
+          s_perf.frames, s_perf.window_ms ? s_perf.frames * 1000.0f / s_perf.window_ms : 0.0f,
+          s_perf.avg_us / 1000.0f, s_perf.max_us / 1000.0f);
+}
+
+/* What each part of the screen costs: the whole screen drawn now (lv_refr_now), then once with each part of the round
+ * hidden, its cost the difference */
+static char s_parts[512];
+
+static uint32_t draw_whole_us(void) {
+    lv_obj_invalidate(lv_screen_active());
+    int64_t t0 = esp_timer_get_time();
+    lv_refr_now(NULL);
+    return (uint32_t)(esp_timer_get_time() - t0);
+}
+
+static void parts_job(void *arg) {
+    (void)arg;
+    lv_obj_t *round = lv_obj_get_child(lv_screen_active(), 0);
+    uint32_t whole = draw_whole_us();
+    size_t len = (size_t)snprintf(s_parts, sizeof s_parts, "whole_ms=%.1f", whole / 1000.0f);
+    uint32_t n = round ? lv_obj_get_child_count(round) : 0;
+    for (uint32_t i = 0; i < n && len < sizeof s_parts - 48; i++) {
+        lv_obj_t *o = lv_obj_get_child(round, (int32_t)i);
+        if (lv_obj_is_hidden(o)) {
+            continue;
+        }
+        lv_obj_set_hidden(o, true);
+        uint32_t without = draw_whole_us();
+        lv_obj_set_hidden(o, false);
+        len += (size_t)snprintf(s_parts + len, sizeof s_parts - len, " %s%" PRIu32 "=%.1f",
+                                lv_obj_check_type(o, &lv_arclabel_class) ? "arclabel" :
+                                lv_obj_check_type(o, &lv_arc_class) ? "arc" :
+                                lv_obj_check_type(o, &lv_label_class) ? "label" : "obj", i,
+                                ((int32_t)whole - (int32_t)without) / 1000.0f);
+    }
+    draw_whole_us();
+}
+
 /* ---- the board ------------------------------------------------------------------------------------------------------ */
 
 static void cmd_power(void) {
@@ -402,7 +468,7 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
         reply("@err empty");
     } else if (strcmp(c, "help") == 0) {
         reply("@ok help state snap tap lastreset reboot power off i2c reg pin bright vib touch beep sweep listen vol "
-              "gain audio face check button shot run drill timer swipe wifi");
+              "gain audio face check button shot run drill timer swipe perf wifi");
     } else if (strcmp(c, "wifi") == 0) {
         cmd_wifi(argc, argv);
     } else if (strcmp(c, "pin") == 0 && argc == 3) {
@@ -449,6 +515,15 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
             tm_board_vibrate((uint32_t)ms, argc >= 3 ? atoi(argv[2]) : 100);
             reply("@ok vib %d", ms);
         }
+    } else if (strcmp(c, "perf") == 0 && argc == 2 && strcmp(argv[1], "parts") == 0) {
+        s_parts[0] = 0;
+        if (!in_lvgl(parts_job, NULL)) {
+            reply("@err busy");
+        } else {
+            reply("@ok perf %s", s_parts);
+        }
+    } else if (strcmp(c, "perf") == 0 && argc >= 2) {
+        cmd_perf(atoi(argv[1]), argc >= 3 && strcmp(argv[2], "full") == 0);
     } else if (strcmp(c, "touch") == 0 && argc == 2) {
         tm_display_touch_trace((uint32_t)atoi(argv[1]));
         reply("@ok touch tracing %d s in the log", atoi(argv[1]));

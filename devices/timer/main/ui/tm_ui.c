@@ -269,8 +269,7 @@ void tm_ui_start(void) {
     lv_obj_remove_style_all(tk_round);
     lv_obj_set_size(tk_round, TM_ROUND_D, TM_ROUND_D);
     lv_obj_set_pos(tk_round, TM_ROUND_X, TM_ROUND_Y);
-    lv_obj_set_style_radius(tk_round, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_clip_corner(tk_round, true, 0);
+    /* no clip to the circle: the panel is round itself, and a clip draws every strip through a layer and a mask */
     lv_obj_set_scrollable(tk_round, false);
     lv_obj_set_clickable(tk_round, false);
     tk_close_all();

@@ -33,3 +33,15 @@ tm_display_state_t tm_display_state(void);
 
 /* For s seconds, every point the touch reads goes to the log as raw and as LVGL sees it */
 void tm_display_touch_trace(uint32_t seconds);
+
+/* How the screen is drawn: each LVGL refresh, from its start to its last strip sent to the panel */
+typedef struct {
+    uint32_t frames;
+    uint32_t avg_us;
+    uint32_t max_us;
+    uint32_t window_ms;
+} tm_display_timing_t;
+
+/* The refreshes since the last call (and a new window); with `full`, the whole screen is invalidated every frame until
+ * the next call. Call in the LVGL task */
+tm_display_timing_t tm_display_take_timing(bool full);

@@ -179,6 +179,52 @@ tm_display_state_t tm_display_state(void) {
     return s_state;
 }
 
+/* ---- the drawing's timing ------------------------------------------------------------------------------------------- */
+
+static int64_t s_refr_start_us;
+static int64_t s_window_start_us;
+static uint32_t s_frames;
+static uint64_t s_refr_sum_us;
+static uint32_t s_refr_max_us;
+static bool s_full;
+
+static void refr_cb(lv_event_t *e) {
+    int64_t now = esp_timer_get_time();
+    if (lv_event_get_code(e) == LV_EVENT_REFR_START) {
+        s_refr_start_us = now;
+        return;
+    }
+    if (s_refr_start_us) {
+        uint32_t us = (uint32_t)(now - s_refr_start_us);
+        s_frames++;
+        s_refr_sum_us += us;
+        s_refr_max_us = us > s_refr_max_us ? us : s_refr_max_us;
+        s_refr_start_us = 0;
+    }
+    if (s_full) {
+        lv_obj_invalidate(lv_screen_active());
+    }
+}
+
+tm_display_timing_t tm_display_take_timing(bool full) {
+    int64_t now = esp_timer_get_time();
+    tm_display_timing_t t = {
+        .frames = s_frames,
+        .avg_us = s_frames ? (uint32_t)(s_refr_sum_us / s_frames) : 0,
+        .max_us = s_refr_max_us,
+        .window_ms = s_window_start_us ? (uint32_t)((now - s_window_start_us) / 1000) : 0,
+    };
+    s_frames = 0;
+    s_refr_sum_us = 0;
+    s_refr_max_us = 0;
+    s_window_start_us = now;
+    s_full = full;
+    if (full) {
+        lv_obj_invalidate(lv_screen_active());
+    }
+    return t;
+}
+
 /* ---- start ---------------------------------------------------------------------------------------------------------- */
 
 esp_err_t tm_display_start(uint32_t lvgl_task_stack) {
@@ -213,6 +259,8 @@ esp_err_t tm_display_start(uint32_t lvgl_task_stack) {
     bool touch = touch_start();
     lvgl_port_lock(0);
     lv_display_add_event_cb(disp, round_area_cb, LV_EVENT_INVALIDATE_AREA, NULL);
+    lv_display_add_event_cb(disp, refr_cb, LV_EVENT_REFR_START, NULL);
+    lv_display_add_event_cb(disp, refr_cb, LV_EVENT_REFR_READY, NULL);
     if (touch) {
         lv_indev_t *indev = lv_indev_create();
         lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);

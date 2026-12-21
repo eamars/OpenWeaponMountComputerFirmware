@@ -203,3 +203,26 @@ buttons' words inside their arcs); a PRS stage stopped by Blue held 1 s; a cance
 
 **Not yet checked:** everything on a StopWatch. Each of the board's parts is written from M5Stack's own code, not
 from a device; the first run says which answer.
+
+## 2026-12-22: the screen drawn fast enough to move
+
+The owner found the pages not smooth, before her face, which moves all the time, is put on them. `perf <s> [full]`
+on the remote control counts LVGL's refreshes and how long each takes (`full`: the whole screen every frame);
+`perf parts` draws the whole screen once, then once with each part of the round hidden.
+
+**Measured** (the whole screen drawn, on the StopWatch, each change kept for the next)
+
+| Change | Ready (IPSC) | The menu |
+|---|---|---|
+| As built | 173 ms (5.7 a second) | 134 ms |
+| The round no longer clipped to a circle: the panel is round, and the clip drew every strip through a layer and a mask | 79 ms | 91 ms |
+| The instruction cache 32 KB, not 16 (LVGL runs from PSRAM; 10 KB less internal RAM) | 73 ms | 66 ms |
+| One drawing thread, not two: the second, on no core of its own, cost more than it gave | 44 ms | 49 ms |
+| The CPU at 240 MHz, not 160 | 31.5 ms | 35 ms |
+
+- Of the 31.5 ms, about 11 ms is the frame's 434 KB to the panel (QSPI at 80 MHz, the floor); a word along the edge
+  (an arc label, each letter turned) about 7 ms; the 84 px number about 4 ms. A whole screen every frame: 28 a second.
+- LVGL's own S3 assembly (esp_lvgl_port's SIMD) is built only for LVGL 9.1; this is 9.6, so it is not used.
+- `timer_drill` PASS on this build: the times as before (each shot -1 ms).
+- Not measured: what 240 MHz costs the battery.
+
