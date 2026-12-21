@@ -144,11 +144,13 @@ SKINS = {
     "claude": dict(colours=["#f3e3cb", "#fffaf2", "#ffd2a3", "#c4603f", "#d9465f", "#2a2024", "#6e5a52", "#c8611e",
                             "#3d2f2c", "#a8907e", "#a8907e", "#a8907e", "#e0c9a8", "#ecd5b4", "#b4652c", "#6e5a52",
                             "#4a3a38", "#ffe9d9", "#fffdf8", "#fffaf2", "#f08a3c"],
-                   face_field="#f0c27a", load_art="claude_tablet.png", rail_art="claude_rail.jpg"),
+                   face_field="#f0c27a", load_art="claude_tablet.png", rail_art="claude_rail.jpg",
+                   band_art="claude_band.jpg"),
     "deepseek": dict(colours=["#e3eaf7", "#f5f9ff", "#c9d8ff", "#4361f0", "#d9435f", "#1b2550", "#4f5d86", "#3651d6",
                               "#24305e", "#8fa2d8", "#8fa2d8", "#8fa2d8", "#b9c8f5", "#d6e0fb", "#3651d6", "#4f5d86",
                               "#2f3a66", "#dfe8ff", "#ffffff", "#f3f8ff", "#4d6bfe"],
-                     face_field="#c8ecff", load_art="deepseek_tablet.png", rail_art="deepseek_rail.jpg"),
+                     face_field="#c8ecff", load_art="deepseek_tablet.png", rail_art="deepseek_rail.jpg",
+                     band_art="deepseek_band.jpg"),
 }
 HEX6 = re.compile(r"#[0-9a-fA-F]{6}(?![0-9a-fA-F])")
 
@@ -240,15 +242,31 @@ def paper(alpha=1.0):
     return f"rgba({int(c[1:3], 16)},{int(c[3:5], 16)},{int(c[5:7], 16)},{alpha})"
 
 
-def status_veil(top):
-    """In her skin, under the status lines from top (the first line's): her paper fading in over the line above, so
-    the words read on her picture however many lines there are. On Standard the rail is glass and needs none."""
+def veil(x, y, w, h):
+    """In her skin, her paper behind words that lie on her band, so they read on her picture; Standard needs none."""
     if SKIN == "standard":
         return ""
-    x, y, w, h = RAIL_GLASS
-    t = max(top - 48, 452)                       # never over the fourth action (to 448)
-    return (f'<div style="position:absolute;left:{x + 3}px;top:{t}px;width:{w - 6}px;height:{y + h - 3 - t}px;'
-            f'border-radius:0 0 19px 19px;background:linear-gradient({paper(0)},{paper(0.86)} {top - t}px)"></div>')
+    return (f'<div style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:22px;'
+            f'background:{paper(0.82)}"></div>')
+
+
+BAND_H = 128                             # her band: behind the top row, 1280 x 128 (35.21)
+_BAND = {}
+
+
+def band_uri():
+    """Her band in her mood (35.20), as the boards carry it: her world in landscape, her face after the title."""
+    import base64
+    import io
+    from PIL import Image
+    key = (SKIN, RAIL_MOOD)
+    if key not in _BAND:
+        art = SKINS[SKIN]["band_art"].replace(".jpg", f"_{RAIL_MOOD}.jpg" if RAIL_MOOD else ".jpg")
+        img = Image.open(EDITIONS / "art" / art).convert("RGB").resize((W, BAND_H), Image.LANCZOS)
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=88)
+        _BAND[key] = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+    return _BAND[key]
 
 
 def _backdrop_made():
@@ -315,23 +333,26 @@ def raised():
 
 
 def art_style():
-    """Her rail's picture for a board's page, once: every screen on the board shows it."""
-    return "" if SKIN == "standard" else f'<style>.rail-art{{background:url({backdrop()[1]}) 0 0/100% 100%}}</style>'
+    """Her band for a board's page, once: every screen on the board shows it."""
+    return "" if SKIN == "standard" else f'<style>.band-art{{background:url({band_uri()}) 0 0/100% 100%}}</style>'
 
 
 def screen(inner):
+    """A screen without the rail (35.21): the page's material under everything; in her skin her band behind the top
+    row, fading into the page at its foot."""
     SMALL.extend(int(n) for n in re.findall(r"font-size:(\d+)px", inner) if int(n) < CAP)
-    page, rail_glass = backdrop()
-    x, y, w, h = RAIL_GLASS
+    page = backdrop()[0]
     page_ = (f'<div style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;border-radius:inherit;'
              f'background:url({page}) 0 0/100% 100%"></div>')
-    art = 'class="rail-art" ' if SKIN != "standard" and not RAIL_MOOD else ""   # her picture: once in the page
-    # (art_style); a screen in one of her moods (35.20) carries its own
-    glass_ = (f'<div {art}style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:22px;'
-              f'box-sizing:border-box;{"" if art else f"background:url({rail_glass}) 0 0/100% 100%;"}'
-              f'border:{glass_edge()};box-shadow:0 2px 12px rgba(0,0,0,0.12)"></div>')
+    band = ""
+    if SKIN != "standard":
+        art = 'class="band-art" ' if not RAIL_MOOD else ""     # her band: once in the page (art_style); a screen
+        # in one of her moods (35.20) carries its own
+        band = (f'<div {art}style="position:absolute;left:0;top:0;width:{W}px;height:{BAND_H}px;'
+                f'border-radius:6px 6px 0 0;{"" if art else f"background:url({band_uri()}) 0 0/100% 100%;"}'
+                f'-webkit-mask:linear-gradient(#000 {BAND_H - 16}px,transparent)"></div>')
     return themed(f'<div class="scr" data-bd="1" style="position:relative;padding:0;width:{W}px;height:{H}px;border-radius:6px;'
-                  f'color:#fff">{page_}{glass_}{inner}</div>')
+                  f'color:#fff">{page_}{band}{inner}</div>')
 
 
 def card(x, y, w, h, inner="", bg=GREY, ring=False, style="", focus=False, tap=True):

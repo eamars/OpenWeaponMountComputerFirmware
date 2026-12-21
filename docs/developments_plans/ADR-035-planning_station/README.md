@@ -461,6 +461,20 @@ protection, at what only the shooter can put right (a stage that can't be planne
 rifle not linked). The stage page takes her mood from the same next step as its main action, so the two never
 disagree. Two more pictures each, 1.3 MB of flash in all.
 
+**The frame without the rail (the owner, 2026-12-21 and 22; 35.18 redrawn).** On the Tab5 the rail took a sixth of
+the screen's width and stood mostly empty: most pages have one action or two. The rail is gone, and the frame is the
+top row and the content. **The top row**, as high as before (96): Back, then the page's name, flexing from Back to
+the status, and the status at the row's right end, two lines to a column, the battery first. The first page has no
+Back and no title. **The content** has the whole width, 1248 × 576. **A page's actions** stand in a row at the
+content's foot, 300 × 96 each, from its right end, in the order the page is worked (a stage: Change, Targets, How to
+shoot, Send); the content above them is 1248 × 464. **There is no main action:** no orange button; Enter presses what
+is ringed, and a page opens with its next step ringed, so Enter alone still walks the normal path. Weighed and not
+taken: the actions in the top row beside the title (four crowd it, and her face is hidden on every full row).
+Standard's top row stays plain. In the girls' skins **her band** lies behind the top row, her world in landscape with
+her face after the title (DeepSeek among orcas at a seaside range, Claude under her shelter at sunset; ear muffs and
+a tinted wraparound shield, no gun), her paper behind the words on it; it follows the stage as her rail did (35.20).
+What the firmware draws is still the rail's frame until it is built in this one.
+
 **The keyboard, the screen's keypad, gloves and rain** (the owner, 2026-12-17: the keyboard stays on; the screen's
 keypad stays in the design, so the station still works when the keyboard fails; gloves and rain are designed for).
 
@@ -490,7 +504,7 @@ How the screens are made for it:
   next stage on the match, Use for the stage on the weather), so Enter alone walks the normal path. The arrows and Tab
   move the ring, and so does a touch. Nothing else is ringed in orange; what is picked or current is marked by a tick
   or a fill (the rail's part, a rifle or match in use, a choice).
-- **No line of keys along the bottom** (35.18): Enter is the rail's main action, Esc is Back, as on every page.
+- **No line of keys along the bottom** (35.18): Enter presses what is ringed, Esc is Back, as on every page.
 - **The screen's keypad** (LVGL's button matrix, keys at least 120 px):
   - opens by itself when the keyboard does not answer or is taken off, and the station says so ("Keyboard not
     answering: the screen's keypad is on");

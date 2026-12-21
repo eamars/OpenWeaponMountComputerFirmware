@@ -157,69 +157,91 @@ SHOT = [("1", "Log", "08:12", "1.6 / 2.4 from 3:00", "8 of 10"), ("2", "Rungs", 
                                                                      "7 of 10")]
 
 
-RAIL_X, RAIL_W_ = 1056, 208              # the rail, on the right: wide enough for an action's words at 32 px
-ACTION_H, ACTIONS = 96, 4                # at most four actions, each the station's smallest button
-STATUS_Y, STATUS_ROW, STATUS_ROWS = 464, 40, 6        # under the actions, to the bottom edge: 6 rows of 40
-CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H = 16, 16, 1024, 688
-TITLE_H, BACK_W = 96, 96                 # the content's first line: Back, then the page's title
-BODY_Y = CONTENT_Y + TITLE_H + 16        # under it, everything the page shows: 1024 x 576
+# The frame (35.18, redrawn 2026-12-22 without the rail): the top row (Back, the title, the status) and the content;
+# a page's actions in a row at the content's foot.
+CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H = 16, 16, 1248, 688
+TITLE_H, BACK_W = 96, 96                 # the top row: Back, the page's title, its status
+BODY_Y = CONTENT_Y + TITLE_H + 16        # under it, everything the page shows: 1248 x 576
 BODY_H = CONTENT_Y + CONTENT_H - BODY_Y
-TITLE_X, TITLE_W = CONTENT_X + BACK_W + 16, CONTENT_W - BACK_W - 16
-assert 16 + ACTIONS * (ACTION_H + 16) == STATUS_Y and STATUS_Y + STATUS_ROWS * STATUS_ROW == 704
-assert CONTENT_X + CONTENT_W + 16 == RAIL_X and RAIL_X + RAIL_W_ == 1264
+STATUS_COL, STATUS_LINE = 184, 44        # a status line: its icon and word; two to a column from the row's right end
+TITLE_X = CONTENT_X + BACK_W + 16
+TITLE_W = CONTENT_X + CONTENT_W - 2 * STATUS_COL - 16 - TITLE_X   # to the status, as a page's two columns of it
+ACT_W, ACT_H, ACTIONS = 300, 96, 4       # a page's actions: a row at the content's foot, from its right end
+ACT_Y = BODY_Y + BODY_H - ACT_H
+BODY_ACT_H = ACT_Y - 16 - BODY_Y         # the content above the actions: 1248 x 464
+STATUS_ROWS = 6
+assert TITLE_W == 752 and ACT_Y == 608 and BODY_ACT_H == 464
 
-FRAME_PLACES = [("Main action", f"{RAIL_W_} × {ACTION_H}", "Action 1, in orange: the page's main action. A page has "
-                                                             "one or none."),
-                (f"Action 2 to {ACTIONS}", f"{RAIL_W_} × {ACTION_H}",
-                 "One action the page's content offers: a verb at 32 px, a second line at 24 px. Never an on/off "
-                 "switch: that is a choice of two in the content."),
-                (f"Status 1 to {STATUS_ROWS}", f"{RAIL_W_} × {STATUS_ROW}",
-                 "One link (the rifle's unit, the Kestrel, the timer) or the battery: its icon and words at 24 px. "
-                 "Numbered from the bottom: Status 1, the battery, at the rail's foot; each link above the last."),
-                ("Back", f"{BACK_W} × {TITLE_H}", "To the page before; Esc too. Not on the first page."),
-                ("Title", f"{TITLE_W} × {TITLE_H}", "The page's name: one line at 32 px."),
+FRAME_PLACES = [("Back", f"{BACK_W} × {TITLE_H}", "To the page before; Esc too. The first page has none, and no "
+                                                   "title either."),
+                ("Title", f"to the status × {TITLE_H}", f"The page's name: one line at 32 px, from Back to the "
+                                                         f"status: {TITLE_W} wide beside two columns of it, "
+                                                         f"{TITLE_W - STATUS_COL} beside three."),
+                (f"Status 1 to {STATUS_ROWS}", f"{STATUS_COL - 16} × 36", "One link (the rifle's unit, the Kestrel, "
+                 "the timer) or the battery: its icon and words at 24 px; at the row's right end, two to a column, "
+                 "the battery first."),
                 ("Content", f"{CONTENT_W} × {BODY_H}", "Everything the page shows."),
+                (f"Action 1 to {ACTIONS}", f"{ACT_W} × {ACT_H}", "What the page's content offers, in a row at its "
+                 "foot from the right end, in the order the page is worked; the content above it is "
+                 f"{CONTENT_W} × {BODY_ACT_H}. No main action: Enter presses what is ringed, and a page opens with "
+                 "its next step ringed. A verb at 32 px, a second line at 24 px; never an on/off switch, which is a "
+                 "choice of two in the content."),
                 ("Background", "1280 × 720", "One picture under the whole screen behind a thick wash: the page's "
                  "text and parts sit on it. No box marks the content off."),
-                ("The rail's glass", "224 × 704", "Floating on the background 8 from its edges, the picture through it "
-                 "with more of its colour, a light edge. Nothing slides under it, so it is baked into the picture."),
+                ("Her band", f"1280 × {kit.BAND_H}", "The girls' skins only: her world in landscape behind the top "
+                 "row, her face after the title; her paper behind the words on it. Standard's row is plain."),
                 ("A picture", "its place", "On a lighter shade of the background, never a white box."),
-                ("Floating", "a dialog, a keypad, a list", "Glass over the page, its blur made once as it opens.")]
-FIRST_PLACES = [("Title", f"{CONTENT_W} × {TITLE_H}", "The first page has no Back: its title takes the whole line."),
+                ("Floating", "a dialog, a keypad, a list", "Glass over the page.")]
+FIRST_PLACES = [("Top row", "the status only", "The first page has no Back and no title."),
                 ("Place 1 to 8", f"{(CONTENT_W - 48) // 4} × {(BODY_H - 16) // 2}",
                  "A place to go (a match, the weather, the rifles, settings): its icon and name at 32 px. A page "
                  "is at most three steps from here; one that sets a thing and goes back (Aim, North) a fourth.")]
 
 
 def slot(x, y, w, h, words="", style=""):
-    """A placeholder: a place in the frame, its name and size written in it."""
+    """A placeholder: a place in the frame, its name and size written in it; in her skin, on her paper in the row."""
     return box(x, y, w, h, f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;'
                            f'justify-content:center;font-size:{CAP}px;line-height:28px;color:{CAPTION}">{words}</div>',
                f"border:2px dashed #757575;border-radius:22px;box-sizing:border-box;"
-               f"{f'background:{kit.paper(0.8)};' if kit.SKIN != 'standard' and x < CONTENT_X else ''}{style}")
+               f"{f'background:{kit.paper(0.8)};' if kit.SKIN != 'standard' and y < BODY_Y else ''}{style}")
 
 
-def rail_slots(words, main=True):
-    """The rail's actions; the first, if main, is the page's main action, in orange."""
-    return "".join(slot(RAIL_X, 16 + i * (ACTION_H + 16), RAIL_W_, ACTION_H,
-                        f'<span style="color:{kit.MAIN}">{w}<br>{RAIL_W_} × {ACTION_H}</span>' if main and i == 0
-                        else f"{w}<br>{RAIL_W_} × {ACTION_H}",
-                        f"border-color:{kit.MAIN}" if main and i == 0 else "")
+def act_x(i, n):
+    """The ith of a page's n actions, from the left: the row ends at the content's right edge."""
+    return CONTENT_X + CONTENT_W - (n - i) * ACT_W - (n - 1 - i) * 16
+
+
+def action_slots(words):
+    return "".join(slot(act_x(i, len(words)), ACT_Y, ACT_W, ACT_H, f"{w}<br>{ACT_W} × {ACT_H}")
                    for i, w in enumerate(words))
 
 
-def title_line(back=True):
+def title_line(back=True, status=STATUS_ROWS):
+    """Back, and the title from it to the status: as wide as the status leaves (752 with two columns of it)."""
     if not back:
-        return slot(CONTENT_X, CONTENT_Y, CONTENT_W, TITLE_H, f"Title  ·  {CONTENT_W} × {TITLE_H}")
+        return ""                                            # the first page: no Back, no title
+    w = CONTENT_X + CONTENT_W - -(-status // 2) * STATUS_COL - 16 - TITLE_X
     return (slot(CONTENT_X, CONTENT_Y, BACK_W, TITLE_H, f"Back<br>{BACK_W} × {TITLE_H}") +
-            slot(TITLE_X, CONTENT_Y, TITLE_W, TITLE_H, f"Title  ·  {TITLE_W} × {TITLE_H}"))
+            slot(TITLE_X, CONTENT_Y, w, TITLE_H, f"Title  ·  {w} × {TITLE_H}, to the status", "border-style:dotted"))
 
 
-def frame_parts(content_words=True, actions=("Main action", "Action 2", "Action 3", "Action 4"), main=True,
-                back=True, body=None):
-    content = body if body is not None else slot(CONTENT_X, BODY_Y, CONTENT_W, BODY_H,
-                                                 f"Content<br>{CONTENT_W} × {BODY_H}" if content_words else "")
-    return rail_slots(actions, main) + status_rows() + title_line(back) + content
+def status_rows(n=4):
+    """The status places at the row's right end, two to a column, Status 1 (the battery) first."""
+    cols = -(-n // 2)
+    out = kit.veil(CONTENT_X + CONTENT_W - cols * STATUS_COL + 4, CONTENT_Y, cols * STATUS_COL - 4, TITLE_H)
+    for i in range(n):
+        x = CONTENT_X + CONTENT_W - (i // 2 + 1) * STATUS_COL + 16
+        out += slot(x, CONTENT_Y + 8 + (i % 2) * STATUS_LINE, STATUS_COL - 16, 36,
+                    f"Status {i + 1}", "border-radius:10px;border-width:1px")
+    return out
+
+
+def frame_parts(content_words=True, actions=(), back=True, body=None, status=4):
+    """The frame's places: the status as most pages have it, two columns (four places); six at most."""
+    h = BODY_ACT_H if actions else BODY_H
+    content = body if body is not None else slot(CONTENT_X, BODY_Y, CONTENT_W, h,
+                                                 f"Content<br>{CONTENT_W} × {h}" if content_words else "")
+    return status_rows(status) + title_line(back, status) + content + action_slots(actions)
 
 
 def first_page_screen():
@@ -230,7 +252,11 @@ def first_page_screen():
 
 
 def frame_screen():
-    return screen(frame_parts())
+    return screen(frame_parts(status=STATUS_ROWS))
+
+
+def frame_actions_screen():
+    return screen(frame_parts(actions=[f"Action {i + 1}" for i in range(ACTIONS)]))
 
 
 def places_rows(places):
@@ -240,50 +266,39 @@ def places_rows(places):
     return f'<table style="width:1280px;border-collapse:collapse;font-family:Inter,sans-serif">{rows}</table>'
 
 
-def places_table():
-    cell = "padding:8px 16px 8px 0;border-bottom:1px solid #d8d8dc;vertical-align:top;font-size:15px;color:#2a2a2e"
-    rows = "".join(f'<tr><td style="{cell};width:160px"><b>{n}</b></td><td style="{cell};width:120px">{size}</td>'
-                   f'<td style="{cell}">{what}</td></tr>' for n, size, what in FRAME_PLACES)
-    return f'<table style="width:1280px;border-collapse:collapse;font-family:Inter,sans-serif">{rows}</table>'
+def in_skin(name, make):
+    """A screen drawn in her skin, on a board drawn in Standard: her band's picture with it, which only her editions'
+    pages carry."""
+    worn = kit.SKIN
+    kit.set_skin(name)
+    try:
+        return kit.art_style() + kit.skinned(make())
+    finally:
+        kit.set_skin(worn)
 
 
 # ---- 35.18, the frame of a question -------------------------------------------------------------------------------------
-# The same frame: the content is the question, and the rail holds its answers in place of the actions.
+# The same frame: the content is the question, its answers the actions at its foot.
 
 QUESTION_H = 112                         # the question: two lines at 32 px at most
 DETAIL_Y = BODY_Y + QUESTION_H + 16      # under it, what each answer does
-DETAIL_H = CONTENT_Y + CONTENT_H - DETAIL_Y
+DETAIL_H = BODY_Y + BODY_ACT_H - DETAIL_Y
 
-QUESTION_PLACES = [(f"Answer 1 to {ACTIONS}", f"{RAIL_W_} × {ACTION_H}",
-                    "One answer: its words at 32 px, a second line at 24 px."),
-                   (f"Status 1 to {STATUS_ROWS}", f"{RAIL_W_} × {STATUS_ROW}", "As on every page."),
-                   ("Back, title", f"{BACK_W} × {TITLE_H}, {TITLE_W} × {TITLE_H}",
-                    "As on every page; Back leaves the question unanswered, as Esc does."),
+QUESTION_PLACES = [(f"Answer 1 to {ACTIONS}", f"{ACT_W} × {ACT_H}",
+                    "One answer: its words at 32 px, a second line at 24 px, as a page's actions."),
+                   ("Back, title, status", "as every page", "Back leaves the question unanswered, as Esc does."),
                    ("Question", f"{CONTENT_W} × {QUESTION_H}", "The question: at most two lines at 32 px."),
                    ("What it does", f"{CONTENT_W} × {DETAIL_H}", "What the answers change: lines at 24 px.")]
-
-
-def status_rows():
-    """The status lines, numbered from the bottom: Status 1 at the rail's foot, the last innermost."""
-    return kit.status_veil(704 - STATUS_ROWS * STATUS_ROW) + "".join(slot(RAIL_X, 704 - (i + 1) * STATUS_ROW, RAIL_W_, STATUS_ROW,
-                        f"Status {i + 1}  ·  {RAIL_W_} × {STATUS_ROW}",
-                        "border-radius:0;border-width:1px 2px;" if 0 < i < STATUS_ROWS - 1 else
-                        ("border-radius:0 0 12px 12px;border-top-width:1px;" if i == 0 else
-                         "border-radius:12px 12px 0 0;border-bottom-width:1px;"))
-                   for i in range(STATUS_ROWS))
 
 
 def question_screen():
     content = (slot(CONTENT_X, BODY_Y, CONTENT_W, QUESTION_H, f"Question<br>{CONTENT_W} × {QUESTION_H}") +
                slot(CONTENT_X, DETAIL_Y, CONTENT_W, DETAIL_H, f"What it does<br>{CONTENT_W} × {DETAIL_H}"))
-    return screen(frame_parts(actions=[f"Answer {i + 1}" for i in range(ACTIONS)], main=False, body=content))
+    return screen(frame_parts(actions=[f"Answer {i + 1}" for i in range(ACTIONS)], body=content))
 
 
 def question_table():
-    cell = "padding:8px 16px 8px 0;border-bottom:1px solid #d8d8dc;vertical-align:top;font-size:15px;color:#2a2a2e"
-    rows = "".join(f'<tr><td style="{cell};width:160px"><b>{n}</b></td><td style="{cell};width:120px">{size}</td>'
-                   f'<td style="{cell}">{what}</td></tr>' for n, size, what in QUESTION_PLACES)
-    return f'<table style="width:1280px;border-collapse:collapse;font-family:Inter,sans-serif">{rows}</table>'
+    return places_rows(QUESTION_PLACES)
 
 
 # ---- 35.18, the frame of an action that can't be undone: a dialog over the page, the page blurred behind it --------
@@ -338,8 +353,8 @@ assert PAD_H <= 720 - 32 and KB_Y >= 16 and PAD_X > FIELD_X + FIELD_W
 TYPING_PLACES = [("Field", f"{FIELD_W} × {FIELD_H}", "Any width, 96 high; its value at 36 px. Reached by the keys, "
                                                      "it is typed where it stands: the pale fill and a cursor; Enter "
                                                      "keeps the value, Esc puts it back."),
-                 ("Rail, while typing", f"{RAIL_W_} × {ACTION_H}", "What the content offers then: Keep, the "
-                                                                   "main action, and Put back.")]
+                 ("Actions, while typing", f"{ACT_W} × {ACT_H}", "What the content offers then: Keep and "
+                                                                   "Put back.")]
 PAD_PLACES = [("Numpad", f"{PAD_W} × {PAD_H}", "Opens when a number's field is touched, keyboard or not, and while "
                                                 "the keyboard does not answer; over the content, beside the field, "
                                                 "which stays in view. A key pressed closes it: the typing goes on in "
@@ -357,7 +372,7 @@ KB_PLACES = [("Keyboard", f"{KB_W} × {KB_H}", "Opens as the numpad does, for wo
              ("Space", f"{KB_KEY_W * 6 + 5 * KB_GAP} × {KB_KEY_H}", "A space.")]
 
 
-def page_with_field(actions=("Main action", "Action 2", "Action 3", "Action 4")):
+def page_with_field(actions=("Keep", "Put back")):
     """A page whose content has one field, being typed into."""
     field = slot(FIELD_X, FIELD_Y, FIELD_W, FIELD_H, f"Field, being typed<br>{FIELD_W} × {FIELD_H}",
                  f"background:{CURRENT}")
@@ -464,22 +479,24 @@ def inputs_screen():
 # ---- 35.18, what scrolls: a list beside its open row's detail, a table under its header -------------------------------
 
 SCROLL_W = 8                             # where a scroll stands: shown only when the rows don't fit
-LIST_W, LIST_ROW_H = 400, 96             # a list: rows the station's button height, 16 apart
+LIST_W, LIST_ROW_H = 480, 96             # a list: rows the station's button height, 16 apart
 LIST_ROW_W = LIST_W - 16 - SCROLL_W
 DETAIL_X, DETAIL_W = CONTENT_X + LIST_W + 16, CONTENT_W - LIST_W - 16
 VALUE_W, VALUE_H, LABEL_H = (DETAIL_W - 16) // 2, 96, 72
+LIST_FIT = (BODY_ACT_H + 16) // (LIST_ROW_H + 16)        # a list's rows above a page's actions: 4
 TABLE_HEAD_H, TABLE_ROW_H = 40, 48       # a table: a header that stays, rows of 48 that scroll under it
 TABLE_ROWS = (BODY_H - TABLE_HEAD_H - 8) // TABLE_ROW_H
 TABLE_ROW_W = CONTENT_W - 16 - SCROLL_W
 assert TABLE_HEAD_H + 8 + TABLE_ROWS * TABLE_ROW_H == BODY_H
 
-LIST_PLACES = [("List", f"{LIST_W} × {BODY_H}", "Rows that scroll in their own place, by ↑ ↓ or a finger; the title "
-                                                "line and the rail stay where they are."),
+LIST_PLACES = [("List", f"{LIST_W} × {BODY_ACT_H}", "Rows that scroll in their own place, by ↑ ↓ or a finger; the title "
+                                                "row and the actions stay where they are."),
                ("Row", f"{LIST_ROW_W} × {LIST_ROW_H}", "One thing: its name at 32 px, a second line at 24 px. A tap "
-                                                       "opens it (the pale fill); the rail then holds what can be done "
-                                                       "to it. No buttons on a row."),
-               ("Scroll", f"{SCROLL_W} × {BODY_H}", "Where the rows stand; shown only when they don't all fit."),
-               ("Detail", f"{DETAIL_W} × {BODY_H}", "The open row's labels and values."),
+                                                       "opens it (the pale fill); the actions under the content then "
+                                                       "hold what can be done to it. No buttons on a row."),
+               ("Scroll", f"{SCROLL_W} × {BODY_ACT_H}", "Where the rows stand; shown only when they don't all fit."),
+               ("Detail", f"{DETAIL_W} × {BODY_ACT_H}", "The open row's labels and values, above the actions; "
+                                                        f"{BODY_H} high on a page with none."),
                ("Label", f"{DETAIL_W} × {LABEL_H}", "One line at 32 px, or two at 24 px, and no more: what doesn't fit "
                                                     "is not a label, and not for the station."),
                ("Value", f"{VALUE_W} × {VALUE_H}", "Its name at 24 px, the value at 36 px."),
@@ -504,16 +521,14 @@ def list_screen():
                         ("✓ " if i == 0 else "") + f"Row {i + 1}" + ("  ·  picked" if i == 0 else "") +
                         ("  ·  open" if i == 1 else "") + f"<br>{LIST_ROW_W} × {LIST_ROW_H}",
                         f"background:{CURRENT}" if i == 1 else "")
-                   for i in range(5))
-    rows += slot(CONTENT_X, BODY_Y + 5 * (LIST_ROW_H + 16), LIST_ROW_W, BODY_H - 5 * (LIST_ROW_H + 16), "",
-                 "border-bottom:none;border-radius:22px 22px 0 0")
-    bar = scroll_bar(CONTENT_X + LIST_W - SCROLL_W, BODY_Y, BODY_H, at=0.0, part=0.36)
+                   for i in range(LIST_FIT))
+    bar = scroll_bar(CONTENT_X + LIST_W - SCROLL_W, BODY_Y, BODY_ACT_H, at=0.0, part=0.36)
     detail = slot(DETAIL_X, BODY_Y, DETAIL_W, LABEL_H, f"Label  ·  {DETAIL_W} × {LABEL_H}")
     vy = BODY_Y + LABEL_H + 16
     detail += "".join(slot(DETAIL_X + c * (VALUE_W + 16), vy + r * (VALUE_H + 16), VALUE_W, VALUE_H,
                            f"Value<br>{VALUE_W} × {VALUE_H}") for r in range(3) for c in range(2))
     body = rows + bar + detail
-    return screen(frame_parts(actions=("Main action", "Action 2", "Action 3", "Action 4"), body=body))
+    return screen(frame_parts(actions=("Action 1", "Action 2", "Action 3", "Action 4"), body=body))
 
 
 def table_screen():
@@ -549,16 +564,14 @@ HOME_PLACES = [("match", "Match"), ("practice", "Practice"), ("dope", "Dope card
 
 
 def first_page(match=False):
-    w, h = (CONTENT_W - 48) // 4, (BODY_H - 16) // 2
+    w, h = (CONTENT_W - 48) // 4, (BODY_ACT_H - 16) // 2
     shown = HOME_PLACES if match else HOME_PLACES[1:]
     tiles = "".join(card(CONTENT_X + (i % 4) * (w + 16), BODY_Y + (i // 4) * (h + 16), w, h,
                          f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;'
                          f'justify-content:center;gap:20px">{kit._svg(72, place_icon(kind))}'
                          f'<div style="font-size:{BODY}px;line-height:38px">{name}</div></div>')
                     for i, (kind, name) in enumerate(shown))
-    acts = [("Load a match", "", not match)]
-    return screen(rail_actions(acts) + status_lines() +
-                  kit.page_title(CONTENT_X, CONTENT_Y, "Planning station", w=CONTENT_W) + tiles)
+    return screen(actions([("Load a match", "")]) + status_lines() + tiles)       # the first page: no Back, no title
 
 
 B0F_TITLE = "35.0 The first page"
@@ -573,25 +586,47 @@ def B0F():
 # ---- 35.1 redrawn in 35.18's frame ---------------------------------------------------------------------------------------
 
 def status_lines(links=("Rifle", "Kestrel"), live=("Kestrel",), battery=82):
-    """The rail's status: each link by its icon, then the battery, one to a status line."""
+    """The status: each link by its icon, then the battery, one to a status line."""
     lines = [kit.link_line(n, "live" if n in live else "quiet") for n in links]
     lines.append(f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, kit.rail_icon("battery"))}'
                  f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">'
                  f'{battery}%</div></div>')
-    n = len(lines)                          # seated at the rail's foot: the battery Status 1, the links above it
-    return kit.status_veil(704 - n * STATUS_ROW) + "".join(
-        box(RAIL_X + 4, 704 - (n - i) * STATUS_ROW + 2, RAIL_W_ - 4, 36, ln) for i, ln in enumerate(lines))
+    return status_row(lines)
+
+
+def status_row(lines):
+    """Status lines, the links first and the battery last, set at the top row's right end: two to a column, the
+    battery first."""
+    lines = lines[::-1]
+    cols = -(-len(lines) // 2)
+    x0 = CONTENT_X + CONTENT_W - cols * STATUS_COL
+    return kit.veil(x0 + 4, CONTENT_Y, cols * STATUS_COL - 4, TITLE_H) + "".join(
+        box(CONTENT_X + CONTENT_W - (i // 2 + 1) * STATUS_COL + 16, CONTENT_Y + 8 + (i % 2) * STATUS_LINE,
+            STATUS_COL - 16, 36, ln) for i, ln in enumerate(lines))
+
+
+def actions(acts, ring=None):
+    """A page's actions, (words, second line), in a row at the content's foot from its right end, in the order the
+    page is worked; ring: the one ringed, the keys' place (35.8)."""
+    out = ""
+    for i, (w, sub) in enumerate(acts):
+        x = act_x(i, len(acts))
+        out += card(x, ACT_Y, ACT_W, ACT_H, centred(w, BODY, sub=sub, sub_colour=CAPTION))
+        if ring == w:
+            out += box(x, ACT_Y, ACT_W, ACT_H, "", RING)
+    return out
 
 
 def rail_actions(acts):
-    """The rail's actions, the first the main one: (words, second line, main)."""
-    return "".join(kit.action(RAIL_X, 16 + i * (ACTION_H + 16), RAIL_W_, ACTION_H, w, sub) if main else
-                   card(RAIL_X, 16 + i * (ACTION_H + 16), RAIL_W_, ACTION_H, centred(w, BODY, sub=sub))
-                   for i, (w, sub, main) in enumerate(acts))
+    """(words, second line, next): the page's next step last in the row, where its order ends."""
+    acts = [a for a in acts if not a[2]] + [a for a in acts if a[2]]
+    return actions([(w, sub) for w, sub, _ in acts])
 
 
 def title_of(words):
-    return back(CONTENT_X, CONTENT_Y) + kit.page_title(TITLE_X, CONTENT_Y, words, w=TITLE_W)
+    w = min(round(kit.plex_len(words, BODY)) + 32, TITLE_W)
+    return (back(CONTENT_X, CONTENT_Y) + kit.veil(TITLE_X - 8, CONTENT_Y, w, TITLE_H) +
+            kit.page_title(TITLE_X + 8, CONTENT_Y, words, w=TITLE_W - 16))
 
 
 FORTY_NAMES = ["Log", "Barricade", "Tank trap", "Ramp", "Rooftop", "Tyre", "Spool", "Rungs", "Prone", "Skills"]
@@ -605,12 +640,12 @@ def match_framed(stages=kit.STAGES, name="Rimfire PRS, round two", first=0, nxt=
                  load_sub=""):
     """The match's stage cards, rows of five, the scroll's place kept; first is the first card in view."""
     far, step = kit.scale_end(max(r for st in stages for r in st[2] if r))
-    cw, ch = (CONTENT_W - 16 - SCROLL_W - 4 * 16) // 5, (BODY_H - 16) // 2
+    cw, ch = (CONTENT_W - 16 - SCROLL_W - 4 * 16) // 5, (BODY_ACT_H - 16) // 2
     shown = stages[first:first + 10]
     grid = "".join(kit.stage_card(CONTENT_X + (i % 5) * (cw + 16), BODY_Y + (i // 5) * (ch + 16), cw, ch, st, far, step)
                    for i, st in enumerate(shown))
     rows = -(-len(stages) // 5)
-    bar = (scroll_bar(CONTENT_X + CONTENT_W - SCROLL_W, BODY_Y, BODY_H, at=first // 5 / rows, part=2 / rows)
+    bar = (scroll_bar(CONTENT_X + CONTENT_W - SCROLL_W, BODY_Y, BODY_ACT_H, at=first // 5 / rows, part=2 / rows)
            if rows > 2 else "")
     acts = [(nxt[0], nxt[1], True), ("Load a match", load_sub, False)]
     return screen(rail_actions(acts) + status_lines() + title_of(name) + grid + bar)
@@ -619,7 +654,7 @@ def match_framed(stages=kit.STAGES, name="Rimfire PRS, round two", first=0, nxt=
 B1_TITLE = "35.1 The match"
 def B1():
     return (title(B1_TITLE, "In 35.18's frame: a card a stage, how far its targets are and where it stands; the "
-                               "next stage to shoot is the main action.") +
+                               "next stage to shoot is the last action, where Enter starts.") +
             row(match_framed(), top=28) +
             row(col(1280, frame_label("FORTY STAGES: THE ROWS SCROLL, HERE AT STAGES 21 TO 30"),
                     match_framed(FORTY, "Extremes: a two-day match of forty stages", 20,
@@ -628,29 +663,18 @@ def B1():
 
 # ---- 35.2 redrawn in 35.18's frame ---------------------------------------------------------------------------------------
 
-def rail_send(x, y, state="send", time="08:42", moved="0.2"):
-    """The stage's step to the rifle, the rail's main action, in each of its states."""
-    w = RAIL_W_
-    if state == "wind":
-        return card(x, y, w, 96, centred("Wind", BODY, kit.ON, "then Send", kit.ON_SOFT, CAP), kit.MAIN)
-    if state == "send":
-        return card(x, y, w, 96, centred("Send", BODY, kit.ON, "to the rifle", kit.ON_SOFT, CAP), kit.MAIN)
-    if state == "waiting":
-        return card(x, y, w, 96, centred("Waiting" + kit.WORKING, BODY, "#fff", "Pull on the rifle", CAPTION, CAP))
-    if state == "on":
-        return card(x, y, w, 96, centred(f"{kit.CHECK_INLINE} On the rifle", 28, "#fff", f"since {time}", CAPTION, CAP))
-    if state == "again":
-        return card(x, y, w, 96, centred("Send again", BODY, kit.ON, f"holds moved {moved}", kit.ON_SOFT, CAP), kit.MAIN)
-    if state == "ranges":
-        return card(x, y, w, 96, centred("Ranges", BODY, kit.ON, "then Send", kit.ON_SOFT, CAP), kit.MAIN)
-    if state == "change":
-        return card(x, y, w, 96, centred("Change", BODY, kit.ON, "to put it right", kit.ON_SOFT, CAP), kit.MAIN)
-    if state == "rows":
-        return card(x, y, w, 96, centred("How to shoot", BODY, kit.ON, "14 rows of 12", kit.ON_SOFT, CAP), kit.MAIN)
-    return card(x, y, w, 96, centred("Try again", BODY, "#fff", "rifle not linked", CAPTION, CAP))
+def send_card(x, y, state="send", time="08:42", moved="0.2", w=ACT_W):
+    """The stage's step to the rifle, the last of its actions, in each of its states: a plain card (35.21: no main
+    action), its words the state."""
+    words = {"wind": ("Wind", "then Send"), "send": ("Send", "to the rifle"),
+             "waiting": ("Waiting" + kit.WORKING, "Pull on the rifle"),
+             "on": (f"{kit.CHECK_INLINE} On the rifle", f"since {time}"), "again": ("Send again", f"holds moved {moved}"),
+             "ranges": ("Ranges", "then Send"), "change": ("Change", "to put it right"),
+             "rows": ("How to shoot", "14 rows of 12")}.get(state, ("Try again", "rifle not linked"))
+    return card(x, y, w, ACT_H, centred(words[0], 28 if state == "on" else BODY, "#fff", words[1], CAPTION, CAP))
 
 
-DOPE_COLS = [("Target", 260), ("Range", 180), ("Size, mil", 160), ("Drop, mil", 160), ("Wind, mil", 240)]
+DOPE_COLS = [("Target", 300), ("Range", 220), ("Size, mil", 200), ("Drop, mil", 220), ("Wind, mil", 284)]
 assert sum(w for _, w in DOPE_COLS) == TABLE_ROW_W
 
 
@@ -704,49 +728,53 @@ RING = f"outline:4px solid {ORANGE};outline-offset:4px;border-radius:22px"
 
 
 def stage_framed(state="send", targets=kit.PORT, name="Stage 4 • Port holes", ring=False, rifle="quiet", battery=82,
-                 extra="", table=True, timer=False):
-    """The stage's page: the step to the rifle the main action, then what else the stage offers; the dope's table.
-    Once the stage is on the rifle, the plan is made: the run takes How to shoot's place, the squad's timing with a
-    timer paired, the shooter's calls without one (with a timer, the calls are each run's hits)."""
+                 extra="", table=True, timer=False, pulled=()):
+    """The stage's page: the dope across the width; its actions at the foot in the order a stage is worked (put
+    right, ranged, planned, sent), the step to the rifle last. Once the stage is on the rifle, the plan is made: the
+    run takes How to shoot's place, the squad's timing with a timer paired, the shooter's calls without one."""
     sent = state in ("on", "again")
     run = (("Time", "the squad") if timer else ("The calls", "after the run")) if sent else ("How to shoot", "no plan yet")
-    others = [run, ("Targets", "range, aim"), ("Change", "the stage")]
+    others = [("Change", "the stage"), ("Targets", "range, aim"), run]
     others = [o for o in others if not (state == "change" and o[0] == "Change")]
-    acts = "".join(card(RAIL_X, 16 + (i + 1) * 112, RAIL_W_, 96, centred(w, BODY, sub=sub, sub_colour=CAPTION))
-                   for i, (w, sub) in enumerate(others))
-    focus = box(RAIL_X, 16, RAIL_W_, 96, "", RING) if ring else ""
-    return screen(rail_send(RAIL_X, 16, state) + focus + acts +
+    n = len(others) + 1
+    sx = act_x(n - 1, n)
+    focus = box(sx, ACT_Y, ACT_W, ACT_H, "", RING) if ring else ""
+    rows = (BODY_ACT_H - TABLE_HEAD_H - 8) // TABLE_ROW_H
+    return screen("".join(card(act_x(i, n), ACT_Y, ACT_W, ACT_H, centred(w, BODY, sub=sub, sub_colour=CAPTION))
+                          for i, (w, sub) in enumerate(others)) +
+                  send_card(sx, ACT_Y, state) + focus +
                   status_lines3(rifle=rifle, battery=battery, extra=(("Timer", "quiet"),) if timer else ()) +
-                  title_of(fit(name, BODY, TITLE_W - 24)) + (dope_table(targets) if table else "") + extra)
+                  title_of(fit(name, BODY, TITLE_W - 24)) + (dope_table(targets, pulled, rows=rows) if table else "") + extra)
 
 
 def send_states():
-    """The main action in each of its states, at the rail's size."""
+    """Send in each of its states, at an action's size."""
     cells = [("ranges", "A range missing"), ("wind", "No wind at all yet"), ("send", "Whole, not on the rifle"),
              ("waiting", "Sent: taken on Pull"), ("on", "On the rifle"), ("again", "On the rifle, wind moved"),
              ("change", "Can't be planned"), ("rows", "More rows than the rifle's card"),
              ("nolink", "The rifle's link down")]
     out = ""
     for i, (st, cap) in enumerate(cells):
-        x, y = (i % 3) * 256, (i // 3) * 148
-        out += (f'<div style="position:absolute;left:{x}px;top:{y}px;width:240px;font:600 14px Inter,sans-serif;'
+        x, y = (i % 3) * (ACT_W + 40), (i // 3) * 148
+        out += (f'<div style="position:absolute;left:{x}px;top:{y}px;width:{ACT_W}px;font:600 14px Inter,sans-serif;'
                 f'color:#55555a">{cap}</div>')
         out += (f'<div style="position:absolute;left:{x}px;top:{y + 24}px">' +
-                kit.themed(f'<div style="position:relative;width:224px;height:112px;background:#000;border-radius:6px">'
-                           f'{rail_send(8, 8, st)}</div>') + '</div>')
+                kit.themed(f'<div style="position:relative;width:{ACT_W + 16}px;height:112px;background:#000;'
+                           f'border-radius:6px">{send_card(8, 8, st)}</div>') + '</div>')
     return f'<div style="position:relative;width:1280px;height:432px">{out}</div>'
 
 
 B2_TITLE = "35.2 A stage"
 def B2():
-    return (title(B2_TITLE, "In 35.18's frame: the stage's dope in a table, the step to the rifle the main "
-                               "action; How to shoot until it is sent, then the run: the squad's timing or the calls.") +
+    return (title(B2_TITLE, "In 35.18's frame: the stage's dope across the width; its actions at the foot in the "
+                               "order a stage is worked, Send last; How to shoot until it is sent, then the run: the "
+                               "squad's timing or the calls.") +
             row(stage_framed(), top=28) +
             row(col(1280, frame_label("ON THE RIFLE, A TIMER PAIRED: THE SQUAD'S TIMING TAKES HOW TO SHOOT'S PLACE"),
                     stage_framed("on", timer=True)), top=48) +
             row(col(1280, frame_label("ON THE RIFLE, NO TIMER: THE SHOOTER'S CALLS TAKE IT"), stage_framed("on")),
                 top=48) +
-            row(col(1280, frame_label("THE MAIN ACTION, IN EACH OF ITS STATES"), send_states()), top=40))
+            row(col(1280, frame_label("SEND, IN EACH OF ITS STATES"), send_states()), top=40))
 
 
 # ---- 35.3 redrawn in 35.18's frame ---------------------------------------------------------------------------------------
@@ -759,7 +787,7 @@ KEYS_ICON = ('<rect x="1.5" y="5" width="21" height="14" rx="2.5" fill="none" st
 
 
 def status_lines3(rifle="quiet", keys=None, extra=(), battery=82):
-    """The rail's status, from the foot: the battery, the Kestrel, the rifle, and the keyboard when it stops answering."""
+    """The status: the rifle, the Kestrel and the battery, and the keyboard when it stops answering."""
     lines = []
     if keys:
         c = CAPTION
@@ -782,12 +810,10 @@ def status_lines3(rifle="quiet", keys=None, extra=(), battery=82):
               f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, kit.rail_icon("battery"))}'
               f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">'
               f'{tag(f"{battery}%", CAP, pad=8) if battery <= 15 else f"{battery}%"}</div></div>']
-    n = len(lines)
-    return kit.status_veil(704 - n * STATUS_ROW) + "".join(
-        box(RAIL_X + 4, 704 - (n - i) * STATUS_ROW + 2, RAIL_W_ - 4, 36, ln) for i, ln in enumerate(lines))
+    return status_row(lines)
 
 
-def target_line(i, t, open_=False, typing=None):
+def target_line(i, t, open_=False, typing=None, first=0):
     """A target in the list: its name, its range and direction, how the direction was found and the wind's clock."""
     tid, r, brg, how, _ = t
     rng = f"{typing}{kit.CURSOR} m" if typing is not None else f"{r} m" if r else tag("Range?", CAP)
@@ -798,15 +824,21 @@ def target_line(i, t, open_=False, typing=None):
              f'<div style="font-size:{VALUE}px;line-height:40px;width:56px">{tid}</div>'
              f'<div style="flex:1;min-width:0">{stacked([(rng + where, BODY, "#fff"), (second, CAP, CAPTION)], pad=0)}'
              f'</div></div>')
-    return card(CONTENT_X, BODY_Y + i * (LIST_ROW_H + 16), LIST_ROW_W, LIST_ROW_H, inner, CURRENT if open_ else kit.GREY)
+    return card(CONTENT_X, BODY_Y + (i - first) * (LIST_ROW_H + 16), LIST_ROW_W, LIST_ROW_H, inner,
+                CURRENT if open_ else kit.GREY)
 
 
 def targets_list(open_=1, typing="135"):
-    rows = "".join(target_line(i, t, i == open_, typing if i == open_ else None) for i, t in enumerate(kit.KYL))
+    """The targets, then the wind: four rows show above the actions, the rest scroll, the open one in view."""
+    n = len(kit.KYL) + 1
+    first = max(0, open_ - LIST_FIT + 1)
+    rows = "".join(target_line(i, t, i == open_, typing if i == open_ else None, first)
+                   for i, t in enumerate(kit.KYL) if first <= i < first + LIST_FIT)
     wind = stacked([(f"Wind {kit.WIND[0]:.1f} / {kit.WIND[1]:.1f} m/s", BODY, "#fff"), (f"from {kit.WIND[2]}°", CAP, CAPTION)])
-    rows += card(CONTENT_X, BODY_Y + 4 * (LIST_ROW_H + 16), LIST_ROW_W, LIST_ROW_H, wind,
-                 CURRENT if open_ == 4 else kit.GREY)
-    return rows
+    if n - 1 < first + LIST_FIT:
+        rows += card(CONTENT_X, BODY_Y + (n - 1 - first) * (LIST_ROW_H + 16), LIST_ROW_W, LIST_ROW_H, wind,
+                     CURRENT if open_ == 4 else kit.GREY)
+    return rows + scroll_bar(CONTENT_X + LIST_W - SCROLL_W, BODY_Y, BODY_ACT_H, first / n, LIST_FIT / n)
 
 
 def value_box(x, y, w, name, value, h=96):
@@ -819,7 +851,7 @@ def target_detail(t=kit.KYL[1]):
     e, wh = kit.target_holds(r, brg)
     return (kit.field_row(DX, BODY_Y, HALF, 96, "Direction", f"{brg}°", sub=how) +
             value_box(DX + HALF + 16, BODY_Y, HALF, "Holds, mil", f"{e}&nbsp;&nbsp;{wh}") +
-            kit.panel(DX, BODY_Y + 112, DW, BODY_H - 112, kit.from_above))
+            kit.panel(DX, BODY_Y + 112, DW, BODY_ACT_H - 112, kit.from_above))
 
 
 def targets_framed(keys=True):
@@ -851,7 +883,7 @@ def wind_framed():
     # where the wind is from is said once: the ring, its bearing and its clock at T1 in the ring's corner
     detail = (kit.field_row(DX, BODY_Y, HALF, 96, "Wind", "2.0 m/s") +
               kit.field_row(DX + HALF + 16, BODY_Y, HALF, 96, "Gust", "3.5 m/s") +
-              kit.panel(DX, BODY_Y + 112, DW, BODY_H - 112, kit.wind_ring) +
+              kit.panel(DX, BODY_Y + 112, DW, BODY_ACT_H - 112, kit.wind_ring) +
               box(DX + 20, BODY_Y + 128, 150, 96, stacked([("290°", VALUE, "#fff"), ("2:00 at T1", CAP, CAPTION)],
                                                           pad=0)))
     return screen(rail_actions(acts) + status_lines3() + title_of("Targets • Stage 9") + targets_list(open_=4) + detail)
@@ -863,7 +895,7 @@ def aim_framed(north=True):
     vals = value_box(CONTENT_X, BODY_Y, 296, "Direction", big) + value_box(CONTENT_X, BODY_Y + 112, 296, "Inclination",
                                                                          "2° up")
     shown = kit.KYL if north else [t for t in kit.KYL if t[3] == "aimed"]
-    pic = kit.panel(CONTENT_X + 312, BODY_Y, CONTENT_W - 312, BODY_H,
+    pic = kit.panel(CONTENT_X + 312, BODY_Y, CONTENT_W - 312, BODY_ACT_H,
                     lambda w, h: kit.from_above(w, h, shown, needle=("T3", 160, 256), north=north))
     return screen(rail_actions([("Set", "T3, 160 m", True)]) + status_lines3() + title_of("Aim at T3") + vals + pic)
 
@@ -871,7 +903,7 @@ def aim_framed(north=True):
 def north_framed():
     """North, the station having no compass: from the rifle, lined up beside it, or a bearing for the way it points."""
     picks = choice(CONTENT_X, BODY_Y, 208, 96, "Rifle", picked=True) + choice(CONTENT_X + 224, BODY_Y, 208, 96, "Bearing")
-    pic = kit.panel(CONTENT_X + 448, BODY_Y, CONTENT_W - 448, BODY_H, kit.from_above)
+    pic = kit.panel(CONTENT_X + 448, BODY_Y, CONTENT_W - 448, BODY_ACT_H, kit.from_above)
     return screen(rail_actions([("Set", "lined up", True)]) + status_lines3() + title_of("North") + picks + pic)
 
 
@@ -974,9 +1006,11 @@ KESTREL_GUNS = [("6.5cm-147-24", "838 m/s • zero 100 m", True, True, "kept"),
                 ("243-105-24", "905 m/s • zero 100 m", False, False, "")]
 
 def kestrel_read_framed():
-    rows = list_rows_([(n, sub, TICK if ticked else "&nbsp;", open_, "") for n, sub, ticked, open_, _ in KESTREL_GUNS])
-    reading = card(CONTENT_X, BODY_Y + len(KESTREL_GUNS) * (LIST_ROW_H + 16), LIST_ROW_W, LIST_ROW_H,
+    shown = KESTREL_GUNS[:LIST_FIT - 1]      # the guns as they arrive, the reading row under them: the rest scroll
+    rows = list_rows_([(n, sub, TICK if ticked else "&nbsp;", open_, "") for n, sub, ticked, open_, _ in shown])
+    reading = card(CONTENT_X, BODY_Y + len(shown) * (LIST_ROW_H + 16), LIST_ROW_W, LIST_ROW_H,
                    stacked([("Reading the guns…", BODY, ORANGE), ("4 read", CAP, CAPTION)], pad=16), tap=False)
+    reading += scroll_bar(CONTENT_X + LIST_W - SCROLL_W, BODY_Y, BODY_ACT_H, 0.0, LIST_FIT / (len(KESTREL_GUNS) + 1))
     vals = [("Velocity", "838 m/s"), ("Zero", "100 m"), ("Sight height", "48 mm"), ("Twist", "1:8 in, right"),
             ("Drag", "G7 0.315"), ("Bullet", "147 gr • 0.264 in")]
     detail = label(DX, BODY_Y, DW, "6.5cm-147-24", sub="selected on the Kestrel • replaces the kept one")
@@ -1026,37 +1060,39 @@ def load_framed():
 
 
 def change_framed():
-    tw = (CONTENT_W - 64) // 5
-    cap = lambda y, words: box(CONTENT_X, y, 600, 32, f'<div style="font-size:{CAP}px;color:{CAPTION}">{words}</div>')
+    """Changing a stage at the match: each row named at its left, beside it."""
+    lw = 176                                  # the rows' names
+    x0 = CONTENT_X + lw + 16
+    tw = (CONTENT_X + CONTENT_W - x0 - 64) // 5
+    cap = lambda y, words: box(CONTENT_X, y, lw, 96, f'<div style="height:100%;display:flex;align-items:center;'
+                                                      f'font-size:{CAP}px;color:{CAPTION}">{words}</div>')
     tgts = ""
     for i, (tid, r, _) in enumerate(kit.PORT):
         pulled = tid == "T5"
         words = stacked([(f"<s>{tid}</s>" if pulled else tid, VALUE, CAPTION if pulled else "#fff"),
                          ("pulled" if pulled else f"{r} m", CAP, CAPTION)], pad=16)
-        tgts += card(CONTENT_X + i * (tw + 16), BODY_Y + 32, tw, 96, words)
+        tgts += card(x0 + i * (tw + 16), BODY_Y, tw, 96, words)
     chips = [("Position 1", "T1", 2, None), ("Position 2", "T2", 2, None), ("Position 3", "T3", 2, None),
              ("Position 4", "T4", 2, None), ("Position 5", "T4", 2, "T5")]
-    y2 = BODY_Y + 32 + 96 + 16 + 32
-    seq = "".join(kit.change_chip(CONTENT_X + i * (tw + 16), y2, tw, 96, *c, picked=i == 4) for i, c in enumerate(chips))
-    y3 = y2 + 96 + 16 + 32
-    bar = "".join(choice(CONTENT_X + i * 112, y3, 96, 96, t, picked=t == "T4") for i, t in enumerate(["T1", "T2", "T3", "T4"]))
-    sx = CONTENT_X + 4 * 112 + 32
+    y2 = BODY_Y + 112
+    seq = "".join(kit.change_chip(x0 + i * (tw + 16), y2, tw, 96, *c, picked=i == 4) for i, c in enumerate(chips))
+    y3 = y2 + 112
+    bar = "".join(choice(x0 + i * 112, y3, 96, 96, t, picked=t == "T4") for i, t in enumerate(["T1", "T2", "T3", "T4"]))
+    sx = x0 + 4 * 112 + 32
     bar += (card(sx, y3, 96, 96, centred("−", 40)) + box(sx + 96, y3, 88, 96, centred("2", 40)) +
             card(sx + 184, y3, 96, 96, centred("+", 40)))
-    y4 = y3 + 96 + 16
-    rw = (CONTENT_W - 48) // 4
-    why = "".join(choice(CONTENT_X + i * (rw + 16), y4, rw, 96, r, picked=i == 0, size=CAP) for i, r in enumerate(kit.REASONS))
-    body = (cap(BODY_Y, "Targets") + tgts + cap(y2 - 32, "Shot order") + seq + cap(y3 - 32, "Position 5") + bar + why)
-    acts = [("Done", "", True), ("Add a shot", "after 5", False), ("As printed", "", False)]
-    return screen(rail_actions(acts) + status_lines3() + title_of("Changing stage 4") + body)
+    y4 = y3 + 112
+    rw = (CONTENT_X + CONTENT_W - x0 - 48) // 4
+    why = "".join(choice(x0 + i * (rw + 16), y4, rw, 96, r, picked=i == 0, size=CAP) for i, r in enumerate(kit.REASONS))
+    assert y4 + 96 <= BODY_Y + BODY_ACT_H
+    body = (cap(BODY_Y, "Targets") + tgts + cap(y2, "Shot order") + seq + cap(y3, "Position 5") + bar +
+            cap(y4, "Why") + why)
+    acts = [("As printed", ""), ("Add a shot", "after 5"), ("Done", "")]
+    return screen(actions(acts) + status_lines3() + title_of("Changing stage 4") + body)
 
 
 def changed_framed():
-    return screen(rail_send(RAIL_X, 16, "again").replace("holds moved 0.2", "the change") +
-                  card(RAIL_X, 128, RAIL_W_, 96, centred("How to shoot", BODY, sub="no plan yet", sub_colour=CAPTION)) +
-                  card(RAIL_X, 240, RAIL_W_, 96, centred("Targets", BODY, sub="range, aim", sub_colour=CAPTION)) +
-                  card(RAIL_X, 352, RAIL_W_, 96, centred("Change", BODY, sub="the stage", sub_colour=CAPTION)) +
-                  status_lines3() + title_of("Stage 4 • Port holes") + dope_table(kit.PORT, pulled=("T5",)))
+    return stage_framed("again", pulled=("T5",)).replace("holds moved 0.2", "the change")
 
 
 B4_TITLE = "35.4 Weather and wind"
@@ -1097,9 +1133,10 @@ def B7():
 
 # ---- 35.8 to 35.11 redrawn in 35.18's frame -----------------------------------------------------------------------------
 
-KEY_PARTS = [("Enter", "the rail's first", "The main action; in a field, keeps the value and goes to the next."),
-             ("Esc", "the title line", "Back; in a field, puts the value back; in a dialog, Cancel."),
-             ("Tab", "rail, content", "From the rail to the content and back."),
+KEY_PARTS = [("Enter", "what is ringed", "Presses it; a page opens with its next step ringed. In a field, keeps the "
+                                        "value and goes to the next."),
+             ("Esc", "the top row", "Back; in a field, puts the value back; in a dialog, Cancel."),
+             ("Tab", "content, actions", "From the content to its actions and back."),
              ("↑ ↓ ← →", "the content", "Rows, cards and choices; ← → step a choice, or the wind's clock."),
              ("0–9 − . +", "a field", "Type into the open field, where it stands; − and + step a stepper. A key "
                                       "closes the numpad a touch opened."),
@@ -1112,7 +1149,7 @@ def B8():
                                "ring shows where they act. A field reached by the keys is typed in place; one touched "
                                "opens the screen's numpad.") +
             row(col(1290, kit.keyboard_drawing()), top=28) +
-            row(col(1280, frame_label("WHILE KEYS ARE PRESSED: THE RING ON THE MAIN ACTION"), stage_framed(ring=True)),
+            row(col(1280, frame_label("WHILE KEYS ARE PRESSED: THE RING ON THE PAGE'S NEXT STEP"), stage_framed(ring=True)),
                 top=40) +
             row(col(1280, frame_label("WHAT EACH KEY DOES, BY THE FRAME'S PART"), places_rows(KEY_PARTS)), top=40))
 
@@ -1195,8 +1232,10 @@ def plan_framed(way="once"):
     before = value_box(CONTENT_X, BODY_Y + 3 * 112, LIST_ROW_W, "Before the start",
                        f"Dial {first:.1f}" if first is not None else "Turret at zero")
     cols, out, rows_on = [64, 208, 120, DW - 392], "", {}
+    step, h = 92, 80                          # five shots above the actions
+    assert len(steps) * step - (step - h) <= BODY_ACT_H
     for i, (tid, r, dial, hold) in enumerate(steps):
-        y = BODY_Y + i * 112
+        y = BODY_Y + i * step
         e, w_, _ = kit.holds_text(r)
         letter = rows_on.setdefault((hold, w_), chr(ord("A") + len(rows_on)))
         turret = f"Dial {dial:.1f}" if dial is not None else f'<span style="color:{CAPTION}">stays</span>'
@@ -1205,7 +1244,7 @@ def plan_framed(way="once"):
                  stacked([(turret, BODY, "#fff")], pad=8),
                  stacked([(f"{kit.hold_words(hold)} • {w_}", VALUE, "#fff" if hold else CAPTION)], pad=8)]
         xs = [DX + sum(cols[:k]) for k in range(4)]
-        out += box(DX, y, DW, 96, "", kit.INFO_RING) + "".join(box(xs[k], y, cols[k], 96, c) for k, c in enumerate(cells))
+        out += box(DX, y, DW, h, "", kit.INFO_RING) + "".join(box(xs[k], y, cols[k], h, c) for k, c in enumerate(cells))
     return screen(rail_actions([("Done", "", True)]) + status_lines3() + title_of("How to shoot stage 3") +
                   ways + before + out)
 
@@ -1217,16 +1256,15 @@ def B10():
 
 
 def looks_row():
-    w = RAIL_W_
+    w = ACT_W
     looks = [("The ring", "the keys' place, only while keys are pressed",
               card(8, 8, w, 96, centred("Targets", BODY)) + box(8, 8, w, 96, "", RING)),
              ("The pale fill", "the open row: where you are", card(8, 8, 300, 96, centred("T2  135 m", BODY), CURRENT)),
              ("A tick", "chosen, in use, on: a shape, not a colour", choice(8, 8, w, 96, "2 min", True)),
-             ("Solid orange", "the page's main action, the rail's first", kit.action(8, 8, w, 96, "Send", "to the rifle")),
              ("A yellow tag", "look here: something is missing or moved",
               box(8, 8, 300, 96, centred(tag("Range?", BODY), BODY))),
              ("Red", "Confirm, for what can't be undone", card(8, 8, w, 96, centred("Confirm", BODY, kit.ON), kit.DANGER)),
-             ("Running dots", "work under way, never a fill", rail_send(8, 8, "waiting")),
+             ("Running dots", "work under way, never a fill", send_card(8, 8, "waiting")),
              ("A link's icon", "grey, slashed: off; orange: on; green, waves: messages flowing",
               box(20, 2, 280, 108, kit.link_line("Rifle", "off") + kit.link_line("Rifle", "quiet") +
                   kit.link_line("Kestrel", "live")))]
@@ -1236,7 +1274,7 @@ def looks_row():
 def motion_framed():
     dots = lambda k: (' <span style="letter-spacing:2px">' + "".join(
         f'<span style="opacity:{1 if i == k else 0.25}">•</span>' for i in range(3)) + "</span>")
-    w = RAIL_W_
+    w = ACT_W
     wait = [(f"{t} ms", card(8, 8, w, 96, centred("Waiting" + dots(k), BODY, "#fff", "Pull on the rifle", CAPTION, CAP)))
             for k, t in enumerate((0, 400, 800))]
     tick = lambda o: kit.CHECK.replace("<svg", f'<svg style="display:inline;vertical-align:-3px;opacity:{o}"')
@@ -1310,7 +1348,7 @@ def list_rows_(rows, top=BODY_Y, scrolled=None):
         out += card(CONTENT_X, top + i * (LIST_ROW_H + 16), LIST_ROW_W, LIST_ROW_H, inner,
                     CURRENT if open_ else kit.GREY)
     if scrolled:
-        out += scroll_bar(CONTENT_X + LIST_W - SCROLL_W, BODY_Y, BODY_H, *scrolled)
+        out += scroll_bar(CONTENT_X + LIST_W - SCROLL_W, BODY_Y, BODY_ACT_H, *scrolled)
     return out
 
 
@@ -1369,8 +1407,8 @@ def practice_framed():
             ("Wind", "2.0 / 3.5 m/s from 3:00", "", False, "")]
     detail = (value_box(DX, BODY_Y, DW, "Holds, mil • at 150 m", "2.2&nbsp;&nbsp;R0.7") +
               kit.field_row(DX, BODY_Y + 112, DW, 96, "Size", "100 mm"))
-    acts = card(RAIL_X, 128, RAIL_W_, 96, centred("Add", BODY, sub="a target", sub_colour=CAPTION))
-    return screen(rail_send(RAIL_X, 16, "send") + acts + status_lines3() + title_of("Practice") + list_rows_(rows) +
+    add = card(act_x(0, 2), ACT_Y, ACT_W, ACT_H, centred("Add", BODY, sub="a target", sub_colour=CAPTION))
+    return screen(add + send_card(act_x(1, 2), ACT_Y) + status_lines3() + title_of("Practice") + list_rows_(rows) +
                   detail)
 
 
@@ -1382,9 +1420,8 @@ def dope_card_framed():
     cols = [("Range", 200), ("Drop, mil", 200)] + [(f"{v} m/s", (CONTENT_W - 32 - 400) // 4) for v in winds]
     rows = [[(f"{r} m", BODY, "#fff"), (f"{kit.elev(r):.1f}", VALUE, "#fff")] +
             [(f"{kit.wind_hold(r, v):.1f}", BODY, "#fff") for v in winds] for r in range(50, 301, 25)]
-    visible = (BODY_H - 112 - TABLE_HEAD_H - 8) // TABLE_ROW_H
-    rail_ = (kit.action(RAIL_X, 16, RAIL_W_, 96, "Send", "11 rows of 12") +
-             card(RAIL_X, 128, RAIL_W_, 96, centred("Save", BODY, sub="to print", sub_colour=CAPTION)))
+    visible = (BODY_ACT_H - 112 - TABLE_HEAD_H - 8) // TABLE_ROW_H
+    rail_ = actions([("Save", "to print"), ("Send", "11 rows of 12")])
     return screen(rail_ + status_lines3() + title_of(f"Dope card • {kit.RIFLE}") + fields +
                   table_at(CONTENT_X, BODY_Y + 112, cols, rows, visible))
 
@@ -1404,13 +1441,13 @@ def route_rows(route, open_=None):
 
 
 def bay_panel(route=ROUTE, here=None):
-    return kit.panel(DX, BODY_Y, DW, BODY_H, lambda w, h: bay(w, h, route, here))
+    return kit.panel(DX, BODY_Y, DW, BODY_ACT_H, lambda w, h: bay(w, h, route, here))
 
 
 def ipsc_framed():
     acts = [("Walk it", "step by step", True), ("Plans", "A of 2", False)]
     total = sum(shots(t) for _, _, ts in ROUTE for t in ts)
-    sums = label(CONTENT_X, BODY_Y + 4 * 112, LIST_ROW_W, f"{total} rounds • 1 reload", CAP, "about 16.2 s")
+    sums = label(CONTENT_X, ACT_Y, LIST_ROW_W, f"{total} rounds • 1 reload", CAP, "about 16.2 s")
     return screen(rail_actions(acts) + status_lines3() + title_of("Stage 2 • Medium course") +
                   list_rows_(route_rows(ROUTE)) + sums + bay_panel())
 
@@ -1435,7 +1472,7 @@ def walk_framed(step=1):
            f'<div style="font-size:{BODY}px;line-height:40px">on the way to {nxt}</div>')
     acts = [("Next", f"{nxt}, the {PLACES[nxt].lower()}", True), ("Previous", f"{ROUTE[step - 1][0]}, the start box", False)]
     return screen(rail_actions(acts) + status_lines3() + title_of(f"Walk it • place {step + 1} of 4") +
-                  box(CONTENT_X, BODY_Y, LIST_W, BODY_H, big) + bay_panel(here=n))
+                  box(CONTENT_X, BODY_Y, LIST_W, BODY_ACT_H, big) + bay_panel(here=n))
 
 
 B14_TITLE = "35.14 An IPSC stage: the plan, with the agent's help"
@@ -1500,7 +1537,7 @@ def trued_framed():
             value_box(CONTENT_X, BODY_Y + 112, LIST_ROW_W, "Calls", "15 on 4 stages"))
     acts = [("Keep 312 m/s", "was 319 m/s", True), ("Not now", "after the next stage", False)]
     return screen(rail_actions(acts) + status_lines3() + title_of(f"Truing • {kit.RIFLE}") + vals +
-                  kit.panel(DX, BODY_Y, DW, BODY_H, lambda w, h: calls_chart(w, h)))
+                  kit.panel(DX, BODY_Y, DW, BODY_ACT_H, lambda w, h: calls_chart(w, h)))
 
 
 def guided_framed():
@@ -1564,7 +1601,8 @@ def B17():
 # ---- 35.0 the menu tree, in 35.18's frame ----------------------------------------------------------------------------
 
 def rail_of(*acts, main=None):
-    """A page's rail in the tree: its actions in order, the main one in orange."""
+    """A page's actions in the tree, in the row's order: the one ringed as it opens last, in orange."""
+    acts = [a for a in acts if a != main] + ([main] if main else [])
     return kit.tch(*acts, d=main, note=None)
 
 
@@ -1575,7 +1613,7 @@ FIRST_TREE = ttree(
     tn("Match", rail_of("Next: stage n", "Load a match", "As shot", main="Next: stage n"),
        tn("Load a match", rail_of("Use this match", main="Use this match") +
           kit.tch(note="the files a list, the open one's checks beside it"), k="page", board="35.6"),
-       tn("A stage", rail_of("Send", "How to shoot", "Targets", "Change", main="Send") +
+       tn("A stage", rail_of("Change", "Targets", "How to shoot", "Send", main="Send") +
           kit.tch(note="the dope a table; once on the rifle, the run takes How to shoot's place"),
           tn("How to shoot", rail_of("Done", main="Done") + kit.tch(note="the three ways a list"), k="page",
              board="35.10"),
@@ -1627,10 +1665,10 @@ FIRST_TREE = ttree(
 
 EVERY_PAGE_TREE = ttree(
     "On every page",
-    tn("The rail", kit.tch(note="up to four actions, the main one first, in orange")),
-    tn("The title line", kit.tch(note="Back, then the page's name; none on the first page")),
-    tn("Status", kit.tch(note="from the rail's foot: the battery, then each link; the keyboard only when it stops "
-                              "answering"), k="info"),
+    tn("The top row", kit.tch(note="Back, the page's name, then its status; the first page the status only")),
+    tn("Status", kit.tch(note="from the row's right end: the battery, then each link; the keyboard only when it "
+                              "stops answering"), k="info"),
+    tn("Actions", kit.tch(note="up to four, in a row at the content's foot; Enter presses the one ringed")),
     tn("Can't be undone", kit.tch(note="a dialog: Cancel · Confirm"), k="reset"),
     tn("The keys · the extremes · the looks", kit.tch(note="35.8 · 35.9 · 35.11"), k="info"),
     board="35.18")
@@ -1644,7 +1682,7 @@ LATER_TREE_ = ttree(
 TREE_LEGEND_ = ('<div class="legend">'
                 '<span><b>A line</b>: a tap opens it</span>'
                 '<span><b style="color:#b34d00">Orange name</b>: a page</span>'
-                '<span><b>a · b · c</b>: its rail, <span style="color:#b34d00">the main action</span> in orange</span>'
+                '<span><b>a · b · c</b>: its actions in the row\'s order, <span style="color:#b34d00">the one ringed as it opens</span> in orange</span>'
                 '<span><b>Dashed line</b>: shown only when it applies</span>'
                 '<span><b style="color:#c62828">Red</b>: asks first</span>'
                 '<span><b style="border:1.5px dashed #6e6e73;border-radius:6px;padding:0 6px">Dashed box</b>: a '
@@ -1656,7 +1694,7 @@ TREE_LEGEND_ = ('<div class="legend">'
 B0T_TITLE = "35.0 The menu tree"
 def B0T():
     return (kit.TREE_CSS + title(B0T_TITLE, "In 35.18's frame: the first page's places, each page under the one "
-                                               "that opens it, with its rail. A page is at most three steps from the "
+                                               "that opens it, with its actions. A page is at most three steps from the "
                                                "first page; Aim and North, which set one thing and go back, a fourth.") +
             row(col(1264, TREE_LEGEND_), top=20) +
             row(col(760, FIRST_TREE), col(468, EVERY_PAGE_TREE, '<div style="height:28px"></div>', LATER_TREE_),
@@ -1670,13 +1708,18 @@ def frame_label(words):
 
 B18_TITLE = "35.18 The frames"
 def B18():
-    return (title(B18_TITLE, "Two parts: the rail, a main action and up to three more, and six lines of status; "
-                                "the content, a line for Back and the title, then everything else. Sizes in px on "
-                                "the 1280 × 720 screen.") +
-            row(col(1280, frame_label("A PAGE"), frame_screen()), top=28) + row(places_table(), top=20) +
-            row(col(1280, frame_label("THE FIRST PAGE: PLACES TO GO"), first_page_screen()), top=48) +
+    return (title(B18_TITLE, "Two parts: the top row (Back, the title, the status) and the content, everything "
+                                "else; a page's actions in a row at the content's foot. No rail: the content has the "
+                                "width. Sizes in px on the 1280 × 720 screen.") +
+            row(col(1280, frame_label("A PAGE"), frame_screen()), top=28) +
+            row(col(1280, frame_label("A PAGE WITH ITS ACTIONS"), frame_actions_screen()), top=48) +
+            row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN: HER WORLD BEHIND THE TOP ROW"),
+                    in_skin("deepseek", frame_actions_screen)), top=48) +
+            row(places_rows(FRAME_PLACES), top=20) +
+            row(col(1280, frame_label("THE FIRST PAGE: PLACES TO GO, NO BACK AND NO TITLE"), first_page_screen()), top=48) +
+            row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN"), in_skin("deepseek", first_page_screen)), top=48) +
             row(places_rows(FIRST_PLACES), top=20) +
-            row(col(1280, frame_label("A QUESTION: THE CONTENT IS THE QUESTION, THE RAIL ITS ANSWERS"),
+            row(col(1280, frame_label("A QUESTION: THE CONTENT IS THE QUESTION, ITS ANSWERS THE ACTIONS"),
                     question_screen()), top=48) + row(question_table(), top=20) +
             row(col(1280, frame_label("AN ACTION THAT CAN'T BE UNDONE: A DIALOG OVER THE PAGE"), dialog_screen()),
                 top=48) + row(places_rows(DIALOG_PLACES), top=20) +
@@ -1698,11 +1741,11 @@ def B18():
             row(places_rows(TABLE_PLACES), top=20))
 
 
-B20_TITLE = "35.20 Her rail as the stage stands"
+B20_TITLE = "35.20 Her band as the stage stands"
 
 
 def _rail_mood(mood, make):
-    """A screen drawn with her rail in one of its moods (the girls' skins; Standard's glass has none)."""
+    """A screen drawn with her band in one of its moods (the girls' skins; Standard's top row has none)."""
     kit.RAIL_MOOD = mood
     try:
         return make()
@@ -1720,183 +1763,8 @@ def B20():
               _rail_mood("worried", lambda: stage_framed("change", [], "Stage 9 • Prone", extra=cant, table=False)))]
     grid = (f'<div style="display:flex;flex-wrap:wrap;gap:16px 40px;width:1280px">'
             f'{"".join(kit._half(t, scr) for t, scr in cells)}</div>')
-    return (title(B20_TITLE, "In the girls' skins her rail follows the stage: the same picture, only her face and "
-                                "a hand change. Standard's glass stays as it is.") + row(grid, top=28))
-
-
-# ---- 35.21, the frame without the rail ------------------------------------------------------------------------------
-# The rail took 224 px of the width on every page, most of it empty: one to three actions, three status lines. Its
-# status moves into the title row, which every page has already, and its actions into the content, so the content
-# gains the width and no row of height is lost.
-
-ROW_Y, ROW_H, BAND_H = 16, 96, 128       # the top row: Back, the title, the status; her band behind it
-BODY21_X, BODY21_Y, BODY21_W, BODY21_H = 16, 128, 1248, 576
-STATUS21_W = 192                         # the status: the battery and its percent, then up to five devices, two rows
-BAND_ART = {"deepseek": "deepseek_band.jpg"}
-
-
-def band():
-    """In her skin, her world in landscape behind the top row, her face where the row is most often empty (after
-    the title); on Standard the row lies on the page's wash, nothing behind it."""
-    if kit.SKIN == "standard":
-        return ""
-    import base64
-    import io
-    from PIL import Image
-    img = Image.open(kit.EDITIONS / "art" / BAND_ART[kit.SKIN]).convert("RGB").resize((1280, BAND_H), Image.LANCZOS)
-    buf = io.BytesIO()
-    img.save(buf, "JPEG", quality=88)
-    uri = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
-    return (f'<div style="position:absolute;left:0;top:0;width:1280px;height:{BAND_H}px;border-radius:6px 6px 0 0;'
-            f'background:url({uri}) 0 0/100% 100%;-webkit-mask:linear-gradient(#000 {BAND_H - 16}px,transparent)">'
-            f'</div>')
-
-
-def veil(x, w):
-    """Her paper behind words on her picture (the title, the status), so they read on it."""
-    if kit.SKIN == "standard":
-        return ""
-    return (f'<div style="position:absolute;left:{x - 12}px;top:{ROW_Y - 4}px;width:{w + 24}px;height:{ROW_H + 8}px;'
-            f'border-radius:22px;background:{kit.paper(0.82)}"></div>')
-
-
-def top_screen(title_w=240, back=True, body=None):
-    """A page in the frame without the rail: Back, the title, the status in the top row; the rest the content's."""
-    out = [band()]
-    sx = 1264 - STATUS21_W
-    tx = 16 + 96 + 16
-    tw = sx - 16 - tx                    # the title: everything from Back to the status
-    out.append(veil(sx, STATUS21_W))
-    if back:                             # no Back, no title: the first page
-        out.append(slot(16, ROW_Y, 96, ROW_H, "Back<br>96 × 96", f"background:{kit.paper(0.82)}" if kit.SKIN != "standard" else ""))
-        out.append(veil(tx, min(title_w, tw)) +
-                   slot(tx, ROW_Y, tw, ROW_H, f'<span style="align-self:flex-start;padding-left:24px">Title, its words'
-                                              f'<br>{tw} × 96</span>', "border-style:dotted"))
-    places = [(sx, ROW_Y + 4, 96, "1  ·  %")] + [(sx + 104 + i * 48, ROW_Y + 4, 40, str(i + 2)) for i in range(2)] + \
-             [(sx + i * 48, ROW_Y + 52, 40, str(i + 4)) for i in range(3)]
-    for px, py, pw, words in places:
-        out.append(slot(px, py, pw, 40, f'<span style="font-size:20px">{words}</span>', "border-radius:10px;border-width:1px"))
-    out.append(body if body is not None else
-               slot(BODY21_X, BODY21_Y, BODY21_W, BODY21_H, f"Content, its actions too<br>{BODY21_W} × {BODY21_H}"))
-    return top_shell("".join(out))
-
-
-def top_shell(inner):
-    """The screen: the page's material under everything, no rail."""
-    page_ = kit.backdrop()[0]
-    html_ = (f'<div class="scr" data-bd="1" style="position:relative;padding:0;width:1280px;height:720px;'
-             f'border-radius:6px;color:#fff"><div style="position:absolute;left:0;top:0;width:1280px;height:720px;'
-             f'border-radius:inherit;background:url({page_}) 0 0/100% 100%"></div>{inner}</div>')
-    return kit.themed(html_)
-
-
-def in_skin(name, make):
-    kit.set_skin(name)
-    try:
-        return kit.skinned(make())
-    finally:
-        kit.set_skin("standard")
-
-
-
-
-def first21():
-    w, h = (BODY21_W - 48) // 4, (BODY21_H - 16) // 2
-    places = "".join(slot(BODY21_X + c * (w + 16), BODY21_Y + r * (h + 16), w, h, f"Place {r * 4 + c + 1}<br>{w} × {h}")
-                     for r in range(2) for c in range(4))
-    return top_screen(back=False, body=places)
-
-
-TOP_PLACES = [("Back", "96 × 96", "Top left, as before: Esc. The first page has none, and no title either."),
-              ("Title", "from Back to the status", "The page's name at 32 px from x 128; its place runs to the "
-                                                   "status, its words as long as they are. In her skins her paper "
-                                                   "lies behind the words only, so her face shows in the rest."),
-              ("Status 1 to 6", "96 × 40, 40 × 40", "At the row's right end, two rows: the battery and its percent, then "
-                                                     "each device linked by its own icon, its state by colour; the "
-                                                     "keyboard only when it stops answering."),
-              ("Her band", "1280 × 128", "Her skins only: her world in landscape behind the row, her face after the "
-                                         "title; her paper behind the words on it. Standard has none."),
-              ("Content", f"{BODY21_W} × {BODY21_H}", "Everything the page shows, its actions too, where the "
-                                                          "page needs them: no main action. Enter presses what is "
-                                                          "ringed, and a page opens with its next step ringed. 224 px "
-                                                          "wider than the rail's frame.")]
-
-
-# 35.2 drawn in 35.21's frame: the stage's page, to judge the frame on a real page before the others
-
-STATUS21_COL = 168                       # a status line in the row: its icon and its word at 24 px
-
-
-def status21(links=("Rifle", "Kestrel"), live=("Kestrel",), battery=82):
-    """The status at the row's right end, two lines to a column, the battery first."""
-    lines = [f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, kit.rail_icon("battery"))}'
-             f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">'
-             f'{battery}%</div></div>'] + [kit.link_line(n, "live" if n in live else "quiet") for n in reversed(links)]
-    cols = -(-len(lines) // 2)
-    x0 = 1264 - cols * STATUS21_COL
-    out = veil(x0 + 8, cols * STATUS21_COL - 8)
-    for i, ln in enumerate(lines):
-        out += box(1264 - (i // 2 + 1) * STATUS21_COL + 16, ROW_Y + 8 + (i % 2) * 44, STATUS21_COL - 16, 36, ln)
-    return out, x0
-
-
-def row21(title_words, status=None):
-    """The top row of a page: Back, its title, its status; her band behind it in her skins."""
-    st, sx = status if status else status21()
-    tx = 16 + 96 + 16
-    words = fit(title_words, BODY, sx - 16 - tx)
-    return (band() + st + back(16, ROW_Y) + veil(tx, round(kit.plex_len(words, BODY)) + 24) +
-            kit.page_title(tx + 12, ROW_Y, words, w=sx - 16 - tx))
-
-
-STAGE21_ACT_Y = BODY21_Y + BODY21_H - 96
-DOPE21_COLS = [("Target", 300), ("Range", 220), ("Size, mil", 200), ("Drop, mil", 220), ("Wind, mil", 284)]
-DOPE21_ROWS = (STAGE21_ACT_Y - 16 - BODY21_Y - TABLE_HEAD_H - 8) // TABLE_ROW_H
-
-
-def stage21(state="send", ring=True, timer=False):
-    """The stage's page without the rail: the dope across the width, the stage's actions in a row at its foot, in
-    the order a stage is worked (put right, ranged, planned, sent); Send at the right end, ringed when it is next."""
-    sent = state == "on"
-    run = (("Time", "the squad") if timer else ("The calls", "after the run")) if sent else ("How to shoot", "no plan yet")
-    send = (("Send", "to the rifle") if not sent else (f"{kit.CHECK_INLINE} On the rifle", "since 08:42"))
-    acts = [("Change", "the stage"), ("Targets", "range, aim"), run, send]
-    w = (BODY21_W - 3 * 16) // 4
-    row_ = ""
-    for i, (a, sub) in enumerate(acts):
-        x = BODY21_X + i * (w + 16)
-        row_ += card(x, STAGE21_ACT_Y, w, 96, centred(a, BODY, sub=sub, sub_colour=CAPTION))
-        if ring and i == len(acts) - 1:
-            row_ += box(x, STAGE21_ACT_Y, w, 96, "", RING)
-    return top_shell(row21("Stage 4 • Port holes") + dope_table(kit.PORT, cols=DOPE21_COLS, rows=DOPE21_ROWS) + row_)
-
-
-B2N_TITLE = "35.2 A stage, without the rail"
-
-
-def B2N():
-    return (proposal(B2N_TITLE, "The stage's page in 35.21's frame: its dope across the width, its actions in a row "
-                                "at the foot in the order a stage is worked, Send at the end, ringed while it is the "
-                                "next step (Enter).") +
-            row(stage21(), top=28) +
-            row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN"), in_skin("deepseek", stage21)), top=48) +
-            row(col(1280, frame_label("ON THE RIFLE, NO TIMER: THE SHOOTER'S CALLS TAKE HOW TO SHOOT'S PLACE"),
-                    stage21("on", ring=False)), top=48))
-
-
-B21_TITLE = "35.21 The frame without the rail"
-
-
-def B21():
-    return (proposal(B21_TITLE, "The rail goes: its status moves into the title row every page already has, its "
-                                "actions into the content. The content gains the rail's width, and no height is lost. "
-                                "Sizes in px on the 1280 × 720 screen.") +
-            row(col(1280, frame_label("A PAGE"), top_screen()), top=28) +
-            row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN: HER WORLD BEHIND THE ROW"),
-                    in_skin("deepseek", lambda: top_screen())), top=48) +
-            row(places_rows(TOP_PLACES), top=20) +
-            row(col(1280, frame_label("THE FIRST PAGE: NO BACK, NO TITLE"), first21()), top=48) +
-            row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN"), in_skin("deepseek", first21)), top=48))
+    return (title(B20_TITLE, "In the girls' skins her band follows the stage: the same picture, only her face and "
+                                "a hand change. Standard's top row stays plain.") + row(grid, top=28))
 
 
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
@@ -1919,6 +1787,4 @@ BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.8_station_keys", "StationKeys", B8_TITLE, B8),
           ("35.9_station_extremes", "StationExtremes", B9_TITLE, B9),
           ("35.11_station_motion", "StationMotion", B11_TITLE, B11),
-          ("35.20_station_rail_moods", "StationRailMoods", B20_TITLE, B20),
-          ("35.21_station_frame_top", "StationFrameTop", B21_TITLE, B21),
-          ("35.21_station_stage_top", "StationStageTop", B2N_TITLE, B2N)]
+          ("35.20_station_rail_moods", "StationRailMoods", B20_TITLE, B20)]

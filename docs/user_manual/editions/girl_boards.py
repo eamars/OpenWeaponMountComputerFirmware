@@ -803,14 +803,14 @@ STATION_ART = {
 STATION_SAY = {
     "claude": {
         "35.0_station_tree":
-            "Everything starts from my first page ♪ Each page sits under the one that opens it, and on my rail "
-            "its main action comes first, in orange.",
+            "Everything starts from my first page ♪ Each page sits under the one that opens it, its actions "
+            "in the order you'll use them.",
         "35.0_station_first":
             "With a match loaded I open on it; without one, here ♪ Practice, a dope card, the weather, your rifles "
             "and my settings, one tap each.",
         "35.1_station_match":
-            "The whole match on one page, a card a stage ♪ The next stage to shoot waits on my rail. A yellow tag "
-            "means look here!",
+            "The whole match on one page, a card a stage ♪ The next stage to shoot waits at the bottom right. A "
+            "yellow tag means look here!",
         "35.6_station_load":
             "A match comes as a match file, on my card or over Wi-Fi ♪ Open one and I tell you what it holds and "
             "what it lacks.",
@@ -850,14 +850,14 @@ STATION_SAY = {
             "Ideas nobody asked for, drawn so you can judge them ♪ Each from what I already know, a small step on "
             "a page I already have.",
         "35.18_station_frame":
-            "Every page of mine is built the same: the page on the left, my rail on the right ♪ Each place "
-            "has a fixed size, so nothing gets wordy.",
+            "Every page of mine is built the same: a row along the top, the page under it ♪ Each place has a "
+            "fixed size, so nothing gets wordy.",
         "35.20_station_rail_moods":
             "On the range with you, ear muffs on ♪ A thumbs-up when your stage is on the rifle, and a worried look "
             "when something needs you.",
         "35.8_station_keys":
-            "Enter is my main action and Esc is Back, on every page ♪ Press keys and a ring shows where they act; "
-            "touch a number and my numpad opens.",
+            "Enter presses what's ringed and Esc is Back, on every page ♪ Press keys and the ring shows where they "
+            "act; touch a number and my numpad opens.",
         "35.9_station_extremes":
             "Too many stages, words too long, a file written badly, or no match file at all? I have a rule for "
             "each, drawn here ♪",
@@ -867,14 +867,14 @@ STATION_SAY = {
     },
     "deepseek": {
         "35.0_station_tree":
-            "It all starts on my first page~ Each page sits under the one that opens it, its main action first "
-            "on my rail, in orange ♡",
+            "It all starts on my first page~ Each page sits under the one that opens it, its actions in the order "
+            "you'll use them ♡",
         "35.0_station_first":
             "Match loaded? I open right on it~ No match? Here: practice, a dope card, the weather, your rifles, my "
             "settings, one tap each ♡",
         "35.1_station_match":
-            "Your whole match, one card a stage~ The next stage to shoot waits on my rail. A yellow tag means look "
-            "here ♡",
+            "Your whole match, one card a stage~ The next stage to shoot waits bottom right. A yellow tag means "
+            "look here ♡",
         "35.6_station_load":
             "Bring me a match file on my card or over Wi-Fi~ Open one and I tell you what it holds and what's "
             "missing ♡",
@@ -915,14 +915,14 @@ STATION_SAY = {
             "Some ideas nobody asked for, drawn so you can judge~ Each from what I already know, a small step on a "
             "page I already have ♡",
         "35.18_station_frame":
-            "Every page I show is built the same~ The page on the left, my rail on the right, each place a "
-            "fixed size so nothing gets wordy ♡",
+            "Every page I show is built the same~ A row along the top, the page under it, each place a fixed "
+            "size so nothing gets wordy ♡",
         "35.20_station_rail_moods":
-            "Glasses on, ears covered, watching your page from the rail~ Thumbs up when it's on the rifle, and I'll "
-            "fret with you when something's wrong ♡",
+            "Glasses on, ears covered, watching your page from the top row~ Thumbs up when it's on the rifle, and "
+            "I'll fret with you when something's wrong ♡",
         "35.8_station_keys":
-            "Enter is my main action and Esc is Back, on every page~ Press a key and a ring shows where it acts, "
-            "touch a number and my numpad pops up ♡",
+            "Enter presses what's ringed and Esc is Back, on every page~ Press a key and the ring shows where it "
+            "acts, touch a number and my numpad pops up ♡",
         "35.9_station_extremes":
             "More than a page holds, words too long, a broken file~ I have a rule for each, drawn here from files "
             "made to break me ♡",
