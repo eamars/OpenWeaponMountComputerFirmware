@@ -1722,21 +1722,15 @@ def B20():
                                 "a hand change. Standard's glass stays as it is.") + row(grid, top=28))
 
 
-# ---- 35.21, the frame with its actions on top: the rail's actions in the title row ------------------------------------
+# ---- 35.21, the frame without the rail ------------------------------------------------------------------------------
 # The rail took 224 px of the width on every page, most of it empty: one to three actions, three status lines. Its
-# actions and status move into the title row, which every page has already, so the body gains the width and no row
-# of height is lost; Back stays top left, the main action top right, as CarPlay's and Android Auto's headers.
+# status moves into the title row, which every page has already, and its actions into the content, so the content
+# gains the width and no row of height is lost.
 
-ROW_Y, ROW_H, BAND_H = 16, 96, 128       # the top row: Back, the title, the status, the actions; her band behind it
+ROW_Y, ROW_H, BAND_H = 16, 96, 128       # the top row: Back, the title, the status; her band behind it
 BODY21_X, BODY21_Y, BODY21_W, BODY21_H = 16, 128, 1248, 576
-PAD21 = 24                               # an action: its words plus this each side, at least MIN21 wide
-MIN21 = 128
 STATUS21_W = 192                         # the status: the battery and its percent, then up to five devices, two rows
 BAND_ART = {"deepseek": "deepseek_band.jpg"}
-
-
-def action_w(label, sub=""):
-    return max(MIN21, round(max(kit.plex_len(label, BODY), kit.plex_len(sub, CAP) if sub else 0)) + 2 * PAD21)
 
 
 def band():
@@ -1764,48 +1758,25 @@ def veil(x, w):
             f'border-radius:22px;background:{kit.paper(0.82)}"></div>')
 
 
-def top_screen(acts, title_w=240, back=True, body=None, first=False):
-    """A page in the frame with its actions on top: acts are (label, sub) from the left, the last the main action."""
-    widths = [action_w(a, sub) for a, sub in acts]
-    x = 1264 - sum(widths) - 16 * (len(widths) - 1)
+def top_screen(title_w=240, back=True, body=None):
+    """A page in the frame without the rail: Back, the title, the status in the top row; the rest the content's."""
     out = [band()]
-    xs = []
-    for (a, sub), w in zip(acts, widths):
-        xs.append((x, w, a, sub))
-        x += w + 16
-    ax = xs[0][0] if xs else 1264
-    sx = ax - 16 - STATUS21_W
-    tx = 16 + 96 + 16                    # Back's place is kept on every page: on the first, the station's mark
+    sx = 1264 - STATUS21_W
+    tx = 16 + 96 + 16                    # Back's place is kept on every page, blank on the first
     tw = sx - 16 - tx                    # the title: everything from Back to the status
     out.append(veil(sx, STATUS21_W))
     if back:
         out.append(slot(16, ROW_Y, 96, ROW_H, "Back<br>96 × 96", f"background:{kit.paper(0.82)}" if kit.SKIN != "standard" else ""))
-    else:
-        out.append(mark())
     out.append(veil(tx, min(title_w, tw)) +
                slot(tx, ROW_Y, tw, ROW_H, f'<span style="align-self:flex-start;padding-left:24px">Title, its words'
-                                          f'<br>{tw} × 96</span>', "border-style:dotted;align-items:flex-start"))
+                                          f'<br>{tw} × 96</span>', "border-style:dotted"))
     places = [(sx, ROW_Y + 4, 96, "1  ·  %")] + [(sx + 104 + i * 48, ROW_Y + 4, 40, str(i + 2)) for i in range(2)] + \
              [(sx + i * 48, ROW_Y + 52, 40, str(i + 4)) for i in range(3)]
     for px, py, pw, words in places:
         out.append(slot(px, py, pw, 40, f'<span style="font-size:20px">{words}</span>', "border-radius:10px;border-width:1px"))
-    for i, (px, w, a, sub) in enumerate(xs):
-        main = i == len(xs) - 1 and not first or (first and i == len(xs) - 1)
-        words = f"{a}<br>{w} × 96"
-        out.append(slot(px, ROW_Y, w, ROW_H, f'<span style="color:{kit.MAIN}">{words}</span>' if main else words,
-                        (f"border-color:{kit.MAIN};" if main else "") +
-                        (f"background:{kit.paper(0.82)}" if kit.SKIN != "standard" else "")))
     out.append(body if body is not None else
-               slot(BODY21_X, BODY21_Y, BODY21_W, BODY21_H, f"Content<br>{BODY21_W} × {BODY21_H}"))
+               slot(BODY21_X, BODY21_Y, BODY21_W, BODY21_H, f"Content, its actions too<br>{BODY21_W} × {BODY21_H}"))
     return top_shell("".join(out))
-
-
-def mark():
-    """In Back's place on the first page, which has none: the station's mark in the skin's colour; not a button, so
-    no fill and no edge. Her skins show her in the band already: a second of her beside it would be one too many."""
-    icon = f'<svg width="64" height="64" viewBox="0 0 24 24">{place_icon("practice", kit.MAIN)}</svg>'
-    return box(16, ROW_Y, 96, ROW_H, f'<div style="height:100%;display:flex;align-items:center;'
-                                      f'justify-content:center">{icon}</div>')
 
 
 def top_shell(inner):
@@ -1825,52 +1796,41 @@ def in_skin(name, make):
         kit.set_skin("standard")
 
 
-TWO = [("Action 2", "its second line"), ("Main action", "its second line")]
-THREE = [("How to shoot", "no plan yet"), ("Targets", "range 3 of 5"), ("Send", "to the rifle")]
 
 
 def first21():
     w, h = (BODY21_W - 48) // 4, (BODY21_H - 16) // 2
     places = "".join(slot(BODY21_X + c * (w + 16), BODY21_Y + r * (h + 16), w, h, f"Place {r * 4 + c + 1}<br>{w} × {h}")
                      for r in range(2) for c in range(4))
-    return top_screen([("Load a match", "")], title_w=226, back=False, body=places, first=True)
+    return top_screen(title_w=226, back=False, body=places)
 
 
-TOP_PLACES = [("Back", "96 × 96", "Top left, as before: Esc."),
-              ("Mark", "96 × 96", "Back's place on the first page, which has none: the station's mark, in the "
-                                   "skin's colour. Not a button: no fill, no edge."),
+TOP_PLACES = [("Back", "96 × 96", "Top left, as before: Esc. Its place stays blank on the first page."),
               ("Title", "from Back to the status", "The page's name at 32 px from x 128; its place runs to the "
                                                    "status, its words as long as they are. In her skins her paper "
                                                    "lies behind the words only, so her face shows in the rest."),
-              ("Status 1 to 6", "96 × 40, 40 × 40", "Left of the actions, two rows: the battery and its percent, then "
+              ("Status 1 to 6", "96 × 40, 40 × 40", "At the row's right end, two rows: the battery and its percent, then "
                                                      "each device linked by its own icon, its state by colour; the "
                                                      "keyboard only when it stops answering."),
-              ("Actions", "words + 48 × 96", "From the right: the main action in the top right corner (Enter), "
-                                              "the others to its left, each as wide as its words, at least 128. At "
-                                              "most three: a page's fourth (the stage's Change) is in its body."),
               ("Her band", "1280 × 128", "Her skins only: her world in landscape behind the row, her face after the "
                                          "title; her paper behind the words on it. Standard has none."),
-              ("Content", f"{BODY21_W} × {BODY21_H}", "Everything the page shows: 224 px wider than the rail's frame.")]
+              ("Content", f"{BODY21_W} × {BODY21_H}", "Everything the page shows, its actions too: 224 px wider "
+                                                          "than the rail's frame.")]
 
 
-B21_TITLE = "35.21 The frame, its actions on top"
+B21_TITLE = "35.21 The frame without the rail"
 
 
 def B21():
-    return (proposal(B21_TITLE, "The rail's actions and status move into the title row every page already has: the "
-                                "content gains the rail's width, and no height is lost. Back stays top left, the main "
-                                "action top right. Sizes in px on the 1280 × 720 screen.") +
-            row(col(1280, frame_label("A PAGE: ONE TO THREE ACTIONS, AS MOST PAGES"), top_screen(TWO)), top=28) +
+    return (proposal(B21_TITLE, "The rail goes: its status moves into the title row every page already has, its "
+                                "actions into the content. The content gains the rail's width, and no height is lost. "
+                                "Sizes in px on the 1280 × 720 screen.") +
+            row(col(1280, frame_label("A PAGE"), top_screen()), top=28) +
             row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN: HER WORLD BEHIND THE ROW"),
-                    in_skin("deepseek", lambda: top_screen(TWO))), top=48) +
+                    in_skin("deepseek", lambda: top_screen())), top=48) +
             row(places_rows(TOP_PLACES), top=20) +
-            row(col(1280, frame_label("THREE ACTIONS, THE MOST: THE STAGE PAGE'S; ITS CHANGE IS IN ITS BODY"),
-                    top_screen(THREE, title_w=300)), top=48) +
-            row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN: A FULL ROW, HER FACE UNDER THE STATUS"),
-                    in_skin("deepseek", lambda: top_screen(THREE, title_w=300))), top=48) +
-            row(col(1280, frame_label("THE FIRST PAGE: NO BACK, THE STATION'S MARK IN ITS PLACE"), first21()), top=48) +
-            row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN"),
-                    in_skin("deepseek", first21)), top=48))
+            row(col(1280, frame_label("THE FIRST PAGE: NO BACK, ITS PLACE BLANK"), first21()), top=48) +
+            row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN"), in_skin("deepseek", first21)), top=48))
 
 
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
