@@ -238,9 +238,10 @@ static void update_line(const st_update_t *u, char *out, size_t len) {
     }
 }
 
-/* Setting up: the phone's provisioning app reads the code, or is given the network's name and the code under it */
+/* Setting up: the phone's provisioning app reads the code, or is given the network's name and the code under it; to
+ * the body's foot, or above Forget network while there is one */
 static void setup_panel(lv_obj_t *scr, int y, const st_wifi_t *w) {
-    int h = ST_H - y - ST_GAP;
+    int h = (w->set_up ? ST_ACT_Y - ST_GAP : ST_BODY_Y + ST_BODY_H) - y;
     lv_obj_t *c = st_card(scr, ST_DETAIL_X, y, ST_DETAIL_W, h, st_c->card, false);
     int side = LV_MIN(h - 2 * ST_GAP, 280);     /* room beside it for the network's name on one line */
     lv_obj_t *qr = lv_qrcode_create(c);
@@ -278,7 +279,7 @@ static void build_network(lv_obj_t *scr) {
         value(scr, 2, "Address", w.address, NULL);
     }
     if (w.set_up) {
-        st_on_tap(st_rail_action(scr, 0, "Forget network", NULL, false), forget_tap, NULL);
+        st_on_tap(st_action(scr, 0, 1, "Forget network", NULL, false), forget_tap, NULL);
     }
 }
 
@@ -300,7 +301,7 @@ static void build_power(lv_obj_t *scr) {
     value(scr, 0, "Battery", p.known ? v : "not read", p.known ? mark : NULL);
     field(scr, 1, "Charge at", p.fast_charge ? "1 A" : "0.5 A", "from the USB-C port", next_charge, true);
     field(scr, 2, "USB-A power", p.usb_out ? "on" : "off", "for the keyboard", next_usb, false);
-    st_on_tap(st_rail_action(scr, 0, "Switch off", NULL, false), switch_off_tap, NULL);
+    st_on_tap(st_action(scr, 0, 1, "Switch off", NULL, false), switch_off_tap, NULL);
 }
 
 static void build_motion(lv_obj_t *scr) {
@@ -313,7 +314,7 @@ static void build_motion(lv_obj_t *scr) {
     value(scr, 1, "Its back's inclination", a.known ? incl : "\xe2\x80\x94", NULL);
     value(scr, 2, "Turned since it started", a.known ? yaw : "\xe2\x80\x94", "clockwise");
     if (from[0]) {
-        st_on_tap(st_rail_action(scr, 0, "Calibrate", "held still, 2 s", false), calibrate_tap, NULL);
+        st_on_tap(st_action(scr, 0, 1, "Calibrate", "held still, 2 s", false), calibrate_tap, NULL);
     }
 }
 
@@ -353,7 +354,7 @@ static void live_gone(lv_event_t *e) {
 static void build_settings(lv_obj_t *scr, int arg) {
     (void)arg;
     st_frame(scr, "Settings", ST_FRAME_BACK);
-    lv_obj_t *list = st_list(scr, ST_BODY_Y);
+    lv_obj_t *list = st_list(scr, ST_BODY_Y, st_list_foot(1));     /* one action at most, right of it */
     lv_obj_t *open_row = NULL;
     for (int g = 0; g < G_COUNT; g++) {
         char line[48];

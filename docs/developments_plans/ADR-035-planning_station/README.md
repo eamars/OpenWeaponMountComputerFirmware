@@ -473,7 +473,10 @@ taken: the actions in the top row beside the title (four crowd it, and her face 
 Standard's top row stays plain. In the girls' skins **her band** lies behind the top row, her world in landscape with
 her face after the title (DeepSeek among orcas at a seaside range, Claude under her shelter at sunset; ear muffs and
 a tinted wraparound shield, no gun), her paper behind the words on it; it follows the stage as her rail did (35.20).
-What the firmware draws is still the rail's frame until it is built in this one.
+Her band is 128 high and fades into the page over its lower 56 px (the owner, 2026-12-22): cut sharp at 128 it touched
+the content's top, and at 112 it ran along the foot of Back, the title and the status, so it has no edge for either to
+meet. Built in the firmware (2026-12-22) and seen on the Tab5 in the Claude skin, and on a PC in all three skins:
+every page in this frame, Tab moving the keys between the content and the actions.
 
 **The keyboard, the screen's keypad, gloves and rain** (the owner, 2026-12-17: the keyboard stays on; the screen's
 keypad stays in the design, so the station still works when the keyboard fails; gloves and rain are designed for).

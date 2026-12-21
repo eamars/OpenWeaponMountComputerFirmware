@@ -399,7 +399,7 @@ static void target_detail(lv_obj_t *scr, const st_stage_t *st, double ref, bool 
         above.marks[k].bearing_deg = now.bearing_deg;
         above.n = k == above.n ? above.n + 1 : above.n;
     }
-    st_from_above(st_panel(scr, ST_DETAIL_X, PIC_Y, ST_DETAIL_W, ST_BODY_Y + ST_BODY_H - PIC_Y), &above);
+    st_from_above(st_panel(scr, ST_DETAIL_X, PIC_Y, ST_DETAIL_W, ST_BODY_Y + ST_BODY_ACT_H - PIC_Y), &above);
 }
 
 static void wind_detail(lv_obj_t *scr, double ref, const char *ref_id) {
@@ -416,7 +416,7 @@ static void wind_detail(lv_obj_t *scr, double ref, const char *ref_id) {
                                    v[0] || typing ? vu : "", NULL, typing, typing);
         st_on_tap(f, field_tap, (void *)(intptr_t)i);
     }
-    lv_obj_t *panel = st_panel(scr, ST_DETAIL_X, PIC_Y, ST_DETAIL_W, ST_BODY_Y + ST_BODY_H - PIC_Y);
+    lv_obj_t *panel = st_panel(scr, ST_DETAIL_X, PIC_Y, ST_DETAIL_W, ST_BODY_Y + ST_BODY_ACT_H - PIC_Y);
     st_wind_ring(panel, ref_id, wrap360(w.from_deg - ref), wind_picked);
     /* where it is from, said once: the bearing typed or picked, and its clock at T1, in the ring's corner */
     lv_obj_t *corner = st_box(scr, ST_DETAIL_X + 20, PIC_Y + 16, 200, 96);
@@ -439,7 +439,8 @@ static void wind_detail(lv_obj_t *scr, double ref, const char *ref_id) {
     st_on_tap(corner, field_tap, (void *)(intptr_t)F_FROM);
 }
 
-/* All but the numpad: the rail, the targets and the wind, the open one's detail; typed, it is made again (a part) */
+/* All but the numpad: the actions, the targets and the wind, the open one's detail; typed, it is made again (a
+ * part) */
 static void make_body(lv_obj_t *scr, int stage) {
     st_stage_t st;
     st_data_stage(stage, &st);
@@ -447,27 +448,26 @@ static void make_body(lv_obj_t *scr, int stage) {
     bool has_ref = reference(&st, &ref);
     st_north_t north = st_platform_north();
 
-    /* the rail: Next and Aim for a target, Read and Aim for the wind; North */
-    char sub[48];             /* the north's way (16) and when (24) */
-    int a = 0;
-    if (wind_open(&st)) {
-        st_rail_action(scr, a++, "Read", "the Kestrel", false);     /* takes the Kestrel's wind with its link */
-        st_on_tap(st_rail_action(scr, a++, "Aim", "into the wind", false), open_aim, (void *)(intptr_t)-1);
-    } else {
-        snprintf(sub, sizeof sub, "then %s", s_t.open + 1 < st.n ? st.t[s_t.open + 1].t->id : "the wind");
-        st_on_tap(st_rail_action(scr, a++, "Next", sub, true), next_tap, NULL);
-        st_on_tap(st_rail_action(scr, a++, "Aim", st.t[s_t.open].t->id, false), open_aim,
-                  (void *)(intptr_t)s_t.open);
-    }
+    /* the actions: for a target Aim, North, then Next, the page's next step; for the wind Read, Aim and North */
+    char sub[48], next[24];   /* the north's way (16) and when (24) */
     if (north.set) {
         north_words(sub, sizeof sub);
     } else {
         st_copy(sub, sizeof sub, "not set");
     }
-    st_on_tap(st_rail_action(scr, a++, "North", sub, false), open_north, NULL);
+    if (wind_open(&st)) {
+        st_action(scr, 0, 3, "Read", "the Kestrel", false);         /* takes the Kestrel's wind with its link */
+        st_on_tap(st_action(scr, 1, 3, "Aim", "into the wind", false), open_aim, (void *)(intptr_t)-1);
+        st_on_tap(st_action(scr, 2, 3, "North", sub, false), open_north, NULL);
+    } else {
+        st_on_tap(st_action(scr, 0, 3, "Aim", st.t[s_t.open].t->id, false), open_aim, (void *)(intptr_t)s_t.open);
+        st_on_tap(st_action(scr, 1, 3, "North", sub, false), open_north, NULL);
+        snprintf(next, sizeof next, "then %s", s_t.open + 1 < st.n ? st.t[s_t.open + 1].t->id : "the wind");
+        st_on_tap(st_action(scr, 2, 3, "Next", next, true), next_tap, NULL);
+    }
 
-    /* the targets, then the wind */
-    lv_obj_t *list = st_list(scr, ST_BODY_Y);
+    /* the targets, then the wind, above the actions */
+    lv_obj_t *list = st_list(scr, ST_BODY_Y, st_list_foot(3));
     int id_w = name_w(&st);
     for (int i = 0; i < st.n; i++) {
         target_row(list, &st, i, ref, has_ref, id_w);
@@ -629,7 +629,7 @@ static void build_aim(lv_obj_t *scr, int stage) {
         }
     }
     st_frame(scr, title, ST_FRAME_BACK);
-    st_on_tap(st_rail_action(scr, 0, "Set", sub, true), set_aim, (void *)(intptr_t)stage);
+    st_on_tap(st_action(scr, 0, 1, "Set", sub, true), set_aim, (void *)(intptr_t)stage);
     if (a.known) {
         if (n.set) {
             snprintf(big, sizeof big, "%.0f\xc2\xb0", wrap360(bearing));
@@ -654,7 +654,7 @@ static void build_aim(lv_obj_t *scr, int stage) {
         above.aim.range_m = t->range.set ? match_range_m(t->range) : 100;
         above.aim.bearing_deg = bearing;
     }
-    st_from_above(st_panel(scr, ST_CONTENT_X + 312, ST_BODY_Y, ST_CONTENT_W - 312, ST_BODY_H), &above);
+    st_from_above(st_panel(scr, ST_CONTENT_X + 312, ST_BODY_Y, ST_CONTENT_W - 312, ST_BODY_ACT_H), &above);
 }
 
 const st_page_t st_page_aim = {.name = "aim", .build = build_aim};
@@ -732,7 +732,7 @@ static void make_north(lv_obj_t *scr, int stage) {
     if (s_n.bearing) {
         snprintf(sub, sizeof sub, "%s\xc2\xb0 this way", s_n.typed[0] ? s_n.typed : "0");
     }
-    st_on_tap(st_rail_action(scr, 0, "Set", sub, true), north_set, NULL);
+    st_on_tap(st_action(scr, 0, 1, "Set", sub, true), north_set, NULL);
     st_on_tap(st_choice(scr, ST_CONTENT_X, ST_BODY_Y, 208, 96, "Rifle", !s_n.bearing, ST_BODY), north_pick,
               (void *)(intptr_t)false);
     st_on_tap(st_choice(scr, ST_CONTENT_X + 224, ST_BODY_Y, 208, 96, "Bearing", s_n.bearing, ST_BODY), north_pick,
@@ -747,7 +747,7 @@ static void make_north(lv_obj_t *scr, int stage) {
     st_data_stage(stage, &st);
     st_above_t above;
     above_from(&st, &above, false);
-    st_from_above(st_panel(scr, ST_CONTENT_X + 448, ST_BODY_Y, ST_CONTENT_W - 448, ST_BODY_H), &above);
+    st_from_above(st_panel(scr, ST_CONTENT_X + 448, ST_BODY_Y, ST_CONTENT_W - 448, ST_BODY_ACT_H), &above);
     if (s_n.pad_up) {
         st_numpad_typed(s_n.typed);                     /* drawn after this, as a part of its own */
     }

@@ -4,9 +4,9 @@
 
 #include "st_platform.h"
 
-static lv_image_dsc_t s_page, s_rail;
+static lv_image_dsc_t s_page;
 static const uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
-static uint16_t *s_page_px, *s_rail_px;
+static uint16_t *s_page_px;
 
 /* A picture stretched as the boards' browser does it: each pixel from the four nearest, by their distance, the edges
  * held */
@@ -56,31 +56,24 @@ void st_backdrop_make(void) {
     const st_backdrop_art_t *a = &st_backdrop_art[st_theme_skin()];
     if (!s_page_px) {
         s_page_px = st_platform_big((size_t)ST_W * ST_H * 2);
-        s_rail_px = st_platform_big((size_t)ST_GLASS_W * ST_GLASS_H * 2);
     }
-    if (!s_page_px || !s_rail_px) {
+    if (!s_page_px) {
         return;
     }
     stretch(a->page, a->page_w, a->page_h, s_page_px, ST_W, ST_H);
     describe(&s_page, s_page_px, ST_W, ST_H);
-    if (a->rail_w == ST_GLASS_W && a->rail_h == ST_GLASS_H) {
-        describe(&s_rail, a->rail, ST_GLASS_W, ST_GLASS_H);       /* her picture, at its size: as stored */
-    } else {
-        stretch(a->rail, a->rail_w, a->rail_h, s_rail_px, ST_GLASS_W, ST_GLASS_H);
-        describe(&s_rail, s_rail_px, ST_GLASS_W, ST_GLASS_H);
-    }
 }
 
 const lv_image_dsc_t *st_backdrop_page(void) {
     return s_page.data ? &s_page : NULL;
 }
 
-const lv_image_dsc_t *st_backdrop_rail(st_mood_t mood) {
+const lv_image_dsc_t *st_backdrop_band(st_mood_t mood) {
     const st_backdrop_art_t *a = &st_backdrop_art[st_theme_skin()];
-    if (mood != ST_MOOD_READY && a->moods[mood - 1]) {
-        static lv_image_dsc_t moods[2];
-        describe(&moods[mood - 1], a->moods[mood - 1], ST_GLASS_W, ST_GLASS_H);
-        return &moods[mood - 1];
+    if (!a->band[mood]) {
+        return NULL;
     }
-    return s_rail.data ? &s_rail : NULL;
+    static lv_image_dsc_t bands[3];
+    describe(&bands[mood], a->band[mood], ST_W, ST_BAND_H);
+    return &bands[mood];
 }

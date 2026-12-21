@@ -6,8 +6,8 @@
  * The first page is the root: every place opens on top of it, and Back leads to it (35.0, 35.18).
  *
  * The keys (35.8): one focus, an orange ring outside the edge, shown only while keys are in use (a touch hides it).
- * The arrows move it to the nearest focusable thing that way; Enter presses it (a page starts on its main action);
- * Esc goes back; Tab from the rail to the content and back; a letter opens one of the first page's places (M, W, R,
+ * The arrows move it to the nearest focusable thing that way; Enter presses it (a page starts on its next step);
+ * Esc goes back; Tab from the content to the page's actions and back; a letter opens one of the first page's places (M, W, R,
  * S) and changes nothing.
  */
 #pragma once
@@ -73,10 +73,10 @@ bool st_nav_again(void);
 int st_nav_part(lv_obj_t *parent, void (*make)(lv_obj_t *box, int arg), int arg);
 
 /* The part made again, alone, once the tap or key that asks is done: only it is drawn again; its focus, its lists'
- * scroll and its rail actions stay where they were. A part of a page since made anew is left alone. */
+ * scroll and its actions stay where they were. A part of a page since made anew is left alone. */
 void st_nav_part_again(int part);
 
-/* The part being made, or -1: the page itself (for the frame's rail actions) */
+/* The part being made, or -1: the page itself (for the frame's actions) */
 int st_nav_making(void);
 
 /* While a page is built: a thing the keys can reach, in reading order; `first` is where the focus starts */

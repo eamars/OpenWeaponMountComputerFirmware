@@ -31,7 +31,7 @@ static uint32_t s_focus_key[FOCUS_MAX];     /* its place in reading order: (stam
 static int s_n_focus, s_at;
 static bool s_keys_in_use;
 static void (*s_modal)(uint32_t key);         /* what is open over the page takes the keys */
-static bool s_on_rail;                          /* Tab put the keys on the rail: the arrows move between its actions */
+static bool s_on_row;                           /* Tab put the keys on the actions: the arrows move between them */
 static bool s_again;                         /* the page being built is made again in its place, not opened */
 static bool s_page_moved;                   /* the page's own key moved what is picked: the focus goes with it */
 
@@ -133,15 +133,13 @@ static void centre_of(lv_obj_t *o, int *x, int *y) {
     *y = (a.y1 + a.y2) / 2;
 }
 
-/* A thing on the rail: its centre on the rail's glass, right of the content (35.18) */
-static bool in_rail(lv_obj_t *o) {
-    int x, y;
-    centre_of(o, &x, &y);
-    return x >= ST_GLASS_X;
+/* One of the page's actions, in the row at the content's foot (35.21) */
+static bool in_row(lv_obj_t *o) {
+    return lv_obj_get_user_flag(o, ST_ACTION_FLAG);
 }
 
 /* The nearest focusable thing in a direction: along it first, then across */
-static void move_in(int dx, int dy, bool rail_only) {
+static void move_in(int dx, int dy, bool row_only) {
     if (s_at < 0 || s_n_focus == 0) {
         return;
     }
@@ -152,7 +150,7 @@ static void move_in(int dx, int dy, bool rail_only) {
         if (i == s_at) {
             continue;
         }
-        if (rail_only && !in_rail(s_focus[i])) {
+        if (row_only && !in_row(s_focus[i])) {
             continue;
         }
         int x, y;
@@ -181,7 +179,7 @@ static void move(int dx, int dy) {
 
 static void touched(lv_event_t *e) {
     (void)e;
-    s_on_rail = false;
+    s_on_row = false;
     if (s_keys_in_use) {
         s_keys_in_use = false;
         ring(false);
@@ -214,7 +212,7 @@ static void build_page(void) {
     static int last_arg;
     bool again = last_page == top->page && last_arg == top->arg;
     int keep = again && !s_page_moved ? s_at : -1;
-    s_on_rail = s_on_rail && keep >= 0;             /* a new page starts with the arrows on its content */
+    s_on_row = s_on_row && keep >= 0;               /* a new page starts with the arrows on its content */
     s_page_moved = false;
     /* and its lists where they were scrolled: a tap, a key or new data must not move what is read */
     int kept = again ? s_n_lists : 0;
@@ -523,32 +521,32 @@ bool st_nav_open(const char *path) {
     return true;
 }
 
-/* Tab: the keys from the content to the rail and back. On the rail the arrows move between its actions; in the
- * content they work the page. The focus starts on the rail's main action with the keys on the content, so the first
- * Tab only gives the rail the keys. */
+/* Tab: the keys from the content to the actions and back. On the actions the arrows move between them; in the
+ * content they work the page. Where the focus starts on an action (the page's next step) with the keys on the
+ * content, the first Tab only gives the actions the keys. */
 static void across(void) {
     if (s_at < 0 || s_n_focus == 0) {
         return;
     }
-    bool at_rail = in_rail(s_focus[s_at]);
-    if (at_rail && !s_on_rail) {
-        s_on_rail = true;
+    bool at_row = in_row(s_focus[s_at]);
+    if (at_row && !s_on_row) {
+        s_on_row = true;
         return;
     }
     for (int i = 0; i < s_n_focus; i++) {
-        if (in_rail(s_focus[i]) != at_rail) {
+        if (in_row(s_focus[i]) != at_row) {
             ring(false);
             s_at = i;
             ring(true);
             break;
         }
     }
-    s_on_rail = !at_rail;
+    s_on_row = !at_row;
 }
 
-/* The focus on the rail: one of its actions */
-static bool on_rail(void) {
-    return s_at >= 0 && s_at < s_n_focus && in_rail(s_focus[s_at]);
+/* The focus on one of the page's actions */
+static bool on_row(void) {
+    return s_at >= 0 && s_at < s_n_focus && in_row(s_focus[s_at]);
 }
 
 void st_nav_modal(void (*key)(uint32_t key)) {
@@ -561,9 +559,9 @@ void st_nav_key(uint32_t key) {
         return;
     }
     entry_t *top = &s_stack[s_depth - 1];
-    /* the arrows move within the part that has the focus: on the rail, between its actions, not the page's rows */
+    /* the arrows move within the part that has the focus: on the actions, between them, not the page's rows */
     bool arrow = key == LV_KEY_UP || key == LV_KEY_DOWN || key == LV_KEY_LEFT || key == LV_KEY_RIGHT;
-    if (arrow && s_on_rail && on_rail()) {
+    if (arrow && s_on_row && on_row()) {
         move_in(key == LV_KEY_LEFT ? -1 : key == LV_KEY_RIGHT ? 1 : 0, key == LV_KEY_UP ? -1 : key == LV_KEY_DOWN ? 1 : 0,
                 true);
         return;

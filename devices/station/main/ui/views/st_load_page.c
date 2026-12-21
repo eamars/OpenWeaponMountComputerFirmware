@@ -12,7 +12,7 @@
 #include "st_views.h"
 
 #define MAX 32
-#define CHECKS 5                                /* the detail's places for checks, under the match's label */
+#define CHECKS 4                                /* the detail's places for checks, under the match's label, above the action */
 
 static st_summary_t s_files[MAX];
 static int s_n;
@@ -68,11 +68,11 @@ static void build(lv_obj_t *scr, int arg) {
     st_frame(scr, "Load a match", ST_FRAME_BACK | ST_FRAME_WIFI);
     bool usable = s_open >= 0 && s_open < s_n && !s_files[s_open].refused;
     if (usable) {
-        st_on_tap(st_rail_action(scr, 0, "Use this match", NULL, true), use_tap, NULL);
+        st_on_tap(st_action(scr, 0, 1, "Use this match", NULL, true), use_tap, NULL);
     }
 
     /* the files, the newest first; the one in use ticked, the one open filled */
-    lv_obj_t *list = st_list(scr, ST_BODY_Y);
+    lv_obj_t *list = st_list(scr, ST_BODY_Y, st_list_foot(usable ? 1 : 0));
     lv_obj_t *open_row = NULL;
     for (int i = 0; i < s_n; i++) {
         const st_summary_t *f = &s_files[i];

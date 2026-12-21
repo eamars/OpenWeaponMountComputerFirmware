@@ -251,6 +251,7 @@ def veil(x, y, w, h):
 
 
 BAND_H = 128                             # her band: behind the top row, 1280 x 128 (35.21)
+BAND_FADE = 56                           # its foot fades into the page: no edge for a button or a tile to meet
 _BAND = {}
 
 
@@ -262,7 +263,8 @@ def band_uri():
     key = (SKIN, RAIL_MOOD)
     if key not in _BAND:
         art = SKINS[SKIN]["band_art"].replace(".jpg", f"_{RAIL_MOOD}.jpg" if RAIL_MOOD else ".jpg")
-        img = Image.open(EDITIONS / "art" / art).convert("RGB").resize((W, BAND_H), Image.LANCZOS)
+        img = Image.open(EDITIONS / "art" / art).convert("RGB")
+        img = img.resize((W, W * img.height // img.width), Image.LANCZOS).crop((0, 0, W, BAND_H))   # her head kept
         buf = io.BytesIO()
         img.save(buf, "JPEG", quality=88)
         _BAND[key] = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
@@ -350,7 +352,7 @@ def screen(inner):
         # in one of her moods (35.20) carries its own
         band = (f'<div {art}style="position:absolute;left:0;top:0;width:{W}px;height:{BAND_H}px;'
                 f'border-radius:6px 6px 0 0;{"" if art else f"background:url({band_uri()}) 0 0/100% 100%;"}'
-                f'-webkit-mask:linear-gradient(#000 {BAND_H - 16}px,transparent)"></div>')
+                f'-webkit-mask:linear-gradient(#000 {BAND_H - BAND_FADE}px,transparent)"></div>')
     return themed(f'<div class="scr" data-bd="1" style="position:relative;padding:0;width:{W}px;height:{H}px;border-radius:6px;'
                   f'color:#fff">{page_}{band}{inner}</div>')
 

@@ -9,7 +9,7 @@
 #include "st_views.h"
 
 #define TILE_W ((ST_CONTENT_W - 3 * ST_GAP) / 4)
-#define TILE_H ((ST_BODY_H - ST_GAP) / 2)
+#define TILE_H ((ST_BODY_ACT_H - ST_GAP) / 2)        /* two rows above its action */
 
 static void open_load(void *arg) {
     (void)arg;
@@ -36,8 +36,8 @@ static void place(lv_obj_t *scr, int i, const lv_image_dsc_t *icon, const char *
 static void build(lv_obj_t *scr, int arg) {
     (void)arg;
     bool match = st_data_match() != NULL;
-    st_frame(scr, "Planning station", 0);
-    st_on_tap(st_rail_action(scr, 0, "Load a match", NULL, !match), open_load, NULL);
+    st_frame(scr, NULL, 0);                     /* the first page: no Back, no title */
+    st_on_tap(st_action(scr, 0, 1, "Load a match", NULL, !match), open_load, NULL);
     int i = 0;
     if (match) {
         place(scr, i++, &st_icon_place_match, "Match", &st_page_match, true);

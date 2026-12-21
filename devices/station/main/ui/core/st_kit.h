@@ -37,13 +37,10 @@ lv_obj_t *st_value_box(lv_obj_t *parent, int x, int y, int w, const char *name, 
 /* A grey button with its label and a caption under it */
 lv_obj_t *st_button(lv_obj_t *parent, int x, int y, int w, int h, const char *label, const char *sub);
 
-/* The one main action: solid orange, its words white */
-lv_obj_t *st_action(lv_obj_t *parent, int x, int y, int w, int h, const char *label, const char *sub);
-
 /* Look here: a filled yellow tag, never under BODY. Placed by its parent's layout, or moved after */
 lv_obj_t *st_tag(lv_obj_t *parent, const char *words, int size);
 
-/* The one main action of a screen: filled in the main colour, her trim in its corner in her skin */
+/* A keypad's OK, the one key that keeps what is typed: filled in the main colour, her trim in its corner in her skin */
 lv_obj_t *st_main(lv_obj_t *parent, int x, int y, int w, int h);
 
 /* Work under way (35.11): three dots after words, one lit at a time, 400 ms each; the only thing that loops */
@@ -84,7 +81,7 @@ void st_empty(lv_obj_t *obj);
 /* As st_on_tap, and held it steps on as a held key does (ST_KEY_REPEAT_AFTER_MS, then every ST_KEY_REPEAT_MS): Delete */
 void st_on_tap_held(lv_obj_t *obj, void (*cb)(void *arg), void *arg);
 
-/* What a tap on obj does, taken away: obj kept for another use (the frame's rail action on the next page) */
+/* What a tap on obj does, taken away: obj kept for another use (the frame's action on the next page) */
 void st_tap_clear(lv_obj_t *obj);
 
 /* Whether the tap being answered is a touch, not Enter on the keys: a field touched types on the numpad (35.18) */

@@ -15,8 +15,10 @@
 #include "st_platform.h"
 #include "st_views.h"
 
-#define STEP 112                                /* a shot's row and the gap under it */
-#define FIT ((ST_BODY_H + ST_GAP) / STEP)       /* the shots shown before they scroll */
+#define WAY_STEP 112                            /* a way's row and the gap under it */
+#define STEP 92                                 /* a shot's row of 80 and the gap under it: five above Done */
+#define SHOT_H 80
+#define FIT ((ST_BODY_ACT_H + STEP - SHOT_H) / STEP)    /* the shots shown before they scroll */
 
 /* The plan being made: kept until Done */
 static struct {
@@ -142,10 +144,10 @@ static void build(lv_obj_t *scr, int stage) {
     char title[48];
     snprintf(title, sizeof title, "How to shoot stage %s", st.s->id);
     st_frame(scr, title, ST_FRAME_BACK);
-    st_on_tap(st_rail_action(scr, 0, "Done", NULL, true), done_tap, NULL);
+    st_on_tap(st_action(scr, 0, 1, "Done", NULL, true), done_tap, NULL);
 
     /* the three ways, each with what it costs; the one picked ticked and open */
-    lv_obj_t *ways = st_box(scr, ST_CONTENT_X, ST_BODY_Y, ST_LIST_ROW_W, ST_WAYS * STEP - ST_GAP);
+    lv_obj_t *ways = st_box(scr, ST_CONTENT_X, ST_BODY_Y, ST_LIST_ROW_W, ST_WAYS * WAY_STEP - ST_GAP);
     for (int i = 0; i < ST_WAYS; i++) {
         char facts[48];
         way_facts(rows, n, (st_way_t)i, facts, sizeof facts);
@@ -166,7 +168,7 @@ static void build(lv_obj_t *scr, int stage) {
     } else {
         snprintf(b, sizeof b, "Turret at zero");
     }
-    lv_obj_t *before = st_stacked(st_box(scr, ST_CONTENT_X, ST_BODY_Y + ST_WAYS * STEP, ST_LIST_ROW_W, 96), 20);
+    lv_obj_t *before = st_stacked(st_box(scr, ST_CONTENT_X, ST_BODY_Y + ST_WAYS * WAY_STEP, ST_LIST_ROW_W, 96), 20);
     lv_obj_set_style_pad_row(before, 2, 0);
     st_line(before, "Before the start", ST_CAP, st_c->caption, 0);
     st_line(before, b, ST_VALUE, st_c->ink, 0);
@@ -175,17 +177,17 @@ static void build(lv_obj_t *scr, int stage) {
     int rw = n > FIT ? ST_DETAIL_W - ST_GAP - ST_SCROLL_W : ST_DETAIL_W;
     const int cols[4] = {64, 208, 120, rw - 392};
     const int xs[4] = {0, cols[0], cols[0] + cols[1], cols[0] + cols[1] + cols[2]};
-    lv_obj_t *list = st_scroller(scr, ST_DETAIL_X, ST_BODY_Y, rw, ST_BODY_H, ST_CONTENT_X + ST_CONTENT_W - ST_SCROLL_W);
+    lv_obj_t *list = st_scroller(scr, ST_DETAIL_X, ST_BODY_Y, rw, ST_BODY_ACT_H, ST_CONTENT_X + ST_CONTENT_W - ST_SCROLL_W);
     char keys_seen[ST_SHOTS_MAX][24];
     int letters = 0;
     for (int i = 0; i < n; i++) {
         const plan_row_t *r = &rows[i];
-        lv_obj_t *row = st_card(list, 0, i * STEP, rw, 96, st_c->card, true);
+        lv_obj_t *row = st_card(list, 0, i * STEP, rw, SHOT_H, st_c->card, true);
         st_on_tap(row, shot_tap, (void *)(intptr_t)i);
         st_focus_add(row, false);
         lv_obj_t *cells[4];
         for (int k = 0; k < 4; k++) {
-            cells[k] = st_box(row, xs[k], 0, cols[k], 96);
+            cells[k] = st_box(row, xs[k], 0, cols[k], SHOT_H);
             lv_obj_set_event_bubble(cells[k], true);
         }
         char wind[16] = "", dope[40], what[40], letter[4] = "\xe2\x80\x93";

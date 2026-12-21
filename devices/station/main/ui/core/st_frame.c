@@ -10,26 +10,38 @@
 #include "st_nav.h"
 #include "st_platform.h"
 
-#define LINE_H 36                               /* a status line's words in its 40 px row */
+#define LINE_H 36                               /* a status line's words in its 44 px row */
+#define LINE_W (ST_STATUS_COL - ST_GAP)
 
 /* The frame's parts are kept from page to page, each made again only when what it shows changes, so LVGL draws
  * again only the part that changed: a page made again redraws its body, and of the frame only what differs. Each part
  * is a layer, in the order they are drawn: one made again stays under the parts above it. */
-enum { L_PICTURE, L_RAIL, L_STATUS, L_TITLE, L_ACTIONS, LAYERS };
+enum { L_PICTURE, L_BAND, L_STATUS, L_TITLE, L_ACTIONS, LAYERS };
 static lv_obj_t *s_layers[LAYERS];
 static unsigned s_flags;                        /* the page's, for the status lines kept live between pages */
 static bool s_framed;
-
+static const char *s_title;                     /* the page's, for its width as the status lines change */
 
 static lv_color_t edge_colour(void) {
     uint32_t e = st_backdrop_art[st_theme_skin()].edge;
     return lv_color_hex(e);
 }
 
+/* In her skin her paper behind words that lie on her band, so they read on her picture; Standard needs none */
+static void veil(lv_obj_t *parent, int x, int y, int w, int h) {
+    if (st_theme_skin() == ST_SKIN_STANDARD) {
+        return;
+    }
+    lv_obj_t *v = st_box(parent, x, y, w, h);
+    lv_obj_set_style_radius(v, ST_RADIUS, 0);
+    lv_obj_set_style_bg_color(v, st_c->screen, 0);
+    lv_obj_set_style_bg_opa(v, (lv_opa_t)(0.82 * 255), 0);
+}
+
 /* ---- the status lines ---------------------------------------------------------------------------------------------- */
 
-static lv_obj_t *status_row(lv_obj_t *scr, int y) {
-    lv_obj_t *row = st_box(scr, ST_ACTION_X + 4, y, ST_ACTION_W - 4, LINE_H);
+static lv_obj_t *status_row(lv_obj_t *scr, int x, int y) {
+    lv_obj_t *row = st_box(scr, x, y, LINE_W, LINE_H);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, 4, 0);
@@ -50,8 +62,8 @@ static void words(lv_obj_t *row, lv_obj_t *l) {
 
 /* A link: its icon's colour and shape (grey with a slash, not connected; orange, connected; green with two waves,
  * messages flowing), never colour alone */
-static lv_obj_t *link_line(lv_obj_t *scr, int y, const char *name, st_link_t state) {
-    lv_obj_t *row = status_row(scr, y);
+static lv_obj_t *link_line(lv_obj_t *scr, int x, int y, const char *name, st_link_t state) {
+    lv_obj_t *row = status_row(scr, x, y);
     lv_color_t c = state == ST_LINK_OFF ? st_c->caption : state == ST_LINK_LIVE ? st_c->live : st_c->accent;
     st_icon(row, state == ST_LINK_OFF ? &st_icon_bluetooth_off : &st_icon_bluetooth, c);
     if (state == ST_LINK_LIVE) {
@@ -63,17 +75,17 @@ static lv_obj_t *link_line(lv_obj_t *scr, int y, const char *name, st_link_t sta
     return row;
 }
 
-static lv_obj_t *plain_line(lv_obj_t *scr, int y, const lv_image_dsc_t *icon, lv_color_t ic, const char *name,
+static lv_obj_t *plain_line(lv_obj_t *scr, int x, int y, const lv_image_dsc_t *icon, lv_color_t ic, const char *name,
                             lv_color_t wc) {
-    lv_obj_t *row = status_row(scr, y);
+    lv_obj_t *row = status_row(scr, x, y);
     st_icon(row, icon, ic);
     gap(row);
     words(row, st_line(row, name, ST_CAP, wc, 0));
     return row;
 }
 
-static lv_obj_t *battery_line(lv_obj_t *scr, int y, int battery) {
-    lv_obj_t *row = status_row(scr, y);
+static lv_obj_t *battery_line(lv_obj_t *scr, int x, int y, int battery) {
+    lv_obj_t *row = status_row(scr, x, y);
     st_icon(row, &st_icon_battery, st_c->ink);
     gap(row);
     char t[16];
@@ -82,9 +94,9 @@ static lv_obj_t *battery_line(lv_obj_t *scr, int y, int battery) {
     return row;
 }
 
-/* From the rail's foot: the battery Status 1, then the Kestrel, the rifle, Wi-Fi while in use, and the keyboard only
- * when it stops answering */
-enum { KEYS, WIFI, METER, RIFLE, KESTREL, BATTERY, LINES };
+/* At the top row's right end, two to a column: the battery first, then the Kestrel, the rifle, a wind meter while it
+ * gives the wind, Wi-Fi while in use, and the keyboard only when it stops answering */
+enum { BATTERY, KESTREL, RIFLE, METER, WIFI, KEYS, LINES };
 
 static void lines_shown(unsigned flags, bool shown[LINES]) {
     shown[KEYS] = !st_platform_keyboard();
@@ -94,15 +106,19 @@ static void lines_shown(unsigned flags, bool shown[LINES]) {
     shown[BATTERY] = st_platform_battery() >= 0;
 }
 
-/* The top of the first status line */
-static int status_top(unsigned flags) {
+/* The status's columns, and so where the title must end */
+static int status_cols(unsigned flags) {
     bool shown[LINES];
     lines_shown(flags, shown);
     int n = 0;
     for (int i = 0; i < LINES; i++) {
         n += shown[i];
     }
-    return 704 - n * ST_STATUS_ROW;
+    return (n + 1) / 2;
+}
+
+static int status_x0(unsigned flags) {
+    return ST_CONTENT_X + ST_CONTENT_W - status_cols(flags) * ST_STATUS_COL;
 }
 
 /* What a status line shows: a link's state, the battery's percent */
@@ -119,50 +135,68 @@ static int line_value(int which) {
     }
 }
 
-static lv_obj_t *line_make(lv_obj_t *parent, int which, int y, int value) {
+static lv_obj_t *line_make(lv_obj_t *parent, int which, int x, int y, int value) {
     switch (which) {
     case KEYS:
-        return plain_line(parent, y, &st_icon_keys_off, st_c->caption, "Keyboard", st_c->caption);
+        return plain_line(parent, x, y, &st_icon_keys_off, st_c->caption, "Keyboard", st_c->caption);
     case WIFI:
-        return plain_line(parent, y, &st_icon_wifi, st_c->accent, "Wi-Fi", st_c->ink);
+        return plain_line(parent, x, y, &st_icon_wifi, st_c->accent, "Wi-Fi", st_c->ink);
     case METER:
-        return link_line(parent, y, "Wind meter", ST_LINK_LIVE);
+        return link_line(parent, x, y, "Wind meter", ST_LINK_LIVE);
     case RIFLE:
-        return link_line(parent, y, "Rifle", (st_link_t)value);
+        return link_line(parent, x, y, "Rifle", (st_link_t)value);
     case KESTREL:
-        return link_line(parent, y, "Kestrel", (st_link_t)value);
+        return link_line(parent, x, y, "Kestrel", (st_link_t)value);
     default:
-        return battery_line(parent, y, value);
+        return battery_line(parent, x, y, value);
     }
 }
 
-/* Each line made again only when it moves or what it shows changes */
+/* Each line made again only when it moves or what it shows changes; her veil behind them with their columns */
 typedef struct {
-    int which, y, value, skin;
+    int which, n, value, skin;
 } line_key_t;
 static line_key_t s_line_keys[LINES];
 static lv_obj_t *s_line_objs[LINES];
+static lv_obj_t *s_status_veil;
+static int s_veil_key[2] = {-1, -1};            /* its columns, its skin */
 
 static void status_lines(unsigned flags) {
     bool shown[LINES];
     lines_shown(flags, shown);
-    int y = status_top(flags) + 2, n = 0;
+    int cols = status_cols(flags), skin = (int)st_theme_skin();
+    if (s_veil_key[0] != cols || s_veil_key[1] != skin) {
+        if (s_status_veil) {
+            lv_obj_delete(s_status_veil);
+            s_status_veil = NULL;
+        }
+        if (skin != ST_SKIN_STANDARD) {
+            int x0 = status_x0(flags);
+            s_status_veil = st_box(s_layers[L_STATUS], 0, 0, ST_W, ST_BAND_H);
+            veil(s_status_veil, x0 + 4, ST_CONTENT_Y, cols * ST_STATUS_COL - 4, ST_TITLE_H);
+            lv_obj_move_to_index(s_status_veil, 0);             /* under the lines */
+        }
+        s_veil_key[0] = cols;
+        s_veil_key[1] = skin;
+    }
+    int n = 0;
     for (int i = 0; i < LINES; i++) {
         if (!shown[i]) {
             continue;
         }
-        line_key_t k = {.which = i, .y = y, .value = line_value(i), .skin = (int)st_theme_skin()};
+        line_key_t k = {.which = i, .n = n, .value = line_value(i), .skin = skin};
         if (!s_line_objs[n] || memcmp(&k, &s_line_keys[n], sizeof k) != 0) {
             if (s_line_objs[n]) {
                 lv_obj_delete(s_line_objs[n]);
             }
+            int x = ST_CONTENT_X + ST_CONTENT_W - (n / 2 + 1) * ST_STATUS_COL + ST_GAP;
+            int y = ST_CONTENT_Y + 8 + (n % 2) * ST_STATUS_LINE;
             uint32_t from = st_quiet_begin(s_layers[L_STATUS]);
-            s_line_objs[n] = line_make(s_layers[L_STATUS], i, y, k.value);
+            s_line_objs[n] = line_make(s_layers[L_STATUS], i, x, y, k.value);
             st_quiet_end(s_layers[L_STATUS], from);
             s_line_keys[n] = k;
         }
         n++;
-        y += ST_STATUS_ROW;
     }
     for (; n < LINES; n++) {
         if (s_line_objs[n]) {
@@ -172,64 +206,12 @@ static void status_lines(unsigned flags) {
     }
 }
 
-/* ---- the rail and the picture under the page ----------------------------------------------------------------------- */
-
-/* Her paper fading in over the line above the status lines, so the words read on her picture however many lines
- * there are; never over the fourth action. On Standard the rail is glass and needs none. */
-static void veil(lv_obj_t *scr, int top) {
-    const st_backdrop_art_t *a = &st_backdrop_art[st_theme_skin()];
-    int t = top - 48 > 452 ? top - 48 : 452;
-    int x = ST_GLASS_X + a->edge_w, bottom = ST_GLASS_Y + ST_GLASS_H - a->edge_w;
-    lv_obj_t *v = st_box(scr, x, t, ST_GLASS_W - 2 * a->edge_w, bottom - t);
-    lv_obj_set_style_radius(v, ST_RADIUS - a->edge_w, 0);
-    lv_obj_set_style_bg_color(v, st_c->screen, 0);
-    lv_obj_set_style_bg_grad_color(v, st_c->screen, 0);
-    lv_obj_set_style_bg_grad_dir(v, LV_GRAD_DIR_VER, 0);
-    lv_obj_set_style_bg_opa(v, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_main_opa(v, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_bg_grad_opa(v, (lv_opa_t)(0.86 * 255), 0);
-    lv_obj_set_style_bg_main_stop(v, 0, 0);
-    lv_obj_set_style_bg_grad_stop(v, (int32_t)((top - t) * 255 / (bottom - t)), 0);
-}
-
-static void rail_glass(lv_obj_t *scr, unsigned flags) {
-    /* its shadow, under the picture */
-    lv_obj_t *shade = st_box(scr, ST_GLASS_X, ST_GLASS_Y, ST_GLASS_W, ST_GLASS_H);
-    lv_obj_set_style_radius(shade, ST_RADIUS, 0);
-    lv_obj_set_style_bg_color(shade, st_c->screen, 0);
-    lv_obj_set_style_bg_opa(shade, LV_OPA_COVER, 0);
-    lv_obj_set_style_shadow_width(shade, 12, 0);
-    lv_obj_set_style_shadow_offset_y(shade, 2, 0);
-    lv_obj_set_style_shadow_color(shade, lv_color_black(), 0);
-    lv_obj_set_style_shadow_opa(shade, (lv_opa_t)(0.12 * 255), 0);
-    const lv_image_dsc_t *rail = st_backdrop_rail(flags & ST_FRAME_WORRIED ? ST_MOOD_WORRIED
-                                                  : flags & ST_FRAME_SENT  ? ST_MOOD_SENT
-                                                                           : ST_MOOD_READY);
-    if (rail) {
-        lv_obj_t *img = lv_image_create(scr);
-        lv_image_set_src(img, rail);
-        lv_obj_set_pos(img, ST_GLASS_X, ST_GLASS_Y);
-        lv_obj_set_style_radius(img, ST_RADIUS, 0);
-        lv_obj_set_style_clip_corner(img, true, 0);
-        lv_obj_set_clickable(img, false);
-    }
-}
-
-static void rail_edge(lv_obj_t *scr) {
-    const st_backdrop_art_t *a = &st_backdrop_art[st_theme_skin()];
-    lv_obj_t *edge = st_box(scr, ST_GLASS_X, ST_GLASS_Y, ST_GLASS_W, ST_GLASS_H);
-    lv_obj_set_style_radius(edge, ST_RADIUS, 0);
-    lv_obj_set_style_border_width(edge, a->edge_w, 0);
-    lv_obj_set_style_border_color(edge, edge_colour(), 0);
-    lv_obj_set_style_border_opa(edge, a->edge_opa, 0);
-}
+/* ---- the picture under the page, her band behind the top row ---------------------------------------------------- */
 
 static void back_tap(void *arg) {
     (void)arg;
     st_nav_back();
 }
-
-/* ---- the parts kept ------------------------------------------------------------------------------------------- */
 
 static int s_picture_skin = -1;
 
@@ -250,55 +232,62 @@ static void picture(void) {
     s_picture_skin = (int)st_theme_skin();
 }
 
-typedef struct {
-    int skin, mood, top;
-} rail_key_t;
-static rail_key_t s_rail_key = {-1, -1, -1};
-
-static void rail(unsigned flags) {
-    bool hers = st_theme_skin() != ST_SKIN_STANDARD;
-    rail_key_t k = {.skin = (int)st_theme_skin(),
-                    .mood = flags & ST_FRAME_WORRIED ? ST_MOOD_WORRIED : flags & ST_FRAME_SENT ? ST_MOOD_SENT : ST_MOOD_READY,
-                    .top = hers ? status_top(flags) : 0};       /* her veil reaches the status lines */
-    if (memcmp(&k, &s_rail_key, sizeof k) == 0) {
-        return;
-    }
-    st_empty(s_layers[L_RAIL]);
-    uint32_t from = st_quiet_begin(s_layers[L_RAIL]);
-    rail_glass(s_layers[L_RAIL], flags);
-    if (hers) {
-        veil(s_layers[L_RAIL], k.top);
-    }
-    rail_edge(s_layers[L_RAIL]);
-    st_quiet_end(s_layers[L_RAIL], from);
-    s_rail_key = k;
+static st_mood_t mood_of(unsigned flags) {
+    return flags & ST_FRAME_WORRIED ? ST_MOOD_WORRIED : flags & ST_FRAME_SENT ? ST_MOOD_SENT : ST_MOOD_READY;
 }
 
+static int s_band_key[2] = {-1, -1};            /* its skin, its mood */
+
+/* Her world in landscape behind the top row (35.21), in her mood as the stage stands (35.20); Standard's row is
+ * plain */
+static void band(unsigned flags) {
+    int k[2] = {(int)st_theme_skin(), (int)mood_of(flags)};
+    if (memcmp(k, s_band_key, sizeof k) == 0) {
+        return;
+    }
+    st_empty(s_layers[L_BAND]);
+    const lv_image_dsc_t *b = st_backdrop_band(mood_of(flags));
+    if (b) {
+        uint32_t from = st_quiet_begin(s_layers[L_BAND]);
+        lv_obj_t *img = lv_image_create(s_layers[L_BAND]);
+        lv_image_set_src(img, b);
+        lv_obj_set_pos(img, 0, 0);
+        lv_obj_set_clickable(img, false);
+        st_quiet_end(s_layers[L_BAND], from);
+    }
+    memcpy(s_band_key, k, sizeof k);
+}
+
+/* ---- the title ---------------------------------------------------------------------------------------------------- */
+
 typedef struct {
-    int skin;
+    int skin, end;                              /* where the status begins: the title flexes to it */
     bool back;
     char title[95];
 } title_key_t;
 static title_key_t s_title_key = {.skin = -1};
 static lv_obj_t *s_back;
 
-static void title_line(const char *title, bool back) {
+/* Back, then the page's name, from Back to the status; the first page has neither */
+static void title_line(const char *title, bool back, unsigned flags) {
     title_key_t k;
     memset(&k, 0, sizeof k);
     k.skin = (int)st_theme_skin();
     k.back = back;
-    bool fits = snprintf(k.title, sizeof k.title, "%s", title ? title : "") < (int)sizeof k.title;
+    k.end = status_x0(flags) - ST_GAP;
+    bool fits = snprintf(k.title, sizeof k.title, "%s", back && title ? title : "") < (int)sizeof k.title;
     if (!fits || memcmp(&k, &s_title_key, sizeof k) != 0) {
         lv_obj_t *l = s_layers[L_TITLE];
         st_empty(l);
         uint32_t from = st_quiet_begin(l);
         s_back = NULL;
         if (back) {
+            int tw = k.end - ST_TITLE_X;
+            int ww = st_text_width(k.title, ST_BODY) + 32;
+            veil(l, ST_TITLE_X - 8, ST_CONTENT_Y, ww < tw ? ww : tw, ST_TITLE_H);
             s_back = st_back(l, ST_CONTENT_X, ST_CONTENT_Y);
             st_on_tap(s_back, back_tap, NULL);
-            st_page_title(l, ST_TITLE_X, ST_CONTENT_Y, ST_TITLE_W - 24, title, NULL, ST_BODY);   /* a long name cut short of the edge */
-        } else {
-            st_page_title(l, ST_CONTENT_X, ST_CONTENT_Y, ST_CONTENT_W - 24, title, NULL, ST_BODY);
+            st_page_title(l, ST_TITLE_X + 8, ST_CONTENT_Y, tw - 16, title, NULL, ST_BODY);   /* a long name cut short */
         }
         st_quiet_end(l, from);
         memcpy(&s_title_key, &k, sizeof k);
@@ -311,11 +300,12 @@ static void title_line(const char *title, bool back) {
     }
 }
 
-/* The rail's actions: each place kept while the next page has the same action there (its tap is the new page's) */
+/* ---- the actions -------------------------------------------------------------------------------------------------- */
+
+/* Each place kept while the next page has the same action there (its tap is the new page's) */
 #define SLOTS 8
 typedef struct {
-    int skin;
-    bool main;
+    int skin, x;
     char label[40];
     char sub[40];
 } slot_key_t;
@@ -326,24 +316,29 @@ static struct {
     slot_key_t key;
 } s_slots[SLOTS];
 
-static lv_obj_t *action_make(lv_obj_t *parent, int i, const char *label, const char *sub, bool main) {
-    int y = ST_CONTENT_Y + i * (ST_ACTION_H + ST_GAP);
-    lv_obj_t *b;
-    if (main) {
-        b = st_main(parent, ST_ACTION_X, y, ST_ACTION_W, ST_ACTION_H);
-        st_centred(b, label, ST_BODY, st_c->on, sub, st_c->on, ST_CAP);
-    } else {
-        b = st_card(parent, ST_ACTION_X, y, ST_ACTION_W, ST_ACTION_H, st_c->card, true);
-        st_centred(b, label, ST_BODY, st_c->ink, sub, st_c->caption, ST_CAP);
-    }
+int st_action_x(int i, int n) {
+    return ST_CONTENT_X + ST_CONTENT_W - (n - i) * ST_ACT_W - (n - 1 - i) * ST_GAP;
+}
+
+int st_list_foot(int n) {
+    bool under = n > 0 && st_action_x(0, n) < ST_CONTENT_X + ST_LIST_W;
+    return ST_BODY_Y + (under ? ST_BODY_ACT_H : ST_BODY_H);
+}
+
+static lv_obj_t *action_make(lv_obj_t *parent, int x, const char *label, const char *sub) {
+    lv_obj_t *b = st_card(parent, x, ST_ACT_Y, ST_ACT_W, ST_ACT_H, st_c->card, true);
+    st_centred(b, label, ST_BODY, st_c->ink, sub, st_c->caption, ST_CAP);
+    lv_obj_set_user_flag(b, ST_ACTION_FLAG, true);
     return b;
 }
 
 static void live(lv_timer_t *t) {
     (void)t;
     if (s_framed) {
-        rail(s_flags);
         status_lines(s_flags);
+        if (status_x0(s_flags) - ST_GAP != s_title_key.end) {
+            title_line(s_title, (s_flags & ST_FRAME_BACK) != 0, s_flags);  /* a line came or went: the title follows */
+        }
     }
 }
 
@@ -379,23 +374,24 @@ void st_frame_end(int part) {
 void st_frame(lv_obj_t *scr, const char *title, unsigned flags) {
     (void)scr;                                  /* the frame's parts are its own, under the page */
     s_flags = flags;
+    s_title = title;
     s_framed = true;
     picture();
-    rail(flags);
+    band(flags);
     status_lines(flags);
-    title_line(title, (flags & ST_FRAME_BACK) != 0);
+    title_line(title, (flags & ST_FRAME_BACK) != 0, flags);
 }
 
-lv_obj_t *st_rail_action(lv_obj_t *scr, int i, const char *label, const char *sub, bool main) {
+lv_obj_t *st_action(lv_obj_t *scr, int i, int n, const char *label, const char *sub, bool next) {
     slot_key_t k;
     memset(&k, 0, sizeof k);
     k.skin = (int)st_theme_skin();
-    k.main = main;
+    k.x = st_action_x(i, n);
     bool fits = snprintf(k.label, sizeof k.label, "%s", label ? label : "") < (int)sizeof k.label &&
                 snprintf(k.sub, sizeof k.sub, "%s", sub ? sub : "") < (int)sizeof k.sub;
     lv_obj_t *b;
     if (i < 0 || i >= SLOTS || s_slots[i].claimed) {
-        b = action_make(scr, i, label, sub, main);      /* a place the frame does not keep: the page's own */
+        b = action_make(scr, k.x, label, sub);      /* a place the frame does not keep: the page's own */
     } else {
         if (s_slots[i].obj && fits && memcmp(&k, &s_slots[i].key, sizeof k) == 0) {
             b = s_slots[i].obj;
@@ -405,7 +401,7 @@ lv_obj_t *st_rail_action(lv_obj_t *scr, int i, const char *label, const char *su
                 lv_obj_delete(s_slots[i].obj);
             }
             uint32_t from = st_quiet_begin(s_layers[L_ACTIONS]);
-            b = action_make(s_layers[L_ACTIONS], i, label, sub, main);
+            b = action_make(s_layers[L_ACTIONS], k.x, label, sub);
             st_quiet_end(s_layers[L_ACTIONS], from);
             s_slots[i].obj = b;
             memcpy(&s_slots[i].key, &k, sizeof k);
@@ -416,7 +412,7 @@ lv_obj_t *st_rail_action(lv_obj_t *scr, int i, const char *label, const char *su
         s_slots[i].claimed = true;
         s_slots[i].owner = st_nav_making();
     }
-    st_focus_add(b, main);
+    st_focus_add(b, next);
     return b;
 }
 
@@ -489,9 +485,8 @@ lv_obj_t *st_scroller(lv_obj_t *parent, int x, int y, int w, int h, int bar_x) {
 
 /* ---- a list beside its open row's detail -------------------------------------------------------------------------- */
 
-lv_obj_t *st_list(lv_obj_t *scr, int top) {
-    return st_scroller(scr, ST_CONTENT_X, top, ST_LIST_ROW_W, ST_BODY_Y + ST_BODY_H - top,
-                       ST_CONTENT_X + ST_LIST_W - ST_SCROLL_W);
+lv_obj_t *st_list(lv_obj_t *scr, int top, int bottom) {
+    return st_scroller(scr, ST_CONTENT_X, top, ST_LIST_ROW_W, bottom - top, ST_CONTENT_X + ST_LIST_W - ST_SCROLL_W);
 }
 
 /* Lines top to bottom, centred in the height, each cut with "..." to w */

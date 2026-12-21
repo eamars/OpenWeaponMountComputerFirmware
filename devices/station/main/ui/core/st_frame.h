@@ -1,7 +1,8 @@
 /*
- * The frame every page is built in (35.18). Two parts: the rail on the left, up to four actions from the top (the
- * first the page's main action, or none) and the status lines from its foot; and the content, a title line (Back and
- * the page's name) over a body of 1024 x 576. Under both, one picture; the rail glass on it, or her picture.
+ * The frame every page is built in (35.18, without the rail since 35.21). The top row: Back, the page's name from it
+ * to the status, and the status lines at the row's right end, two to a column, the battery first; the first page has
+ * no Back and no title. The content under it, the whole width; a page's actions in a row at its foot, from the right
+ * end. Under all of it, one picture; in a girl's skin her band behind the top row.
  */
 #pragma once
 
@@ -10,29 +11,41 @@
 #include "lvgl.h"
 
 enum {
-    ST_FRAME_BACK = 1 << 0,     /* Back in the title line: every page but the first */
+    ST_FRAME_BACK = 1 << 0,     /* Back and the page's name: every page but the first */
     ST_FRAME_WIFI = 1 << 1,     /* a status line for Wi-Fi, while the page uses it (loading a match) */
-    ST_FRAME_SENT = 1 << 2,     /* her rail glad: the stage is on the rifle (35.20) */
-    ST_FRAME_WORRIED = 1 << 3,  /* her rail worried: something needs the shooter (35.20) */
+    ST_FRAME_SENT = 1 << 2,     /* her band glad: the stage is on the rifle (35.20) */
+    ST_FRAME_WORRIED = 1 << 3,  /* her band worried: something needs the shooter (35.20) */
 };
 
-/* Starts a page in its frame: the picture, the rail and its status lines, the title line. The frame keeps them from
- * page to page under the page's own objects (scr), and makes a part again only when what it shows changes; the status
- * lines follow their state between pages too. */
+/* What marks an object as one of a page's actions, LVGL's user flag 0: Tab moves the keys between them and the
+ * content */
+#define ST_ACTION_FLAG 0
+
+/* Starts a page in its frame: the picture, her band, the status lines, the top row. The frame keeps them from page to
+ * page under the page's own objects (scr), and makes a part again only when what it shows changes; the status lines
+ * follow their state between pages too, and the title the room they leave it. */
 void st_frame(lv_obj_t *scr, const char *title, unsigned flags);
 
-/* Around a page's making, by st_nav: the frame's parts in base (under the page) and its rail actions claimed afresh;
+/* Around a page's making, by st_nav: the frame's parts in base (under the page) and its actions claimed afresh;
  * after it, the actions the page did not ask for taken away */
 void st_frame_begin(lv_obj_t *base);
 void st_frame_end(int part);
 
-/* Around one part of the page made again (st_nav_part): the rail actions it asked for claimed afresh, and after it,
- * those it did not ask for again taken away; part -1 at st_frame_end: the whole page's */
+/* Around one part of the page made again (st_nav_part): the actions it asked for claimed afresh, and after it, those
+ * it did not ask for again taken away; part -1 at st_frame_end: the whole page's */
 void st_frame_begin_part(int part);
 
-/* The rail's action at place i (0 at the top): its verb, and under it a second line (or NULL). The main action is
- * filled in the main colour, her trim in its corner, and is where the keys start. */
-lv_obj_t *st_rail_action(lv_obj_t *scr, int i, const char *label, const char *sub, bool main);
+/* Action i of a page's n, from the left, in the row at the content's foot (35.21): its verb, and under it a second
+ * line (or NULL). No action is the main one; next: the page's next step, where the keys' ring starts, so Enter alone
+ * walks the normal path. A page gives its actions in the order it is worked, the next step usually last. */
+lv_obj_t *st_action(lv_obj_t *scr, int i, int n, const char *label, const char *sub, bool next);
+
+/* Where action i of n stands, from the left: for a state shown in an action's place (Waiting) */
+int st_action_x(int i, int n);
+
+/* Where a list at the content's left ends with a page's n actions: above them where they reach under it, else at the
+ * body's foot */
+int st_list_foot(int n);
 
 /* Glass over the page (a dialog, a keypad, a list): the page faint under it, a light edge */
 lv_obj_t *st_glass(lv_obj_t *parent, int x, int y, int w, int h);
@@ -44,8 +57,9 @@ void st_raised(lv_obj_t *obj);
  * bar_x, where it stands: shown only while its rows don't fit. Give it to st_nav_list once its rows are in. */
 lv_obj_t *st_scroller(lv_obj_t *parent, int x, int y, int w, int h, int bar_x);
 
-/* A list beside its open row's detail (35.18), from top to the body's foot: its rows by st_list_row */
-lv_obj_t *st_list(lv_obj_t *scr, int top);
+/* A list beside its open row's detail (35.18), from top to bottom (the body's foot, or above the page's actions where
+ * they reach under it): its rows by st_list_row */
+lv_obj_t *st_list(lv_obj_t *scr, int top, int bottom);
 
 /* Row i of a list: its words and a second line (or NULL), a tick when chosen or in use, filled when open */
 lv_obj_t *st_list_row(lv_obj_t *list, int i, const char *words, const char *sub, bool ticked, bool open);

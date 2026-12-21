@@ -126,12 +126,6 @@ lv_obj_t *st_main(lv_obj_t *parent, int x, int y, int w, int h) {
     return b;
 }
 
-lv_obj_t *st_action(lv_obj_t *parent, int x, int y, int w, int h, const char *label, const char *sub) {
-    lv_obj_t *b = st_main(parent, x, y, w, h);
-    st_centred(b, label, ST_BODY, st_c->on, sub, st_c->on_soft, ST_CAP);
-    return b;
-}
-
 lv_obj_t *st_tag(lv_obj_t *parent, const char *words, int size) {
     size = size < ST_BODY ? ST_BODY : size;
     lv_obj_t *t = st_line(parent, words, size, st_c->ink, 0);
