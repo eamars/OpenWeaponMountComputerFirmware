@@ -1088,6 +1088,15 @@ RAM the C6's link needs); draw buffers in internal RAM (too little of it). The r
 drawing, the page's picture behind the cards the largest part of it (about 40 ms). The owner, on the Tab5: a scroll now smooth; a new
 page still slow, accepted for now. If it is taken up again, the page's picture is the next part to cut.
 
+**Landscape drawn natively, without the turn?** (the owner, 2026-12-21: the station never turns to portrait). Measured
+with the drawing alone, nothing sent to the panel: a new page 87-103 ms (90-105 with the PPA's turn), a scroll frame
+18 ms (22.6). The turn costs a page nothing and a scroll frame about 4 ms, LVGL waiting on the PPA's last small part:
+all that drawing natively could win. It would cost much more: the panel (MIPI-DSI, video mode) scans 720-pixel lines
+with no frame memory of its own, so its frame buffer stays portrait whatever is drawn; drawing into it turned means
+LVGL laying out, clipping, scrolling and touching in turned coordinates, which its renderer does not do (turned fonts
+and pictures are the small part), a patch carried through every LVGL upgrade, and the station's pages no longer the
+PC's. Kept: the PPA's turn.
+
 **The keyboard, the sound and Wi-Fi on the first Tab5** (2026-12-21):
 - The beep sounds, both tones heard.
 - The keyboard answers on Ext.Port1's own I2C bus (GPIO 0 and 1, its interrupt on 50, firmware 1) and is read in
