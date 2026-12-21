@@ -83,16 +83,6 @@ def her_frames(args, girl, script, seconds):
 
 # Where her head is in a portrait frame: a square around her face, (left, top, side), per girl
 HEAD = {"claude": (0, 100, 280), "deepseek": (0, 110, 280)}
-CLOSE = {"claude": (50, 130, 180), "deepseek": (50, 140, 180)}     # her face alone, for the crown
-
-
-def disc(frame, box, d):
-    x, y, s = box
-    img = frame.crop((x, y, x + s, y + s)).resize((d, d), Image.LANCZOS).convert("RGBA")
-    mask = Image.new("L", (d * 4, d * 4), 0)
-    ImageDraw.Draw(mask).ellipse((0, 0, d * 4 - 1, d * 4 - 1), fill=255)
-    img.putalpha(mask.resize((d, d), Image.LANCZOS))
-    return img
 
 
 def full(frame, girl):
@@ -135,16 +125,6 @@ def bubble(img, girl, words, y, size=32, tail=None):
         tx = R + tail
         d.polygon([(tx - 12, y + 1), (tx + 12, y + 1), (tx + tail // 6, y - 16)], fill=hexrgb(s["ink"], 238))
     d.text((R - w / 2, y + (h - size * 1.25) / 2), words, font=f, fill=hexrgb(s["bg"]))
-
-
-def pill(img, girl, words):
-    s = SKIN[girl]
-    d = ImageDraw.Draw(img, "RGBA")
-    d.rounded_rectangle((R - 110, 348, R + 110, 444), radius=48, fill=hexrgb(s["grey"], 235))
-    text(d, 348 + 30, words + "  ⌄" if False else words, 32, hexrgb(s["ink"]))
-    w = d.textlength(words, font=font(32))
-    cx, cy = R + w / 2 + 18, 348 + 50
-    d.line([(cx - 9, cy - 5), (cx, cy + 4), (cx + 9, cy - 5)], fill=hexrgb(s["ink"]), width=4, joint="curve")
 
 
 def battery(img, girl, words="82%"):
@@ -211,8 +191,8 @@ def petal(d, girl, cx, cy, deg, size, colour, inner, opa=255):
            fill=hexrgb(inner, opa), width=2)
 
 
-GARLAND_R, CLASP, OPEN = 176, 24, 50   # her wreath: on the time ring's radius, over the top from 230 degrees round
-                                        # to 130, her face its clasp at 12 o'clock, open at the foot for the menu
+GARLAND_R, CLASP, OPEN = 176, 30, 50   # her wreath: on the time ring's radius, over the top from 230 degrees round
+                                        # to 130, parted at 12 o'clock for the name tag, open at the foot
 
 
 def wreath_at(k, n):
@@ -223,7 +203,7 @@ def wreath_at(k, n):
 
 
 def wreath_from_her(i, n):
-    """The i-th place counted from her clasp outward, right and left by turns: the time left goes from the ends."""
+    """The i-th place counted from 12 o'clock outward, right and left by turns: the time left goes from the ends."""
     side = (180 - OPEN) - CLASP
     j, right = divmod(i, 2)
     off = (j + 0.5) / (n / 2) * side
@@ -231,8 +211,8 @@ def wreath_from_her(i, n):
 
 
 def petal_ring(img, girl, left, total, red=False, fall=None):
-    """The time left as her wreath: a petal for every 3 s lying along it, the wreath closing in on her from both ends
-    as the time runs; the petal whose 3 s ran out drifts down."""
+    """The time left as her wreath: a petal for every 3 s lying along it, the wreath closing in toward 12 o'clock from
+    both ends as the time runs; the petal whose 3 s ran out drifts down."""
     s = SKIN[girl]
     d = ImageDraw.Draw(img, "RGBA")
     n = round(total / 3)
@@ -252,21 +232,40 @@ def petal_ring(img, girl, left, total, red=False, fall=None):
               round(255 * (1 - fall)))
 
 
-def clasp(img, frame, girl, name=None):
-    """Her face at the top of the round: the wreath's clasp, and the crown over a result. name: the timer's name, her
-    name tag under her face, the menu's way in: in her skin the menu is where she is (a tap on her or on it)."""
-    img.alpha_composite(disc(frame, CLOSE[girl], 84), (R - 42, 18))
-    if name:
-        s = SKIN[girl]
-        d = ImageDraw.Draw(img, "RGBA")
-        w = d.textlength(name, font=font(32)) + 30
-        d.rounded_rectangle((R - w / 2 - 20, 104, R + w / 2 + 20, 152), radius=24, fill=hexrgb(s["grey"], 235))
-        d.text((R - w / 2, 104 + 4), name, font=font(32), fill=hexrgb(s["ink"]))
-        cx, cy = R + w / 2 - 10, 104 + 27
-        d.line([(cx - 8, cy - 5), (cx, cy + 3), (cx + 8, cy - 5)], fill=hexrgb(s["ink"]), width=4, joint="curve")
+def name_tag(img, girl, name):
+    """The timer's name, the menu's way in: in her skin a tag at the top of the round on every screen that has a
+    menu, over her hair and under the battery, clear of her eyes, so the dial and the wreath keep the whole rim."""
+    s = SKIN[girl]
+    d = ImageDraw.Draw(img, "RGBA")
+    w = d.textlength(name, font=font(32)) + 30
+    d.rounded_rectangle((R - w / 2 - 20, TAG_Y, R + w / 2 + 20, TAG_Y + 48), radius=24, fill=hexrgb(s["grey"], 235))
+    d.text((R - w / 2, TAG_Y + 4), name, font=font(32), fill=hexrgb(s["ink"]))
+    cx, cy = R + w / 2 - 10, TAG_Y + 27
+    d.line([(cx - 8, cy - 5), (cx, cy + 3), (cx + 8, cy - 5)], fill=hexrgb(s["ink"]), width=4, joint="curve")
 
 
-CAPTION_Y = 344                     # under her name tag, the caption goes to the foot
+TAG_Y = 62                          # the name tag's top: under the battery (22 to 56), above her eyes
+CAPTION_Y = 344                     # with the name tag at the top, a result's caption goes to the foot
+DIM = 0.5                           # her face behind figures that are read: at half they read and she stays alive
+
+
+def backdrop(img, frame, girl, dim=0.0):
+    """She is the screen: her whole moving face, darkened by dim where figures are read over her."""
+    img.alpha_composite(full(frame, girl))
+    if dim:
+        img.alpha_composite(Image.new("RGBA", (D, D), hexrgb(SKIN[girl]["bg"], round(255 * dim))))
+
+
+def foot_tag(img, girl, words, tag_words):
+    """The caption at the foot with a look-here tag beside it (the battery when low)."""
+    s = SKIN[girl]
+    d = ImageDraw.Draw(img, "RGBA")
+    f24, f32 = font(24), font(32)
+    w1, w2 = d.textlength(words, font=f24), d.textlength(tag_words, font=f32) + 24
+    x = R - (w1 + 14 + w2) / 2
+    d.text((x, CAPTION_Y + 4), words, font=f24, fill=hexrgb(s["cap"]))
+    d.rounded_rectangle((x + w1 + 14, CAPTION_Y - 4, x + w1 + 14 + w2, CAPTION_Y + 36), radius=10, fill=hexrgb(TAG_BG))
+    d.text((x + w1 + 26, CAPTION_Y - 2), tag_words, font=f32, fill=(255, 255, 255, 255))
 
 
 def ripple(img, girl, at, colour, strong):
@@ -285,83 +284,73 @@ def frames_of(args, girl, script, seconds):
     return her_frames(args, girl, script, seconds)
 
 
-def s_hello(args, girl):
-    fr = frames_of(args, girl, [[0, "express", "sleepy"], [1.4, "express", "happy"]], 4.5)
+def still(args, girl, script, seconds, draw):
+    """A screen where she moves and the timer's parts stand: draw(img, d, t) puts them over her."""
     out = []
-    for i, f in enumerate(fr):
-        t = i / FPS
+    for i, f in enumerate(frames_of(args, girl, script, seconds)):
         img = screen(girl)
-        img.alpha_composite(full(f, girl))
+        draw(img, f, i / FPS)
+        out.append(img)
+    return out
+
+
+def s_hello(args, girl):
+    def draw(img, f, t):
+        backdrop(img, f, girl)
         if t > 1.6:
             bubble(img, girl, "Timer-7654321", 350, 32)
         fade = max(0, 1 - t / 0.8)
         if fade:
             img.alpha_composite(Image.new("RGBA", (D, D), hexrgb(SKIN[girl]["bg"], round(255 * fade))))
-        out.append(img)
-    return out
+    return still(args, girl, [[0, "express", "sleepy"], [1.4, "express", "happy"]], 4.5, draw)
 
 
 def s_ready(args, girl):
-    fr = frames_of(args, girl, [[0, "express", "neutral"]], 8)
-    out = []
-    for f in fr:
-        img = screen(girl)
-        img.alpha_composite(full(f, girl))
+    def draw(img, f, t):
+        backdrop(img, f, girl)
         battery(img, girl)
-        bubble(img, girl, "Ready", 262, 48, tail=-40)
-        pill(img, girl, "IPSC")
-        out.append(img)
-    return out
+        name_tag(img, girl, "IPSC")
+        bubble(img, girl, "Ready", 292, 48, tail=-40)
+        bubble(img, girl, "the beep 1 to 4 s after Start", 370, 24)
+    return still(args, girl, [[0, "express", "neutral"]], 8, draw)
 
 
 def s_standby(args, girl):
     beep = 3.4
-    fr = frames_of(args, girl, [[0, "express", "neutral"], [0.4, "express", "listen"], [beep, "express", "beep"],
-                                [beep + 0.5, "express", "surprised"]], beep + 1.4)
-    out = []
     s = SKIN[girl]
-    for i, f in enumerate(fr):
-        t = i / FPS
-        img = screen(girl)
-        img.alpha_composite(full(f, girl))
-        if t < beep:        # the edges close in while the wait runs: the random wait, never its length
+
+    def draw(img, f, t):
+        backdrop(img, f, girl)
+        if t < beep:        # the edges close in while the wait runs: at one pace, never telling the wait's length
             k = min(1, max(0, (t - 0.4) / 3.0))
             v = Image.new("L", (D, D), 0)
             ImageDraw.Draw(v).ellipse((R - 260 + 120 * k, R - 260 + 120 * k, R + 260 - 120 * k, R + 260 - 120 * k),
                                       fill=255)
             v = v.filter(ImageFilter.GaussianBlur(40))
-            dark = Image.new("RGBA", (D, D), hexrgb(s["bg"]))
-            img = Image.composite(img, dark, v)
+            img.paste(Image.composite(img, Image.new("RGBA", (D, D), hexrgb(s["bg"])), v))
             bubble(img, girl, "Standby", 352, 40)
         else:
             ripple(img, girl, (t - beep) / 0.9, s["line"], True)
             bubble(img, girl, "Beep!", 352, 40)
-        out.append(img)
-    return out
+    return still(args, girl, [[0, "express", "neutral"], [0.4, "express", "listen"], [beep, "express", "beep"],
+                              [beep + 0.5, "express", "surprised"]], beep + 1.4, draw)
 
 
-def s_string(args, girl, dim=0.5):
-    """She is the screen and the string is drawn over her. dim: how far her face is darkened behind the figures; tried
-    at 0 first (the owner, 2026-12-21), where white figures on her pale skin could not be read; at a half they read
-    and she stays alive behind them."""
+def s_string(args, girl):
+    """She is the screen and the string is drawn over her, her face at half (tried without first, the owner
+    2026-12-21: white figures on her pale skin could not be read)."""
     shots = IPSC[:12]
-    seconds = shots[-1] + 1.6
     script = [[0, "express", "focus"]]
     for t in shots:                         # her eyes go to each shot's side of the dial as it lands
         x, _ = polar(DIAL_R, t / TURN_S * 360)
         script.append([t, "look", "right" if x > R + 20 else "left" if x < R - 20 else "up", 600])
-    fr = frames_of(args, girl, script, seconds)
     s = SKIN[girl]
-    out = []
-    for i, f in enumerate(fr):
-        t = i / FPS
-        img = screen(girl)
-        img.alpha_composite(full(f, girl))           # she is the screen; the string is drawn over her
-        if dim:
-            img.alpha_composite(Image.new("RGBA", (D, D), hexrgb(s["bg"], round(255 * dim))))
+
+    def draw(img, f, t):
+        backdrop(img, f, girl, DIM)
         heard = [x for x in shots if x <= t]
-        d = ImageDraw.Draw(img, "RGBA")
         dial(img, girl, shots, t, pulse=(t - heard[-1]) if heard else None, track=hexrgb(s["ink"], 60))
+        d = ImageDraw.Draw(img, "RGBA")
         text(d, 124, "Listening ···", 24, hexrgb(s["cap"]))
         if heard:
             number(d, f"{heard[-1]:.2f}", hexrgb(s["ink"]))
@@ -369,144 +358,186 @@ def s_string(args, girl, dim=0.5):
             text(d, 298, f"{len(heard)} shots · split {sp:.2f}", 32, hexrgb(s["ink"]))
         else:
             number(d, "0.00", hexrgb(s["cap"]))
-        out.append(img)
-    return out
+    return still(args, girl, script, shots[-1] + 1.6, draw)
 
 
 def s_result(args, girl):
-    fr = frames_of(args, girl, [[0.3, "express", "happy"]], 5)
     s = SKIN[girl]
-    out = []
-    for f in fr:
-        img = screen(girl)
-        dial(img, girl, IPSC, 99)
-        clasp(img, f, girl, "IPSC")
+
+    def draw(img, f, t):
+        backdrop(img, f, girl, DIM)
+        dial(img, girl, IPSC, 99, track=hexrgb(s["ink"], 60))
+        name_tag(img, girl, "IPSC")
         d = ImageDraw.Draw(img, "RGBA")
-        text(d, CAPTION_Y, "String 3 · 82%", 24, hexrgb(s["cap"]))
         number(d, f"{IPSC[-1]:.2f}", hexrgb(s["ink"]))
         text(d, 298, f"{len(IPSC)} shots · first {IPSC[0]:.2f}", 32, hexrgb(s["ink"]))
-        out.append(img)
-    return out
+        text(d, CAPTION_Y, "String 3 · 82%", 24, hexrgb(s["cap"]))
+    return still(args, girl, [[0.3, "express", "happy"]], 5, draw)
 
 
-def s_stage(args, girl):
+def s_stage(args, girl, caption="time left", hits=True):
     # 12 s of a 90 s stage, from 0:21 left: the last 10 s turn the petals her red
     start, seconds = 21.0, 12.0
-    fr = frames_of(args, girl, [[0, "express", "focus"], [start - 10 - 0.0, "express", "surprised"]], seconds)
     s = SKIN[girl]
-    out = []
-    for i in range(len(fr)):
-        t = i / FPS
+
+    def draw(img, f, t):
         left = start - t
-        img = screen(girl)
+        backdrop(img, f, girl, DIM)
         boundary = math.ceil(left / 3) * 3
         fall = (boundary - left) / 1.2 if boundary - left < 1.2 and boundary < start else None
         petal_ring(img, girl, left, 90, red=left <= 10, fall=fall)
-        clasp(img, fr[i], girl)
         d = ImageDraw.Draw(img, "RGBA")
-        text(d, 124, "time left", 24, hexrgb(s["cap"]))
+        text(d, 124, caption, 24, hexrgb(s["cap"]))
         if left <= 10:
             d.rounded_rectangle((R - 150, 168, R + 150, 296), radius=26, fill=hexrgb(TAG_BG))   # look here, as Standard
         number(d, f"0:{math.ceil(left):02d}", hexrgb(s["ink"]))
-        hits = 4 + (t > 5.5)
-        text(d, 298, f"{6 + (t > 5.2)} shots · {hits} hits", 32, hexrgb(s["ink"]))
-        out.append(img)
-    return out
+        shots = 6 + (t > 5.2)
+        text(d, 298, f"{shots} shots · {4 + (t > 5.5)} hits" if hits else f"{shots} shots", 32, hexrgb(s["ink"]))
+    return still(args, girl, [[0, "express", "focus"], [start - 10, "express", "surprised"]], seconds, draw)
 
 
 def s_time(args, girl, clean):
-    fr = frames_of(args, girl, [[1.6, "express", "laugh" if clean else "smile"]], 5)
     s = SKIN[girl]
     calls = [True] * 8 if clean else [True, False, True, True, True, True, False, True, True, False]
-    out = []
-    for i, f in enumerate(fr):
-        t = i / FPS
-        img = screen(girl)
+    n = len(calls)
+
+    def draw(img, f, t):
+        backdrop(img, f, girl, DIM)
         d = ImageDraw.Draw(img, "RGBA")
-        n = len(calls)
-        for k, hit in enumerate(calls):          # the garland again, as the score: a hit in bloom, a miss a grey bud
+        for k, hit in enumerate(calls):          # the wreath again, as the score: a hit in bloom, a miss a grey bud
             deg = wreath_at(k, n)
             x, y = polar(GARLAND_R, deg)
             grow = min(1, max(0, (t - 0.15 * k) / 0.4))
             if hit:
                 petal(d, girl, x, y, deg + 90, round(8 + 22 * grow), s["petal"], s["petal_in"])
             else:
-                d.ellipse((x - 5, y - 5, x + 5, y + 5), fill=hexrgb(s["grey"]))
-        if clean and 1.6 < t < 4.2:              # a clean stage: her petals burst from the garland
+                d.ellipse((x - 5, y - 5, x + 5, y + 5), fill=hexrgb(s["cap"]))
+        if clean and 1.6 < t < 4.2:              # a clean stage: her petals burst from the wreath
             k = (t - 1.6) / 2.6
             for j in range(16):
                 a = wreath_at(j, 16)
                 x, y = polar(GARLAND_R + 90 * k, a)
                 petal(d, girl, x, y + 70 * k * k, a + 240 * k, 20, s["petal"], s["petal_in"], round(255 * (1 - k)))
-        clasp(img, f, girl, "PRS")
-        d = ImageDraw.Draw(img, "RGBA")
-        text(d, CAPTION_Y, "Time · 82%", 24, hexrgb(s["cap"]))
+        name_tag(img, girl, "PRS")
         number(d, str(sum(calls)), hexrgb(s["ink"]))
         text(d, 298, f"hits of {n} · last 1:{21.4 if clean else 28.6}", 32, hexrgb(s["ink"]))
-        out.append(img)
-    return out
+        text(d, CAPTION_Y, "Time · 82%", 24, hexrgb(s["cap"]))
+    return still(args, girl, [[1.6, "express", "laugh" if clean else "smile"]], 5, draw)
 
 
 def s_armed(args, girl):
-    far, beep, seconds = 2.6, 6.6, 8.2
-    fr = frames_of(args, girl, [[0, "express", "listen"], [far + 0.35, "express", "peek_one"],
-                                [far + 1.3, "express", "listen"], [beep + 0.25, "express", "beep"],
-                                [beep + 0.8, "express", "surprised"]], seconds)
+    far, beep = 2.6, 6.6
     s = SKIN[girl]
-    out = []
-    for i, f in enumerate(fr):
-        t = i / FPS
-        img = screen(girl)
-        img.alpha_composite(full(f, girl))
+
+    def draw(img, f, t):
+        backdrop(img, f, girl)
         ripple(img, girl, (t - far) / 1.0, s["cap"], False)
         ripple(img, girl, (t - beep) / 0.9, s["line"], True)
         battery(img, girl)
-        passed = 1 + (t > far + 0.4)
+        name_tag(img, girl, "Companion")
         if t > beep + 0.2:
-            bubble(img, girl, "Beep!", 262, 40)
+            bubble(img, girl, "Beep!", 300, 40)
         else:
-            bubble(img, girl, "Listening ··· 1:30", 258, 32)
-            bubble(img, girl, f"far beeps passed by: {passed}", 310, 24)
-        pill(img, girl, "Companion")
-        out.append(img)
-    return out
+            bubble(img, girl, "Listening ··· 1:30", 300, 32)
+            bubble(img, girl, f"far beeps passed by: {1 + (t > far + 0.4)}", 358, 24)
+    return still(args, girl, [[0, "express", "listen"], [far + 0.35, "express", "peek_one"],
+                              [far + 1.3, "express", "listen"], [beep + 0.25, "express", "beep"],
+                              [beep + 0.8, "express", "surprised"]], 8.2, draw)
+
+
+def number_screen(args, girl, expression, name, figures, line, caption, line_size=32, tag_words=None, seconds=4.5,
+                  script=None):
+    """A number to read over her: her face at half, her name tag, the figures, a line, the caption at the foot."""
+    s = SKIN[girl]
+
+    def draw(img, f, t):
+        backdrop(img, f, girl, DIM)
+        name_tag(img, girl, name)
+        d = ImageDraw.Draw(img, "RGBA")
+        number(d, figures, hexrgb(s["ink"]))
+        text(d, 298, line, line_size, hexrgb(s["ink"] if line_size >= 32 else s["cap"]))
+        if tag_words:
+            foot_tag(img, girl, caption, tag_words)
+        else:
+            text(d, CAPTION_Y, caption, 24, hexrgb(s["cap"]))
+    return still(args, girl, script or [[0.2, "express", expression]], seconds, draw)
 
 
 def s_kept(args, girl):
-    fr = frames_of(args, girl, [[0.2, "express", "dizzy"]], 4.5)
+    return number_screen(args, girl, "dizzy", "IPSC", "8.41", "12 shots, then a restart", "String 3, kept · 82%")
+
+
+def s_prs_ready(args, girl):
+    return number_screen(args, girl, "smile", "PRS", "1:30", "warns at 30 s and 10 s left", "Stage time · 82%", 24)
+
+
+def s_companion_idle(args, girl):
+    return number_screen(args, girl, "smile", "Companion", "1:30", "linked: HUD-1234567", "The rifle's stage time · 82%",
+                         24)
+
+
+def s_companion_time(args, girl):
+    return number_screen(args, girl, "happy", "Companion", "1.4", "10 shots · the last 1:28.6",
+                         "Time · seconds to spare · 82%", script=[[0.3, "express", "happy"]])
+
+
+def s_low_battery(args, girl):
+    return number_screen(args, girl, "sleepy", "IPSC", f"{IPSC[-1]:.2f}", f"{len(IPSC)} shots · first {IPSC[0]:.2f}",
+                         "String 3", tag_words="9%")
+
+
+def s_none_heard(args, girl):
     s = SKIN[girl]
-    out = []
-    for f in fr:
-        img = screen(girl)
-        clasp(img, f, girl, "IPSC")
+
+    def draw(img, f, t):
+        backdrop(img, f, girl, DIM)
+        name_tag(img, girl, "IPSC")
         d = ImageDraw.Draw(img, "RGBA")
-        text(d, CAPTION_Y, "String 3, kept · 82%", 24, hexrgb(s["cap"]))
-        number(d, "8.41", hexrgb(s["ink"]))
-        text(d, 298, "12 shots, then a restart", 32, hexrgb(s["ink"]))
-        out.append(img)
-    return out
+        w = d.textlength("No shots heard", font=font(32)) + 24
+        d.rounded_rectangle((R - w / 2, R - 34, R + w / 2, R + 6), radius=10, fill=hexrgb(TAG_BG))
+        text(d, R - 32, "No shots heard", 32, (255, 255, 255, 255))
+        text(d, CAPTION_Y, "String 4", 24, hexrgb(s["cap"]))
+    return still(args, girl, [[0.2, "express", "thinking"]], 4.5, draw)
+
+
+def s_linking(args, girl):
+    s = SKIN[girl]
+
+    def draw(img, f, t):
+        backdrop(img, f, girl, DIM)
+        d = ImageDraw.Draw(img, "RGBA")
+        text(d, 64, "Linking", 24, hexrgb(s["cap"]))
+        text(d, 120, "this timer", 24, hexrgb(s["cap"]))
+        text(d, 150, "Timer-7654321", 32, hexrgb(s["ink"]))
+        text(d, 222, "Asking HUD-2345678 ···", 32, hexrgb(s["ink"]))
+        text(d, 270, "answer on the unit", 24, hexrgb(s["cap"]))
+    return still(args, girl, [[0.2, "express", "shy"]], 4.5, draw)
+
+
+def s_backdrop(args, girl):
+    """Her face at half behind the pages that are only read or tapped (menus, settings, review): one still frame."""
+    return still(args, girl, [[0, "express", "smile"]], 0.6, lambda img, f, t: backdrop(img, f, girl, DIM))
 
 
 def s_off(args, girl):
-    fr = frames_of(args, girl, [[0, "express", "smile"], [0.8, "express", "sleepy"], [2.4, "express", "listen"]], 4.6)
     s = SKIN[girl]
-    out = []
-    for i, f in enumerate(fr):
-        t = i / FPS
-        img = screen(girl)
-        img.alpha_composite(full(f, girl))
+
+    def draw(img, f, t):
+        backdrop(img, f, girl)
         bubble(img, girl, "Going off", 352, 40)
         fade = min(1, max(0, (t - 2.8) / 1.6))       # the screen fades out as XiaomanHID's does (its ADR-014)
         if fade:
             img.alpha_composite(Image.new("RGBA", (D, D), hexrgb(s["bg"], round(255 * fade))))
-        out.append(img)
-    return out
+    return still(args, girl, [[0, "express", "smile"], [0.8, "express", "sleepy"], [2.4, "express", "listen"]], 4.6,
+                 draw)
 
 
-SCREENS = {"hello": s_hello, "ready": s_ready, "standby": s_standby, "string": s_string,
-"result": s_result,
+SCREENS = {"hello": s_hello, "ready": s_ready, "standby": s_standby, "string": s_string, "result": s_result,
            "stage": s_stage, "time_clean": lambda a, g: s_time(a, g, True), "time": lambda a, g: s_time(a, g, False),
-           "armed": s_armed, "kept": s_kept, "off": s_off}
+           "armed": s_armed, "kept": s_kept, "off": s_off, "prs_ready": s_prs_ready,
+           "companion_idle": s_companion_idle, "companion_time": s_companion_time, "low_battery": s_low_battery,
+           "none_heard": s_none_heard, "linking": s_linking, "backdrop": s_backdrop,
+           "companion_run": lambda a, g: s_stage(a, g, "the beep heard", hits=False)}
 POSTER = {"standby": 0.45, "string": 0.6, "stage": 0.35, "time_clean": 0.5, "time": 0.9, "armed": 0.15, "hello": 0.6,
           "off": 0.15}           # which moment a still board shows, as a share of the screen's time
 
@@ -519,6 +550,8 @@ def save(frames, girl, name):
     frames[min(len(frames) - 1, int(len(frames) * POSTER.get(name, 0.9)))].save(OUT / f"{girl}_{name}.png")
     if name == "stage":
         frames[-1].save(OUT / f"{girl}_stage_last.png")
+    if name == "backdrop":                       # behind many pages on a board: small, as a JPEG
+        frames[-1].convert("RGB").save(OUT / f"{girl}_backdrop.jpg", quality=82)
     return (OUT / f"{girl}_{name}.webp").stat().st_size
 
 

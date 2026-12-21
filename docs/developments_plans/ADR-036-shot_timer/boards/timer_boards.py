@@ -63,7 +63,6 @@ TIMER_SKINS = {
 }
 # The live link's green is the same in every skin; written one step off (#8cc34a) so the editions' map of the unit's
 # colours, where it is the level's green, leaves it alone
-FACE_FIELD = {"claude": "#2b1d18", "deepseek": "#0f1a3a"}      # her face's paper on the black: her darkest tone
 HEX36 = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])")
 
 
@@ -73,12 +72,6 @@ def skin_timer(html_):
         return html_
     table = {k.lower(): v for k, v in zip(TIMER_ROLES, TIMER_SKINS[sb.SKIN])}
     return HEX36.sub(lambda m: table.get(m.group(0).lower(), m.group(0)), html_)
-
-
-def her_face(expression, d, y):
-    """Her face, round, d across, centred across the screen from y."""
-    return (f'<img src="{sb.face(expression, d, FACE_FIELD[sb.SKIN])}" width="{d}" height="{d}" '
-            f'style="position:absolute;left:{R - d // 2}px;top:{y}px;border-radius:50%">')
 
 
 def polar(r, deg, c=R):
@@ -117,6 +110,8 @@ def device(inner, yellow=None, blue=None, status="82%", svg="", label=""):
     hints = (_hint(Y_AT, YELLOW, yellow) if yellow else "") + (_hint(B_AT, BLUE, blue) if blue else "")
     top = tc(26, status, CAP, CAPTION) if status else ""
     marks = "y" * bool(yellow) + "b" * bool(blue)
+    if sb.SKIN != "standard" and 'class="her"' not in inner:      # her face at half behind every other page
+        inner = her_backdrop() + inner
     scr = skin_timer(
         f'<div class="scr rnd" data-hints="{marks}" style="position:absolute;left:{BEZEL}px;top:{BEZEL}px;'
         f'width:{D}px;height:{D}px;border-radius:50%;overflow:hidden;background:#000;color:#fff;'
@@ -816,6 +811,8 @@ def companion_armed():
 
 
 def companion_running(at=38.0):
+    if sb.SKIN != "standard":
+        return _companion_running(at)
     left = PRS_STAGE - at
     n = sum(1 for t, h in PRS if t <= at and h is not None)
     inner = (tc(CAP_Y, "the beep heard", CAP, CAPTION) + number(mmss(left)) + tc(LINE_Y, f"{n} shots", BODY))
@@ -1456,7 +1453,6 @@ def B0():
 # Her faces and what each means: eyes closed, listening for the beep; the beep, her eyes and mouth open with it;
 # smile, ready, or a stage done; focus, watching a stage; happy, hello or a result; laughing, a clean stage only;
 # dizzy, a restart that kept the string; thinking, something to sort out; shy, asking the unit; sleepy, going off.
-CROWN_D, CROWN_Y, CAPTION_FOOT = 84, 18, 344
 MOTION = pathlib.Path(__file__).resolve().parents[3] / "user_manual" / "build" / "motion"
 
 
@@ -1467,17 +1463,16 @@ def motion(name, moving=False):
         sys.exit(f"{path.name} is missing: run her_motion.py first (it needs a XiaomanHID checkout)")
     kind = "image/webp" if moving else "image/png"
     uri = f"data:{kind};base64," + base64.b64encode(path.read_bytes()).decode()
+    return f'<img class="her" src="{uri}" width="{D}" height="{D}" style="position:absolute;left:0;top:0">'
+
+
+def her_backdrop():
+    """Her face at half, still, behind a page that is only read or tapped (her_motion.py's backdrop)."""
+    path = MOTION / f"{sb.SKIN}_backdrop.jpg"
+    if not path.exists():
+        sys.exit(f"{path.name} is missing: run her_motion.py first (it needs a XiaomanHID checkout)")
+    uri = "data:image/jpeg;base64," + base64.b64encode(path.read_bytes()).decode()
     return f'<img src="{uri}" width="{D}" height="{D}" style="position:absolute;left:0;top:0">'
-
-
-def crown(expression, name, caption, battery="82%"):
-    """Her face at the top of the round, the timer's name her name tag under it: in her skin the menu is where she is,
-    so her face and her tag are one target; the caption goes to the foot."""
-    words = f"{caption} · {battery}" if battery else caption
-    target = tap(R - 70, CROWN_Y + 4, 140, 132, "", bg="transparent", radius=30)
-    w = max(140, 15 * len(name) + 80)
-    label = box(R - w // 2, 104, w, 48, centred(f"{name}{DOWN}"), f"background:{GREY};border-radius:24px")
-    return her_face(expression, CROWN_D, CROWN_Y) + label + target + tc(CAPTION_FOOT, words, CAP, CAPTION)
 
 
 def her_hello(moving=False):
@@ -1520,6 +1515,10 @@ def her_prs_clean(moving=False):
     return device(motion("time_clean", moving), yellow="Review", blue="Start", status="")
 
 
+def _companion_running(at=38.0, moving=False):
+    return device(motion("companion_run", moving), blue=HOLD_STOP, status="")
+
+
 def _companion_armed(moving=False):
     return device(motion("armed", moving), yellow="Disarm", blue="Start", status="")
 
@@ -1528,92 +1527,74 @@ def _kept(moving=False):
     return device(motion("kept", moving), yellow="Review", blue="Start", status="")
 
 
-def _prs_ready():
-    inner = (crown("smile", "PRS", "Stage time") + number(mmss(PRS_STAGE)) +
-             tc(LINE_Y, "warns at 30 s and 10 s left", CAP, CAPTION))
-    return device(inner, blue="Start", status="")
+def _prs_ready(moving=False):
+    return device(motion("prs_ready", moving), blue="Start", status="")
 
 
-def _companion_idle():
-    inner = (crown("smile", "Companion", "The rifle's stage time") + number("1:30") +
-             tc(LINE_Y, f"linked: {UNIT_NAME}", CAP, CAPTION))
-    return device(inner, blue="Arm", status="")
+def _companion_idle(moving=False):
+    return device(motion("companion_idle", moving), blue="Arm", status="")
 
 
-def _companion_time():
-    shots = [t for t, h in PRS if h is not None]
-    inner = (crown("happy", "Companion", "Time · seconds to spare") + number(f"{PRS_STAGE - shots[-1]:.1f}") +
-             tc(LINE_Y, f"{len(shots)} shots · the last {mmss(shots[-1], True)}", BODY))
-    return device(inner, yellow="Review", blue="Arm", status="")
+def _companion_time(moving=False):
+    return device(motion("companion_time", moving), yellow="Review", blue="Arm", status="")
 
 
-def _low_battery():
-    foot = (f'<div style="position:absolute;left:0;top:{CAPTION_FOOT - 6}px;width:{D}px;display:flex;'
-            f'justify-content:center;align-items:center;gap:14px"><span style="font-size:{CAP}px;color:{CAPTION}">'
-            f'String 3</span>{tag("9%")}</div>')
-    inner = (crown("sleepy", "IPSC", "", battery="").replace(tc(CAPTION_FOOT, "", CAP, CAPTION), "") + foot +
-             number(f"{IPSC[-1]:.2f}") + tc(LINE_Y, f"{len(IPSC)} shots · first {IPSC[0]:.2f}", BODY))
-    return device(inner, yellow="Review", blue="Start", status="")
+def _low_battery(moving=False):
+    return device(motion("low_battery", moving), yellow="Review", blue="Start", status="")
 
 
-def _none_heard():
-    inner = (her_face("thinking", 176, 48) + f'<div style="position:absolute;left:0;top:236px;width:{D}px;'
-             f'text-align:center">{tag("No shots heard", BODY)}</div>' + tc(292, "String 4", CAP, CAPTION) +
-             pill("IPSC"))
-    return device(inner, yellow="Microphone", blue="Start", status="")
+def _none_heard(moving=False):
+    return device(motion("none_heard", moving), yellow="Microphone", blue="Start", status="")
 
 
-def _linking():
-    inner = (menu_title("Linking") + tc(120, "this timer", CAP, CAPTION) + tc(150, SW_NAME, BODY) +
-             tc(222, f"Asking HUD-2345678{WORKING}", BODY) + tc(270, "answer on the unit", CAP, CAPTION) +
-             her_face("shy", 128, 316))
-    return device(inner, yellow="Cancel", status="")
+def _linking(moving=False):
+    return device(motion("linking", moving), yellow="Cancel", status="")
 
 
 B10_TITLE = "36.10 Her timer, alive"
 
 
 def B10():
-    return (proposal(B10_TITLE, "In her skin the timer is hers, and alive. Her face is XiaomanHID's, moved by the "
-                                "same engine as on the owner's desktop companion: she blinks, glances about and eases "
-                                "from one expression to the next. The time is told by shapes as well as figures: a "
-                                "string's shots land on a dial, a stage's time is her wreath, a sound reaching the "
-                                "timer is a ripple. Every number that is read stays where Standard has it, at its "
-                                "size; the buttons' words stay on the rim. The screens here move: each loops.") +
+    return (proposal(B10_TITLE, "In her skin the timer is hers, and alive: on every screen her whole face is the "
+                                "background, moved by the same engine as on the owner's desktop companion, "
+                                "XiaomanHID's: she blinks, glances about and eases from one expression to the next. "
+                                "Where figures are read over her, her face is dimmed to half. The time is told by "
+                                "shapes as well as figures: a string's shots land on a dial, a stage's time is her "
+                                "wreath, a sound is a ripple. Every number that is read stays where Standard has it, "
+                                "at its size; the buttons' words stay on the rim. The screens here move: each loops.") +
             row(cell(her_hello(True), "Hello",
                      "Starting: the screen fades up on her waking, sleepy, then happy, and her bubble says the "
                      "timer's name. She speaks in a bubble, as on XiaomanHID."),
-                cell(_ipsc_ready(True), "Ready: she is the screen",
-                     "With nothing timed yet she fills the round, alive: she blinks and glances about. Her bubble "
-                     "says Ready; the timer's name at the foot is its menu, as in Standard; the battery at the top."),
-                gap=80) +
+                cell(_ipsc_ready(True), "Ready",
+                     "Nothing timed yet: she is the screen, alive, undimmed. Her bubble says Ready and when the beep "
+                     "comes. The timer's name is the tag at the top, under the battery: in her skin it is there on "
+                     "every screen that has a menu, so the rim stays free for the dial and the wreath."), gap=80) +
             row(cell(_ipsc_standby(True), "Standby: she holds her breath",
                      "Blue pressed: she shuts her eyes and the dark closes in from the rim while the random wait "
                      "runs, at one pace whatever the wait, so it never tells the wait's length. On the beep her eyes "
                      "and mouth open with it and a ripple goes out from her."),
                 cell(_ipsc_running(moving=True), "The string: the dial",
-                     "12 o'clock is the beep, one turn 20 s. Each shot heard lands as a dot on the rim where its time "
-                     "falls, ringed as it lands; the arc from the beep to the newest is hers. Pairs sit close, a "
-                     "reload leaves a gap. She is the screen, dimmed to half behind the figures so they read (tried "
-                     "without first: white figures on her pale skin could not be), and looks toward each shot. The "
-                     "latest time, the count and the split are where Standard has them."), gap=80) +
+                     "12 o'clock is the beep, one turn 20 s. Each shot heard lands as a dot where its time falls, "
+                     "ringed as it lands; the arc from the beep to the newest is hers. Pairs sit close, a reload "
+                     "leaves a gap. Her face is dimmed to half behind the figures (tried without first: white "
+                     "figures on her pale skin could not be read), and she looks toward each shot."), gap=80) +
             row(cell(_ipsc_result(True), "The result: the string's signature",
-                     "The dial keeps the whole string: its rhythm at a glance, the draw, the pairs, the reloads. She "
-                     "sits at its top, happy, then smiles; she never judges a time. A second turn (past 20 s) goes "
-                     "round again inside."),
+                     "The dial keeps the whole string, its rhythm at a glance: the draw, the pairs, the reloads. "
+                     "Behind it she is happy, then smiles; she never judges a time. The caption goes to the foot, "
+                     "the battery in it."),
                 cell(_prs_running(moving=True), "A stage: her wreath",
-                     "The stage's time left is her wreath, over the top of the round with her face its clasp: a "
-                     "petal for every 3 s, lying along the ring. As the time runs it closes in on her from both ends, "
-                     "each petal drifting off outward. From 10 s left the petals turn her red, she looks up, and the "
-                     "figures sit in the look-here tag, as in Standard. The figures are read from the rifle, so they "
-                     "keep Standard's size."), gap=80) +
+                     "The stage's time left is her wreath, over the top of the round: a petal for every 3 s, lying "
+                     "along the ring. As the time runs it closes in toward 12 o'clock from both ends, each petal "
+                     "drifting off outward. From 10 s left the petals turn her red, she looks up, and the figures "
+                     "sit in the look-here tag, as in Standard. The figures keep Standard's size: they are read from "
+                     "the rifle."), gap=80) +
             row(cell(her_prs_clean(True), "Time, a clean stage",
-                     "The wreath blooms back as the score, a petal for each shot from its left end over her to its "
-                     "right; every one a hit and none late, and she laughs as the petals burst. The one time she "
-                     "laughs."),
+                     "The wreath blooms back as the score, a petal for each shot from its left end over the top to "
+                     "its right; every one a hit and none late, and she laughs as the petals burst. The one time "
+                     "she laughs."),
                 cell(_prs_time(True), "Time, with misses",
-                     "A miss is a grey bud in the wreath, where it fell in the stage's order. She smiles: she never "
-                     "frowns at a miss. The wreath is open at the foot for the menu."), gap=80) +
+                     "A miss is a bud in the wreath, where it fell in the stage's order. She smiles: she never "
+                     "frowns at a miss."), gap=80) +
             row(cell(_companion_armed(True), "Armed: listening",
                      "The Companion armed: she listens with her eyes shut, her head tipped. A far beep comes in from "
                      "the rim as a faint grey ripple: she opens one eye toward it, and it is counted, passed by. The "
@@ -1631,7 +1612,10 @@ def B10():
                          "the timer needs a round one, and two new faces of hers (listening, and the beep)."),
                     note("Her faces: eyes shut, listening for the beep; eyes and mouth open, the beep; smile, ready "
                          "or a stage done; focus, a stage; happy, hello or a result; laughing, a clean stage; dizzy, "
-                         "a restart; sleepy, going off."),
+                         "a restart; thinking, something to sort out; shy, asking the unit; sleepy, going off or a "
+                         "low battery."),
+                    note("Her other screens (PRS Ready, the Companion's, low battery, No shots heard, Linking) are "
+                         "drawn the same way, on boards 36.3, 36.5 and 36.6."),
                     note("What the timer does is never late for her: the shots are timed on the codec's sample "
                          "clock, the number is drawn before her frame, and a frame of hers that would be late is "
                          "skipped.")), gap=80))

@@ -18,8 +18,8 @@ white. Anything white she holds (a whiteboard) needs a closed frame and a grey f
 
 --faces cuts her round faces (art/faces/<girl>_<expression>.png, 512 px, still on their white paper) from the
 expression set of XiaomanHID, the owner's desktop companion with the same two girls
-(tools/face_bake/characters/<girl>/seeds): the station says its one-line words beside her smile (ADR-035), the timer
-shows her happy and her eyes closed (ADR-036).
+(tools/face_bake/characters/<girl>/seeds): the station says its one-line words beside her smile (ADR-035). The
+timer shows her face moving instead, by XiaomanHID's own engine (ADR-036, boards/her_motion.py).
 
 --rail is her picture for the station's rail (ADR-035), a tall window into her world: three scenes drawn by her
 character route (art/<girl>_scene_<n>.png); `sky` grows the pick's sky upwards by Qwen's extend, so her face can sit
@@ -230,7 +230,7 @@ def run(workflow, parameters, out):
 
 # Her head in her expression set's square pictures: its centre and side, as parts of the picture's side
 FACES = {"claude": (0.5, 0.36, 0.66), "deepseek": (0.5, 0.36, 0.62)}
-EXPRESSIONS = ("smile", "happy", "closed", "laugh", "dizzy", "sleepy", "calm", "thinking", "shy")
+EXPRESSIONS = ("smile", "happy", "closed")
 
 
 def faces(xiaoman):

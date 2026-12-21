@@ -205,28 +205,28 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
      expression to the next. The time is told by shapes as well as figures:
      - **a string as a dial:** 12 o'clock is the beep, one turn 20 s; each shot heard lands as a dot on the rim where
        its time falls, so the result keeps the string's rhythm (the draw, the pairs, the reloads) beside its time;
-     - **a stage as her wreath:** over the top of the round with her face its clasp, a petal for every 3 s; it closes
-       in on her from both ends as the time runs, red from 10 s left; at Time it blooms back as the score, a hit a
-       petal, a miss a grey bud, and on a clean stage the petals burst;
+     - **a stage as her wreath:** over the top of the round, a petal for every 3 s; it closes in toward 12 o'clock
+       from both ends as the time runs, red from 10 s left; at Time it blooms back as the score, a hit a petal,
+       a miss a bud, and on a clean stage the petals burst;
      - **a sound as a ripple:** a far beep comes in from the rim, faint and grey, and she opens one eye toward it; the
        officer's beep goes out from her, bright;
      - **her words in her bubble,** as on XiaomanHID: the timer's name, Ready, Standby, Beep!.
-     - **the timer's name is her name tag,** under her face wherever she is, and opens the menu as Standard's name at
-       the foot does: a tap on her or on it. So with her at the top of a result, the dial or the wreath has the whole
-       round, and the caption goes to the foot.
+     - **the timer's name is a tag at the top,** under the battery and above her eyes, on every screen that has a
+       menu, and opens it as Standard's name at the foot does; so the dial and the wreath keep the whole rim, and a
+       result's caption goes to the foot.
 
-     With nothing timed she fills the round (starting, Ready, Standby, Armed, going off); over a result she sits at the
-     top of the round; while a string runs she is the screen, dimmed to half behind the figures (tried without
-     first: white figures on her pale skin could not be read), and looks toward each shot. In Standby she shuts her eyes and the dark closes
-     in from the rim at one pace whatever the wait, so it never tells the wait's length; on the beep her eyes and
-     mouth open with it. Each face means one thing: eyes shut, listening for the beep; eyes and mouth open, the beep;
-     smile, ready or a stage done; focus, a stage; happy, hello or a result; laughing, a clean stage only (every shot
-     a hit, none late); dizzy, a restart that kept the string; thinking, something to sort out; shy, asking the unit
-     to link; sleepy, going off. She never judges an IPSC time and never frowns at a miss. Every number that is read
-     stays where Standard has it and at its size, and nothing of hers is under a button's word. What the timer does
-     is never late for her: the shots are timed on the codec's sample clock, the number is drawn before her frame,
-     and a frame of hers that would be late is skipped. Her pictures are under the same terms as her other pictures
-     (`main/skins/README.md`). The editions draw every board in each skin
+     **On every screen her whole face is the background** (the owner, 2026-12-21), alive; where figures or words are
+     read over her (a run, a result, a page of settings) it is dimmed to half. Tried without first: white figures on
+     her pale skin could not be read; at half they read and she stays alive behind them. In Standby she shuts her eyes
+     and the dark closes in from the rim at one pace whatever the wait, so it never tells the wait's length; on the
+     beep her eyes and mouth open with it. Each face means one thing: eyes shut, listening for the beep; eyes and mouth
+     open, the beep; smile, ready or a stage done; focus, a stage; happy, hello or a result; laughing, a clean stage
+     only (every shot a hit, none late); dizzy, a restart that kept the string; thinking, something to sort out; shy,
+     asking the unit to link; sleepy, going off. She never judges an IPSC time and never frowns at a miss. Every number
+     that is read stays where Standard has it and at its size, and nothing of hers is under a button's word. What the
+     timer does is never late for her: the shots are timed on the codec's sample clock, the number is drawn before her
+     frame, and a frame of hers that would be late is skipped. Her pictures are under the same terms as her other
+     pictures (`main/skins/README.md`). The editions draw every board in each skin
      (`docs/user_manual/editions/girl_boards.py claude|deepseek --timer`) and 36.10 in them only, its screens moving
      (`boards/her_motion.py`, which needs a XiaomanHID checkout: her frames come from its own tools).
    - Two exceptions to the rules, on purpose:
