@@ -7,7 +7,8 @@ One layout, the round (466 x 466): her portrait layout's placement, cut to her h
 (boards/her_motion.py's HEAD) and scaled to the round.
 
 usage (repo venv):  venv/Scripts/python.exe tools/her_face/bake_her.py claude|deepseek [--xiaoman DIR] [--preview]
-Writes tools/her_face/packs/<name>.bin (not tracked); --preview also draws her calm face into packs/<name>_round.png.
+Writes tools/her_face/packs/<name>.bin (not tracked); --preview also draws her calm face into packs/<name>_round.png
+and her touch map (touch_map.py, copied from XiaomanHID too) beside it.
 """
 
 import json
@@ -19,6 +20,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 import animation
+import touch_map
 
 HERE = pathlib.Path(__file__).parent
 OUT = HERE / "packs"
@@ -487,6 +489,11 @@ def bake_layers(name, preview):
         ey = np.mean([(L_[s][1] + L_[s][3] / 2) for s in ("eyelash_calm_L", "eyelash_calm_R")]) * k + t[1]
         meta = f"turn {turn:.2f}\neyes {ex:.0f} {ey:.0f}\n".encode()
         images.append((f"{layout}/meta", 0, 0, 0, 0, FORMAT_TEXT, 0, meta))
+        # Where on her each spot of the round is, in words, for a touch (XiaomanHID's ADR-008)
+        places, cells = touch_map.grid(touch_map.words_map(folder, spec, place[layout]))
+        images.append((f"{layout}/touch", 0, 0, 0, 0, FORMAT_TEXT, 0, touch_map.text(places, cells)))
+        if preview:
+            touch_map.picture(places, cells, size).save(OUT / f"{name}_{layout}_touch.png")
         if sheet is not None:
             sheet.convert("RGB").save(OUT / f"{name}_{layout}.png")
     # Who she is, for the skin her settings pages wear (ADR-009)

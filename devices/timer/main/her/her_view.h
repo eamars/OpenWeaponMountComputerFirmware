@@ -29,6 +29,10 @@ bool her_view_express(const char *name);
 
 void her_view_dim(uint8_t dim);
 
+/* A touch on her at (x, y) of the round: she reacts by where it is (scripted). Returns the place in words ("your
+ * nose"), NULL when she is not shown */
+const char *her_view_touch(int32_t x, int32_t y);
+
 /* Her name, and what composing her has cost since the last call: frames, their mean and longest time, the share of
  * the round composed */
 const char *her_name(void);

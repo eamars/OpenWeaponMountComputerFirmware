@@ -251,8 +251,11 @@ void tm_ui_button(tm_button_t button, bool held) {
     }
 }
 
+static void her_tap_cb(lv_event_t *e);
+
 void tm_ui_stop(void) {
     her_view_delete();
+    lv_obj_remove_event_cb(lv_screen_active(), her_tap_cb);
     if (s_clock) {
         lv_timer_delete(s_clock);
         s_clock = NULL;
@@ -283,6 +286,19 @@ void tm_ui_her(bool on, uint8_t dim) {
     }
 }
 
+/* A tap that nothing on the screen takes (no button word, row or capsule there) is a touch on her: she reacts, while
+ * the timer is ready; never during a string or a stage */
+static void her_tap_cb(lv_event_t *e) {
+    (void)e;
+    lv_indev_t *indev = lv_indev_active();
+    if (!indev || !her_view_shown() || tm_run_get()->state != TM_STATE_READY) {
+        return;
+    }
+    lv_point_t p;
+    lv_indev_get_point(indev, &p);
+    her_view_touch(p.x - TM_ROUND_X, p.y - TM_ROUND_Y);
+}
+
 void tm_ui_start(void) {
     lv_obj_t *scr = lv_screen_active();
     her_view_delete();
@@ -290,6 +306,8 @@ void tm_ui_start(void) {
     lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_set_scrollable(scr, false);
+    lv_obj_remove_event_cb(scr, her_tap_cb);
+    lv_obj_add_event_cb(scr, her_tap_cb, LV_EVENT_CLICKED, NULL);
     if (s_her && her_present()) {
         her_view_create(scr, s_her_dim);
     }

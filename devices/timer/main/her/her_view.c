@@ -5,6 +5,7 @@
 
 #include "her_view.h"
 
+#include <inttypes.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -459,6 +460,113 @@ static void tick_cb(lv_timer_t *t) {
         }
     }
     layers_tick(now);
+}
+
+/* ---- a touch on her ------------------------------------------------------------------------------------------------ */
+
+/* Her touch map (`round/touch` in her pack, tools/her_face/touch_map.py): the round in squares of `cell` px, each a
+ * place on her in words. Read as XiaomanHID's face_view.c reads it */
+#define PLACES_MAX 32
+static struct {
+    bool tried;
+    char *text;
+    const char *places[PLACES_MAX];
+    unsigned places_n;
+    uint8_t *cells;
+    int cell, w, h;
+} touch_map;
+
+static bool load_touch_map(void) {
+    if (touch_map.tried) {
+        return touch_map.cells != NULL;
+    }
+    touch_map.tried = true;
+    const face_image_t *t = face_pack_find(LAYOUT "/touch");
+    if (t == NULL) {
+        return false;
+    }
+    const size_t n = t->dsc.data_size;
+    touch_map.text = heap_caps_malloc(n + 1, MALLOC_CAP_SPIRAM);
+    if (touch_map.text == NULL) {
+        return false;
+    }
+    memcpy(touch_map.text, t->dsc.data, n);
+    touch_map.text[n] = '\0';
+    char *save = NULL;
+    int row = 0;
+    for (char *line = strtok_r(touch_map.text, "\n", &save); line != NULL; line = strtok_r(NULL, "\n", &save)) {
+        if (strncmp(line, "cell ", 5) == 0) {
+            touch_map.cell = atoi(line + 5);
+            if (touch_map.cell <= 0) {
+                break;
+            }
+            touch_map.w = (TM_ROUND_D + touch_map.cell - 1) / touch_map.cell;
+            touch_map.h = (TM_ROUND_D + touch_map.cell - 1) / touch_map.cell;
+            touch_map.cells = heap_caps_calloc((size_t)touch_map.w * touch_map.h, 1, MALLOC_CAP_SPIRAM);
+        } else if (strncmp(line, "place ", 6) == 0 && touch_map.places_n < PLACES_MAX) {
+            touch_map.places[touch_map.places_n++] = line + 6;
+        } else if (strncmp(line, "row ", 4) == 0 && touch_map.cells != NULL && row < touch_map.h) {
+            int x = 0;
+            char *c = line + 4, *end;
+            for (;;) {
+                const long place = strtol(c, &end, 10);
+                if (end == c) {
+                    break;
+                }
+                const long count = strtol(end, &c, 10);
+                if (c == end || place < 0 || (unsigned long)place >= touch_map.places_n) {
+                    break;
+                }
+                for (long i = 0; i < count && x < touch_map.w; i++) {
+                    touch_map.cells[row * touch_map.w + x++] = (uint8_t)place;
+                }
+            }
+            row++;
+        }
+    }
+    if (touch_map.cells == NULL || touch_map.places_n == 0) {
+        ESP_LOGW(TAG, "her touch map can't be read");
+        free(touch_map.cells);
+        touch_map.cells = NULL;
+        return false;
+    }
+    return true;
+}
+
+/* What she does where she is touched, scripted (no agent): the first entry whose words are in the place's. Nothing
+ * here frowns (36.10). A moment of her pack's shows for its own time; another face for REACT_MS */
+#define REACT_MS 2500
+static const struct {
+    const char *words, *face;
+} REACTIONS[] = {
+    {"eyebrow", "wink"}, {"eye", "wink"},            /* "beside your left eye" too */
+    {"nose", "surprised"},
+    {"cheek", "shy"}, {"ear", "shy"},
+    {"lips", "tease"},
+    {"forehead", "laugh"},
+    {"head", "happy"}, {"bangs", "happy"}, {"hair", "happy"}, {"chin", "happy"},
+    {"neck", "surprised"}, {"chest", "surprised"}, {"shoulder", "surprised"},
+};
+
+const char *her_view_touch(int32_t x, int32_t y) {
+    if (!fv.ready || !load_touch_map()) {
+        return NULL;
+    }
+    const int cx = LV_CLAMP(0, x / touch_map.cell, touch_map.w - 1);
+    const int cy = LV_CLAMP(0, y / touch_map.cell, touch_map.h - 1);
+    const char *place = touch_map.places[touch_map.cells[cy * touch_map.w + cx]];
+    for (size_t i = 0; i < sizeof REACTIONS / sizeof REACTIONS[0]; i++) {
+        const expression_t *e = strstr(place, REACTIONS[i].words) ? find_expression(REACTIONS[i].face) : NULL;
+        if (e) {
+            const uint32_t now = lv_tick_get();
+            const moment_t *m = moment_of(e);
+            show_expression(e);             /* then back to what she showed before (tick_cb) */
+            fv.react_until = now + (m ? m->ms : REACT_MS);
+            ESP_LOGI(TAG, "touch at %" PRId32 ",%" PRId32 ": %s, %s", x, y, place, e->name);
+            break;
+        }
+    }
+    return place;
 }
 
 /* ---- on the screen --------------------------------------------------------------------------------------------------- */
