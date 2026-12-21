@@ -1814,8 +1814,10 @@ TOP_PLACES = [("Back", "96 × 96", "Top left, as before: Esc. Its place stays bl
                                                      "keyboard only when it stops answering."),
               ("Her band", "1280 × 128", "Her skins only: her world in landscape behind the row, her face after the "
                                          "title; her paper behind the words on it. Standard has none."),
-              ("Content", f"{BODY21_W} × {BODY21_H}", "Everything the page shows, its actions too: 224 px wider "
-                                                          "than the rail's frame.")]
+              ("Content", f"{BODY21_W} × {BODY21_H}", "Everything the page shows, its actions too, where the "
+                                                          "page needs them: no main action. Enter presses what is "
+                                                          "ringed, and a page opens with its next step ringed. 224 px "
+                                                          "wider than the rail's frame.")]
 
 
 B21_TITLE = "35.21 The frame without the rail"
