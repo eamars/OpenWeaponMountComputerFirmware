@@ -51,7 +51,25 @@ typedef struct {
     bool beep_heard_pending;        /* Standby: the beep asked for, its first sample not yet reported */
     uint64_t standby_until;         /* Standby: the sample the beep is asked at */
     uint32_t warned;                /* PRS: the warnings given, bit 0 at 30 s left, bit 1 at 10 s, bit 2 Time */
+    bool kept;                      /* the result came back after a restart */
+    bool cut_short;                 /* kept: the run had not ended when the timer restarted */
 } tm_run_t;
+
+/* What the timer keeps of a run across a restart, saved shot by shot (board 36.8): its stored format, saved only as
+ * far as its shots. The state is not kept: a restart comes back in Ready with the run as far as it was heard. */
+typedef enum {
+    TM_KEPT_NONE = 0,               /* no run to show */
+    TM_KEPT_RUNNING = 1,            /* from the beep: the shots so far */
+    TM_KEPT_ENDED = 2,              /* a result */
+} tm_kept_run_t;
+
+typedef struct {
+    uint8_t timer;                  /* tm_timer_t */
+    uint8_t run;                    /* tm_kept_run_t */
+    uint16_t shots;
+    uint32_t string_no;
+    tm_shot_t shot[TM_RUN_MAX_SHOTS];
+} tm_kept_t;
 
 /* The run as it stands, for the screens: read it in the run's task */
 const tm_run_t *tm_run_get(void);

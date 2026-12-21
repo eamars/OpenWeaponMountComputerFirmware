@@ -169,7 +169,7 @@ KEEP_AWAKE_S = 20.0       # re-select the home tile this often during long dwell
 WATCH_PERIOD_S = 10.0     # watch scenario: one `state` check this often
 READY_DRAIN_S = 1.0       # after the first answer, replies to earlier probes may still arrive
 FINAL_PUMP_S = 5.0        # keep reading this long after a scenario's last command
-RESTARTING_SCENARIOS = ("watchdog",)    # restart the unit on purpose: not failed by it
+RESTARTING_SCENARIOS = ("watchdog", "timer_keep")    # restart the device on purpose: not failed by it
 # The level tile's layers (ADR-017), by their stored numbers (digital_level_view_controller.h)
 LAYER_BACKGROUNDS = 4     # Level, Block, Chevrons, Off
 LAYER_FOREGROUNDS = 4     # Match, Off, Dope, Stream
@@ -1182,6 +1182,56 @@ def scenario_timer_drill(session: Session):
     session.command("timer ipsc")
 
 
+def timer_restart(session: Session) -> dict:
+    """Restart the timer and wait for it; its run as it came back."""
+    session.command("reboot")
+    session.booting = True
+    session.pump(3.0)
+    if not session.wait_ready():
+        session.failures.append("the timer did not come back from its restart")
+        return {}
+    session.pump(2.0)
+    return timer_run(session)
+
+
+def scenario_timer_keep(session: Session):
+    """What the timer keeps across a restart (ADR-036, board 36.8), over Wi-Fi so the session survives it: a drilled
+    string's result comes back as it was, said kept; a string cut short by a restart comes back as far as it was
+    heard, said so; the next Start clears it. About a minute."""
+    session.command("face")
+    session.pump(1.0)
+    session.command("timer ipsc")
+    timer_drill_string(session, "ipsc", 5, 1000, 10.0)
+    before = timer_run(session)
+    after = timer_restart(session)
+    print(f"READING keep ended string={after.get('string')} kept={after.get('kept')} "
+          f"cut_short={after.get('cut_short')} at_ms={[ms for ms, _ in after.get('at_ms', [])]}")
+    if (after.get("state") != "ready" or after.get("kept") != "1" or after.get("cut_short") != "0"
+            or after.get("at_ms") != before["at_ms"] or after.get("string") != before.get("string")):
+        session.failures.append("an ended string did not come back as it was, said kept")
+    session.snap(TIMER_SNAPS / "kept.png")
+
+    session.command("drill 8 1000")
+    session.pump(7.5)                       # the beep 1 to 4 s after Start, then some of the clicks
+    heard = timer_run(session)
+    after = timer_restart(session)
+    got = [ms for ms, _ in after.get("at_ms", [])]
+    print(f"READING keep cut string={after.get('string')} kept={after.get('kept')} cut_short={after.get('cut_short')} "
+          f"shots={len(got)} (heard before the restart: {heard.get('shots')}) at_ms={got}")
+    if after.get("state") != "ready" or after.get("kept") != "1" or after.get("cut_short") != "1" or not got:
+        session.failures.append("a string cut short did not come back as far as heard")
+    elif any(abs(ms - 1000 * (k + 1)) > TIMER_DRILL_TOLERANCE_MS for k, ms in enumerate(got)):
+        session.failures.append("a kept shot's time changed")
+    elif len(got) < int(heard.get("shots", "0")):
+        session.failures.append("shots heard before the restart were lost")
+    session.snap(TIMER_SNAPS / "kept_cut.png")
+
+    timer_drill_string(session, "ipsc", 3, 1000, 8.0)
+    again = timer_run(session)
+    if again.get("kept") != "0":
+        session.failures.append("the next string was still said kept")
+
+
 # Profile (ADR-022): the same measurements before and after a dependency update
 PROFILE_LAYERS = ((0, 0), (1, 0), (2, 0), (0, 2), (0, 1))    # (background, foreground): Level, Block and Chevrons
                                                              # with Match; Level with Dope; Level with Off
@@ -1282,6 +1332,7 @@ def scenario_profile(session: Session):
 SCENARIOS = {
     "timer_bringup": scenario_timer_bringup,
     "timer_drill": scenario_timer_drill,
+    "timer_keep": scenario_timer_keep,
     "profile": scenario_profile,
     "layer_tour": scenario_layer_tour,
     "state_change": scenario_state_change,

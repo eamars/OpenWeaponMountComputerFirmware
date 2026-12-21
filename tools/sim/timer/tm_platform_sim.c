@@ -38,3 +38,13 @@ uint32_t tm_platform_random(void) {
     s_seed = s_seed * 1103515245u + 12345u;         /* the same wait every run: snaps are reproducible */
     return (s_seed >> 8) & 0xFFFFFF;
 }
+
+void tm_platform_keep(const tm_kept_t *kept, size_t size) {
+    (void)kept;
+    (void)size;                                     /* a PC keeps nothing: every run of the sim starts afresh */
+}
+
+bool tm_platform_kept(tm_kept_t *kept) {
+    (void)kept;
+    return false;
+}

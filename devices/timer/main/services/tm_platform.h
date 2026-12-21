@@ -6,7 +6,10 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
+
+#include "tm_run.h"
 
 #define TM_SAMPLE_RATE  48000           /* the codec's sample clock: every time of a run is counted on it */
 
@@ -22,3 +25,9 @@ int tm_platform_battery_pct(void);
 
 /* A random number, for the random start */
 uint32_t tm_platform_random(void);
+
+/* Keep the run (its first `size` bytes): returns at once, the saving is done apart; the latest asked is saved */
+void tm_platform_keep(const tm_kept_t *kept, size_t size);
+
+/* The run kept before the restart: false when there is none */
+bool tm_platform_kept(tm_kept_t *kept);

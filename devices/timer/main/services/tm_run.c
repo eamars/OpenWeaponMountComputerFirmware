@@ -4,6 +4,7 @@
  */
 #include "tm_run.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #include "tm_platform.h"
@@ -39,6 +40,37 @@ static void start_window(void) {
     }
 }
 
+/* The run saved as it stands: at the beep, each shot, each call, its end and a change of timer */
+static void keep(tm_kept_run_t run) {
+    static tm_kept_t k;
+    k.timer = (uint8_t)s_run.timer;
+    k.run = (uint8_t)run;
+    k.shots = (uint16_t)s_run.shots;
+    k.string_no = s_run.string_no;
+    memcpy(k.shot, s_run.shot, s_run.shots * sizeof k.shot[0]);
+    tm_platform_keep(&k, offsetof(tm_kept_t, shot) + s_run.shots * sizeof k.shot[0]);
+}
+
+/* A run kept before a restart, back in Ready: the shots as far as heard */
+static void restore(void) {
+    static tm_kept_t k;
+    if (!tm_platform_kept(&k)) {
+        return;
+    }
+    s_run.timer = k.timer == TM_TIMER_PRS ? TM_TIMER_PRS : TM_TIMER_IPSC;
+    s_run.string_no = k.string_no;
+    if (k.run == TM_KEPT_NONE || k.shots > TM_RUN_MAX_SHOTS) {
+        return;
+    }
+    s_run.shots = k.shots;
+    memcpy(s_run.shot, k.shot, k.shots * sizeof k.shot[0]);
+    s_run.has_result = true;
+    s_run.kept = true;
+    s_run.cut_short = k.run == TM_KEPT_RUNNING;
+    s_run.elapsed_ms = s_run.timer == TM_TIMER_PRS && !s_run.cut_short ? s_run.stage_ms
+                     : s_run.shots ? s_run.shot[s_run.shots - 1].at_ms : 0;
+}
+
 const tm_run_t *tm_run_get(void) {
     return &s_run;
 }
@@ -52,6 +84,7 @@ void tm_run_init(tm_timer_t timer) {
     memset(&s_run, 0, sizeof s_run);
     s_run.timer = timer;
     s_run.stage_ms = PRS_STAGE_MS;
+    restore();
     start_window();
     changed();
 }
@@ -62,8 +95,10 @@ void tm_run_set_timer(tm_timer_t timer) {
     }
     s_run.timer = timer;
     s_run.has_result = false;
+    s_run.kept = false;
     s_run.shots = 0;
     start_window();
+    keep(TM_KEPT_NONE);
     changed();
 }
 
@@ -77,6 +112,8 @@ static void to_standby(void) {
     s_run.shots = 0;
     s_run.elapsed_ms = 0;
     s_run.warned = 0;
+    s_run.kept = false;
+    s_run.cut_short = false;
     changed();
 }
 
@@ -85,6 +122,9 @@ static void to_ready(bool result) {
     s_run.has_result = result;
     if (result && s_run.timer == TM_TIMER_IPSC) {
         s_run.elapsed_ms = s_run.shots ? s_run.shot[s_run.shots - 1].at_ms : 0;   /* 9.2.1: the time is the last shot */
+    }
+    if (result) {
+        keep(TM_KEPT_ENDED);
     }
     changed();
 }
@@ -113,6 +153,7 @@ void tm_run_button(tm_button_t button, bool held) {
             to_ready(true);
         } else if (s_run.timer == TM_TIMER_PRS && button == TM_BUTTON_YELLOW && s_run.shots) {
             s_run.shot[s_run.shots - 1].hit = true;     /* the spotter's Hit, on the latest shot */
+            keep(TM_KEPT_RUNNING);
             changed();
         }
         break;
@@ -126,6 +167,7 @@ void tm_run_beep_started(uint64_t at_sample) {
     s_run.beep_sample = at_sample;
     s_run.beep_heard_pending = false;
     s_run.state = TM_STATE_RUNNING;
+    keep(TM_KEPT_RUNNING);
     changed();
 }
 
@@ -141,6 +183,7 @@ void tm_run_sound(uint64_t at_sample) {
     s->at_ms = at;
     s->hit = false;
     s->late = s_run.timer == TM_TIMER_PRS && at > s_run.stage_ms + PRS_GRACE_MS;
+    keep(TM_KEPT_RUNNING);
     changed();
 }
 

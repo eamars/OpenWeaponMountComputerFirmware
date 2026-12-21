@@ -39,6 +39,25 @@ The owner asked for the timer to work, and to be proven to, before it works with
   −9.5, 7.9 ms, 9 ms) was counted as a shot, as it should be: the timer does not yet tell a shot from other sounds.
 - `timer_bringup` PASS with the new beep line.
 
+## 2026-12-22: the run kept across a restart (step 4)
+
+**Built** (board 36.8, What the timer keeps)
+- The run is saved at the beep, at each shot, each call and its end, and on a change of timer; only as far as its
+  shots (some 100 bytes for a string), with the settings' own storage (`save_config`, `load_config_grown`), on a task
+  of its own, so a write to the flash never holds up the run's task. The state is not kept: a restart comes back in
+  Ready with the run as far as it was heard, its string's number counting on.
+- The face says so: "String 2, kept", and for a run the restart cut short "3 shots, then a restart" (PRS: "Kept",
+  "hits of 3, then a restart"). The next Start clears it.
+- `scenario timer_keep`, over Wi-Fi so the session outlives the restarts.
+
+**Measured**
+- `timer_keep` PASS: an ended string came back as it was; one cut short three clicks in came back with its three
+  shots; the next string was not said kept, its shots 1 ms from their clicks while each was saved.
+
+**Not yet as the boards draw it**
+- PRS after Time: the boards have the microphone listen 5 s more, Start ending it; the run ends 1.3 s after Time.
+- A new day's first Start dropping the day before: the timer does not keep the date yet.
+
 ## 2026-12-21: the timer over Wi-Fi (step 4)
 
 The owner asked for the remote control over Wi-Fi first, so the timer can be driven with no cable (and no whine).

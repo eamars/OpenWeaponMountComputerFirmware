@@ -231,7 +231,7 @@ static void ipsc(const tm_run_t *r) {
         hints(NULL, "Start");
         return;
     }
-    snprintf(a, sizeof a, "String %u", (unsigned)r->string_no);
+    snprintf(a, sizeof a, "String %u%s", (unsigned)r->string_no, r->kept ? ", kept" : "");
     caption(CAP_Y, a);
     if (r->shots == 0) {
         tag_words(TM_ROUND_R - 22, "No shots heard");
@@ -241,7 +241,11 @@ static void ipsc(const tm_run_t *r) {
     seconds(a, sizeof a, r->elapsed_ms);
     number(a, C_WHITE);
     seconds(b, sizeof b, r->shot[0].at_ms);
-    snprintf(a, sizeof a, "%u shot%s \xC2\xB7 first %s", (unsigned)r->shots, r->shots == 1 ? "" : "s", b);
+    if (r->cut_short) {
+        snprintf(a, sizeof a, "%u shot%s, then a restart", (unsigned)r->shots, r->shots == 1 ? "" : "s");
+    } else {
+        snprintf(a, sizeof a, "%u shot%s \xC2\xB7 first %s", (unsigned)r->shots, r->shots == 1 ? "" : "s", b);
+    }
     body(LINE_Y, a);
     hints("Review", "Start");
 }
@@ -304,14 +308,18 @@ static void prs(const tm_run_t *r) {
         snprintf(b, sizeof b, "%u late", (unsigned)late);
         lv_obj_set_parent(tag_words(0, b), line);
     } else {
-        caption(CAP_Y, "Time");
+        caption(CAP_Y, r->cut_short ? "Kept" : r->kept ? "Time, kept" : "Time");
     }
     snprintf(a, sizeof a, "%u", (unsigned)hits);
     number(a, C_WHITE);
     uint32_t in_time = r->shots - late;
     uint32_t last = in_time ? r->shot[in_time - 1].at_ms : 0;
     mmss(b, sizeof b, last, true);
-    snprintf(a, sizeof a, "hits of %u \xC2\xB7 last %s", (unsigned)in_time, b);
+    if (r->cut_short) {
+        snprintf(a, sizeof a, "hits of %u, then a restart", (unsigned)in_time);
+    } else {
+        snprintf(a, sizeof a, "hits of %u \xC2\xB7 last %s", (unsigned)in_time, b);
+    }
     body(LINE_Y, a);
     hints("Review", "Start");
 }

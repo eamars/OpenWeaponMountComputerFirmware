@@ -255,10 +255,10 @@ static void cmd_run(void) {
     static const char *STATES[] = {"ready", "standby", "running"};
     const tm_run_t *r = &s_run_copy.run;
     size_t len = (size_t)snprintf(s_reply, s_reply_size,
-                                  "@ok run face=%d timer=%s state=%s string=%" PRIu32 " result=%d shots=%" PRIu32
-                                  " elapsed_ms=%" PRIu32 " at_ms=",
+                                  "@ok run face=%d timer=%s state=%s string=%" PRIu32 " result=%d kept=%d cut_short=%d"
+                                  " shots=%" PRIu32 " elapsed_ms=%" PRIu32 " at_ms=",
                                   s_run_copy.shown, r->timer == TM_TIMER_PRS ? "prs" : "ipsc", STATES[r->state],
-                                  r->string_no, r->has_result, r->shots, r->elapsed_ms);
+                                  r->string_no, r->has_result, r->kept, r->cut_short, r->shots, r->elapsed_ms);
     for (uint32_t i = 0; i < r->shots && len + 24 < s_reply_size; i++) {
         len += (size_t)snprintf(s_reply + len, s_reply_size - len, "%s%" PRIu32 "%s%s", i ? "," : "",
                                 r->shot[i].at_ms, r->shot[i].hit ? "+hit" : "", r->shot[i].late ? "+late" : "");
