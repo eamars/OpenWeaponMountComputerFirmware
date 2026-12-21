@@ -1,0 +1,418 @@
+/*
+ * The timer's sound on the StopWatch: the ES8311 (0x18) through esp_codec_dev, one I2S port in both directions at 48 kHz
+ * (ADR-036). The codec's supply and the amplifier are on the expander. The ES8311 arms its capture only by a write to its
+ * SYSTEM register while the I2S clock runs (M5Stack's finding, M5Unified): written three times after the start.
+ */
+#include "tm_audio.h"
+
+#include <inttypes.h>
+#include <math.h>
+#include <stdatomic.h>
+#include <string.h>
+
+#include "driver/i2s_std.h"
+#include "es8311_codec.h"
+#include "esp_codec_dev.h"
+#include "esp_codec_dev_defaults.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "tm_board.h"
+
+static const char *TAG = "tm_audio";
+
+#define BLOCK               480                 /* 10 ms of samples */
+#define CLIP                32700
+#define HOLD_SAMPLES        (TM_AUDIO_RATE / 20)    /* a sound ends 50 ms after its last sample over the line */
+#define RAMP_SAMPLES        (TM_AUDIO_RATE / 400)   /* a beep's edges, 2.5 ms, so it starts and ends without a click */
+#define SWEEP_REPORT        (TM_AUDIO_RATE / 20)
+#define AMP_LEAD_BLOCKS     2                   /* the amplifier on this many blocks before the first sample */
+#define AMP_TAIL_MS         60
+#define TASK_STACK          6144
+#define TASK_PRIO           18
+
+static i2s_chan_handle_t s_tx;
+static i2s_chan_handle_t s_rx;
+static esp_codec_dev_handle_t s_codec;
+static tm_audio_state_t s_state = {.out_volume = 85, .in_gain_db = 12.0f, .line_db = -12.0f, .floor_db = -120.0f,
+                                   .peak_db = -120.0f};
+static tm_sound_cb_t s_sound_cb;
+static void *s_sound_ctx;
+
+/* What the task is asked to play: written by the asker, taken by the task */
+typedef struct {
+    uint32_t hz_from;
+    uint32_t hz_to;
+    uint32_t samples;
+    int volume;
+    tm_tone_t tone;
+    bool sweep;
+} tone_req_t;
+
+static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
+static tone_req_t s_req;
+static atomic_bool s_req_new;
+static atomic_uint s_listen_ms;         /* asked: how long to listen, from the next block */
+static atomic_bool s_listen_new;
+
+static float db(float v) {
+    return v > 0.5f ? 20.0f * log10f(v / 32768.0f) : -120.0f;
+}
+
+/* ---- the codec ------------------------------------------------------------------------------------------------------ */
+
+static esp_err_t i2s_start(void) {
+    i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+    chan.auto_clear = true;                     /* silence, not the last block again, when nothing is written */
+    chan.dma_desc_num = 4;
+    chan.dma_frame_num = BLOCK / 2;
+    esp_err_t err = i2s_new_channel(&chan, &s_tx, &s_rx);
+    if (err != ESP_OK) {
+        return err;
+    }
+    i2s_std_config_t std = {
+        .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(TM_AUDIO_RATE),
+        .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO),
+        .gpio_cfg = {
+            .mclk = TM_I2S_MCLK,
+            .bclk = TM_I2S_BCLK,
+            .ws = TM_I2S_WS,
+            .dout = TM_I2S_DOUT,
+            .din = TM_I2S_DIN,
+        },
+    };
+    std.clk_cfg.mclk_multiple = I2S_MCLK_MULTIPLE_256;
+    err = i2s_channel_init_std_mode(s_tx, &std);
+    if (err == ESP_OK) {
+        err = i2s_channel_init_std_mode(s_rx, &std);
+    }
+    return err;
+}
+
+static esp_err_t codec_start(void) {
+    audio_codec_i2c_cfg_t i2c_cfg = {.port = TM_I2C_PORT, .addr = ES8311_CODEC_DEFAULT_ADDR,
+                                     .bus_handle = tm_board_i2c()};
+    const audio_codec_ctrl_if_t *ctrl = audio_codec_new_i2c_ctrl(&i2c_cfg);
+    const audio_codec_gpio_if_t *gpio = audio_codec_new_gpio();
+    audio_codec_i2s_cfg_t i2s_cfg = {.port = I2S_NUM_0, .rx_handle = s_rx, .tx_handle = s_tx};
+    const audio_codec_data_if_t *data = audio_codec_new_i2s_data(&i2s_cfg);
+    if (!ctrl || !gpio || !data) {
+        return ESP_ERR_NO_MEM;
+    }
+    es8311_codec_cfg_t es = {
+        .ctrl_if = ctrl,
+        .gpio_if = gpio,
+        .codec_mode = ESP_CODEC_DEV_WORK_MODE_BOTH,
+        .pa_pin = -1,                           /* the amplifier is on the expander: switched here */
+        .use_mclk = true,
+        .master_mode = false,
+    };
+    const audio_codec_if_t *codec_if = es8311_codec_new(&es);
+    if (!codec_if) {
+        return ESP_FAIL;
+    }
+    esp_codec_dev_cfg_t dev = {.dev_type = ESP_CODEC_DEV_TYPE_IN_OUT, .codec_if = codec_if, .data_if = data};
+    s_codec = esp_codec_dev_new(&dev);
+    if (!s_codec) {
+        return ESP_FAIL;
+    }
+    esp_codec_dev_sample_info_t fs = {.bits_per_sample = 16, .channel = 1, .sample_rate = TM_AUDIO_RATE};
+    if (esp_codec_dev_open(s_codec, &fs) != ESP_CODEC_DEV_OK) {
+        return ESP_FAIL;
+    }
+    esp_codec_dev_set_out_vol(s_codec, s_state.out_volume);
+    esp_codec_dev_set_in_gain(s_codec, s_state.in_gain_db);
+    for (int i = 0; i < 3; i++) {               /* the capture armed while the clock runs */
+        vTaskDelay(pdMS_TO_TICKS(30));
+        esp_codec_dev_write_reg(s_codec, 0x0D, 0x01);
+    }
+    return ESP_OK;
+}
+
+/* ---- the tone ------------------------------------------------------------------------------------------------------- */
+
+typedef struct {
+    tone_req_t req;
+    uint32_t done;          /* samples written */
+    double phase;           /* 0 to 1 */
+    bool active;
+    int lead;               /* blocks of silence still to write before the tone, the amplifier on */
+    int64_t amp_off_us;     /* when the amplifier goes off after the last tone */
+    uint32_t sweep_acc_n;
+    float sweep_acc_peak;
+} tone_t;
+
+static uint32_t tone_hz(const tone_t *t) {
+    if (!t->req.sweep || t->req.samples == 0) {
+        return t->req.hz_from;
+    }
+    double k = (double)t->done / t->req.samples;    /* a log sweep: each octave the same time */
+    return (uint32_t)(t->req.hz_from * pow((double)t->req.hz_to / t->req.hz_from, k));
+}
+
+static void tone_fill(tone_t *t, int16_t *out, int n) {
+    const float full = 32767.0f * (float)t->req.volume / 100.0f;
+    for (int i = 0; i < n; i++) {
+        if (!t->active || t->done >= t->req.samples) {
+            out[i] = 0;
+            t->active = false;
+            continue;
+        }
+        uint32_t left = t->req.samples - t->done;
+        float ramp = t->done < RAMP_SAMPLES ? (float)t->done / RAMP_SAMPLES
+                   : left < RAMP_SAMPLES ? (float)left / RAMP_SAMPLES : 1.0f;
+        float v = t->req.tone == TM_TONE_SINE ? sinf(2.0f * (float)M_PI * (float)t->phase)
+                                              : (t->phase < 0.5 ? 1.0f : -1.0f);
+        out[i] = (int16_t)(v * full * ramp);
+        t->phase += (double)tone_hz(t) / TM_AUDIO_RATE;
+        t->phase -= (int)t->phase;
+        t->done++;
+    }
+}
+
+/* ---- listening ------------------------------------------------------------------------------------------------------ */
+
+typedef struct {
+    bool on;
+    uint64_t start;         /* the sample the listening began at */
+    uint64_t end;
+    int32_t line;
+    /* the sound being heard */
+    bool in_sound;
+    uint64_t s0;
+    uint64_t peak_at;
+    uint64_t last_above;
+    int32_t peak;
+    uint32_t clips;
+    /* this second */
+    double sum_sq;
+    int32_t sec_peak;
+    uint32_t sec_n;
+} listen_t;
+
+static void sound_end(listen_t *l) {
+    float peak_db = db((float)l->peak);
+    uint32_t t_ms = (uint32_t)((l->s0 - l->start) * 1000 / TM_AUDIO_RATE);
+    ESP_LOGI(TAG, "sound t=%" PRIu32 " peak=%.1f rise_us=%" PRIu32 " clip_ms=%.1f len_ms=%" PRIu32, t_ms, peak_db,
+             (uint32_t)((l->peak_at - l->s0) * 1000000 / TM_AUDIO_RATE), l->clips * 1000.0f / TM_AUDIO_RATE,
+             (uint32_t)((l->last_above - l->s0) * 1000 / TM_AUDIO_RATE));
+    s_state.sounds++;
+    if (s_sound_cb) {
+        s_sound_cb(l->s0, peak_db, l->clips, s_sound_ctx);
+    }
+    l->in_sound = false;
+}
+
+static void listen_block(listen_t *l, const int16_t *in, int n, uint64_t first) {
+    for (int i = 0; i < n; i++) {
+        int32_t a = in[i] < 0 ? -(int32_t)in[i] : in[i];
+        uint64_t at = first + (uint64_t)i;
+        l->sum_sq += (double)a * a;
+        l->sec_peak = a > l->sec_peak ? a : l->sec_peak;
+        if (a >= l->line) {
+            if (!l->in_sound) {
+                l->in_sound = true;
+                l->s0 = at;
+                l->peak = 0;
+                l->clips = 0;
+            }
+            l->last_above = at;
+        }
+        if (l->in_sound) {
+            if (a > l->peak) {
+                l->peak = a;
+                l->peak_at = at;
+            }
+            l->clips += a >= CLIP;
+            if (at - l->last_above > HOLD_SAMPLES) {
+                sound_end(l);
+            }
+        }
+    }
+    l->sec_n += (uint32_t)n;
+    if (l->sec_n >= TM_AUDIO_RATE) {
+        s_state.floor_db = db((float)sqrt(l->sum_sq / l->sec_n));
+        s_state.peak_db = db((float)l->sec_peak);
+        if (l->on) {
+            ESP_LOGI(TAG, "floor rms=%.1f peak=%.1f", s_state.floor_db, s_state.peak_db);
+        }
+        l->sum_sq = 0;
+        l->sec_peak = 0;
+        l->sec_n = 0;
+    }
+}
+
+/* ---- the task ------------------------------------------------------------------------------------------------------- */
+
+static void audio_task(void *arg) {
+    (void)arg;
+    static int16_t in[BLOCK];
+    static int16_t out[BLOCK];
+    tone_t tone = {0};
+    listen_t l = {0};
+    for (;;) {
+        size_t got = 0;
+        if (i2s_channel_read(s_rx, in, sizeof in, &got, 100) != ESP_OK || got == 0) {
+            continue;
+        }
+        int n = (int)(got / sizeof in[0]);
+        uint64_t first = s_state.samples;
+        s_state.samples += (uint64_t)n;
+
+        if (atomic_exchange(&s_listen_new, false)) {
+            uint32_t ms = atomic_load(&s_listen_ms);
+            l.on = ms > 0;
+            l.start = first;
+            l.end = first + (uint64_t)ms * TM_AUDIO_RATE / 1000;
+            l.line = (int32_t)(32768.0f * powf(10.0f, s_state.line_db / 20.0f));
+            l.in_sound = false;
+            s_state.sounds = 0;
+            s_state.listening = l.on;
+        }
+        listen_block(&l, in, n, first);
+        if (l.on && s_state.samples >= l.end) {
+            if (l.in_sound) {
+                sound_end(&l);
+            }
+            l.on = false;
+            s_state.listening = false;
+            ESP_LOGI(TAG, "listen done sounds=%" PRIu32, s_state.sounds);
+        }
+        s_state.listen_left_ms = l.on ? (uint32_t)((l.end - s_state.samples) * 1000 / TM_AUDIO_RATE) : 0;
+
+        if (atomic_exchange(&s_req_new, false)) {
+            portENTER_CRITICAL(&s_lock);
+            tone.req = s_req;
+            portEXIT_CRITICAL(&s_lock);
+            tone.done = 0;
+            tone.phase = 0;
+            tone.sweep_acc_n = 0;
+            tone.sweep_acc_peak = 0;
+            tm_board_ioe_write(TM_IOE_AMPLIFIER, true);     /* never a wait here: the microphone's blocks keep coming */
+            tone.amp_off_us = 0;
+            tone.lead = AMP_LEAD_BLOCKS;
+            tone.active = true;
+        }
+        if (tone.active && tone.lead > 0) {
+            memset(out, 0, (size_t)n * sizeof out[0]);
+            size_t wrote = 0;
+            i2s_channel_write(s_tx, out, (size_t)n * sizeof out[0], &wrote, 50);
+            if (--tone.lead == 0) {
+                uint32_t t_ms = l.on ? (uint32_t)((s_state.samples - l.start) * 1000 / TM_AUDIO_RATE) : 0;
+                ESP_LOGI(TAG, "beep t=%" PRIu32 " hz=%" PRIu32 " ms=%" PRIu32, t_ms, tone.req.hz_from,
+                         tone.req.samples * 1000 / TM_AUDIO_RATE);
+            }
+        } else if (tone.active) {
+            uint32_t hz = tone_hz(&tone);
+            tone_fill(&tone, out, n);
+            size_t wrote = 0;
+            i2s_channel_write(s_tx, out, (size_t)n * sizeof out[0], &wrote, 50);
+            if (tone.req.sweep) {
+                int32_t p = 0;
+                for (int i = 0; i < n; i++) {
+                    int32_t a = in[i] < 0 ? -(int32_t)in[i] : in[i];
+                    p = a > p ? a : p;
+                }
+                tone.sweep_acc_peak = (float)p > tone.sweep_acc_peak ? (float)p : tone.sweep_acc_peak;
+                tone.sweep_acc_n += (uint32_t)n;
+                if (tone.sweep_acc_n >= SWEEP_REPORT) {
+                    ESP_LOGI(TAG, "sweep hz=%" PRIu32 " mic=%.1f", hz, db(tone.sweep_acc_peak));
+                    tone.sweep_acc_n = 0;
+                    tone.sweep_acc_peak = 0;
+                }
+            }
+            if (!tone.active) {
+                tone.amp_off_us = esp_timer_get_time() + AMP_TAIL_MS * 1000;
+            }
+        } else if (tone.amp_off_us && esp_timer_get_time() >= tone.amp_off_us) {
+            tm_board_ioe_write(TM_IOE_AMPLIFIER, false);
+            tone.amp_off_us = 0;
+        }
+    }
+}
+
+/* ---- the asking side ------------------------------------------------------------------------------------------------ */
+
+static esp_err_t ask_tone(const tone_req_t *r) {
+    if (!s_state.up) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    portENTER_CRITICAL(&s_lock);
+    s_req = *r;
+    portEXIT_CRITICAL(&s_lock);
+    atomic_store(&s_req_new, true);
+    return ESP_OK;
+}
+
+esp_err_t tm_audio_beep(uint32_t hz, uint32_t ms, int volume, tm_tone_t tone) {
+    if (hz < 100 || hz > 12000 || ms == 0 || ms > 5000 || volume < 0 || volume > 100) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    tone_req_t r = {.hz_from = hz, .hz_to = hz, .samples = ms * (TM_AUDIO_RATE / 1000), .volume = volume,
+                    .tone = tone};
+    return ask_tone(&r);
+}
+
+esp_err_t tm_audio_sweep(uint32_t hz_from, uint32_t hz_to, uint32_t ms, int volume) {
+    if (hz_from < 100 || hz_to > 16000 || hz_to <= hz_from || ms < 200 || ms > 20000 || volume < 0 || volume > 100) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    tone_req_t r = {.hz_from = hz_from, .hz_to = hz_to, .samples = ms * (TM_AUDIO_RATE / 1000), .volume = volume,
+                    .tone = TM_TONE_SINE, .sweep = true};
+    return ask_tone(&r);
+}
+
+void tm_audio_listen(uint32_t seconds, float line_db) {
+    s_state.line_db = line_db;
+    atomic_store(&s_listen_ms, seconds * 1000);
+    atomic_store(&s_listen_new, true);
+}
+
+void tm_audio_set_out_volume(int volume) {
+    s_state.out_volume = volume < 0 ? 0 : volume > 100 ? 100 : volume;
+    if (s_codec) {
+        esp_codec_dev_set_out_vol(s_codec, s_state.out_volume);
+    }
+}
+
+void tm_audio_set_in_gain(float gain_db) {
+    s_state.in_gain_db = gain_db;
+    if (s_codec) {
+        esp_codec_dev_set_in_gain(s_codec, gain_db);
+    }
+}
+
+void tm_audio_set_sound_cb(tm_sound_cb_t cb, void *ctx) {
+    s_sound_cb = cb;
+    s_sound_ctx = ctx;
+}
+
+tm_audio_state_t tm_audio_state(void) {
+    return s_state;
+}
+
+esp_err_t tm_audio_start(void) {
+    esp_err_t err = tm_board_ioe_write(TM_IOE_AUDIO_POWER, true);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "the codec's supply did not switch on: %s", esp_err_to_name(err));
+        return err;
+    }
+    vTaskDelay(pdMS_TO_TICKS(10));
+    err = i2s_start();
+    if (err == ESP_OK) {
+        err = codec_start();
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "the codec did not start: %s", esp_err_to_name(err));
+        return err;
+    }
+    s_state.up = true;
+    if (xTaskCreatePinnedToCore(audio_task, "tm_audio", TASK_STACK, NULL, TASK_PRIO, NULL, 0) != pdPASS) {
+        s_state.up = false;
+        return ESP_ERR_NO_MEM;
+    }
+    ESP_LOGI(TAG, "codec up, %d Hz, volume %d, microphone gain %.0f dB", TM_AUDIO_RATE, s_state.out_volume,
+             s_state.in_gain_db);
+    return ESP_OK;
+}

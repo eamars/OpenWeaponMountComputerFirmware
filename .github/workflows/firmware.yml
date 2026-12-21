@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The devices that have a project. The shot timer (devices/timer, ADR-036) joins here when it has one
-        device: [rifle, station]
+        # The devices that have a project; the shot timer (ADR-036) is built, not yet released
+        device: [rifle, station, timer]
     defaults:
       run:
         shell: bash

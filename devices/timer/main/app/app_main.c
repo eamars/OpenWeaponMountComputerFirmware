@@ -1,0 +1,77 @@
+/*
+ * The shot timer (ADR-036) on the M5Stack StopWatch: the console, the settings, the board (its power manager and
+ * expander), the screen, the sound, the buttons, the remote control. Start-up order and wiring only; each part lives in
+ * its own role's folder (ADR-012). Nothing here waits on a part that may be missing: without a screen, a touch or a
+ * codec the timer starts all the same, and says what it lacks in its log and to the remote control's `state`.
+ */
+#include "driver/usb_serial_jtag.h"
+#include "driver/usb_serial_jtag_vfs.h"
+#include "esp_app_desc.h"
+#include "esp_chip_info.h"
+#include "esp_log.h"
+#include "esp_lvgl_port.h"
+#include "esp_psram.h"
+#include "esp_system.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "nvs_flash.h"
+#include "tm_audio.h"
+#include "tm_board.h"
+#include "tm_display.h"
+#include "tm_remote.h"
+#include "tm_ui.h"
+
+static const char *TAG = "timer";
+
+/* The LVGL task's stack: a screen is built whole in it, and a copy of the screen (snap) is drawn in it */
+#define LVGL_TASK_STACK (16 * 1024)
+
+/* The panel is lit once its first frame is drawn: before that its memory shows noise */
+#define BRIGHTNESS      200
+
+static void ui_start(void *unused) {
+    (void)unused;
+    tm_ui_start();
+    ESP_LOGI(TAG, "screen built");
+}
+
+static void button_log_cb(tm_button_id_t button, bool pressed, int64_t at_us, void *ctx) {
+    (void)ctx;
+    ESP_LOGI(TAG, "button %s %s at %lld us", button == TM_BUTTON_ID_YELLOW ? "yellow" : "blue",
+             pressed ? "down" : "up", (long long)at_us);
+}
+
+void app_main(void) {
+    /* the console on the USB-C port, buffered, so a pause of the PC's never drops the log or a reply (as the unit's) */
+    usb_serial_jtag_driver_config_t console = {.tx_buffer_size = 4096, .rx_buffer_size = 1024};
+    ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&console));
+    usb_serial_jtag_vfs_use_driver();
+
+    esp_chip_info_t chip;
+    esp_chip_info(&chip);
+    ESP_LOGI(TAG, "version %s, ESP32-S3 v%d.%d, PSRAM %u KB, started by %d", esp_app_get_description()->version,
+             chip.revision / 100, chip.revision % 100, (unsigned)(esp_psram_get_size() / 1024), esp_reset_reason());
+
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        err = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(err);
+
+    /* the remote control first, so a timer whose screen or sound fails can still be asked what failed */
+    tm_remote_start();
+
+    if (tm_board_start() == ESP_OK) {
+        if (tm_display_start(LVGL_TASK_STACK) == ESP_OK) {
+            lvgl_port_lock(0);
+            lv_async_call(ui_start, NULL);
+            lvgl_port_unlock();
+            vTaskDelay(pdMS_TO_TICKS(150));
+            tm_display_brightness(BRIGHTNESS);
+        }
+        tm_board_buttons_start(button_log_cb, NULL);
+        tm_audio_start();
+    }
+    ESP_LOGI(TAG, "started");
+}

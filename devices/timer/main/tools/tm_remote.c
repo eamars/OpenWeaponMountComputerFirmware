@@ -1,0 +1,310 @@
+/*
+ * The timer's commands for the remote control over its USB-C console. The reader of lines, the step that runs in the
+ * LVGL task what touches LVGL (AGENTS.md: work runs on the task that owns it) and the pointer behind a tap are the
+ * unit's and the station's too (components/rc_core).
+ */
+#include "tm_remote.h"
+
+#include <inttypes.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "esp_app_desc.h"
+#include "esp_core_dump.h"
+#include "esp_heap_caps.h"
+#include "esp_lvgl_port.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "lvgl.h"
+#include "rc_lvgl.h"
+#include "rc_pointer.h"
+#include "rc_serial.h"
+#include "rc_snap.h"
+#include "tm_audio.h"
+#include "tm_board.h"
+#include "tm_display.h"
+#include "tm_ui.h"
+
+#define LVGL_WAIT_MS 3000
+
+/* The command being run: where its reply goes, and its lines before the reply (a snap's). One command at a time */
+static char *s_reply;
+static size_t s_reply_size;
+static rc_line_fn s_write;
+static void *s_write_ctx;
+
+static bool in_lvgl(void (*job)(void *arg), void *arg) {
+    return rc_lvgl_run(job, arg, LVGL_WAIT_MS) == RC_LVGL_RAN;
+}
+
+static void reply(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void reply(const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(s_reply, s_reply_size, fmt, ap);
+    va_end(ap);
+}
+
+/* ---- state, lastreset ----------------------------------------------------------------------------------------------- */
+
+static const char *reset_name(esp_reset_reason_t r) {
+    switch (r) {
+    case ESP_RST_POWERON: return "POWERON";
+    case ESP_RST_SW: return "SW";
+    case ESP_RST_PANIC: return "PANIC";
+    case ESP_RST_INT_WDT: return "INT_WDT";
+    case ESP_RST_TASK_WDT: return "TASK_WDT";
+    case ESP_RST_WDT: return "WDT";
+    case ESP_RST_BROWNOUT: return "BROWNOUT";
+    case ESP_RST_DEEPSLEEP: return "DEEPSLEEP";
+    case ESP_RST_USB: return "USB";
+    case ESP_RST_JTAG: return "JTAG";
+    case ESP_RST_EXT: return "EXT";
+    default: return "OTHER";
+    }
+}
+
+static void cmd_state(void) {
+    tm_board_power_t p = tm_board_power();
+    tm_display_state_t d = tm_display_state();
+    tm_audio_state_t a = tm_audio_state();
+    reply("@ok timer version=%s screen=%s touch=%s touches=%" PRIu32 " audio=%s pmic=%s expander=%s battery_mv=%u "
+          "vin_mv=%u charging=%d yellow=%d blue=%d int_free=%u psram_free=%u up_s=%" PRId64 " reset=%s",
+          esp_app_get_description()->version, d.panel ? "yes" : "no", d.touch, d.touches, a.up ? "yes" : "no",
+          p.pmic ? "yes" : "no", p.expander ? "yes" : "no", p.battery_mv, p.vin_mv, p.charging,
+          tm_board_button_down(TM_BUTTON_ID_YELLOW), tm_board_button_down(TM_BUTTON_ID_BLUE),
+          (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+          esp_timer_get_time() / 1000000, reset_name(esp_reset_reason()));
+}
+
+static void cmd_lastreset(void) {
+    int n = snprintf(s_reply, s_reply_size, "@ok lastreset reason=%s", reset_name(esp_reset_reason()));
+    esp_core_dump_summary_t *d = malloc(sizeof *d);
+    if (d && esp_core_dump_image_check() == ESP_OK && esp_core_dump_get_summary(d) == ESP_OK) {
+        n += snprintf(s_reply + n, s_reply_size - n, " dump=yes task=%s pc=0x%08" PRIx32 " bt=", d->exc_task,
+                      d->exc_pc);
+        for (uint32_t i = 0; i < d->exc_bt_info.depth && i < 16 && n < (int)s_reply_size - 12; i++) {
+            n += snprintf(s_reply + n, s_reply_size - n, "%s0x%08" PRIx32, i ? "," : "", d->exc_bt_info.bt[i]);
+        }
+    } else {
+        snprintf(s_reply + n, s_reply_size - n, " dump=no");
+    }
+    free(d);
+}
+
+/* ---- snap, tap ------------------------------------------------------------------------------------------------------ */
+
+static lv_draw_buf_t *s_snap;
+
+static void snap_line(const char *line, void *ctx) {
+    (void)ctx;
+    if (s_write) {
+        s_write(line, s_write_ctx);
+    }
+}
+
+static void snap_job(void *arg) {
+    (void)arg;
+    lv_obj_update_layout(lv_screen_active());
+    s_snap = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
+}
+
+static void cmd_snap(void) {
+    s_snap = NULL;
+    if (!lv_display_get_default() || !in_lvgl(snap_job, NULL)) {
+        reply("@err busy");
+        return;
+    }
+    if (!s_snap) {
+        reply("@err nomem");
+        return;
+    }
+    uint32_t w = s_snap->header.w, h = s_snap->header.h;
+    uint32_t lines = rc_snap_print(s_snap->data, w, h, s_snap->header.stride, snap_line, NULL);
+    lv_draw_buf_destroy(s_snap);
+    s_snap = NULL;
+    reply("@ok snap %" PRIu32 " %" PRIu32 " lines=%" PRIu32, w, h, lines);
+}
+
+/* The point is on the panel as LVGL draws it (468 x 468; the round is its middle 466) */
+static void cmd_tap(int x, int y, int ms) {
+    if (x < 0 || y < 0 || x >= TM_LCD_W || y >= TM_LCD_H || ms < 20 || ms > 3000) {
+        reply("@err args");
+        return;
+    }
+    if (!lv_display_get_default() || !lvgl_port_lock(LVGL_WAIT_MS)) {
+        reply("@err busy");
+        return;
+    }
+    const rc_point_t points[] = {
+        {.x = x, .y = y, .pressed = true, .hold_ms = (uint32_t)ms},
+        {.x = x, .y = y, .pressed = false, .hold_ms = 0},
+    };
+    bool finger = rc_pointer_create() != NULL;
+    if (finger) {
+        rc_pointer_start(points, 2);
+    }
+    lvgl_port_unlock();
+    if (!finger) {
+        reply("@err nomem");
+    } else if (!rc_pointer_wait((uint32_t)ms)) {
+        reply("@err busy");
+    } else {
+        reply("@ok tap %d %d %d", x, y, ms);
+    }
+}
+
+/* ---- the board ------------------------------------------------------------------------------------------------------ */
+
+static void cmd_power(void) {
+    tm_board_power_t p = tm_board_power();
+    reply("@ok power pmic=%d battery_mv=%u vin_mv=%u charging=%d", p.pmic, p.battery_mv, p.vin_mv, p.charging);
+}
+
+static void cmd_reg(const char *chip, const char *hex) {
+    bool ioe = strcmp(chip, "ioe") == 0;
+    if (!ioe && strcmp(chip, "pm") != 0) {
+        reply("@err reg <pm|ioe> <hex>");
+        return;
+    }
+    unsigned r = (unsigned)strtoul(hex, NULL, 16);
+    uint8_t v = 0;
+    esp_err_t err = tm_board_reg_read(ioe, (uint8_t)r, &v);
+    if (err != ESP_OK) {
+        reply("@err reg %s 0x%02X %s", chip, r, esp_err_to_name(err));
+        return;
+    }
+    reply("@ok reg %s 0x%02X=0x%02X", chip, r, v);
+}
+
+static void cmd_audio(void) {
+    tm_audio_state_t a = tm_audio_state();
+    reply("@ok audio up=%d listening=%d left_ms=%" PRIu32 " line_db=%.1f sounds=%" PRIu32 " floor_db=%.1f peak_db=%.1f "
+          "vol=%d gain_db=%.1f samples=%" PRIu64, a.up, a.listening, a.listen_left_ms, a.line_db, a.sounds, a.floor_db,
+          a.peak_db, a.out_volume, a.in_gain_db, a.samples);
+}
+
+/* ---- the reader ----------------------------------------------------------------------------------------------------- */
+
+static void reboot_task(void *arg) {
+    (void)arg;
+    vTaskDelay(pdMS_TO_TICKS(200));             /* the reply out first */
+    esp_restart();
+}
+
+static void off_task(void *arg) {
+    (void)arg;
+    vTaskDelay(pdMS_TO_TICKS(200));
+    tm_board_power_off();
+}
+
+static bool execute(const char *command, char *out, size_t out_size, rc_line_fn write, void *write_ctx) {
+    char line[RC_LINE_MAX + 1];                 /* cut into words in place */
+    snprintf(line, sizeof line, "%s", command);
+    s_reply = out;
+    s_reply_size = out_size;
+    s_write = write;
+    s_write_ctx = write_ctx;
+    char *argv[6] = {0};
+    int argc = 0;
+    for (char *t = strtok(line, " "); t && argc < 6; t = strtok(NULL, " ")) {
+        argv[argc++] = t;
+    }
+    const char *c = argc ? argv[0] : "";
+    if (argc == 0) {
+        reply("@err empty");
+    } else if (strcmp(c, "help") == 0) {
+        reply("@ok help state snap tap lastreset reboot power off i2c reg bright vib touch beep sweep listen vol gain "
+              "audio");
+    } else if (strcmp(c, "state") == 0) {
+        cmd_state();
+    } else if (strcmp(c, "snap") == 0) {
+        cmd_snap();
+    } else if (strcmp(c, "tap") == 0 && argc >= 3) {
+        cmd_tap(atoi(argv[1]), atoi(argv[2]), argc >= 4 ? atoi(argv[3]) : 100);
+    } else if (strcmp(c, "lastreset") == 0) {
+        cmd_lastreset();
+    } else if (strcmp(c, "reboot") == 0) {
+        reply("@ok reboot");
+        xTaskCreate(reboot_task, "reboot", 4096, NULL, 5, NULL);
+    } else if (strcmp(c, "power") == 0) {
+        cmd_power();
+    } else if (strcmp(c, "off") == 0) {
+        reply("@ok off (the power button starts it again)");
+        xTaskCreate(off_task, "off", 4096, NULL, 5, NULL);
+    } else if (strcmp(c, "i2c") == 0) {
+        char found[96];
+        tm_board_i2c_scan(found, sizeof found);
+        reply("@ok i2c %s", found[0] ? found : "none");
+    } else if (strcmp(c, "reg") == 0 && argc == 3) {
+        cmd_reg(argv[1], argv[2]);
+    } else if (strcmp(c, "bright") == 0 && argc == 2) {
+        tm_display_brightness((uint8_t)atoi(argv[1]));
+        reply("@ok bright %d", atoi(argv[1]));
+    } else if (strcmp(c, "vib") == 0 && argc >= 2) {
+        int ms = atoi(argv[1]);
+        if (ms <= 0 || ms > 2000) {
+            reply("@err vib <ms 1-2000> [duty 0-100]");
+        } else {
+            tm_board_vibrate((uint32_t)ms, argc >= 3 ? atoi(argv[2]) : 100);
+            reply("@ok vib %d", ms);
+        }
+    } else if (strcmp(c, "touch") == 0 && argc == 2) {
+        tm_display_touch_trace((uint32_t)atoi(argv[1]));
+        reply("@ok touch tracing %d s in the log", atoi(argv[1]));
+    } else if (strcmp(c, "beep") == 0) {
+        uint32_t hz = argc >= 2 ? (uint32_t)atoi(argv[1]) : 2700;
+        uint32_t ms = argc >= 3 ? (uint32_t)atoi(argv[2]) : 300;
+        int vol = argc >= 4 ? atoi(argv[3]) : 100;
+        tm_tone_t tone = argc >= 5 && strcmp(argv[4], "sine") == 0 ? TM_TONE_SINE : TM_TONE_SQUARE;
+        esp_err_t err = tm_audio_beep(hz, ms, vol, tone);
+        if (err == ESP_OK) {
+            reply("@ok beep hz=%" PRIu32 " ms=%" PRIu32 " vol=%d %s", hz, ms, vol,
+                  tone == TM_TONE_SINE ? "sine" : "square");
+        } else {
+            reply("@err beep %s (hz 100-12000, ms 1-5000, vol 0-100)", esp_err_to_name(err));
+        }
+    } else if (strcmp(c, "sweep") == 0 && argc >= 4) {
+        esp_err_t err = tm_audio_sweep((uint32_t)atoi(argv[1]), (uint32_t)atoi(argv[2]), (uint32_t)atoi(argv[3]),
+                                       argc >= 5 ? atoi(argv[4]) : 50);
+        if (err == ESP_OK) {
+            reply("@ok sweep (the log has what the microphone hears)");
+        } else {
+            reply("@err sweep %s", esp_err_to_name(err));
+        }
+    } else if (strcmp(c, "listen") == 0 && argc >= 2) {
+        float line_db = argc >= 3 ? strtof(argv[2], NULL) : -12.0f;
+        tm_audio_listen((uint32_t)atoi(argv[1]), line_db);
+        reply("@ok listen %d s line=%.1f dBFS (sounds in the log)", atoi(argv[1]), line_db);
+    } else if (strcmp(c, "vol") == 0 && argc == 2) {
+        tm_audio_set_out_volume(atoi(argv[1]));
+        reply("@ok vol %d", tm_audio_state().out_volume);
+    } else if (strcmp(c, "gain") == 0 && argc == 2) {
+        tm_audio_set_in_gain(strtof(argv[1], NULL));
+        reply("@ok gain %.1f dB", tm_audio_state().in_gain_db);
+    } else if (strcmp(c, "audio") == 0) {
+        cmd_audio();
+    } else {
+        reply("@err unknown %s", c);
+    }
+    return strncmp(out, "@ok", 3) == 0;
+}
+
+/* The reader's stack in internal RAM: lastreset reads the stored dump, which maps the flash (ADR-030) */
+static const rc_serial_config_t READER = {
+    .execute = execute,
+    .stack_size = 8192,
+    .stack_caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT,
+    .priority = 2,
+    .read_wait_ms = 1000,
+};
+
+void tm_remote_start(void) {
+    if (rc_serial_start(&READER) != ESP_OK) {
+        printf("remote control: no memory\n");
+    }
+}

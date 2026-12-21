@@ -1,0 +1,57 @@
+/*
+ * The timer's sound (ADR-036): the ES8311's speaker and microphone on one I2S port, so a beep played and a sound heard
+ * are on one sample clock. One task owns the codec; the beep, the sweep and the listening are asked of it.
+ *
+ * What it logs (one line each, the tag "tm_audio"), times in ms of the sample clock from the listening's start:
+ *   sound t=<ms> peak=<dBFS> rise_us=<to the peak> clip_ms=<at full scale> len_ms=<above the line>
+ *   floor rms=<dBFS> peak=<dBFS>          each second of listening
+ *   beep t=<ms> hz=<hz> ms=<ms>           when a beep's first sample is written, on the listening's clock
+ *   sweep hz=<hz> mic=<dBFS>              every 50 ms of a sweep: what the microphone hears of the speaker
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "esp_err.h"
+
+#define TM_AUDIO_RATE   48000
+
+typedef enum {
+    TM_TONE_SQUARE = 0,     /* the loudest for its peak, as commercial timers' beeps */
+    TM_TONE_SINE = 1,
+} tm_tone_t;
+
+typedef struct {
+    bool up;                /* the codec answered and its I2S runs */
+    bool listening;
+    uint32_t listen_left_ms;
+    float line_db;          /* what counts as a sound */
+    uint32_t sounds;        /* sounds heard in this listening */
+    float floor_db;         /* the last second's RMS */
+    float peak_db;          /* the last second's peak */
+    int out_volume;         /* 0 to 100 */
+    float in_gain_db;
+    uint64_t samples;       /* read since start: the sample clock */
+} tm_audio_state_t;
+
+/* A sound heard, for the timer's own use (the run's task) */
+typedef void (*tm_sound_cb_t)(uint64_t at_sample, float peak_db, uint32_t clip_samples, void *ctx);
+
+esp_err_t tm_audio_start(void);
+
+/* A beep: hz, ms, volume 0 to 100 of full scale, square or sine. Returns at once; the audio task plays it */
+esp_err_t tm_audio_beep(uint32_t hz, uint32_t ms, int volume, tm_tone_t tone);
+
+/* A sweep from hz_from to hz_to over ms, logged as the microphone hears it */
+esp_err_t tm_audio_sweep(uint32_t hz_from, uint32_t hz_to, uint32_t ms, int volume);
+
+/* Listen for s seconds (0 stops), a sound being anything over line_db (dBFS) */
+void tm_audio_listen(uint32_t seconds, float line_db);
+
+void tm_audio_set_out_volume(int volume);
+void tm_audio_set_in_gain(float db);
+
+void tm_audio_set_sound_cb(tm_sound_cb_t cb, void *ctx);
+
+tm_audio_state_t tm_audio_state(void);
