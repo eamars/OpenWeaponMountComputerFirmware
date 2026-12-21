@@ -1,5 +1,29 @@
 # ADR-036 progress
 
+## 2026-12-21: the timer over Wi-Fi (step 4)
+
+The owner asked for the remote control over Wi-Fi first, so the timer can be driven with no cable (and no whine).
+
+**Built**
+- The unit's remote control over Wi-Fi (`rc_net`, ADR-013) is shared now, in `components/rc_net`: the second device
+  to use it moved it, as AGENTS.md asks. Its code is the unit's; a device gives it its commands, its task's stack and
+  why it restarted (`rc_net_config_t`), as it gives them to the serial reader. The unit uses it unchanged, and builds.
+- The timer on the network through the shared Wi-Fi service, under its own names: `OWMC_TIMER_<n>` while it is set
+  up, `owmc-timer-<n>` on the network. It is set up from a phone as a unit is: the check screen shows the provisioning
+  app's QR code (the unit's text, now one format in `wifi_provision.h` for both) with the network and its code under
+  it, and the timer's name and address once it has joined.
+- The remote control over Wi-Fi on the timer: off at first and kept once switched (`wifi rc 1`), as the unit's switch.
+  `wifi` says where Wi-Fi stands; `wifi on|off` the radio; `wifi forget` sets it up anew. `state` says `wifi=` and
+  `rc_wifi=`. Its commands now run one at a time under a lock, since two transports call them.
+- Wi-Fi takes about 90 KB of the timer's internal RAM (215 KB free before, 127 KB after); the app is 1.9 MB of 4 MB.
+
+**Proven on the StopWatch:** set up from the owner's phone twice, once by its name and code, once by scanning the
+QR code; `rc_run.py find` lists it; `scenario timer_bringup --host owmc-timer-<n>.local` passes with no cable to
+the PC (on a charging stand): the beep heard 38 ms after it starts and the sweep, as over USB.
+
+**Not yet proven:** the unit with the shared `rc_net` on a unit (built only). On battery, the bus scan found three
+more addresses (0x2F, 0x30, 0x47) than on USB: not explained.
+
 ## 2026-12-21: the first StopWatch (step 4)
 
 A StopWatch arrived on the owner's desk the same day. Its factory flash was read whole before anything was written
@@ -26,11 +50,11 @@ twice the same:
 - `rc_run.py` did not know the timer's answers (`@ok timer` to `state`, and its own commands), so no session with a
   StopWatch could start: added. `pin <PYG> <0|1>` sets an expander pin by hand, for bring-up.
 
-**A whine on USB, not the firmware's:** the StopWatch whines about 30 s after it is plugged into a PC, with our
-firmware and with M5Stack's, and stops when it is unplugged. Found by taking parts out one at a time (the screen, the
-codec, the board's set-up: the whine stayed with each gone) and then by the owner unplugging it. The firmware's
-`charging=` (the power manager's G2) said 0 while it whined, so what that pin tells is not yet known. The measuring of
-step 3 is done on the battery.
+**A whine on USB, not the firmware's:** the StopWatch whines while it is on USB and its charger is not charging (the
+battery full), with our firmware and with M5Stack's; while it charges, and off USB, it is quiet (the owner, by ear).
+Found by taking parts out one at a time (the screen, the codec, the board's set-up: the whine stayed with each gone),
+then M5Stack's own firmware, then the owner unplugging it and watching it charge. The firmware's `charging=` (the power
+manager's G2) agrees: 0 while it whined. The measuring of step 3 is done on the battery, or on USB while it charges.
 
 **Still open from the boot log:** one of the expander's writes in its power-on fails (the parts it sets all work);
 `swap_xy is not supported` from the panel's driver; the codec's driver disables an I2S channel not yet enabled

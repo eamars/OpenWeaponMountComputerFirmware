@@ -1,13 +1,14 @@
 /*
  * The shot timer (ADR-036) on the M5Stack StopWatch: the console, the settings, the board (its power manager and
- * expander), the screen, the sound, the buttons, the remote control. Start-up order and wiring only; each part lives in
- * its own role's folder (ADR-012). Nothing here waits on a part that may be missing: without a screen, a touch or a
- * codec the timer starts all the same, and says what it lacks in its log and to the remote control's `state`.
+ * expander), the screen, the sound, the buttons, Wi-Fi, the remote control. Start-up order and wiring only; each part
+ * lives in its own role's folder (ADR-012). Nothing here waits on a part that may be missing: without a screen, a touch
+ * or a codec the timer starts all the same, and says what it lacks in its log and to the remote control's `state`.
  */
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
 #include "esp_app_desc.h"
 #include "esp_chip_info.h"
+#include "esp_event.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
 #include "esp_psram.h"
@@ -18,6 +19,7 @@
 #include "tm_audio.h"
 #include "tm_board.h"
 #include "tm_display.h"
+#include "tm_network.h"
 #include "tm_remote.h"
 #include "tm_check.h"
 
@@ -58,6 +60,7 @@ void app_main(void) {
         err = nvs_flash_init();
     }
     ESP_ERROR_CHECK(err);
+    ESP_ERROR_CHECK(esp_event_loop_create_default());
 
     /* the remote control first, so a timer whose screen or sound fails can still be asked what failed */
     tm_remote_start();
@@ -72,6 +75,12 @@ void app_main(void) {
         }
         tm_board_buttons_start(button_log_cb, NULL);
         tm_audio_start();
+    }
+    /* the network last, its internal memory taken after the screen's and the sound's; then the remote control over it */
+    if (tm_network_start() == ESP_OK) {
+        tm_remote_start_wifi();
+    } else {
+        ESP_LOGE(TAG, "Wi-Fi did not start");
     }
     ESP_LOGI(TAG, "started");
 }

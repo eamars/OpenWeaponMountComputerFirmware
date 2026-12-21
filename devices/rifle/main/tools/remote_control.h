@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include "esp_err.h"
 #include "rc_serial.h"
+#include "rc_net.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -49,6 +50,9 @@ bool remote_control_execute(const char *line, char *reply, size_t reply_size, re
 
 // The reader on the USB console with the unit's commands, for rc_serial_start() (components/rc_core)
 extern const rc_serial_config_t remote_control_serial;
+
+// The same commands over Wi-Fi (components/rc_net; ADR-013)
+extern const rc_net_config_t remote_control_net;
 
 // Shared state, defined in remote_control.c
 extern remote_control_config_t remote_control_config;

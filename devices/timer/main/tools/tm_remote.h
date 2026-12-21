@@ -1,14 +1,18 @@
 /*
- * The timer's remote control over its USB-C console (ADR-036), in the unit's protocol, so
+ * The timer's remote control over its USB-C console and over Wi-Fi (ADR-036), in the unit's protocol, so
  * tools/remote_control/rc_run.py drives it as it does the unit and the station: one command a line, one "@ok ..." or
  * "@err ..." reply; a snap's copy of the screen comes first as "@snap <w> <h> rgb565rle" and base64 "@sd" lines.
  *
  * Commands: help, state, snap, tap <x> <y> [ms], lastreset, reboot; the board: power, off, i2c, reg <pm|ioe> <hex>,
  * bright <0-255>, vib <ms> [duty], touch <s>; the sound (ADR-036 step 3): beep [hz ms [vol [sine]]],
  * sweep <from_hz> <to_hz> <ms> [vol], listen <s> [line_db] (0 s stops), vol <0-100>, gain <db>, audio; the timer:
- * face (its face in place of the check), check, button <blue|yellow> [hold], shot (a shot heard now).
+ * face (its face in place of the check), check, button <blue|yellow> [hold], shot (a shot heard now); the network:
+ * wifi [on|off|rc <0|1>|forget], the radio, the remote control over it (kept; off at first) and setting it up anew.
  */
 #pragma once
 
 /* Starts reading commands from the console; the console's driver is installed first (app_main) */
 void tm_remote_start(void);
+
+/* The same commands over Wi-Fi, when switched on: after the network has started (tm_network_start) */
+void tm_remote_start_wifi(void);

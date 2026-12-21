@@ -17,9 +17,6 @@
 #include "esp_wifi.h"
 #include "lwip/sockets.h"
 
-#include "app_cfg.h"
-#include "crash_report.h"
-#include "remote_control.h"
 #include "wifi.h"
 
 #define TAG "RCNet"
@@ -32,9 +29,9 @@
 // A send that cannot go out in this time (the host stopped reading) ends the connection
 #define RC_NET_SEND_TIMEOUT_MS 2000
 
-// The log kept for the client: the newest lines, kept while no client is connected (what the unit logged during
+// The log kept for the client: the newest lines, kept while no client is connected (what the device logged during
 // an idle is read after the wake). Lines are cut at RC_NET_LOG_LINE_MAX. In PSRAM, sized for an hour of a flickering
-// USB supply (about 3 KB a minute), so a unit that could not be reached for a while still has its log (ADR-024).
+// USB supply (about 3 KB a minute), so a device that could not be reached for a while still has its log (ADR-024).
 // It outlives a restart: in PSRAM the boot does not clear, each line written through the cache (a reset by the
 // watchdog's hardware stage loses what the cache holds), kept at boot when its check word agrees. So the lines before a
 // freeze that ended in a reset are read after it
@@ -66,8 +63,9 @@ static portMUX_TYPE log_lock = portMUX_INITIALIZER_UNLOCKED;
 
 static vprintf_like_t console_vprintf = NULL;
 static SemaphoreHandle_t log_format_lock = NULL;
-HEAPS_CAPS_ATTR static char log_line[RC_NET_LOG_LINE_MAX];
+EXT_RAM_BSS_ATTR static char log_line[RC_NET_LOG_LINE_MAX];
 
+static const rc_net_config_t *rc_net_config = NULL;
 static volatile bool rc_net_enabled = false;
 static TaskHandle_t rc_net_task_handle = NULL;
 
@@ -124,7 +122,7 @@ static void log_ring_restore(void) {
         log_state.check == (RC_NET_LOG_MAGIC ^ log_start ^ ~log_used)) {
         char line[160];
         int n = snprintf(line, sizeof(line), "---- restart (%s); the lines above are from before it ----\n",
-                         crash_report_last_reset());
+                         rc_net_config->last_reset ? rc_net_config->last_reset() : "?");
         if (n > 0) {
             const size_t len = (size_t) n < sizeof(line) ? (size_t) n : sizeof(line) - 1;
             log_ring_write_back(log_ring_put_locked(line, len), len);
@@ -255,10 +253,10 @@ typedef struct {
     bool broken;    // a send failed: closed after the command
 } rc_net_client_t;
 
-HEAPS_CAPS_ATTR static char rc_net_line[REMOTE_CONTROL_LINE_MAX + 1];
-HEAPS_CAPS_ATTR static char rc_net_reply[RC_NET_REPLY_SIZE];
-HEAPS_CAPS_ATTR static char rc_net_tx[RC_NET_REPLY_SIZE + 2];
-HEAPS_CAPS_ATTR static char rc_net_log_chunk[RC_NET_LOG_CHUNK];
+EXT_RAM_BSS_ATTR static char rc_net_line[RC_LINE_MAX + 1];
+EXT_RAM_BSS_ATTR static char rc_net_reply[RC_NET_REPLY_SIZE];
+EXT_RAM_BSS_ATTR static char rc_net_tx[RC_NET_REPLY_SIZE + 2];
+EXT_RAM_BSS_ATTR static char rc_net_log_chunk[RC_NET_LOG_CHUNK];
 
 
 static bool send_all(int fd, const char *data, size_t len) {
@@ -288,7 +286,7 @@ static void client_send_line(rc_net_client_t *client, const char *line) {
 }
 
 
-// remote_control_write_fn: the snap's data lines
+// rc_line_fn: the snap's data lines
 static void rc_net_write_line(const char *line, void *ctx) {
     client_send_line((rc_net_client_t *) ctx, line);
 }
@@ -361,7 +359,7 @@ static void client_read(rc_net_client_t *client, size_t *line_len, bool *discard
                 rc_net_line[*line_len] = '\0';
                 // The log written so far goes out first, so lines arrive in the order they happened
                 client_send_log(client);
-                remote_control_execute(rc_net_line, rc_net_reply, sizeof(rc_net_reply), rc_net_write_line, client);
+                rc_net_config->execute(rc_net_line, rc_net_reply, sizeof(rc_net_reply), rc_net_write_line, client);
                 client_send_line(client, rc_net_reply);
             }
             *line_len = 0;
@@ -371,7 +369,7 @@ static void client_read(rc_net_client_t *client, size_t *line_len, bool *discard
         if (*discarding) {
             continue;
         }
-        if (*line_len == REMOTE_CONTROL_LINE_MAX) {
+        if (*line_len == RC_LINE_MAX) {
             *discarding = true;
             *line_len = 0;
             client_send_line(client, "@err too_long");
@@ -404,7 +402,7 @@ static int listen_open(void) {
 }
 
 
-// While the switch is on and the unit has an address
+// While the switch is on and the device has an address
 static void serve(void) {
     int listen_fd = listen_open();
     if (listen_fd < 0) {
@@ -488,18 +486,22 @@ static void rc_net_task(void *p) {
 }
 
 
-esp_err_t rc_net_init(void) {
+esp_err_t rc_net_init(const rc_net_config_t *config) {
     if (rc_net_task_handle != NULL) {
         return ESP_OK;
     }
+    if (config == NULL || config->execute == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    rc_net_config = config;
     log_format_lock = xSemaphoreCreateMutex();
     if (log_format_lock == NULL) {
         return ESP_ERR_NO_MEM;
     }
     log_ring_restore();
 
-    BaseType_t created = xTaskCreateWithCaps(rc_net_task, "rc_net", REMOTE_CONTROL_TASK_STACK, NULL, RC_NET_TASK_PRIORITY,
-                                             &rc_net_task_handle, HEAPS_CAPS_ALLOC_DEFAULT_FLAGS);
+    BaseType_t created = xTaskCreateWithCaps(rc_net_task, "rc_net", config->stack_size, NULL, RC_NET_TASK_PRIORITY,
+                                             &rc_net_task_handle, config->stack_caps);
     if (created != pdPASS) {
         rc_net_task_handle = NULL;
         ESP_LOGE(TAG, "Failed to create the task");

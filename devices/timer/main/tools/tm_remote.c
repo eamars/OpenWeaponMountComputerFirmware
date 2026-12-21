@@ -17,10 +17,13 @@
 #include "esp_lvgl_port.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "common.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "lvgl.h"
 #include "rc_lvgl.h"
+#include "rc_net.h"
 #include "rc_pointer.h"
 #include "rc_serial.h"
 #include "rc_snap.h"
@@ -28,10 +31,22 @@
 #include "tm_board.h"
 #include "tm_display.h"
 #include "tm_face.h"
+#include "tm_network.h"
 
 #define LVGL_WAIT_MS 3000
 
-/* The command being run: where its reply goes, and its lines before the reply (a snap's). One command at a time */
+/* The command being run: where its reply goes, and its lines before the reply (a snap's). One command at a time,
+ * over USB or Wi-Fi: execute() holds s_one while it runs */
+static SemaphoreHandle_t s_one;
+
+/* The remote control over Wi-Fi, switched on by `wifi rc 1` and kept: off at first, since anyone on the network could
+ * then send commands (as the unit's switch) */
+#define CONFIG_NS "tm_rc"
+typedef struct {
+    bool wifi;
+} tm_rc_config_t;
+static const tm_rc_config_t CONFIG_DEFAULT = {.wifi = false};
+static tm_rc_config_t s_config;
 static char *s_reply;
 static size_t s_reply_size;
 static rc_line_fn s_write;
@@ -73,12 +88,12 @@ static void cmd_state(void) {
     tm_display_state_t d = tm_display_state();
     tm_audio_state_t a = tm_audio_state();
     reply("@ok timer version=%s screen=%s touch=%s touches=%" PRIu32 " audio=%s pmic=%s expander=%s battery_mv=%u "
-          "vin_mv=%u charging=%d yellow=%d blue=%d int_free=%u psram_free=%u up_s=%" PRId64 " reset=%s",
+          "vin_mv=%u charging=%d yellow=%d blue=%d int_free=%u psram_free=%u up_s=%" PRId64 " reset=%s wifi=%s rc_wifi=%d",
           esp_app_get_description()->version, d.panel ? "yes" : "no", d.touch, d.touches, a.up ? "yes" : "no",
           p.pmic ? "yes" : "no", p.expander ? "yes" : "no", p.battery_mv, p.vin_mv, p.charging,
           tm_board_button_down(TM_BUTTON_ID_YELLOW), tm_board_button_down(TM_BUTTON_ID_BLUE),
           (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
-          esp_timer_get_time() / 1000000, reset_name(esp_reset_reason()));
+          esp_timer_get_time() / 1000000, reset_name(esp_reset_reason()), tm_network().state, s_config.wifi);
 }
 
 static void cmd_lastreset(void) {
@@ -230,8 +245,32 @@ static void off_task(void *arg) {
     tm_board_power_off();
 }
 
-static bool execute(const char *command, char *out, size_t out_size, rc_line_fn write, void *write_ctx) {
+/* wifi: where it stands; wifi on|off: the radio; wifi rc 0|1: the remote control over it; wifi forget: set up anew */
+static void cmd_wifi(int argc, char **argv) {
+    if (argc == 2 && (strcmp(argv[1], "on") == 0 || strcmp(argv[1], "off") == 0)) {
+        tm_network_radio(strcmp(argv[1], "on") == 0);
+    } else if (argc == 3 && strcmp(argv[1], "rc") == 0) {
+        s_config.wifi = atoi(argv[2]) != 0;
+        esp_err_t err = save_config(CONFIG_NS, &s_config, sizeof s_config);
+        rc_net_set_enabled(s_config.wifi);
+        if (err != ESP_OK) {
+            reply("@err wifi rc not saved: %s", esp_err_to_name(err));
+            return;
+        }
+    } else if (argc == 2 && strcmp(argv[1], "forget") == 0) {
+        tm_network_forget();
+    } else if (argc != 1) {
+        reply("@err wifi [on|off|rc <0|1>|forget]");
+        return;
+    }
+    tm_network_t n = tm_network();
+    reply("@ok wifi=%s rc=%d host=%s.local ip=%s setup=%s pop=%s", n.state, s_config.wifi, n.host,
+          n.address[0] ? n.address : "-", n.setup_name[0] ? n.setup_name : "-", n.pop[0] ? n.pop : "-");
+}
+
+static bool execute_one(const char *command, char *out, size_t out_size, rc_line_fn write, void *write_ctx) {
     char line[RC_LINE_MAX + 1];                 /* cut into words in place */
+    char *rest = NULL;
     snprintf(line, sizeof line, "%s", command);
     s_reply = out;
     s_reply_size = out_size;
@@ -239,7 +278,7 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     s_write_ctx = write_ctx;
     char *argv[6] = {0};
     int argc = 0;
-    for (char *t = strtok(line, " "); t && argc < 6; t = strtok(NULL, " ")) {
+    for (char *t = strtok_r(line, " ", &rest); t && argc < 6; t = strtok_r(NULL, " ", &rest)) {
         argv[argc++] = t;
     }
     const char *c = argc ? argv[0] : "";
@@ -247,7 +286,9 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         reply("@err empty");
     } else if (strcmp(c, "help") == 0) {
         reply("@ok help state snap tap lastreset reboot power off i2c reg pin bright vib touch beep sweep listen vol "
-              "gain audio face check button shot");
+              "gain audio face check button shot wifi");
+    } else if (strcmp(c, "wifi") == 0) {
+        cmd_wifi(argc, argv);
     } else if (strcmp(c, "pin") == 0 && argc == 3) {
         /* an expander pin by its schematic name (PYG2 to PYG14), for bring-up: a part's supply or enable by hand */
         int pyg = atoi(argv[1]);
@@ -351,7 +392,18 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     return strncmp(out, "@ok", 3) == 0;
 }
 
-/* The reader's stack in internal RAM: lastreset reads the stored dump, which maps the flash (ADR-030) */
+static bool execute(const char *command, char *out, size_t out_size, rc_line_fn write, void *write_ctx) {
+    xSemaphoreTake(s_one, portMAX_DELAY);
+    bool ok = execute_one(command, out, out_size, write, write_ctx);
+    xSemaphoreGive(s_one);
+    return ok;
+}
+
+static const char *last_reset(void) {
+    return reset_name(esp_reset_reason());
+}
+
+/* The readers' stacks in internal RAM: lastreset reads the stored dump, which maps the flash (ADR-030) */
 static const rc_serial_config_t READER = {
     .execute = execute,
     .stack_size = 8192,
@@ -360,8 +412,25 @@ static const rc_serial_config_t READER = {
     .read_wait_ms = 1000,
 };
 
+static const rc_net_config_t NET = {
+    .execute = execute,
+    .stack_size = 8192,
+    .stack_caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT,
+    .last_reset = last_reset,
+};
+
 void tm_remote_start(void) {
-    if (rc_serial_start(&READER) != ESP_OK) {
+    s_one = xSemaphoreCreateMutex();
+    if (s_one == NULL || rc_serial_start(&READER) != ESP_OK) {
         printf("remote control: no memory\n");
     }
+}
+
+void tm_remote_start_wifi(void) {
+    load_config(CONFIG_NS, &s_config, &CONFIG_DEFAULT, sizeof s_config);
+    if (rc_net_init(&NET) != ESP_OK) {
+        printf("remote control over Wi-Fi: no memory\n");
+        return;
+    }
+    rc_net_set_enabled(s_config.wifi);
 }
