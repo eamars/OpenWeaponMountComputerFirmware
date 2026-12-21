@@ -13,7 +13,8 @@
 /* The sample clock now: samples since the codec started */
 uint64_t tm_platform_samples(void);
 
-/* A beep: its first sample is reported to the run (tm_run_beep_started) once it is played */
+/* A beep: its first sample, where it is heard, is reported to the run (tm_run_beep_started); the timer's own beeps
+ * are never reported as sounds */
 void tm_platform_beep(uint32_t hz, uint32_t ms);
 
 /* The battery, 0 to 100, or -1 when unknown */

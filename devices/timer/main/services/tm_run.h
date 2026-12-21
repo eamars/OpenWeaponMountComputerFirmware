@@ -62,8 +62,8 @@ void tm_run_set_timer(tm_timer_t timer);
 /* What the run is told */
 /* A press, as it goes down; held: the same press still down 1 s later (it matters only for PRS's Stop) */
 void tm_run_button(tm_button_t button, bool held);
-void tm_run_sound(uint64_t at_sample);                 /* a sound heard, at its first sample over the line */
-void tm_run_beep_started(uint64_t at_sample);          /* the beep's first sample, as the codec played it */
+void tm_run_sound(uint64_t at_sample);                 /* a sound heard, never the timer's own beep */
+void tm_run_beep_started(uint64_t at_sample);          /* the beep's first sample, as the microphone heard it */
 void tm_run_tick(void);                                /* the clock: call every 10 to 50 ms */
 
 /* Called whenever the run changed, from the run's task (one listener: the screens) */

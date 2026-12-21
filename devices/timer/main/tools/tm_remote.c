@@ -231,6 +231,86 @@ static void cmd_face(bool face) {
     reply("@ok %s", face ? "face" : "check");
 }
 
+/* ---- the run ------------------------------------------------------------------------------------------------------- */
+
+typedef struct {
+    bool shown;
+    tm_run_t run;
+} run_copy_t;
+
+static run_copy_t s_run_copy;           /* one command at a time (s_one) */
+
+static void run_copy_job(void *arg) {
+    (void)arg;
+    s_run_copy.shown = tm_face_shown();
+    s_run_copy.run = *tm_run_get();
+}
+
+/* The run as it stands: its state and each shot's time from the beep (PRS: +hit, +late) */
+static void cmd_run(void) {
+    if (!lv_display_get_default() || !in_lvgl(run_copy_job, NULL)) {
+        reply("@err busy");
+        return;
+    }
+    static const char *STATES[] = {"ready", "standby", "running"};
+    const tm_run_t *r = &s_run_copy.run;
+    size_t len = (size_t)snprintf(s_reply, s_reply_size,
+                                  "@ok run face=%d timer=%s state=%s string=%" PRIu32 " result=%d shots=%" PRIu32
+                                  " elapsed_ms=%" PRIu32 " at_ms=",
+                                  s_run_copy.shown, r->timer == TM_TIMER_PRS ? "prs" : "ipsc", STATES[r->state],
+                                  r->string_no, r->has_result, r->shots, r->elapsed_ms);
+    for (uint32_t i = 0; i < r->shots && len + 24 < s_reply_size; i++) {
+        len += (size_t)snprintf(s_reply + len, s_reply_size - len, "%s%" PRIu32 "%s%s", i ? "," : "",
+                                r->shot[i].at_ms, r->shot[i].hit ? "+hit" : "", r->shot[i].late ? "+late" : "");
+    }
+    if (r->shots == 0) {
+        snprintf(s_reply + len, s_reply_size - len, "-");
+    }
+}
+
+static void timer_job(void *arg) {
+    tm_run_set_timer(*(tm_timer_t *)arg);
+}
+
+/* The timer in use, as its menu will choose it: only in Ready */
+static void cmd_timer(int argc, char **argv) {
+    tm_timer_t t = TM_TIMER_IPSC;
+    if (argc != 2 || (strcmp(argv[1], "prs") != 0 && strcmp(argv[1], "ipsc") != 0)) {
+        reply("@err timer <ipsc|prs>");
+        return;
+    }
+    t = strcmp(argv[1], "prs") == 0 ? TM_TIMER_PRS : TM_TIMER_IPSC;
+    if (!lv_display_get_default() || !in_lvgl(timer_job, &t) || !in_lvgl(run_copy_job, NULL)) {
+        reply("@err busy");
+        return;
+    }
+    if (s_run_copy.run.timer != t) {
+        reply("@err timer: changed only in Ready");
+        return;
+    }
+    reply("@ok timer %s", argv[1]);
+}
+
+/* Start a string whose shots the timer plays itself: clicks at every multiple of every_ms from the beep */
+static void cmd_drill(int argc, char **argv) {
+    uint32_t clicks = argc >= 2 ? (uint32_t)strtoul(argv[1], NULL, 10) : 5;
+    uint32_t every = argc >= 3 ? (uint32_t)strtoul(argv[2], NULL, 10) : 1000;
+    if (!lv_display_get_default() || !in_lvgl(run_copy_job, NULL)) {
+        reply("@err busy");
+        return;
+    }
+    if (!s_run_copy.shown || s_run_copy.run.state != TM_STATE_READY) {
+        reply("@err drill: the face in Ready first");
+        return;
+    }
+    if (tm_audio_drill(clicks, every) != ESP_OK) {
+        reply("@err drill <clicks 1-20> <every_ms 500-5000>");
+        return;
+    }
+    tm_face_press(TM_BUTTON_BLUE, false);
+    reply("@ok drill clicks=%" PRIu32 " every_ms=%" PRIu32, clicks, every);
+}
+
 /* ---- the reader ----------------------------------------------------------------------------------------------------- */
 
 static void reboot_task(void *arg) {
@@ -286,7 +366,7 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
         reply("@err empty");
     } else if (strcmp(c, "help") == 0) {
         reply("@ok help state snap tap lastreset reboot power off i2c reg pin bright vib touch beep sweep listen vol "
-              "gain audio face check button shot wifi");
+              "gain audio face check button shot run drill timer wifi");
     } else if (strcmp(c, "wifi") == 0) {
         cmd_wifi(argc, argv);
     } else if (strcmp(c, "pin") == 0 && argc == 3) {
@@ -386,6 +466,12 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
     } else if (strcmp(c, "shot") == 0) {
         tm_face_shot();
         reply("@ok shot");
+    } else if (strcmp(c, "run") == 0) {
+        cmd_run();
+    } else if (strcmp(c, "drill") == 0) {
+        cmd_drill(argc, argv);
+    } else if (strcmp(c, "timer") == 0) {
+        cmd_timer(argc, argv);
     } else {
         reply("@err unknown %s", c);
     }

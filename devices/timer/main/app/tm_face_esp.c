@@ -101,6 +101,10 @@ void tm_face_shot(void) {
     post(&e);
 }
 
+bool tm_face_shown(void) {
+    return s_timer != NULL;
+}
+
 void tm_face_show(bool face) {
     if (!s_queue) {
         s_queue = xQueueCreate(QUEUE_LEN, sizeof(ev_t));

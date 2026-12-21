@@ -1,5 +1,44 @@
 # ADR-036 progress
 
+## 2026-12-21: the times proven on the StopWatch (step 4)
+
+The owner asked for the timer to work, and to be proven to, before it works with the rifle's unit.
+
+**Put right**
+- **It starts on the timer's face.** It started on the bring-up check, left only by the remote control's `face`;
+  the check is now behind `check`.
+- **A line below the pill.** LVGL drew a frame of 468 rows on a panel of 466: the last strip of each frame ran past
+  the panel's end and showed as a line under the timer's name, not in a snap. The frame is 466 rows; its size and the
+  round's place are in one header (`tm_screen.h`) that the panel, the touch, the remote control and the PC's sim read.
+- **Shot times were about 38 ms long.** A shot is counted from the microphone's sample, but the beep was counted from
+  when its first block was written, and it plays only after the blocks queued before it, a wait that is not fixed.
+  The beep's moment is now where the microphone hears it, on the same clock as the shots: the first sample within
+  12 dB of the peak in the 100 ms after its write. Not heard, the last heard beep's lateness stands in, and the log
+  says `heard=0`.
+- **The amplifier was still starting.** With the AW8737A switched on 20 ms before a beep, the beep's first 17 ms were
+  quiet: shots read 17 ms short against the timer's own clicks. On 80 ms before, they read 1 ms short (the beep's
+  2.5 ms fade-in).
+- **The timer's own beeps were shots.** The run ignored sounds only in the 380 ms after the start beep, so PRS's
+  warnings and Time counted as shots. While the timer beeps, and 50 ms after, a sound now counts only when it is
+  6 dB louder than that beep at the microphone (−9.5 dBFS here), so a shot at Time, inside its 1.2 s beep, still
+  counts. That a rifle near the timer is that loud is for the range test.
+
+**Built**
+- `run`: the run's state and each shot's time from the beep; `timer <ipsc|prs>` in Ready, until the menu is built.
+- `drill [clicks [every_ms]]`: Start, and after the beep the timer plays clicks of its tone at exact multiples of the
+  split from the beep's first sample, in the same stream, starting at full level as a shot does. Each must come back
+  as a shot at its click's time.
+- `scenario timer_drill`: three IPSC strings of five clicks a second apart, then a PRS stage of 90 s with twenty
+  clicks 2.9 s apart, through both warnings and Time; it fails on a shot more than 2 ms off its click, or a shot
+  more or fewer than the clicks.
+
+**Measured** (the StopWatch on its stand, charging)
+- `timer_drill` PASS: 35 shots, each 1 ms short of its click; the PRS stage 20 shots for 20 clicks, its warnings and
+  Time heard (`heard=1`) and not counted. The beep reaches the microphone 21 ms after its write.
+- In an earlier run a sound in the room (a knock: −8.3 dBFS, 2.4 ms to its peak, 6 ms long, against the clicks'
+  −9.5, 7.9 ms, 9 ms) was counted as a shot, as it should be: the timer does not yet tell a shot from other sounds.
+- `timer_bringup` PASS with the new beep line.
+
 ## 2026-12-21: the timer over Wi-Fi (step 4)
 
 The owner asked for the remote control over Wi-Fi first, so the timer can be driven with no cable (and no whine).

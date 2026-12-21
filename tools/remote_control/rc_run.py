@@ -136,6 +136,9 @@ REPLY_PREFIXES = {
     "check": "@ok check",
     "button": "@ok button",
     "shot": "@ok shot",
+    "run": "@ok run",
+    "drill": "@ok drill",
+    "timer": "@ok timer ",
 }
 FAILURE_MARKERS = (
     RESET_MARKER,
@@ -1094,14 +1097,12 @@ def scenario_timer_bringup(session: Session):
     session.command("sweep 300 8000 4000 60")
     session.pump(5.5)
     lines = session.lines[start:]
-    beep = next((float(m.group(1)) for line in lines if (m := re.search(r"beep t=(\d+)", line))), None)
-    sounds = [(float(m.group(1)), float(m.group(2))) for line in lines
-              if (m := re.search(r"sound t=(\d+) peak=(-?[\d.]+)", line))]
-    heard = next(((t, p) for t, p in sounds if beep is not None and t >= beep), None)
-    if beep is None or heard is None:
+    beep = next((m for line in lines if (m := re.search(r"beep t=\d+ hz=2700 .*heard=(\d) late_ms=([\d.]+) "
+                                                         r"mic=(-?[\d.]+)", line))), None)
+    if beep is None or beep.group(1) != "1":
         session.failures.append("the beep was not heard by the microphone")
     else:
-        print(f"READING loop beep_t={beep:.0f} heard_t={heard[0]:.0f} late_ms={heard[0] - beep:.0f} peak={heard[1]}")
+        print(f"READING loop late_ms={beep.group(2)} mic={beep.group(3)}")
     sweep = [(int(m.group(1)), float(m.group(2))) for line in lines
              if (m := re.search(r"sweep hz=(\d+) mic=(-?[\d.]+)", line))]
     if sweep:
@@ -1123,6 +1124,62 @@ def scenario_timer_bringup(session: Session):
     session.command("button blue")
     session.pump(1.0)
     session.snap(TIMER_SNAPS / "face_result.png")
+
+
+TIMER_DRILL_TOLERANCE_MS = 2      # a shot's time against the click's: the sample clock's, and where a sound starts
+
+
+def timer_run(session: Session) -> dict:
+    """The timer's `run` reply as a dict, at_ms as a list of (ms, flags)."""
+    reply = session.command("run") or ""
+    run = dict(re.findall(r"(\w+)=(\S+)", reply))
+    shots = [] if run.get("at_ms", "-") == "-" else run["at_ms"].split(",")
+    run["at_ms"] = [(int(s.split("+")[0]), s.split("+")[1:]) for s in shots]
+    return run
+
+
+def timer_drill_string(session: Session, timer: str, clicks: int, every_ms: int, wait_s: float) -> None:
+    """One drilled string: Start, the beep, the timer's own clicks as shots; each shot must be at its click's time."""
+    start = len(session.lines)
+    if not (session.command(f"drill {clicks} {every_ms}") or "").startswith("@ok"):
+        session.failures.append(f"{timer}: the drill did not start")
+        return
+    session.pump(wait_s)
+    if timer == "ipsc":
+        session.command("button blue")      # IPSC's Stop
+        session.pump(0.5)
+    run = timer_run(session)
+    beep = next((m for line in session.lines[start:]
+                 if (m := re.search(r"beep t=\d+ hz=2700 ms=300 heard=(\d) late_ms=([\d.]+)", line))), None)
+    got = [ms for ms, _ in run["at_ms"]]
+    want = [every_ms * (k + 1) for k in range(clicks)]
+    errors = [g - w for g, w in zip(got, want)]
+    late = beep.group(2) if beep else "?"
+    print(f"READING drill {timer} string={run.get('string')} state={run.get('state')} shots={len(got)}/{clicks} "
+          f"beep_heard={beep.group(1) if beep else '?'} beep_late_ms={late} errors_ms={errors}")
+    if run.get("state") != "ready" or run.get("result") != "1":
+        session.failures.append(f"{timer}: the string did not end with a result (state={run.get('state')})")
+    if len(got) != clicks:
+        session.failures.append(f"{timer}: {len(got)} shots for {clicks} clicks (the timer's own beeps are no shots)")
+    if any(abs(e) > TIMER_DRILL_TOLERANCE_MS for e in errors):
+        session.failures.append(f"{timer}: a shot's time off its click's by more than {TIMER_DRILL_TOLERANCE_MS} ms")
+
+
+def scenario_timer_drill(session: Session):
+    """The timer's times proven on a StopWatch (ADR-036): strings whose shots are the timer's own clicks, played in
+    the beep's stream at exact multiples of a split from its first sample, so a shot's time must equal its click's.
+    Three IPSC strings (each random start), then one PRS stage of 90 s through its warnings and Time, whose beeps must
+    not count. About two minutes."""
+    session.command("face")
+    session.pump(1.0)
+    session.command("timer ipsc")
+    for _ in range(3):
+        timer_drill_string(session, "ipsc", 5, 1000, 10.0)
+    session.snap(TIMER_SNAPS / "drill_ipsc.png")
+    session.command("timer prs")
+    timer_drill_string(session, "prs", 20, 2900, 97.0)  # 1 to 3 s, then the stage's 90 s, its grace, 1 s more
+    session.snap(TIMER_SNAPS / "drill_prs.png")
+    session.command("timer ipsc")
 
 
 # Profile (ADR-022): the same measurements before and after a dependency update
@@ -1224,6 +1281,7 @@ def scenario_profile(session: Session):
 
 SCENARIOS = {
     "timer_bringup": scenario_timer_bringup,
+    "timer_drill": scenario_timer_drill,
     "profile": scenario_profile,
     "layer_tour": scenario_layer_tour,
     "state_change": scenario_state_change,

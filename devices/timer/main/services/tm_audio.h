@@ -5,7 +5,9 @@
  * What it logs (one line each, the tag "tm_audio"), times in ms of the sample clock from the listening's start:
  *   sound t=<ms> peak=<dBFS> rise_us=<to the peak> clip_ms=<at full scale> len_ms=<above the line>
  *   floor rms=<dBFS> peak=<dBFS>          each second of listening
- *   beep t=<ms> hz=<hz> ms=<ms>           when a beep's first sample is written, on the listening's clock
+ *   beep t=<ms> hz=<hz> ms=<ms> heard=<0|1> late_ms=<from its write> mic=<dBFS>
+ *                                         100 ms after a beep's write: where the microphone heard it (its moment, as
+ *                                         the run takes it), or, not heard, the last heard beep's lateness after the write
  *   sweep hz=<hz> mic=<dBFS>              every 50 ms of a sweep: what the microphone hears of the speaker
  */
 #pragma once
@@ -43,6 +45,10 @@ esp_err_t tm_audio_start(void);
 /* A beep: hz, ms, volume 0 to 100 of full scale, square or sine. Returns at once; the audio task plays it */
 esp_err_t tm_audio_beep(uint32_t hz, uint32_t ms, int volume, tm_tone_t tone);
 
+/* A drill, to prove the times: the next beep is followed by `clicks` short clicks of its tone, at every multiple of
+ * every_ms (500 to 5000) from its first sample, in the same stream, so each is heard as a shot at exactly that time */
+esp_err_t tm_audio_drill(uint32_t clicks, uint32_t every_ms);
+
 /* A sweep from hz_from to hz_to over ms, logged as the microphone hears it */
 esp_err_t tm_audio_sweep(uint32_t hz_from, uint32_t hz_to, uint32_t ms, int volume);
 
@@ -54,7 +60,8 @@ void tm_audio_set_in_gain(float db);
 
 void tm_audio_set_sound_cb(tm_sound_cb_t cb, void *ctx);
 
-/* A beep's first sample, as it is written to the speaker, on the sample clock (one listener: the run) */
+/* A beep's moment: its first sample as the microphone heard it, on the sample clock, reported 100 ms after its write
+ * (one listener: the run). The timer's own beep is never a sound: while it plays a sound must be louder than it */
 typedef void (*tm_beep_cb_t)(uint64_t at_sample, void *ctx);
 void tm_audio_set_beep_cb(tm_beep_cb_t cb, void *ctx);
 

@@ -2,6 +2,11 @@
  * The timer's sound on the StopWatch: the ES8311 (0x18) through esp_codec_dev, one I2S port in both directions at 48 kHz
  * (ADR-036). The codec's supply and the amplifier are on the expander. The ES8311 arms its capture only by a write to its
  * SYSTEM register while the I2S clock runs (M5Stack's finding, M5Unified): written three times after the start.
+ *
+ * A beep reaches the speaker only once the blocks queued before it have played, some 40 ms after its write, and that
+ * wait is not fixed. So a beep's moment is where the microphone hears it, on the same sample clock as the shots: the
+ * first sample within 12 dB of the peak in the 100 ms after its write. While the timer beeps, and 50 ms after, a sound
+ * counts only when it is louder than that beep at the microphone.
  */
 #include "tm_audio.h"
 
@@ -27,8 +32,13 @@ static const char *TAG = "tm_audio";
 #define HOLD_SAMPLES        (TM_AUDIO_RATE / 20)    /* a sound ends 50 ms after its last sample over the line */
 #define RAMP_SAMPLES        (TM_AUDIO_RATE / 400)   /* a beep's edges, 2.5 ms, so it starts and ends without a click */
 #define SWEEP_REPORT        (TM_AUDIO_RATE / 20)
-#define AMP_LEAD_BLOCKS     2                   /* the amplifier on this many blocks before the first sample */
+/* The amplifier (AW8737A) on this many blocks before a tone's first sample: with 2, a beep's first 17 ms were quiet */
+#define AMP_LEAD_BLOCKS     8
 #define AMP_TAIL_MS         60
+#define ONSET_WINDOW        (TM_AUDIO_RATE / 10)    /* a beep is looked for in the 100 ms after its write */
+#define ONSET_MIN           1036                    /* -30 dBFS: a beep quieter at the microphone was not heard */
+#define OWN_TAIL            (TM_AUDIO_RATE / 20)    /* the speaker's ring and the room's echo after a beep */
+#define CLICK_SAMPLES       (TM_AUDIO_RATE / 100)   /* a drill's click: 10 ms of the beep's tone */
 #define TASK_STACK          6144
 #define TASK_PRIO           18
 
@@ -50,11 +60,15 @@ typedef struct {
     int volume;
     tm_tone_t tone;
     bool sweep;
+    uint32_t clicks;        /* a drill: clicks after the beep, at every multiple of click_every from its first sample */
+    uint32_t click_every;
 } tone_req_t;
 
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static tone_req_t s_req;
 static atomic_bool s_req_new;
+static atomic_uint s_drill_clicks;     /* the next beep's drill, asked by tm_audio_drill */
+static atomic_uint s_drill_every;
 static atomic_uint s_listen_ms;         /* asked: how long to listen, from the next block */
 static atomic_bool s_listen_new;
 
@@ -155,18 +169,37 @@ static uint32_t tone_hz(const tone_t *t) {
 
 /* One block of the tone: its pitch set once a block (a sweep steps every 10 ms), its phase in whole numbers (the
  * ESP32-S3 has no double-precision unit) */
+static uint32_t tone_total(const tone_req_t *r) {
+    return r->clicks ? r->clicks * r->click_every + CLICK_SAMPLES : r->samples;
+}
+
+/* How loud the tone is at its sample `done`, 0 to 1: the beep with ramped edges, then a drill's clicks, which start
+ * at full level as a shot does */
+static float tone_envelope(const tone_req_t *r, uint32_t done) {
+    if (done >= r->samples) {
+        uint32_t k = r->click_every ? done / r->click_every : 0;
+        uint32_t at = r->click_every ? done % r->click_every : 0;
+        if (k == 0 || k > r->clicks || at >= CLICK_SAMPLES) {
+            return 0.0f;
+        }
+        uint32_t left = CLICK_SAMPLES - at;
+        return left < RAMP_SAMPLES ? (float)left / RAMP_SAMPLES : 1.0f;
+    }
+    uint32_t left = r->samples - done;
+    return done < RAMP_SAMPLES ? (float)done / RAMP_SAMPLES : left < RAMP_SAMPLES ? (float)left / RAMP_SAMPLES : 1.0f;
+}
+
 static void tone_fill(tone_t *t, int16_t *out, int n) {
     const float full = 32767.0f * (float)t->req.volume / 100.0f;
     const uint32_t step = (uint32_t)(((uint64_t)tone_hz(t) << 32) / TM_AUDIO_RATE);
+    const uint32_t total = tone_total(&t->req);
     for (int i = 0; i < n; i++) {
-        if (!t->active || t->done >= t->req.samples) {
+        if (!t->active || t->done >= total) {
             out[i] = 0;
             t->active = false;
             continue;
         }
-        uint32_t left = t->req.samples - t->done;
-        float ramp = t->done < RAMP_SAMPLES ? (float)t->done / RAMP_SAMPLES
-                   : left < RAMP_SAMPLES ? (float)left / RAMP_SAMPLES : 1.0f;
+        float ramp = tone_envelope(&t->req, t->done);
         float v = t->req.tone == TM_TONE_SINE ? sinf((float)t->phase * (2.0f * (float)M_PI / 4294967296.0f))
                                               : (t->phase < 0x80000000u ? 1.0f : -1.0f);
         out[i] = (int16_t)(v * full * ramp);
@@ -182,6 +215,8 @@ typedef struct {
     uint64_t start;         /* the sample the listening began at */
     uint64_t end;
     int32_t line;
+    uint64_t own_until;     /* the timer's own beep, heard until this sample: a sound must be louder than own_line */
+    int32_t own_line;
     /* the sound being heard */
     bool in_sound;
     uint64_t s0;
@@ -214,7 +249,8 @@ static void listen_block(listen_t *l, const int16_t *in, int n, uint64_t first) 
         uint64_t at = first + (uint64_t)i;
         l->sum_sq += (uint64_t)((uint32_t)a * (uint32_t)a);
         l->sec_peak = a > l->sec_peak ? a : l->sec_peak;
-        if (a >= l->line) {
+        int32_t line = at < l->own_until && l->own_line > l->line ? l->own_line : l->line;
+        if (a >= line) {
             if (!l->in_sound) {
                 l->in_sound = true;
                 l->s0 = at;
@@ -247,6 +283,48 @@ static void listen_block(listen_t *l, const int16_t *in, int n, uint64_t first) 
     }
 }
 
+/* ---- the beep as heard ---------------------------------------------------------------------------------------------- */
+
+typedef struct {
+    bool on;                /* the microphone's samples after a beep's write being kept */
+    bool beep;              /* a beep (its moment reported), not a sweep */
+    uint64_t from;          /* the sample the write was at: the window's first */
+    uint32_t n;
+    uint32_t hz;
+    uint32_t ms;
+} onset_t;
+
+static int16_t s_onset[ONSET_WINDOW];
+static uint32_t s_late;                 /* the last heard beep's samples from its write to the microphone */
+static int32_t s_own_line = CLIP;       /* during a beep, a sound must reach this: until one is heard, full scale */
+
+static void onset_found(const onset_t *o, listen_t *l) {
+    int32_t peak = 0;
+    for (uint32_t i = 0; i < ONSET_WINDOW; i++) {
+        int32_t a = s_onset[i] < 0 ? -(int32_t)s_onset[i] : s_onset[i];
+        peak = a > peak ? a : peak;
+    }
+    bool heard = peak >= ONSET_MIN;
+    if (heard) {
+        uint32_t i = 0;
+        while (i < ONSET_WINDOW && (s_onset[i] < 0 ? -(int32_t)s_onset[i] : s_onset[i]) < peak / 4) {
+            i++;
+        }
+        s_late = i;
+        if (o->beep) {
+            s_own_line = peak * 2 < CLIP ? peak * 2 : CLIP;     /* 6 dB over the beep at the microphone */
+            l->own_line = s_own_line;
+        }
+    }
+    uint64_t at = o->from + s_late;
+    if (o->beep && s_beep_cb) {
+        s_beep_cb(at, s_beep_ctx);
+    }
+    uint32_t t_ms = l->on && at >= l->start ? (uint32_t)((at - l->start) * 1000 / TM_AUDIO_RATE) : 0;
+    ESP_LOGI(TAG, "beep t=%" PRIu32 " hz=%" PRIu32 " ms=%" PRIu32 " heard=%d late_ms=%.1f mic=%.1f", t_ms, o->hz,
+             o->ms, heard, s_late * 1000.0f / TM_AUDIO_RATE, db((float)peak));
+}
+
 /* ---- the task ------------------------------------------------------------------------------------------------------- */
 
 static void audio_task(void *arg) {
@@ -255,6 +333,7 @@ static void audio_task(void *arg) {
     static int16_t out[BLOCK];
     tone_t tone = {0};
     listen_t l = {0};
+    onset_t o = {0};
     for (;;) {
         size_t got = 0;
         if (i2s_channel_read(s_rx, in, sizeof in, &got, 100) != ESP_OK || got == 0) {
@@ -275,6 +354,15 @@ static void audio_task(void *arg) {
             s_state.listening = l.on;
         }
         listen_block(&l, in, n, first);
+        if (o.on) {
+            uint32_t take = ONSET_WINDOW - o.n < (uint32_t)n ? ONSET_WINDOW - o.n : (uint32_t)n;
+            memcpy(&s_onset[o.n], in, take * sizeof in[0]);
+            o.n += take;
+            if (o.n >= ONSET_WINDOW) {
+                o.on = false;
+                onset_found(&o, &l);
+            }
+        }
         if (l.on && s_state.samples >= l.end) {
             if (l.in_sound) {
                 sound_end(&l);
@@ -302,13 +390,13 @@ static void audio_task(void *arg) {
             memset(out, 0, (size_t)n * sizeof out[0]);
             size_t wrote = 0;
             i2s_channel_write(s_tx, out, (size_t)n * sizeof out[0], &wrote, 50);
-            if (--tone.lead == 0) {
-                if (s_beep_cb && !tone.req.sweep) {
-                    s_beep_cb(s_state.samples, s_beep_ctx);     /* the next block written is the tone's first */
+            if (--tone.lead == 0) {                         /* the next block written is the tone's first */
+                o = (onset_t){.on = true, .beep = !tone.req.sweep, .from = s_state.samples, .hz = tone.req.hz_from,
+                              .ms = tone.req.samples * 1000 / TM_AUDIO_RATE};
+                if (o.beep) {
+                    l.own_until = o.from + ONSET_WINDOW + tone.req.samples + OWN_TAIL;
+                    l.own_line = s_own_line;
                 }
-                uint32_t t_ms = l.on ? (uint32_t)((s_state.samples - l.start) * 1000 / TM_AUDIO_RATE) : 0;
-                ESP_LOGI(TAG, "beep t=%" PRIu32 " hz=%" PRIu32 " ms=%" PRIu32, t_ms, tone.req.hz_from,
-                         tone.req.samples * 1000 / TM_AUDIO_RATE);
             }
         } else if (tone.active) {
             uint32_t hz = tone_hz(&tone);
@@ -357,8 +445,18 @@ esp_err_t tm_audio_beep(uint32_t hz, uint32_t ms, int volume, tm_tone_t tone) {
         return ESP_ERR_INVALID_ARG;
     }
     tone_req_t r = {.hz_from = hz, .hz_to = hz, .samples = ms * (TM_AUDIO_RATE / 1000), .volume = volume,
-                    .tone = tone};
+                    .tone = tone, .clicks = atomic_exchange(&s_drill_clicks, 0)};
+    r.click_every = atomic_load(&s_drill_every) * (TM_AUDIO_RATE / 1000);
     return ask_tone(&r);
+}
+
+esp_err_t tm_audio_drill(uint32_t clicks, uint32_t every_ms) {
+    if (clicks == 0 || clicks > 20 || every_ms < 500 || every_ms > 5000) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    atomic_store(&s_drill_every, every_ms);
+    atomic_store(&s_drill_clicks, clicks);
+    return ESP_OK;
 }
 
 esp_err_t tm_audio_sweep(uint32_t hz_from, uint32_t hz_to, uint32_t ms, int volume) {

@@ -12,7 +12,6 @@
 #define BEEP_MS             300
 #define TIME_BEEP_MS        1200        /* PRS: Time is a long beep */
 #define WARN_BEEP_MS        150
-#define OWN_BEEP_GUARD_MS   80          /* the timer's own beep, heard by its microphone, is no shot */
 #define PRS_GRACE_MS        300         /* PRS 3.3.11: a shot up to 0.3 s past the time counts */
 #define PRS_STAGE_MS        90000       /* the rules' example; set on the timer or by the station later */
 
@@ -135,9 +134,6 @@ void tm_run_sound(uint64_t at_sample) {
         return;
     }
     uint32_t at = ms_since(s_run.beep_sample, at_sample);
-    if (at < BEEP_MS + OWN_BEEP_GUARD_MS) {
-        return;
-    }
     if (s_run.shots >= TM_RUN_MAX_SHOTS) {
         return;
     }
