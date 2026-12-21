@@ -171,7 +171,7 @@ static void shown_in(lv_obj_t *list, lv_obj_t *row) {
     }
 }
 
-static void build_now(void) {
+static void build_page(void) {
     entry_t *top = &s_stack[s_depth - 1];
     /* the page made again in its place keeps the keys' place: a change of data, a tap or Enter must not move it;
      * when the page's own key moved what is picked (the next rifle), the focus goes where the page puts it */
@@ -222,9 +222,21 @@ static void build_now(void) {
     ring(s_keys_in_use);
 }
 
+static uint32_t s_build_ms;
+
+static void build_now(void) {
+    uint32_t t = lv_tick_get();
+    build_page();
+    s_build_ms = lv_tick_elaps(t);
+}
+
 static void build_later(void *unused) {
     (void)unused;
     build_now();
+}
+
+uint32_t st_nav_build_ms(void) {
+    return s_build_ms;
 }
 
 static void rebuild(void) {

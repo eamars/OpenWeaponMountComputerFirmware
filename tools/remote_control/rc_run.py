@@ -85,6 +85,7 @@ REPLY_PREFIXES = {
     "pmic": "@ok pmic",
     "power": "@ok power",       # the planning station's supply (ADR-035)
     "motion": "@ok motion",
+    "perf": "@ok perf",         # the station's frame times
     "time": "@ok time",
     "snap": "@ok snap",
     "outline": "@ok outline",

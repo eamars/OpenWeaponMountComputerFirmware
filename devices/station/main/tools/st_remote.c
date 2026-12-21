@@ -220,6 +220,104 @@ static void key_job(void *arg) {
     st_nav_key(*(uint32_t *)arg);
 }
 
+/* A finger drawn from one point to another in `ms`, as a hand scrolls a list: a press, six steps, a release */
+static void cmd_swipe(int x0, int y0, int x1, int y1, int ms) {
+    if (x0 < 0 || y0 < 0 || x0 >= ST_W || y0 >= ST_H || x1 < 0 || y1 < 0 || x1 >= ST_W || y1 >= ST_H || ms < 60 ||
+        ms > 3000) {
+        reply("@err args");
+        return;
+    }
+    if (!lv_display_get_default() || !lvgl_port_lock(LVGL_WAIT_MS)) {
+        reply("@err busy");
+        return;
+    }
+    rc_point_t points[RC_POINTER_QUEUE_LEN];
+    const int steps = RC_POINTER_QUEUE_LEN - 2;
+    points[0] = (rc_point_t){.x = x0, .y = y0, .pressed = true, .hold_ms = (uint32_t)(ms / (steps + 1))};
+    for (int i = 1; i <= steps; i++) {
+        points[i] = (rc_point_t){.x = x0 + (x1 - x0) * i / steps, .y = y0 + (y1 - y0) * i / steps, .pressed = true,
+                                 .hold_ms = (uint32_t)(ms / (steps + 1))};
+    }
+    points[steps + 1] = (rc_point_t){.x = x1, .y = y1, .pressed = false, .hold_ms = 0};
+    bool finger = rc_pointer_create() != NULL;
+    if (finger) {
+        rc_pointer_start(points, RC_POINTER_QUEUE_LEN);
+    }
+    lvgl_port_unlock();
+    if (!finger) {
+        reply("@err nomem");
+    } else if (!rc_pointer_wait((uint32_t)ms)) {
+        reply("@err busy");
+    } else {
+        reply("@ok swipe %d %d %d %d %d", x0, y0, x1, y1, ms);
+    }
+}
+
+/* ---- perf: the time the screen takes to draw, frame by frame -------------------------------------------------------- */
+
+/* From `perf start` to `perf`: each refresh that drew something, its whole time (drawn and on the panel), the time in
+ * the flush callback (a part handed to the PPA), and the time LVGL waited for the PPA to give a buffer back */
+typedef struct {
+    int64_t refr_at, flush_at, wait_at, since;
+    bool drew;
+    uint32_t frames, flushes;
+    int64_t total_us, max_us, flush_us, wait_us;
+} perf_t;
+static perf_t s_perf;
+static bool s_perf_on;
+
+static void perf_event(lv_event_t *e) {
+    int64_t now = esp_timer_get_time();
+    switch (lv_event_get_code(e)) {
+    case LV_EVENT_REFR_START: s_perf.refr_at = now; s_perf.drew = false; break;
+    case LV_EVENT_RENDER_START: s_perf.drew = true; break;
+    case LV_EVENT_FLUSH_START: s_perf.flush_at = now; s_perf.flushes++; break;
+    case LV_EVENT_FLUSH_FINISH: s_perf.flush_us += now - s_perf.flush_at; break;
+    case LV_EVENT_FLUSH_WAIT_START: s_perf.wait_at = now; break;
+    case LV_EVENT_FLUSH_WAIT_FINISH: s_perf.wait_us += now - s_perf.wait_at; break;
+    case LV_EVENT_REFR_READY:
+        if (s_perf.drew) {
+            int64_t t = now - s_perf.refr_at;
+            s_perf.frames++;
+            s_perf.total_us += t;
+            s_perf.max_us = t > s_perf.max_us ? t : s_perf.max_us;
+        }
+        break;
+    default: break;
+    }
+}
+
+static void cmd_perf(bool start) {
+    lv_display_t *d = lv_display_get_default();
+    if (!d || !lvgl_port_lock(LVGL_WAIT_MS)) {
+        reply("@err busy");
+        return;
+    }
+    if (start) {
+        if (!s_perf_on) {
+            lv_display_add_event_cb(d, perf_event, LV_EVENT_ALL, NULL);
+            s_perf_on = true;
+        }
+        memset(&s_perf, 0, sizeof s_perf);
+        s_perf.since = esp_timer_get_time();
+        lvgl_port_unlock();
+        reply("@ok perf started");
+        return;
+    }
+    perf_t p = s_perf;
+    if (s_perf_on) {
+        lv_display_remove_event_cb_with_user_data(d, perf_event, NULL);
+        s_perf_on = false;
+    }
+    lvgl_port_unlock();
+    uint32_t n = p.frames ? p.frames : 1;
+    reply("@ok perf s=%.1f frames=%" PRIu32 " frame_ms=%.1f max_ms=%.1f flushes=%" PRIu32 " flush_ms=%.1f wait_ms=%.1f "
+          "build_ms=%" PRIu32,
+          (double)(esp_timer_get_time() - p.since) / 1e6, p.frames, (double)p.total_us / n / 1000.0,
+          (double)p.max_us / 1000.0, p.flushes, (double)p.flush_us / n / 1000.0, (double)p.wait_us / n / 1000.0,
+          st_nav_build_ms());
+}
+
 static void cmd_key(const char *name) {
     static const struct {
         const char *name;
@@ -436,15 +534,16 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     s_reply_size = out_size;
     s_write = write;
     s_write_ctx = write_ctx;
-    char *argv[5] = {0};
+    char *argv[8] = {0};
     int argc = 0;
-    for (char *t = strtok(line, " "); t && argc < 5; t = strtok(NULL, " ")) {
+    for (char *t = strtok(line, " "); t && argc < 8; t = strtok(NULL, " ")) {
         argv[argc++] = t;
     }
     if (argc == 0) {
         reply("@err empty");
     } else if (strcmp(argv[0], "help") == 0) {
-        reply("@ok help state snap tap key open rot ls lastreset reboot power motion time beep kestrel wifi ota");
+        reply("@ok help state snap tap swipe perf key open rot ls lastreset reboot power motion time beep kestrel wifi "
+              "ota");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
     } else if (strcmp(argv[0], "snap") == 0 && argc == 3 && strcmp(argv[1], "line") == 0) {
@@ -453,6 +552,10 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         cmd_snap();
     } else if (strcmp(argv[0], "tap") == 0 && argc >= 3) {
         cmd_tap(atoi(argv[1]), atoi(argv[2]), argc >= 4 ? atoi(argv[3]) : 100);
+    } else if (strcmp(argv[0], "perf") == 0) {
+        cmd_perf(argc == 2 && strcmp(argv[1], "start") == 0);
+    } else if (strcmp(argv[0], "swipe") == 0 && argc == 6) {
+        cmd_swipe(atoi(argv[1]), atoi(argv[2]), atoi(argv[3]), atoi(argv[4]), atoi(argv[5]));
     } else if (strcmp(argv[0], "key") == 0 && argc == 2) {
         cmd_key(argv[1]);
     } else if (strcmp(argv[0], "open") == 0 && argc == 2) {

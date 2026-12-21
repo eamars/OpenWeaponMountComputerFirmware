@@ -1072,6 +1072,21 @@ Ready before the Tab5 came (2026-12-21), so the first hour is spent on these che
 - **The screen's way up is set, not built in:** the panel stands 720 × 1280 and is turned 90 degrees; `rot 3` turns it
   the other way, and the setting is kept.
 
+**The screen on the first Tab5** (2026-12-21): the owner found it slow. Measured with the remote control's `perf` (each
+frame's time, in the LVGL task) and `swipe`: a new page took 190–210 ms to draw and a scroll 44 ms a frame. The time
+went on drawing, on one core, and on turning each part drawn to the panel's portrait: the CPU, or the PPA in its port's
+way, wrote a turned copy into PSRAM and the DMA then copied it into the frame buffer, about 53 ms a frame while LVGL
+waited. Now (as Espressif advises for the P4, and as the espp Tab5 package does):
+- the PPA turns each part straight into the panel's frame buffer, and LVGL draws the next part meanwhile
+  (`main/board/st_display_esp.c`). The panel's frame buffer was checked against LVGL's drawing, pixel by pixel, in both
+  ways up: no difference;
+- LVGL draws on both cores (two draw units on FreeRTOS), the L2 cache in 128-byte lines, a frame every 15 ms.
+
+A new page now draws in 80–115 ms (its build 15–35 ms before), a scroll frame in 22 ms (about 44 a second, 30 before).
+Tried and left out: the C library's copies (no gain); a 256 KB L2 cache (pages twice as slow: it takes the internal
+RAM the C6's link needs); draw buffers in internal RAM (too little of it). The rest of a page's time is LVGL's own
+drawing, the page's picture behind the cards the largest part of it (about 40 ms).
+
 ### 6. End to end: one stage from the station to the dope card
 
 A rifle fetched from the Kestrel, the weather from the Kestrel or typed, and the rimfire match loaded from its match

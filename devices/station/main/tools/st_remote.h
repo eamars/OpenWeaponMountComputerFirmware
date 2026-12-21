@@ -2,7 +2,8 @@
  * The station's remote control over its USB-C console (ADR-035 step 5), in the unit's protocol, so
  * tools/remote_control/rc_run.py drives both: one command a line, one "@ok ..." or "@err ..." reply; a snap's copy of
  * the screen comes first as "@snap <w> <h> rgb565rle" and numbered base64 "@sd <i>" lines. Commands: help, state,
- * snap, snap line <i> (one data line of the last snap again), tap <x> <y> [ms], key <name>, open <page>, rot <1|3>,
+ * snap, snap line <i> (one data line of the last snap again), tap <x> <y> [ms], swipe <x0> <y0> <x1> <y1> <ms>,
+ * perf start then perf (the frames drawn since, their mean and longest time), key <name>, open <page>, rot <1|3>,
  * ls [path], lastreset, reboot; the hardware: power [fast 0|1 | usb 0|1 | regs], motion [cal],
  * time [set YYYY-MM-DD HH:MM], beep [hz ms]; the Kestrel: kestrel [find | pick <i> | guns | receive | stop]; Wi-Fi and
  * the update: wifi [on | off | forget], ota [check | install].

@@ -32,6 +32,14 @@ CONFIG_LV_USE_FLOAT=y
 CONFIG_LV_USE_OBSERVER=y
 # the remote control's copy of the screen (snap)
 CONFIG_LV_USE_SNAPSHOT=y
+# drawn on both of the P4's cores: LVGL on FreeRTOS, two draw units rendering a frame between them
+CONFIG_LV_OS_FREERTOS=y
+CONFIG_LV_DRAW_SW_DRAW_UNIT_CNT=2
+# a frame drawn and the touch read every 15 ms, as Espressif advises: a scroll follows the finger
+CONFIG_LV_DEF_REFR_PERIOD=15
+# the L2 cache in lines of 128 bytes, as Espressif advises for the P4's screens: a page drawn about an eighth
+# faster. Its size stays 128 KB: 256 KB takes the internal RAM the C6's link needs
+CONFIG_CACHE_L2_CACHE_LINE_128B=y
 
 # Bluetooth LE for the Kestrel (35.5): the unit's Kestrel service, on NimBLE as on the unit, its controller the C6's
 # over ESP-Hosted (the P4 has no radio). Peripheral (the station as a Kestrel to Kestrel LiNK) and central with
