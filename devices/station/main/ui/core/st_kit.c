@@ -205,6 +205,18 @@ bool st_tap_by_touch(void) {
     return s_by_touch;
 }
 
+void st_tap_clear(lv_obj_t *obj) {
+    tap_t *t = NULL;
+    for (int32_t i = (int32_t)lv_obj_get_event_count(obj) - 1; i >= 0; i--) {
+        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, (uint32_t)i);
+        if (lv_event_dsc_get_cb(d) == tap_event) {
+            t = lv_event_dsc_get_user_data(d);      /* its click and its delete share one */
+            lv_obj_remove_event(obj, (uint32_t)i);
+        }
+    }
+    lv_free(t);
+}
+
 void st_on_tap(lv_obj_t *obj, void (*cb)(void *arg), void *arg) {
     tap_t *t = lv_malloc(sizeof *t);
     t->cb = cb;

@@ -8,7 +8,8 @@
  *   --settle MS before --snap: how long each page and its keys run before the picture (450: its motion done)
  *   keys after '+' also take {wind} (the wind rises 1 m/s), {pull} (the rifle's Pull) and {tap:X,Y} (a finger
  *   on the screen at X,Y: a press and a release, as a touch, not a key)
- *   each page snapped names on stderr any part inside a button that would take its touch ("dead touch")
+ *   each page snapped names on stderr any part inside a button that would take its touch ("dead touch"), and any
+ *   pixels the redraws left as they were though the page changed them ("stale")
  *   --skin NAME before --snap: wear that skin (standard, claude, deepseek) in place of the world's
  *   --match NAME before --snap: that match folder in use in place of the world's (the world file is not changed)
  *
@@ -35,9 +36,17 @@
 #include "st_nav.h"
 #include "st_ui.h"
 
-static void flush_none(lv_display_t *d, const lv_area_t *area, uint8_t *px) {
-    (void)area;
-    (void)px;
+/* In snaps, what LVGL's redraws of changed parts leave on the screen, as a panel would keep it */
+#define FB_W 1280
+#define FB_H 720
+static uint8_t s_fb[FB_W * FB_H * 4];
+
+static void flush_fb(lv_display_t *d, const lv_area_t *area, uint8_t *px) {
+    int32_t w = lv_area_get_width(area);
+    uint32_t stride = lv_draw_buf_width_to_stride((uint32_t)w, LV_COLOR_FORMAT_XRGB8888);
+    for (int32_t y = area->y1; y <= area->y2; y++) {
+        memcpy(s_fb + ((size_t)y * FB_W + (size_t)area->x1) * 4, px + (size_t)(y - area->y1) * stride, (size_t)w * 4);
+    }
     lv_display_flush_ready(d);
 }
 
@@ -74,9 +83,9 @@ static void keys_start(void) {
 
 /* ---- snaps ------------------------------------------------------------------------------------------------------ */
 
-static int save_png(const char *path) {
-    /* what is open over the page (a dialog) is on the top layer, which a snapshot of the screen leaves out: it is
-     * moved onto the screen for the picture, and back */
+/* The whole screen drawn afresh. What is open over the page (a dialog) is on the top layer, which a snapshot of the
+ * screen leaves out: it is moved onto the screen for the picture, and back */
+static lv_draw_buf_t *screen_drawn(lv_color_format_t cf) {
     lv_obj_t *over[8];
     uint32_t n_over = lv_obj_get_child_count(lv_layer_top());
     n_over = n_over > 8 ? 8 : n_over;
@@ -85,10 +94,44 @@ static int save_png(const char *path) {
         lv_obj_set_parent(over[i], lv_screen_active());
     }
     lv_obj_update_layout(lv_screen_active());
-    lv_draw_buf_t *buf = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB888);
+    lv_draw_buf_t *buf = lv_snapshot_take(lv_screen_active(), cf);
     for (uint32_t i = 0; i < n_over; i++) {
         lv_obj_set_parent(over[i], lv_layer_top());
     }
+    return buf;
+}
+
+/* A part that changed and was not drawn again (35.18's frame keeps its parts between pages): the screen as the
+ * redraws left it against the screen drawn afresh; the pixels that differ, named on stderr */
+static int stale(const char *name) {
+    lv_refr_now(NULL);
+    lv_draw_buf_t *buf = screen_drawn(LV_COLOR_FORMAT_XRGB8888);
+    if (!buf) {
+        return 1;
+    }
+    long n = 0;
+    int x1 = FB_W, y1 = FB_H, x2 = -1, y2 = -1;
+    for (int y = 0; y < FB_H; y++) {
+        const uint8_t *row = buf->data + (size_t)y * buf->header.stride;
+        for (int x = 0; x < FB_W; x++) {
+            if (memcmp(row + x * 4, s_fb + ((size_t)y * FB_W + (size_t)x) * 4, 3) != 0) {
+                n++;
+                x1 = x < x1 ? x : x1;
+                x2 = x > x2 ? x : x2;
+                y1 = y < y1 ? y : y1;
+                y2 = y > y2 ? y : y2;
+            }
+        }
+    }
+    lv_draw_buf_destroy(buf);
+    if (n) {
+        fprintf(stderr, "stale %s: %ld pixels not drawn again, in %d,%d to %d,%d\n", name, n, x1, y1, x2, y2);
+    }
+    return n != 0;
+}
+
+static int save_png(const char *path) {
+    lv_draw_buf_t *buf = screen_drawn(LV_COLOR_FORMAT_RGB888);
     if (!buf) {
         return 1;
     }
@@ -332,7 +375,7 @@ int main(int argc, char **argv) {
         lv_display_t *d = lv_display_create(1280, 720);
         static uint8_t buf[1280 * 72 * 4];
         lv_display_set_buffers(d, buf, NULL, sizeof buf, LV_DISPLAY_RENDER_MODE_PARTIAL);
-        lv_display_set_flush_cb(d, flush_none);
+        lv_display_set_flush_cb(d, flush_fb);
         st_ui_start();
         int failed = 0;
         for (int i = first_page; i < argc; i++) {
@@ -362,6 +405,7 @@ int main(int argc, char **argv) {
             }
             snprintf(path, sizeof path, "%s/%s.png", snap, name);
             failed += dead_touch(lv_screen_active(), false, name) + dead_touch(lv_layer_top(), false, name);
+            failed += stale(name);
             failed += save_png(path);
             printf("%s\n", path);
         }

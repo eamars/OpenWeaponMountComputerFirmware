@@ -1104,6 +1104,17 @@ blurred and washed 80% toward the page's near-white; in Claude's and DeepSeek's,
 86% into her paper colour, so the page carries her tint. Without it each is its flat page colour; the rail (Standard's
 glass, her own picture) is another picture and stays.
 
+**The frame kept from page to page** (the owner, 2026-12-21: "fragment the draw area so each area only update when
+needed"). Every page, and every page made again in place (a tap, new data), deleted the whole screen and made it
+again, so LVGL drew all of it. Now the frame's parts are kept under the page (`st_frame`): the picture, the rail, each
+status line, the title line and each rail action, each made again only when what it shows changes; a page's own
+objects are deleted one by one, so only their areas are drawn again. The status lines follow their state between
+pages too (once a second), so they no longer go stale. On the PC every page in the three skins draws as before, pixel
+for pixel; `sim.py --snap` now also keeps the screen as the redraws leave it and names any part not drawn again
+(`stale`). On the Tab5, against a new page in full (87-105 ms): Home 35-63 ms, Settings 73 ms, Weather 93 ms, the same
+page made again 48 ms; a scroll unchanged (22.5 ms); three rounds of every page, the worst frame 53-90 ms (82-114),
+no restart. The keys and touch reach the rail's actions kept from the page before.
+
 **The keyboard, the sound and Wi-Fi on the first Tab5** (2026-12-21):
 - The beep sounds, both tones heard.
 - The keyboard answers on Ext.Port1's own I2C bus (GPIO 0 and 1, its interrupt on 50, firmware 1) and is read in

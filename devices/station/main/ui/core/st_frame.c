@@ -12,6 +12,22 @@
 
 #define LINE_H 36                               /* a status line's words in its 40 px row */
 
+/* The frame's parts are kept from page to page, each made again only when what it shows changes, so LVGL draws
+ * again only the part that changed: a page made again redraws its body, and of the frame only what differs. Each part
+ * is a layer, in the order they are drawn: one made again stays under the parts above it. */
+enum { L_PICTURE, L_RAIL, L_STATUS, L_TITLE, L_ACTIONS, LAYERS };
+static lv_obj_t *s_layers[LAYERS];
+static unsigned s_flags;                        /* the page's, for the status lines kept live between pages */
+static bool s_framed;
+
+/* A part's objects deleted one by one: LVGL then draws again only their own areas, not the layer's whole screen */
+static void empty(lv_obj_t *layer) {
+    lv_obj_t *c;
+    while ((c = lv_obj_get_child(layer, 0)) != NULL) {
+        lv_obj_delete(c);
+    }
+}
+
 static lv_color_t edge_colour(void) {
     uint32_t e = st_backdrop_art[st_theme_skin()].edge;
     return lv_color_hex(e);
@@ -41,7 +57,7 @@ static void words(lv_obj_t *row, lv_obj_t *l) {
 
 /* A link: its icon's colour and shape (grey with a slash, not connected; orange, connected; green with two waves,
  * messages flowing), never colour alone */
-static void link_line(lv_obj_t *scr, int y, const char *name, st_link_t state) {
+static lv_obj_t *link_line(lv_obj_t *scr, int y, const char *name, st_link_t state) {
     lv_obj_t *row = status_row(scr, y);
     lv_color_t c = state == ST_LINK_OFF ? st_c->caption : state == ST_LINK_LIVE ? st_c->live : st_c->accent;
     st_icon(row, state == ST_LINK_OFF ? &st_icon_bluetooth_off : &st_icon_bluetooth, c);
@@ -51,23 +67,26 @@ static void link_line(lv_obj_t *scr, int y, const char *name, st_link_t state) {
         gap(row);
     }
     words(row, st_line(row, name, ST_CAP, state == ST_LINK_OFF ? st_c->caption : st_c->ink, 0));
+    return row;
 }
 
-static void plain_line(lv_obj_t *scr, int y, const lv_image_dsc_t *icon, lv_color_t ic, const char *name,
-                       lv_color_t wc) {
+static lv_obj_t *plain_line(lv_obj_t *scr, int y, const lv_image_dsc_t *icon, lv_color_t ic, const char *name,
+                            lv_color_t wc) {
     lv_obj_t *row = status_row(scr, y);
     st_icon(row, icon, ic);
     gap(row);
     words(row, st_line(row, name, ST_CAP, wc, 0));
+    return row;
 }
 
-static void battery_line(lv_obj_t *scr, int y, int battery) {
+static lv_obj_t *battery_line(lv_obj_t *scr, int y, int battery) {
     lv_obj_t *row = status_row(scr, y);
     st_icon(row, &st_icon_battery, st_c->ink);
     gap(row);
     char t[16];
     snprintf(t, sizeof t, "%d%%", battery);
     words(row, battery <= 15 ? st_tag(row, t, ST_CAP) : st_line(row, t, ST_CAP, st_c->ink, 0));
+    return row;
 }
 
 /* From the rail's foot: the battery Status 1, then the Kestrel, the rifle, Wi-Fi while in use, and the keyboard only
@@ -93,35 +112,68 @@ static int status_top(unsigned flags) {
     return 704 - n * ST_STATUS_ROW;
 }
 
-static void status_lines(lv_obj_t *scr, unsigned flags) {
+/* What a status line shows: a link's state, the battery's percent */
+static int line_value(int which) {
+    switch (which) {
+    case RIFLE:
+        return (int)st_platform_link(ST_LINK_RIFLE);
+    case KESTREL:
+        return (int)st_platform_link(ST_LINK_KESTREL);
+    case BATTERY:
+        return st_platform_battery();
+    default:
+        return 0;
+    }
+}
+
+static lv_obj_t *line_make(lv_obj_t *parent, int which, int y, int value) {
+    switch (which) {
+    case KEYS:
+        return plain_line(parent, y, &st_icon_keys_off, st_c->caption, "Keyboard", st_c->caption);
+    case WIFI:
+        return plain_line(parent, y, &st_icon_wifi, st_c->accent, "Wi-Fi", st_c->ink);
+    case METER:
+        return link_line(parent, y, "Wind meter", ST_LINK_LIVE);
+    case RIFLE:
+        return link_line(parent, y, "Rifle", (st_link_t)value);
+    case KESTREL:
+        return link_line(parent, y, "Kestrel", (st_link_t)value);
+    default:
+        return battery_line(parent, y, value);
+    }
+}
+
+/* Each line made again only when it moves or what it shows changes */
+typedef struct {
+    int which, y, value, skin;
+} line_key_t;
+static line_key_t s_line_keys[LINES];
+static lv_obj_t *s_line_objs[LINES];
+
+static void status_lines(unsigned flags) {
     bool shown[LINES];
     lines_shown(flags, shown);
-    int y = status_top(flags) + 2;
+    int y = status_top(flags) + 2, n = 0;
     for (int i = 0; i < LINES; i++) {
         if (!shown[i]) {
             continue;
         }
-        switch (i) {
-        case KEYS:
-            plain_line(scr, y, &st_icon_keys_off, st_c->caption, "Keyboard", st_c->caption);
-            break;
-        case WIFI:
-            plain_line(scr, y, &st_icon_wifi, st_c->accent, "Wi-Fi", st_c->ink);
-            break;
-        case METER:
-            link_line(scr, y, "Wind meter", ST_LINK_LIVE);
-            break;
-        case RIFLE:
-            link_line(scr, y, "Rifle", st_platform_link(ST_LINK_RIFLE));
-            break;
-        case KESTREL:
-            link_line(scr, y, "Kestrel", st_platform_link(ST_LINK_KESTREL));
-            break;
-        default:
-            battery_line(scr, y, st_platform_battery());
-            break;
+        line_key_t k = {.which = i, .y = y, .value = line_value(i), .skin = (int)st_theme_skin()};
+        if (!s_line_objs[n] || memcmp(&k, &s_line_keys[n], sizeof k) != 0) {
+            if (s_line_objs[n]) {
+                lv_obj_delete(s_line_objs[n]);
+            }
+            s_line_objs[n] = line_make(s_layers[L_STATUS], i, y, k.value);
+            s_line_keys[n] = k;
         }
+        n++;
         y += ST_STATUS_ROW;
+    }
+    for (; n < LINES; n++) {
+        if (s_line_objs[n]) {
+            lv_obj_delete(s_line_objs[n]);
+            s_line_objs[n] = NULL;
+        }
     }
 }
 
@@ -182,39 +234,174 @@ static void back_tap(void *arg) {
     st_nav_back();
 }
 
-void st_frame(lv_obj_t *scr, const char *title, unsigned flags) {
+/* ---- the parts kept ------------------------------------------------------------------------------------------- */
+
+static int s_picture_skin = -1;
+
+static void picture(void) {
+    if (s_picture_skin == (int)st_theme_skin()) {
+        return;
+    }
+    empty(s_layers[L_PICTURE]);
     const lv_image_dsc_t *page = st_backdrop_page();
     if (page) {
-        lv_obj_t *img = lv_image_create(scr);
+        lv_obj_t *img = lv_image_create(s_layers[L_PICTURE]);
         lv_image_set_src(img, page);
         lv_obj_set_pos(img, 0, 0);
         lv_obj_set_clickable(img, false);
     }
-    rail_glass(scr, flags);
-    if (st_theme_skin() != ST_SKIN_STANDARD) {
-        veil(scr, status_top(flags));
+    s_picture_skin = (int)st_theme_skin();
+}
+
+typedef struct {
+    int skin, mood, top;
+} rail_key_t;
+static rail_key_t s_rail_key = {-1, -1, -1};
+
+static void rail(unsigned flags) {
+    bool hers = st_theme_skin() != ST_SKIN_STANDARD;
+    rail_key_t k = {.skin = (int)st_theme_skin(),
+                    .mood = flags & ST_FRAME_WORRIED ? ST_MOOD_WORRIED : flags & ST_FRAME_SENT ? ST_MOOD_SENT : ST_MOOD_READY,
+                    .top = hers ? status_top(flags) : 0};       /* her veil reaches the status lines */
+    if (memcmp(&k, &s_rail_key, sizeof k) == 0) {
+        return;
     }
-    rail_edge(scr);
-    status_lines(scr, flags);
-    if (flags & ST_FRAME_BACK) {
-        lv_obj_t *b = st_back(scr, ST_CONTENT_X, ST_CONTENT_Y);
-        st_on_tap(b, back_tap, NULL);
-        st_focus_add(b, false);
-        st_page_title(scr, ST_TITLE_X, ST_CONTENT_Y, ST_TITLE_W - 24, title, NULL, ST_BODY);   /* a long name cut short of the edge */
-    } else {
-        st_page_title(scr, ST_CONTENT_X, ST_CONTENT_Y, ST_CONTENT_W - 24, title, NULL, ST_BODY);
+    empty(s_layers[L_RAIL]);
+    rail_glass(s_layers[L_RAIL], flags);
+    if (hers) {
+        veil(s_layers[L_RAIL], k.top);
+    }
+    rail_edge(s_layers[L_RAIL]);
+    s_rail_key = k;
+}
+
+typedef struct {
+    int skin;
+    bool back;
+    char title[95];
+} title_key_t;
+static title_key_t s_title_key = {.skin = -1};
+static lv_obj_t *s_back;
+
+static void title_line(const char *title, bool back) {
+    title_key_t k;
+    memset(&k, 0, sizeof k);
+    k.skin = (int)st_theme_skin();
+    k.back = back;
+    bool fits = snprintf(k.title, sizeof k.title, "%s", title ? title : "") < (int)sizeof k.title;
+    if (!fits || memcmp(&k, &s_title_key, sizeof k) != 0) {
+        lv_obj_t *l = s_layers[L_TITLE];
+        empty(l);
+        s_back = NULL;
+        if (back) {
+            s_back = st_back(l, ST_CONTENT_X, ST_CONTENT_Y);
+            st_on_tap(s_back, back_tap, NULL);
+            st_page_title(l, ST_TITLE_X, ST_CONTENT_Y, ST_TITLE_W - 24, title, NULL, ST_BODY);   /* a long name cut short of the edge */
+        } else {
+            st_page_title(l, ST_CONTENT_X, ST_CONTENT_Y, ST_CONTENT_W - 24, title, NULL, ST_BODY);
+        }
+        memcpy(&s_title_key, &k, sizeof k);
+        if (!fits) {
+            s_title_key.skin = -1;              /* too long to tell from another: made again each time */
+        }
+    }
+    if (s_back) {
+        st_focus_add(s_back, false);
     }
 }
 
-lv_obj_t *st_rail_action(lv_obj_t *scr, int i, const char *label, const char *sub, bool main) {
+/* The rail's actions: each place kept while the next page has the same action there (its tap is the new page's) */
+#define SLOTS 8
+typedef struct {
+    int skin;
+    bool main;
+    char label[40];
+    char sub[40];
+} slot_key_t;
+static struct {
+    lv_obj_t *obj;
+    bool claimed;                               /* by the page being made */
+    slot_key_t key;
+} s_slots[SLOTS];
+
+static lv_obj_t *action_make(lv_obj_t *parent, int i, const char *label, const char *sub, bool main) {
     int y = ST_CONTENT_Y + i * (ST_ACTION_H + ST_GAP);
     lv_obj_t *b;
     if (main) {
-        b = st_main(scr, ST_ACTION_X, y, ST_ACTION_W, ST_ACTION_H);
+        b = st_main(parent, ST_ACTION_X, y, ST_ACTION_W, ST_ACTION_H);
         st_centred(b, label, ST_BODY, st_c->on, sub, st_c->on, ST_CAP);
     } else {
-        b = st_card(scr, ST_ACTION_X, y, ST_ACTION_W, ST_ACTION_H, st_c->card, true);
+        b = st_card(parent, ST_ACTION_X, y, ST_ACTION_W, ST_ACTION_H, st_c->card, true);
         st_centred(b, label, ST_BODY, st_c->ink, sub, st_c->caption, ST_CAP);
+    }
+    return b;
+}
+
+static void live(lv_timer_t *t) {
+    (void)t;
+    if (s_framed) {
+        rail(s_flags);
+        status_lines(s_flags);
+    }
+}
+
+void st_frame_begin(lv_obj_t *base) {
+    if (!s_layers[0]) {
+        for (int i = 0; i < LAYERS; i++) {
+            s_layers[i] = st_box(base, 0, 0, ST_W, ST_H);   /* takes no touch: its parts do */
+        }
+        lv_timer_create(live, 1000, NULL);  /* the status lines as they stand, between pages too */
+    }
+    for (int i = 0; i < SLOTS; i++) {
+        s_slots[i].claimed = false;
+    }
+}
+
+void st_frame_end(void) {
+    for (int i = 0; i < SLOTS; i++) {
+        if (s_slots[i].obj && !s_slots[i].claimed) {
+            lv_obj_delete(s_slots[i].obj);
+            s_slots[i].obj = NULL;
+        }
+    }
+}
+
+void st_frame(lv_obj_t *scr, const char *title, unsigned flags) {
+    (void)scr;                                  /* the frame's parts are its own, under the page */
+    s_flags = flags;
+    s_framed = true;
+    picture();
+    rail(flags);
+    status_lines(flags);
+    title_line(title, (flags & ST_FRAME_BACK) != 0);
+}
+
+lv_obj_t *st_rail_action(lv_obj_t *scr, int i, const char *label, const char *sub, bool main) {
+    slot_key_t k;
+    memset(&k, 0, sizeof k);
+    k.skin = (int)st_theme_skin();
+    k.main = main;
+    bool fits = snprintf(k.label, sizeof k.label, "%s", label ? label : "") < (int)sizeof k.label &&
+                snprintf(k.sub, sizeof k.sub, "%s", sub ? sub : "") < (int)sizeof k.sub;
+    lv_obj_t *b;
+    if (i < 0 || i >= SLOTS || s_slots[i].claimed) {
+        b = action_make(scr, i, label, sub, main);      /* a place the frame does not keep: the page's own */
+    } else {
+        if (s_slots[i].obj && fits && memcmp(&k, &s_slots[i].key, sizeof k) == 0) {
+            b = s_slots[i].obj;
+            st_tap_clear(b);
+        } else {
+            if (s_slots[i].obj) {
+                lv_obj_delete(s_slots[i].obj);
+            }
+            b = action_make(s_layers[L_ACTIONS], i, label, sub, main);
+            s_slots[i].obj = b;
+            memcpy(&s_slots[i].key, &k, sizeof k);
+            if (!fits) {
+                s_slots[i].key.skin = -1;
+            }
+        }
+        s_slots[i].claimed = true;
     }
     st_focus_add(b, main);
     return b;

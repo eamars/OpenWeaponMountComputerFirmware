@@ -72,6 +72,9 @@ lv_obj_t *st_icon(lv_obj_t *parent, const lv_image_dsc_t *icon, lv_color_t colou
 /* A tap on an object calls cb with the object's user data */
 void st_on_tap(lv_obj_t *obj, void (*cb)(void *arg), void *arg);
 
+/* What a tap on obj does, taken away: obj kept for another use (the frame's rail action on the next page) */
+void st_tap_clear(lv_obj_t *obj);
+
 /* Whether the tap being answered is a touch, not Enter on the keys: a field touched types on the numpad (35.18) */
 bool st_tap_by_touch(void);
 

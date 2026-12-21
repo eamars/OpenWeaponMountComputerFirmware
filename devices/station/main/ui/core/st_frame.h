@@ -16,8 +16,15 @@ enum {
     ST_FRAME_WORRIED = 1 << 3,  /* her rail worried: something needs the shooter (35.20) */
 };
 
-/* Starts a page in its frame, in scr (the screen's size): the picture, the rail and its status lines, the title line */
+/* Starts a page in its frame: the picture, the rail and its status lines, the title line. The frame keeps them from
+ * page to page under the page's own objects (scr), and makes a part again only when what it shows changes; the status
+ * lines follow their state between pages too. */
 void st_frame(lv_obj_t *scr, const char *title, unsigned flags);
+
+/* Around a page's making, by st_nav: the frame's parts in base (under the page) and its rail actions claimed afresh;
+ * after it, the actions the page did not ask for taken away */
+void st_frame_begin(lv_obj_t *base);
+void st_frame_end(void);
 
 /* The rail's action at place i (0 at the top): its verb, and under it a second line (or NULL). The main action is
  * filled in the main colour, her trim in its corner, and is where the keys start. */

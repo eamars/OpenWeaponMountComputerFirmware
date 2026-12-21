@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "st_frame.h"
 #include "st_icons.h"
 #include "st_kit.h"
 #include "st_platform.h"
@@ -19,7 +20,8 @@ typedef struct {
 
 static entry_t s_stack[STACK_MAX];
 static int s_depth;
-static lv_obj_t *s_scr;
+static lv_obj_t *s_base;                    /* under everything: the screen's colour, and a touch on nothing */
+static lv_obj_t *s_scr;                     /* over the frame: the page's own objects */
 static const st_page_t *s_pages[PAGES_MAX];
 static int s_n_pages;
 static const st_page_t *s_home;             /* the first page: the root of every path */
@@ -188,19 +190,29 @@ static void build_page(void) {
         s_lists[i].y = lv_obj_get_scroll_y(s_lists[i].list);
     }
     s_n_lists = 0;
-    if (s_scr) {
-        lv_obj_delete(s_scr);
-        s_ring = NULL;
+    /* the page's objects deleted one by one, so LVGL draws again only where they were; the frame under them stays
+     * (st_frame), and a part of it is drawn again only when it changes */
+    if (!s_base) {
+        s_base = st_box(lv_screen_active(), 0, 0, ST_W, ST_H);
+        lv_obj_set_style_bg_opa(s_base, LV_OPA_COVER, 0);
+        lv_obj_set_clickable(s_base, true);
+        lv_obj_add_event_cb(s_base, touched, LV_EVENT_PRESSED, NULL);
+        s_scr = st_box(lv_screen_active(), 0, 0, ST_W, ST_H);
     }
+    if (!lv_color_eq(lv_obj_get_style_bg_color(s_base, 0), st_c->screen)) {
+        lv_obj_set_style_bg_color(s_base, st_c->screen, 0);     /* a new skin's: set only then, as it redraws all */
+    }
+    lv_obj_t *old;
+    while ((old = lv_obj_get_child(s_scr, 0)) != NULL) {
+        lv_obj_delete(old);
+    }
+    s_ring = NULL;
     s_n_focus = 0;
     s_at = -1;
-    s_scr = st_box(lv_screen_active(), 0, 0, ST_W, ST_H);
-    lv_obj_set_style_bg_color(s_scr, st_c->screen, 0);
-    lv_obj_set_style_bg_opa(s_scr, LV_OPA_COVER, 0);
-    lv_obj_set_clickable(s_scr, true);
-    lv_obj_add_event_cb(s_scr, touched, LV_EVENT_PRESSED, NULL);
     s_again = again;
+    st_frame_begin(s_base);
     top->page->build(s_scr, top->arg);
+    st_frame_end();
     ring_make();
     if (keep >= 0 && keep < s_n_focus) {
         s_at = keep;
