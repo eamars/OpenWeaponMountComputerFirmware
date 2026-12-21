@@ -349,8 +349,15 @@ static bool tab5_read(float acc[3], float gyro[3]) {
         bmi270_get_gyro_data(s_imu, &g[0], &g[1], &g[2]) != ESP_OK) {
         return false;
     }
-    memcpy(acc, a, sizeof a);
-    memcpy(gyro, g, sizeof g);
+    /* the station's frame, held in landscape: x to the right edge, y to the top, z out of the screen. On the Tab5
+     * the chip's x points to the top, its y to the right, its z out of the back (measured on the owner's Tab5:
+     * flat face up z = -1 g, upright x = +1 g) */
+    acc[0] = a[1];
+    acc[1] = a[0];
+    acc[2] = -a[2];
+    gyro[0] = g[1];
+    gyro[1] = g[0];
+    gyro[2] = -g[2];
     return true;
 }
 
