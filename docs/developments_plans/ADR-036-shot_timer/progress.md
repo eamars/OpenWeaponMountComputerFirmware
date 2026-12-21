@@ -21,8 +21,13 @@ The owner asked for the remote control over Wi-Fi first, so the timer can be dri
 QR code; `rc_run.py find` lists it; `scenario timer_bringup --host owmc-timer-<n>.local` passes with no cable to
 the PC (on a charging stand): the beep heard 38 ms after it starts and the sweep, as over USB.
 
-**Not yet proven:** the unit with the shared `rc_net` on a unit (built only). On battery, the bus scan found three
-more addresses (0x2F, 0x30, 0x47) than on USB: not explained.
+**Proven on a unit** (v1.5.0-188, flashed over USB over v1.5.0-155, no stored setting changed between them): found
+by `rc_run.py find` with its new version; over Wi-Fi `lastreset` and a snap whole; after a `reboot` asked over Wi-Fi,
+its kept log carries `---- restart (reason=SW)`, the line the unit's restart reason now writes through the config;
+`scenario state_change` passes over USB.
+
+**Not explained:** on its charging stand, off the PC, the timer's bus scan found three more addresses (0x2F, 0x30,
+0x47) than on the PC's USB.
 
 ## 2026-12-21: the first StopWatch (step 4)
 
