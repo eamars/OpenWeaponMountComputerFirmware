@@ -1105,7 +1105,12 @@ page still slow, accepted for now. If it is taken up again, the page's picture i
   fell back: the new firmware put its radio on the C6 at its first start and restarted while still proving itself,
   its keep asked of a check not yet started. Every new version carries another radio (its image holds the version),
   so no update could be kept. Now a firmware proves itself on the radio the C6 runs and puts its own on at the next
-  start, once kept. The same build installed over itself was kept after its minute, the host answering.
+  start, once kept. The same build installed over itself was kept after its minute, the host answering. A newer
+  build (another radio) then: installed, started pending on the C6's radio as it was, kept after its minute, and at
+  the next start put its radio on the C6 and restarted once, still on it.
+- Seen once and not again: the restart right after the first install ended in a crash (its build's ELF not kept to
+  read it); two installs since restarted cleanly. And an offer stands until it is installed: a host that changes its
+  build meanwhile has its new image installed under the old offer's version (a test's case, not a release's).
 
 ### 6. End to end: one stage from the station to the dope card
 
