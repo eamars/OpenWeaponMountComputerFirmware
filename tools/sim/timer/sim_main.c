@@ -2,7 +2,7 @@
  * The shot timer's screens on a PC (ADR-036 step 4): its own run and face (devices/timer/main/services/tm_run.c and
  * main/ui/tm_ui.c), against tools/sim/timer's stand-ins for the StopWatch.
  *
- *   timer_sim                         a 468 x 468 window, the round in it; the mouse is a finger, and the keys:
+ *   timer_sim                         a window the frame's size (tm_screen.h), the round in it; the mouse is a finger, and the keys:
  *                                       b  the blue button (held 1 s or more: a hold)    y  the yellow button
  *                                       s  a shot heard                                  t  the timer: IPSC, PRS
  *   timer_sim --snap OUT NAME=SCRIPT...  each script played from a fresh start, then drawn to OUT/NAME.png
@@ -24,7 +24,6 @@
 #include "tm_run.h"
 #include "tm_ui.h"
 
-#define PANEL 468
 
 static void flush_none(lv_display_t *d, const lv_area_t *area, uint8_t *px) {
     (void)area;
@@ -127,8 +126,8 @@ static int play(char *script) {
 
 static int snaps(const char *out, int n, char **items) {
     s_script_clock = true;
-    lv_display_t *d = lv_display_create(PANEL, PANEL);
-    static uint8_t buf[PANEL * 60 * 4];
+    lv_display_t *d = lv_display_create(TM_SCREEN_W, TM_SCREEN_H);
+    static uint8_t buf[TM_SCREEN_W * 60 * 4];
     lv_display_set_buffers(d, buf, NULL, sizeof buf, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(d, flush_none);
     int failed = 0;
@@ -186,7 +185,7 @@ int main(int argc, char **argv) {
     if (argc >= 3 && strcmp(argv[1], "--snap") == 0) {
         return snaps(argv[2], argc - 3, argv + 3);
     }
-    lv_display_t *d = lv_sdl_window_create(PANEL, PANEL);
+    lv_display_t *d = lv_sdl_window_create(TM_SCREEN_W, TM_SCREEN_H);
     lv_sdl_window_set_title(d, "OWMC timer: b blue (hold 1 s), y yellow, s a shot, t the timer");
     lv_sdl_mouse_create();
     tm_run_init(TM_TIMER_IPSC);

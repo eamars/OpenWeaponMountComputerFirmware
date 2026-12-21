@@ -337,7 +337,7 @@ class Session:
         self.last_stats_time = None
         self.snap_header = None   # "@snap <w> <h> <format>" of the screen copy being received
         self.snap_data = []       # its "@sd" base64 lines
-        self.station = False      # the device is a planning station (its `state` says so)
+        self.device = "unit"      # "unit", "station" (ADR-035) or "timer" (ADR-036), as its `state` says
 
     def close(self):
         """Close the port and the log file."""
@@ -460,7 +460,8 @@ class Session:
             reply = self._exchange("state", READY_PROBE_PERIOD_S)
             if reply is not None and reply.startswith("@ok"):
                 self.booting = False
-                self.station = reply.startswith("@ok station")     # a square panel: no corners to mark
+                self.device = ("station" if reply.startswith("@ok station")
+                               else "timer" if reply.startswith("@ok timer") else "unit")
                 print(f"ready: {reply}")
                 # Probes sent while the device booted may be answered in a burst; drop those answers
                 self.pump(READY_DRAIN_S)
@@ -557,7 +558,7 @@ class Session:
             self.failures.append(f"snap: {len(pixels)} pixels, expected {width * height}")
             return False
 
-        write_snap_png(path, width, height, pixels, 0 if self.station else PANEL_CORNER_RADIUS_PX)
+        write_snap_png(path, width, height, pixels, self.device)
         self._write_log("#", f"snap saved: {path}")
         print(f"snap: {path}")
         return True
@@ -657,11 +658,14 @@ class Session:
         return True
 
 
-def outside_panel(x: int, y: int, width: int, height: int, radius: int = PANEL_CORNER_RADIUS_PX) -> bool:
-    """True when pixel (x, y) lies in a rounded-off corner of the panel, where nothing is shown. A square snap is the
-    timer's (ADR-036): its round is 466 across, in the middle of the 468 its panel takes."""
-    if width == height:
+def outside_panel(x: int, y: int, width: int, height: int, device: str = "unit") -> bool:
+    """True when pixel (x, y) is one the device's screen does not show: the unit's rounded corners, outside the timer's
+    round (ADR-036: 466 across, its frame's middle); the station's panel is square and shows all."""
+    if device == "station":
+        return False
+    if device == "timer":
         return (x - (width - 1) / 2) ** 2 + (y - (height - 1) / 2) ** 2 > 233 ** 2
+    radius = PANEL_CORNER_RADIUS_PX
     cx = radius if x < radius else (width - 1 - radius if x > width - 1 - radius else None)
     cy = radius if y < radius else (height - 1 - radius if y > height - 1 - radius else None)
     if cx is None or cy is None:
@@ -669,9 +673,9 @@ def outside_panel(x: int, y: int, width: int, height: int, radius: int = PANEL_C
     return (x - cx) ** 2 + (y - cy) ** 2 > radius ** 2
 
 
-def write_snap_png(path: pathlib.Path, width: int, height: int, pixels: list, radius: int = PANEL_CORNER_RADIUS_PX):
-    """Write RGB565 pixels as an RGB PNG; pixels the panel cannot show (its corners rounded by `radius`, the unit's)
-    are tinted red, so content cut by a corner stands out."""
+def write_snap_png(path: pathlib.Path, width: int, height: int, pixels: list, device: str = "unit"):
+    """Write RGB565 pixels as an RGB PNG; pixels the device's screen cannot show (outside_panel) are tinted red, so
+    content cut by its edge stands out."""
     rows = bytearray()
     for y in range(height):
         rows.append(0)  # PNG filter: none
@@ -680,7 +684,7 @@ def write_snap_png(path: pathlib.Path, width: int, height: int, pixels: list, ra
             r = ((v >> 11) & 0x1F) * 255 // 31
             g = ((v >> 5) & 0x3F) * 255 // 63
             b = (v & 0x1F) * 255 // 31
-            if radius and outside_panel(x, y, width, height, radius):
+            if outside_panel(x, y, width, height, device):
                 r, g, b = (r + 255) // 2, g // 2, b // 2
             rows += bytes((r, g, b))
 

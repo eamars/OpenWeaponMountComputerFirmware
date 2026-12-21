@@ -159,9 +159,9 @@ static void cmd_snap_line(uint32_t index) {
     }
 }
 
-/* The point is on the panel as LVGL draws it (468 x 468; the round is its middle 466) */
+/* The point is on the frame as LVGL draws it (tm_screen.h) */
 static void cmd_tap(int x, int y, int ms) {
-    if (x < 0 || y < 0 || x >= TM_LCD_W || y >= TM_LCD_H || ms < 20 || ms > 3000) {
+    if (x < 0 || y < 0 || x >= TM_SCREEN_W || y >= TM_SCREEN_H || ms < 20 || ms > 3000) {
         reply("@err args");
         return;
     }

@@ -8,11 +8,9 @@
 
 #include "esp_err.h"
 #include "lvgl.h"
+#include "tm_screen.h"
 
-/* The panel as LVGL draws it: 468 x 468 from its 6th column (M5Stack's window: the CO5300 takes a window only on even
- * columns and rows); the round screen, 466 across, is its middle (tm_screen.h) */
-#define TM_LCD_W        468
-#define TM_LCD_H        468
+/* The frame LVGL draws (tm_screen.h) starts at the panel's 6th column and its first row */
 #define TM_LCD_X_GAP    6
 #define TM_LCD_Y_GAP    0
 

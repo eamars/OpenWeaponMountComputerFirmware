@@ -153,11 +153,11 @@ static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data) {
     }
     int raw_x = ((d[1] & 0x0F) << 8) | d[2];
     int raw_y = ((d[3] & 0x0F) << 8) | d[4];
-    /* the grid's 233 steps over the round's 466 pixels, which start at the panel's column 1 (tm_screen.h) */
-    int x = 1 + raw_x * 466 / CST816S_GRID;
-    int y = 1 + raw_y * 466 / CST816S_GRID;
-    x = x < 0 ? 0 : x >= TM_LCD_W ? TM_LCD_W - 1 : x;
-    y = y < 0 ? 0 : y >= TM_LCD_H ? TM_LCD_H - 1 : y;
+    /* the grid's 233 steps over the round's 466 pixels (tm_screen.h) */
+    int x = TM_ROUND_X + raw_x * TM_ROUND_D / CST816S_GRID;
+    int y = TM_ROUND_Y + raw_y * TM_ROUND_D / CST816S_GRID;
+    x = x < 0 ? 0 : x >= TM_SCREEN_W ? TM_SCREEN_W - 1 : x;
+    y = y < 0 ? 0 : y >= TM_SCREEN_H ? TM_SCREEN_H - 1 : y;
     if (!pressed) {
         s_state.touches++;
     }
@@ -200,10 +200,10 @@ esp_err_t tm_display_start(uint32_t lvgl_task_stack) {
     lvgl_port_display_cfg_t disp_cfg = {
         .io_handle = s_io,
         .panel_handle = s_panel,
-        .buffer_size = TM_LCD_W * LCD_BUFFER_LINES,
+        .buffer_size = TM_SCREEN_W * LCD_BUFFER_LINES,
         .double_buffer = true,
-        .hres = TM_LCD_W,
-        .vres = TM_LCD_H,
+        .hres = TM_SCREEN_W,
+        .vres = TM_SCREEN_H,
         .color_format = LV_COLOR_FORMAT_RGB565,
         .flags = {.buff_dma = true, .swap_bytes = true},
     };
@@ -221,6 +221,6 @@ esp_err_t tm_display_start(uint32_t lvgl_task_stack) {
         lv_indev_set_display(indev, disp);
     }
     lvgl_port_unlock();
-    ESP_LOGI(TAG, "panel up, %dx%d from column %d; touch %s", TM_LCD_W, TM_LCD_H, TM_LCD_X_GAP, s_state.touch);
+    ESP_LOGI(TAG, "panel up, %dx%d from column %d; touch %s", TM_SCREEN_W, TM_SCREEN_H, TM_LCD_X_GAP, s_state.touch);
     return ESP_OK;
 }

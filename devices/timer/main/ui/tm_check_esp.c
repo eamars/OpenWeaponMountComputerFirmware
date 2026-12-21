@@ -14,11 +14,10 @@
 #include "tm_audio.h"
 #include "tm_board.h"
 #include "tm_display.h"
+#include "tm_screen.h"
 #include "tm_network.h"
 #include "tm_check.h"
 
-#define ROUND_D         466
-#define ROUND_X         1               /* the round's first column on the 468 panel */
 #define ARC_SPAN        36
 #define YELLOW_AT       225             /* LVGL's degrees from 3 o'clock, clockwise: 10:30 */
 #define BLUE_AT         315             /* 1:30 */
@@ -41,7 +40,7 @@ static lv_obj_t *button_arc(lv_obj_t *parent, int at, lv_color_t colour) {
     lv_obj_t *arc = lv_arc_create(parent);
     lv_obj_remove_style(arc, NULL, LV_PART_KNOB);
     lv_obj_set_clickable(arc, false);
-    lv_obj_set_size(arc, ROUND_D - 8, ROUND_D - 8);
+    lv_obj_set_size(arc, TM_ROUND_D - 8, TM_ROUND_D - 8);
     lv_obj_center(arc);
     lv_arc_set_bg_angles(arc, (lv_value_precise_t)(at - ARC_SPAN / 2), (lv_value_precise_t)(at + ARC_SPAN / 2));
     lv_arc_set_angles(arc, (lv_value_precise_t)(at - ARC_SPAN / 2), (lv_value_precise_t)(at + ARC_SPAN / 2));
@@ -120,8 +119,8 @@ void tm_check_start(void) {
 
     lv_obj_t *ring = lv_obj_create(scr);
     lv_obj_remove_style_all(ring);
-    lv_obj_set_size(ring, ROUND_D, ROUND_D);
-    lv_obj_set_pos(ring, ROUND_X, ROUND_X);
+    lv_obj_set_size(ring, TM_ROUND_D, TM_ROUND_D);
+    lv_obj_set_pos(ring, TM_ROUND_X, TM_ROUND_Y);
     lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_border_width(ring, 2, 0);
     lv_obj_set_style_border_color(ring, lv_color_hex(0x808080), 0);

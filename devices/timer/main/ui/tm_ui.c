@@ -342,7 +342,7 @@ void tm_ui_start(void) {
     s_round = lv_obj_create(scr);
     lv_obj_remove_style_all(s_round);
     lv_obj_set_size(s_round, TM_ROUND_D, TM_ROUND_D);
-    lv_obj_set_pos(s_round, TM_ROUND_X, TM_ROUND_X);
+    lv_obj_set_pos(s_round, TM_ROUND_X, TM_ROUND_Y);
     lv_obj_set_style_radius(s_round, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_clip_corner(s_round, true, 0);
     lv_obj_set_scrollable(s_round, false);
