@@ -427,8 +427,7 @@ static void wind_detail(lv_obj_t *scr, double ref, const char *ref_id) {
 }
 
 static void build_targets(lv_obj_t *scr, int stage) {
-    const match_t *m = st_data_match();
-    if (!m || stage < 0 || stage >= m->n_stages) {
+    if (!st_data_has_stage(stage)) {
         st_frame(scr, "", ST_FRAME_BACK);
         return;
     }

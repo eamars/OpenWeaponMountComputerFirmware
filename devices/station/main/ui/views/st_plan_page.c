@@ -123,6 +123,10 @@ static void shot_tap(void *arg) {
 }
 
 static void build(lv_obj_t *scr, int stage) {
+    if (!st_data_has_stage(stage)) {
+        st_frame(scr, "", ST_FRAME_BACK);
+        return;
+    }
     plan_row_t rows[ST_SHOTS_MAX];
     int n = rows_of(stage, rows);
     if (s_p.stage != stage) {

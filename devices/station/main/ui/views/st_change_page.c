@@ -203,6 +203,10 @@ static lv_obj_t *caption(lv_obj_t *scr, int y, const char *words) {
 }
 
 static void build(lv_obj_t *scr, int stage) {
+    if (!st_data_has_stage(stage)) {
+        st_frame(scr, "", ST_FRAME_BACK);
+        return;
+    }
     if (s_c.stage != stage) {
         start(stage);
     }
@@ -299,7 +303,9 @@ static void build(lv_obj_t *scr, int stage) {
 }
 
 static bool key(uint32_t k, int stage) {
-    (void)stage;
+    if (!st_data_has_stage(stage)) {
+        return false;
+    }
     if ((k == LV_KEY_LEFT || k == LV_KEY_RIGHT) && s_c.n > 0) {
         s_c.picked = (s_c.picked + (k == LV_KEY_LEFT ? s_c.n - 1 : 1)) % s_c.n;
     } else if (k == '+' || k == '=' || k == '-') {
