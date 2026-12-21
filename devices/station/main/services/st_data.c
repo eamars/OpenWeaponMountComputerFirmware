@@ -117,9 +117,13 @@ static void holds_key(const st_stage_t *st, int i, double wind, double gust, dou
     snprintf(out, n, "%.1f %s %.1f", h.drop, side, h.gust);
 }
 
+bool st_data_has_stage(int i) {
+    return s_match && i >= 0 && i < s_match->n_stages;
+}
+
 void st_data_stage(int i, st_stage_t *out) {
     memset(out, 0, sizeof *out);
-    if (!s_match || i < 0 || i >= s_match->n_stages) {
+    if (!st_data_has_stage(i)) {
         return;
     }
     const match_stage_t *s = &s_match->stages[i];

@@ -21,6 +21,7 @@
 #include "esp_app_desc.h"
 #include "esp_codec_dev.h"
 #include "esp_io_expander.h"
+#include "esp_io_expander_pi4ioe5v6408.h"
 #include "esp_log.h"
 #include "esp_vfs_fat.h"
 #include "freertos/FreeRTOS.h"
@@ -105,6 +106,9 @@ static void power_start(void) {
     if (s_io1) {
         uint32_t out = PIN_CHG_EN | PIN_NCHG_QC | PIN_PWROFF;
         esp_io_expander_set_dir(s_io1, out, IO_EXPANDER_OUTPUT);
+        /* the expander's outputs start floating (its high-impedance register), so a level alone drives nothing:
+         * the charger stayed off. Driven, as the board package's own outputs are */
+        esp_io_expander_set_output_mode(s_io1, out, IO_EXPANDER_OUTPUT_MODE_PUSH_PULL);
         esp_io_expander_set_level(s_io1, PIN_PWROFF, 0);
         esp_io_expander_set_level(s_io1, PIN_CHG_EN, 1);       /* the Tab5 charges the battery while it is on */
     }
@@ -165,6 +169,34 @@ void st_platform_set_usb_out(bool on) {
     s_power.usb_out = on;
     taskEXIT_CRITICAL(&s_lock);
     st_platform_set_setting("usb_out", on ? "1" : "0");
+}
+
+void st_platform_power_regs(char *out, size_t len) {
+    static const uint8_t REGS[] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0xFF};
+    int n = snprintf(out, len, "ina");
+    for (size_t i = 0; i < sizeof REGS && n < (int)len; i++) {
+        uint16_t v;
+        if (s_ina && ina_read16(REGS[i], &v)) {
+            n += snprintf(out + n, len - n, " %02x=%04x", REGS[i], v);
+        } else {
+            n += snprintf(out + n, len - n, " %02x=-", REGS[i]);
+        }
+    }
+    /* the expander's own registers: its outputs (direction 03, level 05, floating 07) and its inputs (0f) */
+    static i2c_master_dev_handle_t io;
+    if (!io) {
+        io = add(BSP_IO_EXPANDER_ADDRESS_1);
+    }
+    static const uint8_t IO_REGS[] = {0x03, 0x05, 0x07, 0x0F};
+    n += snprintf(out + n, len - n, " io");
+    for (size_t i = 0; i < sizeof IO_REGS && n < (int)len; i++) {
+        uint8_t v;
+        if (read_regs(io, IO_REGS[i], &v, 1)) {
+            n += snprintf(out + n, len - n, " %02x=%02x", IO_REGS[i], v);
+        } else {
+            n += snprintf(out + n, len - n, " %02x=-", IO_REGS[i]);
+        }
+    }
 }
 
 void st_platform_switch_off(void) {
@@ -317,8 +349,15 @@ static bool tab5_read(float acc[3], float gyro[3]) {
         bmi270_get_gyro_data(s_imu, &g[0], &g[1], &g[2]) != ESP_OK) {
         return false;
     }
-    memcpy(acc, a, sizeof a);
-    memcpy(gyro, g, sizeof g);
+    /* the station's frame, held in landscape: x to the right edge, y to the top, z out of the screen. On the Tab5
+     * the chip's x points to the top, its y to the right, its z out of the back (measured on the owner's Tab5:
+     * flat face up z = -1 g, upright x = +1 g) */
+    acc[0] = a[1];
+    acc[1] = a[0];
+    acc[2] = -a[2];
+    gyro[0] = g[1];
+    gyro[1] = g[0];
+    gyro[2] = -g[2];
     return true;
 }
 

@@ -15,12 +15,11 @@
 static const char BASE64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 EXT_RAM_BSS_ATTR static uint8_t s_pairs[PAIRS_PER_LINE * 4];
-EXT_RAM_BSS_ATTR static char s_line[4 + (PAIRS_PER_LINE * 4 / 3 + 1) * 4 + 2];
+EXT_RAM_BSS_ATTR static char s_line[4 + 11 + (PAIRS_PER_LINE * 4 / 3 + 1) * 4 + 2];
 
-/* Prints one data line from the first `len` bytes of s_pairs */
-static void data_line(size_t len, rc_snap_line_fn line, void *ctx) {
-    size_t out = 4;
-    memcpy(s_line, "@sd ", 4);
+/* Prints data line `index` from the first `len` bytes of s_pairs: "@sd <index> <base64>" */
+static void data_line(size_t len, uint32_t index, rc_snap_line_fn line, void *ctx) {
+    size_t out = (size_t)snprintf(s_line, sizeof s_line, "@sd %" PRIu32 " ", index);
     for (size_t i = 0; i < len; i += 3) {
         uint32_t v = (uint32_t)s_pairs[i] << 16;
         if (i + 1 < len) {
@@ -38,11 +37,12 @@ static void data_line(size_t len, rc_snap_line_fn line, void *ctx) {
     line(s_line, ctx);
 }
 
-uint32_t rc_snap_print(const uint8_t *data, uint32_t w, uint32_t h, uint32_t stride, rc_snap_line_fn line, void *ctx) {
-    char header[48];
-    snprintf(header, sizeof header, "@snap %" PRIu32 " %" PRIu32 " rgb565rle", w, h);
-    line(header, ctx);
+/* The data lines in order; only line `only` is printed when it is not ALL. Each line holds whole pairs, so the
+ * same image always splits into the same lines */
+#define ALL UINT32_MAX
 
+static uint32_t encode(const uint8_t *data, uint32_t w, uint32_t h, uint32_t stride, uint32_t only,
+                       rc_snap_line_fn line, void *ctx) {
     size_t n = 0;
     uint32_t lines = 0;
     uint16_t run_pixel = 0;
@@ -61,7 +61,9 @@ uint32_t rc_snap_print(const uint8_t *data, uint32_t w, uint32_t h, uint32_t str
                 s_pairs[n++] = (uint8_t)(run_pixel & 0xFF);
                 s_pairs[n++] = (uint8_t)(run_pixel >> 8);
                 if (n == sizeof s_pairs) {
-                    data_line(n, line, ctx);
+                    if (only == ALL || only == lines) {
+                        data_line(n, lines, line, ctx);
+                    }
                     n = 0;
                     lines++;
                 }
@@ -77,8 +79,22 @@ uint32_t rc_snap_print(const uint8_t *data, uint32_t w, uint32_t h, uint32_t str
         s_pairs[n++] = (uint8_t)(run_pixel >> 8);
     }
     if (n > 0) {
-        data_line(n, line, ctx);
+        if (only == ALL || only == lines) {
+            data_line(n, lines, line, ctx);
+        }
         lines++;
     }
     return lines;
+}
+
+uint32_t rc_snap_print(const uint8_t *data, uint32_t w, uint32_t h, uint32_t stride, rc_snap_line_fn line, void *ctx) {
+    char header[48];
+    snprintf(header, sizeof header, "@snap %" PRIu32 " %" PRIu32 " rgb565rle", w, h);
+    line(header, ctx);
+    return encode(data, w, h, stride, ALL, line, ctx);
+}
+
+bool rc_snap_print_line(const uint8_t *data, uint32_t w, uint32_t h, uint32_t stride, uint32_t index,
+                        rc_snap_line_fn line, void *ctx) {
+    return index != ALL && index < encode(data, w, h, stride, index, line, ctx);
 }

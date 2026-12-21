@@ -13,4 +13,7 @@ const char * wifi_port_host_prefix(void);
 /** @brief A point to log the free memory at, where mDNS starts and stops */
 void wifi_port_checkpoint(const char * where);
 
+/** @brief Wi-Fi's radio is up, and the service is about to read the network it keeps: nothing on the unit */
+void wifi_port_radio_up(void);
+
 #endif  // WIFI_PORT_H_

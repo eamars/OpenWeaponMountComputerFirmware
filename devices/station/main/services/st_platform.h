@@ -7,6 +7,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 /* Copies words into a field of `size`, cut to fit on purpose (a long name shown short), never mid-character */
@@ -80,6 +81,10 @@ void st_platform_set_north(double offset_deg, const char *how);
 /* Whether the keyboard answers; when it does not, the screen's keypad takes its place */
 bool st_platform_keyboard(void);
 
+/* The next key typed on the keyboard (LV_KEY_* or a character, as st_nav_key takes it), a held arrow's repeats
+ * included; false when none waits */
+bool st_platform_key(uint32_t *key);
+
 /* The weather in use (35.4): from a Kestrel set up as a weather station, or typed by hand */
 typedef enum { ST_W_TEMPERATURE, ST_W_PRESSURE, ST_W_HUMIDITY, ST_W_LATITUDE, ST_W_N } st_weather_value_t;
 typedef struct {
@@ -136,6 +141,8 @@ st_power_t st_platform_power(void);
 void st_platform_set_fast_charge(bool on);
 void st_platform_set_usb_out(bool on);
 void st_platform_switch_off(void);
+/* The supply's registers as read now, for the remote control (reads only): the monitor's and the charger's pins */
+void st_platform_power_regs(char *out, size_t len);
 
 /* The clock: set from a source ("typed", "Kestrel", "Wi-Fi") as local time; how it was last set, "" never */
 bool st_platform_set_time(int year, int month, int day, int hour, int minute, const char *how);

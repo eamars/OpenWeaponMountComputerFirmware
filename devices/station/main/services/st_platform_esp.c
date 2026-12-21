@@ -59,10 +59,6 @@ void *st_platform_big(size_t size) {
     return heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 }
 
-bool st_platform_keyboard(void) {
-    return false;
-}
-
 bool st_platform_setting(const char *name, char *out, size_t len) {
     nvs_handle_t h;
     if (nvs_open(NVS_SPACE, NVS_READONLY, &h) != ESP_OK) {

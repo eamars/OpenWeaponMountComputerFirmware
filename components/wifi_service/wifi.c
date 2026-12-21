@@ -767,6 +767,7 @@ esp_err_t wifi_init() {
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     // A radio that does not answer (the station's C6) is said, not a restart: the device starts without Wi-Fi
     ESP_RETURN_ON_ERROR(esp_wifi_init(&cfg), TAG, "Wi-Fi's radio did not start");
+    wifi_port_radio_up();
 
 
     // Setup a watchdog timer to check provisioning status after the configured time

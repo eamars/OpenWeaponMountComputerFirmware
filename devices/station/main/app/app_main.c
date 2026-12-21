@@ -19,6 +19,8 @@
 #include "nvs_flash.h"
 #include "st_board.h"
 #include "st_c6.h"
+#include "st_display.h"
+#include "st_keyboard.h"
 #include "st_kestrel.h"
 #include "st_platform.h"
 #include "st_remote.h"
@@ -79,6 +81,7 @@ void app_main(void) {
         bsp_display_backlight_on();
         bsp_display_brightness_set(st_board_brightness());
         bsp_display_lock(0);
+        st_display_flush_start(disp, BSP_LCD_H_RES, BSP_LCD_V_RES);
         lv_async_call(ui_start, NULL);
         bsp_display_unlock();
         ESP_LOGI(TAG, "screen up, turned %d degrees", r270 ? 270 : 90);
@@ -87,6 +90,7 @@ void app_main(void) {
     }
 
     st_board_start();               /* the supply, the clock, the motion sensor, the sound */
+    st_keyboard_start();            /* after the supply: its 5 V is the USB-A port's */
     st_remote_start();
     st_c6_start();
     st_kestrel_start();             /* its radio waits for the C6: a job before then says so */

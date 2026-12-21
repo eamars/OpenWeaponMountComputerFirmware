@@ -18,3 +18,7 @@ const char * wifi_port_host_prefix(void) {
 void wifi_port_checkpoint(const char * where) {
     mem_diag_log_checkpoint(where);
 }
+
+
+void wifi_port_radio_up(void) {
+}

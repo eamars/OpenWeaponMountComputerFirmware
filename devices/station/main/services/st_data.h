@@ -71,6 +71,9 @@ bool st_data_load(const char *name, char *problem, int len);
 /* The match in use, or NULL */
 const match_t *st_data_match(void);
 
+/* Whether the match in use has a stage i: a stage's pages draw only their frame when not (one opened by name) */
+bool st_data_has_stage(int i);
+
 /* Each stage of it, as the station uses it */
 void st_data_stage(int i, st_stage_t *out);
 

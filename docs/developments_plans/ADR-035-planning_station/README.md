@@ -1072,6 +1072,46 @@ Ready before the Tab5 came (2026-12-21), so the first hour is spent on these che
 - **The screen's way up is set, not built in:** the panel stands 720 × 1280 and is turned 90 degrees; `rot 3` turns it
   the other way, and the setting is kept.
 
+**The screen on the first Tab5** (2026-12-21): the owner found it slow. Measured with the remote control's `perf` (each
+frame's time, in the LVGL task) and `swipe`: a new page took 190–210 ms to draw and a scroll 44 ms a frame. The time
+went on drawing, on one core, and on turning each part drawn to the panel's portrait: the CPU, or the PPA in its port's
+way, wrote a turned copy into PSRAM and the DMA then copied it into the frame buffer, about 53 ms a frame while LVGL
+waited. Now (as Espressif advises for the P4, and as the espp Tab5 package does):
+- the PPA turns each part straight into the panel's frame buffer, and LVGL draws the next part meanwhile
+  (`main/board/st_display_esp.c`). The panel's frame buffer was checked against LVGL's drawing, pixel by pixel, in both
+  ways up: no difference;
+- LVGL draws on both cores (two draw units on FreeRTOS), the L2 cache in 128-byte lines, a frame every 15 ms.
+
+A new page now draws in 80–115 ms (its build 15–35 ms before), a scroll frame in 22 ms (about 44 a second, 30 before).
+Tried and left out: the C library's copies (no gain); a 256 KB L2 cache (pages twice as slow: it takes the internal
+RAM the C6's link needs); draw buffers in internal RAM (too little of it). The rest of a page's time is LVGL's own
+drawing, the page's picture behind the cards the largest part of it (about 40 ms). The owner, on the Tab5: a scroll now smooth; a new
+page still slow, accepted for now. If it is taken up again, the page's picture is the next part to cut.
+
+**The keyboard, the sound and Wi-Fi on the first Tab5** (2026-12-21):
+- The beep sounds, both tones heard.
+- The keyboard answers on Ext.Port1's own I2C bus (GPIO 0 and 1, its interrupt on 50, firmware 1) and is read in
+  Normal mode (`services/st_keyboard_esp.c`, the protocol and key map from the keyboard's own firmware, M5Stack's,
+  MIT). The owner typed the arrows, a held arrow, Enter, Esc, Backspace, digits and letters: each key's row and column
+  as the map says, the ring moved, Enter and Esc did what they do. The keys pressed before the station reads it are
+  dropped (the first build took 32 old presses and walked to Load). A held arrow, `+`, `-` or Backspace repeats; a
+  key held 10 s or more than 20 presses in a second stops the reading until every key is let go, as above.
+- Its two lights are the station's (the owner, 2026-12-21: charging and the radios): one the power, green while
+  charging, a slow red blink at 15% or less on the battery, fast at 5%; the other the radios, blue blinking while
+  Bluetooth works, cyan while Wi-Fi is connected, blinking while it connects or waits to be set up.
+- Wi-Fi set up from the phone (ESP SoftAP Prov): connected, and found as `owmc-station-4884066.local`.
+- The update over the air from `scripts/ota_host.py --device station` (`--force`: a build between releases is offered
+  only so, the station comparing the release's number alone): 6.1 MB in 13 s, installed, restarted. The first try
+  fell back: the new firmware put its radio on the C6 at its first start and restarted while still proving itself,
+  its keep asked of a check not yet started. Every new version carries another radio (its image holds the version),
+  so no update could be kept. Now a firmware proves itself on the radio the C6 runs and puts its own on at the next
+  start, once kept. The same build installed over itself was kept after its minute, the host answering. A newer
+  build (another radio) then: installed, started pending on the C6's radio as it was, kept after its minute, and at
+  the next start put its radio on the C6 and restarted once, still on it.
+- Seen once and not again: the restart right after the first install ended in a crash (its build's ELF not kept to
+  read it); two installs since restarted cleanly. And an offer stands until it is installed: a host that changes its
+  build meanwhile has its new image installed under the old offer's version (a test's case, not a release's).
+
 ### 6. End to end: one stage from the station to the dope card
 
 A rifle fetched from the Kestrel, the weather from the Kestrel or typed, and the rimfire match loaded from its match

@@ -5,6 +5,8 @@
  * The C6 runs the station's radio (devices/station/radio), the image this firmware carries: when it runs another, the
  * station puts its own on it over ESP-Hosted and restarts, once. An image is tried twice at most; after that the C6
  * keeps what it runs and the station says so. Then Wi-Fi, the update and the firmware's check start, which need it.
+ * A firmware still to prove itself (ADR-029) does not: the restart would undo it. It proves itself on the radio the C6
+ * runs, and puts its own on at the next start, once it is kept.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,7 +30,7 @@ static const char *TAG = "c6";
 static char s_status[48] = "off";
 static volatile bool s_up;          /* answering: its Wi-Fi and Bluetooth can be used */
 
-#define RADIO_CHUNK 1500                /* bytes a write, as ESP-Hosted's own example */
+#define RADIO_CHUNK 1024                /* bytes a write: within one SDIO frame with its headers, for the Tab5's 1.4.1 */
 #define RADIO_TRIES 2                   /* an image put on the C6 at most this many times */
 
 static void set_status(const char *words, int code) {
@@ -77,9 +79,15 @@ static bool radio_wanted(const char *id) {
 static void radio_put(const uint8_t *image, size_t len, const char *id, const esp_hosted_coprocessor_fwver_t *v) {
     ESP_LOGW(TAG, "the C6 runs another radio: putting this firmware's on it (%u bytes)", (unsigned)len);
     esp_err_t err = esp_hosted_cp_ota_begin();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "the C6 refused to begin: %d", err);
+    }
     for (size_t at = 0; err == ESP_OK && at < len; at += RADIO_CHUNK) {
         size_t n = len - at < RADIO_CHUNK ? len - at : RADIO_CHUNK;
         err = esp_hosted_cp_ota_write(image + at, n);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "the C6 refused the write at %u of %u: %d", (unsigned)at, (unsigned)len, err);
+        }
         if (at % (64 * RADIO_CHUNK) == 0) {
             char s[24];
             snprintf(s, sizeof s, "updating %u%%", (unsigned)(at * 100 / len));
@@ -88,6 +96,9 @@ static void radio_put(const uint8_t *image, size_t len, const char *id, const es
     }
     if (err == ESP_OK) {
         err = esp_hosted_cp_ota_end();
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "the C6 refused the image at its end: %d", err);
+        }
     }
     /* a C6 from ESP-Hosted 2.6 on switches to the new image when asked; an older one does when the image ends */
     if (err == ESP_OK && (v->major1 > 2 || (v->major1 == 2 && v->minor1 > 5))) {
@@ -99,9 +110,6 @@ static void radio_put(const uint8_t *image, size_t len, const char *id, const es
     }
     st_platform_set_setting("c6_radio", id);
     set_status("radio updated: restarting", 0);
-    /* A station firmware still to prove itself (ADR-029) would fall back at this restart, and the C6 with it: it
-     * reached the C6 and put its radio on it, which is proof enough to keep it */
-    firmware_check_keep_now();
     esp_hosted_deinit();
     vTaskDelay(pdMS_TO_TICKS(2000));        /* the C6's own restart into its new radio, as ESP-Hosted's example waits */
     esp_restart();
@@ -148,7 +156,7 @@ static void c6_task(void *arg) {
     const uint8_t *image = radio_image(&len);
     char id[17];
     radio_id(image, len, id);
-    if (radio_wanted(id)) {
+    if (!firmware_check_pending() && radio_wanted(id)) {
         radio_put(image, len, id, &v);      /* restarts when it went on */
     }
     s_up = true;

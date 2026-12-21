@@ -183,6 +183,11 @@ bool st_platform_keyboard(void) {
     return !cJSON_IsFalse(k);
 }
 
+bool st_platform_key(uint32_t *key) {
+    (void)key;
+    return false;                       /* the PC's own keys go to st_nav_key directly */
+}
+
 /* ---- the weather, the wind's readings, the date, the card's folders ------------------------------------------- */
 
 static const char *const WEATHER_KEYS[ST_W_N] = {"temperature_c", "pressure_hpa", "humidity_pc", "latitude_deg"};
@@ -340,6 +345,10 @@ void st_platform_set_usb_out(bool on) {
 }
 
 void st_platform_switch_off(void) {
+}
+
+void st_platform_power_regs(char *out, size_t len) {
+    snprintf(out, len, "none on a PC");
 }
 
 bool st_platform_set_time(int year, int month, int day, int hour, int minute, const char *how) {

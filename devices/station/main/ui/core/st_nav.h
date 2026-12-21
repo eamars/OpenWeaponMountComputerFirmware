@@ -40,6 +40,8 @@ void st_nav_replace(int arg);
 
 /* The page made again from the services (after a change of data) */
 void st_nav_refresh(void);
+/* How long the last page took to build, before it was drawn (the remote control's `perf`) */
+uint32_t st_nav_build_ms(void);
 
 /* A key from the keyboard (LV_KEY_* or a character) */
 void st_nav_key(uint32_t key);

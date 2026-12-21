@@ -398,8 +398,7 @@ static main_t send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int 
 }
 
 static void build(lv_obj_t *scr, int stage) {
-    const match_t *m = st_data_match();
-    if (!m || stage < 0 || stage >= m->n_stages) {
+    if (!st_data_has_stage(stage)) {
         st_frame(scr, "", ST_FRAME_BACK);
         return;
     }
