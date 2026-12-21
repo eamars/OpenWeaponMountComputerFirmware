@@ -8,13 +8,14 @@
 #include <string.h>
 
 #include "tm_platform.h"
+#include "tm_settings.h"
 
-#define BEEP_HZ             2700
-#define BEEP_MS             300
 #define TIME_BEEP_MS        1200        /* PRS: Time is a long beep */
 #define WARN_BEEP_MS        150
 #define PRS_GRACE_MS        300         /* PRS 3.3.11: a shot up to 0.3 s past the time counts */
-#define PRS_STAGE_MS        90000       /* the rules' example; set on the timer or by the station later */
+#define PRS_AFTER_MS        5000        /* PRS: after Time the microphone listens 5 s more, for late shots */
+#define FIXED_START_MS      3000
+#define HIT_BUZZ_MS         60          /* a call felt */
 
 static tm_run_t s_run;
 static tm_run_changed_cb_t s_cb;
@@ -30,13 +31,49 @@ static uint32_t ms_since(uint64_t from, uint64_t now) {
     return now > from ? (uint32_t)((now - from) * 1000 / TM_SAMPLE_RATE) : 0;
 }
 
+/* The wait before the beep, by the timer's Start setting */
 static void start_window(void) {
-    if (s_run.timer == TM_TIMER_PRS) {          /* PRS 3.3.6: the beep within 1 to 3 s */
+    const tm_settings_t *st = tm_settings();
+    tm_start_t start = s_run.timer == TM_TIMER_PRS ? (tm_start_t)st->prs_start : (tm_start_t)st->ipsc_start;
+    if (start == TM_START_BUTTON) {
+        s_run.start_min_ms = 0;
+        s_run.start_max_ms = 0;
+    } else if (start == TM_START_FIXED) {
+        s_run.start_min_ms = FIXED_START_MS;
+        s_run.start_max_ms = FIXED_START_MS;
+    } else if (s_run.timer == TM_TIMER_PRS) {   /* PRS 3.3.6: the beep within 1 to 3 s */
         s_run.start_min_ms = 1000;
         s_run.start_max_ms = 3000;
     } else {                                    /* IPSC 8.3.3: within 1 to 4 s */
         s_run.start_min_ms = 1000;
         s_run.start_max_ms = 4000;
+    }
+}
+
+uint32_t tm_run_counted(const tm_run_t *r) {
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < r->shots; i++) {
+        n += !r->shot[i].out;
+    }
+    return n;
+}
+
+const tm_shot_t *tm_run_last(const tm_run_t *r) {
+    for (uint32_t i = r->shots; i > 0; i--) {
+        if (!r->shot[i - 1].out) {
+            return &r->shot[i - 1];
+        }
+    }
+    return NULL;
+}
+
+/* A result's time: IPSC 9.2.1, the last shot that counts; PRS, the stage's time */
+static void result_time(void) {
+    if (s_run.timer == TM_TIMER_IPSC || s_run.cut_short) {
+        const tm_shot_t *last = tm_run_last(&s_run);
+        s_run.elapsed_ms = last ? last->at_ms : 0;
+    } else {
+        s_run.elapsed_ms = s_run.stage_ms;
     }
 }
 
@@ -57,9 +94,8 @@ static void restore(void) {
     if (!tm_platform_kept(&k)) {
         return;
     }
-    s_run.timer = k.timer == TM_TIMER_PRS ? TM_TIMER_PRS : TM_TIMER_IPSC;
     s_run.string_no = k.string_no;
-    if (k.run == TM_KEPT_NONE || k.shots > TM_RUN_MAX_SHOTS) {
+    if (k.run == TM_KEPT_NONE || k.shots > TM_RUN_MAX_SHOTS || k.timer != s_run.timer) {
         return;
     }
     s_run.shots = k.shots;
@@ -67,8 +103,7 @@ static void restore(void) {
     s_run.has_result = true;
     s_run.kept = true;
     s_run.cut_short = k.run == TM_KEPT_RUNNING;
-    s_run.elapsed_ms = s_run.timer == TM_TIMER_PRS && !s_run.cut_short ? s_run.stage_ms
-                     : s_run.shots ? s_run.shot[s_run.shots - 1].at_ms : 0;
+    result_time();
 }
 
 const tm_run_t *tm_run_get(void) {
@@ -80,10 +115,10 @@ void tm_run_set_listener(tm_run_changed_cb_t cb, void *ctx) {
     s_cb_ctx = ctx;
 }
 
-void tm_run_init(tm_timer_t timer) {
+void tm_run_init(void) {
     memset(&s_run, 0, sizeof s_run);
-    s_run.timer = timer;
-    s_run.stage_ms = PRS_STAGE_MS;
+    s_run.timer = tm_settings()->timer == TM_TIMER_PRS ? TM_TIMER_PRS : TM_TIMER_IPSC;
+    s_run.stage_ms = tm_settings()->prs_stage_ms;
     restore();
     start_window();
     changed();
@@ -93,16 +128,46 @@ void tm_run_set_timer(tm_timer_t timer) {
     if (s_run.state != TM_STATE_READY) {
         return;                                 /* a timer is changed only in Ready */
     }
+    tm_settings_t st = *tm_settings();
+    st.timer = (uint8_t)timer;
+    tm_settings_set(&st);
+    if (timer == s_run.timer) {
+        return;
+    }
     s_run.timer = timer;
     s_run.has_result = false;
     s_run.kept = false;
     s_run.shots = 0;
+    s_run.late_until = 0;
+    s_run.stage_ms = st.prs_stage_ms;
     start_window();
     keep(TM_KEPT_NONE);
     changed();
 }
 
+void tm_run_set_out(uint32_t shot, bool out) {
+    if (s_run.state != TM_STATE_READY || shot >= s_run.shots) {
+        return;
+    }
+    s_run.shot[shot].out = out;
+    if (s_run.has_result) {
+        result_time();
+    }
+    keep(s_run.cut_short ? TM_KEPT_RUNNING : TM_KEPT_ENDED);
+    changed();
+}
+
+void tm_run_set_hit(uint32_t shot, bool hit) {
+    if (s_run.state != TM_STATE_READY || shot >= s_run.shots) {
+        return;
+    }
+    s_run.shot[shot].hit = hit;
+    keep(s_run.cut_short ? TM_KEPT_RUNNING : TM_KEPT_ENDED);
+    changed();
+}
+
 static void to_standby(void) {
+    start_window();
     uint32_t span = s_run.start_max_ms - s_run.start_min_ms;
     uint32_t wait = s_run.start_min_ms + (span ? tm_platform_random() % (span + 1) : 0);
     s_run.state = TM_STATE_STANDBY;
@@ -114,18 +179,34 @@ static void to_standby(void) {
     s_run.warned = 0;
     s_run.kept = false;
     s_run.cut_short = false;
+    s_run.late_until = 0;
+    s_run.stage_ms = tm_settings()->prs_stage_ms;
     changed();
 }
 
 static void to_ready(bool result) {
     s_run.state = TM_STATE_READY;
     s_run.has_result = result;
-    if (result && s_run.timer == TM_TIMER_IPSC) {
-        s_run.elapsed_ms = s_run.shots ? s_run.shot[s_run.shots - 1].at_ms : 0;   /* 9.2.1: the time is the last shot */
-    }
     if (result) {
+        result_time();
         keep(TM_KEPT_ENDED);
     }
+    changed();
+}
+
+/* PRS's Hit: the latest shot, if it is not yet a hit; with none waiting, a shot the timer did not hear, now */
+static void prs_hit(void) {
+    tm_shot_t *latest = s_run.shots ? &s_run.shot[s_run.shots - 1] : NULL;
+    if (latest && !latest->hit && !latest->out) {
+        latest->hit = true;
+    } else if (s_run.shots < TM_RUN_MAX_SHOTS) {
+        tm_shot_t *s = &s_run.shot[s_run.shots++];
+        memset(s, 0, sizeof *s);
+        s->at_ms = s_run.elapsed_ms;
+        s->hit = true;
+    }
+    tm_platform_buzz(HIT_BUZZ_MS);
+    keep(TM_KEPT_RUNNING);
     changed();
 }
 
@@ -135,7 +216,7 @@ void tm_run_button(tm_button_t button, bool held) {
     }
     switch (s_run.state) {
     case TM_STATE_READY:
-        if (button == TM_BUTTON_BLUE) {
+        if (button == TM_BUTTON_BLUE) {         /* Start; in PRS after Time, it ends the listening for late shots */
             s_run.string_no++;
             to_standby();
         }
@@ -151,10 +232,8 @@ void tm_run_button(tm_button_t button, bool held) {
             to_ready(true);
         } else if (s_run.timer == TM_TIMER_PRS && button == TM_BUTTON_BLUE && held) {
             to_ready(true);
-        } else if (s_run.timer == TM_TIMER_PRS && button == TM_BUTTON_YELLOW && s_run.shots) {
-            s_run.shot[s_run.shots - 1].hit = true;     /* the spotter's Hit, on the latest shot */
-            keep(TM_KEPT_RUNNING);
-            changed();
+        } else if (s_run.timer == TM_TIMER_PRS && button == TM_BUTTON_YELLOW) {
+            prs_hit();
         }
         break;
     }
@@ -172,19 +251,37 @@ void tm_run_beep_started(uint64_t at_sample) {
 }
 
 void tm_run_sound(uint64_t at_sample) {
-    if (s_run.state != TM_STATE_RUNNING || at_sample < s_run.beep_sample) {
+    bool running = s_run.state == TM_STATE_RUNNING;
+    bool after_time = s_run.state == TM_STATE_READY && s_run.has_result && at_sample < s_run.late_until;
+    if ((!running && !after_time) || at_sample < s_run.beep_sample || s_run.shots >= TM_RUN_MAX_SHOTS) {
         return;
     }
     uint32_t at = ms_since(s_run.beep_sample, at_sample);
-    if (s_run.shots >= TM_RUN_MAX_SHOTS) {
-        return;
-    }
     tm_shot_t *s = &s_run.shot[s_run.shots++];
+    memset(s, 0, sizeof *s);
     s->at_ms = at;
-    s->hit = false;
     s->late = s_run.timer == TM_TIMER_PRS && at > s_run.stage_ms + PRS_GRACE_MS;
-    keep(TM_KEPT_RUNNING);
+    keep(running ? TM_KEPT_RUNNING : TM_KEPT_ENDED);
     changed();
+}
+
+/* PRS's warnings, by its setting, and Time: the stage ends there, its late shots still heard 5 s */
+static void prs_tick(void) {
+    uint32_t left = s_run.elapsed_ms < s_run.stage_ms ? s_run.stage_ms - s_run.elapsed_ms : 0;
+    tm_warn_t warn = (tm_warn_t)tm_settings()->prs_warnings;
+    if (warn == TM_WARN_30_10 && left <= 30000 && !(s_run.warned & 1) && s_run.stage_ms > 30000) {
+        s_run.warned |= 1;
+        tm_platform_beep(TM_BEEP_HZ, WARN_BEEP_MS);
+    }
+    if (warn != TM_WARN_NONE && left <= 10000 && !(s_run.warned & 2) && s_run.stage_ms > 10000) {
+        s_run.warned |= 2;
+        tm_platform_beep(TM_BEEP_HZ, WARN_BEEP_MS);
+    }
+    if (left == 0) {
+        tm_platform_beep(TM_BEEP_HZ, TIME_BEEP_MS);        /* Time */
+        s_run.late_until = s_run.beep_sample + (uint64_t)(s_run.stage_ms + PRS_AFTER_MS) * TM_SAMPLE_RATE / 1000;
+        to_ready(true);
+    }
 }
 
 void tm_run_tick(void) {
@@ -192,36 +289,15 @@ void tm_run_tick(void) {
     if (s_run.state == TM_STATE_STANDBY) {
         if (!s_run.beep_heard_pending && now >= s_run.standby_until) {
             s_run.beep_heard_pending = true;
-            tm_platform_beep(BEEP_HZ, BEEP_MS);
+            tm_platform_beep(TM_BEEP_HZ, TM_BEEP_MS);
         }
         return;
     }
     if (s_run.state != TM_STATE_RUNNING) {
         return;
     }
-    uint32_t was = s_run.elapsed_ms;
-    s_run.elapsed_ms = ms_since(s_run.beep_sample, now);
+    s_run.elapsed_ms = ms_since(s_run.beep_sample, now);   /* the clock: read by the face, never a change */
     if (s_run.timer == TM_TIMER_PRS) {
-        uint32_t left = s_run.elapsed_ms < s_run.stage_ms ? s_run.stage_ms - s_run.elapsed_ms : 0;
-        if (left <= 30000 && !(s_run.warned & 1) && s_run.stage_ms > 30000) {
-            s_run.warned |= 1;
-            tm_platform_beep(BEEP_HZ, WARN_BEEP_MS);
-        }
-        if (left <= 10000 && !(s_run.warned & 2)) {
-            s_run.warned |= 2;
-            tm_platform_beep(BEEP_HZ, WARN_BEEP_MS);
-        }
-        if (left == 0 && !(s_run.warned & 4)) {
-            s_run.warned |= 4;
-            tm_platform_beep(BEEP_HZ, TIME_BEEP_MS);    /* Time */
-        }
-        if (s_run.elapsed_ms >= s_run.stage_ms + PRS_GRACE_MS + 1000) {
-            s_run.elapsed_ms = s_run.stage_ms;          /* the stage is over, its late shots kept */
-            to_ready(true);
-            return;
-        }
-    }
-    if (s_run.elapsed_ms / 10 != was / 10) {            /* the face shows hundredths */
-        changed();
+        prs_tick();
     }
 }

@@ -162,21 +162,24 @@ static void ioe_power_on(void) {
     }
 }
 
-void tm_board_vibrate(uint32_t ms, int duty) {
+void tm_board_motor(int duty) {
     if (!s_ioe_ok) {
         return;
     }
     duty = duty < 0 ? 0 : duty > 100 ? 100 : duty;
     uint32_t d12 = (uint32_t)duty * 4095u / 100u;
-    uint8_t on[3] = {IOE_PWM1_DUTY_L, (uint8_t)(d12 & 0xFF), (uint8_t)(((d12 >> 8) & 0x0F) | 0x80)};
-    uint8_t off[3] = {IOE_PWM1_DUTY_L, 0, 0};
-    if (ms == 0 || duty == 0) {
-        i2c_master_transmit(s_ioe, off, sizeof off, BUS_WAIT_MS);
+    uint8_t on[3] = {IOE_PWM1_DUTY_L, (uint8_t)(d12 & 0xFF), (uint8_t)(((d12 >> 8) & 0x0F) | (duty ? 0x80 : 0))};
+    i2c_master_transmit(s_ioe, on, sizeof on, BUS_WAIT_MS);
+}
+
+void tm_board_vibrate(uint32_t ms, int duty) {
+    if (ms == 0 || duty <= 0) {
+        tm_board_motor(0);
         return;
     }
-    i2c_master_transmit(s_ioe, on, sizeof on, BUS_WAIT_MS);
+    tm_board_motor(duty);
     vTaskDelay(pdMS_TO_TICKS(ms));
-    i2c_master_transmit(s_ioe, off, sizeof off, BUS_WAIT_MS);
+    tm_board_motor(0);
 }
 
 /* ---- the power manager ---------------------------------------------------------------------------------------------- */

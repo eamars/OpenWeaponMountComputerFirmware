@@ -55,8 +55,47 @@ The owner asked for the timer to work, and to be proven to, before it works with
   shots; the next string was not said kept, its shots 1 ms from their clicks while each was saved.
 
 **Not yet as the boards draw it**
-- PRS after Time: the boards have the microphone listen 5 s more, Start ending it; the run ends 1.3 s after Time.
+- PRS after Time: the boards have the microphone listen 5 s more, Start ending it; the run ends 1.3 s after Time
+  (built the next day).
 - A new day's first Start dropping the day before: the timer does not keep the date yet.
+
+## 2026-12-22: the menu, Review and Settings (step 4)
+
+**Built** (boards 36.0, 36.2, 36.3, 36.5)
+- The timer's name at the foot opens its menu: IPSC's Start (Random 1 to 4 s, Fixed 3 s, On the button), Timer and
+  Settings; PRS's Stage time (the number editor: minus and plus of 5 s, a hold repeats, Done keeps it, Back leaves
+  it), Start (Random 1 to 3 s, On the button), Warnings (30 s and 10 s, 10 s, none), Timer and Settings. Timer is
+  IPSC or PRS; a tap picks and that timer's Ready comes up.
+- Lists of whole rows, three on the screen, as wide as the round allows at each row's place; a finger scrolls them
+  and they snap to rows, the last screen the last three; the arc at 3 o'clock says where the list is.
+- Review (yellow, on a result): every shot, newest last, with its split (IPSC) or its call (PRS: Hit, Miss, late).
+  A row opens the shot: Not a shot takes it out, its row struck and the next split from the shot before; Put back
+  undoes it. PRS: the call, Hit or Miss, ticked. Blue still starts the next string.
+- PRS: yellow marks the latest shot a hit, or, with none waiting, adds a shot the timer did not hear, marked; a
+  press is felt (a 60 ms buzz). At Time the stage ends, and the microphone listens 5 s more: a later shot is kept,
+  said late. Start ends it.
+- Settings: Sound (Loudness Full or Half; Test the beep) and Version (the timer's name and its firmware).
+- The settings are one record in NVS (`tm_cfg`), saved by the task that saves the run, only when one changed.
+- Each button's word and its job are set together, so what a button says is what it does.
+- `swipe <up|down>` on the remote control; `run` says each shot's flags (+hit, +late, +out) and the stage time.
+
+**Put right**
+- The run said it changed every 10 ms; each change built the screen again, and with the pages' redraw on LVGL's
+  next pass the LVGL task never rested: the task watchdog restarted the timer 5 s into a PRS stage. The run now says
+  so only when something happens (the beep, a shot, a call, the end); the PRS countdown is drawn when its seconds or
+  its ring move. No screen shows hundredths while running (IPSC shows the latest shot, board 36.2).
+- LVGL's gesture lost a swipe whenever a read saw the finger still (every other read, with the remote's finger);
+  the lists scroll instead, which needs 10 px and never takes a drag for a tap.
+
+**Measured**
+- Every page walked on the StopWatch over the remote control and snapped beside its board; the PRS stage of 0:25
+  with a Hit, its Review, a shot's call and Not a shot; an IPSC string of 8, its Review scrolled, a shot taken out
+  (the time and count follow).
+- `timer_drill` PASS (its PRS stage now the stage time set) and `timer_keep` PASS on this build.
+
+**Not built, so not shown** (a row that does nothing is not drawn)
+- IPSC's Par; the Companion; Settings' Microphone (36.4: its bar and From the range wait for the range test), so
+  "No shots heard" has no yellow yet; Screen (the skins are next), Power (Off after), Station, Check for update.
 
 ## 2026-12-21: the timer over Wi-Fi (step 4)
 

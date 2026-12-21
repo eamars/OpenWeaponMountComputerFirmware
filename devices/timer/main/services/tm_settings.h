@@ -1,0 +1,47 @@
+/*
+ * The timer's settings (ADR-036, boards 36.0, 36.2, 36.3, 36.5): which timer is in use and what each timer's menu
+ * changes. A setting is kept the moment it is made (board 36.8). Plain C: the same file runs on a PC.
+ */
+#pragma once
+
+#include <stdint.h>
+
+typedef enum {
+    TM_START_RANDOM = 0,        /* IPSC 1 to 4 s, PRS 1 to 3 s after Start */
+    TM_START_FIXED = 1,         /* IPSC: 3 s after Start, for practice */
+    TM_START_BUTTON = 2,        /* the beep on the press, for practice */
+} tm_start_t;
+
+typedef enum {
+    TM_WARN_30_10 = 0,          /* PRS: a beep at 30 s and at 10 s left */
+    TM_WARN_10 = 1,
+    TM_WARN_NONE = 2,
+} tm_warn_t;
+
+typedef enum {
+    TM_LOUD_FULL = 0,
+    TM_LOUD_HALF = 1,
+} tm_loudness_t;
+
+#define TM_STAGE_MIN_MS     10000
+#define TM_STAGE_MAX_MS     600000
+#define TM_STAGE_STEP_MS    5000
+
+/* The stored format: it grows only by appending */
+typedef struct {
+    uint8_t timer;              /* tm_timer_t */
+    uint8_t ipsc_start;         /* tm_start_t */
+    uint8_t prs_start;          /* tm_start_t: random or on the button */
+    uint8_t prs_warnings;       /* tm_warn_t */
+    uint32_t prs_stage_ms;
+    uint8_t loudness;           /* tm_loudness_t: every beep's */
+} tm_settings_t;
+
+/* The settings in use: read in the run's task */
+const tm_settings_t *tm_settings(void);
+
+/* Read them as kept (or the defaults); call once, before tm_run_init */
+void tm_settings_load(void);
+
+/* Change them: kept at once, only if they changed */
+void tm_settings_set(const tm_settings_t *s);

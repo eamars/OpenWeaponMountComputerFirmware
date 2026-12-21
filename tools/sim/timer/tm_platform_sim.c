@@ -48,3 +48,28 @@ bool tm_platform_kept(tm_kept_t *kept) {
     (void)kept;
     return false;
 }
+
+void tm_platform_settings_save(const tm_settings_t *s, size_t size) {
+    (void)s;
+    (void)size;
+}
+
+bool tm_platform_settings_load(tm_settings_t *s, const tm_settings_t *defaults, size_t size) {
+    (void)s;
+    (void)defaults;
+    (void)size;
+    return false;
+}
+
+void tm_platform_buzz(uint32_t ms) {
+    fprintf(stderr, "buzz %u ms at %.2f s\n", (unsigned)ms, (double)s_ms / 1000.0);
+}
+
+void tm_platform_test_beep(void) {
+    fprintf(stderr, "test beep at %.2f s\n", (double)s_ms / 1000.0);
+}
+
+void tm_platform_identity(char *name, size_t name_size, char *version, size_t version_size) {
+    snprintf(name, name_size, "owmc-timer-sim");
+    snprintf(version, version_size, "the sim");
+}

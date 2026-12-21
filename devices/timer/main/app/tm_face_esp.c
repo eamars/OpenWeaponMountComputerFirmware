@@ -14,6 +14,7 @@
 #include "tm_board.h"
 #include "tm_check.h"
 #include "tm_run.h"
+#include "tm_settings.h"
 #include "tm_ui.h"
 
 static const char *TAG = "tm_face";
@@ -74,7 +75,7 @@ static void run_timer_cb(lv_timer_t *t) {
     ev_t e;
     while (xQueueReceive(s_queue, &e, 0) == pdTRUE) {
         switch (e.kind) {
-        case EV_BUTTON: tm_run_button(e.button, false); break;
+        case EV_BUTTON: tm_ui_button(e.button, false); break;
         case EV_SOUND: tm_run_sound(e.sample); break;
         case EV_BEEP: tm_run_beep_started(e.sample); break;
         }
@@ -82,7 +83,7 @@ static void run_timer_cb(lv_timer_t *t) {
     int64_t down = s_blue_down_us;
     if (down && esp_timer_get_time() - down >= HOLD_US) {
         s_blue_down_us = 0;
-        tm_run_button(TM_BUTTON_BLUE, true);
+        tm_ui_button(TM_BUTTON_BLUE, true);
     }
     tm_run_tick();
 }
@@ -108,7 +109,8 @@ bool tm_face_shown(void) {
 void tm_face_show(bool face) {
     if (!s_queue) {
         s_queue = xQueueCreate(QUEUE_LEN, sizeof(ev_t));
-        tm_run_init(TM_TIMER_IPSC);
+        tm_settings_load();
+        tm_run_init();
     }
     if (face) {
         tm_check_stop();
@@ -129,6 +131,7 @@ void tm_face_show(bool face) {
         tm_audio_set_sound_cb(NULL, NULL);
         tm_audio_set_beep_cb(NULL, NULL);
         tm_audio_listen(0, -12.0f);
+        tm_ui_stop();
         lv_obj_clean(lv_screen_active());
         tm_check_start();
     }

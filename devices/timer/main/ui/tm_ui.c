@@ -3,7 +3,7 @@
  * (boards/timer_boards.py). The battery at the top where a run can start; a caption at 124; the one number in the middle,
  * its figures centred on the round's centre (or a word in its place before there is one); one line under it at 298;
  * the timer's name at the foot, which opens its menu; each button's job on the rim beside it, in an arc of its colour.
- * The face is built again whenever the run changes: a screen holds a dozen parts at most.
+ * The screen is built again whenever the run changes, the face or the page open over it (tm_pages.c).
  */
 #include "tm_ui.h"
 
@@ -11,189 +11,44 @@
 
 #include "lvgl.h"
 #include "plex_fonts.h"
-#include "tm_platform.h"
+#include "tm_kit.h"
+#include "tm_pages.h"
 #include "tm_run.h"
+#include "tm_settings.h"
 
-/* The boards' type: captions 24, words acted on 32, the number 140 */
-#define CAP_Y           124
-#define LINE_Y          298
-#define PILL_Y          348
-#define NUM             140
-#define HINT_R          198             /* the button words' baseline */
-#define HINT_SINK       8               /* LVGL's arc label measures its radius to the line's foot, below the baseline */
 #define RING_R          172             /* the PRS time ring, its stroke 14 */
+#define CLOCK_MS        50              /* how often the PRS countdown is looked at; drawn only when it moves */
+#define RING_STEP_DEG   2
 
-/* The buttons as the case has them: degrees clockwise from 12 o'clock */
-#define YELLOW_AT       (-45)
-#define BLUE_AT         45
+static lv_timer_t *s_clock;
+static int32_t s_clock_shown = -1;      /* what the countdown showed: its seconds and its ring's steps */
 
-#define C_WHITE         0xFFFFFF
-#define C_CAPTION       0xBDBDBD
-#define C_GREY          0x424242        /* a target's ground */
-#define C_TAG           0x6B5000        /* look here */
-#define C_RING_BACK     0x2C2C30
-#define C_YELLOW        0xFFC21A
-#define C_BLUE          0x2F80ED
-
-static lv_obj_t *s_round;
-
-/* ---- the parts ------------------------------------------------------------------------------------------------------ */
-
-/* Words centred across the round from y, the top of a line lh tall (the boards' CSS line box) */
-static lv_obj_t *text(int y, const char *words, const lv_font_t *font, uint32_t colour, int lh) {
-    lv_obj_t *l = lv_label_create(s_round);
-    lv_obj_set_style_text_font(l, font, 0);
-    lv_obj_set_style_text_color(l, lv_color_hex(colour), 0);
-    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_width(l, TM_ROUND_D);
-    lv_label_set_text(l, words);
-    lv_obj_set_pos(l, 0, y + (lh - lv_font_get_line_height(font)) / 2);
-    return l;
+/* The PRS countdown as drawn: the figures' seconds and the ring's steps */
+static int32_t countdown_key(const tm_run_t *r) {
+    uint32_t left = r->elapsed_ms < r->stage_ms ? r->stage_ms - r->elapsed_ms : 0;
+    int32_t ring = r->stage_ms ? (int32_t)((uint64_t)360 * left / r->stage_ms) / RING_STEP_DEG : 0;
+    return (int32_t)((left + 999) / 1000) * 1000 + ring;
 }
 
-static lv_obj_t *caption(int y, const char *words) {
-    return text(y, words, &plex_24, C_CAPTION, 30);
-}
-
-static lv_obj_t *body(int y, const char *words) {
-    return text(y, words, &plex_32, C_WHITE, 40);
-}
-
-static void number(const char *figures, uint32_t colour) {
-    text(TM_ROUND_R - NUM / 2 - 4, figures, &plex_140, colour, NUM);
-}
-
-/* A word in the number's place, centred as the number is, before there is a number */
-static void middle(const char *words) {
-    text(TM_ROUND_R - 96 / 2 - 4, words, &plex_96, C_WHITE, 96);
-}
-
-/* "Working": three dots after a caption, fading (the boards' 1, 0.55 and 0.25 of the caption's colour) */
-static void working(int y, const char *words) {
-    char line[96];
-    snprintf(line, sizeof line, "%s #bdbdbd \xE2\x80\xA2# #686868 \xE2\x80\xA2# #2f2f2f \xE2\x80\xA2#", words);
-    lv_obj_t *l = caption(y, line);
-    lv_label_set_recolor(l, true);
-}
-
-static void battery(void) {
-    int pct = tm_platform_battery_pct();
-    if (pct >= 0) {
-        char words[16];
-        snprintf(words, sizeof words, "%d%%", pct);
-        caption(26, words);
+/* When the beep comes, as the Start setting has it */
+static const char *start_words(const tm_run_t *r, bool after) {
+    tm_start_t start = (tm_start_t)(r->timer == TM_TIMER_PRS ? tm_settings()->prs_start : tm_settings()->ipsc_start);
+    if (start == TM_START_BUTTON) {
+        return after ? "the beep on Start" : "the beep now";
     }
-}
-
-/* The way into the menu: the timer's name at the foot, a target 220 x 96 */
-static void pill(const char *name) {
-    lv_obj_t *p = lv_obj_create(s_round);
-    lv_obj_remove_style_all(p);
-    lv_obj_set_size(p, 220, 96);
-    lv_obj_set_pos(p, TM_ROUND_R - 110, PILL_Y);
-    lv_obj_set_style_radius(p, 48, 0);
-    lv_obj_set_style_bg_color(p, lv_color_hex(C_GREY), 0);
-    lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
-    lv_obj_set_flex_flow(p, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(p, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(p, 10, 0);
-    lv_obj_t *l = lv_label_create(p);
-    lv_obj_set_style_text_font(l, &plex_32, 0);
-    lv_obj_set_style_text_color(l, lv_color_white(), 0);
-    lv_label_set_text(l, name);
-    static const lv_point_precise_t CHEVRON[] = {{2, 2}, {11, 11}, {20, 2}};
-    lv_obj_t *down = lv_line_create(p);
-    lv_line_set_points(down, CHEVRON, 3);
-    lv_obj_set_style_line_width(down, 3, 0);
-    lv_obj_set_style_line_color(down, lv_color_white(), 0);
-    lv_obj_set_style_line_rounded(down, true, 0);
-    lv_obj_set_style_translate_y(down, 2, 0);
-}
-
-/* The board's degrees (clockwise from 12) as LVGL's (clockwise from 3 o'clock) */
-static int32_t lv_deg(int at) {
-    return (at + 270) % 360;
-}
-
-static lv_obj_t *arc(int r, int width, int from, int to, uint32_t colour, bool rounded) {
-    lv_obj_t *a = lv_arc_create(s_round);
-    lv_obj_remove_style_all(a);
-    lv_obj_set_size(a, 2 * r + width, 2 * r + width);
-    lv_obj_center(a);
-    bool whole = to - from >= 360;          /* a whole ring: LVGL's 270 to 270 would draw nothing */
-    lv_arc_set_bg_angles(a, whole ? 0 : lv_deg(from), whole ? 360 : lv_deg(to));
-    lv_arc_set_angles(a, whole ? 0 : lv_deg(from), whole ? 360 : lv_deg(to));
-    lv_obj_set_style_arc_width(a, width, LV_PART_MAIN);
-    lv_obj_set_style_arc_color(a, lv_color_hex(colour), LV_PART_MAIN);
-    lv_obj_set_style_arc_opa(a, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_arc_rounded(a, rounded, LV_PART_MAIN);
-    lv_obj_set_clickable(a, false);
-    return a;
-}
-
-/* A button's job beside it: a short arc of its colour on the rim, its word along the rim inside */
-static void hint(int at, uint32_t colour, const char *words) {
-    arc(TM_ROUND_R - 5, 7, at - 13, at + 13, colour, true);
-    lv_obj_t *l = lv_arclabel_create(s_round);
-    lv_obj_set_size(l, TM_ROUND_D, TM_ROUND_D);
-    lv_obj_set_pos(l, 0, 0);
-    lv_obj_set_style_text_font(l, &plex_32, 0);
-    lv_obj_set_style_text_color(l, lv_color_white(), 0);
-    lv_arclabel_set_text(l, words);
-    lv_arclabel_set_radius(l, HINT_R - HINT_SINK);
-    lv_arclabel_set_angle_start(l, lv_deg(at - 42));
-    lv_arclabel_set_angle_size(l, 84);
-    lv_arclabel_set_dir(l, LV_ARCLABEL_DIR_CLOCKWISE);
-    lv_arclabel_set_text_horizontal_align(l, LV_ARCLABEL_TEXT_ALIGN_CENTER);
-    lv_obj_set_clickable(l, false);
-}
-
-static void hints(const char *yellow, const char *blue) {
-    if (yellow) {
-        hint(YELLOW_AT, C_YELLOW, yellow);
+    if (start == TM_START_FIXED) {
+        return after ? "the beep 3 s after Start" : "the beep in 3 s";
     }
-    if (blue) {
-        hint(BLUE_AT, C_BLUE, blue);
+    if (r->timer == TM_TIMER_PRS) {
+        return after ? "the beep 1 to 3 s after Start" : "the beep in 1 to 3 s";
     }
+    return after ? "the beep 1 to 4 s after Start" : "the beep in 1 to 4 s";
 }
 
-/* A "look here" tag behind the number's figures (PRS's last 10 s) */
-static void figures_tag(void) {
-    lv_obj_t *t = lv_obj_create(s_round);
-    lv_obj_remove_style_all(t);
-    lv_obj_set_size(t, 300, 128);
-    lv_obj_set_pos(t, TM_ROUND_R - 150, 232 - 64);
-    lv_obj_set_style_radius(t, 26, 0);
-    lv_obj_set_style_bg_color(t, lv_color_hex(C_TAG), 0);
-    lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
-}
-
-/* Words in a tag, centred at y */
-static lv_obj_t *tag_words(int y, const char *words) {
-    lv_obj_t *t = lv_label_create(s_round);
-    lv_obj_set_style_text_font(t, &plex_32, 0);
-    lv_obj_set_style_text_color(t, lv_color_white(), 0);
-    lv_obj_set_style_bg_color(t, lv_color_hex(C_TAG), 0);
-    lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(t, 10, 0);
-    lv_obj_set_style_pad_hor(t, 12, 0);
-    lv_obj_set_style_pad_ver(t, 2, 0);
-    lv_label_set_text(t, words);
-    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, y);
-    return t;
-}
-
-static void mmss(char *out, size_t size, uint32_t ms, bool tenths) {
-    uint32_t s = ms / 1000;
-    if (tenths) {
-        snprintf(out, size, "%u:%02u.%u", (unsigned)(s / 60), (unsigned)(s % 60), (unsigned)(ms % 1000 / 100));
-    } else {
-        snprintf(out, size, "%u:%02u", (unsigned)(s / 60), (unsigned)(s % 60));
-    }
-}
-
-static void seconds(char *out, size_t size, uint32_t ms) {
-    snprintf(out, size, "%u.%02u", (unsigned)(ms / 1000), (unsigned)(ms % 1000 / 10));
+static void standby(const tm_run_t *r) {
+    tk_text(TM_ROUND_R - 40, "Standby", &plex_64, TK_WHITE, 80);
+    tk_working(TK_LINE_Y, start_words(r, false));
+    tk_hints(NULL, TK_JOB_NONE, "Cancel", TK_JOB_RUN);
 }
 
 /* ---- IPSC (board 36.2) ---------------------------------------------------------------------------------------------- */
@@ -201,144 +56,207 @@ static void seconds(char *out, size_t size, uint32_t ms) {
 static void ipsc(const tm_run_t *r) {
     char a[64], b[16];
     if (r->state == TM_STATE_STANDBY) {
-        text(TM_ROUND_R - 40, "Standby", &plex_64, C_WHITE, 80);
-        working(LINE_Y, "the beep in 1 to 4 s");
-        hints(NULL, "Cancel");
+        standby(r);
         return;
     }
+    uint32_t counted = tm_run_counted(r);
+    const tm_shot_t *last = tm_run_last(r);
     if (r->state == TM_STATE_RUNNING) {
-        working(CAP_Y, "Listening");
+        tk_working(TK_CAP_Y, "Listening");
         if (r->shots) {
-            uint32_t last = r->shot[r->shots - 1].at_ms;
-            uint32_t split = r->shots > 1 ? last - r->shot[r->shots - 2].at_ms : last;
-            seconds(a, sizeof a, last);
-            number(a, C_WHITE);
-            seconds(b, sizeof b, split);
+            uint32_t at = r->shot[r->shots - 1].at_ms;
+            uint32_t split = r->shots > 1 ? at - r->shot[r->shots - 2].at_ms : at;
+            tk_seconds(a, sizeof a, at);
+            tk_number(a, TK_WHITE);
+            tk_seconds(b, sizeof b, split);
             snprintf(a, sizeof a, "%u shot%s \xC2\xB7 split %s", (unsigned)r->shots, r->shots == 1 ? "" : "s", b);
-            body(LINE_Y, a);
+            tk_body(TK_LINE_Y, a);
         } else {
-            number("0.00", C_CAPTION);
+            tk_number("0.00", TK_CAPTION);
         }
-        hints(NULL, "Stop");
+        tk_hints(NULL, TK_JOB_NONE, "Stop", TK_JOB_RUN);
         return;
     }
-    battery();
-    pill("IPSC");
+    tk_battery();
+    tk_pill("IPSC");
     if (!r->has_result) {
-        caption(CAP_Y, "IPSC");
-        middle("Ready");
-        caption(LINE_Y, "the beep 1 to 4 s after Start");
-        hints(NULL, "Start");
+        tk_caption(TK_CAP_Y, "IPSC");
+        tk_middle("Ready");
+        tk_caption(TK_LINE_Y, start_words(r, true));
+        tk_hints(NULL, TK_JOB_NONE, "Start", TK_JOB_RUN);
         return;
     }
     snprintf(a, sizeof a, "String %u%s", (unsigned)r->string_no, r->kept ? ", kept" : "");
-    caption(CAP_Y, a);
-    if (r->shots == 0) {
-        tag_words(TM_ROUND_R - 22, "No shots heard");
-        hints("Microphone", "Start");
+    tk_caption(TK_CAP_Y, a);
+    if (!last) {
+        tk_tag_words(TM_ROUND_R - 22, "No shots heard");
+        tk_hints(NULL, TK_JOB_NONE, "Start", TK_JOB_RUN);    /* Microphone (36.5) waits for its page (36.4) */
         return;
     }
-    seconds(a, sizeof a, r->elapsed_ms);
-    number(a, C_WHITE);
-    seconds(b, sizeof b, r->shot[0].at_ms);
-    if (r->cut_short) {
-        snprintf(a, sizeof a, "%u shot%s, then a restart", (unsigned)r->shots, r->shots == 1 ? "" : "s");
-    } else {
-        snprintf(a, sizeof a, "%u shot%s \xC2\xB7 first %s", (unsigned)r->shots, r->shots == 1 ? "" : "s", b);
+    tk_seconds(a, sizeof a, r->elapsed_ms);
+    tk_number(a, TK_WHITE);
+    const tm_shot_t *first = r->shot;
+    while (first->out) {
+        first++;
     }
-    body(LINE_Y, a);
-    hints("Review", "Start");
+    tk_seconds(b, sizeof b, first->at_ms);
+    if (r->cut_short) {
+        snprintf(a, sizeof a, "%u shot%s, then a restart", (unsigned)counted, counted == 1 ? "" : "s");
+    } else {
+        snprintf(a, sizeof a, "%u shot%s \xC2\xB7 first %s", (unsigned)counted, counted == 1 ? "" : "s", b);
+    }
+    tk_body(TK_LINE_Y, a);
+    tk_hints("Review", TK_JOB_REVIEW, "Start", TK_JOB_RUN);
 }
 
 /* ---- PRS (board 36.3) ----------------------------------------------------------------------------------------------- */
 
+static const char *warn_words(void) {
+    switch ((tm_warn_t)tm_settings()->prs_warnings) {
+    case TM_WARN_10: return "warns at 10 s left";
+    case TM_WARN_NONE: return "no warnings";
+    default: return "warns at 30 s and 10 s left";
+    }
+}
+
 static void prs(const tm_run_t *r) {
     char a[64], b[16];
     if (r->state == TM_STATE_STANDBY) {
-        text(TM_ROUND_R - 40, "Standby", &plex_64, C_WHITE, 80);
-        working(LINE_Y, "the beep in 1 to 3 s");
-        hints(NULL, "Cancel");
+        standby(r);
         return;
     }
-    uint32_t hits = 0, late = 0;
+    uint32_t hits = 0, late = 0, in_time = 0;
+    const tm_shot_t *last_in_time = NULL;
     for (uint32_t i = 0; i < r->shots; i++) {
-        hits += r->shot[i].hit && !r->shot[i].late;
-        late += r->shot[i].late;
+        const tm_shot_t *s = &r->shot[i];
+        if (s->out) {
+            continue;
+        }
+        late += s->late;
+        if (!s->late) {
+            in_time++;
+            hits += s->hit;
+            last_in_time = s;
+        }
     }
     if (r->state == TM_STATE_RUNNING) {
         uint32_t left = r->elapsed_ms < r->stage_ms ? r->stage_ms - r->elapsed_ms : 0;
-        arc(RING_R, 14, 0, 360, C_RING_BACK, false);
+        s_clock_shown = countdown_key(r);
+        tk_arc(RING_R, 14, 0, 360, TK_RING_BACK, false);
         if (left) {
-            arc(RING_R, 14, 0, (int)((uint64_t)360 * left / r->stage_ms), C_WHITE, true);
+            tk_arc(RING_R, 14, 0, (int)((uint64_t)360 * left / r->stage_ms), TK_WHITE, true);
         }
-        caption(CAP_Y, "time left");
+        tk_caption(TK_CAP_Y, "time left");
         if (left <= 10000) {
-            figures_tag();
+            tk_figures_tag();
         }
-        mmss(a, sizeof a, left + 999, false);          /* 0:00 only at Time */
-        number(a, C_WHITE);
-        snprintf(a, sizeof a, "%u shot%s \xC2\xB7 %u hit%s", (unsigned)r->shots, r->shots == 1 ? "" : "s",
+        tk_mmss(a, sizeof a, left + 999, false);          /* 0:00 only at Time */
+        tk_number(a, TK_WHITE);
+        snprintf(a, sizeof a, "%u shot%s \xC2\xB7 %u hit%s", (unsigned)in_time, in_time == 1 ? "" : "s",
                  (unsigned)hits, hits == 1 ? "" : "s");
-        body(LINE_Y, a);
-        hints("Hit", "Hold to stop");
+        tk_body(TK_LINE_Y, a);
+        tk_hints("Hit", TK_JOB_RUN, "Hold to stop", TK_JOB_RUN);
         return;
     }
-    battery();
-    pill("PRS");
+    tk_battery();
+    tk_pill("PRS");
     if (!r->has_result) {
-        caption(CAP_Y, "Stage time");
-        mmss(a, sizeof a, r->stage_ms, false);
-        number(a, C_WHITE);
-        caption(LINE_Y, "warns at 30 s and 10 s left");
-        hints(NULL, "Start");
+        tk_caption(TK_CAP_Y, "Stage time");
+        tk_mmss(a, sizeof a, tm_settings()->prs_stage_ms, false);
+        tk_number(a, TK_WHITE);
+        tk_caption(TK_LINE_Y, warn_words());
+        tk_hints(NULL, TK_JOB_NONE, "Start", TK_JOB_RUN);
         return;
     }
+    const char *cap = r->cut_short ? "Kept" : r->kept ? "Time, kept" : "Time";
     if (late) {                                 /* "Time" and the late shots' tag on one line */
-        lv_obj_t *line = lv_obj_create(s_round);
+        lv_obj_t *line = lv_obj_create(tk_round);
         lv_obj_remove_style_all(line);
         lv_obj_set_size(line, TM_ROUND_D, LV_SIZE_CONTENT);
-        lv_obj_set_pos(line, 0, CAP_Y - 10);
+        lv_obj_set_pos(line, 0, TK_CAP_Y - 10);
         lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_column(line, 14, 0);
+        lv_obj_set_clickable(line, false);
         lv_obj_t *t = lv_label_create(line);
         lv_obj_set_style_text_font(t, &plex_24, 0);
-        lv_obj_set_style_text_color(t, lv_color_hex(C_CAPTION), 0);
-        lv_label_set_text(t, "Time");
+        lv_obj_set_style_text_color(t, lv_color_hex(TK_CAPTION), 0);
+        lv_label_set_text(t, cap);
         snprintf(b, sizeof b, "%u late", (unsigned)late);
-        lv_obj_set_parent(tag_words(0, b), line);
+        lv_obj_set_parent(tk_tag_words(0, b), line);
     } else {
-        caption(CAP_Y, r->cut_short ? "Kept" : r->kept ? "Time, kept" : "Time");
+        tk_caption(TK_CAP_Y, cap);
     }
     snprintf(a, sizeof a, "%u", (unsigned)hits);
-    number(a, C_WHITE);
-    uint32_t in_time = r->shots - late;
-    uint32_t last = in_time ? r->shot[in_time - 1].at_ms : 0;
-    mmss(b, sizeof b, last, true);
+    tk_number(a, TK_WHITE);
+    tk_mmss(b, sizeof b, last_in_time ? last_in_time->at_ms : 0, true);
     if (r->cut_short) {
         snprintf(a, sizeof a, "hits of %u, then a restart", (unsigned)in_time);
     } else {
         snprintf(a, sizeof a, "hits of %u \xC2\xB7 last %s", (unsigned)in_time, b);
     }
-    body(LINE_Y, a);
-    hints("Review", "Start");
+    tk_body(TK_LINE_Y, a);
+    tk_hints("Review", TK_JOB_REVIEW, "Start", TK_JOB_RUN);
 }
 
-/* ---- the face ------------------------------------------------------------------------------------------------------- */
+/* ---- the screen ----------------------------------------------------------------------------------------------------- */
 
-static void build(void) {
-    lv_obj_clean(s_round);
+void tk_rebuild(void) {
+    if (!tk_round) {
+        return;                             /* the face is not shown */
+    }
+    lv_obj_clean(tk_round);
     const tm_run_t *r = tm_run_get();
-    if (r->timer == TM_TIMER_PRS) {
+    if (tk_page() && r->state != TM_STATE_READY) {
+        tk_close_all();                     /* a page is for Ready: a run started from elsewhere takes the screen */
+    }
+    if (tk_page()) {
+        tm_pages_build(tk_page());
+    } else if (r->timer == TM_TIMER_PRS) {
         prs(r);
     } else {
         ipsc(r);
     }
 }
 
+static void clock_cb(lv_timer_t *t) {
+    (void)t;
+    const tm_run_t *r = tm_run_get();
+    if (r->state == TM_STATE_RUNNING && r->timer == TM_TIMER_PRS && !tk_page() && countdown_key(r) != s_clock_shown) {
+        tk_rebuild_soon();
+    }
+}
+
 static void run_changed_cb(void *ctx) {
     (void)ctx;
-    build();
+    tk_rebuild_soon();
+}
+
+void tm_ui_button(tm_button_t button, bool held) {
+    tk_job_t job = tk_job(button);
+    if (held) {                             /* a hold is the run's alone: PRS's Stop */
+        if (job == TK_JOB_RUN) {
+            tm_run_button(button, true);
+        }
+        return;
+    }
+    switch (job) {
+    case TK_JOB_RUN: tm_run_button(button, false); break;
+    case TK_JOB_REVIEW: tk_open(TK_PAGE_REVIEW, 0); break;
+    case TK_JOB_BACK: tk_back(); break;
+    case TK_JOB_START: tk_close_all(); tm_run_button(TM_BUTTON_BLUE, false); break;
+    case TK_JOB_DONE: tm_pages_done(tk_page()); tk_back(); break;
+    case TK_JOB_NONE: break;
+    }
+}
+
+void tm_ui_stop(void) {
+    if (s_clock) {
+        lv_timer_delete(s_clock);
+        s_clock = NULL;
+    }
+    tm_run_set_listener(NULL, NULL);
+    tk_round = NULL;                        /* the screen's parts go with the screen's next owner */
 }
 
 void tm_ui_start(void) {
@@ -347,13 +265,18 @@ void tm_ui_start(void) {
     lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_set_scrollable(scr, false);
-    s_round = lv_obj_create(scr);
-    lv_obj_remove_style_all(s_round);
-    lv_obj_set_size(s_round, TM_ROUND_D, TM_ROUND_D);
-    lv_obj_set_pos(s_round, TM_ROUND_X, TM_ROUND_Y);
-    lv_obj_set_style_radius(s_round, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_clip_corner(s_round, true, 0);
-    lv_obj_set_scrollable(s_round, false);
+    tk_round = lv_obj_create(scr);
+    lv_obj_remove_style_all(tk_round);
+    lv_obj_set_size(tk_round, TM_ROUND_D, TM_ROUND_D);
+    lv_obj_set_pos(tk_round, TM_ROUND_X, TM_ROUND_Y);
+    lv_obj_set_style_radius(tk_round, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_clip_corner(tk_round, true, 0);
+    lv_obj_set_scrollable(tk_round, false);
+    lv_obj_set_clickable(tk_round, false);
+    tk_close_all();
+    if (!s_clock) {
+        s_clock = lv_timer_create(clock_cb, CLOCK_MS, NULL);
+    }
     tm_run_set_listener(run_changed_cb, NULL);
-    build();
+    tk_rebuild();
 }

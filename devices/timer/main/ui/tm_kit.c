@@ -1,0 +1,424 @@
+/*
+ * The parts the timer's screens are drawn with (tm_kit.h), at the boards' sizes and places.
+ */
+#include "tm_kit.h"
+
+#include <math.h>
+#include <stdio.h>
+
+#include "plex_fonts.h"
+#include "tm_platform.h"
+
+#define HINT_R          198             /* the button words' baseline */
+#define HINT_SINK       8               /* LVGL's arc label measures its radius to the line's foot, below the baseline */
+#define YELLOW_AT       (-45)           /* the buttons as the case has them: degrees clockwise from 12 o'clock */
+#define BLUE_AT         45
+#define C_YELLOW        0xFFC21A
+#define C_BLUE          0x2F80ED
+#define C_MARK_BACK     0x3A3A3E
+
+#define ROW_H           96
+#define ROW_GAP         8
+#define ROW_Y0          104
+#define ROW_MAX         330
+#define ROW_PAD         24
+#define KEEP_TOP        (HINT_R - 8)    /* above the middle a row keeps clear of the button words */
+#define KEEP_ROUND      (TM_ROUND_R - 8)
+#define TITLE_Y         64
+#define PAGES_MAX       6
+
+lv_obj_t *tk_round;
+static tk_job_t s_yellow_job;
+static tk_job_t s_blue_job;
+static tk_page_t s_pages[PAGES_MAX];
+static int s_depth;
+
+/* ---- parts ---------------------------------------------------------------------------------------------------------- */
+
+/* Words centred across the round from y, the top of a line lh tall (the boards' CSS line box) */
+lv_obj_t *tk_text(int y, const char *words, const lv_font_t *font, uint32_t colour, int lh) {
+    lv_obj_t *l = lv_label_create(tk_round);
+    lv_obj_set_style_text_font(l, font, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(colour), 0);
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_width(l, TM_ROUND_D);
+    lv_label_set_text(l, words);
+    lv_obj_set_pos(l, 0, y + (lh - lv_font_get_line_height(font)) / 2);
+    return l;
+}
+
+lv_obj_t *tk_caption(int y, const char *words) {
+    return tk_text(y, words, &plex_24, TK_CAPTION, 30);
+}
+
+lv_obj_t *tk_body(int y, const char *words) {
+    return tk_text(y, words, &plex_32, TK_WHITE, 40);
+}
+
+void tk_number(const char *figures, uint32_t colour) {
+    tk_text(TM_ROUND_R - TK_NUM / 2 - 4, figures, &plex_140, colour, TK_NUM);
+}
+
+/* A word in the number's place, centred as the number is, before there is a number */
+void tk_middle(const char *words) {
+    tk_text(TM_ROUND_R - 96 / 2 - 4, words, &plex_96, TK_WHITE, 96);
+}
+
+/* "Working": three dots after a caption, fading (the boards' 1, 0.55 and 0.25 of the caption's colour) */
+void tk_working(int y, const char *words) {
+    char line[96];
+    snprintf(line, sizeof line, "%s #bdbdbd \xE2\x80\xA2# #686868 \xE2\x80\xA2# #2f2f2f \xE2\x80\xA2#", words);
+    lv_obj_t *l = tk_caption(y, line);
+    lv_label_set_recolor(l, true);
+}
+
+void tk_battery(void) {
+    int pct = tm_platform_battery_pct();
+    if (pct >= 0) {
+        char words[16];
+        snprintf(words, sizeof words, "%d%%", pct);
+        tk_caption(26, words);
+    }
+}
+
+static void pill_cb(lv_event_t *e) {
+    (void)e;
+    tk_open(TK_PAGE_MENU, 0);
+}
+
+/* The way into the menu: the timer's name at the foot, a target 220 x 96 */
+void tk_pill(const char *name) {
+    lv_obj_t *p = tk_target(TM_ROUND_R - 110, TK_PILL_Y, 220, 96, 48, pill_cb, 0);
+    lv_obj_set_flex_flow(p, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(p, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(p, 10, 0);
+    lv_obj_t *l = lv_label_create(p);
+    lv_obj_set_style_text_font(l, &plex_32, 0);
+    lv_obj_set_style_text_color(l, lv_color_white(), 0);
+    lv_label_set_text(l, name);
+    static const lv_point_precise_t CHEVRON[] = {{2, 2}, {11, 11}, {20, 2}};
+    lv_obj_t *down = lv_line_create(p);
+    lv_line_set_points(down, CHEVRON, 3);
+    lv_obj_set_style_line_width(down, 3, 0);
+    lv_obj_set_style_line_color(down, lv_color_white(), 0);
+    lv_obj_set_style_line_rounded(down, true, 0);
+    lv_obj_set_style_translate_y(down, 2, 0);
+}
+
+/* The board's degrees (clockwise from 12) as LVGL's (clockwise from 3 o'clock) */
+static int32_t lv_deg(int at) {
+    return (at + 270 + 360) % 360;
+}
+
+lv_obj_t *tk_arc(int r, int width, int from, int to, uint32_t colour, bool rounded) {
+    lv_obj_t *a = lv_arc_create(tk_round);
+    lv_obj_remove_style_all(a);
+    lv_obj_set_size(a, 2 * r + width, 2 * r + width);
+    lv_obj_center(a);
+    bool whole = to - from >= 360;          /* a whole ring: LVGL's 270 to 270 would draw nothing */
+    lv_arc_set_bg_angles(a, whole ? 0 : lv_deg(from), whole ? 360 : lv_deg(to));
+    lv_arc_set_angles(a, whole ? 0 : lv_deg(from), whole ? 360 : lv_deg(to));
+    lv_obj_set_style_arc_width(a, width, LV_PART_MAIN);
+    lv_obj_set_style_arc_color(a, lv_color_hex(colour), LV_PART_MAIN);
+    lv_obj_set_style_arc_opa(a, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_arc_rounded(a, rounded, LV_PART_MAIN);
+    lv_obj_set_clickable(a, false);
+    return a;
+}
+
+/* A button's job beside it: a short arc of its colour on the rim, its word along the rim inside */
+static void hint(int at, uint32_t colour, const char *words) {
+    tk_arc(TM_ROUND_R - 5, 7, at - 13, at + 13, colour, true);
+    lv_obj_t *l = lv_arclabel_create(tk_round);
+    lv_obj_set_size(l, TM_ROUND_D, TM_ROUND_D);
+    lv_obj_set_pos(l, 0, 0);
+    lv_obj_set_style_text_font(l, &plex_32, 0);
+    lv_obj_set_style_text_color(l, lv_color_white(), 0);
+    lv_arclabel_set_text(l, words);
+    lv_arclabel_set_radius(l, HINT_R - HINT_SINK);
+    lv_arclabel_set_angle_start(l, lv_deg(at - 42));
+    lv_arclabel_set_angle_size(l, 84);
+    lv_arclabel_set_dir(l, LV_ARCLABEL_DIR_CLOCKWISE);
+    lv_arclabel_set_text_horizontal_align(l, LV_ARCLABEL_TEXT_ALIGN_CENTER);
+    lv_obj_set_clickable(l, false);
+}
+
+void tk_hints(const char *yellow, tk_job_t yellow_job, const char *blue, tk_job_t blue_job) {
+    s_yellow_job = yellow ? yellow_job : TK_JOB_NONE;
+    s_blue_job = blue ? blue_job : TK_JOB_NONE;
+    if (yellow) {
+        hint(YELLOW_AT, C_YELLOW, yellow);
+    }
+    if (blue) {
+        hint(BLUE_AT, C_BLUE, blue);
+    }
+}
+
+tk_job_t tk_job(tm_button_t button) {
+    return button == TM_BUTTON_BLUE ? s_blue_job : s_yellow_job;
+}
+
+/* A "look here" tag behind the number's figures (PRS's last 10 s) */
+void tk_figures_tag(void) {
+    lv_obj_t *t = lv_obj_create(tk_round);
+    lv_obj_remove_style_all(t);
+    lv_obj_set_size(t, 300, 128);
+    lv_obj_set_pos(t, TM_ROUND_R - 150, 232 - 64);
+    lv_obj_set_style_radius(t, 26, 0);
+    lv_obj_set_style_bg_color(t, lv_color_hex(TK_TAG), 0);
+    lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
+}
+
+/* Words in a tag, centred at y */
+lv_obj_t *tk_tag_words(int y, const char *words) {
+    lv_obj_t *t = lv_label_create(tk_round);
+    lv_obj_set_style_text_font(t, &plex_32, 0);
+    lv_obj_set_style_text_color(t, lv_color_white(), 0);
+    lv_obj_set_style_bg_color(t, lv_color_hex(TK_TAG), 0);
+    lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(t, 10, 0);
+    lv_obj_set_style_pad_hor(t, 12, 0);
+    lv_obj_set_style_pad_ver(t, 2, 0);
+    lv_label_set_text(t, words);
+    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, y);
+    return t;
+}
+
+void tk_mmss(char *out, size_t size, uint32_t ms, bool tenths) {
+    uint32_t s = ms / 1000;
+    if (tenths) {
+        snprintf(out, size, "%u:%02u.%u", (unsigned)(s / 60), (unsigned)(s % 60), (unsigned)(ms % 1000 / 100));
+    } else {
+        snprintf(out, size, "%u:%02u", (unsigned)(s / 60), (unsigned)(s % 60));
+    }
+}
+
+void tk_seconds(char *out, size_t size, uint32_t ms) {
+    snprintf(out, size, "%u.%02u", (unsigned)(ms / 1000), (unsigned)(ms % 1000 / 10));
+}
+
+/* ---- a page's parts ------------------------------------------------------------------------------------------------- */
+
+void tk_title(const char *words) {
+    tk_text(TITLE_Y, words, &plex_24, TK_CAPTION, 30);
+}
+
+void tk_fit(int y, int h, int *x, int *w) {
+    float half = ROW_MAX / 2.0f;
+    const int edges[2] = {y, y + h};
+    for (int i = 0; i < 2; i++) {
+        int dy = edges[i] - TM_ROUND_R;
+        int limit = dy < 0 ? KEEP_TOP : KEEP_ROUND;
+        if (dy * dy < limit * limit) {
+            float room = sqrtf((float)(limit * limit - dy * dy)) + 5.0f;
+            half = room < half ? room : half;
+        }
+    }
+    *w = 2 * (int)half;
+    *x = TM_ROUND_R - *w / 2;
+}
+
+lv_obj_t *tk_target(int x, int y, int w, int h, int radius, lv_event_cb_t cb, intptr_t user) {
+    lv_obj_t *t = lv_obj_create(tk_round);
+    lv_obj_remove_style_all(t);
+    lv_obj_set_size(t, w, h);
+    lv_obj_set_pos(t, x, y);
+    lv_obj_set_style_radius(t, radius, 0);
+    lv_obj_set_style_bg_color(t, lv_color_hex(TK_GREY), 0);
+    lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(t, lv_color_hex(0x5A5A5E), LV_STATE_PRESSED);
+    lv_obj_set_scrollable(t, false);
+    if (cb) {
+        lv_obj_add_event_cb(t, cb, LV_EVENT_CLICKED, (void *)user);
+    }
+    return t;
+}
+
+/* ---- a list -------------------------------------------------------------------------------------------------------- */
+
+#define ROW_PITCH       (ROW_H + ROW_GAP)
+
+static lv_obj_t *s_list;                /* the list being made, or shown */
+static tk_page_t *s_list_page;
+static int s_list_total;
+static lv_obj_t *s_mark;                /* the scroll mark's bright part */
+
+/* Each row as wide as the round allows at the slot it is shown in */
+static void list_fit(int first) {
+    uint32_t n = lv_obj_get_child_count(s_list);
+    for (uint32_t k = 0; k < n; k++) {
+        int x, w;
+        tk_fit(ROW_Y0 + ((int)k - first) * ROW_PITCH, ROW_H, &x, &w);
+        lv_obj_t *row = lv_obj_get_child(s_list, (int32_t)k);
+        lv_obj_set_x(row, x);
+        lv_obj_set_width(row, w);
+    }
+}
+
+static void mark_set(int first) {
+    if (!s_mark) {
+        return;
+    }
+    const int span = 40, a0 = 90 - span / 2;
+    int from = a0 + span * first / s_list_total, to = a0 + span * (first + TK_ROWS) / s_list_total;
+    lv_arc_set_angles(s_mark, (uint32_t)lv_deg(from), (uint32_t)lv_deg(to));
+}
+
+static void list_scrolled_cb(lv_event_t *e) {
+    lv_obj_t *list = lv_event_get_target_obj(e);
+    if (list != s_list || !s_list_page) {
+        return;
+    }
+    int first = (lv_obj_get_scroll_y(list) + ROW_PITCH / 2) / ROW_PITCH;
+    int last_first = s_list_total > TK_ROWS ? s_list_total - TK_ROWS : 0;
+    first = first < 0 ? 0 : first > last_first ? last_first : first;
+    s_list_page->first = first;
+    list_fit(first);
+    mark_set(first);
+}
+
+void tk_list_begin(tk_page_t *page, int total) {
+    s_list_total = total;
+    s_list_page = page;
+    int last_first = total > TK_ROWS ? total - TK_ROWS : 0;
+    page->first = page->first < 0 ? 0 : page->first > last_first ? last_first : page->first;
+    s_list = lv_obj_create(tk_round);
+    lv_obj_remove_style_all(s_list);
+    lv_obj_set_pos(s_list, 0, ROW_Y0);
+    lv_obj_set_size(s_list, TM_ROUND_D, TK_ROWS * ROW_PITCH - ROW_GAP);
+    lv_obj_set_scroll_dir(s_list, LV_DIR_VER);
+    lv_obj_set_scroll_snap_y(s_list, LV_SCROLL_SNAP_START);
+    lv_obj_set_scrollbar_mode(s_list, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_add_event_cb(s_list, list_scrolled_cb, LV_EVENT_SCROLL_END, NULL);
+}
+
+void tk_list_end(void) {
+    s_mark = NULL;
+    if (s_list_total > TK_ROWS) {           /* where the list is: an arc at 3 o'clock, the part shown brighter */
+        const int span = 40, a0 = 90 - span / 2;
+        tk_arc(TM_ROUND_R - 12, 6, a0, a0 + span, C_MARK_BACK, true);
+        s_mark = tk_arc(TM_ROUND_R - 12, 6, a0, a0 + span, TK_CAPTION, true);
+    }
+    int last_first = s_list_total > TK_ROWS ? s_list_total - TK_ROWS : 0;
+    uint32_t n = lv_obj_get_child_count(s_list);
+    for (uint32_t k = (uint32_t)last_first + 1; k < n; k++) {     /* the last screen is the last three rows */
+        lv_obj_set_snappable(lv_obj_get_child(s_list, (int32_t)k), false);
+    }
+    lv_obj_update_layout(s_list);
+    lv_obj_scroll_to_y(s_list, s_list_page->first * ROW_PITCH, LV_ANIM_OFF);
+    list_fit(s_list_page->first);
+    mark_set(s_list_page->first);
+    s_list = NULL;
+}
+
+lv_obj_t *tk_row(int i, lv_event_cb_t cb, intptr_t user) {
+    if (s_list) {                           /* a list's row: placed at its own pitch, fitted when shown */
+        lv_obj_t *row = tk_target(0, i * ROW_PITCH, ROW_MAX, ROW_H, 22, cb, user);
+        lv_obj_set_parent(row, s_list);
+        return row;
+    }
+    int y = ROW_Y0 + i * ROW_PITCH;
+    int x, w;
+    tk_fit(y, ROW_H, &x, &w);
+    return tk_target(x, y, w, ROW_H, 22, cb, user);
+}
+
+/* Lines stacked in a row, left, from its padding (the boards' sb.stacked) */
+static lv_obj_t *stacked(lv_obj_t *row) {
+    lv_obj_t *c = lv_obj_create(row);
+    lv_obj_remove_style_all(c);
+    lv_obj_set_size(c, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_pad_hor(c, ROW_PAD, 0);
+    lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_clickable(c, false);
+    return c;
+}
+
+static lv_obj_t *line(lv_obj_t *parent, const char *words, const lv_font_t *font, uint32_t colour) {
+    lv_obj_t *l = lv_label_create(parent);
+    lv_obj_set_style_text_font(l, font, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(colour), 0);
+    lv_label_set_text(l, words);
+    return l;
+}
+
+lv_obj_t *tk_list_row(int i, const char *label, const char *value, lv_event_cb_t cb, intptr_t user) {
+    lv_obj_t *row = tk_row(i, cb, user);
+    lv_obj_t *c = stacked(row);
+    if (value) {
+        line(c, label, &plex_24, TK_CAPTION);
+        line(c, value, &plex_32, TK_WHITE);
+    } else {
+        line(c, label, &plex_32, TK_WHITE);
+    }
+    return row;
+}
+
+lv_obj_t *tk_choice_row(int i, const char *words, const char *sub, bool tick, lv_event_cb_t cb, intptr_t user) {
+    lv_obj_t *row = tk_row(i, cb, user);
+    lv_obj_t *c = stacked(row);
+    lv_obj_t *top = lv_obj_create(c);
+    lv_obj_remove_style_all(top);
+    lv_obj_set_size(top, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(top, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(top, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(top, 10, 0);
+    lv_obj_set_clickable(top, false);
+    line(top, words, &plex_32, TK_WHITE);
+    if (tick) {
+        static const lv_point_precise_t TICK[] = {{2, 11}, {8, 17}, {20, 4}};
+        lv_obj_t *t = lv_line_create(top);
+        lv_line_set_points(t, TICK, 3);
+        lv_obj_set_style_line_width(t, 3, 0);
+        lv_obj_set_style_line_color(t, lv_color_white(), 0);
+        lv_obj_set_style_line_rounded(t, true, 0);
+    }
+    if (sub) {
+        line(c, sub, &plex_24, TK_CAPTION);
+    }
+    return row;
+}
+
+
+/* ---- the pages ------------------------------------------------------------------------------------------------------ */
+
+static bool s_rebuild_due;
+
+/* Pages change from a target's own click: the screen is built again on LVGL's next pass, not under the click */
+static void rebuild_async(void *arg) {
+    (void)arg;
+    s_rebuild_due = false;
+    tk_rebuild();
+}
+
+void tk_rebuild_soon(void) {
+    if (!s_rebuild_due) {
+        s_rebuild_due = true;
+        lv_async_call(rebuild_async, NULL);
+    }
+}
+
+tk_page_t *tk_page(void) {
+    return s_depth ? &s_pages[s_depth - 1] : NULL;
+}
+
+void tk_open(tk_page_id_t id, int arg) {
+    if (s_depth >= PAGES_MAX) {
+        return;
+    }
+    s_pages[s_depth++] = (tk_page_t){.id = id, .arg = arg};
+    tk_rebuild_soon();
+}
+
+void tk_back(void) {
+    if (s_depth) {
+        s_depth--;
+    }
+    tk_rebuild_soon();
+}
+
+void tk_close_all(void) {
+    s_depth = 0;
+    tk_rebuild_soon();
+}

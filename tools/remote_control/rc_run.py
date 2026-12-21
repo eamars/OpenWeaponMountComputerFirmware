@@ -1168,8 +1168,8 @@ def timer_drill_string(session: Session, timer: str, clicks: int, every_ms: int,
 def scenario_timer_drill(session: Session):
     """The timer's times proven on a StopWatch (ADR-036): strings whose shots are the timer's own clicks, played in
     the beep's stream at exact multiples of a split from its first sample, so a shot's time must equal its click's.
-    Three IPSC strings (each random start), then one PRS stage of 90 s through its warnings and Time, whose beeps must
-    not count. About two minutes."""
+    Three IPSC strings (each random start), then one PRS stage of the stage time set (1:30 by default) through its
+    warnings and Time, whose beeps must not count. About two minutes."""
     session.command("face")
     session.pump(1.0)
     session.command("timer ipsc")
@@ -1177,7 +1177,14 @@ def scenario_timer_drill(session: Session):
         timer_drill_string(session, "ipsc", 5, 1000, 10.0)
     session.snap(TIMER_SNAPS / "drill_ipsc.png")
     session.command("timer prs")
-    timer_drill_string(session, "prs", 20, 2900, 97.0)  # 1 to 3 s, then the stage's 90 s, its grace, 1 s more
+    stage_s = int(timer_run(session).get("stage_ms", "90000")) / 1000
+    if stage_s < 40:
+        session.failures.append(f"the PRS stage is {stage_s:.0f} s: the drill needs 40 s or more (its menu)")
+        return
+    # Clicks up to 32 s before Time, clear of the warnings (a beep ends the drill's clicks), 3 s apart at most
+    every_ms = 2900
+    clicks = min(20, int((stage_s - 32) * 1000 // every_ms))
+    timer_drill_string(session, "prs", clicks, every_ms, stage_s + 4.0)   # 1 to 3 s to the beep, then the stage
     session.snap(TIMER_SNAPS / "drill_prs.png")
     session.command("timer ipsc")
 

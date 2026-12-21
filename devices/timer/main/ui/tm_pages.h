@@ -1,0 +1,15 @@
+/*
+ * The pages over the timer's face (ADR-036, boards 36.2, 36.3, 36.5): each timer's menu and its choices, the stage
+ * time's editor, which timer, the settings, and the review of a run and of one shot. Lists of whole rows, three on the
+ * screen, scrolled by a finger.
+ */
+#pragma once
+
+#include "lvgl.h"
+#include "tm_kit.h"
+
+/* Draw the page (in the run's task) */
+void tm_pages_build(tk_page_t *page);
+
+/* Blue's Done on an editor: its number kept */
+void tm_pages_done(tk_page_t *page);

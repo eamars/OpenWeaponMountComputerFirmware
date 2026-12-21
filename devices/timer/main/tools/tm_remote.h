@@ -3,7 +3,7 @@
  * tools/remote_control/rc_run.py drives it as it does the unit and the station: one command a line, one "@ok ..." or
  * "@err ..." reply; a snap's copy of the screen comes first as "@snap <w> <h> rgb565rle" and base64 "@sd" lines.
  *
- * Commands: help, state, snap, tap <x> <y> [ms], lastreset, reboot; the board: power, off, i2c, reg <pm|ioe> <hex>,
+ * Commands: help, state, snap, tap <x> <y> [ms], swipe <up|down>, lastreset, reboot; the board: power, off, i2c, reg <pm|ioe> <hex>,
  * bright <0-255>, vib <ms> [duty], touch <s>; the sound (ADR-036 step 3): beep [hz ms [vol [sine]]],
  * sweep <from_hz> <to_hz> <ms> [vol], listen <s> [line_db] (0 s stops), vol <0-100>, gain <db>, audio; the timer:
  * face (its face in place of the check), check, button <blue|yellow> [hold], shot (a shot heard now), run (the run's

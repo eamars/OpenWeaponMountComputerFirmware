@@ -22,6 +22,7 @@
 #include "sim_timer.h"
 #include "tm_platform.h"
 #include "tm_run.h"
+#include "tm_settings.h"
 #include "tm_ui.h"
 
 
@@ -86,13 +87,13 @@ static void pass(uint64_t ms) {
 static int play(char *script) {
     for (char *step = strtok(script, ","); step; step = strtok(NULL, ",")) {
         if (strcmp(step, "b") == 0) {
-            tm_run_button(TM_BUTTON_BLUE, false);
+            tm_ui_button(TM_BUTTON_BLUE, false);
         } else if (strcmp(step, "B") == 0) {            /* a press held 1 s */
-            tm_run_button(TM_BUTTON_BLUE, false);
+            tm_ui_button(TM_BUTTON_BLUE, false);
             pass(1000);
-            tm_run_button(TM_BUTTON_BLUE, true);
+            tm_ui_button(TM_BUTTON_BLUE, true);
         } else if (strcmp(step, "y") == 0) {
-            tm_run_button(TM_BUTTON_YELLOW, false);
+            tm_ui_button(TM_BUTTON_YELLOW, false);
         } else if (strcmp(step, "ipsc") == 0) {
             tm_run_set_timer(TM_TIMER_IPSC);
         } else if (strcmp(step, "prs") == 0) {
@@ -139,7 +140,8 @@ static int snaps(const char *out, int n, char **items) {
             *script++ = '\0';
         }
         sim_timer_set_ms(1000);
-        tm_run_init(TM_TIMER_IPSC);
+        tm_settings_load();
+        tm_run_init();
         tm_ui_start();
         if (script && *script && play(script)) {
             failed++;
@@ -163,16 +165,16 @@ static int key_watch(void *ctx, SDL_Event *e) {
         switch (e->key.keysym.sym) {
         case SDLK_b:
             blue_down = SDL_GetTicks();
-            tm_run_button(TM_BUTTON_BLUE, false);
+            tm_ui_button(TM_BUTTON_BLUE, false);
             break;
-        case SDLK_y: tm_run_button(TM_BUTTON_YELLOW, false); break;
+        case SDLK_y: tm_ui_button(TM_BUTTON_YELLOW, false); break;
         case SDLK_s: tm_run_sound(tm_platform_samples()); break;
         case SDLK_t: tm_run_set_timer(tm_run_get()->timer == TM_TIMER_IPSC ? TM_TIMER_PRS : TM_TIMER_IPSC); break;
         default: break;
         }
     } else if (e->type == SDL_KEYUP && e->key.keysym.sym == SDLK_b && blue_down) {
         if (SDL_GetTicks() - blue_down >= 1000) {
-            tm_run_button(TM_BUTTON_BLUE, true);    /* the device sends it at the 1 s mark; here, on the release */
+            tm_ui_button(TM_BUTTON_BLUE, true);    /* the device sends it at the 1 s mark; here, on the release */
         }
         blue_down = 0;
     }
@@ -188,7 +190,8 @@ int main(int argc, char **argv) {
     lv_display_t *d = lv_sdl_window_create(TM_SCREEN_W, TM_SCREEN_H);
     lv_sdl_window_set_title(d, "OWMC timer: b blue (hold 1 s), y yellow, s a shot, t the timer");
     lv_sdl_mouse_create();
-    tm_run_init(TM_TIMER_IPSC);
+    tm_settings_load();
+    tm_run_init();
     tm_ui_start();
     SDL_AddEventWatch(key_watch, NULL);
     for (;;) {

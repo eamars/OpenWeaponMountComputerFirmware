@@ -32,6 +32,7 @@
 #include "tm_display.h"
 #include "tm_face.h"
 #include "tm_network.h"
+#include "tm_settings.h"
 
 #define LVGL_WAIT_MS 3000
 
@@ -187,6 +188,39 @@ static void cmd_tap(int x, int y, int ms) {
     }
 }
 
+/* A finger drawn up or down across the round's middle, as a list is moved */
+static void cmd_swipe(const char *dir) {
+    int sign = strcmp(dir, "up") == 0 ? -1 : strcmp(dir, "down") == 0 ? 1 : 0;
+    if (!sign) {
+        reply("@err swipe <up|down>");
+        return;
+    }
+    if (!lv_display_get_default() || !lvgl_port_lock(LVGL_WAIT_MS)) {
+        reply("@err busy");
+        return;
+    }
+    rc_point_t points[RC_POINTER_QUEUE_LEN];
+    const int steps = RC_POINTER_QUEUE_LEN - 2, cx = TM_ROUND_X + TM_ROUND_R, cy = TM_ROUND_Y + TM_ROUND_R;
+    for (int i = 0; i <= steps; i++) {
+        points[i] = (rc_point_t){.x = cx, .y = cy - sign * 90 + sign * 180 * i / steps, .pressed = true, .hold_ms = 20};
+    }
+    points[steps + 1] = points[steps];
+    points[steps + 1].pressed = false;
+    points[steps + 1].hold_ms = 0;
+    bool finger = rc_pointer_create() != NULL;
+    if (finger) {
+        rc_pointer_start(points, (size_t)steps + 2);
+    }
+    lvgl_port_unlock();
+    if (!finger) {
+        reply("@err nomem");
+    } else if (!rc_pointer_wait((uint32_t)(steps + 1) * 20)) {
+        reply("@err busy");
+    } else {
+        reply("@ok swipe %s", dir);
+    }
+}
+
 /* ---- the board ------------------------------------------------------------------------------------------------------ */
 
 static void cmd_power(void) {
@@ -256,12 +290,14 @@ static void cmd_run(void) {
     const tm_run_t *r = &s_run_copy.run;
     size_t len = (size_t)snprintf(s_reply, s_reply_size,
                                   "@ok run face=%d timer=%s state=%s string=%" PRIu32 " result=%d kept=%d cut_short=%d"
-                                  " shots=%" PRIu32 " elapsed_ms=%" PRIu32 " at_ms=",
+                                  " shots=%" PRIu32 " elapsed_ms=%" PRIu32 " stage_ms=%" PRIu32 " at_ms=",
                                   s_run_copy.shown, r->timer == TM_TIMER_PRS ? "prs" : "ipsc", STATES[r->state],
-                                  r->string_no, r->has_result, r->kept, r->cut_short, r->shots, r->elapsed_ms);
+                                  r->string_no, r->has_result, r->kept, r->cut_short, r->shots, r->elapsed_ms,
+                                  tm_settings()->prs_stage_ms);
     for (uint32_t i = 0; i < r->shots && len + 24 < s_reply_size; i++) {
-        len += (size_t)snprintf(s_reply + len, s_reply_size - len, "%s%" PRIu32 "%s%s", i ? "," : "",
-                                r->shot[i].at_ms, r->shot[i].hit ? "+hit" : "", r->shot[i].late ? "+late" : "");
+        len += (size_t)snprintf(s_reply + len, s_reply_size - len, "%s%" PRIu32 "%s%s%s", i ? "," : "",
+                                r->shot[i].at_ms, r->shot[i].hit ? "+hit" : "", r->shot[i].late ? "+late" : "",
+                                r->shot[i].out ? "+out" : "");
     }
     if (r->shots == 0) {
         snprintf(s_reply + len, s_reply_size - len, "-");
@@ -366,7 +402,7 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
         reply("@err empty");
     } else if (strcmp(c, "help") == 0) {
         reply("@ok help state snap tap lastreset reboot power off i2c reg pin bright vib touch beep sweep listen vol "
-              "gain audio face check button shot run drill timer wifi");
+              "gain audio face check button shot run drill timer swipe wifi");
     } else if (strcmp(c, "wifi") == 0) {
         cmd_wifi(argc, argv);
     } else if (strcmp(c, "pin") == 0 && argc == 3) {
@@ -466,6 +502,8 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
     } else if (strcmp(c, "shot") == 0) {
         tm_face_shot();
         reply("@ok shot");
+    } else if (strcmp(c, "swipe") == 0 && argc == 2) {
+        cmd_swipe(argv[1]);
     } else if (strcmp(c, "run") == 0) {
         cmd_run();
     } else if (strcmp(c, "drill") == 0) {

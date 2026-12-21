@@ -80,8 +80,11 @@ bool tm_board_button_down(tm_button_id_t button);
 
 tm_board_power_t tm_board_power(void);
 
-/* The vibration motor for ms milliseconds (0 stops it), at duty 0 to 100 */
+/* The vibration motor for ms milliseconds (0 stops it), at duty 0 to 100; returns when it stops */
 void tm_board_vibrate(uint32_t ms, int duty);
+
+/* The vibration motor on at duty 0 to 100, or off (0); returns at once */
+void tm_board_motor(int duty);
 
 /* Off, by the power manager: the power button starts it again */
 void tm_board_power_off(void);

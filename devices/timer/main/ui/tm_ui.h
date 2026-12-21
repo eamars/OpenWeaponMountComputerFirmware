@@ -5,7 +5,16 @@
  */
 #pragma once
 
+#include <stdbool.h>
+
+#include "tm_run.h"
 #include "tm_screen.h"     /* the round's size and its place on the frame */
 
 /* Builds the face and follows the run: call in the run's task (LVGL's), after tm_run_init() */
 void tm_ui_start(void);
+
+/* The face no longer shown: it stops following the run (before the screen is cleaned for another) */
+void tm_ui_stop(void);
+
+/* A button pressed (held: Blue held 1 s, after its press): it does what its word on the rim says. In the run's task */
+void tm_ui_button(tm_button_t button, bool held);

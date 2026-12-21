@@ -3,22 +3,27 @@
  * the battery from the power manager, and the run kept in NVS, saved on a task of its own so a write to the flash
  * never holds up the run's task.
  */
+#include <stdio.h>
 #include <string.h>
 
 #include "common.h"
+#include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_random.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "tm_audio.h"
 #include "tm_board.h"
+#include "tm_network.h"
 #include "tm_platform.h"
 
 #define BEEP_VOLUME     100
 #define KEEP_NS         "tm_run"
 #define KEEP_STACK      4096            /* in internal RAM: the flash is written from it */
 #define KEEP_PRIO       2               /* under the run's and the sound's */
+#define BUZZ_DUTY       80
 
 static const char *TAG = "tm_keep";
 
@@ -31,7 +36,17 @@ uint64_t tm_platform_samples(void) {
 }
 
 void tm_platform_beep(uint32_t hz, uint32_t ms) {
-    tm_audio_beep(hz, ms, BEEP_VOLUME, TM_TONE_SQUARE);
+    tm_audio_beep(hz, ms, tm_settings()->loudness == TM_LOUD_HALF ? BEEP_VOLUME / 2 : BEEP_VOLUME, TM_TONE_SQUARE);
+}
+
+void tm_platform_test_beep(void) {
+    tm_platform_beep(TM_BEEP_HZ, TM_BEEP_MS);
+}
+
+void tm_platform_identity(char *name, size_t name_size, char *version, size_t version_size) {
+    tm_network_t n = tm_network();
+    snprintf(name, name_size, "%s", n.host);
+    snprintf(version, version_size, "%s", esp_app_get_description()->version);
 }
 
 int tm_platform_battery_pct(void) {
@@ -47,43 +62,71 @@ uint32_t tm_platform_random(void) {
     return esp_random();
 }
 
-/* ---- the run kept --------------------------------------------------------------------------------------------------- */
+/* ---- what is kept: the run and the settings, saved on a task of its own ------------------------------------------- */
+
+#define SETTINGS_NS     "tm_cfg"
+#define DUE_RUN         (1u << 0)
+#define DUE_SETTINGS    (1u << 1)
 
 static SemaphoreHandle_t s_keep_lock;
 static TaskHandle_t s_keep_task;
-static tm_kept_t s_keep_asked;          /* the latest run asked to be kept, under s_keep_lock */
+static tm_kept_t s_keep_asked;          /* the latest asked, under s_keep_lock */
 static size_t s_keep_size;
+static tm_settings_t s_settings_asked;
+static size_t s_settings_size;
 
 static void keep_task(void *arg) {
     (void)arg;
     static tm_kept_t k;
+    static tm_settings_t st;
     for (;;) {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        xSemaphoreTake(s_keep_lock, portMAX_DELAY);
-        size_t size = s_keep_size;
-        memcpy(&k, &s_keep_asked, size);
-        xSemaphoreGive(s_keep_lock);
-        esp_err_t err = save_config(KEEP_NS, &k, size);
-        if (err != ESP_OK) {
-            ESP_LOGE(TAG, "the run was not kept: %s", esp_err_to_name(err));
+        uint32_t due = 0;
+        xTaskNotifyWait(0, UINT32_MAX, &due, portMAX_DELAY);
+        if (due & DUE_RUN) {
+            xSemaphoreTake(s_keep_lock, portMAX_DELAY);
+            size_t size = s_keep_size;
+            memcpy(&k, &s_keep_asked, size);
+            xSemaphoreGive(s_keep_lock);
+            esp_err_t err = save_config(KEEP_NS, &k, size);
+            if (err != ESP_OK) {
+                ESP_LOGE(TAG, "the run was not kept: %s", esp_err_to_name(err));
+            }
+        }
+        if (due & DUE_SETTINGS) {
+            xSemaphoreTake(s_keep_lock, portMAX_DELAY);
+            size_t size = s_settings_size;
+            memcpy(&st, &s_settings_asked, size);
+            xSemaphoreGive(s_keep_lock);
+            esp_err_t err = save_config(SETTINGS_NS, &st, size);
+            if (err != ESP_OK) {
+                ESP_LOGE(TAG, "the settings were not kept: %s", esp_err_to_name(err));
+            }
         }
     }
 }
 
-void tm_platform_keep(const tm_kept_t *kept, size_t size) {
+static bool keep_ready(void) {
     if (!s_keep_task) {
         s_keep_lock = xSemaphoreCreateMutex();
         if (!s_keep_lock || xTaskCreatePinnedToCore(keep_task, "tm_keep", KEEP_STACK, NULL, KEEP_PRIO, &s_keep_task,
                                                     1) != pdPASS) {
             ESP_LOGE(TAG, "no task to keep the run");
-            return;
+            s_keep_task = NULL;
+            return false;
         }
+    }
+    return true;
+}
+
+void tm_platform_keep(const tm_kept_t *kept, size_t size) {
+    if (!keep_ready()) {
+        return;
     }
     xSemaphoreTake(s_keep_lock, portMAX_DELAY);
     memcpy(&s_keep_asked, kept, size);
     s_keep_size = size;
     xSemaphoreGive(s_keep_lock);
-    xTaskNotifyGive(s_keep_task);
+    xTaskNotify(s_keep_task, DUE_RUN, eSetBits);
 }
 
 bool tm_platform_kept(tm_kept_t *kept) {
@@ -92,4 +135,40 @@ bool tm_platform_kept(tm_kept_t *kept) {
         return false;
     }
     return kept->run != TM_KEPT_NONE || kept->string_no != 0;
+}
+
+void tm_platform_settings_save(const tm_settings_t *s, size_t size) {
+    if (!keep_ready()) {
+        return;
+    }
+    xSemaphoreTake(s_keep_lock, portMAX_DELAY);
+    memcpy(&s_settings_asked, s, size);
+    s_settings_size = size;
+    xSemaphoreGive(s_keep_lock);
+    xTaskNotify(s_keep_task, DUE_SETTINGS, eSetBits);
+}
+
+bool tm_platform_settings_load(tm_settings_t *s, const tm_settings_t *defaults, size_t size) {
+    return load_config_grown(SETTINGS_NS, s, defaults, size, 8) == ESP_OK;
+}
+
+/* ---- the buzz ------------------------------------------------------------------------------------------------------- */
+
+static esp_timer_handle_t s_buzz_off;
+
+static void buzz_off_cb(void *arg) {
+    (void)arg;
+    tm_board_motor(0);
+}
+
+void tm_platform_buzz(uint32_t ms) {
+    if (!s_buzz_off) {
+        const esp_timer_create_args_t args = {.callback = buzz_off_cb, .name = "tm_buzz"};
+        if (esp_timer_create(&args, &s_buzz_off) != ESP_OK) {
+            return;
+        }
+    }
+    esp_timer_stop(s_buzz_off);
+    tm_board_motor(BUZZ_DUTY);
+    esp_timer_start_once(s_buzz_off, (uint64_t)ms * 1000);
 }

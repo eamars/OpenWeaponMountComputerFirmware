@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 #include "tm_run.h"
+#include "tm_settings.h"
 
 #define TM_SAMPLE_RATE  48000           /* the codec's sample clock: every time of a run is counted on it */
 
@@ -31,3 +32,16 @@ void tm_platform_keep(const tm_kept_t *kept, size_t size);
 
 /* The run kept before the restart: false when there is none */
 bool tm_platform_kept(tm_kept_t *kept);
+
+/* The settings: kept apart as the run is; read back, or false (then *s is the defaults) */
+void tm_platform_settings_save(const tm_settings_t *s, size_t size);
+bool tm_platform_settings_load(tm_settings_t *s, const tm_settings_t *defaults, size_t size);
+
+/* The beep as a run sounds it, from the Sound page: not reported to the run */
+void tm_platform_test_beep(void);
+
+/* This timer's name, as the network knows it, and its firmware's version */
+void tm_platform_identity(char *name, size_t name_size, char *version, size_t version_size);
+
+/* A press felt: the vibration motor for ms; returns at once */
+void tm_platform_buzz(uint32_t ms);

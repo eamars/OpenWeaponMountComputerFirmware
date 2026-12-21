@@ -13,6 +13,8 @@
 #include <stdint.h>
 
 #define TM_RUN_MAX_SHOTS    99
+#define TM_BEEP_HZ          2700        /* the start beep, and every beep the timer sounds */
+#define TM_BEEP_MS          300
 
 typedef enum {
     TM_TIMER_IPSC = 0,
@@ -32,8 +34,9 @@ typedef enum {
 
 typedef struct {
     uint32_t at_ms;         /* from the beep */
-    bool hit;               /* PRS: the spotter's call, by Yellow */
+    bool hit;               /* PRS: the spotter's call, by Yellow or in review */
     bool late;              /* PRS: after the stage's time and its 0.3 s grace */
+    bool out;               /* "Not a shot", in review: an echo, a neighbour's; its row stays, struck */
 } tm_shot_t;
 
 typedef struct {
@@ -50,6 +53,7 @@ typedef struct {
     uint64_t beep_sample;           /* the beep's first sample: the run's zero */
     bool beep_heard_pending;        /* Standby: the beep asked for, its first sample not yet reported */
     uint64_t standby_until;         /* Standby: the sample the beep is asked at */
+    uint64_t late_until;            /* PRS after Time, in Ready: late shots still heard until this sample */
     uint32_t warned;                /* PRS: the warnings given, bit 0 at 30 s left, bit 1 at 10 s, bit 2 Time */
     bool kept;                      /* the result came back after a restart */
     bool cut_short;                 /* kept: the run had not ended when the timer restarted */
@@ -74,8 +78,19 @@ typedef struct {
 /* The run as it stands, for the screens: read it in the run's task */
 const tm_run_t *tm_run_get(void);
 
-void tm_run_init(tm_timer_t timer);
+/* The run, from the settings (tm_settings_load first) and what was kept before a restart */
+void tm_run_init(void);
+
+/* Which timer is in use (a setting): only in Ready, and its result goes */
 void tm_run_set_timer(tm_timer_t timer);
+
+/* In review, in Ready: a shot taken out of the run ("Not a shot") or put back; PRS: its call */
+void tm_run_set_out(uint32_t shot, bool out);
+void tm_run_set_hit(uint32_t shot, bool hit);
+
+/* The shots that count (not taken out), and the last of them (NULL when none) */
+uint32_t tm_run_counted(const tm_run_t *r);
+const tm_shot_t *tm_run_last(const tm_run_t *r);
 
 /* What the run is told */
 /* A press, as it goes down; held: the same press still down 1 s later (it matters only for PRS's Stop) */
@@ -84,6 +99,7 @@ void tm_run_sound(uint64_t at_sample);                 /* a sound heard, never t
 void tm_run_beep_started(uint64_t at_sample);          /* the beep's first sample, as the microphone heard it */
 void tm_run_tick(void);                                /* the clock: call every 10 to 50 ms */
 
-/* Called whenever the run changed, from the run's task (one listener: the screens) */
+/* Called whenever the run changed (a state, a shot, a call), from the run's task (one listener: the screens). The
+ * clock's going on is no change: a screen that shows it reads elapsed_ms as often as it draws it */
 typedef void (*tm_run_changed_cb_t)(void *ctx);
 void tm_run_set_listener(tm_run_changed_cb_t cb, void *ctx);
