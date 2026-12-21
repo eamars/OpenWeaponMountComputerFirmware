@@ -9,6 +9,9 @@ CONFIG_SPIRAM_SPEED_200M=y
 # The code and its constants run from the PSRAM, as the unit's do: a flash write then keeps the cache on, so the
 # settings can be saved from a task whose stack is in the PSRAM (the Kestrel service's); without it that asserts
 CONFIG_SPIRAM_XIP_FROM_PSRAM=y
+# Only allocations under 1 KB from internal RAM, as the unit's: the station's data (a match read, its record, the
+# agent's replies) and its pages live in the PSRAM, and internal RAM is left to stacks, DMA and the radio's Wi-Fi
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=1024
 CONFIG_FREERTOS_HZ=1000
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
@@ -25,8 +28,9 @@ CONFIG_ESP_HOSTED_AUTO_CALL_INIT_BEFORE_APP_MAIN=n
 CONFIG_ESP_HOSTED_HOST_TRANSPORT_RESTART_ON_FAILURE=n
 # LVGL: the station's own fonts only (main/fonts), RGB565 as the panel takes it
 CONFIG_LV_COLOR_DEPTH_16=y
-# its memory from the heap (the PSRAM's 32 MB), not a fixed 64 KB pool: a match of fifteen stages needs more
-CONFIG_LV_USE_CLIB_MALLOC=y
+# its memory from the PSRAM's 32 MB (app_main.c), as the unit's, not a fixed 64 KB pool: a match of fifteen stages
+# needs more, and its many small objects would otherwise fill internal RAM
+CONFIG_LV_USE_CUSTOM_MALLOC=y
 CONFIG_LV_FONT_MONTSERRAT_14=y
 CONFIG_LV_USE_FLOAT=y
 CONFIG_LV_USE_OBSERVER=y

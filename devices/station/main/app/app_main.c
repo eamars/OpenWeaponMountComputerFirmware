@@ -9,9 +9,11 @@
 #include "bsp/esp-bsp.h"
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
+#include "cJSON.h"
 #include "esp_app_desc.h"
 #include "esp_chip_info.h"
 #include "esp_event.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_psram.h"
 #include "esp_system.h"
@@ -33,6 +35,32 @@ static const char *TAG = "station";
  * (snap) is drawn in it */
 #define LVGL_TASK_STACK (24 * 1024)
 
+/* The station's data and pages in the PSRAM (sdkconfig.defaults.esp32p4): LVGL's objects and cJSON's nodes are small,
+ * and would otherwise each take internal RAM, which a match's pages and its reading would fill */
+#define IN_PSRAM (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
+
+void lv_mem_init(void) {
+}
+
+void lv_mem_deinit(void) {
+}
+
+void *lv_malloc_core(size_t size) {
+    return heap_caps_malloc(size, IN_PSRAM);
+}
+
+void *lv_realloc_core(void *p, size_t new_size) {
+    return heap_caps_realloc(p, new_size, IN_PSRAM);
+}
+
+void lv_free_core(void *p) {
+    heap_caps_free(p);
+}
+
+static void *json_malloc(size_t size) {
+    return heap_caps_malloc(size, IN_PSRAM);
+}
+
 /* The pages start in the LVGL task, on its stack, as all LVGL work does (AGENTS.md), never on app_main's 3.5 KB */
 static void ui_start(void *unused) {
     (void)unused;
@@ -45,6 +73,9 @@ void app_main(void) {
     usb_serial_jtag_driver_config_t console = {.tx_buffer_size = 4096, .rx_buffer_size = 1024};
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&console));
     usb_serial_jtag_vfs_use_driver();
+
+    cJSON_Hooks json = {.malloc_fn = json_malloc, .free_fn = heap_caps_free};
+    cJSON_InitHooks(&json);
 
     esp_chip_info_t chip;
     esp_chip_info(&chip);
