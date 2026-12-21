@@ -75,7 +75,7 @@ CRASH_MARKERS = (RESET_MARKER, "Guru Meditation", ABORT_MARKER)  # expected in t
 # Every @ok reply starts with the command's own prefix, so a stale reply cannot answer the next command
 REPLY_PREFIXES = {
     "help": "@ok help",
-    "state": ("@ok tile=", "@ok station "),  # the unit's, the planning station's (ADR-035)
+    "state": ("@ok tile=", "@ok station ", "@ok timer "),  # the unit's, the station's (ADR-035), the timer's (ADR-036)
     "stats": "@ok free_int=",
     "sleep": "@ok sleep",
     "lastreset": "@ok lastreset",
@@ -119,6 +119,23 @@ REPLY_PREFIXES = {
     "key": "@ok key",
     "open": "@ok open",
     "ls": "@ok ls",
+    # the shot timer's own (devices/timer/main/tools/tm_remote.c)
+    "off": "@ok off",
+    "i2c": "@ok i2c",
+    "reg": "@ok reg",
+    "pin": "@ok pin",
+    "bright": "@ok bright",
+    "vib": "@ok vib",
+    "touch": "@ok touch",
+    "sweep": "@ok sweep",
+    "listen": "@ok listen",
+    "vol": "@ok vol",
+    "gain": "@ok gain",
+    "audio": "@ok audio",
+    "face": "@ok face",
+    "check": "@ok check",
+    "button": "@ok button",
+    "shot": "@ok shot",
 }
 FAILURE_MARKERS = (
     RESET_MARKER,
@@ -386,9 +403,9 @@ class Session:
         prefix = REPLY_PREFIXES.get(cmd)
         if prefix is None or not reply.startswith(prefix):
             return False
-        # `state` and `tile` share a prefix; only `state` reports the rotation
+        # the unit's `state` and `tile` share a prefix; only `state` reports the rotation
         if cmd == "state":
-            return " rot=" in reply
+            return " rot=" in reply or not reply.startswith("@ok tile=")
         if cmd == "tile":
             return " rot=" not in reply
         return True

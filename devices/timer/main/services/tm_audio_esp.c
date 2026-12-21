@@ -137,7 +137,7 @@ static esp_err_t codec_start(void) {
 typedef struct {
     tone_req_t req;
     uint32_t done;          /* samples written */
-    double phase;           /* 0 to 1 */
+    uint32_t phase;         /* a whole turn is 2^32 */
     bool active;
     int lead;               /* blocks of silence still to write before the tone, the amplifier on */
     int64_t amp_off_us;     /* when the amplifier goes off after the last tone */
@@ -153,8 +153,11 @@ static uint32_t tone_hz(const tone_t *t) {
     return (uint32_t)(t->req.hz_from * pow((double)t->req.hz_to / t->req.hz_from, k));
 }
 
+/* One block of the tone: its pitch set once a block (a sweep steps every 10 ms), its phase in whole numbers (the
+ * ESP32-S3 has no double-precision unit) */
 static void tone_fill(tone_t *t, int16_t *out, int n) {
     const float full = 32767.0f * (float)t->req.volume / 100.0f;
+    const uint32_t step = (uint32_t)(((uint64_t)tone_hz(t) << 32) / TM_AUDIO_RATE);
     for (int i = 0; i < n; i++) {
         if (!t->active || t->done >= t->req.samples) {
             out[i] = 0;
@@ -164,11 +167,10 @@ static void tone_fill(tone_t *t, int16_t *out, int n) {
         uint32_t left = t->req.samples - t->done;
         float ramp = t->done < RAMP_SAMPLES ? (float)t->done / RAMP_SAMPLES
                    : left < RAMP_SAMPLES ? (float)left / RAMP_SAMPLES : 1.0f;
-        float v = t->req.tone == TM_TONE_SINE ? sinf(2.0f * (float)M_PI * (float)t->phase)
-                                              : (t->phase < 0.5 ? 1.0f : -1.0f);
+        float v = t->req.tone == TM_TONE_SINE ? sinf((float)t->phase * (2.0f * (float)M_PI / 4294967296.0f))
+                                              : (t->phase < 0x80000000u ? 1.0f : -1.0f);
         out[i] = (int16_t)(v * full * ramp);
-        t->phase += (double)tone_hz(t) / TM_AUDIO_RATE;
-        t->phase -= (int)t->phase;
+        t->phase += step;   /* wraps at a whole turn */
         t->done++;
     }
 }
@@ -188,7 +190,7 @@ typedef struct {
     int32_t peak;
     uint32_t clips;
     /* this second */
-    double sum_sq;
+    uint64_t sum_sq;        /* a second of squares fits: 48000 x 2^30 */
     int32_t sec_peak;
     uint32_t sec_n;
 } listen_t;
@@ -210,7 +212,7 @@ static void listen_block(listen_t *l, const int16_t *in, int n, uint64_t first) 
     for (int i = 0; i < n; i++) {
         int32_t a = in[i] < 0 ? -(int32_t)in[i] : in[i];
         uint64_t at = first + (uint64_t)i;
-        l->sum_sq += (double)a * a;
+        l->sum_sq += (uint64_t)((uint32_t)a * (uint32_t)a);
         l->sec_peak = a > l->sec_peak ? a : l->sec_peak;
         if (a >= l->line) {
             if (!l->in_sound) {
@@ -234,7 +236,7 @@ static void listen_block(listen_t *l, const int16_t *in, int n, uint64_t first) 
     }
     l->sec_n += (uint32_t)n;
     if (l->sec_n >= TM_AUDIO_RATE) {
-        s_state.floor_db = db((float)sqrt(l->sum_sq / l->sec_n));
+        s_state.floor_db = db(sqrtf((float)(l->sum_sq / l->sec_n)));
         s_state.peak_db = db((float)l->sec_peak);
         if (l->on) {
             ESP_LOGI(TAG, "floor rms=%.1f peak=%.1f", s_state.floor_db, s_state.peak_db);

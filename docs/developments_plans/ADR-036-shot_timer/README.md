@@ -295,8 +295,8 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    - shots from this bay and the next as the microphone hears them, clipped or not, to see whether a level, a rise or a
      clipped length tells them apart.
 
-   This starts when a StopWatch is at hand: there is none yet (2026-12-18), so until then only the boards are
-   judged, and nothing is built.
+   A StopWatch is at hand since 2026-12-21 ([progress.md](progress.md)). It is measured on its battery: on USB it
+   whines, whatever firmware runs.
 
    Each gives a verdict. If the beep is too quiet, the fallback is a louder beeper on the HY2.0 port, or the vibration
    for the officer. That is drawn only if needed.

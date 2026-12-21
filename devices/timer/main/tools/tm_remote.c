@@ -114,8 +114,12 @@ static void snap_job(void *arg) {
     s_snap = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
 }
 
+/* The copy stays until the next snap, so a line the PC lost can be asked for again (`snap line <i>`), as the station's */
 static void cmd_snap(void) {
-    s_snap = NULL;
+    if (s_snap) {
+        lv_draw_buf_destroy(s_snap);
+        s_snap = NULL;
+    }
     if (!lv_display_get_default() || !in_lvgl(snap_job, NULL)) {
         reply("@err busy");
         return;
@@ -126,9 +130,18 @@ static void cmd_snap(void) {
     }
     uint32_t w = s_snap->header.w, h = s_snap->header.h;
     uint32_t lines = rc_snap_print(s_snap->data, w, h, s_snap->header.stride, snap_line, NULL);
-    lv_draw_buf_destroy(s_snap);
-    s_snap = NULL;
     reply("@ok snap %" PRIu32 " %" PRIu32 " lines=%" PRIu32, w, h, lines);
+}
+
+static void cmd_snap_line(uint32_t index) {
+    if (!s_snap) {
+        reply("@err no snap");
+    } else if (!rc_snap_print_line(s_snap->data, s_snap->header.w, s_snap->header.h, s_snap->header.stride, index,
+                                   snap_line, NULL)) {
+        reply("@err no such line");
+    } else {
+        reply("@ok snap line %" PRIu32, index);
+    }
 }
 
 /* The point is on the panel as LVGL draws it (468 x 468; the round is its middle 466) */
@@ -233,10 +246,21 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     if (argc == 0) {
         reply("@err empty");
     } else if (strcmp(c, "help") == 0) {
-        reply("@ok help state snap tap lastreset reboot power off i2c reg bright vib touch beep sweep listen vol gain "
-              "audio face check button shot");
+        reply("@ok help state snap tap lastreset reboot power off i2c reg pin bright vib touch beep sweep listen vol "
+              "gain audio face check button shot");
+    } else if (strcmp(c, "pin") == 0 && argc == 3) {
+        /* an expander pin by its schematic name (PYG2 to PYG14), for bring-up: a part's supply or enable by hand */
+        int pyg = atoi(argv[1]);
+        esp_err_t err = tm_board_ioe_write(pyg, atoi(argv[2]) != 0);
+        if (err != ESP_OK) {
+            reply("@err pin %d %s", pyg, esp_err_to_name(err));
+        } else {
+            reply("@ok pin %d=%d", pyg, atoi(argv[2]) != 0);
+        }
     } else if (strcmp(c, "state") == 0) {
         cmd_state();
+    } else if (strcmp(c, "snap") == 0 && argc == 3 && strcmp(argv[1], "line") == 0) {
+        cmd_snap_line((uint32_t)strtoul(argv[2], NULL, 10));
     } else if (strcmp(c, "snap") == 0) {
         cmd_snap();
     } else if (strcmp(c, "tap") == 0 && argc >= 3) {

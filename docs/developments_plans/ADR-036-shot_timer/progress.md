@@ -1,5 +1,41 @@
 # ADR-036 progress
 
+## 2026-12-21: the first StopWatch (step 4)
+
+A StopWatch arrived on the owner's desk the same day. Its factory flash was read whole before anything was written
+(`logs/stopwatch_factory/`, not tracked): M5Stack's StopWatch-UserDemo on ESP-IDF 5.5.4. The chip is an ESP32-S3
+(revision 0.2) with 8 MB of PSRAM and 16 MB of flash, as the firmware assumes.
+
+**What works on it, first time:** the power manager, the expander, the panel (from column 6, as M5Stack's code said),
+the touch (a CST816S), the codec both ways, the two buttons and the battery. `rc_run.py scenario timer_bringup` passes,
+twice the same:
+- the beep, 2.7 kHz played at full volume, is heard by the StopWatch's own microphone 38 ms after its first sample,
+  at -9.6 dBFS (the codec's loop: the speaker, the air and the microphone on one clock);
+- the sweep from 300 Hz to 8 kHz, as the microphone hears it, is within 2 dB of its loudest (-9.5 dBFS, at 1.9 kHz) from 1.1
+  to 3.6 kHz, -16 dBFS at 300 Hz, and -26 to -31 dBFS above 5 kHz: the beep's tone belongs in 1.1 to 3.6 kHz;
+- the face, run by the remote control: Start, the random start and the beep, three shots, Stop, and the result drawn
+  (snaps in `logs/rc/timer/`).
+
+**Put right on the device:**
+- The sweep restarted the timer (the task watchdog): its pitch was worked out with a double-precision `pow` for every
+  sample, and the ESP32-S3 has no unit for doubles, so the sound's task fell to a third of real time and never let the
+  idle task run. Its pitch is now set once a block (10 ms) and its phase counted in whole numbers; the listening's sum
+  of squares is a whole number too. The sound's task must always make a block faster than it plays.
+- Snaps lost a line now and then on the USB console, and the timer could not send one line again: it now keeps its
+  copy until the next snap and answers `snap line <i>`, as the station does.
+- `rc_run.py` did not know the timer's answers (`@ok timer` to `state`, and its own commands), so no session with a
+  StopWatch could start: added. `pin <PYG> <0|1>` sets an expander pin by hand, for bring-up.
+
+**A whine on USB, not the firmware's:** the StopWatch whines about 30 s after it is plugged into a PC, with our
+firmware and with M5Stack's, and stops when it is unplugged. Found by taking parts out one at a time (the screen, the
+codec, the board's set-up: the whine stayed with each gone) and then by the owner unplugging it. The firmware's
+`charging=` (the power manager's G2) said 0 while it whined, so what that pin tells is not yet known. The measuring of
+step 3 is done on the battery.
+
+**Still open from the boot log:** one of the expander's writes in its power-on fails (the parts it sets all work);
+`swap_xy is not supported` from the panel's driver; the codec's driver disables an I2S channel not yet enabled
+(harmless, from esp_codec_dev).
+
 ## 2026-12-21: the first firmware and the timer on a PC (step 4)
 
 The owner asked for step 4 to start: the timer's screens on a PC and the first firmware, ready for a StopWatch that
