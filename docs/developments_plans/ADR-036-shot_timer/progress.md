@@ -242,7 +242,10 @@ on the remote control counts LVGL's refreshes and how long each takes (`full`: t
 - Measured on the StopWatch: a blink or a glance composed in 4 to 6 ms and drawn in about 6 ms; her whole face (an
   expression) composed in 44 ms at most; the whole screen with her 38.6 ms (30 without her); the menu scrolled over
   her 26 ms a frame on average, 32 at most (22 and 27 without her).
-- The sim does not draw her yet (`tools/sim/timer/her_view_sim.c` says she is not there).
+- The sim draws her through the same engine (`her_view.c`, `face_layers.c`) from her baked pack, when `OWMC_HER`
+  names her (`OWMC_HER=claude tools/sim/sim.py --device timer --snap ...`); without it, Standard. Its pack reader
+  (`tools/sim/timer/face_pack_sim.c`) reads the pack's file as the StopWatch reads its partition. Building her for the
+  PC found `face_layers.c` calling `strtof` with no declaration (on the StopWatch LVGL's headers gave it one).
 
 **Her touch** (the owner: scripted, no agent)
 - Her touch map (XiaomanHID's `touch_map.py`, copied) is baked into her pack. A tap that nothing on the screen takes,

@@ -4,7 +4,7 @@
 #   The station: devices/station's main/ui and main/services (but *_esp.c, the Tab5's own), the shared fonts and the
 #   match component; tools/sim/station holds the PC's stand-ins for what the Tab5 reads from its hardware.
 #   The timer: devices/timer's main/ui and main/services (but *_esp.c, the StopWatch's own) and the shared fonts;
-#   tools/sim/timer holds the PC's stand-ins for the StopWatch.
+#   tools/sim/timer holds the PC's stand-ins for the StopWatch; her face is drawn when OWMC_HER names her pack.
 cmake_minimum_required(VERSION 3.20)
 project(owmc_sim C)
 
@@ -55,9 +55,12 @@ add_custom_command(TARGET station_sim POST_BUILD
 file(GLOB_RECURSE TIMER_SRCS ${TIMER}/main/ui/*.c ${TIMER}/main/services/*.c)
 list(FILTER TIMER_SRCS EXCLUDE REGEX "_esp\\.c$")
 file(GLOB SIM_TIMER_SRCS ${CMAKE_CURRENT_LIST_DIR}/timer/*.c)
-add_executable(timer_sim ${TIMER_SRCS} ${SIM_TIMER_SRCS})
+# Her face (36.10): her engine as the StopWatch runs it; her pack from a file (timer/face_pack_sim.c, OWMC_HER) and
+# ESP-IDF's few calls stood in for (timer/esp)
+add_executable(timer_sim ${TIMER_SRCS} ${SIM_TIMER_SRCS} ${TIMER}/main/her/her_view.c ${TIMER}/main/her/face_layers.c)
 target_include_directories(timer_sim PRIVATE ${TIMER}/main/ui ${TIMER}/main/services ${TIMER}/main/her
-                           ${CMAKE_CURRENT_LIST_DIR}/timer)
+                           ${CMAKE_CURRENT_LIST_DIR}/timer ${CMAKE_CURRENT_LIST_DIR}/timer/esp)
+target_compile_definitions(timer_sim PRIVATE HER_PACKS_DIR="${REPO}/tools/her_face/packs" $<$<C_COMPILER_ID:MSVC>:strtok_r=strtok_s>)
 target_link_libraries(timer_sim PRIVATE lvgl plex_fonts)
 add_custom_command(TARGET timer_sim POST_BUILD
                    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL2_DIR}/lib/x64/SDL2.dll $<TARGET_FILE_DIR:timer_sim>)

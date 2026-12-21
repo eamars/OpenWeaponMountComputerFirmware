@@ -17,6 +17,7 @@
 
 #include <SDL.h>
 
+#include "her_view.h"
 #include "libs/lodepng/lodepng.h"
 #include "lvgl.h"
 #include "sim_timer.h"
@@ -131,6 +132,7 @@ static int snaps(const char *out, int n, char **items) {
     static uint8_t buf[TM_SCREEN_W * 60 * 4];
     lv_display_set_buffers(d, buf, NULL, sizeof buf, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(d, flush_none);
+    her_pack_start();                           /* her face when OWMC_HER names her pack */
     int failed = 0;
     for (int i = 0; i < n; i++) {
         char item[2048];
@@ -190,6 +192,7 @@ int main(int argc, char **argv) {
     lv_display_t *d = lv_sdl_window_create(TM_SCREEN_W, TM_SCREEN_H);
     lv_sdl_window_set_title(d, "OWMC timer: b blue (hold 1 s), y yellow, s a shot, t the timer");
     lv_sdl_mouse_create();
+    her_pack_start();
     tm_settings_load();
     tm_run_init();
     tm_ui_start();
