@@ -534,11 +534,28 @@ lv_obj_t *st_label(lv_obj_t *parent, int x, int y, int w, const char *words, int
 #define PAD_H (16 + PAD_HEAD + 16 + 4 * PAD_KEY + 3 * PAD_GAP + 16)
 
 static void (*s_pad_key)(uint32_t key);
+static char s_pad_what[48], s_pad_unit[8], s_pad_value[16];
+static int s_pad_head = -1;                     /* its part: what is typed (st_nav_part) */
+
+static void part_again(int part);
 
 static void pad_tap(void *arg) {
     if (s_pad_key) {
         s_pad_key((uint32_t)(uintptr_t)arg);
     }
+}
+
+/* Its head: the field's name, what is typed */
+static void pad_head(lv_obj_t *pad, int arg) {
+    (void)arg;
+    lv_obj_t *head = st_box(pad, 16, 16, PAD_W - 32, PAD_HEAD);
+    lv_obj_set_style_bg_color(head, st_c->current, 0);
+    lv_obj_set_style_bg_opa(head, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(head, ST_RADIUS, 0);
+    lv_obj_t *col = st_stacked(head, 20);
+    lv_obj_set_style_pad_row(col, 2, 0);
+    st_line(col, s_pad_what, ST_CAP, st_c->caption, 0);
+    st_typed(col, s_pad_value, s_pad_unit, ST_VALUE, true);
 }
 
 void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *unit, void (*key)(uint32_t key)) {
@@ -550,17 +567,13 @@ void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *u
                     {{"7", '7'}, {"8", '8'}, {"9", '9'}, {"OK", LV_KEY_ENTER}},
                     {{"\xe2\x88\x92", '-'}, {"0", '0'}, {".", '.'}, {NULL, 0}}};
     s_pad_key = key;
+    st_copy(s_pad_what, sizeof s_pad_what, what);
+    st_copy(s_pad_unit, sizeof s_pad_unit, unit);
+    st_copy(s_pad_value, sizeof s_pad_value, value);
     int px = ST_CONTENT_X + ST_CONTENT_W - PAD_W, py = (720 - PAD_H) / 2;
     lv_obj_t *pad = st_glass(scr, px, py, PAD_W, PAD_H);
     lv_obj_set_scrollable(pad, false);
-    lv_obj_t *head = st_box(pad, 16, 16, PAD_W - 32, PAD_HEAD);
-    lv_obj_set_style_bg_color(head, st_c->current, 0);
-    lv_obj_set_style_bg_opa(head, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(head, ST_RADIUS, 0);
-    lv_obj_t *col = st_stacked(head, 20);
-    lv_obj_set_style_pad_row(col, 2, 0);
-    st_line(col, what, ST_CAP, st_c->caption, 0);
-    st_typed(col, value, unit, ST_VALUE, true);
+    s_pad_head = st_nav_part(pad, pad_head, 0);
     int ky = 16 + PAD_HEAD + 16;
     for (int r = 0; r < 4; r++) {
         for (int c = 0; c < 4; c++) {
@@ -577,9 +590,18 @@ void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *u
                 bool word = strlen(KEYS[r][c].label) > 3;
                 st_centred(b, KEYS[r][c].label, word ? ST_CAP : 40, st_c->ink, NULL, st_c->ink, ST_CAP);
             }
-            st_on_tap(b, pad_tap, (void *)(uintptr_t)KEYS[r][c].key);
+            if (KEYS[r][c].key == LV_KEY_BACKSPACE) {
+                st_on_tap_held(b, pad_tap, (void *)(uintptr_t)KEYS[r][c].key);
+            } else {
+                st_on_tap(b, pad_tap, (void *)(uintptr_t)KEYS[r][c].key);
+            }
         }
     }
+}
+
+void st_numpad_typed(const char *value) {
+    st_copy(s_pad_value, sizeof s_pad_value, value);
+    part_again(s_pad_head);
 }
 
 /* ---- the keyboard ---------------------------------------------------------------------------------------------- */

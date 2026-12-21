@@ -1139,7 +1139,9 @@ controller's interrupt) and each press, move and release queued; LVGL takes the 
 letters, each tap 10 ms down and 10 ms apart while each redraw took 47 ms, typed 15 letters; no sample dropped. The owner then
 typed on it: 123 presses read, all taken by LVGL. A held Delete on the screen's keyboard steps on as a held key on
 the keyboard does (`st_on_tap_held`; after 400 ms, then every 80 ms, one setting for both): held 1000 ms on the
-Tab5 it took 8 letters, and a tap after it one.
+Tab5 it took 8 letters, and a tap after it one. So does the numpad's Delete: a number typed makes again the page
+under the numpad and the numpad's top (both parts), and its keys stay, held. On the Tab5, North's bearing typed 123,
+then Delete held 500 ms left 1; each step drew in 91 ms.
 
 **The keyboard, the sound and Wi-Fi on the first Tab5** (2026-12-21):
 - The beep sounds, both tones heard.

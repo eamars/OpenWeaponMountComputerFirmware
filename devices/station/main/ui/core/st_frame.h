@@ -58,6 +58,9 @@ lv_obj_t *st_label(lv_obj_t *parent, int x, int y, int w, const char *words, int
  * Backspace for Delete, Esc for Cancel, Enter for OK */
 void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *unit, void (*key)(uint32_t key));
 
+/* The numpad's value as it now stands, after a key typed: only its top is drawn again */
+void st_numpad_typed(const char *value);
+
 /* The screen's keyboard (35.18), for words: over the page, most of the screen, so its top names what is typed and
  * shows its words so far; then the keys, each sent to key() as the keyboard's would be: the digits and letters (Aa
  * shows them as capitals until pressed again), the point, the dash, ' ' for Space, Backspace for Delete, Esc for

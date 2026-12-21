@@ -33,6 +33,8 @@ static struct {
     char typed[8];              /* what is typed, "" for nothing yet */
     char shown[16];             /* what the open field shows: typed, else its value (the numpad's head) */
     bool pad;                   /* the numpad up: the field was opened by a touch (35.18) */
+    bool pad_up;                /* the numpad as the page was made */
+    int body;                   /* the page but the numpad: made again as a number is typed (st_nav_part) */
     bool aim_wind;              /* the aim page measures the wind, not the open target */
 } s_t = {.stage = -1};
 
@@ -283,8 +285,14 @@ static void field_tap(void *arg) {
     st_nav_refresh();
 }
 
+/* The numpad over the detail: a field touched, or the keyboard missing */
+static bool pad_wanted(void) {
+    return (s_t.pad || !st_platform_keyboard()) && s_t.field >= 0;
+}
+
 static void type_key(uint32_t key) {
     size_t n = strlen(s_t.typed);
+    int field = s_t.field;
     st_stage_t st;
     st_data_stage(s_t.stage, &st);
     if (wind_open(&st) && s_t.field < 0) {
@@ -316,7 +324,12 @@ static void type_key(uint32_t key) {
             return;
         }
     }
-    st_nav_refresh();
+    bool same = key != LV_KEY_ENTER && key != LV_KEY_ESC && s_t.field == field && pad_wanted() == s_t.pad_up;
+    if (same) {
+        st_nav_part_again(s_t.body);                    /* a number typed: the page but its numpad, its keys kept */
+    } else {
+        st_nav_refresh();
+    }
 }
 
 static void wind_picked(double clock_deg) {
@@ -426,31 +439,10 @@ static void wind_detail(lv_obj_t *scr, double ref, const char *ref_id) {
     st_on_tap(corner, field_tap, (void *)(intptr_t)F_FROM);
 }
 
-static void build_targets(lv_obj_t *scr, int stage) {
-    if (!st_data_has_stage(stage)) {
-        st_frame(scr, "", ST_FRAME_BACK);
-        return;
-    }
+/* All but the numpad: the rail, the targets and the wind, the open one's detail; typed, it is made again (a part) */
+static void make_body(lv_obj_t *scr, int stage) {
     st_stage_t st;
     st_data_stage(stage, &st);
-    if (s_t.stage != stage) {
-        s_t.stage = stage;
-        s_t.typed[0] = 0;
-        s_t.open = 0;
-        for (int i = 0; i < st.n; i++) {                /* open the first that lacks its range */
-            if (!st.t[i].range.set) {
-                s_t.open = i;
-                break;
-            }
-        }
-        s_t.field = st.n > 0 ? F_RANGE : -1;
-        s_t.pad = false;
-    }
-    s_t.open = s_t.open <= st.n ? s_t.open : 0;
-    s_t.shown[0] = 0;
-    char title[64];
-    title_words(stage, "Targets", title, sizeof title);
-    st_frame(scr, title, ST_FRAME_BACK);
     double ref = 0;
     bool has_ref = reference(&st, &ref);
     st_north_t north = st_platform_north();
@@ -488,9 +480,41 @@ static void build_targets(lv_obj_t *scr, int stage) {
     } else {
         target_detail(scr, &st, ref, has_ref);
     }
+    if (s_t.pad_up) {
+        st_numpad_typed(s_t.shown);                     /* drawn after this, as a part of its own */
+    }
+}
+
+static void build_targets(lv_obj_t *scr, int stage) {
+    if (!st_data_has_stage(stage)) {
+        st_frame(scr, "", ST_FRAME_BACK);
+        return;
+    }
+    st_stage_t st;
+    st_data_stage(stage, &st);
+    if (s_t.stage != stage) {
+        s_t.stage = stage;
+        s_t.typed[0] = 0;
+        s_t.open = 0;
+        for (int i = 0; i < st.n; i++) {                /* open the first that lacks its range */
+            if (!st.t[i].range.set) {
+                s_t.open = i;
+                break;
+            }
+        }
+        s_t.field = st.n > 0 ? F_RANGE : -1;
+        s_t.pad = false;
+    }
+    s_t.open = s_t.open <= st.n ? s_t.open : 0;
+    s_t.shown[0] = 0;
+    char title[64];
+    title_words(stage, "Targets", title, sizeof title);
+    st_frame(scr, title, ST_FRAME_BACK);
+    s_t.pad_up = pad_wanted();
+    s_t.body = st_nav_part(scr, make_body, stage);
 
     /* a field touched, or the keyboard missing: the numpad over the detail, the field it types into named at its top */
-    if ((s_t.pad || !st_platform_keyboard()) && s_t.field >= 0) {
+    if (s_t.pad_up) {
         static const char *const TARGET[2] = {"Range", "Direction"}, *const WIND[3] = {"Wind", "Gust", "From"};
         char what[40], v[16];
         bool w_ = wind_open(&st);
@@ -641,6 +665,8 @@ static struct {
     bool bearing;               /* a bearing typed for the way the station points; else lined up with the rifle */
     char typed[8];
     bool pad;                   /* the numpad up: Bearing touched (35.18) */
+    bool pad_up;                /* the numpad as the page was made */
+    int body;                   /* the page but the numpad (st_nav_part) */
 } s_n;
 
 /* Set: lined up with the rifle, the station takes the unit's heading, which comes with the rifle's link (step 5):
@@ -670,6 +696,10 @@ static void open_north(void *arg) {
     st_nav_go(&st_page_north, s_t.stage);
 }
 
+static bool north_pad_wanted(void) {
+    return s_n.bearing && (s_n.pad || !st_platform_keyboard());
+}
+
 static void north_key(uint32_t key) {
     size_t n = strlen(s_n.typed);
     if (key >= '0' && key <= '9' && n + 1 < 4) {
@@ -683,7 +713,11 @@ static void north_key(uint32_t key) {
         north_set(NULL);
         return;
     }
-    st_nav_refresh();
+    if (key != LV_KEY_ESC && north_pad_wanted() == s_n.pad_up) {
+        st_nav_part_again(s_n.body);                    /* a number typed: the page but its numpad, its keys kept */
+    } else {
+        st_nav_refresh();
+    }
 }
 
 /* The numpad's keys: as the keyboard's, but Cancel also closes it */
@@ -692,8 +726,8 @@ static void north_pad_key(uint32_t key) {
     north_key(key);
 }
 
-static void build_north(lv_obj_t *scr, int stage) {
-    st_frame(scr, "North", ST_FRAME_BACK);
+/* All but the numpad; typed, it is made again (a part) */
+static void make_north(lv_obj_t *scr, int stage) {
     char sub[24] = "lined up";
     if (s_n.bearing) {
         snprintf(sub, sizeof sub, "%s\xc2\xb0 this way", s_n.typed[0] ? s_n.typed : "0");
@@ -714,7 +748,16 @@ static void build_north(lv_obj_t *scr, int stage) {
     st_above_t above;
     above_from(&st, &above, false);
     st_from_above(st_panel(scr, ST_CONTENT_X + 448, ST_BODY_Y, ST_CONTENT_W - 448, ST_BODY_H), &above);
-    if (s_n.bearing && (s_n.pad || !st_platform_keyboard())) {
+    if (s_n.pad_up) {
+        st_numpad_typed(s_n.typed);                     /* drawn after this, as a part of its own */
+    }
+}
+
+static void build_north(lv_obj_t *scr, int stage) {
+    st_frame(scr, "North", ST_FRAME_BACK);
+    s_n.pad_up = north_pad_wanted();
+    s_n.body = st_nav_part(scr, make_north, stage);
+    if (s_n.pad_up) {
         char v[8];
         st_copy(v, sizeof v, s_n.typed);
         st_numpad(scr, "This way is", v, "\xc2\xb0", north_pad_key);
