@@ -216,7 +216,8 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
        round, and the caption goes to the foot.
 
      With nothing timed she fills the round (starting, Ready, Standby, Armed, going off); over a result she sits at the
-     top of the round; while a string runs she peeks from the rim. In Standby she shuts her eyes and the dark closes
+     top of the round; while a string runs she is the screen, dimmed to half behind the figures (tried without
+     first: white figures on her pale skin could not be read), and looks toward each shot. In Standby she shuts her eyes and the dark closes
      in from the rim at one pace whatever the wait, so it never tells the wait's length; on the beep her eyes and
      mouth open with it. Each face means one thing: eyes shut, listening for the beep; eyes and mouth open, the beep;
      smile, ready or a stage done; focus, a stage; happy, hello or a result; laughing, a clean stage only (every shot
@@ -300,8 +301,8 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
      the timer adds (listening, and the beep). Her pack is about 5 MB a girl on XiaomanHID for its layouts; one
      round layout is estimated at 2 to 3 MB (not measured), in a 16 MB flash beside two app slots. XiaomanHID
      composes a whole frame of her in 25 to 29 ms (measured there, 280 x 456); the round's whole face is about a
-     third more pixels, her peek during a string about a quarter. Measured on the StopWatch before her screens are
-     built on it.
+     third more pixels, and she is the whole screen while a string runs too. Measured on the StopWatch before her
+     screens are built on it.
    - **On the PC,** the sim draws her from the same pack through the same engine, so her screens are judged there
      first.
 

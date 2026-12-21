@@ -83,7 +83,7 @@ def her_frames(args, girl, script, seconds):
 
 # Where her head is in a portrait frame: a square around her face, (left, top, side), per girl
 HEAD = {"claude": (0, 100, 280), "deepseek": (0, 110, 280)}
-CLOSE = {"claude": (50, 130, 180), "deepseek": (50, 140, 180)}     # her face alone, for the crown and the peek
+CLOSE = {"claude": (50, 130, 180), "deepseek": (50, 140, 180)}     # her face alone, for the crown
 
 
 def disc(frame, box, d):
@@ -163,13 +163,19 @@ def round_off(img):
     return out
 
 
-def dial(img, girl, shots, upto, pulse=None):
+def dial(img, girl, shots, upto, pulse=None, track=None):
     """The string as a dial: 12 o'clock is the beep, one turn 20 s; each shot heard a dot on the rim where its time
     falls, the arc from the beep to the newest in her line, the newest ringed as it lands."""
     s = SKIN[girl]
     d = ImageDraw.Draw(img, "RGBA")
     box = (R - DIAL_R, R - DIAL_R, R + DIAL_R, R + DIAL_R)
-    d.arc(box, 0, 360, fill=hexrgb(s["track"]), width=5)
+    if track:           # a faint track over her: drawn whole on its own layer, then laid on at its opacity (PIL's wide
+        layer = Image.new("RGBA", (D, D), (0, 0, 0, 0))            # arc overlaps itself, so its alpha would add up)
+        ImageDraw.Draw(layer).arc(box, 0, 360, fill=track[:3] + (255,), width=5)
+        layer.putalpha(layer.getchannel("A").point(lambda v: v * track[3] // 255))
+        img.alpha_composite(layer)
+    else:
+        d.arc(box, 0, 360, fill=hexrgb(s["track"]), width=5)
     heard = [t for t in shots if t <= upto]
     if heard:
         end = heard[-1] / TURN_S * 360
@@ -334,7 +340,10 @@ def s_standby(args, girl):
     return out
 
 
-def s_string(args, girl):
+def s_string(args, girl, dim=0.5):
+    """She is the screen and the string is drawn over her. dim: how far her face is darkened behind the figures; tried
+    at 0 first (the owner, 2026-12-21), where white figures on her pale skin could not be read; at a half they read
+    and she stays alive behind them."""
     shots = IPSC[:12]
     seconds = shots[-1] + 1.6
     script = [[0, "express", "focus"]]
@@ -347,11 +356,12 @@ def s_string(args, girl):
     for i, f in enumerate(fr):
         t = i / FPS
         img = screen(girl)
-        peek = disc(f, CLOSE[girl], 200)
-        img.alpha_composite(peek, (R - 100, 334))
+        img.alpha_composite(full(f, girl))           # she is the screen; the string is drawn over her
+        if dim:
+            img.alpha_composite(Image.new("RGBA", (D, D), hexrgb(s["bg"], round(255 * dim))))
         heard = [x for x in shots if x <= t]
         d = ImageDraw.Draw(img, "RGBA")
-        dial(img, girl, shots, t, pulse=(t - heard[-1]) if heard else None)
+        dial(img, girl, shots, t, pulse=(t - heard[-1]) if heard else None, track=hexrgb(s["ink"], 60))
         text(d, 124, "Listening ···", 24, hexrgb(s["cap"]))
         if heard:
             number(d, f"{heard[-1]:.2f}", hexrgb(s["ink"]))
@@ -493,7 +503,8 @@ def s_off(args, girl):
     return out
 
 
-SCREENS = {"hello": s_hello, "ready": s_ready, "standby": s_standby, "string": s_string, "result": s_result,
+SCREENS = {"hello": s_hello, "ready": s_ready, "standby": s_standby, "string": s_string,
+"result": s_result,
            "stage": s_stage, "time_clean": lambda a, g: s_time(a, g, True), "time": lambda a, g: s_time(a, g, False),
            "armed": s_armed, "kept": s_kept, "off": s_off}
 POSTER = {"standby": 0.45, "string": 0.6, "stage": 0.35, "time_clean": 0.5, "time": 0.9, "armed": 0.15, "hello": 0.6,

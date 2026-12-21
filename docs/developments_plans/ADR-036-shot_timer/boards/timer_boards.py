@@ -1594,8 +1594,9 @@ def B10():
                 cell(_ipsc_running(moving=True), "The string: the dial",
                      "12 o'clock is the beep, one turn 20 s. Each shot heard lands as a dot on the rim where its time "
                      "falls, ringed as it lands; the arc from the beep to the newest is hers. Pairs sit close, a "
-                     "reload leaves a gap. She peeks from the rim and looks toward each shot. The latest time, the "
-                     "count and the split are where Standard has them."), gap=80) +
+                     "reload leaves a gap. She is the screen, dimmed to half behind the figures so they read (tried "
+                     "without first: white figures on her pale skin could not be), and looks toward each shot. The "
+                     "latest time, the count and the split are where Standard has them."), gap=80) +
             row(cell(_ipsc_result(True), "The result: the string's signature",
                      "The dial keeps the whole string: its rhythm at a glance, the draw, the pairs, the reloads. She "
                      "sits at its top, happy, then smiles; she never judges a time. A second turn (past 20 s) goes "
