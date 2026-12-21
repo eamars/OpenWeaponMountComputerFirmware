@@ -5,6 +5,8 @@
  * The C6 runs the station's radio (devices/station/radio), the image this firmware carries: when it runs another, the
  * station puts its own on it over ESP-Hosted and restarts, once. An image is tried twice at most; after that the C6
  * keeps what it runs and the station says so. Then Wi-Fi, the update and the firmware's check start, which need it.
+ * A firmware still to prove itself (ADR-029) does not: the restart would undo it. It proves itself on the radio the C6
+ * runs, and puts its own on at the next start, once it is kept.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -108,9 +110,6 @@ static void radio_put(const uint8_t *image, size_t len, const char *id, const es
     }
     st_platform_set_setting("c6_radio", id);
     set_status("radio updated: restarting", 0);
-    /* A station firmware still to prove itself (ADR-029) would fall back at this restart, and the C6 with it: it
-     * reached the C6 and put its radio on it, which is proof enough to keep it */
-    firmware_check_keep_now();
     esp_hosted_deinit();
     vTaskDelay(pdMS_TO_TICKS(2000));        /* the C6's own restart into its new radio, as ESP-Hosted's example waits */
     esp_restart();
@@ -157,7 +156,7 @@ static void c6_task(void *arg) {
     const uint8_t *image = radio_image(&len);
     char id[17];
     radio_id(image, len, id);
-    if (radio_wanted(id)) {
+    if (!firmware_check_pending() && radio_wanted(id)) {
         radio_put(image, len, id, &v);      /* restarts when it went on */
     }
     s_up = true;
