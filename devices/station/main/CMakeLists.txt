@@ -7,10 +7,18 @@ set(DEPS lvgl match cjson m5stack_tab5 nvs_flash esp_lvgl_port esp_hosted esp_dr
          esp_io_expander esp_driver_i2c fatfs esp_driver_ppa esp_lcd esp_lcd_touch
          # Wi-Fi and the update, as the unit's (ADR-035); the C6's radio, carried to put on it
          wifi_service ota_update radio_image
+         # the agent's interface over Wi-Fi (st_api_esp.c)
+         esp_http_server
          # the ballistic resolver's interface (ADR-023), and its computing part where it is present, as the unit's
          resolver)
 if(DEFINED ENV{OWMC_RESOLVER_DIR})
     list(APPEND DEPS resolver_impl)
+endif()
+# the guide, the match file's format and the interface's paths, as an agent reads them (st_api.c)
+if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+    include(${CMAKE_CURRENT_LIST_DIR}/../cmake/st_texts.cmake)
+    st_texts(${CMAKE_CURRENT_BINARY_DIR}/st_texts.c)
+    list(APPEND SRC_FILES ${CMAKE_CURRENT_BINARY_DIR}/st_texts.c)
 endif()
 idf_component_register(SRCS ${SRC_FILES}
                        INCLUDE_DIRS app board services ui ui/core ui/views fonts skins tools

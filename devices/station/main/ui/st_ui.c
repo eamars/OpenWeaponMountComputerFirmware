@@ -72,8 +72,12 @@ static void key_watch(lv_timer_t *t) {
     }
 }
 
-static void data_changed(void) {
-    st_nav_refresh();
+static void data_changed(bool replaced) {
+    if (replaced) {             /* another match, or none: the first page, and the match over it (35.0) */
+        st_nav_start(&st_page_home, st_data_match() ? &st_page_match : NULL, 0);
+    } else {
+        st_nav_refresh();
+    }
 }
 
 void st_ui_start(void) {

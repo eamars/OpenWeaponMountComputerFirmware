@@ -1,0 +1,53 @@
+{
+ "about": "The station's interface for an agent (ADR-035, agent.md): every path, its methods, one line, and how to use it. The index, the schema and the router are made from this table, so none can name a path the others lack. Compiled into the firmware (devices/station/cmake/st_texts.cmake). \"@added\" in a usage stands for added_fields.",
+ "paths": [
+  {"path": "/api/v1/agent", "methods": ["GET"], "what": "The guide, Markdown: read it first"},
+  {"path": "/api/v1/agent/hello", "methods": ["POST"], "what": "Say who you are: the station's events name you",
+   "usage": {"POST": {"body": {"name": "your name, at most 32 characters"}, "example": {"name": "Claude"}}}},
+  {"path": "/api/v1", "methods": ["GET"], "what": "This index"},
+  {"path": "/api/v1/schema", "methods": ["GET"], "what": "Each path's fields and the match file's format; ?path=<a path here> for one",
+   "usage": {"GET": {"query": {"path": "one path from the index, as written there"}}}},
+  {"path": "/api/v1/station", "methods": ["GET"], "what": "Who and how the station is: version, resolver, card, clock, match in use"},
+  {"path": "/api/v1/matches", "methods": ["GET"], "what": "The match files on the card, by name (so by the date it starts with), the latest first"},
+  {"path": "/api/v1/matches/removed", "methods": ["GET"], "what": "Match files removed or replaced by a corrected edition, with when and why"},
+  {"path": "/api/v1/matches/removed/FILE/restore", "methods": ["POST"], "what": "Put a removed match file back under its name; one there now goes to removed in turn",
+   "usage": {"POST": {"body": {}}}},
+  {"path": "/api/v1/matches/NAME", "methods": ["GET", "PUT", "DELETE"], "what": "A match file: GET as it came; PUT stores it (the same NAME again is a corrected edition), the reply is the station's reading; DELETE moves it and its record to removed",
+   "usage": {"PUT": {"body": "the match file, JSON: its format is `match_file` in GET /api/v1/schema?path=/api/v1/matches/NAME",
+                     "name": "NAME is the match's date (or its month or year, as much as is printed), then a short name in lower case, digits and -: 2027-03-06_prs-rimfire-2; at most 64 characters"}}},
+  {"path": "/api/v1/matches/NAME/use", "methods": ["POST"], "what": "Make it the match the station shows",
+   "usage": {"POST": {"body": {}}}},
+  {"path": "/api/v1/matches/NAME/stages", "methods": ["GET"], "what": "The station's reading of the match, each stage's state as it is now"},
+  {"path": "/api/v1/matches/NAME/stages/ID", "methods": ["GET"], "what": "One stage: printed, added, worked_out, record"},
+  {"path": "/api/v1/matches/NAME/stages/ID/added", "methods": ["PUT"], "what": "What the shooter added to the stage, whole: write back what you read, changed; the reply has `before`",
+   "usage": {"PUT": {"body": "@added",
+                     "example": {"targets": {"T1": {"range": {"m": 412}, "from": "lasered by a squad mate"}}, "places": {}, "change": null, "how_to_shoot": null}}}},
+  {"path": "/api/v1/matches/NAME/stages/ID/change", "methods": ["POST"], "what": "After a corrected edition: keep or drop a change made at the match (the reply's record.to_decide)",
+   "usage": {"POST": {"body": {"keep": "true to keep the change made at the match, false to drop it"}, "example": {"keep": true}}}},
+  {"path": "/api/v1/matches/NAME/pictures/FILE", "methods": ["GET", "PUT"], "what": "A stage's drawing from the matchbook: JPEG or PNG, at most 1 MB, named in the stage's `pictures`",
+   "usage": {"PUT": {"body": "the picture's bytes"}}},
+  {"path": "/api/v1/weather", "methods": ["GET"], "what": "The days of weather kept"},
+  {"path": "/api/v1/weather/DATE", "methods": ["GET"], "what": "A day's readings, as the card's CSV"},
+  {"path": "/api/v1/events", "methods": ["GET"], "what": "What happened, numbered, with who did it",
+   "usage": {"GET": {"query": {"after": "the seq you last read: only newer events", "wait": "seconds, at most 30: hold the reply until there is one"}}}},
+  {"path": "/api/v1/log/DATE", "methods": ["GET"], "what": "The station's own log for a day, as on the card"}
+ ],
+ "words": {"NAME": "a match's name, as /api/v1/matches lists it", "ID": "a stage's id, as the match file has it",
+           "FILE": "a file's name", "DATE": "YYYY-MM-DD"},
+ "added_fields": {
+  "targets": "{ID: {range: {m} or {yd}, as in the match file, from, bearing_deg, inclination_deg}}: what the shooter learnt about a target; `from` says who or what gave the range (\"lasered by a squad mate\"). A target aimed on the station carries `aimed: true`; write it back as read",
+  "places": "{ID: words}: the place the shooter chose, where the matchbook leaves the choice",
+  "change": "null, or a change made at the match (35.7): {pulled: [target ids], shots: [{target, rounds}] the whole shot order as changed (rounds where known; leave shots out to keep the printed order), why: damaged | time | match_director | other, note: words}",
+  "how_to_shoot": "null, or the shooter's plan (35.10): {way: each | once | hold, steps: [\"dial\" or \"hold\" for each shot of the order]}; `way` alone sets the steps (each: dial every shot; once: dial the first, hold the rest; hold: hold every shot)"
+ },
+ "stage": {
+  "printed": "the stage as the match file has it, only read",
+  "added": "@added",
+  "worked_out": "the station's, now: each target's range in use and where it came from (printed or added); with the resolver, its row on the rifle's card and holds; wind_now, the wind the station uses now (not a record of the match)",
+  "record": "what happened, never changed: sent [{at, wind}], on_rifle, changed_at_match"
+ },
+ "states": {"needs_targets": "Targets?", "needs_ranges": "Ranges?", "drops_ready": "Drops ready", "ready": "Ready",
+            "on_rifle": "On the rifle", "send_again": "Send again", "sent": "Sent", "cant_plan": "Can't plan",
+            "check_range": "Check range", "beyond_reach": "Beyond reach",
+            "as_printed": "no holds worked out (no resolver or no rifle): the stage as printed"}
+}

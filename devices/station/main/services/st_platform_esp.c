@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "bsp/esp-bsp.h"
 #include "esp_heap_caps.h"
@@ -114,6 +115,20 @@ bool st_platform_mkdir(const char *folder) {
     return mkdir(folder, 0775) == 0 || errno == EEXIST;
 }
 
+bool st_platform_rmdir(const char *folder) {
+    return rmdir(folder) == 0;
+}
+
+bool st_platform_is_folder(const char *path) {
+    struct stat s;
+    return stat(path, &s) == 0 && S_ISDIR(s.st_mode);
+}
+
 void st_platform_host(char out[64]) {
-    out[0] = 0;
+    st_wifi_t w = st_platform_wifi();
+    if (strcmp(w.state, "connected") == 0 && w.host[0]) {
+        snprintf(out, 64, "%s.local", w.host);
+    } else {
+        out[0] = 0;
+    }
 }

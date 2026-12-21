@@ -339,9 +339,10 @@ None of this needs a Tab5 to be tried. A stand-in on a PC serves the interface f
 guide and the schemas from the files the firmware will compile in, keeps match files and records as the station
 would, and has no resolver, as a CI build has none: `worked_out` has no holds, which is a case to rehearse too.
 
-The station's reading in the replies is the firmware's own: `devices/station/main/services/st_reading.c`, built into the
-station and run on the PC by the station's PC build (`tools/sim`, `--read`, `--worked-out`, `--check`), so the
-reading rehearsed is the reading step 6 serves. `tools/station_api/rehearse.py` runs one rehearsal: a blind agent, a
+The interface itself is the firmware's own: `devices/station/main/services/st_api.c`, the Tab5's interface with no
+ESP-IDF in it, run on the PC by the station's PC build (`tools/sim`, `--api`), with the reading (`st_reading.c`) it
+serves, so what is rehearsed is what the station answers (since 2026-12-22; before, the stand-in was Python and asked
+only the reading of the C). `tools/station_api/rehearse.py` runs one rehearsal: a blind agent, a
 fresh stand-in on a copy of the card, the questions in order, the card compared after the undo.
 
 The rehearsal follows the article's procedure:
@@ -487,10 +488,12 @@ score sheet (nine serials, saved as CSV). Each file was drawn by `tools/station_
 ## What is built when
 
 - **In this ADR:** this design approved with the boards; the stand-in and its rehearsal (step 4b); in the firmware,
-  for step 6's match sent over Wi-Fi: the doors, the guide, the index, the schema, `station`, the matches (list, get,
-  put, delete, use), the removed ones and their restore, the reading, the hello and the events.
-- **With the screens they serve, in the ADRs after this one, to this design:** a stage's `added` and `record` (ranges
-  found, 35.3; changes at the match, 35.7; how to shoot, 35.10), the weather and log reads.
+  every path the guide names, built 2026-12-22 because the guide served would otherwise name paths the station
+  does not answer: the doors, the guide, the index, the schema, `station`, the matches (list, get, put, delete,
+  use), the removed ones and their restore, the reading, a stage's `added`, `record`, change and pictures, the
+  weather and log reads, the hello and the events. Their screens are this ADR's (35.3, 35.7, 35.10).
+- **Not built yet:** the hello's name on the station's screen for 2 s (no board draws it; the guide says only that
+  the events name the agent), and Wi-Fi on battery as the station's policy (above).
 
 ## Not in it
 

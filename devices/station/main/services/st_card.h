@@ -30,3 +30,15 @@ int st_card_each(const char *folder, void (*fn)(const char *name, void *ctx), vo
 char *st_card_names(const char *folder, const char *suffix, size_t size, int *n);
 
 bool st_card_mkdir(const char *folder);
+
+/* True when a file is there, whole: also when only its ".new" is (a cut came before it took the old one's place) */
+bool st_card_exists(const char *path);
+
+/* A file or a whole folder renamed, as the card's folders do it: false when `to` is there already, or it failed */
+bool st_card_rename(const char *from, const char *to);
+
+/* An empty folder removed */
+bool st_card_rmdir(const char *folder);
+
+/* True when the path is a folder */
+bool st_card_is_folder(const char *path);

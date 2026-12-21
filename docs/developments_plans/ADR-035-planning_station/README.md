@@ -1277,9 +1277,9 @@ order, each proven before the next:
 - **Two kinds of link at once from the station:** the OWMC link to the unit, and the Kestrel's own to the real
   Kestrel, as a phone (its weather). Both are the station connecting out, which NimBLE allows; that it holds them,
   and a third for the timer, through ESP-Hosted is checked in step 5.
-- **The agent's part needed for it** (agent.md, What is built when): the doors, the guide, the index, the schema,
-  the station, the matches and their reading, the removed ones, the hello and the events. The rimfire match is sent
-  by an agent, and the firmware answers the requests of step 4b's rehearsal as the stand-in did.
+- **The agent's part** (agent.md, What is built when): every path the served guide names, from one code
+  (`st_api.c`) that the Tab5 serves and the PC stand-in asks, so the guide is true on both. The rimfire match is
+  sent by an agent, and the firmware answers the requests of step 4b's rehearsal as the stand-in did.
 - **To settle in this step:** what drops the link most (the unit idle, or off), so **Rifle not connected** says what
   to do; and how long a unit that wakes takes to be connected again.
 
@@ -1503,8 +1503,12 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
       no warning; no unit was connected when it was moved. On a Tab5, the station's `state`, `snap` and `tap`.
 - [ ] On a Tab5: the station starts on the ESP-IDF in use, draws its Match page, finds the Kestrel through the C6 and
       reads its weather, and is found by its name on the network.
-- [ ] The rimfire match, sent to the station as a match file over Wi-Fi by an agent given only the station's name,
-      lands on the card and on its first page; the firmware answers step 4b's requests as the stand-in did.
+- [x] The rimfire match, sent to the station as a match file over Wi-Fi by an agent given only the station's name,
+      lands on the card and on its first page; the firmware answers step 4b's requests as the stand-in did
+      (2026-12-22: a Sonnet 5.5 agent at low effort, told only the station's name and where the file was, read the
+      guide, said hello, stored the match and put it in use in nine requests, unhelped; the Tab5 showed its Match
+      page at once. One code answers on both: `st_api.c`, served over HTTP on the Tab5 and asked by the PC
+      stand-in, every path the guide names, each request answered in 60 to 250 ms on the Tab5.)
 - [ ] On a unit, with the link open and two devices connected: free internal RAM and the largest DMA block as on the
       build before, `state_change` passes, `layer_tour` passes its memory mark; a unit with nothing linked never
       starts Bluetooth for the link; the owner's Kestrel still pulls and streams.

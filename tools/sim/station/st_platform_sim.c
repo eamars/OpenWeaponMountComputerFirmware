@@ -289,6 +289,15 @@ void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx
 bool st_platform_mkdir(const char *folder) {
     return _mkdir(folder) == 0 || GetLastError() == ERROR_ALREADY_EXISTS;
 }
+
+bool st_platform_rmdir(const char *folder) {
+    return _rmdir(folder) == 0;
+}
+
+bool st_platform_is_folder(const char *path) {
+    DWORD a = GetFileAttributesA(path);
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+}
 #else
 #include <dirent.h>
 #include <errno.h>
@@ -309,6 +318,15 @@ void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx
 
 bool st_platform_mkdir(const char *folder) {
     return mkdir(folder, 0775) == 0 || errno == EEXIST;
+}
+
+bool st_platform_rmdir(const char *folder) {
+    return rmdir(folder) == 0;
+}
+
+bool st_platform_is_folder(const char *path) {
+    struct stat s;
+    return stat(path, &s) == 0 && S_ISDIR(s.st_mode);
 }
 #endif
 

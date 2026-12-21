@@ -23,6 +23,7 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "st_api.h"
 #include "st_c6.h"
 
 static const char *TAG = "c6";
@@ -123,6 +124,7 @@ static void network_start(void) {
         return;
     }
     ota_update_start();
+    st_api_serve();                         /* the agent's interface, on the network Wi-Fi joins */
 }
 
 static void c6_task(void *arg) {

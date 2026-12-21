@@ -37,7 +37,9 @@ file(GLOB_RECURSE STATION_SRCS ${STATION}/main/ui/*.c ${STATION}/main/services/*
      ${STATION}/main/skins/*.c)
 list(FILTER STATION_SRCS EXCLUDE REGEX "_esp\\.c$")
 file(GLOB SIM_STATION_SRCS ${CMAKE_CURRENT_LIST_DIR}/station/*.c)
-add_executable(station_sim ${STATION_SRCS} ${SIM_STATION_SRCS})
+include(${STATION}/cmake/st_texts.cmake)
+st_texts(${CMAKE_BINARY_DIR}/st_texts.c)
+add_executable(station_sim ${STATION_SRCS} ${SIM_STATION_SRCS} ${CMAKE_BINARY_DIR}/st_texts.c)
 target_include_directories(station_sim PRIVATE ${STATION}/main/ui ${STATION}/main/ui/core ${STATION}/main/ui/views
                            ${STATION}/main/services ${STATION}/main/skins)
 target_link_libraries(station_sim PRIVATE match lvgl cjson)

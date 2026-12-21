@@ -22,7 +22,7 @@ The index of this API is `GET /api/v1`. Every field, the match file's format and
 
 ## First
 
-1. `POST /api/v1/agent/hello` with `{"name": "<your name>"}`: the station's screen shows who is connected.
+1. `POST /api/v1/agent/hello` with `{"name": "<your name>"}`: the station's events name you.
 2. `GET /api/v1/station`: its version, whether it works out holds, the card, the match in use.
 3. `GET /api/v1/matches`: the matches on its card.
 

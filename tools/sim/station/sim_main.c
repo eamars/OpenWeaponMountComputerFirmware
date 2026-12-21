@@ -3,8 +3,9 @@
  *
  *   station_sim [--card DIR] [--world FILE]                       a window: the mouse is a finger, the keys the Tab5's
  *   station_sim [--card DIR] [--world FILE] --snap OUT PAGE...    each page ("match", "stage/3") to OUT/<page>.png
- *   --read NAME, --worked-out NAME ID, --check FILE, --station: the station's reading as JSON on stdout, for the agent's
- *   interface stand-in (tools/station_api); --no-resolver before them for a station without the resolver
+ *   --api: the agent's interface, its requests on stdin and its replies on stdout (see api()), for its stand-in
+ *   (tools/station_api); before it --no-resolver for a station without the resolver, --match NAME the match in use,
+ *   --setting NAME=VALUE one of the station's settings
  *   --settle MS before --snap: how long each page and its keys run before the picture (450: its motion done)
  *   keys after '+' also take {wind} (the wind rises 1 m/s), {pull} (the rifle's Pull) and {tap:X,Y} (a finger
  *   on the screen at X,Y: a press and a release, as a touch, not a key)
@@ -23,6 +24,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 #include <SDL.h>
 
@@ -32,7 +37,7 @@
 #include "cJSON.h"
 #include "match_model.h"
 #include "st_data.h"
-#include "st_reading.h"
+#include "st_api.h"
 #include "st_platform.h"
 #include "st_nav.h"
 #include "st_ui.h"
@@ -310,64 +315,45 @@ static void settle(void) {
     }
 }
 
-/* ---- the station's reading, for the agent's interface stand-in (tools/station_api) ---------------------------- */
+/* ---- the agent's interface, for its stand-in (tools/station_api) ------------------------------------------------ */
 
-static int print_json(cJSON *j) {
-    char *text = cJSON_PrintUnformatted(j);
-    fputs(text, stdout);
-    fputc('\n', stdout);
-    cJSON_free(text);
-    cJSON_Delete(j);
-    return 0;
-}
-
-/* --read NAME: the reading of matches/NAME, or its refusal. --worked-out NAME ID: one stage's worked_out.
- * --check FILE: {"ok": true}, or the refusal of a file that is not a match file the station can use. */
-static int reading(const char *mode, const char *what, const char *id) {
-    if (strcmp(mode, "--station") == 0) {
-        return print_json(st_reading_station());
+/* --api: requests on stdin, each a line "METHOD TARGET HOST LENGTH" and its body; each answered on stdout by a line
+ * "STATUS TYPE LENGTH WAIT_S SCREEN" and its body, through the firmware's own st_api. Ends with stdin. */
+static int api(void) {
+#ifdef _WIN32
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
+    char problem[160], use[96];
+    if (st_platform_setting("match", use, sizeof use) && use[0]) {
+        st_data_load(use, problem, sizeof problem);         /* the match in use, as the station starts with it */
     }
-    if (strcmp(mode, "--check") == 0) {
-        FILE *f = fopen(what, "rb");
-        if (!f) {
+    st_api_start();
+    char line[700];
+    while (fgets(line, sizeof line, stdin)) {
+        char method[16], target[600], host[128];
+        unsigned long len;
+        if (sscanf(line, "%15s %599s %127s %lu", method, target, host, &len) != 4) {
             return 2;
         }
-        fseek(f, 0, SEEK_END);
-        long n = ftell(f);
-        fseek(f, 0, SEEK_SET);
-        char *text = malloc((size_t)n + 1);
-        size_t got = fread(text, 1, (size_t)n, f);
-        fclose(f);
-        char problem[MATCH_PROBLEM_LEN];
-        match_t *m = match_read(text, got, problem);
-        free(text);
-        if (!m) {
-            return print_json(st_reading_refusal(problem));
+        char *body = malloc(len + 1);
+        if (!body || fread(body, 1, len, stdin) != len) {
+            return 2;
         }
-        match_free(m);
-        cJSON *ok = cJSON_CreateObject();
-        cJSON_AddBoolToObject(ok, "ok", true);
-        return print_json(ok);
+        body[len] = 0;
+        st_api_reply_t r = st_api_handle(method, target, strcmp(host, "-") ? host : NULL, body, len);
+        free(body);
+        printf("%d %s %lu %d %d\n", r.status, r.type, (unsigned long)r.len, r.wait_s, (int)r.screen);
+        fwrite(r.body, 1, r.len, stdout);
+        fflush(stdout);
+        free(r.body);
     }
-    char problem[160];
-    if (!st_data_load(what, problem, sizeof problem)) {
-        return print_json(st_reading_refusal(problem));
-    }
-    if (strcmp(mode, "--read") == 0) {
-        return print_json(st_reading());
-    }
-    const match_t *m = st_data_match();
-    for (int i = 0; i < m->n_stages; i++) {
-        if (strcmp(m->stages[i].id, id) == 0) {
-            return print_json(st_reading_worked_out(i));
-        }
-    }
-    fprintf(stderr, "no stage %s\n", id);
-    return 3;
+    return 0;
 }
 
 int main(int argc, char **argv) {
     const char *card = "tools/sim/card", *world = "tools/sim/world.json", *snap = NULL, *match = NULL, *skin = NULL;
+    const char *setting = NULL;
     int first_page = argc;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--card") == 0 && i + 1 < argc) {
@@ -378,15 +364,19 @@ int main(int argc, char **argv) {
             match = argv[++i];
         } else if (strcmp(argv[i], "--no-resolver") == 0) {
             sim_no_resolver = true;
-        } else if ((strcmp(argv[i], "--read") == 0 || strcmp(argv[i], "--check") == 0) && i + 1 < argc) {
+        } else if (strcmp(argv[i], "--setting") == 0 && i + 1 < argc) {
+            setting = argv[++i];
+        } else if (strcmp(argv[i], "--api") == 0) {
             sim_station_set(card, world);
-            return reading(argv[i], argv[i + 1], NULL);
-        } else if (strcmp(argv[i], "--station") == 0) {
-            sim_station_set(card, world);
-            return reading(argv[i], NULL, NULL);
-        } else if (strcmp(argv[i], "--worked-out") == 0 && i + 2 < argc) {
-            sim_station_set(card, world);
-            return reading(argv[i], argv[i + 1], argv[i + 2]);
+            if (match) {
+                st_platform_set_setting("match", match);
+            }
+            if (setting && strchr(setting, '=')) {
+                char name[64];
+                snprintf(name, sizeof name, "%.*s", (int)(strchr(setting, '=') - setting), setting);
+                st_platform_set_setting(name, strchr(setting, '=') + 1);
+            }
+            return api();
         } else if (strcmp(argv[i], "--skin") == 0 && i + 1 < argc) {
             skin = argv[++i];
         } else if (strcmp(argv[i], "--settle") == 0 && i + 1 < argc) {

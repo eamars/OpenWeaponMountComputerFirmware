@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "st_api.h"
 #include "st_data.h"
 #include "st_frame.h"
 #include "st_kit.h"
@@ -31,6 +32,7 @@ static void use_tap(void *arg) {
     char problem[160];
     if (st_data_load(s_files[s_open].folder, problem, sizeof problem)) {
         st_platform_set_setting("match", s_files[s_open].folder);
+        st_api_event("match_in_use", "screen", s_files[s_open].folder, NULL);
         s_open = -1;
         st_nav_place(&st_page_match);
     }

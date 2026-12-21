@@ -119,6 +119,12 @@ void st_platform_date(char out[11]);
 void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx);
 bool st_platform_mkdir(const char *folder);
 
+/* An empty folder removed; true when it is gone */
+bool st_platform_rmdir(const char *folder);
+
+/* True when the path is a folder */
+bool st_platform_is_folder(const char *path);
+
 /* The station's name on the network, "owmc-station-1234567.local", or "" while it is not on Wi-Fi */
 void st_platform_host(char out[64]);
 
