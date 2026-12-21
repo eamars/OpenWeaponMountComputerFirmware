@@ -654,7 +654,7 @@ DOPE_COLS = [("Target", 260), ("Range", 180), ("Size, mil", 160), ("Drop, mil", 
 assert sum(w for _, w in DOPE_COLS) == TABLE_ROW_W
 
 
-def dope_table(targets, pulled=()):
+def dope_table(targets, pulled=(), cols=DOPE_COLS, rows=TABLE_ROWS):
     """beyond: targets past the rifle's reach (no holds), a tag across their holds; a range of None: Range?"""
     """The stage's dope in 35.18's table: a header that stays, a row of 48 for each target, read, not tapped."""
     beyond = {t[0] for t in targets if t[1] and kit.holds_text(t[1]) is None}
@@ -662,26 +662,28 @@ def dope_table(targets, pulled=()):
     letters = iter(letters)
     cell = lambda w, inner: (f'<div style="flex:none;width:{w}px;padding-left:16px;box-sizing:border-box;'
                              f'white-space:nowrap">{inner}</div>')
-    head_ = "".join(cell(w, n) for n, w in DOPE_COLS)
-    out = [box(CONTENT_X, BODY_Y, TABLE_ROW_W, TABLE_HEAD_H,
+    c0, c1, c2, c3, c4 = (w for _, w in cols)
+    row_w = sum(w for _, w in cols)
+    head_ = "".join(cell(w, n) for n, w in cols)
+    out = [box(CONTENT_X, BODY_Y, row_w, TABLE_HEAD_H,
                f'<div style="height:100%;display:flex;align-items:center;font-size:{CAP}px;color:{CAPTION}">{head_}</div>')]
-    if len(targets) > TABLE_ROWS:
-        out.append(scroll_bar(CONTENT_X + CONTENT_W - SCROLL_W, BODY_Y + TABLE_HEAD_H + 8, TABLE_ROWS * TABLE_ROW_H,
-                              0.0, TABLE_ROWS / len(targets)))
-    for i, (tid, r, size_mm) in enumerate(targets[:TABLE_ROWS]):
+    if len(targets) > rows:
+        out.append(scroll_bar(CONTENT_X + row_w + 16, BODY_Y + TABLE_HEAD_H + 8, rows * TABLE_ROW_H,
+                              0.0, rows / len(targets)))
+    for i, (tid, r, size_mm) in enumerate(targets[:rows]):
         if tid in beyond or not r:
-            cells = (cell(260, f'<span style="font-size:{VALUE}px">{tid}</span>') +
-                     (cell(180, f'<span style="font-size:{BODY}px">{r} m</span>') + cell(160, "") +
-                      cell(400, tag(f"Beyond {kit.RIFLE}", CAP)) if r else cell(180, tag("Range?", CAP))))
-            out.append(box(CONTENT_X, BODY_Y + TABLE_HEAD_H + 8 + i * TABLE_ROW_H, TABLE_ROW_W, TABLE_ROW_H,
+            cells = (cell(c0, f'<span style="font-size:{VALUE}px">{tid}</span>') +
+                     (cell(c1, f'<span style="font-size:{BODY}px">{r} m</span>') + cell(c2, "") +
+                      cell(c3 + c4, tag(f"Beyond {kit.RIFLE}", CAP)) if r else cell(c1, tag("Range?", CAP))))
+            out.append(box(CONTENT_X, BODY_Y + TABLE_HEAD_H + 8 + i * TABLE_ROW_H, row_w, TABLE_ROW_H,
                            f'<div style="height:100%;display:flex;align-items:center;line-height:44px">{cells}</div>',
                            "border-bottom:2px solid #424242;box-sizing:border-box"))
             continue
         if tid in pulled:
-            cells = (cell(260, f'<span style="font-size:{VALUE}px;color:{CAPTION}"><s>{tid}</s></span>') +
-                     cell(180, f'<span style="font-size:{BODY}px;color:{CAPTION}"><s>{r} m</s></span>') +
-                     cell(560, tag("Pulled at the match", CAP)))
-            out.append(box(CONTENT_X, BODY_Y + TABLE_HEAD_H + 8 + i * TABLE_ROW_H, TABLE_ROW_W, TABLE_ROW_H,
+            cells = (cell(c0, f'<span style="font-size:{VALUE}px;color:{CAPTION}"><s>{tid}</s></span>') +
+                     cell(c1, f'<span style="font-size:{BODY}px;color:{CAPTION}"><s>{r} m</s></span>') +
+                     cell(c2 + c3 + c4, tag("Pulled at the match", CAP)))
+            out.append(box(CONTENT_X, BODY_Y + TABLE_HEAD_H + 8 + i * TABLE_ROW_H, row_w, TABLE_ROW_H,
                            f'<div style="height:100%;display:flex;align-items:center;line-height:44px">{cells}</div>',
                            "border-bottom:2px solid #424242;box-sizing:border-box"))
             continue
@@ -691,8 +693,8 @@ def dope_table(targets, pulled=()):
                 (f"{kit.mil(size_mm, r):.2f}", BODY, CAPTION), (e, VALUE, "#fff"),
                 (f'{w_}<span style="font-size:{CAP}px;color:{CAPTION}"> /{g}</span>', VALUE, "#fff")]
         cells = "".join(cell(w, f'<span style="font-size:{sz}px;color:{c}">{v}</span>')
-                        for (_, w), (v, sz, c) in zip(DOPE_COLS, vals))
-        out.append(box(CONTENT_X, BODY_Y + TABLE_HEAD_H + 8 + i * TABLE_ROW_H, TABLE_ROW_W, TABLE_ROW_H,
+                        for (_, w), (v, sz, c) in zip(cols, vals))
+        out.append(box(CONTENT_X, BODY_Y + TABLE_HEAD_H + 8 + i * TABLE_ROW_H, row_w, TABLE_ROW_H,
                        f'<div style="height:100%;display:flex;align-items:center;line-height:44px">{cells}</div>',
                        "border-bottom:2px solid #424242;box-sizing:border-box"))
     return "".join(out)
@@ -1820,6 +1822,68 @@ TOP_PLACES = [("Back", "96 × 96", "Top left, as before: Esc. The first page has
                                                           "wider than the rail's frame.")]
 
 
+# 35.2 drawn in 35.21's frame: the stage's page, to judge the frame on a real page before the others
+
+STATUS21_COL = 168                       # a status line in the row: its icon and its word at 24 px
+
+
+def status21(links=("Rifle", "Kestrel"), live=("Kestrel",), battery=82):
+    """The status at the row's right end, two lines to a column, the battery first."""
+    lines = [f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, kit.rail_icon("battery"))}'
+             f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">'
+             f'{battery}%</div></div>'] + [kit.link_line(n, "live" if n in live else "quiet") for n in reversed(links)]
+    cols = -(-len(lines) // 2)
+    x0 = 1264 - cols * STATUS21_COL
+    out = veil(x0 + 8, cols * STATUS21_COL - 8)
+    for i, ln in enumerate(lines):
+        out += box(1264 - (i // 2 + 1) * STATUS21_COL + 16, ROW_Y + 8 + (i % 2) * 44, STATUS21_COL - 16, 36, ln)
+    return out, x0
+
+
+def row21(title_words, status=None):
+    """The top row of a page: Back, its title, its status; her band behind it in her skins."""
+    st, sx = status if status else status21()
+    tx = 16 + 96 + 16
+    words = fit(title_words, BODY, sx - 16 - tx)
+    return (band() + st + back(16, ROW_Y) + veil(tx, round(kit.plex_len(words, BODY)) + 24) +
+            kit.page_title(tx + 12, ROW_Y, words, w=sx - 16 - tx))
+
+
+STAGE21_ACT_Y = BODY21_Y + BODY21_H - 96
+DOPE21_COLS = [("Target", 300), ("Range", 220), ("Size, mil", 200), ("Drop, mil", 220), ("Wind, mil", 284)]
+DOPE21_ROWS = (STAGE21_ACT_Y - 16 - BODY21_Y - TABLE_HEAD_H - 8) // TABLE_ROW_H
+
+
+def stage21(state="send", ring=True, timer=False):
+    """The stage's page without the rail: the dope across the width, the stage's actions in a row at its foot, in
+    the order a stage is worked (put right, ranged, planned, sent); Send at the right end, ringed when it is next."""
+    sent = state == "on"
+    run = (("Time", "the squad") if timer else ("The calls", "after the run")) if sent else ("How to shoot", "no plan yet")
+    send = (("Send", "to the rifle") if not sent else (f"{kit.CHECK_INLINE} On the rifle", "since 08:42"))
+    acts = [("Change", "the stage"), ("Targets", "range, aim"), run, send]
+    w = (BODY21_W - 3 * 16) // 4
+    row_ = ""
+    for i, (a, sub) in enumerate(acts):
+        x = BODY21_X + i * (w + 16)
+        row_ += card(x, STAGE21_ACT_Y, w, 96, centred(a, BODY, sub=sub, sub_colour=CAPTION))
+        if ring and i == len(acts) - 1:
+            row_ += box(x, STAGE21_ACT_Y, w, 96, "", RING)
+    return top_shell(row21("Stage 4 • Port holes") + dope_table(kit.PORT, cols=DOPE21_COLS, rows=DOPE21_ROWS) + row_)
+
+
+B2N_TITLE = "35.2 A stage, without the rail"
+
+
+def B2N():
+    return (proposal(B2N_TITLE, "The stage's page in 35.21's frame: its dope across the width, its actions in a row "
+                                "at the foot in the order a stage is worked, Send at the end, ringed while it is the "
+                                "next step (Enter).") +
+            row(stage21(), top=28) +
+            row(col(1280, frame_label("THE SAME IN DEEPSEEK'S SKIN"), in_skin("deepseek", stage21)), top=48) +
+            row(col(1280, frame_label("ON THE RIFLE, NO TIMER: THE SHOOTER'S CALLS TAKE HOW TO SHOOT'S PLACE"),
+                    stage21("on", ring=False)), top=48))
+
+
 B21_TITLE = "35.21 The frame without the rail"
 
 
@@ -1856,4 +1920,5 @@ BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.9_station_extremes", "StationExtremes", B9_TITLE, B9),
           ("35.11_station_motion", "StationMotion", B11_TITLE, B11),
           ("35.20_station_rail_moods", "StationRailMoods", B20_TITLE, B20),
-          ("35.21_station_frame_top", "StationFrameTop", B21_TITLE, B21)]
+          ("35.21_station_frame_top", "StationFrameTop", B21_TITLE, B21),
+          ("35.21_station_stage_top", "StationStageTop", B2N_TITLE, B2N)]
