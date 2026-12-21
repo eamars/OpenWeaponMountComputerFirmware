@@ -243,7 +243,7 @@ static esp_timer_handle_t s_button_timer;
 static bool s_down[2];
 static uint8_t s_held_ms[2];
 
-static const int BUTTON_GPIO[2] = {TM_BUTTON_YELLOW, TM_BUTTON_BLUE};
+static const int BUTTON_GPIO[2] = {TM_GPIO_YELLOW, TM_GPIO_BLUE};
 
 /* An edge counts once the new level has held for BUTTON_HOLD_MS; its moment is its first sample, not the poll's */
 static void button_poll_cb(void *arg) {
@@ -277,7 +277,7 @@ esp_err_t tm_board_buttons_start(tm_button_cb_t cb, void *ctx) {
         return ESP_OK;
     }
     gpio_config_t io = {
-        .pin_bit_mask = (1ULL << TM_BUTTON_YELLOW) | (1ULL << TM_BUTTON_BLUE),
+        .pin_bit_mask = (1ULL << TM_GPIO_YELLOW) | (1ULL << TM_GPIO_BLUE),
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_DISABLE,      /* the board pulls them up */
     };

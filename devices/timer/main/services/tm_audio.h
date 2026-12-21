@@ -54,4 +54,11 @@ void tm_audio_set_in_gain(float db);
 
 void tm_audio_set_sound_cb(tm_sound_cb_t cb, void *ctx);
 
+/* A beep's first sample, as it is written to the speaker, on the sample clock (one listener: the run) */
+typedef void (*tm_beep_cb_t)(uint64_t at_sample, void *ctx);
+void tm_audio_set_beep_cb(tm_beep_cb_t cb, void *ctx);
+
+/* The sample clock now */
+uint64_t tm_audio_samples(void);
+
 tm_audio_state_t tm_audio_state(void);

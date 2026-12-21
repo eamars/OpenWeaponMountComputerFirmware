@@ -31,8 +31,8 @@
 #define TM_PMIC_INT         (12)
 
 /* The buttons: yellow at 10:30, blue at 1:30, each low while pressed */
-#define TM_BUTTON_YELLOW    (2)
-#define TM_BUTTON_BLUE      (1)
+#define TM_GPIO_YELLOW    (2)
+#define TM_GPIO_BLUE      (1)
 
 /* The codec: an ES8311, its I2S shared by the speaker and the microphone */
 #define TM_I2S_MCLK         (18)

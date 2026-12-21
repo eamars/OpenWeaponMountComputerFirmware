@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 30 px
  * Bpp: 4
- * Opts: --font C:\workspace\OpenWeaponMountComputerFirmware\station\main\fonts\plex\IBMPlexSansCondensed-Medium.ttf -r 0x20-0x7E -r 0xA0-0xFF --symbols °·×–—•…›←↑→↓−≈‘’“”± --size 30 --bpp 4 --format lvgl --no-compress --lv-include lvgl.h --lv-font-name plex_30 -o C:\workspace\OpenWeaponMountComputerFirmware\station\main\fonts\plex_30.c
+ * Opts: --font C:\workspace\owmc-adr036\components\plex_fonts\plex\IBMPlexSansCondensed-Medium.ttf -r 0x20-0x7E -r 0xA0-0xFF --symbols °·×–—•…›←↑→↓−≈‘’“”± --size 30 --bpp 4 --format lvgl --no-compress --lv-include lvgl.h --lv-font-name plex_30 -o C:\workspace\owmc-adr036\components\plex_fonts\plex_30.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE

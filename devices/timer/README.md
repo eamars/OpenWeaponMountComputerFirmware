@@ -1,11 +1,16 @@
-# The shot timer (reserved)
+# The shot timer
 
-This folder is kept for the shot timer's firmware: an M5Stack StopWatch, the device of the kind `timer` on the OWMC link (ADR-035).
+The shot timer's firmware (ADR-036, a draft): an M5Stack StopWatch, the device of the kind `timer` on the OWMC link
+(ADR-035). Its own ESP-IDF project, with the shape of every device (AGENTS.md).
 
-Nothing is built here yet. ADR-036 (`docs/developments_plans/ADR-036-shot_timer`, a draft on the branch `adr-036-shot-timer`) decides its project and what it shares with the other devices.
+- `main/board`: the StopWatch's power manager and expander, its panel and touch, its buttons.
+- `main/services`: the sound (the codec in both directions, on one sample clock), the run (`tm_run.c`, plain C) and
+  what the run reads from the hardware (`tm_platform.h`; on the StopWatch `tm_platform_esp.c`).
+- `main/ui`: the timer's face (`tm_ui.c`, plain LVGL) and the check shown while the board is brought up.
+- `main/tools`: the remote control's commands (`tm_remote.h` lists them).
 
-When it is built it has the shape of every device (ADR-035 step 1; [AGENTS.md](../../AGENTS.md)):
-- its own ESP-IDF project in this folder: a `CMakeLists.txt` that includes `cmake/device.cmake`, `main/`, `sdkconfig.defaults*`, `partitions.csv` and `dependencies.lock`;
-- a line in the build workflow's list of devices (`.github/workflows/firmware.yml`);
-- its screens on a PC, with the PC's stand-ins for its hardware in `tools/sim/timer/`;
-- the parts it shares in `components/` at the root.
+Its screens run on a PC from the same sources: `tools/sim/sim.py --device timer`, with the PC's stand-ins in
+`tools/sim/timer/`. On a StopWatch, `tools/remote_control/rc_run.py scenario timer_bringup` checks every part.
+
+Build and flash from this folder: `idf.py build`, then `idf.py -p <port> flash`. If no port appears, hold the
+StopWatch's power button about 2 s, until its green LED lights: it is then in download mode.

@@ -19,7 +19,7 @@
 #include "tm_board.h"
 #include "tm_display.h"
 #include "tm_remote.h"
-#include "tm_ui.h"
+#include "tm_check.h"
 
 static const char *TAG = "timer";
 
@@ -31,7 +31,7 @@ static const char *TAG = "timer";
 
 static void ui_start(void *unused) {
     (void)unused;
-    tm_ui_start();
+    tm_check_start();
     ESP_LOGI(TAG, "screen built");
 }
 

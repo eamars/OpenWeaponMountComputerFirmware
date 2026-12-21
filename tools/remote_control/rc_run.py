@@ -570,7 +570,10 @@ class Session:
 
 
 def outside_panel(x: int, y: int, width: int, height: int, radius: int = PANEL_CORNER_RADIUS_PX) -> bool:
-    """True when pixel (x, y) lies in a rounded-off corner of the panel, where nothing is shown."""
+    """True when pixel (x, y) lies in a rounded-off corner of the panel, where nothing is shown. A square snap is the
+    timer's (ADR-036): its round is 466 across, in the middle of the 468 its panel takes."""
+    if width == height:
+        return (x - (width - 1) / 2) ** 2 + (y - (height - 1) / 2) ** 2 > 233 ** 2
     cx = radius if x < radius else (width - 1 - radius if x > width - 1 - radius else None)
     cy = radius if y < radius else (height - 1 - radius if y > height - 1 - radius else None)
     if cx is None or cy is None:
@@ -971,6 +974,64 @@ def scenario_layer_tour(session: Session):
         session.failures.append(f"free_int {end} ended more than {LAYER_TOUR_MAX_LOSS_BYTES} below its start {start}")
 
 
+# The shot timer's bring-up (ADR-036 step 4): every part of a StopWatch, its sound and its face in one run
+TIMER_SNAPS = pathlib.Path(__file__).resolve().parents[2] / "logs" / "rc" / "timer"
+
+
+def scenario_timer_bringup(session: Session):
+    """A StopWatch's first run (ADR-036): its parts, its beep heard by its own microphone (the codec's loop: how
+    late a beep reaches the microphone), a sweep (the speaker as the microphone hears it), then its face run by the
+    remote control: Start, the beep, three shots, Stop. Snaps of the check and the face go to logs/rc/timer/."""
+    state = session.command("state")
+    for part in ("screen=yes", "audio=yes", "pmic=yes", "expander=yes"):
+        if part not in state:
+            session.failures.append(f"state lacks {part}")
+    if "touch=cst816s" not in state:
+        print("note: the touch is not read (state says which chip answered)")
+    print(f"READING i2c {session.command('i2c')}")
+    print(f"READING {session.command('power')}")
+    session.snap(TIMER_SNAPS / "check.png")
+
+    start = len(session.lines)
+    session.command("listen 8 -40")
+    session.pump(1.0)
+    session.command("beep 2700 300 100")
+    session.pump(1.5)
+    session.command("sweep 300 8000 4000 60")
+    session.pump(5.5)
+    lines = session.lines[start:]
+    beep = next((float(m.group(1)) for line in lines if (m := re.search(r"beep t=(\d+)", line))), None)
+    sounds = [(float(m.group(1)), float(m.group(2))) for line in lines
+              if (m := re.search(r"sound t=(\d+) peak=(-?[\d.]+)", line))]
+    heard = next(((t, p) for t, p in sounds if beep is not None and t >= beep), None)
+    if beep is None or heard is None:
+        session.failures.append("the beep was not heard by the microphone")
+    else:
+        print(f"READING loop beep_t={beep:.0f} heard_t={heard[0]:.0f} late_ms={heard[0] - beep:.0f} peak={heard[1]}")
+    sweep = [(int(m.group(1)), float(m.group(2))) for line in lines
+             if (m := re.search(r"sweep hz=(\d+) mic=(-?[\d.]+)", line))]
+    if sweep:
+        loudest = max(sweep, key=lambda s: s[1])
+        print(f"READING sweep points={len(sweep)} loudest_hz={loudest[0]} loudest_dbfs={loudest[1]}")
+        print("READING sweep " + " ".join(f"{hz}:{db:.0f}" for hz, db in sweep[::4]))
+    else:
+        session.failures.append("the sweep logged nothing")
+
+    session.command("face")
+    session.pump(1.0)
+    session.snap(TIMER_SNAPS / "face_ready.png")
+    session.command("button blue")
+    session.pump(5.0)                       # the random start, 1 to 4 s, then the beep
+    for _ in range(3):
+        session.command("shot")
+        session.pump(0.4)
+    session.snap(TIMER_SNAPS / "face_running.png")
+    session.command("button blue")
+    session.pump(1.0)
+    session.snap(TIMER_SNAPS / "face_result.png")
+    session.command("check")
+
+
 # Profile (ADR-022): the same measurements before and after a dependency update
 PROFILE_LAYERS = ((0, 0), (1, 0), (2, 0), (0, 2), (0, 1))    # (background, foreground): Level, Block and Chevrons
                                                              # with Match; Level with Dope; Level with Off
@@ -1069,6 +1130,7 @@ def scenario_profile(session: Session):
 
 
 SCENARIOS = {
+    "timer_bringup": scenario_timer_bringup,
     "profile": scenario_profile,
     "layer_tour": scenario_layer_tour,
     "state_change": scenario_state_change,

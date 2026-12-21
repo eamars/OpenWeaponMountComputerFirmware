@@ -5,7 +5,8 @@
  *
  * Commands: help, state, snap, tap <x> <y> [ms], lastreset, reboot; the board: power, off, i2c, reg <pm|ioe> <hex>,
  * bright <0-255>, vib <ms> [duty], touch <s>; the sound (ADR-036 step 3): beep [hz ms [vol [sine]]],
- * sweep <from_hz> <to_hz> <ms> [vol], listen <s> [line_db] (0 s stops), vol <0-100>, gain <db>, audio.
+ * sweep <from_hz> <to_hz> <ms> [vol], listen <s> [line_db] (0 s stops), vol <0-100>, gain <db>, audio; the timer:
+ * face (its face in place of the check), check, button <blue|yellow> [hold], shot (a shot heard now).
  */
 #pragma once
 

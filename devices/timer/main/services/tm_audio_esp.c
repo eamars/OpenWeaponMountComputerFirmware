@@ -39,6 +39,8 @@ static tm_audio_state_t s_state = {.out_volume = 85, .in_gain_db = 12.0f, .line_
                                    .peak_db = -120.0f};
 static tm_sound_cb_t s_sound_cb;
 static void *s_sound_ctx;
+static tm_beep_cb_t s_beep_cb;
+static void *s_beep_ctx;
 
 /* What the task is asked to play: written by the asker, taken by the task */
 typedef struct {
@@ -299,6 +301,9 @@ static void audio_task(void *arg) {
             size_t wrote = 0;
             i2s_channel_write(s_tx, out, (size_t)n * sizeof out[0], &wrote, 50);
             if (--tone.lead == 0) {
+                if (s_beep_cb && !tone.req.sweep) {
+                    s_beep_cb(s_state.samples, s_beep_ctx);     /* the next block written is the tone's first */
+                }
                 uint32_t t_ms = l.on ? (uint32_t)((s_state.samples - l.start) * 1000 / TM_AUDIO_RATE) : 0;
                 ESP_LOGI(TAG, "beep t=%" PRIu32 " hz=%" PRIu32 " ms=%" PRIu32, t_ms, tone.req.hz_from,
                          tone.req.samples * 1000 / TM_AUDIO_RATE);
@@ -386,6 +391,15 @@ void tm_audio_set_in_gain(float gain_db) {
 void tm_audio_set_sound_cb(tm_sound_cb_t cb, void *ctx) {
     s_sound_cb = cb;
     s_sound_ctx = ctx;
+}
+
+void tm_audio_set_beep_cb(tm_beep_cb_t cb, void *ctx) {
+    s_beep_cb = cb;
+    s_beep_ctx = ctx;
+}
+
+uint64_t tm_audio_samples(void) {
+    return s_state.samples;
 }
 
 tm_audio_state_t tm_audio_state(void) {

@@ -1,6 +1,6 @@
 # ADR-036: a shot timer on the M5Stack StopWatch
 
-Status: **Draft**, not approved. Its screens are drawn as proposals on boards 36.0 to 36.9; 36.8 and 36.9 draw every state, what each button does in it, and what the timer keeps.
+Status: **Draft**, not approved. Its screens are drawn as proposals on boards 36.0 to 36.10; 36.8 and 36.9 draw every state, what each button does in it, and what the timer keeps. Step 4 is under way at the owner's asking (2026-12-21): what is built is in [progress.md](progress.md).
 
 ## What we want
 
@@ -31,6 +31,9 @@ loudness and whether the microphone can tell this bay's shots from the next bay'
   ("Real skins, own setting"); where her picture goes, "I want you to be smart and creative on this. You can use the
   qwen image to generate more girls if needed. Xiaoman HID is also a project of storing those assets."; and the
   editions drawn for every board, "Everything, proposals too".
+- 2026-12-21, on step 4: "Can you start to work on the LVGL emulator, and the preliminary firmware? For the actual
+  performance you can estimate based on Xiaoman HID project. The hardware will be available today, so I want you to
+  make sure the hardware is available, you can get your hands on immediately."
 
 ## What we know
 
@@ -52,6 +55,25 @@ loudness and whether the microphone can tell this bay's shots from the next bay'
 - Other parts: a vibration motor, a BMI270 IMU, an RX8130CE RTC and a 450 mAh battery.
 - Ports: an HY2.0-4P port (5 V, G10, G11) and a 14-pin expansion bus behind.
 - The case: a magnet in the back and a lanyard hole. 52 x 52 x 15.5 mm, 39 g.
+
+### The StopWatch, from M5Stack's own code (checked 2026-12-21)
+
+M5Stack's board support for the StopWatch (M5GFX's board spec and its power-on, M5Unified's power manager, expander,
+speaker and microphone classes) gives what the product page does not. Not yet checked on a device.
+- **The panel** is driven as 468 x 468 from its 6th column: the CO5300 takes a window only from an even column and
+  row. The round, 466 across, is its middle. Its tear signal is on GPIO 38.
+- **The touch** is one of two chips, found at start: a CST816S at 0x15, reporting on a 233 x 233 grid, or a CST9217 at
+  0x5A. The product page names a CST820B.
+- **The internal bus** (GPIO 47 and 48) holds the power manager (M5PM1, 0x6E), the expander (M5IOE1, 0x4F), the
+  touch, the codec (ES8311, 0x18), the clock (0x32), the motion sensor (0x68) and an NFC chip (0x50).
+- **The expander** switches the panel's supply (PYG8), the panel's and the touch's resets (PYG5, PYG4), the codec's
+  supply (PYG3), the amplifier (PYG10) and the motor (PYG9, its PWM channel 1). Its PYG1 routes the rear pins between
+  the UART and the USB: the firmware never drives it.
+- **The buttons:** yellow on GPIO 2, blue on GPIO 1, each low while pressed. **The codec's I2S:** MCLK 18, BCLK 17,
+  WS 15, to the speaker 21, from the microphone 16. The ES8311 arms its capture only by a write to its SYSTEM
+  register while the I2S clock runs.
+- **The battery** is read from the power manager in millivolts; its G2 is low while charging. Power-off is its command
+  0xA1. Download mode: the power button held about 2 s, until the green LED lights.
 
 ### The rules
 
@@ -278,7 +300,8 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
 
    Each gives a verdict. If the beep is too quiet, the fallback is a louder beeper on the HY2.0 port, or the vibration
    for the officer. That is drawn only if needed.
-4. **Where the code goes, and the screens on a PC first** (proposed 2026-12-21, for the owner to decide). As the
+4. **Where the code goes, and the screens on a PC first** (proposed 2026-12-21; started at the owner's asking the
+   same day, [progress.md](progress.md)). As the
    station began (ADR-035): its screens built from its own sources and drawn on a PC before its hardware is at hand.
    - **`devices/timer/`,** an ESP-IDF project for the ESP32-S3 with the shape of every device: `main/app`,
      `main/board` (the panel, the touch, the buttons, the codec), `main/services`, `main/ui`, `main/skins`,
@@ -293,8 +316,9 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
      buttons as keys (yellow and blue, held for a hold), and the world's sounds as keys (a shot here, a shot in the
      next bay, the officer's beep, a far beep), so a whole run is played by hand. `--snap` draws a screen after a
      script of those events, in each skin, to `logs/sim/`, and names a dead touch, as the station's does.
-   - **Shared once the timer uses it** (ADR-035's table): IBM Plex Sans Condensed's generator moves from the station
-     to `components/`, the timer's sizes 24, 32, 48 and 64 px and its figures at 140; the same LVGL as the others.
+   - **Shared once the timer uses it** (ADR-035's table): IBM Plex Sans Condensed and its generator are in
+     `components/plex_fonts`, with the timer's sizes (64 and 96 for its words, its figures at 140); the same LVGL as
+     the others.
    - **Her face's engine from XiaomanHID,** where it lives and is proven (its `face_layers.c` and the clock in its
      `face_view.c`; both projects are the owner's, under GPLv3): taken as a component, not copied, so one engine
      moves her on both. XiaomanHID's tools bake her pack for the timer: a round layout of its own, and two faces
@@ -303,6 +327,17 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
      composes a whole frame of her in 25 to 29 ms (measured there, 280 x 456); the round's whole face is about a
      third more pixels, and she is the whole screen while a string runs too. Measured on the StopWatch before her
      screens are built on it.
+   - **Her speed, estimated from XiaomanHID's measurements** (the same ESP32-S3, the same PSRAM; the owner, 2026-12-21:
+     estimate from XiaomanHID until the StopWatch is measured). XiaomanHID composes a whole frame of her in 18 to 20 ms
+     with her layers in PSRAM (25 to 29 ms from flash), and 4 to 10 ms a frame on average while she blinks and
+     glances (only what changed is composed). The round is 1.34 times the pixels, so about 24 to 27 ms a whole frame
+     and 5 to 13 ms on average. Sending a whole frame to the panel at 80 MHz on four lines takes about 11 ms. So she
+     moves at 30 frames a second while she blinks and glances, and at 20 to 28 while her whole face changes (an
+     expression); the run's figures are drawn first and never wait for her.
+   - **Her pack's size, estimated:** XiaomanHID's pack is 1.95 MB a girl for a face 280 px across. Her face across
+     the round is 466 px, 2.8 times the pixels: about 3 to 5 MB a girl. The flash's `her` partition is 7.75 MB beside
+     two app slots of 4 MB (the app is 1.1 MB): one girl's pack fits; both girls' at once need the app slots cut to
+     about 2.5 MB each. To be decided when her pack is baked and measured.
    - **On the PC,** the sim draws her from the same pack through the same engine, so her screens are judged there
      first.
 

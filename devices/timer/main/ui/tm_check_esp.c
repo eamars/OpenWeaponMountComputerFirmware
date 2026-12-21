@@ -11,7 +11,7 @@
 #include "tm_audio.h"
 #include "tm_board.h"
 #include "tm_display.h"
-#include "tm_ui.h"
+#include "tm_check.h"
 
 #define ROUND_D         466
 #define ROUND_X         1               /* the round's first column on the 468 panel */
@@ -25,6 +25,7 @@ static lv_obj_t *s_power;
 static lv_obj_t *s_sound;
 static lv_obj_t *s_touch;
 static lv_obj_t *s_dot;
+static lv_timer_t *s_refresh;
 
 static lv_obj_t *button_arc(lv_obj_t *parent, int at, lv_color_t colour) {
     lv_obj_t *arc = lv_arc_create(parent);
@@ -79,7 +80,7 @@ static void refresh_cb(lv_timer_t *t) {
     }
 }
 
-void tm_ui_start(void) {
+void tm_check_start(void) {
     lv_obj_t *scr = lv_screen_active();
     lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
     lv_obj_set_scrollable(scr, false);
@@ -113,5 +114,14 @@ void tm_ui_start(void) {
     lv_obj_set_hidden(s_dot, true);
     lv_obj_set_clickable(s_dot, false);
 
-    lv_timer_create(refresh_cb, 100, NULL);
+    if (!s_refresh) {
+        s_refresh = lv_timer_create(refresh_cb, 100, NULL);
+    }
+}
+
+void tm_check_stop(void) {
+    if (s_refresh) {
+        lv_timer_delete(s_refresh);
+        s_refresh = NULL;
+    }
 }

@@ -1,0 +1,23 @@
+/*
+ * What the timer's run and its screens read from the hardware (ADR-036 step 4), the same on the StopWatch (*_esp.c) and
+ * on a PC (tools/sim/timer): the sample clock, the beep, the battery, chance. Nothing else of the device's is reached
+ * from services/tm_run.c or ui/ but through here, so both build on a PC.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#define TM_SAMPLE_RATE  48000           /* the codec's sample clock: every time of a run is counted on it */
+
+/* The sample clock now: samples since the codec started */
+uint64_t tm_platform_samples(void);
+
+/* A beep: its first sample is reported to the run (tm_run_beep_started) once it is played */
+void tm_platform_beep(uint32_t hz, uint32_t ms);
+
+/* The battery, 0 to 100, or -1 when unknown */
+int tm_platform_battery_pct(void);
+
+/* A random number, for the random start */
+uint32_t tm_platform_random(void);

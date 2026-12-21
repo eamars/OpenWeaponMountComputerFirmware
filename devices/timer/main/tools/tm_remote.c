@@ -27,7 +27,7 @@
 #include "tm_audio.h"
 #include "tm_board.h"
 #include "tm_display.h"
-#include "tm_ui.h"
+#include "tm_face.h"
 
 #define LVGL_WAIT_MS 3000
 
@@ -82,7 +82,8 @@ static void cmd_state(void) {
 }
 
 static void cmd_lastreset(void) {
-    int n = snprintf(s_reply, s_reply_size, "@ok lastreset reason=%s", reset_name(esp_reset_reason()));
+    int n = snprintf(s_reply, s_reply_size, "@ok lastreset reason=%s uptime_s=%" PRId64, reset_name(esp_reset_reason()),
+                     esp_timer_get_time() / 1000000);
     esp_core_dump_summary_t *d = malloc(sizeof *d);
     if (d && esp_core_dump_image_check() == ESP_OK && esp_core_dump_get_summary(d) == ESP_OK) {
         n += snprintf(s_reply + n, s_reply_size - n, " dump=yes task=%s pc=0x%08" PRIx32 " bt=", d->exc_task,
@@ -188,6 +189,20 @@ static void cmd_audio(void) {
           a.peak_db, a.out_volume, a.in_gain_db, a.samples);
 }
 
+/* ---- the face ------------------------------------------------------------------------------------------------------- */
+
+static void face_job(void *arg) {
+    tm_face_show(*(bool *)arg);
+}
+
+static void cmd_face(bool face) {
+    if (!lv_display_get_default() || !in_lvgl(face_job, &face)) {
+        reply("@err busy");
+        return;
+    }
+    reply("@ok %s", face ? "face" : "check");
+}
+
 /* ---- the reader ----------------------------------------------------------------------------------------------------- */
 
 static void reboot_task(void *arg) {
@@ -219,7 +234,7 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         reply("@err empty");
     } else if (strcmp(c, "help") == 0) {
         reply("@ok help state snap tap lastreset reboot power off i2c reg bright vib touch beep sweep listen vol gain "
-              "audio");
+              "audio face check button shot");
     } else if (strcmp(c, "state") == 0) {
         cmd_state();
     } else if (strcmp(c, "snap") == 0) {
@@ -288,6 +303,24 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         reply("@ok gain %.1f dB", tm_audio_state().in_gain_db);
     } else if (strcmp(c, "audio") == 0) {
         cmd_audio();
+    } else if (strcmp(c, "face") == 0) {
+        cmd_face(true);
+    } else if (strcmp(c, "check") == 0) {
+        cmd_face(false);
+    } else if (strcmp(c, "button") == 0 && argc >= 2) {
+        bool blue = strcmp(argv[1], "blue") == 0;
+        if (!blue && strcmp(argv[1], "yellow") != 0) {
+            reply("@err button <blue|yellow> [hold]");
+        } else {
+            tm_face_press(blue ? TM_BUTTON_BLUE : TM_BUTTON_YELLOW, false);
+            if (argc >= 3 && strcmp(argv[2], "hold") == 0) {
+                tm_face_press(TM_BUTTON_BLUE, true);
+            }
+            reply("@ok button %s%s", argv[1], argc >= 3 ? " hold" : "");
+        }
+    } else if (strcmp(c, "shot") == 0) {
+        tm_face_shot();
+        reply("@ok shot");
     } else {
         reply("@err unknown %s", c);
     }
