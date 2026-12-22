@@ -1917,6 +1917,100 @@ def B23():
                 top=32))
 
 
+# ---- 35.24 applications: the loader's list, and the station's way to it ------------------------------------------------
+
+APPS = [("Planning station", "v1.6.0 • in use", "tick"), ("M5Stack demo", "V1.0 • 5.2 MB", ""),
+        ("Range logger", "0.3 • 15.1 MB", "big")]
+
+
+def loader_title(words):
+    """The loader's top row: the page's name alone; it has nothing to go back to and no links to show."""
+    w = round(kit.plex_len(words, BODY)) + 40
+    return kit.veil(CONTENT_X, CONTENT_Y, w, TITLE_H) + kit.page_title(CONTENT_X + 20, CONTENT_Y, words, w=w)
+
+
+def apps_framed(open_, detail, acts=(), apps=APPS):
+    """The loader's page, in 35.18's frame: the applications a list, the open one beside it, what it can do at the foot."""
+    rows = [(n, sub, TICK if kind == "tick" else "", n == open_, tag("can't load", CAP) if kind == "big" else "")
+            for n, sub, kind in apps]
+    return screen(rail_actions(acts) + loader_title("Applications") + list_rows_(rows) + detail)
+
+
+def words_at(y, words, h=64):
+    return say(DX + 20, y, DW - 40, h, words)
+
+
+def app_in_use():
+    return (value_box(DX, BODY_Y, DW, "In use", "Starts when the Tab5 is switched on") +
+            value_box(DX, BODY_Y + 112, DW, "Version", "v1.6.0") +
+            value_box(DX, BODY_Y + 224, DW, "Its file", "On the card"))
+
+
+def app_other():
+    return (value_box(DX, BODY_Y, DW, "Version", "V1.0") +
+            value_box(DX, BODY_Y + 112, DW, "Its settings", "Kept from last time") +
+            words_at(BODY_Y + 240, "It replaces Planning station, whose settings are kept on the card."
+                                   "<br>To come back here: switch the Tab5 on with a finger on the screen.", 96))
+
+
+def app_too_big():
+    return (value_box(DX, BODY_Y, DW, "Can't be loaded", "It needs 15.1 MB; there is room for 14.4") +
+            value_box(DX, BODY_Y + 112, DW, "Version", "0.3"))
+
+
+def alone_framed(why, then):
+    """Only the one in use, nothing else to pick: it still starts; under it, why there is no more."""
+    under = (box(CONTENT_X + 16, BODY_Y + 128, LIST_ROW_W - 32, 232,
+                 f'<div style="font-size:{BODY}px;line-height:40px">{why}</div>'
+                 f'<div style="font-size:{CAP}px;line-height:30px;color:{CAPTION};margin-top:8px">{then}</div>'))
+    detail = (value_box(DX, BODY_Y, DW, "In use", "Starts when the Tab5 is switched on") +
+              value_box(DX, BODY_Y + 112, DW, "Version", "v1.6.0"))
+    return apps_framed("Planning station", detail + under, [("Look again", "", False), ("Start", "", True)], APPS[:1])
+
+
+def nothing_framed():
+    """A copy cut short and its card gone: nothing in the flash starts, and there is nothing to pick."""
+    body = box(CONTENT_X + 20, BODY_Y, CONTENT_W - 40, 2 * LABEL_H,
+               stacked([(tag("Nothing to start"), BODY, "#fff"),
+                        ("The last application was not loaded to its end. Put the card back in, then look again", CAP,
+                         CAPTION)], pad=0, gap=12))
+    return screen(rail_actions([("Look again", "", True)]) + loader_title("Applications") + body)
+
+
+APPS_SETTINGS = [("Power", "82% • on battery"), ("Motion sensor", "the station's own"), ("This station", "v1.6.0"),
+                 ("The card", "12.4 GB free"), ("Applications", "3 on the card")]
+
+
+def settings_apps():
+    detail = (value_box(DX, BODY_Y, DW, "In use", "Planning station") +
+              value_box(DX, BODY_Y + 112, DW, "On the card", "M5Stack demo, Range logger") +
+              words_at(BODY_Y + 240, "The station closes, and the list of applications opens in its place."))
+    return settings_framed("Applications", detail, [("Open the list", "", False)], rows=APPS_SETTINGS,
+                           scrolled=(3 / 8, 5 / 8))
+
+
+B24_TITLE = "35.24 Applications"
+def B24():
+    pairs = [("NOTHING ELSE ON THE CARD", alone_framed("No others on the card", "An application is a firmware file "
+                                                                             "(.bin) in the card's folder apps.")),
+             ("NO CARD", alone_framed("No card", "Put the card with the applications in, then look again.")),
+             ("NOTHING THAT STARTS, AND NO CARD", nothing_framed()),
+             ("ONE THAT CAN'T BE LOADED SAYS WHY", apps_framed("Range logger", app_too_big())),
+             ("LOADING, WHEN THE ONE IN USE IS NOT ON THE CARD: SAVED THERE FIRST",
+              boot_screen("Saving to the card", "Planning station", 60)),
+             ("THEN THE NEW ONE", boot_screen("Loading", "M5Stack demo", 15, "V1.0"))]
+    grid = (f'<div style="display:flex;flex-wrap:wrap;gap:28px 40px;width:1280px">'
+            f'{"".join(kit._half(t, scr) for t, scr in pairs)}</div>')
+    return (proposal(B24_TITLE, "The applications on the card: one tap opens one, a second loads it. The list opens from "
+                                "the station's Settings, and when the Tab5 is switched on with a finger on the screen.") +
+            row(col(1280, frame_label("THE LIST, AS IT OPENS: THE ONE IN USE"),
+                    apps_framed("Planning station", app_in_use(), [("Start", "", True)])), top=28) +
+            row(col(1280, frame_label("ANOTHER OPENED: WHAT LOADING IT MEANS, AND HOW TO COME BACK"),
+                    apps_framed("M5Stack demo", app_other(), [("Load", "about 20 s", True)])), top=48) +
+            row(col(1280, frame_label("FROM THE STATION: SETTINGS, APPLICATIONS"), settings_apps()), top=48) +
+            row(grid, top=48))
+
+
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
@@ -1939,4 +2033,5 @@ BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.11_station_motion", "StationMotion", B11_TITLE, B11),
           ("35.20_station_rail_moods", "StationRailMoods", B20_TITLE, B20),
           ("35.22_station_agent", "StationAgent", B22_TITLE, B22),
-          ("35.23_station_start", "StationStart", B23_TITLE, B23)]
+          ("35.23_station_start", "StationStart", B23_TITLE, B23),
+          ("35.24_station_apps", "StationApps", B24_TITLE, B24)]

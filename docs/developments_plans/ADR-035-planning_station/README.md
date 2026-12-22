@@ -439,6 +439,11 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   downwards, so her head is where the band shows it once the page arrives. **Changed in the building:** the ring was drawn
   for every start's last second. What it covered is now done while the panel wakes, so the first page is the first thing
   lit; the ring shows only when the pages are not ready by then.
+- **35.24 Applications** (drawn 2026-12-22, a proposal): the loader's page in the station's frame, the applications a list
+  and the open one beside it, so a tap by mistake opens one and never loads it. The one in use first, with Start; another
+  says how to come back to the list, as it can't itself. The station's way there is one row in Settings, which closes
+  the station and opens the same list: one list, not two. An app in use that the card does not hold is saved there
+  before another takes its place.
 
 **The frame (35.18, 2026-12-20).** Every page has two parts. **The rail** on the right, 208 px wide: up to four actions,
 the first the page's main action in orange (one or none), built from the page, so it replaces the parts' fixed

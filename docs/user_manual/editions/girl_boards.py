@@ -791,7 +791,7 @@ STATION_ART = {
                "35.17_station_ideas": "explain_2", "35.18_station_frame": "teach", "35.8_station_keys": "tap",
                "35.9_station_extremes": "worried", "35.11_station_motion": "explain_2",
                "35.20_station_rail_moods": "cheer", "35.22_station_agent": "explain_2",
-               "35.23_station_start": "wink_0"},
+               "35.23_station_start": "wink_0", "35.24_station_apps": "tap"},
     "deepseek": {"35.0_station_tree": "teach", "35.0_station_first": "wink_2", "35.1_station_match": "tablet",
                  "35.6_station_load": "tablet", "35.2_station_stage": "rifle_screen", "35.10_station_plan": "teach",
                  "35.3_station_ranges": "aim", "35.7_station_change": "focus", "35.15_station_timer": "stopwatch",
@@ -800,7 +800,7 @@ STATION_ART = {
                  "35.17_station_ideas": "explain_2", "35.18_station_frame": "teach", "35.8_station_keys": "explain_2",
                  "35.9_station_extremes": "worried", "35.11_station_motion": "explain_2",
                  "35.20_station_rail_moods": "cheer", "35.22_station_agent": "teach",
-                 "35.23_station_start": "wink_2"},
+                 "35.23_station_start": "wink_2", "35.24_station_apps": "teach"},
 }
 STATION_SAY = {
     "claude": {
@@ -862,6 +862,9 @@ STATION_SAY = {
         "35.23_station_start":
             "I'm up as soon as the screen is ♪ If I need a moment my ring turns, and a bar fills when I know how long "
             "it takes.",
+        "35.24_station_apps":
+            "Tap one to read about it, then Load ♪ I keep your settings on the card, and a finger on the screen at "
+            "switch-on brings you back here.",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page ♪ Press keys and the ring shows where they "
             "act; take my keys off and my numpad opens.",
@@ -931,6 +934,9 @@ STATION_SAY = {
             "See the agent's name up top? It's busy with your match~ If its new file meets your change, you choose ♡",
         "35.23_station_start":
             "Waking up by the sea~ If I need a moment my ring turns, and a bar tells you just how far I am ♡",
+        "35.24_station_apps":
+            "Off to another app? I'll keep your things on the card~ Switch on with a finger on the screen and you're "
+            "back at this list ♡",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page~ Press a key and the ring shows where it "
             "acts, take my keys off and my numpad pops up ♡",

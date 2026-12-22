@@ -35,7 +35,7 @@ to have.
 | 19 | ~~North opens on Rifle~~: it opens on Bearing since 2026-12-22, and Rifle says it is not connected; lining up with the rifle is the ADR after this one | | |
 | 20 | Every error in a matchbook reaching the shooter, rehearsed with agents | 3 | Nothing |
 | 21 | The boards drawn from match format 2 | 3 | Nothing |
-| 22 | **The loader's list, and the station's way to it** (README, step 9): the loader works; its list is plain, and the station has no Applications yet | 2 | A board, then the owner's approval |
+| 22 | **The loader's list, and the station's way to it** (35.24): the loader works; its list is plain, and the station has no Applications yet | 2 | The owner's approval: board 35.24 |
 | 23 | **The loader finished:** the card made sure to hold the app about to be replaced; the loader in the release and in CI | 2 | 22 |
 | 25 | The station's card tried again when it refuses its first start, after a crash in the middle of a read | 2 | Nothing |
 | 26 | The radio put on the C6 only when it changed: today one built again counts as another, unchanged or not, so an update may take 14 s more and a second restart | 2 | Nothing |
