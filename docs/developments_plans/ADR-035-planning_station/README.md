@@ -484,6 +484,26 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   remote control's snap hid it, being a fresh drawing of the page in one piece: it copies the panel's own memory now. Every
   question in the station is the one dialog (`st_ask`); the unit's is its own one screen (`ui_confirm`), the loader asks
   none.
+- **35.28 The status corner** (built 2026-12-23, for the owner to try; the words above, "The first page, the status corner
+  and the notes").
+- **35.29 The resolver** (drawn 2026-12-23, a proposal). The owner: "design the ballistic resolver interface (perhaps
+  convert the practice into the resolver?)", from a look at the modern apps and the Kestrel. Drawn in Practice's place,
+  whose list, typing and Send it keeps:
+  - **The answer large,** in the running clock's 140 px digits: up, the wind, the gust's. What it stands on is beside it
+    and changed there: the range typed or stepped by 5 m, the wind by 0.5 m/s and by half an hour of the clock, the angle
+    by the station's own tilt.
+  - **Live, or what if.** The Kestrel's wind until it is changed there; then it is a question that no other page takes,
+    says so, and Live puts the Kestrel's back.
+  - **How sure to be:** what ten metres and one m/s are worth here, and how much of either the plate forgives.
+  - **What was looked at** (2026-12-23): the Kestrel 5700's manual (two winds, the 5 s mean and the largest; range,
+    direction of fire and wind each in a menu under the answer), its LiNK app's reviews (small text in bright sun, targets
+    and wind not to be changed from the phone), Applied Ballistics Quantum's notes and reviews (a lock added against its
+    wind picker changed by accident; truing without leaving the answer; one user could not change the inputs from the
+    range card). Applied Ballistics' manual, Hornady's and GeoBallistics' screens could not be read.
+  - **Left out:** hit probability, which needs the shooter's own spread and nobody has measured it; a moving target; a
+    reticle.
+  - **To build:** the 140 px digits have no R and L yet (`plex_140`); the line of how sure to be is
+    four more shots worked out at each change, to be timed on the Tab5.
 - **One input box** (`st_input`, built 2026-12-22; its states on 35.18). The owner: "I cannot tell if the input box is
   focused or not, no blink cursor or box of selection". Every place that takes typing is the one box, open where the
   typing goes and nowhere else: a box round it, its name in the box's colour, a cursor that blinks; the value it held is
@@ -1209,8 +1229,8 @@ all that drawing natively could win. It would cost much more: the panel (MIPI-DS
 with no frame memory of its own, so its frame buffer stays portrait whatever is drawn; drawing into it turned means
 LVGL laying out, clipping, scrolling and touching in turned coordinates, which its renderer does not do (turned fonts
 and pictures are the small part), a patch carried through every LVGL upgrade, and the station's pages no longer the
-PC's. Kept: the PPA's turn.
-
+PC's. Kept: the PPA's turn.
+
 **The page's picture, in each skin:** every skin has one, stretched from 160 × 90 to the screen: on Standard a picture
 blurred and washed 80% toward the page's near-white; in Claude's and DeepSeek's, her rail picture blurred and washed
 86% into her paper colour, so the page carries her tint. Without it each is its flat page colour; the rail (Standard's

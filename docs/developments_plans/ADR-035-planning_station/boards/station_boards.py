@@ -429,9 +429,6 @@ def rail_icon(kind, c=ORANGE):
                     f'stroke-width="2.6"></circle>',
         "bluetooth": f'<path d="M7 7 L17 16 L12 21 L12 3 L17 8 L7 17" fill="none" stroke="{c}" stroke-width="2.4" '
                      f'stroke-linejoin="round"></path>',
-        "battery": '<rect x="2" y="7" width="18" height="10" rx="2" fill="none" stroke="#fff" stroke-width="2">'
-                   '</rect><rect x="4.5" y="9.5" width="11" height="5" fill="#fff"></rect>'
-                   '<rect x="21" y="10" width="2" height="4" fill="#fff"></rect>',
     }[kind]
 
 
@@ -490,6 +487,17 @@ def link_line(name, state):
             f'<div style="font-size:{CAP}px;line-height:28px;color:{words};margin-left:4px">{name}</div></div>')
 
 
+def battery_icon(percent):
+    """The battery as full as it is: its case, what is in it, its pole."""
+    room = 38 - 4 - 12
+    return (f'<div style="position:relative;flex:none;width:44px;height:22px">'
+            f'<div style="position:absolute;left:0;top:0;width:34px;height:22px;box-sizing:border-box;border-radius:6px;'
+            f'border:3px solid #fff"></div>'
+            f'<div style="position:absolute;left:6px;top:6px;width:{max(2, room * percent // 100)}px;height:10px;'
+            f'border-radius:1px;background:#fff"></div>'
+            f'<div style="position:absolute;left:35px;top:7px;width:3px;height:8px;border-radius:1px;background:#fff"></div></div>')
+
+
 def rail(current, lost=(), battery=82, live=("Kestrel",), links=("Rifle", "Kestrel")):
     """The station's parts, always on the left; the one you are in filled. Under them, the links and the battery:
     information, not buttons. Each link by its icon's colour and shape; the battery a tag when low."""
@@ -503,8 +511,8 @@ def rail(current, lost=(), battery=82, live=("Kestrel",), links=("Rifle", "Kestr
     state = lambda n: "off" if n in lost else "live" if n in live else "quiet"
     shown = tag(f"{battery}%", CAP, pad=8) if battery <= 15 else f'<div style="font-size:{CAP}px;line-height:28px">{battery}%</div>'
     lines = ("".join(link_line(n, state(n)) for n in links) +
-             f'<div style="display:flex;align-items:center;gap:4px;height:36px">{_svg(26, rail_icon("battery"))}'
-             f'<div style="width:14px"></div><div style="margin-left:4px">{shown}</div></div>')
+             f'<div style="display:flex;align-items:center;gap:4px;height:36px">{battery_icon(battery)}'
+             f'<div style="margin-left:8px">{shown}</div></div>')
     top = 704 - 36 * (len(links) + 1) if len(links) > 2 else 590      # a third link (the timer) sits higher
     out.append(box(EDGE + 4, top, RAIL_W - 4, 704 - top, lines))
     return "".join(out)

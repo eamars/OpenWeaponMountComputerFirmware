@@ -793,7 +793,8 @@ STATION_ART = {
                "35.20_station_rail_moods": "cheer", "35.22_station_agent": "explain_2",
                "35.23_station_start": "wink_0", "35.24_station_apps": "tap",
                "35.25_station_networks": "teach", "35.26_station_missing": "explain_2",
-               "35.27_station_link": "wink_0"},
+               "35.27_station_link": "wink_0", "35.28_station_corner": "tap",
+               "35.29_station_resolver": "teach"},
     "deepseek": {"35.0_station_tree": "teach", "35.0_station_first": "wink_2", "35.1_station_match": "tablet",
                  "35.6_station_load": "tablet", "35.2_station_stage": "rifle_screen", "35.10_station_plan": "teach",
                  "35.3_station_ranges": "aim", "35.7_station_change": "focus", "35.15_station_timer": "stopwatch",
@@ -804,7 +805,8 @@ STATION_ART = {
                  "35.20_station_rail_moods": "cheer", "35.22_station_agent": "teach",
                  "35.23_station_start": "wink_2", "35.24_station_apps": "teach",
                  "35.25_station_networks": "tablet", "35.26_station_missing": "teach",
-                 "35.27_station_link": "rifle_screen"},
+                 "35.27_station_link": "rifle_screen", "35.28_station_corner": "wink_2",
+                 "35.29_station_resolver": "aim"},
 }
 STATION_SAY = {
     "claude": {
@@ -812,8 +814,8 @@ STATION_SAY = {
             "Everything starts from my first page ♪ Each page sits under the one that opens it, its actions "
             "in the order you'll use them.",
         "35.0_station_first":
-            "With a match loaded I open on it; without one, here ♪ Practice, a dope card, the weather, your rifles "
-            "and my settings, one tap each.",
+            "I always open here ♪ Your match, practice, a dope card, the weather, your rifles and my settings, one tap "
+            "each. A yellow tag on Settings: there's a new me.",
         "35.1_station_match":
             "The whole match on one page, a card a stage ♪ The next stage to shoot waits at the bottom right. A "
             "yellow tag means look here!",
@@ -825,7 +827,7 @@ STATION_SAY = {
             "your calls take How to shoot's place.",
         "35.10_station_plan":
             "How to shoot is your call: dial each, dial once and hold, or hold them all ♪ I keep your plan and do "
-            "the sums; I never choose.",
+            "the sums; I never choose. Write yourself a note, and I'll show it at the line.",
         "35.3_station_ranges":
             "My resolver, as the unit has it, just bigger ♪ Type each target's range in its row, aim its "
             "direction, then set the wind on my clock.",
@@ -878,9 +880,15 @@ STATION_SAY = {
         "35.27_station_link":
             "Say yes on the rifle once, and we find each other every time after ♪ I send the stage; it waits until you "
             "tap Pull.",
+        "35.28_station_corner":
+            "Tap my top right corner, on any page ♪ My radios, a restart, and lights out: my power button can't tell me "
+            "when you press it, so this one does.",
+        "35.29_station_resolver":
+            "What do I hold now, and what if the wind picks up? ♪ My biggest numbers, and everything they stand on "
+            "right beside them. Live brings the Kestrel's wind back.",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page ♪ Press keys and the ring shows where they "
-            "act; take my keys off and my numpad opens.",
+            "act. Backspace takes back what you typed, or takes you back.",
         "35.9_station_extremes":
             "Too many stages, words too long, a file written badly, or no match file at all? I have a rule for "
             "each, drawn here ♪",
@@ -893,8 +901,8 @@ STATION_SAY = {
             "It all starts on my first page~ Each page sits under the one that opens it, its actions in the order "
             "you'll use them ♡",
         "35.0_station_first":
-            "Match loaded? I open right on it~ No match? Here: practice, a dope card, the weather, your rifles, my "
-            "settings, one tap each ♡",
+            "I always wake up here~ Your match, practice, a dope card, the weather, your rifles, my settings, one tap "
+            "each. A yellow tag on Settings means there's a new me ♡",
         "35.1_station_match":
             "Your whole match, one card a stage~ The next stage to shoot waits bottom right. A yellow tag means "
             "look here ♡",
@@ -906,7 +914,7 @@ STATION_SAY = {
             "squad's timer or your calls step in ♡",
         "35.10_station_plan":
             "Dial each, dial once and hold, or hold them all? Your call~ I keep your plan and do the sums, but I "
-            "never choose ♡",
+            "never choose. Leave yourself a little note, and I'll hold it up at the line ♡",
         "35.3_station_ranges":
             "The same resolver as the unit, just bigger~ Type each range right in its row, aim each direction, "
             "then turn the wind on my clock ♡",
@@ -957,9 +965,15 @@ STATION_SAY = {
             "Agents only visit when you say so ♡",
         "35.27_station_link":
             "One yes on the rifle and we're linked~ I send the stage over, and it waits there for your Pull ♡",
+        "35.28_station_corner":
+            "Poke my top right corner, any page~ Radios, a restart, or good night. My real power button never tells me "
+            "it was pressed, so press me here ♡",
+        "35.29_station_resolver":
+            "What do I hold, and what if the wind gets up? My biggest numbers, with everything behind them in reach~ "
+            "Tap Live and the Kestrel's wind is back ♡",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page~ Press a key and the ring shows where it "
-            "acts, take my keys off and my numpad pops up ♡",
+            "acts. Backspace takes back what you typed, or takes you back ♡",
         "35.9_station_extremes":
             "More than a page holds, words too long, a broken file~ I have a rule for each, drawn here from files "
             "made to break me ♡",

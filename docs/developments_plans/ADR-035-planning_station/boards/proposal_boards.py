@@ -591,24 +591,23 @@ HOME_PLACES = [("match", "Match"), ("practice", "Practice"), ("dope", "Dope card
           ("rifles", "Rifles"), ("settings", "Settings")]
 
 
-def first_page(match=False):
-    w, h = (CONTENT_W - 48) // 4, (BODY_ACT_H - 16) // 2
-    shown = HOME_PLACES if match else HOME_PLACES[1:]
+def first_page(update=False):
+    w, h = (CONTENT_W - 48) // 4, (BODY_H - 16) // 2
+    tag_ = lambda name: tag("Update", CAP) if update and name == "Settings" else ""
     tiles = "".join(card(CONTENT_X + (i % 4) * (w + 16), BODY_Y + (i // 4) * (h + 16), w, h,
                          f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;'
                          f'justify-content:center;gap:20px">{kit._svg(72, place_icon(kind))}'
-                         f'<div style="font-size:{BODY}px;line-height:38px">{name}</div></div>')
-                    for i, (kind, name) in enumerate(shown))
-    return screen(actions([("Load a match", "")]) + status_lines() + tiles)       # the first page: no Back, no title
+                         f'<div style="font-size:{BODY}px;line-height:38px">{name}</div>{tag_(name)}</div>')
+                    for i, (kind, name) in enumerate(HOME_PLACES))
+    return screen(status_lines() + tiles)       # the first page: no Back, no title
 
 
 B0F_TITLE = "35.0 The first page"
 def B0F():
-    return (title(B0F_TITLE, "The root of the tree, in 35.18's frame: the places, and no Back. The station starts "
-                                "here with no match loaded; with one, it starts on the match (35.1), and Back leads "
-                                "here.") +
-            row(col(1280, frame_label("NO MATCH LOADED: AS THE STATION STARTS"), first_page()), top=28) +
-            row(col(1280, frame_label("A MATCH LOADED: BACK FROM THE MATCH"), first_page(match=True)), top=48))
+    return (title(B0F_TITLE, "The root of the tree, in 35.18's frame: the places, and no Back. The station starts here. "
+                             "Match opens the match in use, or with none the matches on the card (35.6).") +
+            row(col(1280, frame_label("AS THE STATION STARTS"), first_page()), top=28) +
+            row(col(1280, frame_label("A NEW FIRMWARE FOUND"), first_page(update=True)), top=48))
 
 
 # ---- 35.1 redrawn in 35.18's frame ---------------------------------------------------------------------------------------
@@ -616,19 +615,19 @@ def B0F():
 def status_lines(links=("Rifle", "Kestrel"), live=("Kestrel",), battery=82):
     """The status: each link by its icon, then the battery, one to a status line."""
     lines = [kit.link_line(n, "live" if n in live else "quiet") for n in links]
-    lines.append(f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, kit.rail_icon("battery"))}'
-                 f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">'
+    lines.append(f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit.battery_icon(battery)}'
+                 f'<div style="margin-left:8px;font-size:{CAP}px;line-height:28px">'
                  f'{battery}%</div></div>')
     return status_row(lines)
 
 
 def status_row(lines):
     """Status lines, the links first and the battery last, set at the top row's right end: two to a column, the
-    battery first."""
+    battery first. The whole corner is a button (35.28)."""
     lines = lines[::-1]
     cols = -(-len(lines) // 2)
     x0 = CONTENT_X + CONTENT_W - cols * STATUS_COL
-    return kit.veil(x0 + 4, CONTENT_Y, cols * STATUS_COL - 4, TITLE_H) + "".join(
+    return card(x0 + 4, CONTENT_Y, cols * STATUS_COL - 4, TITLE_H, "") + "".join(
         box(CONTENT_X + CONTENT_W - (i // 2 + 1) * STATUS_COL + 16, CONTENT_Y + 8 + (i % 2) * STATUS_LINE,
             STATUS_COL - 16, 36, ln) for i, ln in enumerate(lines))
 
@@ -802,6 +801,9 @@ def B2():
             row(stage_framed(), top=28) +
             row(col(1280, frame_label("ON THE RIFLE: WHERE THE SHOTS WENT TAKES HOW TO SHOOT'S PLACE"), stage_framed("on")),
                 top=48) +
+            row(col(1280, frame_label("WITH THE SHOOTER'S NOTES (35.10)"), stage_framed(
+                extra=box(CONTENT_X, ACT_Y - 16 - 80, CONTENT_W, 80, notes_words(STAGE_NOTES),
+                          f"background:{kit.raised()};border-radius:22px"))), top=48) +
             row(col(1280, frame_label("SEND, IN EACH OF ITS STATES"), send_states()), top=40))
 
 
@@ -832,8 +834,8 @@ def status_lines3(rifle="quiet", keys=None, extra=(), battery=82):
         else:
             lines.append(kit.link_line(n, st))
     lines += [kit.link_line("Rifle", rifle), kit.link_line("Kestrel", "live"),
-              f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, kit.rail_icon("battery"))}'
-              f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;line-height:28px">'
+              f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit.battery_icon(battery)}'
+              f'<div style="margin-left:8px;font-size:{CAP}px;line-height:28px">'
               f'{tag(f"{battery}%", CAP, pad=8) if battery <= 15 else f"{battery}%"}</div></div>']
     return status_row(lines)
 
@@ -1161,11 +1163,13 @@ def B7():
 KEY_PARTS = [("Enter", "what is ringed", "Presses it; a page opens with its next step ringed. In a field, keeps the "
                                         "value and goes to the next."),
              ("Esc", "the top row", "Back; in a field, puts the value back; in a dialog, Cancel."),
+             ("Backspace", "a field", "Takes the last character; on the value held, all of it. With nothing typed into, Back."),
+             ("Del", "a field", "Empties it. A field left empty gets its value back."),
              ("Tab", "content, actions", "From the content to its actions and back."),
              ("↑ ↓ ← →", "the content", "Rows, cards and choices; ← → step a choice, or the wind's clock."),
              ("0–9 − . +", "a field", "Type into the open field, where it stands; − and + step a stepper."),
              ("a–z", "a list", "Find in the list."),
-             ("M W R S", "anywhere", "The match, Weather, Rifles, Settings: the first page's places.")]
+             ("M W R S P", "anywhere", "The match, Weather, Rifles, Settings: the first page's places; P the status corner.")]
 
 B8_TITLE = "35.8 The keys"
 def B8():
@@ -1249,7 +1253,24 @@ def B9():
             row(col(1280, grid), top=28))
 
 
-def plan_framed(way="once"):
+NOTES_W = CONTENT_W - ACT_W - 16
+STAGE_NOTES = "Sling on before the buzzer. Two hits a port, breathe between them, then left to the post."
+
+
+def notes_words(words, size=CAP):
+    return (f'<div style="height:100%;display:flex;align-items:center;padding:0 20px;box-sizing:border-box;'
+            f'font-size:{size}px;line-height:{32 if size == CAP else 44}px">{words}</div>')
+
+
+def notes_box(words="", typing=False):
+    """The shooter's own words beside Done: a box with its name while empty, two lines of them as they stand."""
+    if typing:
+        return kit.input_box(CONTENT_X, ACT_Y, NOTES_W, "", words, typing=True)
+    return card(CONTENT_X, ACT_Y, NOTES_W, ACT_H, notes_words(words) if words else
+                notes_words(f'<span style="color:{CAPTION}">Notes</span>', BODY))
+
+
+def plan_framed(way="once", notes="", typing=False):
     ways = list_rows([(label_, kit.way_facts(key), key == way, key == way) for label_, key in kit.WAYS])
     steps = kit.plan_steps(way)
     first = next((d for _, _, d, _ in steps if d is not None), None)
@@ -1270,13 +1291,18 @@ def plan_framed(way="once"):
         xs = [DX + sum(cols[:k]) for k in range(4)]
         out += box(DX, y, DW, h, "", kit.INFO_RING) + "".join(box(xs[k], y, cols[k], h, c) for k, c in enumerate(cells))
     return screen(rail_actions([("Done", "", True)]) + status_lines3() + title_of("How to shoot stage 3") +
-                  ways + before + out)
+                  ways + before + out + notes_box(notes, typing))
 
 
 B10_TITLE = "35.10 How to shoot: the shooter's plan, on the dope"
 def B10():
     return (title(B10_TITLE, "In 35.18's frame: the three ways a list, the one picked open and ticked; each shot "
-                                "beside it, its dial or its hold.") + row(plan_framed(), top=28))
+                                "beside it, its dial or its hold. Beside Done, the shooter's own notes.") +
+            row(plan_framed(), top=28) +
+            row(col(1280, frame_label("NOTES TYPED: THE KEYBOARD'S, OR THE SCREEN'S WHILE IT IS MISSING (35.18)"),
+                    plan_framed(notes="Sling on before the buz", typing=True)), top=48) +
+            row(col(1280, frame_label("KEPT: AT MOST 200 CHARACTERS, SHOWN ON THE STAGE TOO"), plan_framed(notes=STAGE_NOTES)),
+                top=48))
 
 
 def looks_row():
@@ -1669,7 +1695,7 @@ FIRST_TREE = ttree(
           kit.tch(note="the files a list, the open one's checks beside it"), k="page", board="35.6"),
        tn("A stage", rail_of("Change", "Targets", "How to shoot", "Send", main="Send") +
           kit.tch(note="the dope a table; once on the rifle, the run takes How to shoot's place"),
-          tn("How to shoot", rail_of("Done", main="Done") + kit.tch(note="the three ways a list"), k="page",
+          tn("How to shoot", rail_of("Done", main="Done") + kit.tch(note="the three ways a list; Notes") , k="page",
              board="35.10"),
           tn("Targets", rail_of("Next", "Aim", "North", main="Next") +
              kit.tch(note="the targets and the wind a list; a range typed in its row"),
@@ -1695,6 +1721,8 @@ FIRST_TREE = ttree(
        k="root", board="35.1"),
     tn("Practice", rail_of("Send", "Add a target", "Remove it", main="Send") +
        kit.tch(note="the targets and the wind a list"), k="page", board="35.13"),
+    tn("The resolver", rail_of("Send", "Add a target", "Live", main="Send") +
+       kit.tch(note="in Practice's place: the answer large, range, angle and wind beside it"), k="todo", board="35.29 proposal"),
     tn("Dope card", rail_of("Send", "Save", main="Send") + kit.tch(note="From · To · Step · Wind above the table"),
        k="page", board="35.13"),
     tn("Weather", kit.tch("Kestrel", "By hand", note="the values; the wind's dial; in use over 2 · 5 · 10 min"),
@@ -1725,7 +1753,7 @@ FIRST_TREE = ttree(
        tn("Sound", kit.tch(note="Volume")),
        tn("Power", rail_of("Switch off") + kit.tch(note="Charge at; USB-A power; Switch off after"), board="35.26"),
        tn("Motion sensor", rail_of("Calibrate")),
-       tn("This station", kit.tch("Firmware", note="its name on the network; Agents on the network"),
+       tn("This station", kit.tch("Firmware", note="its name on the network; Agents on the network; Remote control"),
           tn("Date and time", rail_of("Set", main="Set"), k="page"), board="35.26"),
        tn("The card"),
        tn("Applications", rail_of("Open the list") + kit.tch(note="the station closes, the loader's list opens"),
@@ -1736,8 +1764,9 @@ FIRST_TREE = ttree(
 EVERY_PAGE_TREE = ttree(
     "On every page",
     tn("The top row", kit.tch(note="Back, the page's name, then its status; the first page the status only")),
-    tn("Status", kit.tch(note="from the row's right end: the battery, then each link; the keyboard only when it "
-                              "stops answering"), k="info"),
+    tn("The status corner", kit.tch("Wi-Fi", "Bluetooth", "Kestrel", "Close", "Restart", "Switch off",
+                                    note="shows the battery, each link, the keyboard only when it stops answering"),
+       board="35.28"),
     tn("Actions", kit.tch(note="up to four, in a row at the content's foot; Enter presses the one ringed")),
     tn("Can't be undone", kit.tch(note="a dialog: Cancel · Confirm"), k="reset"),
     tn("The keys · the extremes · the looks", kit.tch(note="35.8 · 35.9 · 35.11"), k="info"),
@@ -2430,6 +2459,110 @@ def B27():
                                                 "the card. A stage with no one time adds nothing."))), top=48))
 
 
+# ---- 35.28 the status corner, 35.29 the resolver ---------------------------------------------------------------------------
+
+SHEET_W, SHEET_H = 640, 16 + 4 * 112
+
+
+def corner_sheet(rows):
+    """What the corner opens: three switches, then Close, Restart and Switch off."""
+    w = SHEET_W - 32
+    bw = (w - 32) // 3
+    inner = "".join(kit.switch_row(16, 16 + i * 112, w, name, on, sub) for i, (name, on, sub) in enumerate(rows))
+    for i, words in enumerate(("Close", "Restart", "Switch off")):
+        red = i == 2
+        inner += card(16 + i * (bw + 16), 16 + 3 * 112, bw, 96, centred(words, BODY, kit.ON if red else "#fff"), kit.DANGER if red else kit.GREY)
+    return box((1280 - SHEET_W) // 2, (720 - SHEET_H) // 2, SHEET_W, SHEET_H, inner, kit.glass())
+
+
+CORNER_ON = [("Wi-Fi", True, "Range house"), ("Bluetooth", True, "the rifle and the Kestrel"), ("Kestrel", True, "Kestrel 5700")]
+CORNER_OFF = [("Wi-Fi", True, "Range house"), ("Bluetooth", False, "the rifle and the Kestrel"),
+              ("Kestrel", False, "Bluetooth is off")]
+
+B28_TITLE = "35.28 The status corner"
+def B28():
+    return (built(B28_TITLE, "The corner with the battery and the links is a button on every page. The Tab5's own power "
+                             "button goes to its power chip alone, so what the unit's opens, Restart and Switch off, is here, "
+                             "with the radios' switches.") +
+            row(col(1280, frame_label("OPENED FROM THE FIRST PAGE"), screen(corner_page(CORNER_ON))), top=28) +
+            row(col(1280, frame_label("BLUETOOTH OFF: BOTH LET GO, AND KEPT SO OVER A RESTART"), screen(corner_page(CORNER_OFF))),
+                top=48))
+
+
+def corner_page(rows):
+    page_ = first_page()
+    inner = page_[page_.index(">") + 1:page_.rindex("</div>")]
+    return inner + '<div style="position:absolute;inset:0;background:rgba(0,0,0,.45)"></div>' + corner_sheet(rows)
+
+
+BIG = 140                               # the answer's digits: plex_140, the running clock's (35.15)
+
+
+def big_hold(x, w, name, value, gust=""):
+    g = f'<span style="font-size:{VALUE + 12}px;line-height:48px;color:{CAPTION};margin-left:8px">/{gust}</span>' if gust else ""
+    return box(x, BODY_Y, w, 176, f'<div style="font-size:{CAP}px;line-height:28px;color:{CAPTION}">{name}</div>'
+                                  f'<div style="font-size:{BIG}px;line-height:148px;height:148px;overflow:hidden;white-space:nowrap">{value}{g}</div>')
+
+
+def step_pair(x, y, name, value, w=(DW - 16) // 2, typing=False):
+    """A stepper whose value carries its name over it: changed in its place, or typed into."""
+    vw = w - 2 * STEP_KEY - 32
+    mid = (f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center">'
+           f'<div style="font-size:{CAP}px;line-height:28px;white-space:nowrap;color:{ORANGE if typing else CAPTION}">{name}</div>'
+           f'<div style="font-size:{VALUE}px;line-height:42px;white-space:nowrap">{value}</div></div>')
+    field = (card(x + STEP_KEY + 16, y, vw, 96, mid, "#fffffe", style=kit.OPEN_LOOK) if typing else
+             box(x + STEP_KEY + 16, y, vw, 96, mid, kit.INFO_RING))
+    return (card(x, y, STEP_KEY, 96, centred("−", 40)) + field +
+            card(x + STEP_KEY + 16 + vw + 16, y, STEP_KEY, 96, centred("+", 40)))
+
+
+def resolver_framed(what_if=False):
+    t2 = ("2.2", "R1.4", "") if what_if else ("2.2", "R0.7", "1.2")
+    rows = [("T1&nbsp;&nbsp;100 m", "0.9 R0.9" if what_if else "0.9 R0.4", "", False, ""),
+            ("T2&nbsp;&nbsp;150 m", " ".join(t2[:2]), "", True, ""),
+            ("T3&nbsp;&nbsp;175 m", "3.0 R1.9" if what_if else "3.0 R1.0", "", False, "")]
+    wind = ("4.0 m/s", "3:00") if what_if else ("2.0 m/s", "3:00")
+    y1, y2, y3 = BODY_Y + 192, BODY_Y + 304, BODY_Y + 416
+    half = (DW - 16) // 2
+    detail = (big_hold(DX, 240, "Up, mil", t2[0]) + big_hold(DX + 256, DW - 256, "Wind, mil" if what_if else "Wind, mil • in the gust", t2[1], t2[2]) +
+              step_pair(DX, y1, "Range", f"150{kit.CURSOR} m", typing=True) +
+              card(DX + half + 16, y1, half, 96, stacked([("Angle", CAP, CAPTION), ("level", VALUE, "#fff")])) +
+              step_pair(DX, y2, "What if" if what_if else "Wind", wind[0]) + step_pair(DX + half + 16, y2, "From", wind[1]) +
+              box(DX, y3, DW, 48, f'<div style="height:100%;display:flex;align-items:center;font-size:{CAP}px;'
+                                  f'color:{CAPTION}">10 m is 0.3 mil • 1 m/s is 0.4 mil • a 100 mm plate forgives '
+                                  f'10 m or 0.9 m/s</div>'))
+    acts = ([("Live", "2.0 / 3.5 from 3:00")] if what_if else []) + [("Add", "a target"), ("Send", "to the rifle")]
+    return screen(actions(acts) + status_lines3() + title_of("Resolver • TAC22-16") + list_rows_(rows) + detail)
+
+
+B29_TITLE = "35.29 The resolver, in Practice's place"
+def side(name, words, w=296):
+    """A reason beside a drawing."""
+    return col(w, note(f"<b>{name}.</b> {words}"))
+
+
+def B29():
+    return (proposal(B29_TITLE, "What do I hold now, and what if. Practice's list of targets stays, with its Send; the open "
+                                "target's answer is as large as a running clock's digits, and all it stands on is changed "
+                                "beside it, without leaving it.") +
+            row(col(1280, frame_label("LIVE: THE KESTREL'S WIND, THE ANSWER MOVES WITH IT"), resolver_framed()), top=28) +
+            row(col(1280, frame_label("WHAT IF: THE WIND CHANGED BY HAND; LIVE PUTS THE KESTREL'S BACK"), resolver_framed(True)),
+                top=48) +
+            row(side("The answer first", "Read at arm's length in sun: 140 px digits, about 12 mm. Small text in bright sun is "
+                     "what a user's review of the Kestrel's app complains of. Its two winds, the mean's and the gust's, are kept."),
+                side("Everything beside it", "The Kestrel keeps range, direction of fire and wind in menus under its answer. Here "
+                     "digits type the range, − and + step it by 5 m, the wind by 0.5 m/s and by half an hour of the clock; "
+                     "Angle takes the station's own tilt, as Aim does (35.3)."),
+                side("Live, or what if", "A wind changed here is a question, not the weather: it says so, no other page takes it, "
+                     "and Live is one tap. Applied Ballistics added a lock to stop its wind picker changing by accident."),
+                side("How sure to be", "What ten metres and one m/s are worth here, and how much of either the plate forgives: "
+                     "which of the two to measure again."), top=40) +
+            row(side("Left out, on purpose", "Hit probability: it needs the shooter's own spread, which nobody has measured. A "
+                     "moving target, a reticle. Truing stays under Rifles (35.16)."),
+                side("What is asked", "In Practice's place, as drawn, or a place of its own beside it? In its place: the list, the "
+                     "typing and Send are Practice's already, and the first page stays at six."), top=28))
+
+
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
@@ -2456,4 +2589,6 @@ BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.24_station_apps", "StationApps", B24_TITLE, B24),
           ("35.25_station_networks", "StationNetworks", B25_TITLE, B25),
           ("35.26_station_missing", "StationMissing", B26_TITLE, B26),
-          ("35.27_station_link", "StationLink", B27_TITLE, B27)]
+          ("35.27_station_link", "StationLink", B27_TITLE, B27),
+          ("35.28_station_corner", "StationCorner", B28_TITLE, B28),
+          ("35.29_station_resolver", "StationResolver", B29_TITLE, B29)]
