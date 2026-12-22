@@ -4,6 +4,7 @@
 #include "tm_pages.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "plex_fonts.h"
 #include "tm_platform.h"
@@ -25,11 +26,15 @@ typedef struct {
 } item_t;
 
 /* A list of settings: whole rows, three on the screen, the rest a scroll away */
+static void rows(const item_t *items, int n, int from) {
+    for (int i = 0; i < n; i++) {
+        tk_list_row(from + i, items[i].label, items[i].value, items[i].cb, items[i].user);
+    }
+}
+
 static void list(tk_page_t *page, const item_t *items, int n) {
     tk_list_begin(page, n);
-    for (int i = 0; i < n; i++) {
-        tk_list_row(i, items[i].label, items[i].value, items[i].cb, items[i].user);
-    }
+    rows(items, n, 0);
     tk_list_end();
 }
 
@@ -265,19 +270,24 @@ void tm_pages_left(tk_page_t *page) {
 /* ---- settings ------------------------------------------------------------------------------------------------------- */
 
 static void settings(tk_page_t *page) {
-    static const char *const OFF_AFTER[] = {"Off after 10 min", "Off after 30 min", "Stays on"};
-    char ready[48];
-    tm_update_t u = tm_platform_update();
-    snprintf(ready, sizeof ready, "%s is ready", u.version);
-    tk_title("Settings");
-    const item_t items[] = {
+    static const item_t ITEMS[] = {
         {"Sound", NULL, open_cb, TK_PAGE_SOUND},
         {"Microphone", NULL, open_cb, TK_PAGE_MICROPHONE},
         {"Screen", NULL, open_cb, TK_PAGE_SCREEN},
-        {"Power", OFF_AFTER[tm_settings()->off_after], open_cb, TK_PAGE_OFF_AFTER},
-        {"Version", u.state == TM_UPDATE_OFFERED ? ready : NULL, open_cb, TK_PAGE_VERSION},
+        {"Wi-Fi", NULL, open_cb, TK_PAGE_WIFI},
+        {"Power", NULL, open_cb, TK_PAGE_POWER_SETTINGS},
+        {"Version", NULL, open_cb, TK_PAGE_VERSION},
     };
-    list(page, items, sizeof items / sizeof items[0]);
+    const int n = sizeof ITEMS / sizeof ITEMS[0];
+    const tm_update_t u = tm_platform_update();
+    const int update = u.state == TM_UPDATE_OFFERED;
+    tk_title("Settings");
+    tk_list_begin(page, update + n);
+    if (update) {
+        tk_action_row(0, "Update available", u.version, open_cb, TK_PAGE_VERSION);
+    }
+    rows(ITEMS, n, update);
+    tk_list_end();
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
 }
 
@@ -376,19 +386,15 @@ static void mic_tell(float db, bool counts) {
     s_mic.quiet = 0.0f;
 }
 
-static void version_tick(void);
-static void version_gone(void);
 static void tone_tick(void);
 static void tone_gone(void);
 
 void tm_pages_gone(void) {
     s_mic.fill = NULL;
-    version_gone();
     tone_gone();
 }
 
 void tm_pages_tick(void) {
-    version_tick();
     tone_tick();
     if (!s_mic.fill) {
         return;
@@ -641,12 +647,155 @@ static void off_after(void) {
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
 }
 
-/* ---- the version, and the update ------------------------------------------------------------------------------------ */
+static void dark_after_cb(lv_event_t *e) {
+    tm_settings_t st = *tm_settings();
+    st.dark_after = (uint8_t)(intptr_t)lv_event_get_user_data(e);
+    tm_settings_set(&st);
+    tk_back();
+}
 
-static struct {
-    bool shown;
-    tm_update_t u;                      /* as drawn: drawn again when it changes */
-} s_version;
+static const char *const DARK_AFTER[] = {"1 min", "5 min", "10 min", "Never"};
+#define DARK_AFTERS     4
+
+static void dark_after(tk_page_t *page) {
+    const int v = tm_settings()->dark_after;
+    if (!page->value) {                     /* opened: the one in use on the screen */
+        page->value = 1;
+        page->first = v - (TK_ROWS - 1);
+    }
+    tk_title("Dark after");
+    tk_list_begin(page, DARK_AFTERS);
+    for (int i = 0; i < DARK_AFTERS; i++) {
+        tk_choice_row(i, DARK_AFTER[i], NULL, v == i, dark_after_cb, i);
+    }
+    tk_list_end();
+    tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+}
+
+#define POWER_WORDS_Y   326
+
+static void power_settings(void) {
+    static const char *const OFF_AFTER[] = {"10 min", "30 min", "Never"};
+    const int pct = tm_platform_battery_pct();
+    tk_title("Power");
+    tk_list_row(0, "Dark after", DARK_AFTER[tm_settings()->dark_after], open_cb, TK_PAGE_DARK_AFTER);
+    tk_list_row(1, "Off after", OFF_AFTER[tm_settings()->off_after], open_cb, TK_PAGE_OFF_AFTER);
+    if (pct >= 0) {
+        char a[40];
+        snprintf(a, sizeof a, "Battery %d%%%s", pct, tm_platform_charging() ? ", charging" : "");
+        tk_caption(POWER_WORDS_Y, a);
+    }
+    tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+}
+
+/* ---- asked before it is done (red) ---------------------------------------------------------------------------------- */
+
+typedef enum {
+    ASK_REMOTE,
+    ASK_FORGET,
+} ask_t;
+
+static void ask_cb(lv_event_t *e) {
+    if ((ask_t)(intptr_t)lv_event_get_user_data(e) == ASK_REMOTE) {
+        tm_platform_remote(true);
+    } else {
+        tm_platform_wifi_forget();
+    }
+    tk_back();
+}
+
+static void ask(ask_t what) {
+    static const struct {
+        const char *title, *first, *second, *does;
+    } WORDS[] = {
+        [ASK_REMOTE] = {"Remote control", "Anyone on the network", "can then control the timer", "Turn on"},
+        [ASK_FORGET] = {"Forget network", "The timer then waits", "to be set up again", "Forget"},
+    };
+    tk_title(WORDS[what].title);
+    tk_body(128, WORDS[what].first);
+    tk_body(166, WORDS[what].second);
+    tk_danger_target(236, WORDS[what].does, ask_cb, what);
+    tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+}
+
+/* ---- Wi-Fi ---------------------------------------------------------------------------------------------------------- */
+
+static void wifi_cb(lv_event_t *e) {
+    (void)e;
+    tm_platform_wifi_on(tm_platform_wifi().state == TM_WIFI_OFF);
+}
+
+static void remote_cb(lv_event_t *e) {
+    (void)e;
+    if (tm_platform_wifi().remote) {
+        tm_platform_remote(false);
+    } else {
+        tk_open(TK_PAGE_ASK, ASK_REMOTE);
+    }
+}
+
+static void forget_cb(lv_event_t *e) {
+    (void)e;
+    tk_open(TK_PAGE_ASK, ASK_FORGET);
+}
+
+static const char *wifi_words(const tm_wifi_t *w) {
+    if (!w->known) {
+        return "Not set up";
+    }
+    switch (w->state) {
+    case TM_WIFI_JOINED: return "Connected";
+    case TM_WIFI_JOINING: return "Connecting";
+    default: return w->gave_up ? "No network" : NULL;
+    }
+}
+
+static void wifi(void) {
+    const tm_wifi_t w = tm_platform_wifi();
+    tk_title("Wi-Fi");
+    tk_switch_row(0, "Wi-Fi", wifi_words(&w), w.state != TM_WIFI_OFF, false, wifi_cb);
+    if (w.known) {
+        tk_switch_row(1, "Remote\ncontrol", NULL, w.remote, true, remote_cb);
+        tk_danger_row(2, "Forget network", forget_cb, 0);
+    } else if (w.state == TM_WIFI_SET_UP) {
+        tk_list_row(1, "Set-up code", NULL, open_cb, TK_PAGE_WIFI_CODE);
+    }
+    tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+}
+
+#define CODE_SIDE       236             /* white, and the code in it with its quiet edge: black on white in any skin */
+#define CODE_EDGE       14
+#define CODE_Y          78
+
+static void wifi_code(void) {
+    const tm_wifi_t w = tm_platform_wifi();
+    tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+    if (w.state != TM_WIFI_SET_UP || !w.code[0]) {
+        tk_title("Set-up code");
+        tk_body(TM_ROUND_R - 42, "Set-up time is over");
+        tk_caption(TM_ROUND_R + 6, "switch Wi-Fi on to set it up");
+        return;
+    }
+    tk_caption(36, "Set-up code");
+    lv_obj_t *paper = lv_obj_create(tk_round);
+    lv_obj_remove_style_all(paper);
+    lv_obj_set_size(paper, CODE_SIDE, CODE_SIDE);
+    lv_obj_set_pos(paper, TM_ROUND_R - CODE_SIDE / 2, CODE_Y);
+    lv_obj_set_style_radius(paper, 10, 0);
+    lv_obj_set_style_bg_color(paper, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(paper, LV_OPA_COVER, 0);
+    lv_obj_set_clickable(paper, false);
+    lv_obj_t *code = lv_qrcode_create(paper);
+    lv_qrcode_set_size(code, CODE_SIDE - 2 * CODE_EDGE);
+    lv_qrcode_set_dark_color(code, lv_color_black());
+    lv_qrcode_set_light_color(code, lv_color_white());
+    lv_qrcode_update(code, w.code, (uint32_t)strlen(w.code));
+    lv_obj_center(code);
+    tk_caption(326, "scan it with the phone app");
+    tk_text(358, "ESP SoftAP Provisioning", &plex_24, TK_WHITE, 30);
+}
+
+/* ---- the version, and the update ------------------------------------------------------------------------------------ */
 
 static void check_cb(lv_event_t *e) {
     (void)e;
@@ -668,7 +817,6 @@ static const char *update_words(tm_update_state_t s) {
     case TM_UPDATE_NONE: return "this is the newest";
     case TM_UPDATE_NO_ANSWER: return "no answer from the network";
     case TM_UPDATE_WIFI_OFF: return "Wi-Fi is off";
-    case TM_UPDATE_NOT_SET_UP: return "Wi-Fi is not set up";
     case TM_UPDATE_FAILED: return "it did not install: this one stays";
     default: return "";
     }
@@ -676,13 +824,15 @@ static const char *update_words(tm_update_state_t s) {
 
 #define UPDATE_ROW      1               /* its row, under the name and the version */
 #define UPDATE_WORDS_Y  320
+#define UNDER_TAG_Y     364             /* the same words, under what did not start */
 
 static void version(void) {
     char name[40], ver[48], a[48];
     tm_platform_identity(name, sizeof name, ver, sizeof ver);
     tm_update_t u = tm_platform_update();
-    s_version.shown = true;
-    s_version.u = u;
+    char failed[32];
+    const bool fell_back = tm_platform_fell_back(failed, sizeof failed) && u.state != TM_UPDATE_INSTALLING;
+    const int words_y = fell_back ? UNDER_TAG_Y : UPDATE_WORDS_Y;
     tk_title("Version");
     tk_caption(104, name);
     tk_body(142, ver);
@@ -692,7 +842,7 @@ static void version(void) {
         break;
     case TM_UPDATE_OFFERED:
         tk_action_row(UPDATE_ROW, "Install", u.version, install_cb, 0);
-        tk_caption(UPDATE_WORDS_Y, "about a minute, then a restart");
+        tk_caption(words_y, "about a minute, then a restart");
         break;
     case TM_UPDATE_INSTALLING:              /* no way out: nothing is timed while the flash is written */
         if (u.percent >= 0) {
@@ -709,26 +859,20 @@ static void version(void) {
         tk_action_row(UPDATE_ROW, "Restart", a, restart_cb, 0);
         break;
     default:
-        tk_list_row(UPDATE_ROW, "Check for update", NULL, check_cb, 0);
-        tk_caption(UPDATE_WORDS_Y, update_words(u.state));
+        if (tm_platform_wifi().known) {
+            tk_list_row(UPDATE_ROW, "Check for update", NULL, check_cb, 0);
+            tk_caption(words_y, update_words(u.state));
+        } else {
+            tk_list_row(UPDATE_ROW, "Set up Wi-Fi", NULL, open_cb, TK_PAGE_WIFI);
+            tk_caption(words_y, "an update comes over it");
+        }
         break;
     }
+    if (fell_back) {
+        snprintf(a, sizeof a, "%s did not start", failed);
+        tk_tag_words(UPDATE_WORDS_Y - 4, a);
+    }
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
-}
-
-static void version_gone(void) {
-    s_version.shown = false;
-}
-
-static void version_tick(void) {
-    if (!s_version.shown) {
-        return;
-    }
-    tm_update_t u = tm_platform_update();
-    if (u.state != s_version.u.state || u.percent != s_version.u.percent) {
-        s_version.u = u;
-        tk_rebuild_soon();
-    }
 }
 
 /* ---- the review ----------------------------------------------------------------------------------------------------- */
@@ -891,7 +1035,49 @@ static void power(void) {
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
 }
 
+/* ---- what changes by itself ----------------------------------------------------------------------------------------- */
+
+static uint32_t s_shown_key;
+
+/* What the page shows of the network, the update and the battery, as one number */
+static uint32_t key_of(const tk_page_t *page) {
+    uint32_t key = 0;
+    switch (page->id) {
+    case TK_PAGE_SETTINGS:
+        return tm_platform_update().state == TM_UPDATE_OFFERED;
+    case TK_PAGE_VERSION: {
+        const tm_update_t u = tm_platform_update();
+        return (uint32_t)u.state | (uint32_t)(u.percent + 1) << 4 | (uint32_t)tm_platform_wifi().known << 12;
+    }
+    case TK_PAGE_WIFI:
+    case TK_PAGE_WIFI_CODE: {
+        const tm_wifi_t w = tm_platform_wifi();
+        for (const char *c = w.code; *c; c++) {
+            key = key * 31 + (uint8_t)*c;
+        }
+        return key << 6 | (uint32_t)w.state | (uint32_t)w.known << 3 | (uint32_t)w.gave_up << 4 | (uint32_t)w.remote << 5;
+    }
+    case TK_PAGE_POWER_SETTINGS:
+        return tk_battery_key();
+    default:
+        return 0;
+    }
+}
+
+void tm_pages_follow(void) {
+    const tk_page_t *page = tk_page();
+    if (!page || key_of(page) == s_shown_key) {
+        return;
+    }
+    if (page->id == TK_PAGE_WIFI_CODE && tm_platform_wifi().known) {
+        tk_back();                          /* the phone has given it its network */
+    } else {
+        tk_rebuild_soon();
+    }
+}
+
 void tm_pages_build(tk_page_t *page) {
+    s_shown_key = key_of(page);
     switch (page->id) {
     case TK_PAGE_MENU: menu(page); break;
     case TK_PAGE_START: start_choice(); break;
@@ -914,5 +1100,10 @@ void tm_pages_build(tk_page_t *page) {
     case TK_PAGE_POWER: power(); break;
     case TK_PAGE_OFF_AFTER: off_after(); break;
     case TK_PAGE_GOING_OFF: tm_ui_going_off_page(); break;
+    case TK_PAGE_WIFI: wifi(); break;
+    case TK_PAGE_WIFI_CODE: wifi_code(); break;
+    case TK_PAGE_ASK: ask((ask_t)page->arg); break;
+    case TK_PAGE_POWER_SETTINGS: power_settings(); break;
+    case TK_PAGE_DARK_AFTER: dark_after(page); break;
     }
 }

@@ -430,29 +430,27 @@ static void bubble(int y, int size, const char *words, bool tail) {
 }
 
 static void battery(void) {
-    int pct = tm_platform_battery_pct();
-    if (pct < 0) {
+    char a[16];
+    tk_battery_words(a, sizeof a);
+    if (!a[0]) {
         return;
     }
-    char a[16];
-    snprintf(a, sizeof a, "%d%%", pct);
     if (tk_battery_low()) {
         tk_battery();                   /* the tag, as in Standard */
     } else {
-        capsule(22, 34, 12, &plex_24, a, tk_colour(TK_ROLE_GROUND), 200, TK_CAPTION);
+        capsule(22, 34, 12, tk_caption_font(), a, tk_colour(TK_ROLE_GROUND), 200, TK_CAPTION);
     }
 }
 
 /* The caption at the foot, the battery in it: "String 3 · 82%"; beside it a tag to look at (late shots, a low battery) */
 static void foot(const char *words, const char *tag) {
-    char a[64], low[16];
-    int pct = tm_platform_battery_pct();
+    char a[64], pct[16];
+    tk_battery_words(pct, sizeof pct);
     if (tk_battery_low()) {
         snprintf(a, sizeof a, tag ? "%s, %s" : "%s", words, tag);
-        snprintf(low, sizeof low, "%d%%", pct);
-        tag = low;
-    } else if (pct >= 0) {
-        snprintf(a, sizeof a, "%s \xC2\xB7 %d%%", words, pct);
+        tag = pct;
+    } else if (pct[0]) {
+        snprintf(a, sizeof a, "%s \xC2\xB7 %s", words, pct);
     } else {
         snprintf(a, sizeof a, "%s", words);
     }

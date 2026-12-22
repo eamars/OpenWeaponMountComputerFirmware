@@ -15,6 +15,7 @@ typedef enum {
     TK_ROLE_PRESSED,            /* any target while a finger is on it */
     TK_ROLE_ACTION,             /* the screen's one main action, and its words */
     TK_ROLE_ACTION_INK,
+    TK_ROLE_SWITCH_OFF,         /* a switch that is off; on, it is the action's */
     TK_ROLE_TRACK,              /* a bar's or a ring's empty part */
     TK_ROLE_MARK_BACK,          /* the scroll mark's */
     TK_ROLE_STRUCK,

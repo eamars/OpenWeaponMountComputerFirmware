@@ -11,6 +11,9 @@
 /* Draw the page (in the run's task) */
 void tm_pages_build(tk_page_t *page);
 
+/* The page drawn again when what it shows has changed by itself (the network, the update, the battery) */
+void tm_pages_follow(void);
+
 /* The Microphone page's bar moved on, every 50 ms or so while it is open */
 void tm_pages_tick(void);
 

@@ -28,8 +28,9 @@ uint32_t tm_platform_beep_lead_ms(void);
 /* The battery, 0 to 100, or -1 when unknown: evened out over some seconds, as its voltage sags with every beep */
 int tm_platform_battery_pct(void);
 
-/* On a USB supply, so nothing is taken from the battery */
+/* On a USB supply, so nothing is taken from the battery; and whether the battery is being charged */
 bool tm_platform_on_usb(void);
+bool tm_platform_charging(void);
 
 /* A random number, for the random start */
 uint32_t tm_platform_random(void);
@@ -98,7 +99,31 @@ typedef struct {
 
 tm_update_t tm_platform_update(void);
 void tm_platform_update_check(void);
+/* The version that did not start, so the timer went back to the one before (ADR-029): false when there is none */
+bool tm_platform_fell_back(char *version, size_t size);
 void tm_platform_update_install(void);
+
+/* Wi-Fi, given its network from a phone (board 36.11) */
+typedef enum {
+    TM_WIFI_OFF,                /* the radio off: switched off, or its ten minutes to be set up or to join ran out */
+    TM_WIFI_SET_UP,             /* waiting for the phone: its code is there */
+    TM_WIFI_JOINING,
+    TM_WIFI_JOINED,
+} tm_wifi_state_t;
+
+typedef struct {
+    tm_wifi_state_t state;
+    bool known;                 /* it has been given a network */
+    bool gave_up;               /* off by itself: the network it knows was not joined in ten minutes */
+    bool remote;                /* the remote control over it is on */
+    char code[112];             /* waiting to be set up: what the phone's app scans */
+} tm_wifi_t;
+
+tm_wifi_t tm_platform_wifi(void);
+/* Each is done, and kept, apart: tm_platform_wifi tells when it is so */
+void tm_platform_wifi_on(bool on);
+void tm_platform_wifi_forget(void);
+void tm_platform_remote(bool on);
 
 /* A press felt: the vibration motor for ms; returns at once */
 void tm_platform_buzz(uint32_t ms);

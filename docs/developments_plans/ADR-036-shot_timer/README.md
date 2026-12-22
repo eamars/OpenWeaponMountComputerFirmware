@@ -186,7 +186,7 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    | 36.8 | The states and the buttons: IPSC and PRS, and what the timer keeps |
    | 36.9 | The states and the buttons: the Companion, and its link (ADR-037) |
    | 36.10 | Her timer, alive: the screens in the girls' skins, moving (drawn in the editions only) |
-   | 36.11 | Carried over from the unit's menu (a proposal) |
+   | 36.11 | Carried over from the unit's menu: Wi-Fi, Dark after, charging, an update first |
 
    They are drawn by `boards/timer_boards.py` in the station's frame and with its board check, plus a check of its own:
    no words or targets off the round or under a button's word. They sit on their own canvas.
@@ -329,12 +329,16 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
 
 ## What is left before it closes
 
-Built and proven on the StopWatch ([progress.md](progress.md)): everything on boards 36.0 to 36.5, 36.8 and 36.10 but From
-the range.
+Built and proven on the StopWatch ([progress.md](progress.md)): everything on boards 36.0 to 36.5, 36.8, 36.10 and
+36.11 but From the range.
 
-**The unit's settings the timer lacks** (the owner asked for the check, 2026-12-22): [settings.md](settings.md) holds every
-row of the unit's against the timer's. Six belong on it, Wi-Fi first, since without it nobody can give a timer a network.
-Drawn on board 36.11, not yet approved.
+**The unit's settings the timer lacked** (the owner asked for the check and approved board 36.11, 2026-12-22):
+[settings.md](settings.md) holds every row of the unit's against the timer's. Six belonged on it and are built. Left: a
+phone giving the timer its network from the new Set-up code page, which only the owner's hands can do.
+
+**The timer loses 10 to 35 ms of sound now and then** (found 2026-12-22, [progress.md](progress.md)): about once in 7
+minutes, and the times after it in that string are off by it. To be fixed before the range, where its times are held
+against a commercial timer's.
 
 **At a range, the owner holding it** (step 3)
 - The beep: its level at 1 m and at the shooter's ear, at 2.7 kHz and at the 1.9 kHz the finder picks, and heard through

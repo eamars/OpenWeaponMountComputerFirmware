@@ -432,3 +432,41 @@ what was built:
   a setting that can do harm. The mark is white, since a yellow mark on the timer is a button's.
 
 White on Standard's orange measures 2.7 to 1: the unit's own button, kept the same.
+
+## The unit's settings the timer lacked, built (2026-12-22)
+
+Board 36.11, approved by the owner: the Wi-Fi page (on or off, the set-up code, Remote control, Forget network), Dark
+after, the bolt while it charges, an update as Settings' first row, and the version that did not start.
+
+**On the StopWatch**, each page as the board draws it, in the owner's skin:
+- Remote control off and on again, on only after its question; Back from either question changes nothing. Wi-Fi off and on.
+- Dark after at 1 min: awake at 56 s, dark at 64 s; kept over a restart; put back to 5 min.
+- `timer_drill` did not pass: see the fault below. It is not from these pages.
+
+**On a PC only**, by touch through LVGL: Forget, the set-up code and its page closing once a network is given, the set-up
+time over, an update offered, a version that did not start, never dark, dark and off due together (it goes off). The code
+as drawn reads right in all three skins (a decoder's reading of the picture).
+
+**What only the StopWatch showed**
+- Near full, the charger works in bursts: its pin said charging, not, and charging again, up to 16 s apart. The timer says
+  "charging" for a minute after it last did, and stops at once without USB.
+- After Wi-Fi is switched on again the shared service says "not connected" until it has joined, though it is trying all the
+  time: the page says Connecting. "No network" is for when it has given up, after ten minutes.
+
+**Found on the way:** the scroll mark was bright along its whole length, so it never said where a list was. It set the part
+of LVGL's arc that is not drawn; now it moves.
+
+**A fault found by the drill, older than these pages, open: the timer loses 10 to 35 ms of sound now and then.** Every
+time of a run is counted in the microphone's samples, so from such a moment on a string's times are off by it.
+- Seen as five shots 9 ms late where every other string has them 1 ms early, and as shots 3 to 5 of another. The log's
+  line for each second of samples then came 1010 ms after the last one, not 1000.
+- By that line in every log kept: 3 times in 8 drills before these pages were built, twice in 4 after; the first at 19:19
+  the same day. About once in 7 minutes of listening.
+- The sound's buffers hold 20 ms (4 of 240 samples), so whatever keeps its task waiting longer loses samples. What
+  does is not known yet.
+- The fix to try: keep what the microphone gives in a longer buffer, filled as it arrives, and count what is lost, so a
+  loss is never silent. `timer_drill` then fails on any.
+
+**Two drills also counted a shot too many:** one tick each at -25 dB. A drill lowers the line to -27 dB to hear its own
+clicks; seconds with nothing of the timer's in them had such ticks too, at random, and nothing follows its clicks (six
+seconds that held the same moment after a click read the room's floor, -57 dB). They are the room's.

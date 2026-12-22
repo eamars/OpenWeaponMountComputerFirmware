@@ -4,7 +4,7 @@
 
 The frame, the fonts and the board check are the planning station's (ADR-035's station_boards.py): one look across
 the station and the timer. Boards 36.0 to 36.5, 36.8 and 36.10 are approved (2026-12-22); 36.6, 36.7 and 36.9 are
-proposals, ADR-037's, and 36.11 is one of ADR-036's. The screen is AMOLED, so it is black with
+proposals, ADR-037's. The screen is AMOLED, so it is black with
 light words, as the unit's is; the boards around it are bright, as the station's are."""
 import argparse
 import base64
@@ -215,9 +215,10 @@ def action_row(i, label, value="", y0=ROW_Y0, bg=ACTION):
 
 
 # The unit's mark of a setting that can do harm; white, for a yellow mark on the timer is a button's
-CAREFUL = ('<svg width="26" height="24" viewBox="0 0 26 24" style="display:inline-block;margin-left:10px;'
-           'vertical-align:-3px"><path d="M13 2.5 L24 21.5 H2 Z M13 9.5 V14.5 M13 18 V18.2" fill="none" stroke="#fff" '
-           'stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+CAREFUL = ('<svg width="28" height="25" viewBox="0 0 28 25" style="display:inline-block;margin-left:7px;vertical-align:-3px">'
+           '<path d="M14 0 C15.2 0 16 .7 16.6 1.7 L27.4 21 C28.4 23 27.4 25 25.2 25 H2.8 C.6 25 -.4 23 .6 21 L11.4 1.7 '
+           f'C12 .7 12.8 0 14 0 Z" fill="#fff"/><path d="M14 8 V14.5 M14 19 V19.1" stroke="{GREY}" stroke-width="3.6" '
+           'stroke-linecap="round"/></svg>')
 
 
 def switch_row(i, label, on, value="", careful=False, y0=ROW_Y0):
@@ -762,7 +763,7 @@ def B4():
 def settings_page():
     inner = (menu_title("Settings") + list_row(0, "Sound") + list_row(1, "Microphone") +
              list_row(2, "Screen"))
-    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 5))
+    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 6))
 
 
 def screen_page():
@@ -841,8 +842,8 @@ def B5():
     return (approved(B5_TITLE, "Settings are few: the timer is a timer. And the times it would be wrong to trust "
                                "it, drawn so they are seen.") +
             row(cell(settings_page(), "Settings",
-                     "Sound, Microphone, Screen, Power and Version: the timer's own, under the menu of every timer. A "
-                     "newer firmware is said on the Version row (v1.6.0 is ready); nothing pops up."),
+                     "Sound, Microphone, Screen, Wi-Fi, Power and Version: the timer's own, under the menu of every timer. A "
+                     "newer firmware is a first row of its own (36.11); nothing pops up."),
                 cell(timer_choice(), "Timer",
                      "Which timer this is, the one in use ticked, from the Timer row of every timer's menu. A tap "
                      "picks and goes back; that timer's Ready comes up."),
@@ -1555,7 +1556,14 @@ TIMER_SETTINGS_TREE = ttree(
     tn("Screen", "",
        tn("Skin", tch("Standard", "Claude", "DeepSeek", d="Standard", note="restarts"), k="page"),
        tn("Brightness", tch("10 to 100%", d="80%"), k="page"), k="page"),
-    tn("Power", tch("Off after 10 min", "30 min", "Never", d="30 min"), k="page"),
+    tn("Wi-Fi", tch("On", "Off", d="On", note="and how it stands"),
+       tn("Set-up code", tch(note="while it has no network; scanned with the phone"), k="page"),
+       tn("Remote control", tch("On", "Off", d="Off", note="asks before it is turned on")),
+       tn("Forget network", tch(note="asks first"), k="reset"), k="page", board="36.11"),
+    tn("Power", tch(note="the battery, and whether it charges"),
+       tn("Dark after", tch("1 min", "5 min", "10 min", "Never", d="5 min"), k="page"),
+       tn("Off after", tch("10 min", "30 min", "Never", d="30 min", note="on battery"), k="page"), k="page",
+       board="36.11"),
     tn("Version", tch(note="the timer's name; Check for update, Install, Restart"), k="page"), board="36.5")
 
 STATION_TREE = ttree(
@@ -1658,8 +1666,8 @@ def wifi_code():
 
 
 def asks_remote():
-    inner = (menu_title("Remote control") + tc(116, "Anyone on the network", BODY) + tc(156, "can then control the timer", BODY) +
-             list_row(1, "Turn on", bg=DANGER, y0=128))
+    inner = (menu_title("Remote control") + tc(128, "Anyone on the network", BODY) + tc(166, "can then control the timer", BODY) +
+             list_row(1, "Turn on", bg=DANGER, y0=132))
     return device(inner, yellow="Back", status="")
 
 
@@ -1679,6 +1687,11 @@ BOLT = ('<svg width="14" height="22" viewBox="0 0 14 22" style="display:inline-b
 
 
 def ready_charging():
+    if sb.SKIN != "standard":               # her Ready: the timer's name at the top, the battery with the caption at the foot
+        name = tap(R - 62, 62, 124, 48, centred(f"PRS{DOWN}", BODY), radius=24).replace("--tap:1;", "")
+        inner = (name + number(mmss(PRS_STAGE)) + tc(LINE_Y, "warns at 30 s and 10 s left", CAP, CAPTION) +
+                 tc(344, f"Stage time · 82%{BOLT}", CAP, CAPTION))
+        return device(inner, blue="Ready", status="")
     inner = (tc(CAP_Y, "Stage time", CAP, CAPTION) + number(mmss(PRS_STAGE)) +
              tc(LINE_Y, "warns at 30 s and 10 s left", CAP, CAPTION) + pill("PRS"))
     return device(inner, blue="Ready", status=f"82%{BOLT}")
@@ -1693,8 +1706,8 @@ def version_fell_back():
 
 
 def B11():
-    return (proposal(B11_TITLE, "Every setting of the unit's was held against the timer's (settings.md). These six belong "
-                                "on the timer too, in the unit's words. Settings becomes: Update available (when there is "
+    return (approved(B11_TITLE, "What the unit's menu had and the timer's lacked (settings.md), in the unit's words. "
+                                "Settings is: Update available (when there is "
                                 "one), Sound, Microphone, Screen, Wi-Fi, Power, Version.") +
             row(cell(wifi_page(known=False), "Wi-Fi, not set up yet",
                      "A new timer. The first row is the switch, orange when on, and says how Wi-Fi stands; Set-up code is "
@@ -1704,7 +1717,8 @@ def B11():
                      "skin, so any phone reads it. Open for 10 minutes after Wi-Fi is switched on; then it says so."),
                 gap=80) +
             row(cell(wifi_page(), "Wi-Fi, once it has a network",
-                     "Connected, connecting or no network. Switched off, the radio takes nothing from the battery for a "
+                     "Connected or Connecting; after ten minutes without its network it gives up, and the switch is off with "
+                     "No network beside it. Switched off, the radio takes nothing from the battery for a "
                      "day at a range. Remote control has the unit's mark of a setting that can do harm. Forget network, in "
                      "red, asks first."),
                 cell(asks_remote(), "Remote control asks first",
@@ -1716,11 +1730,10 @@ def B11():
                      "The unit's Idle timeout, its four choices; Never is one scroll down, for a timer on a barricade "
                      "whose stage time is read between shooters."), gap=80) +
             row(cell(ready_charging(), "Charging, said",
-                     "A bolt beside the battery, while a run can start. The green light stays off, and nothing said it "
-                     "before."),
+                     "A bolt beside the battery, while a run can start; the green light stays off."),
                 cell(settings_offered(), "An update, first",
-                     "The first row of Settings, in orange, and only when there is one, as on the unit. Now it is on "
-                     "Version, the last row, out of sight."), gap=80) +
+                     "The first row of Settings, in orange, and only when there is one, as on the unit. It opens "
+                     "Version, where Install is."), gap=80) +
             row(cell(version_fell_back(), "A firmware that did not start",
                      "The timer went back to the one before by itself (ADR-029), and says which one failed; it is not "
                      "offered again.", ), gap=80))

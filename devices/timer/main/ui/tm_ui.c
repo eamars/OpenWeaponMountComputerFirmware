@@ -212,7 +212,7 @@ static void prs(const tm_run_t *r) {
 
 /* ---- the screen dark while nothing is done ---------------------------------------------------------------------------- */
 
-static uint32_t s_idle_ms = TM_IDLE_MS;
+static uint32_t s_idle_ms;              /* a time in the setting's place: 0, none */
 static lv_obj_t *s_night;               /* over everything while dark: black, so nothing is drawn, and it takes the
                                          * touch that wakes, until that finger is lifted */
 static bool s_dark;
@@ -383,18 +383,32 @@ static void off_tick(uint32_t idle) {
     }
 }
 
+/* 0: never */
+static uint32_t dark_after_ms(void) {
+    if (s_idle_ms) {
+        return s_idle_ms;
+    }
+    switch ((tm_dark_after_t)tm_settings()->dark_after) {
+    case TM_DARK_1_MIN: return 60 * 1000;
+    case TM_DARK_10_MIN: return 10 * 60 * 1000;
+    case TM_DARK_NEVER: return 0;
+    default: return 5 * 60 * 1000;
+    }
+}
+
 static void idle_tick(void) {
     if (tm_run_get()->state != TM_STATE_READY) {
         tm_ui_wake();                       /* a run is seen, whatever started it; and the time counts from its end */
         return;
     }
-    uint32_t idle = lv_display_get_inactive_time(lv_display_get_default());
+    uint32_t idle = lv_display_get_inactive_time(lv_display_get_default()), after = dark_after_ms();
+    off_tick(idle);                         /* first: due together, it goes off */
     if (!s_dark && !s_off_at) {
         if (s_fade_at) {
             if (fade(s_fade_at)) {
                 go_dark();
             }
-        } else if (idle >= s_idle_ms && tm_platform_update().state != TM_UPDATE_INSTALLING) {
+        } else if (after && idle >= after && tm_platform_update().state != TM_UPDATE_INSTALLING) {
             s_fade_at = lv_tick_get();
             night(LV_OPA_TRANSP);
             if (tm_her_on()) {
@@ -402,10 +416,11 @@ static void idle_tick(void) {
             }
         }
     }
-    off_tick(idle);
 }
 
 /* ---- the screen ----------------------------------------------------------------------------------------------------- */
+
+static uint32_t s_battery_shown;        /* tk_battery_key(), as drawn */
 
 void tk_rebuild(void) {
     if (!tk_round) {
@@ -419,6 +434,7 @@ void tk_rebuild(void) {
         tk_close_all();                     /* a page is for Ready: a run started from elsewhere takes the screen */
     }
     s_clock_shown = countdown_key(r);
+    s_battery_shown = tk_battery_key();
     if (tk_page()) {
         if (tm_her_on() && tk_page()->id != TK_PAGE_GOING_OFF) {
             tm_her_page();
@@ -433,14 +449,29 @@ void tk_rebuild(void) {
     }
 }
 
+/* A change drawn as it comes, but not under a finger: drawn again, the screen would lose its tap */
+#define SETTLED_MS      100
+
+static bool battery_changed(void) {
+    uint32_t now = tk_battery_key(), was = s_battery_shown;
+    int by = (int)(now >> 1) - (int)(was >> 1);
+    return (now & 1) != (was & 1) || by > 1 || by < -1;     /* a percent to and fro is not one */
+}
+
 static void clock_cb(lv_timer_t *t) {
     (void)t;
     idle_tick();
     if (s_dark) {
         return;
     }
+    if (lv_display_get_inactive_time(lv_display_get_default()) >= SETTLED_MS) {
+        tm_pages_follow();
+    }
     tm_pages_tick();
     const tm_run_t *r = tm_run_get();
+    if (r->state == TM_STATE_READY && !tk_page() && battery_changed()) {
+        tk_rebuild_soon();
+    }
     if (r->state == TM_STATE_RUNNING && r->timer == TM_TIMER_PRS && !tk_page() && countdown_key(r) != s_clock_shown) {
         tk_rebuild_soon();
     }

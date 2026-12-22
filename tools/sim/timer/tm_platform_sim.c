@@ -51,6 +51,51 @@ bool tm_platform_on_usb(void) {
     return s_usb;
 }
 
+static bool s_charging, s_fell_back;
+static tm_wifi_t s_wifi = {.state = TM_WIFI_JOINED, .known = true};
+
+bool tm_platform_charging(void) {
+    return s_charging;
+}
+
+void sim_timer_charging(bool on) {
+    s_charging = on;
+}
+
+bool tm_platform_fell_back(char *version, size_t size) {
+    snprintf(version, size, "v1.6.0");
+    return s_fell_back;
+}
+
+void sim_timer_fell_back(bool on) {
+    s_fell_back = on;
+}
+
+/* The state as a number of tm_wifi_state_t; the code is a timer's that is not real */
+void sim_timer_wifi(int state, bool known, bool gave_up) {
+    s_wifi.state = (tm_wifi_state_t)state;
+    s_wifi.known = known;
+    s_wifi.gave_up = gave_up;
+    snprintf(s_wifi.code, sizeof s_wifi.code, "%s", state == TM_WIFI_SET_UP ?
+             "{\"ver\":\"v1\",\"name\":\"OWMC_TIMER_7654321\",\"pop\":\"1a2b3c4d\",\"transport\":\"softap\"}" : "");
+}
+
+tm_wifi_t tm_platform_wifi(void) {
+    return s_wifi;
+}
+
+void tm_platform_wifi_on(bool on) {
+    sim_timer_wifi(!on ? TM_WIFI_OFF : s_wifi.known ? TM_WIFI_JOINING : TM_WIFI_SET_UP, s_wifi.known, false);
+}
+
+void tm_platform_wifi_forget(void) {
+    sim_timer_wifi(TM_WIFI_SET_UP, false, false);
+}
+
+void tm_platform_remote(bool on) {
+    s_wifi.remote = on;
+}
+
 /* The state as a number of tm_update_state_t, the percent installed */
 void sim_timer_update(int state, int percent) {
     s_update = (tm_update_t){.state = (tm_update_state_t)state, .percent = percent};

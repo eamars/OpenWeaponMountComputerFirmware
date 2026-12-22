@@ -6,7 +6,9 @@
 #include <stdio.h>
 
 #include "esp_heap_caps.h"
+#include "common.h"
 #include "esp_log.h"
+#include "rc_net.h"
 #include "wifi.h"
 #include "wifi_port.h"
 #include "wifi_provision.h"
@@ -42,7 +44,27 @@ esp_err_t wifi_port_networks_open(nvs_handle_t *h) {
     return ESP_ERR_NOT_SUPPORTED;
 }
 
+#define REMOTE_NS   "tm_rc"
+
+typedef struct {
+    bool wifi;
+} remote_config_t;
+
+static remote_config_t s_remote;
+
+bool tm_network_remote(void) {
+    return s_remote.wifi;
+}
+
+esp_err_t tm_network_set_remote(bool on) {
+    s_remote.wifi = on;
+    rc_net_set_enabled(on);
+    return save_config(REMOTE_NS, &s_remote, sizeof s_remote);
+}
+
 esp_err_t tm_network_start(void) {
+    static const remote_config_t OFF = {.wifi = false};
+    load_config(REMOTE_NS, &s_remote, &OFF, sizeof s_remote);
     return wifi_init();
 }
 
@@ -50,7 +72,10 @@ tm_network_t tm_network(void) {
     tm_network_t n = {.state = "off"};
     wifi_status_t s = wifi_get_status();
     snprintf(n.host, sizeof n.host, "%s", wifi_get_hostname());
-    if (!s.enabled || s.expired) {
+    n.known = s.provisioned;
+    n.on = s.enabled && !s.expired;
+    n.ran_out = s.enabled && s.expired;
+    if (!n.on) {
         return n;
     }
     switch (s.state) {

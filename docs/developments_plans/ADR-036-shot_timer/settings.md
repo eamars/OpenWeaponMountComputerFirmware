@@ -2,14 +2,14 @@
 
 Every row of the unit's settings pages (2026-12-22, from the code: `devices/rifle/main/ui/settings` and the rows other
 modules add), and what the timer has for it, as ADR-035 did for the station. The owner asked "to see if there is anything
-missing in the menu that you should carry over to the shot timer". **On the timer:** it has it. **Missing:** it belongs
-there; proposed on board 36.11. **The unit's alone:** nothing on the timer for it to set.
+missing in the menu that you should carry over to the shot timer". **On the timer:** it has it. **Was missing:** it belongs
+there, and is built as board 36.11 draws it (approved by the owner the same day). **The unit's alone:** nothing on the timer for it to set.
 
-## Missing on the timer
+## Was missing on the timer
 
 In the order they matter.
 
-| # | On the unit | On the timer today | Proposed |
+| # | On the unit | On the timer before | Built |
 |---|---|---|---|
 | 1 | **Wi-Fi:** on or off, Set-up QR code, its state, Forget network | None of it on a screen. The set-up code is only on the bring-up check, which the remote control opens from a PC. So a timer can't be given a network by its owner, and its updates need one; nor can its radio be switched off for a day at a range | **Wi-Fi** in Settings: on or off with its state, Set-up code while it has no network, Forget network once it has one (asks first) |
 | 2 | **Wi-Fi remote control:** a switch, off at first, that asks before it is turned on | Off at first, but switched only from a PC, and no screen says it is on | **Remote control** on the Wi-Fi page, once there is a network: a switch with the unit's mark of a setting that can do harm, asked before it is turned on |

@@ -17,7 +17,6 @@
 #include "esp_lvgl_port.h"
 #include "esp_system.h"
 #include "esp_timer.h"
-#include "common.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -44,15 +43,6 @@
 /* The command being run: where its reply goes, and its lines before the reply (a snap's). One command at a time,
  * over USB or Wi-Fi: execute() holds s_one while it runs */
 static SemaphoreHandle_t s_one;
-
-/* The remote control over Wi-Fi, switched on by `wifi rc 1` and kept: off at first, since anyone on the network could
- * then send commands (as the unit's switch) */
-#define CONFIG_NS "tm_rc"
-typedef struct {
-    bool wifi;
-} tm_rc_config_t;
-static const tm_rc_config_t CONFIG_DEFAULT = {.wifi = false};
-static tm_rc_config_t s_config;
 static char *s_reply;
 static size_t s_reply_size;
 static rc_line_fn s_write;
@@ -99,7 +89,7 @@ static void cmd_state(void) {
           p.pmic ? "yes" : "no", p.expander ? "yes" : "no", p.battery_mv, p.vin_mv, p.charging,
           tm_board_button_down(TM_BUTTON_ID_YELLOW), tm_board_button_down(TM_BUTTON_ID_BLUE),
           (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
-          esp_timer_get_time() / 1000000, reset_name(esp_reset_reason()), tm_network().state, s_config.wifi, tm_ui_dark());
+          esp_timer_get_time() / 1000000, reset_name(esp_reset_reason()), tm_network().state, tm_network_remote(), tm_ui_dark());
 }
 
 static void cmd_lastreset(void) {
@@ -591,9 +581,7 @@ static void cmd_wifi(int argc, char **argv) {
     if (argc == 2 && (strcmp(argv[1], "on") == 0 || strcmp(argv[1], "off") == 0)) {
         tm_network_radio(strcmp(argv[1], "on") == 0);
     } else if (argc == 3 && strcmp(argv[1], "rc") == 0) {
-        s_config.wifi = atoi(argv[2]) != 0;
-        esp_err_t err = save_config(CONFIG_NS, &s_config, sizeof s_config);
-        rc_net_set_enabled(s_config.wifi);
+        esp_err_t err = tm_network_set_remote(atoi(argv[2]) != 0);
         if (err != ESP_OK) {
             reply("@err wifi rc not saved: %s", esp_err_to_name(err));
             return;
@@ -605,7 +593,7 @@ static void cmd_wifi(int argc, char **argv) {
         return;
     }
     tm_network_t n = tm_network();
-    reply("@ok wifi=%s rc=%d host=%s.local ip=%s setup=%s pop=%s", n.state, s_config.wifi, n.host,
+    reply("@ok wifi=%s rc=%d host=%s.local ip=%s setup=%s pop=%s", n.state, tm_network_remote(), n.host,
           n.address[0] ? n.address : "-", n.setup_name[0] ? n.setup_name : "-", n.pop[0] ? n.pop : "-");
 }
 
@@ -812,10 +800,9 @@ void tm_remote_start(void) {
 }
 
 void tm_remote_start_wifi(void) {
-    load_config(CONFIG_NS, &s_config, &CONFIG_DEFAULT, sizeof s_config);
     if (rc_net_init(&NET) != ESP_OK) {
         printf("remote control over Wi-Fi: no memory\n");
         return;
     }
-    rc_net_set_enabled(s_config.wifi);
+    rc_net_set_enabled(tm_network_remote());
 }

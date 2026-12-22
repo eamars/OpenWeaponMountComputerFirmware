@@ -82,10 +82,11 @@ void tm_platform_identity(char *name, size_t name_size, char *version, size_t ve
 
 #define USB_MV          4000
 #define POWER_READ_MS   1000            /* the power manager asked no more often */
+#define CHARGED_LATELY_MS 60000         /* near full the charger works in bursts, up to 16 s apart (measured) */
 
 static struct {
-    int64_t at_us;
-    bool known, usb;
+    int64_t at_us, charged_us;
+    bool known, usb, charging;
     float pct;
 } s_power;
 
@@ -97,6 +98,10 @@ static void power_read(void) {
     s_power.at_us = now;
     tm_board_power_t p = tm_board_power();
     s_power.usb = p.pmic && p.vin_mv >= USB_MV;
+    if (p.charging) {
+        s_power.charged_us = now;
+    }
+    s_power.charging = s_power.usb && s_power.charged_us && now - s_power.charged_us < CHARGED_LATELY_MS * 1000LL;
     if (!p.pmic || p.battery_mv == 0) {
         s_power.known = false;
         return;
@@ -117,6 +122,11 @@ bool tm_platform_on_usb(void) {
     return s_power.usb;
 }
 
+bool tm_platform_charging(void) {
+    power_read();
+    return s_power.charging;
+}
+
 uint32_t tm_platform_random(void) {
     return esp_random();
 }
@@ -126,6 +136,9 @@ uint32_t tm_platform_random(void) {
 #define SETTINGS_NS     "tm_cfg"
 #define DUE_RUN         (1u << 0)
 #define DUE_SETTINGS    (1u << 1)
+#define DUE_WIFI        (1u << 2)
+#define DUE_FORGET      (1u << 3)
+#define DUE_REMOTE      (1u << 4)
 
 static SemaphoreHandle_t s_keep_lock;
 static TaskHandle_t s_keep_task;
@@ -133,6 +146,7 @@ static tm_kept_t s_keep_asked;          /* the latest asked, under s_keep_lock *
 static size_t s_keep_size;
 static tm_settings_t s_settings_asked;
 static size_t s_settings_size;
+static volatile bool s_wifi_asked, s_remote_asked;      /* the latest asked */
 
 static void keep_task(void *arg) {
     (void)arg;
@@ -159,6 +173,18 @@ static void keep_task(void *arg) {
             esp_err_t err = save_config(SETTINGS_NS, &st, size);
             if (err != ESP_OK) {
                 ESP_LOGE(TAG, "the settings were not kept: %s", esp_err_to_name(err));
+            }
+        }
+        if (due & DUE_WIFI) {
+            tm_network_radio(s_wifi_asked);
+        }
+        if (due & DUE_FORGET) {
+            tm_network_forget();
+        }
+        if (due & DUE_REMOTE) {
+            esp_err_t err = tm_network_set_remote(s_remote_asked);
+            if (err != ESP_OK) {
+                ESP_LOGE(TAG, "the remote control's setting was not kept: %s", esp_err_to_name(err));
             }
         }
     }
@@ -211,6 +237,42 @@ bool tm_platform_settings_load(tm_settings_t *s, const tm_settings_t *defaults, 
     return load_config_grown(SETTINGS_NS, s, defaults, size, 8) == ESP_OK;
 }
 
+static void ask_apart(uint32_t due) {
+    if (keep_ready()) {
+        xTaskNotify(s_keep_task, due, eSetBits);
+    }
+}
+
+tm_wifi_t tm_platform_wifi(void) {
+    const tm_network_t n = tm_network();
+    tm_wifi_t w = {.known = n.known, .gave_up = n.known && n.ran_out, .remote = tm_network_remote()};
+    if (!n.on) {
+        w.state = TM_WIFI_OFF;
+    } else if (!n.known) {
+        w.state = TM_WIFI_SET_UP;
+        snprintf(w.code, sizeof w.code, "%s", n.qr);
+    } else if (strcmp(n.state, "connected") == 0) {
+        w.state = TM_WIFI_JOINED;
+    } else {
+        w.state = TM_WIFI_JOINING;          /* with its radio on it tries all the time, until it gives up */
+    }
+    return w;
+}
+
+void tm_platform_wifi_on(bool on) {
+    s_wifi_asked = on;
+    ask_apart(DUE_WIFI);
+}
+
+void tm_platform_wifi_forget(void) {
+    ask_apart(DUE_FORGET);
+}
+
+void tm_platform_remote(bool on) {
+    s_remote_asked = on;
+    ask_apart(DUE_REMOTE);
+}
+
 void tm_platform_shot_line(float line_db) {
     tm_audio_listen(24 * 3600, line_db);
 }
@@ -254,6 +316,10 @@ tm_update_t tm_platform_update(void) {
     case OTA_STATUS_FAILED: u.state = TM_UPDATE_FAILED; break;
     }
     return u;
+}
+
+bool tm_platform_fell_back(char *version, size_t size) {
+    return firmware_check_fell_back(version, size);
 }
 
 void tm_platform_update_check(void) {

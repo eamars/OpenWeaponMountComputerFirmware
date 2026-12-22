@@ -8,6 +8,9 @@ void sim_timer_set_ms(uint64_t ms);
 
 void sim_timer_battery(int pct);
 void sim_timer_usb(bool usb);
+void sim_timer_charging(bool on);
+void sim_timer_fell_back(bool on);
+void sim_timer_wifi(int state, bool known, bool gave_up);
 void sim_timer_clock(uint32_t add_s);
 void sim_timer_update(int state, int percent);
 

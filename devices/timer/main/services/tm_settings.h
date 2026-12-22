@@ -45,6 +45,13 @@ typedef enum {
     TM_OFF_NEVER = 2,
 } tm_off_after_t;
 
+typedef enum {
+    TM_DARK_1_MIN = 0,
+    TM_DARK_5_MIN = 1,
+    TM_DARK_10_MIN = 2,
+    TM_DARK_NEVER = 3,
+} tm_dark_after_t;
+
 #define TM_BRIGHT_MIN       10      /* percent */
 #define TM_BRIGHT_MAX       100
 #define TM_BRIGHT_STEP      10
@@ -71,6 +78,7 @@ typedef struct {
     uint8_t off_after;          /* tm_off_after_t: in Ready, on its battery, nothing done */
     uint16_t tone_hz;           /* the beep's tone, as found (36.4); 0: TM_BEEP_HZ */
     uint32_t par_ms;            /* IPSC, for practice: a beep this long after the start's; 0: none */
+    uint8_t dark_after;         /* tm_dark_after_t: the screen, in Ready, nothing done */
 } tm_settings_t;
 
 /* The settings in use: read in the run's task */

@@ -66,6 +66,11 @@ typedef enum {
     TK_PAGE_OFF_AFTER,
     TK_PAGE_GOING_OFF,          /* arg: 1 when it goes by itself, so a press calls it off */
     TK_PAGE_POWER,              /* the red button held: over any screen, a run's too */
+    TK_PAGE_WIFI,
+    TK_PAGE_WIFI_CODE,          /* what the phone scans */
+    TK_PAGE_ASK,                /* arg: what is asked before it is done */
+    TK_PAGE_POWER_SETTINGS,
+    TK_PAGE_DARK_AFTER,
 } tk_page_id_t;
 
 typedef struct {
@@ -86,6 +91,9 @@ void tk_number(const char *figures, uint32_t colour);
 void tk_middle(const char *words);
 void tk_working(int y, const char *words);
 void tk_battery(void);
+void tk_battery_words(char *out, size_t size);  /* "82%", and a bolt while it is charged; "" when not known */
+uint32_t tk_battery_key(void);                  /* what they say, so a change is seen */
+const lv_font_t *tk_caption_font(void);         /* 24, with the bolt */
 bool tk_battery_low(void);                      /* under 10%: a tag to look at */
 void tk_pill(const char *name);
 void tk_name_tag(const char *name);             /* the same way in, at the top: the girls' skins */
@@ -112,6 +120,9 @@ lv_obj_t *tk_list_row(int i, const char *label, const char *value, lv_event_cb_t
 /* The screen's one main action (orange in Standard), and what cannot be undone or can do harm (red): the unit's looks */
 lv_obj_t *tk_action_row(int i, const char *label, const char *value, lv_event_cb_t cb, intptr_t user);
 lv_obj_t *tk_danger_row(int i, const char *label, lv_event_cb_t cb, intptr_t user);
+lv_obj_t *tk_danger_target(int y, const char *label, lv_event_cb_t cb, intptr_t user);     /* the same, at y */
+/* On or off, the whole row the target; value: how it stands (NULL: none). careful: marked, a change can do harm */
+lv_obj_t *tk_switch_row(int i, const char *label, const char *value, bool on, bool careful, lv_event_cb_t cb);
 /* An option: its name, ticked when in use, a line under it */
 lv_obj_t *tk_choice_row(int i, const char *words, const char *sub, bool tick, lv_event_cb_t cb, intptr_t user);
 /* A target anywhere: x, y, w, h */

@@ -20,6 +20,7 @@ static const tm_settings_t DEFAULTS = {
     .skin = TM_SKIN_STANDARD,
     .brightness = 80,
     .off_after = TM_OFF_30_MIN,
+    .dark_after = TM_DARK_5_MIN,
 };
 
 /* The first is measured by hand (a loud clap at 30 cm reads -10 to -12); the others are estimates, not yet heard at a
@@ -75,6 +76,9 @@ void tm_settings_load(void) {
     }
     if (s_settings.off_after > TM_OFF_NEVER) {
         s_settings.off_after = TM_OFF_30_MIN;
+    }
+    if (s_settings.dark_after > TM_DARK_NEVER) {
+        s_settings.dark_after = TM_DARK_5_MIN;
     }
     if (s_settings.brightness < TM_BRIGHT_MIN || s_settings.brightness > TM_BRIGHT_MAX) {
         s_settings.brightness = DEFAULTS.brightness;

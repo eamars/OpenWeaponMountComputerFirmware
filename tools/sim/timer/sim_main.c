@@ -99,6 +99,30 @@ static void pass(uint64_t ms) {
     }
 }
 
+/* A finger put down and lifted, through LVGL as on the device */
+static lv_point_t s_finger;
+static bool s_down;
+
+static void finger_cb(lv_indev_t *indev, lv_indev_data_t *data) {
+    (void)indev;
+    data->point = s_finger;
+    data->state = s_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
+static void tap(int x, int y) {
+    static lv_indev_t *finger;
+    if (!finger) {
+        finger = lv_indev_create();
+        lv_indev_set_type(finger, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_read_cb(finger, finger_cb);
+    }
+    s_finger = (lv_point_t){x, y};
+    s_down = true;
+    pass(100);
+    s_down = false;
+    pass(300);
+}
+
 static int play(char *script) {
     for (char *step = strtok(script, ","); step; step = strtok(NULL, ",")) {
         if (strcmp(step, "b") == 0) {
@@ -121,6 +145,8 @@ static int play(char *script) {
             for (int i = 0; i < 600 && tm_run_get()->state == TM_STATE_STANDBY; i++) {
                 pass(10);
             }
+        } else if (strncmp(step, "wifi=", 5) == 0) {    /* its state; .new: no network given to it; .gave: it gave up */
+            sim_timer_wifi(atoi(step + 5), !strstr(step, ".new"), strstr(step, ".gave") != NULL);
         } else if (step[0] == 'w') {
             pass((uint64_t)atoll(step + 1));
         } else if (step[0] == '@') {
@@ -142,7 +168,9 @@ static int play(char *script) {
                          {"gun", TK_PAGE_GUN}, {"screen", TK_PAGE_SCREEN}, {"skin", TK_PAGE_SKIN},
                          {"bright", TK_PAGE_BRIGHTNESS}, {"power", TK_PAGE_POWER}, {"offafter", TK_PAGE_OFF_AFTER},
                          {"version", TK_PAGE_VERSION}, {"sound", TK_PAGE_SOUND},
-                         {"tone", TK_PAGE_TONE}, {"par", TK_PAGE_PAR}, {"goingoff", TK_PAGE_GOING_OFF}, {"stage", TK_PAGE_STAGE}};
+                         {"tone", TK_PAGE_TONE}, {"par", TK_PAGE_PAR}, {"goingoff", TK_PAGE_GOING_OFF}, {"stage", TK_PAGE_STAGE},
+                         {"wifi", TK_PAGE_WIFI}, {"code", TK_PAGE_WIFI_CODE},
+                         {"battery", TK_PAGE_POWER_SETTINGS}, {"darkafter", TK_PAGE_DARK_AFTER}};
             for (size_t i = 0; i < sizeof PAGES / sizeof PAGES[0]; i++) {
                 if (strcmp(step + 5, PAGES[i].name) == 0) {
                     tk_open(PAGES[i].id, 0);
@@ -168,6 +196,21 @@ static int play(char *script) {
             tk_rebuild_soon();
         } else if (strcmp(step, "usb") == 0) {
             sim_timer_usb(true);
+        } else if (strcmp(step, "charge") == 0) {
+            sim_timer_charging(true);
+        } else if (strcmp(step, "fell") == 0) {         /* a firmware did not start */
+            sim_timer_fell_back(true);
+        } else if (strncmp(step, "tap=", 4) == 0) {     /* a finger, on the round: tap=233.150 */
+            const char *dot = strchr(step, '.');
+            tap(atoi(step + 4), dot ? atoi(dot + 1) : 0);
+        } else if (strncmp(step, "off=", 4) == 0) {     /* the setting, tm_off_after_t */
+            tm_settings_t st = *tm_settings();
+            st.off_after = (uint8_t)atoi(step + 4);
+            tm_settings_set(&st);
+        } else if (strncmp(step, "dark=", 5) == 0) {    /* the setting, tm_dark_after_t */
+            tm_settings_t st = *tm_settings();
+            st.dark_after = (uint8_t)atoi(step + 5);
+            tm_settings_set(&st);
         } else if (strncmp(step, "upd=", 4) == 0) {     /* the update: its state, and the percent after a dot: upd=7.45 */
             const char *dot = strchr(step, '.');
             sim_timer_update(atoi(step + 4), dot ? atoi(dot + 1) : -1);
@@ -204,6 +247,11 @@ static int snaps(const char *out, int n, char **items) {
         }
         sim_timer_set_ms(1000);
         sim_timer_battery(82);
+        sim_timer_charging(false);
+        sim_timer_update(TM_UPDATE_NONE, -1);
+        sim_timer_fell_back(false);
+        sim_timer_wifi(TM_WIFI_JOINED, true, false);
+        tm_platform_remote(false);
         tm_settings_load();
         wear();
         tm_run_init();

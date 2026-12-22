@@ -22,10 +22,11 @@
 #define ROW_Y0          104
 #define ROW_MAX         330
 #define ROW_PAD         24
+#define NAME_LINE       35              /* a row's name in two lines: from one to the next */
 #define KEEP_TOP        (HINT_R - 8)    /* above the middle a row keeps clear of the button words */
 #define KEEP_ROUND      (TM_ROUND_R - 8)
 #define TITLE_Y         64
-#define PAGES_MAX       6
+#define PAGES_MAX       8
 
 lv_obj_t *tk_round;
 static tk_job_t s_yellow_job;
@@ -48,7 +49,7 @@ lv_obj_t *tk_text(int y, const char *words, const lv_font_t *font, uint32_t colo
 }
 
 lv_obj_t *tk_caption(int y, const char *words) {
-    return tk_text(y, words, &plex_24, TK_CAPTION, 30);
+    return tk_text(y, words, tk_caption_font(), TK_CAPTION, 30);
 }
 
 lv_obj_t *tk_body(int y, const char *words) {
@@ -79,6 +80,21 @@ void tk_working(int y, const char *words) {
     lv_label_set_recolor(l, true);
 }
 
+/* Plex, and LVGL's symbols for what it lacks: the bolt, the warning mark */
+const lv_font_t *tk_caption_font(void) {
+    static lv_font_t f;
+    f = plex_24;
+    f.fallback = &lv_font_montserrat_24;
+    return &f;
+}
+
+static const lv_font_t *body_font(void) {
+    static lv_font_t f;
+    f = plex_32;
+    f.fallback = &lv_font_montserrat_24;
+    return &f;
+}
+
 #define BATTERY_LOW     10
 
 bool tk_battery_low(void) {
@@ -86,14 +102,25 @@ bool tk_battery_low(void) {
     return pct >= 0 && pct < BATTERY_LOW;
 }
 
-void tk_battery(void) {
+void tk_battery_words(char *out, size_t size) {
     int pct = tm_platform_battery_pct();
-    if (pct < 0) {
+    out[0] = '\0';
+    if (pct >= 0) {
+        snprintf(out, size, tm_platform_charging() ? "%d%% " LV_SYMBOL_CHARGE : "%d%%", pct);
+    }
+}
+
+uint32_t tk_battery_key(void) {
+    return (uint32_t)(tm_platform_battery_pct() + 1) << 1 | tm_platform_charging();
+}
+
+void tk_battery(void) {
+    char words[16];
+    tk_battery_words(words, sizeof words);
+    if (!words[0]) {
         return;
     }
-    char words[16];
-    snprintf(words, sizeof words, "%d%%", pct);
-    if (pct < BATTERY_LOW) {
+    if (tk_battery_low()) {
         tk_tag_words(16, words);
     } else {
         tk_caption(26, words);
@@ -203,7 +230,7 @@ void tk_figures_tag(void) {
 /* Words in a tag, centred at y */
 lv_obj_t *tk_tag_words(int y, const char *words) {
     lv_obj_t *t = lv_label_create(tk_round);
-    lv_obj_set_style_text_font(t, &plex_32, 0);
+    lv_obj_set_style_text_font(t, body_font(), 0);
     lv_obj_set_style_text_color(t, lv_color_hex(TK_WHITE), 0);
     lv_obj_set_style_bg_color(t, lv_color_hex(TK_TAG), 0);
     lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
@@ -225,7 +252,7 @@ void tk_caption_tag(int y, const char *words, const char *tag) {
     lv_obj_set_style_pad_column(line, 14, 0);
     lv_obj_set_clickable(line, false);
     lv_obj_t *t = lv_label_create(line);
-    lv_obj_set_style_text_font(t, &plex_24, 0);
+    lv_obj_set_style_text_font(t, tk_caption_font(), 0);
     lv_obj_set_style_text_color(t, lv_color_hex(TK_CAPTION), 0);
     lv_label_set_text(t, words);
     lv_obj_set_parent(tk_tag_words(0, tag), line);
@@ -315,7 +342,7 @@ static void mark_set(int scroll_y) {
     int from = a0 + span * scroll_y / top, to = a0 + span * (scroll_y + TK_ROWS * ROW_PITCH) / top;
     from = from < a0 ? a0 : from;
     to = to > a0 + span ? a0 + span : to;
-    lv_arc_set_angles(s_mark, (uint32_t)lv_deg(from), (uint32_t)lv_deg(to));
+    lv_arc_set_bg_angles(s_mark, (uint32_t)lv_deg(from), (uint32_t)lv_deg(to));      /* what tk_arc draws */
 }
 
 static void list_scrolling_cb(lv_event_t *e) {
@@ -407,10 +434,9 @@ static lv_obj_t *line(lv_obj_t *parent, const char *words, const lv_font_t *font
     return l;
 }
 
-/* A row in one look: its ground, the label's colour over a value, and its words' */
-static lv_obj_t *look_row(int i, const char *label, const char *value, uint32_t ground, uint32_t caption, uint32_t ink,
-                          lv_event_cb_t cb, intptr_t user) {
-    lv_obj_t *row = tk_row(i, cb, user);
+/* A row's look: its ground, the label's colour over a value, and its words' */
+static lv_obj_t *look(lv_obj_t *row, const char *label, const char *value, uint32_t ground, uint32_t caption,
+                      uint32_t ink) {
     lv_obj_set_style_bg_color(row, lv_color_hex(ground), 0);
     lv_obj_t *c = stacked(row);
     if (value) {
@@ -420,22 +446,56 @@ static lv_obj_t *look_row(int i, const char *label, const char *value, uint32_t 
         lv_obj_set_height(v, lv_font_get_line_height(&plex_32));
         lv_label_set_long_mode(v, LV_LABEL_LONG_MODE_DOTS);
     } else {
-        line(c, label, &plex_32, ink);
+        lv_obj_t *l = line(c, label, body_font(), ink);
+        lv_obj_set_style_text_line_space(l, NAME_LINE - lv_font_get_line_height(&plex_32), 0);
     }
     return row;
 }
 
 lv_obj_t *tk_list_row(int i, const char *label, const char *value, lv_event_cb_t cb, intptr_t user) {
-    return look_row(i, label, value, TK_GREY, TK_CAPTION, TK_WHITE, cb, user);
+    return look(tk_row(i, cb, user), label, value, TK_GREY, TK_CAPTION, TK_WHITE);
 }
 
 lv_obj_t *tk_action_row(int i, const char *label, const char *value, lv_event_cb_t cb, intptr_t user) {
     const uint32_t ink = tk_colour(TK_ROLE_ACTION_INK);
-    return look_row(i, label, value, tk_colour(TK_ROLE_ACTION), ink, ink, cb, user);
+    return look(tk_row(i, cb, user), label, value, tk_colour(TK_ROLE_ACTION), ink, ink);
 }
 
 lv_obj_t *tk_danger_row(int i, const char *label, lv_event_cb_t cb, intptr_t user) {
-    return look_row(i, label, NULL, TK_DANGER, TK_WHITE, TK_WHITE, cb, user);
+    return look(tk_row(i, cb, user), label, NULL, TK_DANGER, TK_WHITE, TK_WHITE);
+}
+
+lv_obj_t *tk_danger_target(int y, const char *label, lv_event_cb_t cb, intptr_t user) {
+    int x, w;
+    tk_fit(y, ROW_H, &x, &w);
+    return look(tk_target(x, y, w, ROW_H, 22, cb, user), label, NULL, TK_DANGER, TK_WHITE, TK_WHITE);
+}
+
+#define SWITCH_W        58
+#define SWITCH_H        34
+#define KNOB            26
+
+lv_obj_t *tk_switch_row(int i, const char *label, const char *value, bool on, bool careful, lv_event_cb_t cb) {
+    char words[48];
+    snprintf(words, sizeof words, careful ? "%s " LV_SYMBOL_WARNING : "%s", label);
+    lv_obj_t *row = look(tk_row(i, cb, 0), words, value, TK_GREY, TK_CAPTION, TK_WHITE);
+    lv_obj_t *track = lv_obj_create(row);
+    lv_obj_remove_style_all(track);
+    lv_obj_set_size(track, SWITCH_W, SWITCH_H);
+    lv_obj_align(track, LV_ALIGN_RIGHT_MID, -ROW_PAD, 0);
+    lv_obj_set_style_radius(track, SWITCH_H / 2, 0);
+    lv_obj_set_style_bg_color(track, lv_color_hex(tk_colour(on ? TK_ROLE_ACTION : TK_ROLE_SWITCH_OFF)), 0);
+    lv_obj_set_style_bg_opa(track, LV_OPA_COVER, 0);
+    lv_obj_set_clickable(track, false);
+    lv_obj_t *knob = lv_obj_create(track);
+    lv_obj_remove_style_all(knob);
+    lv_obj_set_size(knob, KNOB, KNOB);
+    lv_obj_align(knob, on ? LV_ALIGN_RIGHT_MID : LV_ALIGN_LEFT_MID, on ? -4 : 4, 0);
+    lv_obj_set_style_radius(knob, KNOB / 2, 0);
+    lv_obj_set_style_bg_color(knob, lv_color_hex(on ? tk_colour(TK_ROLE_ACTION_INK) : TK_WHITE), 0);
+    lv_obj_set_style_bg_opa(knob, LV_OPA_COVER, 0);
+    lv_obj_set_clickable(knob, false);
+    return row;
 }
 
 lv_obj_t *tk_choice_row(int i, const char *words, const char *sub, bool tick, lv_event_cb_t cb, intptr_t user) {
