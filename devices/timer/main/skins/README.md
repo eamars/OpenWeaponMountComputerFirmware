@@ -7,4 +7,4 @@ Baked by `tools/her_face/bake_her.py claude|deepseek` from XiaomanHID's layer se
 **They are not under the firmware's licence**, as the unit's pictures of the girls are not (`devices/rifle/main/skins/README.md`):
 
 - `deepseek.bin`: the DeepSeek whale girl, a design by 上善无形 (ZipZipPipe), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); these pictures are redrawn from it and shared on the same terms.
-- `claude.bin`: the Claude girl, fan art; non-commercial use only.
+- `claude.bin`: the Claude girl, fan art, drawn with a LoRA by the same author as the whale girl's; non-commercial use only.

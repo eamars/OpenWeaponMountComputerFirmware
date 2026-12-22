@@ -4,7 +4,7 @@
 
 The frame, the fonts and the board check are the planning station's (ADR-035's station_boards.py): one look across
 the station and the timer. Boards 36.0 to 36.5, 36.8 and 36.10 are approved (2026-12-22); 36.6, 36.7 and 36.9 are
-proposals, ADR-037's. The screen is AMOLED, so it is black with
+proposals, ADR-037's, and 36.11 is one of ADR-036's. The screen is AMOLED, so it is black with
 light words, as the unit's is; the boards around it are bright, as the station's are."""
 import argparse
 import base64
@@ -1092,6 +1092,7 @@ def B7():
 # ---- the states: what the timer is doing, what each button does in it ------------------------------------------------
 B8_TITLE = "36.8 The states and the buttons: IPSC and PRS"
 B9_TITLE = "36.9 The states and the buttons: the Companion, and its link"
+B11_TITLE = "36.11 Carried over from the unit's menu"
 TH = 0.32                              # a state's face, drawn small
 TW = round(DEV * TH)                   # 175 px
 LBL = 46                               # the state's name and line under its face
@@ -1577,6 +1578,120 @@ def B0():
 
 
 # ---- her timer: the girls' skins (Claude, DeepSeek) -------------------------------------------------------------------
+# ---- the unit's settings the timer lacked (settings.md) ---------------------------------------------------------------
+QR_SIDE, QR_Y = 236, 78
+
+
+# A set-up code as the timer makes one, for a timer and a code that are not real: 33 squares a side, a row a number
+QR = (
+    "1fce5307f 1058a5c41 174937d5d 1751fef5d 174a1785d 10512cd41 1fd55557f 844c00 1f74edcaa 5368bc47 4cdec0c2 "
+    "e0e36aa6 a59cceb2 153246445 354ac4b2 78e45f95 a7bee13a 78642c43 11d424432 13a332c65 1e0e8330 121a96ce5 "
+    "127de5460 13a370a5f 135dfd1f9 1b42f1f 1fd5bcd52 104b06f15 175ae91fb 175756e34 17597de6e 105706934 "
+    "1fddbd362"
+).split()
+
+
+def qr():
+    """The code as the timer draws it: black on white, its quiet edge white too, so a phone reads it in any skin."""
+    rows = [[int(b) for b in f"{int(h, 16):0{len(QR)}b}"] for h in QR]
+    n = len(rows) + 4
+    px = QR_SIDE / n
+    cells = "".join(f'<rect x="{(x + 2) * px:.2f}" y="{(y + 2) * px:.2f}" width="{px + .3:.2f}" height="{px + .3:.2f}"/>'
+                    for y, r in enumerate(rows) for x, v in enumerate(r) if v)
+    return (f'<div style="position:absolute;left:{R - QR_SIDE // 2}px;top:{QR_Y}px;width:{QR_SIDE}px;height:{QR_SIDE}px;'
+            f'background:rgb(255,255,255);border-radius:10px"><svg width="{QR_SIDE}" height="{QR_SIDE}" '
+            f'style="fill:rgb(0,0,0)">{cells}</svg></div>')
+
+
+def settings_offered():
+    inner = (menu_title("Settings") + list_row(0, "Update available", "v1.6.0") + list_row(1, "Sound") +
+             list_row(2, "Microphone"))
+    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 7))
+
+
+def wifi_page(known=True):
+    inner = menu_title("Wi-Fi") + list_row(0, "Wi-Fi", "On, connected" if known else "On, not set up")
+    if known:
+        inner += list_row(1, "Remote control", "Off") + list_row(2, "Forget network", bg=DANGER)
+    else:
+        inner += list_row(1, "Set-up code") + list_row(2, "Remote control", "Off")
+    return device(inner, yellow="Back", status="")
+
+
+def wifi_code():
+    inner = (tc(36, "Set-up code", CAP, CAPTION) + qr() + tc(326, "scan it with the phone app", CAP, CAPTION) +
+             tc(358, "ESP SoftAP Provisioning", CAP))
+    return device(inner, yellow="Back", status="")
+
+
+def asks_remote():
+    inner = (menu_title("Remote control") + tc(116, "Anyone on the network", BODY) + tc(156, "can then control the timer", BODY) +
+             list_row(1, "Turn on", bg=DANGER, y0=128))
+    return device(inner, yellow="Back", status="")
+
+
+def power_page():
+    inner = (menu_title("Power") + list_row(0, "Dark after", "5 min") + list_row(1, "Off after", "30 min") +
+             tc(326, "Battery 82%, charging", CAP, CAPTION))
+    return device(inner, yellow="Back", status="")
+
+
+def dark_after():
+    inner = (menu_title("Dark after") + choice_row(0, "1 min") + choice_row(1, "5 min", tick=True) + choice_row(2, "10 min"))
+    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 4))
+
+
+BOLT = ('<svg width="14" height="22" viewBox="0 0 14 22" style="display:inline-block;margin-left:6px;vertical-align:-3px">'
+        f'<path d="M8.5 0 L0 12.5 H6 L4.5 22 L14 8.5 H7.5 Z" fill="{CAPTION}"/></svg>')
+
+
+def ready_charging():
+    inner = (tc(CAP_Y, "Stage time", CAP, CAPTION) + number(mmss(PRS_STAGE)) +
+             tc(LINE_Y, "warns at 30 s and 10 s left", CAP, CAPTION) + pill("PRS"))
+    return device(inner, blue="Ready", status=f"82%{BOLT}")
+
+
+def version_fell_back():
+    inner = (menu_title("Version") + tc(104, "owmc-timer-7654321", CAP, CAPTION) + tc(142, "v1.5.0", BODY) +
+             list_row(1, "Check for update") +
+             f'<div style="position:absolute;left:0;top:320px;width:{D}px;text-align:center">{tag("v1.6.0 did not start")}'
+             '</div>')
+    return device(inner, yellow="Back", status="")
+
+
+def B11():
+    return (proposal(B11_TITLE, "Every setting of the unit's was held against the timer's (settings.md). These six belong "
+                                "on the timer too, in the unit's words. Settings becomes: Update available (when there is "
+                                "one), Sound, Microphone, Screen, Wi-Fi, Power, Version.") +
+            row(cell(wifi_page(known=False), "Wi-Fi, not set up yet",
+                     "A new timer. The first row switches Wi-Fi and says how it stands; Set-up code is there only while it "
+                     "has no network. On the Version page, Check for update reads Set up Wi-Fi until then, and leads here."),
+                cell(wifi_code(), "The set-up code",
+                     "Scanned with the phone, which gives the timer its network, as the unit's. Black on white in every "
+                     "skin, so any phone reads it. Open for 10 minutes after Wi-Fi is switched on; then it says so."),
+                gap=80) +
+            row(cell(wifi_page(), "Wi-Fi, once it has a network",
+                     "Connected, connecting or no network. Switched off, the radio takes nothing from the battery for a "
+                     "day at a range. Forget network asks first."),
+                cell(asks_remote(), "Remote control asks first",
+                     "Off at first. On, anyone on the same Wi-Fi can press the timer's buttons from a PC, so it asks, as "
+                     "the unit does; Back leaves it off. Turning it off asks nothing."), gap=80) +
+            row(cell(power_page(), "Power",
+                     "Two rows now: Dark after beside Off after. Under them the battery, and whether it charges."),
+                cell(dark_after(), "Dark after",
+                     "The unit's Idle timeout, its four choices; Never is one scroll down, for a timer on a barricade "
+                     "whose stage time is read between shooters."), gap=80) +
+            row(cell(ready_charging(), "Charging, said",
+                     "A bolt beside the battery, while a run can start. The green light stays off, and nothing said it "
+                     "before."),
+                cell(settings_offered(), "An update, first",
+                     "The first row of Settings, and only when there is one, as on the unit. Now it is on Version, the last "
+                     "row, out of sight."), gap=80) +
+            row(cell(version_fell_back(), "A firmware that did not start",
+                     "The timer went back to the one before by itself (ADR-029), and says which one failed; it is not "
+                     "offered again.", ), gap=80))
+
+
 # In her skin the timer is hers, and alive: her face is XiaomanHID's (the owner's desktop companion, the same two
 # girls), moved by its own engine (blinks, glances, eased changes of expression), and the time is told by shapes as
 # well as by figures: the string as dots on a dial, the stage's time as her wreath, sounds as ripples. her_motion.py
@@ -1772,7 +1887,8 @@ BOARDS = [("36.0_timer_tree", "TimerTree", B0_TITLE, B0),
           ("36.6_timer_companion", "TimerCompanion", B6_TITLE, B6),
           ("36.7_timer_unit", "TimerUnit", B7_TITLE, B7),
           ("36.8_timer_states", "TimerStates", B8_TITLE, B8),
-          ("36.9_timer_companion_states", "TimerCompanionStates", B9_TITLE, B9)]
+          ("36.9_timer_companion_states", "TimerCompanionStates", B9_TITLE, B9),
+          ("36.11_timer_from_unit", "TimerFromUnit", B11_TITLE, B11)]
 
 
 # ---- the check: the station's, and the round's own ------------------------------------------------------------------

@@ -989,9 +989,9 @@ def station_boards(girl):
 TIMER = HERE.parents[2] / "docs" / "developments_plans" / "ADR-036-shot_timer" / "boards"
 TIMER_ART = {
     "claude": ["teach", "stopwatch", "focus", "stopwatch", "explain_2", "wink_0", "binoculars", "tap", "teach",
-               "explain_2", "cheer"],
+               "explain_2", "teach", "cheer"],
     "deepseek": ["teach", "stopwatch", "aim", "stopwatch", "explain_2", "wink_2", "rifle_up", "rifle_screen", "teach",
-                 "explain_2", "cheer"],
+                 "explain_2", "teach", "cheer"],
 }
 TIMER_SAY = {
     "claude": [
@@ -1014,6 +1014,8 @@ TIMER_SAY = {
         "I'm always in one state, and that state alone says what my face shows and what each button does ♪",
         "The unit and I share one armed state and one stage ♪ Whichever of us moves it, the other follows over the "
         "link.",
+        "The unit has these, so I should too ♪ Give me your Wi-Fi with your phone, see that I'm charging, and choose when I "
+        "close my eyes.",
         "This one's mine ♪ I close my eyes to listen for the beep, peek up while you shoot, and laugh only at a "
         "clean stage. Every number stays where you'd look for it.",
     ],
@@ -1034,6 +1036,7 @@ TIMER_SAY = {
         "The unit's timer stays as it is~ It just gets one more way to start: when I hear the officer's beep ♡",
         "I'm always in exactly one state~ It alone says what my face shows and what each button does ♡",
         "The unit and I share one armed state and one stage~ Whoever moves it, the other follows over the link ♡",
+        "The unit taught me these~ Scan my code to give me your Wi-Fi, see me charging, and pick when I doze off ♡",
         "My own timer~ Eyes closed means I'm listening for the beep, I peek up while you shoot, and a clean stage "
         "makes me laugh ♡ Your numbers stay right where they were.",
     ],
