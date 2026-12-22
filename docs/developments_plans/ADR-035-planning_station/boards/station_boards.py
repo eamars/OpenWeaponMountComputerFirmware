@@ -263,7 +263,7 @@ _BAND = {}
 
 # She stands between the title and the status: her picture is moved right by this much, what it leaves at the left (its own
 # edge, mirrored) under the title's fade
-BAND_MOVED = {"claude": 250, "deepseek": 300}
+BAND_MOVED = {"claude": (250, 1280), "deepseek": (264, 1032)}     # and how wide: her whole face over the foot's fade
 TITLE_FADE, TITLE_FADE_IN, TITLE_LEAST, TITLE_COVER = 290, 60, 330, 0.95
 
 
@@ -272,11 +272,11 @@ def band_picture(mood=None):
     from PIL import Image, ImageOps
     art = SKINS[SKIN]["band_art"].replace(".jpg", f"_{mood}.jpg" if mood else ".jpg")
     img = Image.open(EDITIONS / "art" / art).convert("RGB")
-    img = img.resize((W, W * img.height // img.width), Image.LANCZOS).crop((0, 0, W, BAND_H))        # her head kept
-    d = BAND_MOVED[SKIN]
+    d, w = BAND_MOVED[SKIN]
+    img = img.resize((w, w * img.height // img.width), Image.LANCZOS).crop((0, 0, w, BAND_H))        # her head kept
     out = Image.new("RGB", (W, BAND_H))
     out.paste(ImageOps.mirror(img.crop((0, 0, d, BAND_H))), (0, 0))
-    out.paste(img.crop((0, 0, W - d, BAND_H)), (d, 0))
+    out.paste(img, (d, 0))
     return out
 
 

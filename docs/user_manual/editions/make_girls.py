@@ -6,6 +6,7 @@
     venv/Scripts/python docs/user_manual/editions/make_girls.py --faces <XiaomanHID checkout>
     venv/Scripts/python docs/user_manual/editions/make_girls.py claude|deepseek --rail [sky|glasses|cut <png>]
     venv/Scripts/python docs/user_manual/editions/make_girls.py claude|deepseek --boot <png>
+    venv/Scripts/python docs/user_manual/editions/make_girls.py deepseek --band <png>
 
 A pose is drawn new by her character route (Anima Turbo with her LoRA): art/<girl>_<pose>_<n>.png. A mood is her
 explaining picture (art/<girl>_explain_2.png) edited by Qwen-Image's edit route, so her face, outfit and style stay
@@ -29,7 +30,11 @@ art/<girl>_rail.jpg.
 
 --boot is her picture for the station's boot screen (ADR-035, 35.23): the wide scene her band was cut from, given as
 <png>, grown downwards by Qwen's extend, so her head stays where the band shows it. The pick is cut to 2240 x 784 from
-the band's own top edge, as art/<girl>_boot.jpg."""
+the band's own top edge, as art/<girl>_boot.jpg.
+
+--band grows that wide scene to the left (BAND_LEFT), so the station's band (ADR-035, 35.21) can show it smaller, her whole
+face above the band's fading foot. Her moods keep their own pictures, joined to the new part over 200 px of its hills; each
+is cut to 2064 x 256 from the top, as art/<girl>_band.jpg, _band_sent.jpg and _band_worried.jpg."""
 import json
 import pathlib
 import sys
@@ -178,6 +183,22 @@ BOOT_BELOW = {
 }
 
 
+# Her band's scene (ADR-035, 35.21): how far it is grown to the left, and what is there
+BAND_LEFT = {
+    "deepseek": (512, "the same seaside landscape going on to the left: green grassy hills and blue mountains behind them, a "
+                      "sandy bay, white summer clouds in a blue sky, the dark wooden edge of the shelter's roof along the "
+                      "top, no people, no animals, no buildings, the same art style, line work and colours"),
+}
+
+
+def band(name, png):
+    left, prompt = BAND_LEFT[name]
+    source = upload(png)
+    for i, seed in enumerate((20261223, 20261224)):         # a minute each
+        run("qwen-image-2.1-edit", {"prompt": prompt, "extend": {"left": left, "top": 0, "right": 0, "bottom": 0},
+                                    "seed": seed, "input_image": source}, png.with_name(f"{name}_band{i}"))
+
+
 def boot(name, png):
     down, prompt = BOOT_BELOW[name]
     source = upload(png)
@@ -288,6 +309,8 @@ def main():
     ART.mkdir(exist_ok=True)
     if args[1:2] == ["--rail"]:
         return rail(name, args[2:])
+    if args[1:2] == ["--band"]:
+        return band(name, pathlib.Path(args[2]))
     if args[1:2] == ["--boot"]:
         return boot(name, pathlib.Path(args[2]))
     if args[1:2] == ["--mood"]:
