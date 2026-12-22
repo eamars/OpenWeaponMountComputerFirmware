@@ -7,6 +7,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <stddef.h>
 
 /* What the screen must do after a request: nothing, make its page again, or start again from the match in use */
@@ -41,3 +42,10 @@ unsigned st_api_requests(void);
 
 /* Something that happened, for /api/v1/events: by "screen", "api" or "station"; match and stage may be NULL */
 void st_api_event(const char *kind, const char *by, const char *match, const char *stage);
+
+/* A match or a list removed on the screen, as an agent removes one: its folder kept whole under matches/removed/, for an
+ * agent to put back; in use no longer. False when the card did not take it. In the screens' task */
+bool st_api_remove_match(const char *name);
+
+/* A number that changes when a match was stored, removed or put back, for a page that lists them */
+uint32_t st_api_match_news(void);

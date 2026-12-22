@@ -1,6 +1,6 @@
 /*
  * IBM Plex Sans Condensed Medium at the devices' sizes (components/plex_fonts/make_fonts.py). plex_64 and plex_96 hold
- * ASCII only, plex_140 figures only (0-9 : . - +): the timer's words and its number.
+ * ASCII only, plex_140 figures and the letters of a hold (0-9 : . - + U D R L –): the timer's words and its number.
  */
 #pragma once
 

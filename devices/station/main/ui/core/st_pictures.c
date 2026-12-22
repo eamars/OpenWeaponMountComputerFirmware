@@ -277,21 +277,31 @@ static void ring_draw(lv_event_t *e) {
     band.end_angle = 360;
     band.color = st_c->card;
     lv_draw_arc(layer, &band);
-    line(layer, cx, cy, cx, cy - ri + 14, st_c->ink, 3, false, 10, 8);        /* the reference line: 12 o'clock */
-    words(layer, r->ref, cx + 14, cy - ri + 40, ST_CAP, st_c->ink, LV_TEXT_ALIGN_LEFT);
-    double wa = RAD(r->clock_deg);
-    float hx = (float)sin(wa), hy = (float)-cos(wa);
-    line(layer, cx + (ri - 6) * hx, cy + (ri - 6) * hy, cx + 44 * hx, cy + 44 * hy, st_c->accent, 6, true, 0, 0);
-    head(layer, cx + 44 * hx, cy + 44 * hy, hx, hy, 24, 12, st_c->accent);
-    dot(layer, cx, cy, 11, st_c->ink);
-    float rm = ri + 48;
+    const double wa = RAD(r->clock_deg);
+    const float hx = (float)sin(wa), hy = (float)-cos(wa), rm = ri + 48;
+    line(layer, cx, cy, cx, cy - ri + 8, st_c->ink, 3, false, 10, 8);         /* the reference line: 12 o'clock */
+    const bool left = hx > 0.1f && hy < -0.1f;                                /* its name on the side the arrow is not */
+    words(layer, r->ref, left ? cx - 28 - st_text_px(r->ref) : cx + 28, cy - ri + 34, ST_CAP, st_c->ink,
+          LV_TEXT_ALIGN_LEFT);
+    /* the hours, but those under the disc: between two hours it says the half, in the place of both */
+    char t[8];
+    const double hour = r->clock_deg / 30;
     for (int hr = 1; hr <= 12; hr++) {
-        char t[4];
+        if (fabs(fmod(hr - hour + 18, 12) - 6) < 1) {
+            continue;
+        }
         snprintf(t, sizeof t, "%d", hr);
-        double ha = RAD(hr * 30);
-        words(layer, t, cx + rm * (float)sin(ha), cy - rm * (float)cos(ha) + 11, ST_VALUE, st_c->ink,
-              LV_TEXT_ALIGN_CENTER);
+        const double ha = RAD(hr * 30);
+        words(layer, t, cx + rm * (float)sin(ha), cy - rm * (float)cos(ha) + 12, ST_VALUE, st_c->ink, LV_TEXT_ALIGN_CENTER);
     }
+    /* the disc under the hour picked, joined to the arrow that comes in to the shooter */
+    line(layer, cx + rm * hx, cy + rm * hy, cx + 50 * hx, cy + 50 * hy, st_c->accent, 14, false, 0, 0);
+    head(layer, cx + 18 * hx, cy + 18 * hy, hx, hy, 36, 24, st_c->accent);
+    dot(layer, cx + rm * hx, cy + rm * hy, 40, st_c->accent);
+    const int half = (int)lround(r->clock_deg / 15) % 24, h12 = half / 2 ? half / 2 : 12;
+    snprintf(t, sizeof t, half % 2 ? "%d:30" : "%d", h12);
+    words(layer, t, cx + rm * hx, cy + rm * hy + (half % 2 ? 9 : 14), half % 2 ? 28 : 40, st_c->on, LV_TEXT_ALIGN_CENTER);
+    dot(layer, cx, cy, 11, st_c->ink);
 }
 
 static void ring_press(lv_event_t *e) {

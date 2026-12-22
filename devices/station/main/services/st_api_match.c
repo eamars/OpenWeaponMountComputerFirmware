@@ -19,6 +19,11 @@
 #define PICTURE_MAX (1024 * 1024)
 
 static bool s_borrowed;          /* a match read in the place of the one in use (api_hold) */
+static uint32_t s_news;          /* st_api_match_news */
+
+uint32_t st_api_match_news(void) {
+    return s_news;
+}
 
 /* ---- the matches on the card ------------------------------------------------------------------------------------ */
 
@@ -235,7 +240,7 @@ static cJSON *reading(const char *name) {
 static st_api_screen_t reload_if_in_use(const char *name) {
     char use[96], problem[160];
     api_in_use(use);
-    if (strcmp(use, name) != 0 || st_data_own()) {     /* Practice or the dope card open: the match is read again after */
+    if (strcmp(use, name) != 0 || st_data_dope()) {    /* the dope card open: the match is read again after */
         return ST_API_SCREEN_SAME;
     }
     if (!st_data_load(name, problem, sizeof problem)) {
@@ -396,6 +401,7 @@ static st_api_reply_t put_match(const char *name, const char *body, size_t len) 
     cJSON *more = cJSON_CreateObject();
     cJSON_AddBoolToObject(more, "replaced", replaced[0] != 0);
     api_event("match_stored", "api", name, NULL, more);
+    s_news++;
     cJSON *out = cJSON_CreateObject();
     static const char *const FIRST[] = {"ignored", "cant_plan", "checks", "errors"};
     for (int i = 0; i < 4; i++) {
@@ -428,8 +434,9 @@ static st_api_reply_t put_match(const char *name, const char *body, size_t len) 
     return reply;
 }
 
-static st_api_reply_t delete_match(const char *name) {
-    char folder[API_PATH_LEN], dest[NAME_SIZE], use[96];
+/* Moved to removed/ whole, its record with it; no longer in use where it was. Its folder's name there in `dest` */
+static bool removed_now(const char *name, const char *by, char dest[NAME_SIZE]) {
+    char folder[API_PATH_LEN], use[96];
     api_card_path(folder, sizeof folder, "matches/%s", name);
     int n;
     char *list = st_card_names(folder, NULL, NAME_SIZE, &n);
@@ -441,18 +448,34 @@ static st_api_reply_t delete_match(const char *name) {
     free(entries);
     free(list);
     if (!ok) {
-        return api_error(500, "card_error", "the match could not be moved to removed", NULL, NULL);
+        return false;
     }
     st_card_rmdir(folder);
-    st_api_screen_t screen = ST_API_SCREEN_SAME;
     api_in_use(use);
     if (strcmp(use, name) == 0) {
         st_platform_set_setting("match", "");
-        st_data_unload();
-        screen = ST_API_SCREEN_RESTART;
-        use[0] = 0;
+        if (!st_data_dope()) {
+            st_data_unload();
+        }
     }
-    api_event("match_removed", "api", name, NULL, NULL);
+    api_event("match_removed", by, name, NULL, NULL);
+    s_news++;
+    return true;
+}
+
+bool st_api_remove_match(const char *name) {
+    char dest[NAME_SIZE];
+    return good_name(name) && removed_now(name, "screen", dest);
+}
+
+static st_api_reply_t delete_match(const char *name) {
+    char dest[NAME_SIZE], was[96], use[96];
+    api_in_use(was);
+    if (!removed_now(name, "api", dest)) {
+        return api_error(500, "card_error", "the match could not be moved to removed", NULL, NULL);
+    }
+    api_in_use(use);
+    const st_api_screen_t screen = strcmp(was, use) != 0 ? ST_API_SCREEN_RESTART : ST_API_SCREEN_SAME;
     cJSON *o = cJSON_CreateObject();
     char removed[API_PATH_LEN], how[API_PATH_LEN];
     api_fmt(removed, sizeof removed, "matches/removed/%s", dest);

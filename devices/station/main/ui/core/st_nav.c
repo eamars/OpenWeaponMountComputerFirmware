@@ -497,12 +497,15 @@ static const st_page_t *by_name(const char *name) {
     return NULL;
 }
 
-void st_nav_start(const st_page_t *home, const st_page_t *first, int arg) {
+void st_nav_start(const st_page_t *home, const st_page_t *first, const st_page_t *second) {
     s_home = home;
     s_depth = 1;
     s_stack[0] = (entry_t){.page = home, .arg = 0};
-    if (first && first != home) {
-        s_stack[s_depth++] = (entry_t){.page = first, .arg = arg};
+    if (first) {
+        s_stack[s_depth++] = (entry_t){.page = first, .arg = 0};
+    }
+    if (first && second) {
+        s_stack[s_depth++] = (entry_t){.page = second, .arg = 0};
     }
     build_now();
 }
@@ -513,6 +516,11 @@ void st_nav_go(const st_page_t *page, int arg) {
     } else {
         s_stack[s_depth - 1] = (entry_t){.page = page, .arg = arg};
     }
+    rebuild();
+}
+
+void st_nav_instead(const st_page_t *page, int arg) {
+    s_stack[s_depth - 1] = (entry_t){.page = page, .arg = arg};
     rebuild();
 }
 
@@ -675,8 +683,8 @@ void st_nav_key(uint32_t key) {
     case LV_KEY_ESC:
         st_nav_back();
         break;
-    case 'm': case 'M':                         /* the first page's places, from anywhere (35.8) */
-        st_nav_place(by_name("match"));
+    case 't': case 'T':                         /* the first page's places, from anywhere (35.8) */
+        st_nav_place(by_name("targets"));
         break;
     case 'w': case 'W':
         st_nav_place(by_name("weather"));
@@ -687,8 +695,8 @@ void st_nav_key(uint32_t key) {
     case 's': case 'S':
         st_nav_place(by_name("settings"));
         break;
-    case 'p': case 'P':
-        st_nav_place(by_name("practice"));
+    case 'h': case 'H':
+        st_nav_place(by_name("resolver"));
         break;
     case 'd': case 'D':
         st_nav_place(by_name("dope"));

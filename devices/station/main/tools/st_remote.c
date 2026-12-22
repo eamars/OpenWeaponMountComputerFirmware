@@ -28,6 +28,7 @@
 #include "rc_serial.h"
 #include "rc_snap.h"
 #include "firmware_check.h"
+#include "st_air.h"
 #include "st_board.h"
 #include "st_started.h"
 #include "st_holds.h"
@@ -493,8 +494,10 @@ static void cmd_kestrel(int argc, char **argv) {
 static void cmd_weather(int argc, char **argv) {
     if (argc == 2 && (strcmp(argv[1], "kestrel") == 0 || strcmp(argv[1], "hand") == 0)) {
         st_platform_set_weather_source(strcmp(argv[1], "kestrel") == 0);
+    } else if (argc == 7 && strcmp(argv[1], "pretend") == 0) {
+        st_air_pretend(atof(argv[2]), atof(argv[3]), atof(argv[4]), atof(argv[5]), atof(argv[6]));
     } else if (argc != 1) {
-        reply("@err weather [kestrel | hand]");
+        reply("@err weather [kestrel | hand | pretend <C> <hPa> <wind> <gust> <from deg>]");
         return;
     }
     static const char *const NAMES[ST_W_N] = {"temp", "hpa", "humidity", "lat"};

@@ -175,7 +175,7 @@ bool st_platform_rifle_offer(const st_offer_t *o) {
     if (o->number >= 0) {
         snprintf(words, sizeof words, "Stage %d%s%s", o->number, o->name[0] ? " \xe2\x80\xa2 " : "", o->name);
     } else {
-        st_copy(words, sizeof words, o->name[0] ? o->name : "Practice");
+        st_copy(words, sizeof words, o->name[0] ? o->name : "Targets");
     }
     set_u32("offer_rev", s.rev);
     st_platform_set_setting("offer", told);

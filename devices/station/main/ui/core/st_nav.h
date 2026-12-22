@@ -7,8 +7,8 @@
  *
  * The keys (35.8): one focus, an orange ring outside the edge, shown only while keys are in use (a touch hides it).
  * The arrows move it to the nearest focusable thing that way; Enter presses it (a page starts on its next step);
- * Esc goes back; Tab from the content to the page's actions and back; a letter opens one of the first page's places (M, W, R,
- * S) and changes nothing.
+ * Esc goes back; Tab from the content to the page's actions and back; a letter opens one of the first page's places (T, H, D,
+ * W, R, S) and changes nothing.
  */
 #pragma once
 
@@ -24,14 +24,17 @@ typedef struct {
     void (*left)(void);                     /* another page comes in its place, whichever way; NULL for nothing to end */
 } st_page_t;
 
-/* Starts on the first page, home, and on first over it (NULL: home alone), in the display's active screen */
-void st_nav_start(const st_page_t *home, const st_page_t *first, int arg);
+/* Starts on the first page, home, with first over it and second over that (NULL: none), in the display's active screen */
+void st_nav_start(const st_page_t *home, const st_page_t *first, const st_page_t *second);
 
 /* One of the first page's places, alone over it */
 void st_nav_place(const st_page_t *page);
 
 /* Opens a page on top of this one; back returns here */
 void st_nav_go(const st_page_t *page, int arg);
+
+/* Opens a page in this one's place: back returns to the page before this one */
+void st_nav_instead(const st_page_t *page, int arg);
 
 /* Back to the page before; on the first page, nothing */
 void st_nav_back(void);

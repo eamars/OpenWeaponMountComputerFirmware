@@ -473,7 +473,7 @@ match_t *match_read(const char *json_text, size_t len, char problem[MATCH_PROBLE
     m->ignored = calloc(IGNORED_MAX, sizeof *m->ignored);
     reader_t r = {.m = m};
     static const char *const KNOWN[] = {"format", "match", "defs", "stages", NULL};
-    static const char *const MATCH_KNOWN[] = {"name", "date", "word", "classes", "rules", "notes", "errors", NULL};
+    static const char *const MATCH_KNOWN[] = {"name", "date", "word", "classes", "rules", "notes", "errors", "by_hand", NULL};
     check_keys(&r, root, KNOWN);
     strcpy(r.path, "match");
     check_keys(&r, match, MATCH_KNOWN);
@@ -484,6 +484,7 @@ match_t *match_read(const char *json_text, size_t len, char problem[MATCH_PROBLE
     m->word = get_text(match, "word");
     const cJSON *defs = cJSON_GetObjectItemCaseSensitive(root, "defs");
     m->stages = objects_of(&r, stages, "stages", NULL, sizeof *m->stages, &m->n_stages);
+    m->by_hand = m->n_stages == 1 && cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(match, "by_hand"));
     if (m->n_stages == 0) {
         set_problem(problem, "a match file needs a match with a name, and stages");
         match_free(m);

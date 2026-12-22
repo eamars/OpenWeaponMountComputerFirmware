@@ -947,40 +947,10 @@ def panel(x, y, w, h, draw):
                                                f"overflow:hidden")
 
 
-def wind_ring(w, h, picked=2):
-    """Where the wind is from, as the clock at T1: a ring round the shooter, T1's line at 12. The ring
-    is the control: a tap or a drag at the side the flags blow from; the arrows step 0:30. The wind's arrow, in the
-    wind's colour, comes in from the hour picked."""
-    cx, cy, ro, band = w / 2, h / 2, min(w, h) / 2 - 20, 96
-    ri, rm = ro - band, ro - band / 2
-    out = [f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" aria-hidden="true" style="display:block">',
-           f'<path d="M{cx - ro} {cy} A{ro} {ro} 0 1 0 {cx + ro} {cy} A{ro} {ro} 0 1 0 {cx - ro} {cy} Z '
-           f'M{cx - ri} {cy} A{ri} {ri} 0 1 1 {cx + ri} {cy} A{ri} {ri} 0 1 1 {cx - ri} {cy} Z" fill="{GREY}" '
-           f'fill-rule="evenodd"></path>']
-    out.append(f'<line x1="{cx}" y1="{cy}" x2="{cx}" y2="{cy - ri + 14}" stroke="#fff" stroke-width="3" '
-               f'stroke-dasharray="10 8"></line><text x="{cx + 14}" y="{cy - ri + 40}" fill="#fff" '
-               f'font-size="24">T1</text>')               # T1's line: 12 o'clock
-    a = math.radians(picked * 30)
-    hx, hy = math.sin(a), -math.cos(a)
-    x1, y1, x2, y2 = cx + (ri - 6) * hx, cy + (ri - 6) * hy, cx + 44 * hx, cy + 44 * hy
-    out.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="{ORANGE}" stroke-width="6" '
-               f'stroke-linecap="round"></line>'
-               f'<path d="M{x2:.1f} {y2:.1f} L{x2 + 24 * hx - 12 * hy:.1f} {y2 + 24 * hy + 12 * hx:.1f} '
-               f'L{x2 + 24 * hx + 12 * hy:.1f} {y2 + 24 * hy - 12 * hx:.1f} Z" fill="{ORANGE}"></path>'
-               f'<circle cx="{cx}" cy="{cy}" r="11" fill="#fff"></circle>')
-    for hr in range(1, 13):
-        a = math.radians(hr * 30)
-        x, y = cx + rm * math.sin(a), cy - rm * math.cos(a)
-        out.append(f'<text x="{x:.1f}" y="{y + 11:.1f}" fill="#fff" font-size="{VALUE}" text-anchor="middle">{hr}'
-                   f'</text>')
-    out.append('</svg>')
-    return "".join(out)
-
-
-def wind_clock(w, h, hour, line):
-    """wind_ring with the hour picked as large as the ring: a disc under its number, joined to the arrow that comes in
-    to the shooter. Between two hours the disc says the half, in the two numbers' place. The resolver's (35.29), and
-    35.3's too once it is built."""
+def wind_ring(w, h, hour=2, line="T1"):
+    """Where the wind is from, as a clock with the target's line at 12: the ring is the control, a tap or a drag at the
+    side the flags blow from. The hour picked has a disc under its number, joined to the arrow that comes in to the
+    shooter; between two hours the disc says the half, in the two numbers' place."""
     cx, cy, ro, band = w / 2, h / 2, min(w, h) / 2 - 20, 96
     ri, rm, disc = ro - band, ro - band / 2, 40
     a = math.radians(hour * 30)
@@ -1152,7 +1122,7 @@ KEY_ROWS = [["Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "+", 
             ["Ctrl", "Alt", "z", "x", "c", "v", "b", "n", "m", ". ,", "←", "↓", "→", "Space"]]
 FIELD_KEYS = {"Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "+", "⌫", "↑", "↓", "←", "→", "Enter",
               ". ,", "Tab"}
-JUMP_KEYS = {"m": "Match", "w": "Weather", "r": "Rifles", "s": "Settings", "p": "Practice", "d": "Dope card",
+JUMP_KEYS = {"t": "Targets", "h": "Resolver", "w": "Weather", "r": "Rifles", "s": "Settings", "d": "Dope card",
              "o": "On, off"}
 
 

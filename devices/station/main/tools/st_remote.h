@@ -11,7 +11,8 @@
  * pretend <percent>|off] (pretend: as if a battery at that charge ran it, and switching off only said so), motion [cal],
  * time [set YYYY-MM-DD HH:MM], beep [hz ms], keyboard, touch [burst <x> <y> <n> <ms>] (its counts; n quick taps queued
  * as a finger's); the Kestrel: kestrel [find | pick <i> | guns | receive | stop]; the weather and the wind in use, their
- * source and the Kestrel's stream: weather [kestrel | hand];
+ * source and the Kestrel's stream: weather [kestrel | hand |
+ * pretend <C> <hPa> <m/s> <gust m/s> <from, deg right of the line>] (as if the Kestrel had just told it, until a restart);
  * holds <range> [inclination [wind [gust [from]]]] (one shot's holds, as the unit's solve);
  * the rifle's link: link [look 0|1 | ask HUD-<n> | forget];
  * Wi-Fi, agents let in, and the update: wifi [on | off | unused <s> (as if nothing

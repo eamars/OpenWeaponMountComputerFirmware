@@ -162,6 +162,7 @@ typedef struct {
 typedef struct {
     void *json;                 /* the tree every string points into */
     const char *name, *date, *word;
+    bool by_hand;               /* a list of targets typed on the station: one stage, its targets and nothing more */
     match_stage_t *stages;
     int n_stages;
     match_error_t *errors;      /* the match's as a whole; each stage has its own */

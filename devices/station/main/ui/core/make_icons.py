@@ -28,7 +28,7 @@ def wifi(lit=3):
 
 # name: (width, height, viewBox, body), as the boards draw them
 ICONS = {
-    "match": (40, 40, "0 0 24 24",
+    "resolver": (40, 40, "0 0 24 24",
               f'<circle cx="12" cy="12" r="8.5" fill="none" stroke="{C}" stroke-width="2.4"/>'
               f'<circle cx="12" cy="12" r="3" fill="{C}"/>'
               f'<path d="M12 1 L12 6 M12 18 L12 23 M1 12 L6 12 M18 12 L23 12" stroke="{C}" stroke-width="2.4" '
@@ -43,7 +43,7 @@ ICONS = {
     "settings": (40, 40, "0 0 24 24",
                  f'<circle cx="12" cy="12" r="7" fill="none" stroke="{C}" stroke-width="5" stroke-dasharray="3.4 2"/>'
                  f'<circle cx="12" cy="12" r="5" fill="none" stroke="{C}" stroke-width="2.6"/>'),
-    "practice": (40, 40, "0 0 24 24",
+    "targets": (40, 40, "0 0 24 24",
                  f'<circle cx="12" cy="12" r="9.5" fill="none" stroke="{C}" stroke-width="2.4"/><circle cx="12" cy="12" '
                  f'r="5" fill="none" stroke="{C}" stroke-width="2.4"/><circle cx="12" cy="12" r="1.6" fill="{C}"/>'),
     "dope": (40, 40, "0 0 24 24",
@@ -82,7 +82,7 @@ ICONS = {
                  f'stroke-linecap="round"/>'),
 }
 # The first page's places (35.0), at 72 px: drawn once as above, kept only at this size
-for _name in ("match", "practice", "dope", "weather", "rifles", "settings"):
+for _name in ("resolver", "targets", "dope", "weather", "rifles", "settings"):
     ICONS["place_" + _name] = (72, 72) + ICONS.pop(_name)[2:]
 
 

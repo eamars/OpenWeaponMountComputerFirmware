@@ -352,7 +352,7 @@ int st_data_rows(const st_stage_t *st, st_row_t *rows) {
     static ST_LARGE st_step_t steps[ST_SHOTS_MAX];       /* the screens' task */
     char keys[ST_TARGETS_MAX][24];
     const st_wind_t w = st_data_wind();
-    const bool each = strcmp(data_name, ST_OWN_DOPE) == 0;     /* the dope card: a row a range, also where two hold the same */
+    const bool each = st_data_dope();     /* the dope card: a row a range, also where two hold the same */
     int used = 0, in_plan = 0;
     const int n = planned((int)(st->s - data_match->stages), steps, &in_plan);
     for (int i = 0; i < st->n; i++) {
@@ -416,7 +416,7 @@ bool data_offer_of(int stage, st_offer_t *o) {
     const long number = strtol(s->id, &end, 10);
     o->number = !s->no_id && end != s->id && *end == 0 && number >= 0 && number < 1000 ? (int)number : -1;
     st_copy(o->match, sizeof o->match, data_match->name ? data_match->name : "");
-    if (st_data_own()) {                        /* "Practice": its name, and no stage's number */
+    if (st_data_own()) {                        /* its name, and no stage's number */
         o->number = -1;
         o->match[0] = 0;
         st_copy(o->name, sizeof o->name, data_match->name);

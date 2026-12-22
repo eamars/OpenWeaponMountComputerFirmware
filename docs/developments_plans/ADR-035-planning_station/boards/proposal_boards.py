@@ -205,8 +205,8 @@ FRAME_PLACES = [("Back", f"{BACK_W} × {TITLE_H}", "To the page before; Esc too.
                 ("Floating", "a dialog, a keypad, a list", "Glass over the page.")]
 FIRST_PLACES = [("Top row", "the status only", "The first page has no Back and no title."),
                 ("Place 1 to 8", f"{(CONTENT_W - 48) // 4} × {(BODY_H - 16) // 2}",
-                 "A place to go (a match, the weather, the rifles, settings): its icon and name at 32 px. A page "
-                 "is at most three steps from here; one that sets a thing and goes back (Aim, North) a fourth.")]
+                 "A place to go (targets, the weather, the rifles, settings): its icon and name at 32 px. A page "
+                 "is at most four steps from here; one that sets a thing and goes back (Aim, North) a fifth.")]
 
 
 def slot(x, y, w, h, words="", style=""):
@@ -577,7 +577,7 @@ def table_screen():
 # ---- 35.0, the first page: the places, in 35.18's frame ---------------------------------------------------------------
 
 def place_icon(kind, c=ORANGE):
-    if kind == "practice":                   # a target
+    if kind == "targets":
         return (f'<circle cx="12" cy="12" r="9.5" fill="none" stroke="{c}" stroke-width="2.4"></circle>'
                 f'<circle cx="12" cy="12" r="5" fill="none" stroke="{c}" stroke-width="2.4"></circle>'
                 f'<circle cx="12" cy="12" r="1.6" fill="{c}"></circle>')
@@ -585,28 +585,28 @@ def place_icon(kind, c=ORANGE):
         return (f'<rect x="3" y="2.5" width="18" height="19" rx="2.5" fill="none" stroke="{c}" stroke-width="2.4">'
                 f'</rect><path d="M7 8 L17 8 M7 12 L17 12 M7 16 L13 16" stroke="{c}" stroke-width="2.4" '
                 f'stroke-linecap="round"></path>')
-    return kit.rail_icon(kind, c)
+    return kit.rail_icon("match" if kind == "resolver" else kind, c)
 
 
-HOME_PLACES = [("match", "Match"), ("practice", "Practice"), ("dope", "Dope card"), ("weather", "Weather"),
+HOME_PLACES = [("targets", "Targets"), ("resolver", "Resolver"), ("dope", "Dope card"), ("weather", "Weather"),
           ("rifles", "Rifles"), ("settings", "Settings")]
 
 
-def first_page(update=False, off=False, places=None):
+def first_page(update=False, off=False):
     w, h = (CONTENT_W - 48) // 4, (BODY_H - 16) // 2
     tag_ = lambda name: tag("Update", CAP) if update and name == "Settings" else ""
     tiles = "".join(card(CONTENT_X + (i % 4) * (w + 16), BODY_Y + (i // 4) * (h + 16), w, h,
                          f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;'
                          f'justify-content:center;gap:20px">{kit._svg(72, place_icon(kind))}'
                          f'<div style="font-size:{BODY}px;line-height:38px">{name}</div>{tag_(name)}</div>')
-                    for i, (kind, name) in enumerate(places or HOME_PLACES))
+                    for i, (kind, name) in enumerate(HOME_PLACES))
     return screen((status_lines(off=("Rifle", "Kestrel")) if off else status_lines()) + tiles)   # no Back, no title
 
 
 B0F_TITLE = "35.0 The first page"
 def B0F():
     return (title(B0F_TITLE, "The root of the tree, in 35.18's frame: the places, and no Back. The station starts here. "
-                             "Match opens the match in use, or with none the matches on the card (35.6).") +
+                             "Targets has the matches and the lists made by hand (35.30).") +
             row(col(1280, frame_label("AS THE STATION STARTS"), first_page()), top=28) +
             row(col(1280, frame_label("A NEW FIRMWARE FOUND"), first_page(update=True)), top=48))
 
@@ -665,7 +665,7 @@ FORTY = [(n, FORTY_NAMES[(n - 1) % 10], FORTY_RANGES[(n - 1) % 10] if n % 7 != 3
 
 
 def match_framed(stages=kit.STAGES, name="Rimfire PRS, round two", first=0, nxt=("Next: stage 4", "Port holes"),
-                 load_sub="", status=None):
+                 status=None):
     """The match's stage cards, rows of five, the scroll's place kept; first is the first card in view."""
     far, step = kit.scale_end(max(r for st in stages for r in st[2] if r))
     cw, ch = (CONTENT_W - 16 - SCROLL_W - 4 * 16) // 5, (BODY_ACT_H - 16) // 2
@@ -676,7 +676,7 @@ def match_framed(stages=kit.STAGES, name="Rimfire PRS, round two", first=0, nxt=
     bar = (scroll_bar(CONTENT_X + CONTENT_W - SCROLL_W, BODY_Y, BODY_ACT_H, at=first // 5 / rows, part=2 / rows)
            if rows > 2 else "")
     on = next((f"stage {st[0]}" for st in stages if st[3] in ("on", "again")), nxt[0].removeprefix("Next: "))
-    acts = [(nxt[0], nxt[1], True), ("Load a match", load_sub, False), ("Squad", on, False)]     # on the stage being shot
+    acts = [(nxt[0], nxt[1], True), ("Squad", on, False)]                    # on the stage being shot
     return screen(rail_actions(acts) + (status or status_lines()) + title_of(name) + grid + bar)
 
 
@@ -763,7 +763,7 @@ def stage_framed(state="send", targets=kit.PORT, name="Stage 4 • Port holes", 
     shooter's calls take How to shoot's place."""
     sent = state in ("on", "again")
     run = ("The calls", "where it hit") if sent else ("How to shoot", "no plan yet")
-    others = [("Change", "the stage"), ("Targets", "range, aim"), run]
+    others = [("Change", "the stage"), ("Ranges", "and aim"), run]
     others = [o for o in others if not (state == "change" and o[0] == "Change")]
     n = len(others) + 1
     sx = act_x(n - 1, n)
@@ -873,12 +873,20 @@ def value_box(x, y, w, name, value, h=96):
     return box(x, y, w, h, stacked([(name, CAP, CAPTION), (value, VALUE, "#fff")]), kit.INFO_RING)
 
 
+def holds_button(x, w, name, holds):
+    """A target's holds: a button that asks the resolver what if (35.29)."""
+    return card(x, BODY_Y, w, 96, f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
+                                  f'padding:0 20px;box-sizing:border-box"><div>'
+                                  f'{stacked([(name, CAP, CAPTION), (holds, VALUE, "#fff")], pad=0)}</div>'
+                                  f'<div style="font-size:{CAP}px;color:{CAPTION}">what if</div></div>')
+
+
 def target_detail(t=kit.KYL[1]):
     """The open target: its direction, its holds, and the stage from above."""
     tid, r, brg, how, _ = t
     e, wh = kit.target_holds(r, brg)
     return (kit.field_row(DX, BODY_Y, HALF, 96, "Direction", f"{brg}°", sub=how) +
-            value_box(DX + HALF + 16, BODY_Y, HALF, "Holds, mil", f"{e}&nbsp;&nbsp;{wh}") +
+            holds_button(DX + HALF + 16, HALF, "Holds, mil", f"{e}&nbsp;&nbsp;{wh}") +
             kit.panel(DX, BODY_Y + 112, DW, BODY_ACT_H - 112, kit.from_above))
 
 
@@ -902,7 +910,7 @@ def targets_framed(keys=True):
                     body += kit.action(kx, kyy, PAD_KEY, 2 * PAD_KEY + PAD_GAP, "OK")
                 else:
                     body += card(kx, kyy, PAD_KEY, PAD_KEY, centred(k, 40 if len(k) == 1 else CAP))
-    return screen(rail_actions(acts) + status_lines3(keys=not keys) + title_of("Targets • Stage 9") + body)
+    return screen(rail_actions(acts) + status_lines3(keys=not keys) + title_of("Ranges • Stage 9") + body)
 
 
 def wind_framed():
@@ -914,7 +922,7 @@ def wind_framed():
               kit.panel(DX, BODY_Y + 112, DW, BODY_ACT_H - 112, kit.wind_ring) +
               box(DX + 20, BODY_Y + 128, 150, 96, stacked([("290°", VALUE, "#fff"), ("2:00 at T1", CAP, CAPTION)],
                                                           pad=0)))
-    return screen(rail_actions(acts) + status_lines3() + title_of("Targets • Stage 9") + targets_list(open_=4) + detail)
+    return screen(rail_actions(acts) + status_lines3() + title_of("Ranges • Stage 9") + targets_list(open_=4) + detail)
 
 
 def aim_framed(north=True):
@@ -935,7 +943,7 @@ def north_framed():
     return screen(rail_actions([("Set", "lined up", True)]) + status_lines3() + title_of("North") + picks + pic)
 
 
-B3_TITLE = "35.3 The stage's targets"
+B3_TITLE = "35.3 The stage's ranges"
 def B3():
     return (title(B3_TITLE, "In 35.18's frame: the targets a list, the open one's direction, holds and the stage "
                                "from above beside it; the wind the list's last row; aiming and north pages of their own.") +
@@ -1075,18 +1083,6 @@ def removed_framed():
     return screen(rail_actions(acts) + status_lines3() + title_of("Removed rifles") + rows + detail)
 
 
-def load_framed():
-    rows = list_rows([("Rimfire PRS, round two", "10 stages", True, True), ("Centre-fire match", "15 stages", False, False),
-                      ("Club day", "4 stages", False, False)])
-    checks = [(False, "Ranges for 33 of 37 targets", "stage 9 gives none"), (True, "Every course of fire", "but stage 8's last position"),
-              (False, "Plate sizes for 14 of 37", "the others have no size"), (True, "Times and round counts", "120 s each, 106 rounds")]
-    detail = label(DX, BODY_Y, DW, "Rimfire PRS, round two", sub="10 stages • 37 targets")
-    for i, (ok, w, d) in enumerate(checks):
-        detail += label(DX, BODY_Y + 88 + i * 88, DW, w if ok else tag(w, CAP), CAP if not ok else BODY, d)
-    return screen(rail_actions([("Use this match", "", True)]) + status_lines3(extra=(("Wi-Fi", "quiet"),)) +
-                  title_of("Load a match") + rows + detail)
-
-
 def change_framed():
     """Changing a stage at the match: each row named at its left, beside it."""
     lw = 176                                  # the rows' names
@@ -1146,12 +1142,6 @@ def B5():
             row(col(1280, frame_label("REMOVED RIFLES"), removed_framed()), top=48))
 
 
-B6_TITLE = "35.6 Loading a match"
-def B6():
-    return (title(B6_TITLE, "In 35.18's frame: the matches on the card a list, the open one's checks beside it.") +
-            row(load_framed(), top=28))
-
-
 B7_TITLE = "35.7 Changing a stage at the match"
 def B7():
     return (title(B7_TITLE, "In 35.18's frame: a target pulled, its shots moved, why; then the stage, Send again.") +
@@ -1170,7 +1160,7 @@ KEY_PARTS = [("Enter", "what is ringed", "Presses it; a page opens with its next
              ("↑ ↓ ← →", "the content", "Rows, cards and choices; ← → step a choice, or the wind's clock."),
              ("0–9 − . +", "a field", "Type into the open field, where it stands; − and + step a stepper."),
              ("a–z", "a list", "Find in the list."),
-             ("M W R S P D", "anywhere", "The match, Weather, Rifles, Settings, Practice, the dope card: the first page's places."),
+             ("T H D W R S", "anywhere", "Targets, the resolver (its holds), the dope card, Weather, Rifles, Settings: the first page's places."),
              ("O", "anywhere", "On, off: what the status corner opens.")]
 
 B8_TITLE = "35.8 The keys"
@@ -1207,14 +1197,16 @@ def load_page(name, sub, checks, refusal=None):
         detail = (label(DX, BODY_Y, DW, tag("Can not use this file", CAP), CAP) +
                   box(DX, BODY_Y + LABEL_H + 16, DW, 200,
                       f'<div style="font-size:{BODY}px;line-height:40px">{refusal}</div>'))
-        acts = []
+        acts = [("Remove", "this file"), ("New", "targets")]
     else:
         detail = label(DX, BODY_Y, DW, fit(name, BODY, DW), sub=sub)
-        for i, (ok, w, d) in enumerate(checks[:5]):
+        if len(checks) > 4:                  # the places above the actions: past them, how many more
+            checks = checks[:3] + [(True, f"{len(checks) - 3} more to check", "")]
+        for i, (ok, w, d) in enumerate(checks):
             detail += label(DX, BODY_Y + 88 + i * 88, DW, w if ok else tag(fit(w, CAP, DW - 32), CAP),
                             CAP if not ok else BODY, fit(d, CAP, DW))
-        acts = [("Use this match", "", True)]
-    return screen(rail_actions(acts) + status_lines3(extra=(("Wi-Fi", "quiet"),)) + title_of("Load a match") +
+        acts = [("Remove", "this match"), ("New", "targets"), ("Open", "")]
+    return screen(actions(acts) + status_lines3(extra=(("Wi-Fi", "quiet"),)) + title_of("Targets") +
                   rows + detail)
 
 
@@ -1239,9 +1231,8 @@ def B9():
               stage_framed("send", _targets_from_file(big), mr.stage_title(big))),
              ("A file written badly: each card says what its stage lacks",
               match_framed(bad_cards, fit(bad["match"]["name"], BODY, TITLE_W - 24), 0,
-                           (f"Next: stage {nxt['number']}", fit(nxt.get("name", ""), CAP, 180)),
-                           load_sub=f"{len(cbad)} to check")),
-             ("Its checks, on Load a match", load_page("badly_written.json", f"{len(bad['stages'])} stages", cbad)),
+                           (f"Next: stage {nxt['number']}", fit(nxt.get("name", ""), CAP, 180)))),
+             ("Its checks, on Targets", load_page("badly_written.json", f"{len(bad['stages'])} stages", cbad)),
              ("One stage it can't plan; the rest still works",
               stage_framed("change", [], mr.stage_title(cant), extra=cant_words, table=False)),
              ("A file cut short: refused, nothing changed",
@@ -1458,15 +1449,6 @@ def B12():
                     settings_framed("This station", station_detail(), [("Check", "for an update", False)])), top=48))
 
 
-def practice_framed():
-    rows = [("T1  100 m", "U0.9  R0.4", "", False, ""), ("T2&nbsp;&nbsp;" + kit.typed_within("150", " m"), "", "", True, ""),
-            ("Wind", "2.0 / 3.5 m/s from 3:00", "", False, "")]
-    detail = (value_box(DX, BODY_Y, DW, "Holds, mil • at 150 m", "U2.2&nbsp;&nbsp;R0.7") +
-              kit.field_row(DX, BODY_Y + 112, DW, 96, "Plate's width", "100 mm"))
-    return screen(actions([("Remove", "T2"), ("Add", "a target"), ("Send", "to the rifle")]) + status_lines3() + title_of("Practice") + list_rows_(rows) +
-                  detail)
-
-
 def dope_card_framed():
     fw = (CONTENT_W - 48) // 4
     fields = "".join(card(CONTENT_X + i * (fw + 16), BODY_Y, fw, 96, stacked([(c, CAP, CAPTION), (v, VALUE, "#fff")], pad=20))
@@ -1481,12 +1463,11 @@ def dope_card_framed():
                   table_at(CONTENT_X, BODY_Y + 112, cols, rows, visible))
 
 
-B13_TITLE = "35.13 Practice and the dope card"
+B13_TITLE = "35.13 The dope card"
 def B13():
-    return (built(B13_TITLE, "In 35.18's frame: practice a stage typed by hand, sent as a stage is; the dope card "
-                                "its range and step above a table that scrolls. The first page without a match is 35.0.") +
-            row(col(1280, frame_label("PRACTICE: A STAGE MADE BY HAND"), practice_framed()), top=28) +
-            row(col(1280, frame_label("THE DOPE CARD"), dope_card_framed()), top=48))
+    return (built(B13_TITLE, "The rifle's holds for many ranges, with the wind across, as a printed range card has them: sent to "
+                             "the rifle for one wind, or saved as a page to print.") +
+            row(dope_card_framed(), top=28))
 
 
 def route_rows(route, open_=None):
@@ -1694,44 +1675,43 @@ tn, ttree = kit.tn, kit.ttree
 
 FIRST_TREE = ttree(
     "The first page • Planning station",
-    tn("Match", rail_of("Next: stage n", "Load a match", "Squad", main="Next: stage n"),
-       tn("Load a match", rail_of("Use this match", main="Use this match") +
-          kit.tch(note="the files a list, the open one's checks beside it"), k="page", board="35.6"),
-       tn("A stage", rail_of("Change", "Targets", "How to shoot", "Send", main="Send") +
-          kit.tch(note="the dope a table; once on the rifle, the run takes How to shoot's place"),
-          tn("How to shoot", rail_of("Done", main="Done") + kit.tch(note="the three ways a list; Notes") , k="page",
-             board="35.10"),
-          tn("Targets", rail_of("Next", "Aim", "North", main="Next") +
-             kit.tch(note="the targets and the wind a list; a range typed in its row"),
-             tn("Aim", rail_of("Set", main="Set"), k="page"),
-             tn("North", rail_of("Set", main="Set") + kit.tch(note="Rifle · Bearing"), k="page"),
-             k="page", board="35.3"),
-          tn("Change the stage", rail_of("Done", "Add a shot", "As printed", main="Done"), k="page", board="35.7"),
-          tn("The calls", rail_of("Done", "Truing", main="Done") + kit.tch(note="once it is on the rifle"),
-             tn("Truing", rail_of("Keep", "Not now", main="Keep"), k="page"),
-             k="page", cond=True, board="35.16"),
-          k="page", board="35.2"),
-       tn("An IPSC stage", rail_of("Walk it", "Plans", main="Walk it"),
-          tn("Walk it", rail_of("Next", "Previous", main="Next"), k="page"),
-          tn("Plans", rail_of("Use this plan", "Make my own", main="Use this plan"),
-             tn("My plan", rail_of("Done", "Remove", "Reload", main="Done") + kit.tch(note="made on the drawing"), k="page"), k="page"),
-          k="page", cond=True, board="35.14"),
-       tn("Squad", rail_of("Start", "Add a shooter", "Time again", main="Start") + kit.tch(note="on the stage being shot"),
-          tn("The clock", rail_of("Stop", main="Stop"), k="page"),
-          tn("The score", rail_of("Done", main="Done") + kit.tch(note="IPSC's zones"), k="page", cond=True),
-          k="page", board="35.15"),
-       tn("The match, as shot", rail_of("Save") + kit.tch(note="the stages a list, the open one's wind and hits"),
-          k="todo", board="35.17 proposal"),
-       k="root", board="35.1"),
-    tn("Practice", rail_of("Send", "Add a target", "Remove it", main="Send") +
-       kit.tch(note="the targets and the wind a list"), k="page", board="35.13"),
     tn("Targets", rail_of("Rename", "Remove", "New", "Open", main="Open") +
-       kit.tch(note="in Match's and Practice's place: every match and list on the card"),
-       tn("New targets", rail_of("Start a list", main="Start a list") + kit.tch(note="or an agent, from a match book"), k="todo"),
-       tn("A list by hand", rail_of("Remove", "Add", "Send", main="Send") + kit.tch(note="Practice's page, by its own name"), k="todo"),
-       k="todo", board="35.30 proposal"),
-    tn("The resolver", kit.tch("Now", "What if", note="one target: the answer large, its range, angle, plate and wind under it"),
-       k="todo", board="35.29 proposal"),
+       kit.tch(note="the matches and the lists by hand, the picked one's contents beside them"),
+       tn("A match", rail_of("Next: stage n", "Squad", main="Next: stage n"),
+          tn("A stage", rail_of("Change", "Ranges", "How to shoot", "Send", main="Send") +
+             kit.tch(note="the dope a table; once on the rifle, the run takes How to shoot's place"),
+             tn("How to shoot", rail_of("Done", main="Done") + kit.tch(note="the three ways a list; Notes") , k="page",
+                board="35.10"),
+             tn("Ranges", rail_of("Next", "Aim", "North", main="Next") +
+                kit.tch(note="the targets and the wind a list; a range typed in its row"),
+                tn("Aim", rail_of("Set", main="Set"), k="page"),
+                tn("North", rail_of("Set", main="Set") + kit.tch(note="Rifle · Bearing"), k="page"),
+                k="page", board="35.3"),
+             tn("Change the stage", rail_of("Done", "Add a shot", "As printed", main="Done"), k="page", board="35.7"),
+             tn("The calls", rail_of("Done", "Truing", main="Done") + kit.tch(note="once it is on the rifle"),
+                tn("Truing", rail_of("Keep", "Not now", main="Keep"), k="page"),
+                k="page", cond=True, board="35.16"),
+             k="page", board="35.2"),
+          tn("An IPSC stage", rail_of("Walk it", "Plans", main="Walk it"),
+             tn("Walk it", rail_of("Next", "Previous", main="Next"), k="page"),
+             tn("Plans", rail_of("Use this plan", "Make my own", main="Use this plan"),
+                tn("My plan", rail_of("Done", "Remove", "Reload", main="Done") + kit.tch(note="made on the drawing"), k="page"), k="page"),
+             k="page", cond=True, board="35.14"),
+          tn("Squad", rail_of("Start", "Add a shooter", "Time again", main="Start") + kit.tch(note="on the stage being shot"),
+             tn("The clock", rail_of("Stop", main="Stop"), k="page"),
+             tn("The score", rail_of("Done", main="Done") + kit.tch(note="IPSC's zones"), k="page", cond=True),
+             k="page", board="35.15"),
+          tn("The match, as shot", rail_of("Save") + kit.tch(note="the stages a list, the open one's wind and hits"),
+             k="todo", board="35.17 proposal"),
+          k="page", board="35.1"),
+       tn("A list by hand", rail_of("Remove", "Add", "The calls", "Send", main="Send") + kit.tch(note="ranges, plates, one wind"),
+          k="page", board="35.30"),
+       tn("New targets", rail_of("Start a list", main="Start a list") + kit.tch(note="or an agent, from a match book"), k="page",
+          board="35.30"),
+       k="root", board="35.30"),
+    tn("Resolver", kit.tch("Now", "What if", note="one target; also from a target's Holds, filled in"),
+       tn("Angle", rail_of("Level", "Set", main="Set") + kit.tch(note="by the station's own tilt"), k="page"),
+       k="root", board="35.29"),
     tn("Dope card", rail_of("Send", "Save", main="Send") + kit.tch(note="From · To · Step · Wind above the table"),
        k="page", board="35.13"),
     tn("Weather", kit.tch("Kestrel", "By hand", note="the values; the wind's dial; in use over 2 · 5 · 10 min"),
@@ -1802,8 +1782,8 @@ TREE_LEGEND_ = ('<div class="legend">'
 B0T_TITLE = "35.0 The menu tree"
 def B0T():
     return (kit.TREE_CSS + title(B0T_TITLE, "In 35.18's frame: the first page's places, each page under the one "
-                                               "that opens it, with its actions. A page is at most three steps from the "
-                                               "first page; Aim and North, which set one thing and go back, a fourth.") +
+                                               "that opens it, with its actions. A page is at most four steps from the "
+                                               "first page; Aim and North, which set one thing and go back, a fifth.") +
             row(col(1264, TREE_LEGEND_), top=20) +
             row(col(760, FIRST_TREE), col(468, EVERY_PAGE_TREE, '<div style="height:28px"></div>', LATER_TREE_),
                 top=24))
@@ -2531,14 +2511,9 @@ def big_hold(x, w, name, value, mark=""):
 
 
 def step_pair(x, y, name, value, w=RES_W, typing=False):
-    """A stepper whose value carries its name over it: changed in its place, or typed into."""
+    """The one input box between minus and plus: stepped, held too, or typed into."""
     vw = w - 2 * STEP_KEY - 32
-    mid = (f'<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center">'
-           f'<div style="font-size:{CAP}px;line-height:28px;white-space:nowrap;color:{ORANGE if typing else CAPTION}">{name}</div>'
-           f'<div style="font-size:{VALUE}px;line-height:42px;white-space:nowrap">{value}</div></div>')
-    field = (card(x + STEP_KEY + 16, y, vw, 96, mid, "#fffffe", style=kit.OPEN_LOOK) if typing else
-             box(x + STEP_KEY + 16, y, vw, 96, mid, kit.INFO_RING))
-    return (card(x, y, STEP_KEY, 96, centred("−", 40)) + field +
+    return (card(x, y, STEP_KEY, 96, centred("−", 40)) + kit.input_box(x + STEP_KEY + 16, y, vw, name, value, typing) +
             card(x + STEP_KEY + 16 + vw + 16, y, STEP_KEY, 96, centred("+", 40)))
 
 
@@ -2574,17 +2549,17 @@ def resolver_framed(what_if=False):
               big_hold(x2, RES_W, "Wind, mil", holds_at(r, speed, hour), tag("What if", CAP, pad=8) if what_if else "") +
               big_hold(RING_X, RING_W, "Gust, mil", holds_at(r, gust, hour)))
     small = lambda x, name, v: card(x, y1, half, 96, stacked([(name, CAP, CAPTION), (v, VALUE, "#fff")]))
-    asked = (step_pair(CONTENT_X, y1, "Range", f"{r}{kit.CURSOR} m", typing=True) + small(x2, "Angle", "level") +
-             small(x2 + half + 16, "Plate", f"{RES_PLATE} mm") +
-             step_pair(CONTENT_X, y2, "Wind", f"{speed:.1f} m/s") + step_pair(x2, y2, "Gust", f"{gust:.1f} m/s"))
+    asked = (step_pair(CONTENT_X, y1, "Range, m", f"{r}", typing=True) + small(x2, "Angle", "level") +
+             kit.input_box(x2 + half + 16, y1, half, "Plate, mm", f"{RES_PLATE}") +
+             step_pair(CONTENT_X, y2, "Wind, m/s", f"{speed:.1f}") + step_pair(x2, y2, "Gust, m/s", f"{gust:.1f}"))
     which = (choice(CONTENT_X, y3, half, 96, "Now", picked=not what_if) +
              choice(CONTENT_X + half + 16, y3, half, 96, "What if", picked=what_if) +
-             box(x2, y3, RES_W, 96, stacked([("The Kestrel's wind", CAP, CAPTION),
+             box(x2, y3, RES_W, 96, stacked([("Wind in use", CAP, CAPTION),
                                              (f"{kit.WIND[0]:.1f} / {kit.WIND[1]:.1f} m/s from 3:00" if what_if else "20 s ago",
                                               CAP, "#fff")], pad=16)))
     sure = box(CONTENT_X, y4, 2 * RES_W + 16, 48, f'<div style="height:100%;display:flex;align-items:center;white-space:nowrap;'
                                                   f'font-size:{CAP}px;color:{CAPTION}">{worth(r, hour, RES_PLATE)}</div>')
-    ring = (kit.panel(RING_X, y1, RING_W, BODY_Y + BODY_H - y1, lambda w, h: kit.wind_clock(w, h, hour, "Aim")) +
+    ring = (kit.panel(RING_X, y1, RING_W, BODY_Y + BODY_H - y1, lambda w, h: kit.wind_ring(w, h, hour, "Aim")) +
             box(RING_X + 20, y1 + 8, 110, 76, stacked([("From", CAP, CAPTION), (clock_words(hour), VALUE, "#fff")], pad=0)))
     assert y4 + 48 <= BODY_Y + BODY_H
     return screen(status_lines3() + title_of("Resolver • TAC22-16") + answer + asked + which + sure + ring)
@@ -2599,14 +2574,14 @@ def side(name, words, w=296):
 
 
 def B29():
-    return (proposal(B29_TITLE, "What do I hold now, and what if. One target, its answer as large as a running clock's digits, "
+    return (built(B29_TITLE, "What do I hold now, and what if. One target, its answer as large as a running clock's digits, "
                                 "and all it stands on changed under it. Several targets, and whatever goes to the rifle, are "
-                                "Targets' (35.30).") +
-            row(col(1280, frame_label("NOW: THE KESTREL'S WIND, THE ANSWER MOVES WITH IT"), resolver_framed()), top=28) +
-            row(col(1280, frame_label("WHAT IF: ANY CHANGE TO THE WIND STARTS IT; NOW PUTS THE KESTREL'S BACK"), resolver_framed(True)),
+                                "in Targets (35.30).") +
+            row(col(1280, frame_label("NOW: THE WIND IN USE, THE ANSWER MOVES WITH IT"), resolver_framed()), top=28) +
+            row(col(1280, frame_label("WHAT IF: ANY CHANGE TO THE WIND STARTS IT; NOW PUTS THE WIND IN USE BACK"), resolver_framed(True)),
                 top=48) +
-            row(side("One target", "The list, Add and Remove are gone: they were Practice's, and Practice becomes a list under "
-                     "Targets. The room goes to the gust's hold at full size and to the wind's ring."),
+            row(side("One target", "Several are a list or a match in Targets. The room goes to the gust's hold at full size and "
+                     "to the wind's ring. Angle takes the station's own tilt, held upright with its back to the target."),
                 side("No Send", "The rifle holds one stage at a time, so a question sent in the middle of a match would replace "
                      "the stage about to be shot. What is on the rifle is always a stage or a list from Targets."),
                 side("The ring", "Touch the side the wind blows from, or drag. The disc marks it, joined to the arrow that comes in "
@@ -2618,16 +2593,14 @@ def B29():
                      "which of the two to measure again."), top=28) +
             row(side("From a target", "Its Holds, on a stage's ranges (35.3) or a list (35.30), opens this page with its range, "
                      "angle and plate filled in. Nothing changed here changes the target."),
-                side("By keys", "Digits type the range, − and + step it by 5 m; ← → turn the wind by half an hour; Tab goes on to "
-                     "the wind, the gust, the angle and the plate; Esc puts back what is being typed, then goes back."),
+                side("By keys", "Digits go into the box that is open, the range first; − and + step it; ↑ ↓ and Tab open the next; "
+                     "← → turn the wind by half an hour; N is Now or What if, A the angle. Esc puts back what is typed, then goes back."),
                 side("Left out, on purpose", "Hit probability: it needs the shooter's own spread, which nobody has measured. A "
                      "moving target, a reticle. Truing stays under Rifles (35.16)."), top=28))
 
 
 # ---- 35.30 Targets: the matches and the lists made by hand ----------------------------------------------------------------
 
-NEW_PLACES = [("practice", "Targets"), ("match", "Resolver"), ("dope", "Dope card"), ("weather", "Weather"),
-              ("rifles", "Rifles"), ("settings", "Settings")]
 SETS = [("Rimfire PRS, round two", "match • 10 stages"), ("Club range", "by hand • 3 targets"),
         ("Centre-fire match", "match • 15 stages"), ("23 Dec", "by hand • 2 targets")]
 CLUB = [("T1", 100, 150), ("T2", 150, 100), ("T3", 175, 100)]     # name, range m, plate mm
@@ -2663,7 +2636,7 @@ def new_framed():
     words = lambda x, y, h, t: box(x, y, w, h, f'<div style="font-size:{BODY}px;line-height:42px;padding:0 20px">{t}</div>')
     agent = (label(CONTENT_X + 20, BODY_Y, w - 40, "From a match book", VALUE) +
              words(CONTENT_X, BODY_Y + 80, 300, "Your AI agent builds the stages. Give it the book and say: put this match on my "
-                                                "planning station, <span style=\"white-space:nowrap\">owmc-station-1234567.local</span>") +
+                                                "planning station,<br>owmc-station-1234567.local") +
              switch_row(CONTENT_X, BODY_Y + BODY_ACT_H - 96, w, "Agents on the network", True, "may read and change matches at that name"))
     hand = (label(x2 + 20, BODY_Y, w - 40, "By hand", VALUE) +
             words(x2, BODY_Y + 80, 220, "A list of targets: each one's range, and its plate's width if you know it."))
@@ -2673,15 +2646,12 @@ def new_framed():
 
 
 def list_framed():
-    """A list made by hand, open: Practice's page, by its own name; the open target's Holds a button to the resolver."""
+    """A list made by hand, open, by its own name; the open target's Holds a button to the resolver."""
     rows = [(f"{t}\u00a0\u00a0{r} m", list_holds(r), "", False, "") if i != 1 else
             (f"{t}&nbsp;&nbsp;" + kit.typed_within(str(r), " m"), list_holds(r), "", True, "") for i, (t, r, _) in enumerate(CLUB)]
     rows.append(("Wind", f"{kit.WIND[0]:.1f} / {kit.WIND[1]:.1f} m/s from 3:00", "", False, ""))
     r, mm = CLUB[1][1:]
-    holds = card(DX, BODY_Y, DW, 96, f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
-                                     f'padding:0 20px;box-sizing:border-box"><div>'
-                                     f'{stacked([(f"Holds, mil • at {r} m", CAP, CAPTION), (list_holds(r), VALUE, "#fff")], pad=0)}</div>'
-                                     f'<div style="font-size:{CAP}px;color:{CAPTION}">what if</div></div>')
+    holds = holds_button(DX, DW, f"Holds, mil • at {r} m", list_holds(r))
     detail = holds + kit.field_row(DX, BODY_Y + 112, DW, 96, "Plate's width", f"{mm} mm", sub=f"{mm / r:.2f} mil")
     return screen(actions([("Remove", "T2"), ("Add", "a target"), ("Send", "to the rifle")]) + status_lines3() +
                   title_of("Club range") + list_rows_(rows) + detail)
@@ -2689,38 +2659,35 @@ def list_framed():
 
 B30_TITLE = "35.30 Targets: matches, and lists made by hand"
 def B30():
-    return (proposal(B30_TITLE, "The first page's Match and Practice become one place, Targets. A list by hand is ranges and "
-                                "plates; a match with its stages is built by an agent, and put right on the station.") +
-            row(col(1280, frame_label("THE FIRST PAGE: SIX PLACES STILL"), first_page(places=NEW_PLACES)), top=28) +
-            row(col(1280, frame_label("TARGETS: WHAT IS ON THE CARD, THE ONE IN USE TICKED"), sets_framed()), top=48) +
+    return (built(B30_TITLE, "The matches and the lists made by hand are one place, Targets. A list by hand is ranges and "
+                             "plates; a match with its stages is built by an agent, and put right on the station.") +
+            row(col(1280, frame_label("WHAT IS ON THE CARD, THE NEWEST FIRST, THE ONE IN USE TICKED"), sets_framed()), top=28) +
             row(col(1280, frame_label("A LIST MADE BY HAND PICKED: IT CAN BE RENAMED"), sets_framed(1)), top=48) +
             row(col(1280, frame_label("NEW: FROM A MATCH BOOK, OR BY HAND. TARGETS OPENS HERE WHILE THE CARD HAS NONE"), new_framed()), top=48) +
-            row(col(1280, frame_label("A LIST OPEN: PRACTICE'S PAGE, BY ITS OWN NAME"), list_framed()), top=48) +
+            row(col(1280, frame_label("A LIST OPEN, BY ITS OWN NAME; HOLDS ASKS THE RESOLVER WHAT IF"), list_framed()), top=48) +
             row(side("The word", "Targets is the place. Match is kept for a real one: its name, its stages, a change made at the "
-                     "match. The match file and the agent's interface keep their names, so no agent's file breaks."),
+                     "match. The match file and the agent's interface keep their names."),
                 side("By hand, the simple version", "A name, ranges, plates' widths, one wind. A new list is named by its date, so "
                      "nothing has to be typed but the ranges. Up to ten targets, and it goes to the rifle as a stage does."),
                 side("The rest is the agent's", "Positions, shot order, times, drawings, IPSC, several stages: a match file has "
                      "39 kinds of value for a stage and its targets, slow to type here and minutes for an agent with the book."),
                 top=40) +
             row(side("Put right on the station", "What an agent built is still changed at the stage with no agent: ranges, aim, a "
-                     "target pulled, the shot order, notes (35.3, 35.7, 35.10). Nothing built is taken away."),
-                side("Opened is in use", "Open does what Use this match did. Changing over loses nothing: each keeps its own record, "
-                     "and the rifle keeps its card until Send. The match is one tap further from the first page than today."),
-                side("Remove", "Asks first. The file goes to the card's removed folder, as when an agent removes a match."),
-                top=28) +
-            row(side("One word twice", "A stage's action Targets, range and aim, becomes Ranges, which is what its Send already "
-                     "calls it when one is missing."),
+                     "target pulled, the shot order, notes (35.3, 35.7, 35.10)."),
+                side("Opened is in use", "Opening another loses nothing: each keeps its own record, and the rifle keeps its card "
+                     "until Send."),
+                side("Remove", "Asks first. The folder goes whole to the card's removed ones, as when an agent removes a match, and "
+                     "an agent can put it back."), top=28) +
+            row(side("One kind of file", "A list is a match file of one stage, marked as made by hand. An agent reads it as any match, "
+                     "and can make a whole match of it, the ranges typed here kept."),
                 side("What this costs", "A small club match with no agent is a list for each stage. Targets off to one side or "
                      "uphill need a stage's Aim, so an agent's match, or the resolver one at a time."),
-                side("By keys", "T opens Targets and H the resolver, for holds, from any page, in place of M and P. ↑ ↓ pick, "
-                     "Enter opens."), top=28))
+                side("By keys", "T opens Targets and H the resolver, for holds, from any page. ↑ ↓ pick, Enter opens."), top=28))
 
 
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
-          ("35.6_station_load", "StationLoad", B6_TITLE, B6),
           ("35.2_station_stage", "StationStage", B2_TITLE, B2),
           ("35.10_station_plan", "StationPlan", B10_TITLE, B10),
           ("35.3_station_ranges", "StationRanges", B3_TITLE, B3),

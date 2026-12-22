@@ -1,6 +1,7 @@
 /*
- * 35.13 Practice: a stage made by hand, for a day with no match. Its targets a list, the wind its last row; the open
- * target's range typed in its row, its holds and its plate's size beside it. It is sent as any stage is.
+ * 35.30 A list of targets made by hand, for a day with no match. Its targets a list, the wind its last row; the open
+ * target's range typed in its row, its holds, which ask the resolver what if, and its plate's size beside it. It is sent
+ * as any stage is.
  */
 #include <math.h>
 #include <stdio.h>
@@ -12,6 +13,7 @@
 #include "st_kit.h"
 #include "st_number.h"
 #include "st_own.h"
+#include "st_lists.h"
 #include "st_views.h"
 
 #define STEP (ST_LIST_ROW_H + ST_GAP)
@@ -41,7 +43,7 @@ static bool keep_typed(const st_stage_t *st) {
         if (s_n.field == F_RANGE) {
             st_data_set_range(0, st->t[s_open].t->id, v, false);
         } else {
-            st_own_size(s_open, v);
+            st_lists_size(s_open, v);
         }
     }
     st_number_clear(&s_n);
@@ -72,7 +74,7 @@ static void wind_tap(void *arg) {
     st_stage_t st;
     st_data_stage(0, &st);
     if (keep_typed(&st)) {
-        st_targets_wind(0);
+        st_ranges_wind(0);
     }
 }
 
@@ -80,7 +82,7 @@ static void add_tap(void *arg) {
     (void)arg;
     st_stage_t st;
     st_data_stage(0, &st);
-    if (keep_typed(&st) && st_own_add()) {
+    if (keep_typed(&st) && st_lists_add()) {
         s_open = st.n;                          /* the new one, its range typed at once */
         st_number_open(&s_n, F_RANGE);
     }
@@ -102,10 +104,24 @@ static void remove_tap(void *arg) {
     (void)arg;
     st_stage_t st;
     st_number_clear(&s_n);
-    st_own_remove(s_open);
+    st_lists_remove(s_open);
     st_data_stage(0, &st);
     s_open = s_open < st.n ? s_open : st.n - 1;
     st_nav_refresh();
+}
+
+/* What if: the resolver, asked about the open target */
+static void ask_tap(void *arg) {
+    (void)arg;
+    st_stage_t st;
+    st_data_stage(0, &st);
+    if (keep_typed(&st)) {
+        st_data_stage(0, &st);
+        const st_target_t *t = &st.t[s_open];
+        st_resolver_ask(match_range_m(t->range), t->inclination_deg, t->t->w_mm, st_data_line(&st, s_open, NULL));
+    } else {
+        st_nav_refresh();
+    }
 }
 
 static void send_tap(void *arg) {
@@ -195,13 +211,13 @@ static void make_body(lv_obj_t *scr, int arg) {
     char sub[32], v[16];
 
     /* the actions: the open target away, another, then the step to the rifle */
-    const bool remove = st.n > 1, add = st.n < ST_PRACTICE_MAX, calls = st.sent;
+    const bool remove = st.n > 1, add = st.n < ST_LIST_TARGETS_MAX, calls = st.sent;
     const int n = remove + add + calls + 1;
     if (remove) {
         st_on_tap(st_action(scr, 0, n, "Remove", t->t->id, false), remove_tap, NULL);
     }
     if (add) {
-        st_on_tap(st_action(scr, remove, n, "Add", "a target", false), add_tap, NULL);
+        st_on_tap(st_action(scr, remove, n, "Add", "a target", !typed_enough(&st)), add_tap, NULL);
     }
     if (calls) {                                /* once it was on the rifle: where the shots went */
         st_on_tap(st_action(scr, remove + add, n, "The calls", "where it hit", false), calls_tap, NULL);
@@ -229,7 +245,11 @@ static void make_body(lv_obj_t *scr, int arg) {
                     !st_data_wind().known ? "no wind yet" : "beyond its reach");
         }
     }
-    st_value_box(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, name, holds);
+    if (m > 0) {
+        st_on_tap(st_holds_button(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, name, holds), ask_tap, NULL);
+    } else {
+        st_value_box(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, name, holds);
+    }
     kept_words(t, F_SIZE, v, sizeof v);
     const bool typing = st_number_typing(&s_n, F_SIZE);
     const double mm = atof(st_number_shown(&s_n, F_SIZE, v));
@@ -247,10 +267,9 @@ static void key(uint32_t k);
 
 static void build(lv_obj_t *scr, int arg) {
     (void)arg;
-    if (!st_own_open(ST_OWN_PRACTICE)) {
-        st_frame(scr, "Practice", ST_FRAME_BACK | ST_FRAME_WORRIED);
-        st_label(scr, ST_CONTENT_X, ST_BODY_Y, ST_CONTENT_W, "The card did not take it", ST_BODY,
-                 "Check that the SD card is in and has room", true);
+    st_own_leave();                             /* from the dope card: the list again */
+    if (!st_data_match() || !st_data_match()->by_hand) {        /* none in use: Targets has what there is */
+        st_nav_place(&st_page_targets);
         return;
     }
     st_nav_watch(scr, st_holds_ready, 500);
@@ -270,7 +289,7 @@ static void build(lv_obj_t *scr, int arg) {
         }
     }
     s_open = s_open < st.n ? s_open : 0;
-    st_frame(scr, "Practice", ST_FRAME_BACK | st_stage_mood(0));
+    st_frame(scr, st_data_match()->name, ST_FRAME_BACK | st_stage_mood(0));
     st_number_body(scr, &s_n, make_body, arg);
     char what[40], v[16];
     kept_words(&st.t[s_open], s_n.field, v, sizeof v);
@@ -303,7 +322,7 @@ static void key(uint32_t k) {
 
 static bool page_key(uint32_t k, int arg) {
     (void)arg;
-    if (!st_data_own()) {
+    if (!st_data_match() || !st_data_match()->by_hand) {
         return false;
     }
     const bool digit = st_number_types(k);
@@ -324,4 +343,4 @@ static bool page_key(uint32_t k, int arg) {
     return false;
 }
 
-const st_page_t st_page_practice = {.name = "practice", .build = build, .key = page_key};
+const st_page_t st_page_list = {.name = "list", .build = build, .key = page_key};

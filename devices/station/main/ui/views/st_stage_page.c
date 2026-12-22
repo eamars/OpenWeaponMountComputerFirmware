@@ -70,7 +70,7 @@ void st_wind_words(int stage, char *out, int len) {
 
 /* ---- the dope ------------------------------------------------------------------------------------------------------ */
 
-static double target_mm(const match_target_t *t) {
+double st_plate_mm(const match_target_t *t) {
     if (t->w_mm > 0) {
         return t->w_mm;
     }
@@ -200,7 +200,7 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds, in
         bool beyond = !holds[i].has && st_holds_present() && st_holds_air() &&
                       !st_holds_for(match_range_m(t->range), t->inclination_deg, 0, 0, 0, &h);
         if (!beyond && !t->bad_range) {
-            const double mm = target_mm(t->t);
+            const double mm = st_plate_mm(t->t);
             st_copy(s, sizeof s, "\xe2\x80\x93");               /* the matchbook gives none */
             if (mm > 0) {
                 snprintf(s, sizeof s, "%.2f", mm / match_range_m(t->range));
@@ -240,7 +240,7 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds, in
 /* ---- the actions --------------------------------------------------------------------------------------------------- */
 
 static void open_targets(void *arg) {
-    st_nav_go(&st_page_targets, (int)(intptr_t)arg);
+    st_nav_go(&st_page_ranges, (int)(intptr_t)arg);
 }
 
 static void open_plan(void *arg) {
@@ -270,7 +270,7 @@ static void open_link(void *arg) {
 }
 
 static void open_wind(void *arg) {
-    st_targets_wind((int)(intptr_t)arg);
+    st_ranges_wind((int)(intptr_t)arg);
 }
 
 /* How far the holds moved since the stage was sent, in tenths of a mil: the most any target's moved */
@@ -447,7 +447,7 @@ static void send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int us
         st_on_tap(st_action(scr, at, n, "Send again", t, true), send_tap, (void *)(intptr_t)stage);
         return;
     }
-    if (strcmp(st_data_in_use(), ST_OWN_DOPE) == 0) {           /* the dope card: the wind its rows are for */
+    if (st_data_dope()) {           /* the dope card: the wind its rows are for */
         snprintf(t, sizeof t, "wind %g m/s", st_data_wind().speed_ms);
     } else {
         snprintf(t, sizeof t, "to the rifle");
@@ -507,7 +507,7 @@ static void build(lv_obj_t *scr, int stage) {
     if (change) {
         st_on_tap(st_action(scr, i++, n, "Change", "the stage", false), open_change, (void *)(intptr_t)stage);
     }
-    st_on_tap(st_action(scr, i++, n, "Targets", "range, aim", false), open_targets, (void *)(intptr_t)stage);
+    st_on_tap(st_action(scr, i++, n, "Ranges", "and aim", false), open_targets, (void *)(intptr_t)stage);
     if (how) {
         static const char *const WAY_WORDS[ST_WAYS] = {"dial each", "dial once, then hold", "hold everything"};
         bool dial[ST_SHOTS_MAX];

@@ -27,6 +27,10 @@
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
           "description": "The first day, YYYY-MM-DD."
         },
+        "by_hand": {
+          "type": "boolean",
+          "description": "The station's own: a list of targets typed on it, one stage, changed on its screen. Leave it out of a match you write, also one made from such a list."
+        },
         "word": {
           "type": [
             "string",

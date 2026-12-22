@@ -16,6 +16,10 @@ typedef struct {
 } st_air_told_t;
 bool st_air_told(st_air_told_t *out);
 
+/* For tests with no Kestrel: a reading as if it had just told it, the wind from a side of its line (0 ahead, 90 from the
+ * right). Gone at a restart or with the next real one; never written on the card */
+void st_air_pretend(double temperature_c, double pressure_hpa, double wind_ms, double gust_ms, double clock_deg);
+
 /* The Kestrel, as the top row shows it */
 st_link_t st_air_link(void);
 

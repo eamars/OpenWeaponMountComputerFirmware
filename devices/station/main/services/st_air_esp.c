@@ -27,6 +27,7 @@ static struct {
     double speed, gust, relative, line;     /* the line: its direction of fire, a bearing */
     int64_t at;                             /* when it came; 0 never */
     uint32_t winds;                         /* counts new readings of the wind */
+    bool pretended;                         /* made up by a test (st_air_pretend): not for the card's weather */
 } s_told;
 static struct {
     bool wanted;                            /* Read asked the Kestrel: its wind goes on the line below */
@@ -71,6 +72,7 @@ static void on_live(const kl_live_t *live, kestrel_live_source_t source) {
         s_told.value[i] = isfinite(v[i]) ? v[i] : 0;
     }
     s_told.at = now;
+    s_told.pretended = false;
     s_told.wind = isfinite(live->wind_speed1_ms) && isfinite(live->wind_direction_deg);
     if (s_told.wind) {
         s_told.line = isfinite(live->direction_of_fire_deg) ? live->direction_of_fire_deg : 0;
@@ -87,6 +89,14 @@ static void on_live(const kl_live_t *live, kestrel_live_source_t source) {
         }
     }
     _lock_release(&s_lock);
+}
+
+void st_air_pretend(double temperature_c, double pressure_hpa, double wind_ms, double gust_ms, double clock_deg) {
+    kl_live_t live = {.direction_of_fire_deg = 0, .wind_speed1_ms = (float)wind_ms, .wind_speed2_ms = (float)gust_ms,
+                      .wind_direction_deg = (float)clock_deg, .temperature_c = (float)temperature_c,
+                      .pressure_hpa = (float)pressure_hpa, .humidity_pct = 50, .latitude_deg = NAN};
+    on_live(&live, KESTREL_LIVE_STREAM);
+    s_told.pretended = true;
 }
 
 void st_air_start(void) {
@@ -204,7 +214,7 @@ st_read_t st_platform_read_wind_state(void) {
 
 bool st_air_told(st_air_told_t *out) {
     _lock_acquire(&s_lock);
-    const bool fresh = s_from_kestrel == 1 && s_told.at && now_ms() - s_told.at < FRESH_MS;
+    const bool fresh = s_from_kestrel == 1 && !s_told.pretended && s_told.at && now_ms() - s_told.at < FRESH_MS;
     memcpy(out->known, s_told.known, sizeof out->known);
     memcpy(out->value, s_told.value, sizeof out->value);
     out->wind = s_told.wind;

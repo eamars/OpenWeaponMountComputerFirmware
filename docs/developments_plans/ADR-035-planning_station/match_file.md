@@ -120,7 +120,7 @@ Every field, with its meaning, is in [match.schema.json](match.schema.json): the
   each picture with `PUT …/pictures/<file>`. The station answers with what it read, or the first problem. The rest of
   the agent's interface is in [agent.md](agent.md).
 - **On the microSD card:** a folder in `matches/`, named as above, holding `match.json` and its pictures in
-  `pictures/`; the station lists it under Load a match.
+  `pictures/`; the station lists it under Targets.
 
 ## What the station adds
 

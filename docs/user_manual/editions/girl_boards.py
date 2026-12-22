@@ -784,7 +784,7 @@ STATION = HERE.parents[2] / "docs" / "developments_plans" / "ADR-035-planning_st
 # Her picture and words for each board, by its file: the boards' order is the menu tree's and may change again.
 STATION_ART = {
     "claude": {"35.0_station_tree": "teach", "35.0_station_first": "tablet", "35.1_station_match": "tablet",
-               "35.6_station_load": "tablet", "35.2_station_stage": "explain_2", "35.10_station_plan": "teach",
+               "35.2_station_stage": "explain_2", "35.10_station_plan": "teach",
                "35.3_station_ranges": "sight", "35.7_station_change": "focus", "35.15_station_timer": "stopwatch",
                "35.16_station_truing": "cheer", "35.14_station_ipsc": "focus", "35.13_station_practice": "binoculars",
                "35.4_station_weather": "kestrel", "35.5_station_rifles": "wink_0", "35.12_station_settings": "wink_0",
@@ -796,7 +796,7 @@ STATION_ART = {
                "35.27_station_link": "wink_0", "35.28_station_corner": "tap",
                "35.29_station_resolver": "teach", "35.30_station_targets": "binoculars"},
     "deepseek": {"35.0_station_tree": "teach", "35.0_station_first": "wink_2", "35.1_station_match": "tablet",
-                 "35.6_station_load": "tablet", "35.2_station_stage": "rifle_screen", "35.10_station_plan": "teach",
+                 "35.2_station_stage": "rifle_screen", "35.10_station_plan": "teach",
                  "35.3_station_ranges": "aim", "35.7_station_change": "focus", "35.15_station_timer": "stopwatch",
                  "35.16_station_truing": "cheer", "35.14_station_ipsc": "focus", "35.13_station_practice": "cheer",
                  "35.4_station_weather": "wink_2", "35.5_station_rifles": "rifle_up", "35.12_station_settings": "wink_2",
@@ -814,14 +814,11 @@ STATION_SAY = {
             "Everything starts from my first page ♪ Each page sits under the one that opens it, its actions "
             "in the order you'll use them.",
         "35.0_station_first":
-            "I always open here ♪ Your match, practice, a dope card, the weather, your rifles and my settings, one tap "
-            "each. A yellow tag on Settings: there's a new me.",
+            "I always open here ♪ Your targets, the resolver, a dope card, the weather, your rifles and my settings, one "
+            "tap each. A yellow tag on Settings: there's a new me.",
         "35.1_station_match":
             "The whole match on one page, a card a stage ♪ The next stage to shoot waits at the bottom right. A "
             "yellow tag means look here!",
-        "35.6_station_load":
-            "A match comes as a match file, on my card or over Wi-Fi ♪ Open one and I tell you what it holds and "
-            "what it lacks.",
         "35.2_station_stage":
             "The holds, big enough for arm's length ♪ <b>Send</b>, then Pull on the rifle. Once it's there, "
             "your calls take How to shoot's place.",
@@ -844,7 +841,8 @@ STATION_SAY = {
             "IPSC has no dope, so the stage is its plan ♪ Pick one of the agent's or tap out your own, then walk "
             "it a place at a time.",
         "35.13_station_practice":
-            "No match today? Practise on a target or a few typed by hand, or make a dope card to send or print ♪",
+            "From here to there, every so many metres ♪ I work out the whole card: send it to the rifle, or print it for "
+            "your pocket.",
         "35.4_station_weather":
             "Where my weather comes from, and ten minutes of wind ♪ The wind in use is taken from those readings, "
             "over 2, 5 or 10 minutes.",
@@ -904,14 +902,11 @@ STATION_SAY = {
             "It all starts on my first page~ Each page sits under the one that opens it, its actions in the order "
             "you'll use them ♡",
         "35.0_station_first":
-            "I always wake up here~ Your match, practice, a dope card, the weather, your rifles, my settings, one tap "
-            "each. A yellow tag on Settings means there's a new me ♡",
+            "I always wake up here~ Your targets, the resolver, a dope card, the weather, your rifles, my settings, one "
+            "tap each. A yellow tag on Settings means there's a new me ♡",
         "35.1_station_match":
             "Your whole match, one card a stage~ The next stage to shoot waits bottom right. A yellow tag means "
             "look here ♡",
-        "35.6_station_load":
-            "Bring me a match file on my card or over Wi-Fi~ Open one and I tell you what it holds and what's "
-            "missing ♡",
         "35.2_station_stage":
             "The holds are my biggest numbers~ Tap <b>Send</b>, then Pull on the rifle. Once they're across, the "
             "squad's timer or your calls step in ♡",
@@ -934,8 +929,8 @@ STATION_SAY = {
             "No dope in IPSC, so the stage is its plan~ Pick one of the agent's or tap out your own, then walk it "
             "place by place ♡",
         "35.13_station_practice":
-            "No match today? Type a target or a few to practise, or make a dope card to send to the rifle or "
-            "print~ ♡",
+            "Pick from, to and how far apart, and I fill in the whole card~ Send it to the rifle, or print one for your "
+            "pocket ♡",
         "35.4_station_weather":
             "Where my weather comes from, and the wind of the last ten minutes~ The wind I use is taken over 2, 5 "
             "or 10 of them ♡",

@@ -225,7 +225,7 @@ static void build_calls(lv_obj_t *scr, int stage) {
         }
     }
     if (st_data_own()) {
-        snprintf(title, sizeof title, "The calls \xe2\x80\xa2 Practice");
+        snprintf(title, sizeof title, "The calls \xe2\x80\xa2 %s", st_data_match()->name);
     } else {
         snprintf(title, sizeof title, "The calls \xe2\x80\xa2 %s %s", match_word(st_data_match()), st_data_match()->stages[stage].id);
     }
@@ -404,7 +404,7 @@ static void build_truing(lv_obj_t *scr, int arg) {
         s_t.n = 0;
         if (!st_calls_fit(&s_t)) {
             st_label(scr, ST_CONTENT_X, ST_BODY_Y, ST_CONTENT_W, "No calls to work from yet", ST_BODY,
-                     "Tell where the shots went, after a stage or in Practice", false);
+                     "Tell where the shots went, after a stage or a list of targets", false);
             return;
         }
     }

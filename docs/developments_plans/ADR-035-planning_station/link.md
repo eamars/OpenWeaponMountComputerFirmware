@@ -229,7 +229,7 @@ until it is sent again. The station keeps it on its card with the match (what we
 | Field | Meaning |
 |---|---|
 | `rev` | A number that names this version. The station never uses one twice (a count kept in its flash) |
-| `match`, `number`, `name` | The stage's match, number and name. Left out where there is none (Practice) |
+| `match`, `number`, `name` | The stage's match, number and name. Left out where there is none (a list made by hand, the dope card) |
 | `time_s` | The stage's time in seconds, when the match file gives one number. Left out when it does not |
 | `rows` | The rifle's rows, in the card's order, at most 15. The rifle names them itself (A, B, C or 1, 2, 3). Targets with the same holds are already one row; with a plan, the rows hold the plan's numbers (ADR-035) |
 | `rows[].range_m` | The row's range in metres |

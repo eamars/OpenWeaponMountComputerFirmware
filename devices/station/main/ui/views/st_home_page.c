@@ -8,7 +8,6 @@
 #include "st_frame.h"
 #include "st_icons.h"
 #include "st_kit.h"
-#include "st_own.h"
 #include "st_views.h"
 
 #define TILE_W ((ST_CONTENT_W - 3 * ST_GAP) / 4)
@@ -43,8 +42,8 @@ static void build(lv_obj_t *scr, int arg) {
     (void)arg;
     st_nav_watch(scr, update_state, 1000);
     st_frame(scr, NULL, 0);                     /* the first page: no Back, no title */
-    place(scr, 0, &st_icon_place_match, "Match", NULL, st_own_match() ? &st_page_match : &st_page_load);
-    place(scr, 1, &st_icon_place_practice, "Practice", NULL, &st_page_practice);
+    place(scr, 0, &st_icon_place_targets, "Targets", NULL, &st_page_targets);
+    place(scr, 1, &st_icon_place_resolver, "Resolver", NULL, &st_page_resolver);
     place(scr, 2, &st_icon_place_dope, "Dope card", NULL, &st_page_dope);
     place(scr, 3, &st_icon_place_weather, "Weather", NULL, &st_page_weather);
     place(scr, 4, &st_icon_place_rifles, "Rifles", NULL, &st_page_rifles);

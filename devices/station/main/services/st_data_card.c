@@ -284,10 +284,15 @@ void st_data_checks(st_summary_t *out) {
     }
 }
 
+/* A folder's name starts with its date */
+static int newest_folder(const void *a, const void *b) {
+    return strcmp(b, a);
+}
+
 static int newest(const void *a, const void *b) {
     const st_summary_t *x = a, *y = b;
     int c = strcmp(y->date, x->date);
-    return c ? c : strcmp(x->name, y->name);
+    return c ? c : strcmp(y->folder, x->folder);
 }
 
 int st_data_matches(st_summary_t *out, int max) {
@@ -295,6 +300,9 @@ int st_data_matches(st_summary_t *out, int max) {
     snprintf(folder, sizeof folder, "%s/matches", st_platform_card());
     int n, kept = 0;
     char (*names)[64] = (char (*)[64])st_card_names(folder, NULL, 64, &n);
+    if (names) {
+        qsort(names, (size_t)n, sizeof *names, newest_folder);
+    }
     for (int i = 0; i < n && kept < max; i++) {
         char path[400];
         size_t len;
@@ -320,6 +328,7 @@ int st_data_matches(st_summary_t *out, int max) {
         st_copy(o->name, sizeof o->name, m->name ? m->name : names[i]);
         st_copy(o->folder, sizeof o->folder, names[i]);
         st_copy(o->date, sizeof o->date, m->date ? m->date : "");
+        o->by_hand = m->by_hand;
         summarise(m, o);
         match_free(m);
     }

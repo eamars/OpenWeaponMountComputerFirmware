@@ -7,9 +7,9 @@
 extern const st_page_t st_page_home;       /* 35.0 the first page: the places */
 extern const st_page_t st_page_match;      /* 35.1 the match */
 extern const st_page_t st_page_stage;      /* 35.2 a stage: its dope and the step to the rifle (arg: the stage) */
-extern const st_page_t st_page_targets;    /* 35.3 a stage's targets: range and direction (arg: the stage) */
+extern const st_page_t st_page_ranges;     /* 35.3 a stage's ranges, and each target's direction (arg: the stage) */
 extern const st_page_t st_page_aim;        /* 35.3 aiming at the open target */
-void st_targets_wind(int stage);              /* 35.3 the targets, the wind's row open */
+void st_ranges_wind(int stage);              /* 35.3 the same, the wind's row open */
 extern const st_page_t st_page_north;      /* 35.3 north, given to the station */
 extern const st_page_t st_page_plan;       /* 35.10 how to shoot a stage (arg: the stage) */
 extern const st_page_t st_page_change;     /* 35.7 changing a stage at the match (arg: the stage) */
@@ -20,8 +20,24 @@ extern const st_page_t st_page_removed;    /* 35.5 the rifles removed, until rem
 extern const st_page_t st_page_add_rifle;  /* 35.5 adding a rifle: from a Kestrel 5700, or Kestrel LiNK */
 extern const st_page_t st_page_kestrel_read; /* 35.5 a Kestrel 5700's guns, read to keep */
 extern const st_page_t st_page_kestrel_link; /* 35.5 waiting for Kestrel LiNK as a Kestrel */
-extern const st_page_t st_page_load;       /* 35.6 loading a match */
-extern const st_page_t st_page_practice;   /* 35.13 targets typed by hand, a stage of the station's own */
+extern const st_page_t st_page_targets;    /* 35.30 the matches and the lists by hand on the card */
+extern const st_page_t st_page_new;        /* 35.30 a match from an agent, or a list by hand */
+void st_new_make(lv_obj_t *scr);
+extern const st_page_t st_page_list;       /* 35.30 a list of targets made by hand */
+extern const st_page_t st_page_resolver;   /* 35.29 one target's holds, now or in a wind that is asked about */
+extern const st_page_t st_page_angle;      /* 35.29 the angle to it, by the station's own tilt */
+
+/* The way the station points, a number that changes with each degree it moves: for the pages it is aimed on */
+uint32_t st_attitude_now(void);
+
+/* The page of what is in use: a match's stages, or a list's targets; NULL with nothing in use */
+const st_page_t *st_sets_page(void);
+
+/* The resolver asked about a target: its range, its angle and its plate (0: none given), the wind against its line */
+void st_resolver_ask(double range_m, double inclination_deg, double plate_mm, double line_deg);
+
+/* A target's holds, a button that asks the resolver about it */
+lv_obj_t *st_holds_button(lv_obj_t *parent, int x, int y, int w, const char *name, const char *holds);
 extern const st_page_t st_page_dope;       /* 35.13 the dope card: the rifle's holds for many ranges */
 extern const st_page_t st_page_settings;   /* 35.12, the station's own settings */
 extern const st_page_t st_page_rifle;      /* 35.27 the rifle linked: what it says of itself */
@@ -65,6 +81,9 @@ void st_corner_open(void);
 
 /* A note on a stage, two lines of it, in the middle of a box h high */
 void st_notes_words(lv_obj_t *box, int x, int w, const char *words);
+
+/* A target's width in mm, its largest part's where it has parts; 0 when none is given */
+double st_plate_mm(const match_target_t *t);
 
 /* Whether there are holds to show: a number that changes when a rifle or the weather comes or goes, for st_nav_watch */
 uint32_t st_holds_ready(void);

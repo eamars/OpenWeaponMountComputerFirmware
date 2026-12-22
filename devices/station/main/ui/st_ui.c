@@ -26,13 +26,14 @@ static void wind_watch(lv_timer_t *t) {
     last = w;
     seen = true;
     const st_page_t *p = st_nav_current(NULL);
-    if (moved && (p == &st_page_stage || p == &st_page_match || p == &st_page_plan || p == &st_page_practice)) {
+    if (moved && (p == &st_page_stage || p == &st_page_match || p == &st_page_plan || p == &st_page_list ||
+                  p == &st_page_resolver)) {
         st_nav_changed();
     }
     /* the targets page while Read asks the Kestrel, and as its answer comes */
     static st_read_t read;
     st_read_t r = st_platform_read_wind_state();
-    if (r != read && p == &st_page_targets) {
+    if (r != read && p == &st_page_ranges) {
         st_nav_changed();
     }
     read = r;
@@ -223,17 +224,17 @@ static void rifle_watch(lv_timer_t *t) {
     }
     const uint32_t news = st_platform_rifle_news();
     const st_page_t *p = st_nav_current(NULL);
-    if (news != seen && (p == &st_page_stage || p == &st_page_practice || p == &st_page_dope)) {
+    if (news != seen && (p == &st_page_stage || p == &st_page_list || p == &st_page_dope)) {
         st_nav_changed();
     }
     seen = news;
 }
 
 static void data_changed(bool replaced) {
-    if (replaced) {             /* another match, or none: the first page, and the match over it (35.0) */
+    if (replaced) {             /* another match, or none: the first page, and what is in use over it (35.0) */
         st_own_leave();
         st_dialog_close();      /* it asked about the match before */
-        st_nav_start(&st_page_home, st_data_match() ? &st_page_match : NULL, 0);
+        st_nav_start(&st_page_home, st_data_match() ? &st_page_targets : NULL, st_sets_page());
     } else {
         st_nav_changed();
     }
@@ -274,16 +275,19 @@ void st_ui_start(void) {
     st_nav_register(&st_page_calls);
     st_nav_register(&st_page_truing);
     st_nav_register(&st_page_true);
-    st_nav_register(&st_page_practice);
+    st_nav_register(&st_page_list);
+    st_nav_register(&st_page_new);
+    st_nav_register(&st_page_resolver);
+    st_nav_register(&st_page_angle);
     st_nav_register(&st_page_dope);
-    st_nav_register(&st_page_targets);
+    st_nav_register(&st_page_ranges);
     st_nav_register(&st_page_aim);
     st_nav_register(&st_page_north);
     st_nav_register(&st_page_removed);
     st_nav_register(&st_page_add_rifle);
     st_nav_register(&st_page_kestrel_read);
     st_nav_register(&st_page_kestrel_link);
-    st_nav_register(&st_page_load);
+    st_nav_register(&st_page_targets);
     st_nav_register(&st_page_change);
     st_nav_register(&st_page_plan);
     st_frame_on_corner(st_corner_open);
@@ -296,5 +300,5 @@ void st_ui_start(void) {
     lv_timer_create(light_watch, 250, NULL);
     lv_timer_create(card_watch, 1000, NULL);
     lv_timer_create(rifle_watch, 250, NULL);
-    st_nav_start(&st_page_home, NULL, 0);
+    st_nav_start(&st_page_home, NULL, NULL);
 }

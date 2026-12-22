@@ -68,12 +68,13 @@ typedef struct {
 int st_data_change_reason(int stage);    /* why it was changed, one of these; -1 not changed, or in other words */
 extern const char *const st_reasons[ST_REASONS];   /* why a stage is changed, as 35.7 offers them */
 
-/* The station's own stages, each a match of one stage beside the matches, under these names (35.13; st_own.h): targets
- * typed to practise, and a card of holds for many ranges, worked out for a wind of its own */
-#define ST_OWN_PRACTICE "own/practice"
+/* The dope card (35.13; st_own.h): holds for many ranges, worked out for a wind of its own. A match of one stage beside
+ * the matches, under this name, loaded in the place of the one in use while its page is open */
 #define ST_OWN_DOPE "own/dope"
+bool st_data_dope(void);
 
-/* Whether the match in use is one of them */
+/* Whether what is loaded is the station's own and not a match: the dope card, or a list of targets made by hand (35.30;
+ * st_lists.h). It has one stage, which is never done, and no course of fire */
 bool st_data_own(void);
 
 /* The wind the match in use is worked out for: the wind in use, but on the dope card its own, across from the right */
@@ -81,6 +82,9 @@ st_wind_t st_data_wind(void);
 
 /* Loads the match in the card's matches/<name>/; false, with why, when it can't be read */
 bool st_data_load(const char *name, char *problem, int len);
+
+/* The same, opened on the screen: in use from now on, also after a restart */
+bool st_data_use(const char *name, char *problem, int len);
 
 /* The match in use, or NULL */
 const match_t *st_data_match(void);
@@ -109,7 +113,7 @@ bool st_data_unsaved(void);
 /* A target's direction from north: aimed with the station (with its inclination), or typed */
 bool st_data_set_bearing(int stage, const char *target, double bearing_deg, bool aimed, double inclination_deg);
 
-/* What a match file holds and lacks (35.6), said before it is used: each check a heading, whether it is all there
+/* What a match file holds and lacks (35.30), said before it is opened: each check a heading, whether it is all there
  * (when not, the heading is a tag), and a line of detail */
 typedef struct {
     char words[64];
@@ -126,6 +130,7 @@ typedef struct {
     char name[96];              /* the match's own name */
     char folder[64];            /* its folder under the card's matches/ */
     char date[11];
+    bool by_hand;               /* a list of targets made by hand */
     int stages, rounds, targets, with_range;
     st_check_t checks[ST_CHECKS_MAX];
     int n_checks;
@@ -134,7 +139,7 @@ typedef struct {
 /* Why a file can't be used, in plain words, from match_read's problem; ends "Nothing on the station changed." */
 void st_data_refusal_words(const char *problem, char *out, size_t len);
 
-/* The matches on the card, the newest first */
+/* The matches and the lists on the card, the newest first; past `max`, the oldest left out */
 int st_data_matches(st_summary_t *out, int max);
 
 /* A target's line for its wind hold, a bearing: its own once aimed; else T1's, as on the unit; before T1 is aimed,
@@ -181,7 +186,7 @@ void st_data_give_back(void);
 /* No match in use: the one loaded is let go (an agent removed it) */
 void st_data_unload(void);
 
-/* The match in use's checks (35.9: "8 to check" beside Load a match) */
+/* The checks of the match in use, for the agent's reading */
 void st_data_checks(st_summary_t *out);
 
 /* The stages in the order shown: by number, those with none last, two with one number in the file's order */

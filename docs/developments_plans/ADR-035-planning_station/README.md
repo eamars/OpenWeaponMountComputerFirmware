@@ -418,8 +418,7 @@ The boards:
   2026-12-21). Any number, kept on the card, found by typing and sorted by use; Remove that can be undone, from a
   Removed list. Until 2026-12-21 a rifle was also typed or taken from a file, its values edited in place, with
   Duplicate and Rename.
-- **35.6 Loading a match:** the match files on the card, the station waiting at its name for one over Wi-Fi, and what
-  the chosen file holds and lacks before it is used.
+- **35.6 Loading a match** is Targets since 2026-12-23 (35.30).
 - **35.7 Changing a stage at the match:** a target pulled, its shots moved or more added, as the match director says,
   and the stage's page after it.
 - **35.8 The keys:** what each key does on the station, and which a gloved thumb uses.
@@ -429,7 +428,7 @@ The boards:
 - **35.11 States and motion:** one look for each state on every page, and where motion carries something.
 
 Proposals, drawn for the owner to judge and marked so on each board (2026-12-18; step 8 says what each holds):
-- **35.12 Settings**, **35.13 Practice and the dope card**, **35.14 An IPSC stage: the plan, with the agent's help**,
+- **35.12 Settings**, **35.13 The dope card** (with Practice until 35.30), **35.14 An IPSC stage: the plan, with the agent's help**,
   **35.15 The timer and the squad**, **35.16 Truing from hits**, **35.17 Ideas: the rifle's rounds, the match as
   shot, the squad's updates**.
 - **35.22 An agent at work** (approved and built 2026-12-23): a stage changed at the match and in a corrected match file, both
@@ -492,7 +491,7 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   Only the words changed: what is stored, sent and answered to an agent are the same numbers.
 - **35.28 The status corner** (built 2026-12-23, for the owner to try; the words above, "The first page, the status corner
   and the notes").
-- **35.29 The resolver** (drawn 2026-12-23, a proposal; drawn again the same day for one target). The owner: "design the
+- **35.29 The resolver** (built 2026-12-23, for the owner to try; first drawn the same day with several targets). The owner: "design the
   ballistic resolver interface (perhaps convert the practice into the resolver?)", then, of the first drawing, which
   kept Practice's list and Send: "multi target resolver seems heavily overlapping with the match". It does: Practice is
   kept as a match of one stage. So the resolver has one target, and several are 35.30's:
@@ -516,25 +515,30 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
     range card). Applied Ballistics' manual, Hornady's and GeoBallistics' screens could not be read.
   - **Left out:** hit probability, which needs the shooter's own spread and nobody has measured it; a moving target; a
     reticle.
-  - **To build:** the 140 px digits have no U, D, R and L yet (`plex_140`); the ring with its disc
-    goes on a stage's ranges too, with 35.3; the line of how sure to be is
-    four more shots worked out at each change, to be timed on the Tab5.
-- **35.30 Targets: matches, and lists made by hand** (drawn 2026-12-23, a proposal). The owner: "perhaps we should rename
+  - **As built** (`st_resolver_page.c`): a step, held too, and the ring change the numbers in their places; a number typed
+    makes the page's body again. One shot takes 9 ms on the Tab5, a change four or five of them, and a held plus keeps its
+    80 ms a step. The units stand in the boxes' names, as "12.5 m/s" does not fit between minus and plus. The ring with
+    its disc is a stage's ranges' too (35.3).
+- **35.30 Targets: matches, and lists made by hand** (built 2026-12-23, for the owner to try). The owner: "perhaps we should rename
   'match' to 'targets'? So we don't necessarily tie the 'targets' with the 'match'", and whether the station should
   build everything or "only support the simplified version, and leaving the complicated stage building to ai agents".
   - **One place:** Targets stands on the first page for Match and Practice, and opens what is on the card, matches and
     lists by hand together; the first page stays at six with the resolver. Match is kept for a real one. The match file
     and the agent's interface keep their names.
   - **By hand, the simple version:** a list has a name (its date until it is renamed), ranges, plates' widths and one wind,
-    up to ten targets: Practice's page, kept as many times as wanted. It is sent as a stage is.
+    up to ten targets, kept as many times as wanted. It is sent as a stage is.
   - **The rest is the agent's:** several stages, positions, the shot order, times, drawings, IPSC. The match file has 21
     kinds of value for a stage and 18 for a target. New says how: the sentence for the agent, the station's name, and the
     switch that lets agents on the network. The same page is what Targets shows while the card has none.
   - **Put right on the station:** what is built for a match at the stage stays (35.3, 35.7, 35.10).
   - **What it costs:** a small match with no agent is a list for each stage; targets off to one side or uphill need a
     stage's Aim, so an agent's match, or the resolver one at a time; the match is one tap further from the first page.
-  - **It changes:** Use this match becomes Open; Remove, which asks first, and Rename for a list by hand; a stage's action
-    Targets becomes Ranges, as its Send already calls it; the keys T and H take the place of M and P.
+  - **It changed:** Use this match is Open; Remove asks first, and moves the folder to `matches/removed/` as an agent's
+    does; Rename is for a list by hand; a stage's action Targets is Ranges, as its Send already called it; the keys T and H
+    took the place of M and P.
+  - **A list is a match file** of one stage with `"by_hand": true` (`st_lists.c`), in `matches/` beside the others, so the
+    card, the agent's interface, the record and the rifle treat it as a match. An agent that writes it anew without the
+    mark makes a match of it, the ranges typed kept. The dope card alone stands beside the matches (`own/dope`).
 - **One input box** (`st_input`, built 2026-12-22; its states on 35.18). The owner: "I cannot tell if the input box is
   focused or not, no blink cursor or box of selection". Every place that takes typing is the one box, open where the
   typing goes and nowhere else: a box round it, its name in the box's colour, a cursor that blinks; the value it held is
@@ -648,7 +652,7 @@ How the screens are made for it:
   |---|---|---|---|---|
   | Digits, `.` | the open row's number, where the page has one | typed; the first replaces the value held | typed | nothing |
   | `-` `+` | nothing | `-`: the other side of zero, where there is one | typed | nothing |
-  | Letters | M W R S P D: the first page's places; O (on, off): the status corner; N, S on a latitude: its side | nothing | typed | nothing |
+  | Letters | T H D W R S: the first page's places (H, holds: the resolver); O (on, off): the status corner; N, S on a latitude: its side | nothing | typed | nothing |
   | The symbols' row, Space | nothing; Space: the squad's clock | nothing | typed | nothing |
   | Aa or Sym, held | nothing | nothing | capitals, and the second symbol of a key | nothing |
   | Backspace | Back, a page a press | the last digit; on the value held, all of it | the last character | Cancel, Close |
@@ -681,8 +685,6 @@ here) and green (messages flowing). Her picture goes only where it hides nothing
   picture 44 px across, the words unchanged. Her faces are her expression set from XiaomanHID (the owner's desktop
   companion, the same two girls), cut round, under the same terms as her other pictures
   (`devices/rifle/main/skins/README.md`).
-- **The empty Match page.** With no match loaded (35.13), her picture fills the main action, Load a match, under its
-  words: she holds the station up to you.
 
 The editions draw every board in each girl's skin (`docs/user_manual/editions/girl_boards.py claude|deepseek
 --station`), on her own page with her words, as the unit's editions do; they are checked as the station's boards are.
@@ -690,8 +692,8 @@ Her face and her picture are the boards' own, made by `station_boards.face` and 
 for the firmware by `tools/skins/make_station_skins.py`, so the station shows what the editions draw.
 
 **The first page, the status corner and the notes** (the owner, 2026-12-23):
-- The station starts on the first page, not on the match. Match opens the match in use, or the matches on the card with
-  none; Load a match is on the match's page alone.
+- The station starts on the first page, not on the match. Its first place is Targets: what is on the card, the one in use
+  picked (35.30).
 - **The status corner is a button,** on every page: Wi-Fi, Bluetooth and the Kestrel each switched, then Close, Restart
   and Switch off (which asks), what the unit's power button opens. The Tab5's own button goes to its power chip and nowhere else
   (its schematic: S1 to the PMS150G), so a press never reaches the station. Bluetooth off lets both the rifle and the
@@ -922,7 +924,7 @@ gives them, at the safety brief or the stage, in the stage's own terms (board 35
   **As printed**, on the changing screen, deletes it, after asking (the note goes with it).
 - **A corrected match file** (an agent told of the change, or the match director's own) keeps the changes made here.
   Where a changed stage reads differently in the new file than when it was changed, the file may already hold the
-  change: Load a match then lists that stage among its checks, and the shooter keeps the change or drops it, one
+  change: Targets then lists that stage among its checks, and the shooter keeps the change or drops it, one
   question a stage. A stage the new file leaves as it was keeps its change without asking.
 - **Not only the match director:** the same screen serves a squad's own reading of an unclear brief, a stage's
   positions chosen differently, or a matchbook's mistake found at the stage.
@@ -951,7 +953,7 @@ screens hold no number of things as given; they follow a few rules, tried on mat
 reads whatever it can use and says what it could not:
 - Not a match file at all (not JSON, no `format`, a later major version): refused whole, with the first problem and
   where it is ("line 212: a comma is missing"), and nothing on the station changed.
-- Something this station does not know (a field from a later minor version): read without it, and Load a match says
+- Something this station does not know (a field from a later minor version): read without it, and Targets says
   so.
 - One stage it cannot plan (a shot naming a target the stage lacks, a stage with no number): that stage alone reads
   "Can't be planned" with the reason, its brief still shown; the rest of the match works.
@@ -965,7 +967,7 @@ amber, and the typed digits stay to be corrected.
 
 **An exception says what happened, what it costs and what to do,** on the screen where it matters, with a tag; red only
 for what loses data. It clears by itself when its cause goes. All of them stand together on the match's first page in
-one row ("2 things to check"), which opens the list Load a match shows.
+one row ("2 things to check"), which opens the list Targets shows.
 
 | What happens | What the station does |
 |---|---|
@@ -997,7 +999,7 @@ the station would serve. In short:
 - **Twenty-one paths, each with one job** (a stage's pictures among them); every write whole and with a way back (a replaced or removed match file kept in
   `matches/removed/`, a stage's additions answered with what was there before); nothing deleted for good and nothing
   sent to the rifle over Wi-Fi; one error body; an event list with who did each thing.
-- **Reachable at home:** recommended, the station keeps Wi-Fi while on USB power, and on battery while Load a match or
+- **Reachable at home:** recommended, the station keeps Wi-Fi while on USB power, and on battery while Targets or
   Settings, Wi-Fi is open, which settles 35.12's open question. No PIN, as the unit's remote control has none.
 - **Rehearsed before it is built** (step 4b), on a PC stand-in, by agents that know nothing, with the owner's real
   matchbooks. The decode, which needs no station, was tried already: a small model given only the card's guide and a
@@ -1034,7 +1036,7 @@ log/<date>.txt                      the station's own log: its starts, what was 
   checked on a PC after the match, or given back to an agent.
 - **Written so a power cut loses nothing kept:** each file is written whole under a new name and then renamed over the
   old (the NP-F550 battery is removable, and comes out). A weather file and the log are appended a line at a time.
-- **No card:** the station says so on its first page and on Load a match, and runs with the weather and the rifles in
+- **No card:** the station says so on its first page and on Targets, and runs with the weather and the rifles in
   use from its flash; nothing is lost when the card comes back. It does not format a card by itself.
 - **Room:** a day's weather at a reading every 2 s is about 2 MB; a match file a few tens of kilobytes. Any card holds
   years of them; nothing is deleted by the station.
@@ -1530,7 +1532,7 @@ and not approved, and for a look at other ballistic calculators first. Drawn on 
 - **35.12 Settings** as planned above, in five pages: Links, Wi-Fi, Screen and keys, The card, This station. Keys are
   "as they come" or "keypad always", for gloves. The skin (Standard, Claude or DeepSeek) is on the same page, beside
   Light and Dark.
-- **35.13 Practice and the dope card** as planned above (built 2026-12-23, for the owner to try without being shown;
+- **35.13 Practice and the dope card** as planned above (Practice is a list in Targets since 35.30; built 2026-12-23, for the owner to try without being shown;
   what differs from the plan: both stand on the first page, with a match or without; Save writes a page any browser
   prints, `dope cards/` on the SD card, not a picture). The dope card's table has the wind across at 1 to 4 m/s, as a printed range card; Send puts its
   ranges on the unit's card with one wind.

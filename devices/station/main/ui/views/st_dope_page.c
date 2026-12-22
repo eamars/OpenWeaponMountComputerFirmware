@@ -174,7 +174,7 @@ static void key(uint32_t k) {
 
 static void build(lv_obj_t *scr, int arg) {
     char title[80] = "Dope card", rifle[40] = "", line[64];
-    if (!st_own_open(ST_OWN_DOPE)) {
+    if (!st_own_open()) {
         st_frame(scr, title, ST_FRAME_BACK | ST_FRAME_WORRIED);
         st_label(scr, ST_CONTENT_X, ST_BODY_Y, ST_CONTENT_W, "The card did not take it", ST_BODY,
                  "Check that the SD card is in and has room", true);
@@ -199,7 +199,7 @@ static void build(lv_obj_t *scr, int arg) {
 
 static bool page_key(uint32_t k, int arg) {
     (void)arg;
-    if (s_n.field < 0 || !st_data_own()) {
+    if (s_n.field < 0 || !st_data_dope()) {
         return false;
     }
     if (st_number_types(k) || k == LV_KEY_ENTER || k == LV_KEY_ESC) {

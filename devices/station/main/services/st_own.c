@@ -8,25 +8,19 @@
 #include "cJSON.h"
 #include "st_card.h"
 #include "st_data.h"
+#include "st_plan.h"
 
 const double st_own_winds[4] = {1, 2, 3, 4};
 
-static const char PRACTICE_NEW[] =
-    "{\"format\":\"owmc-match/2\",\"match\":{\"name\":\"Practice\"},\"stages\":[{\"id\":\"1\",\"name\":\"Practice\","
-    "\"targets\":[{\"id\":\"T1\",\"look\":\"plate\"}]}]}";
 static const st_own_card_t CARD_NEW = {.from_m = 50, .to_m = 300, .step_m = 25, .wind_ms = 2};
 
-static void file_of(char *path, size_t len, const char *name) {
-    snprintf(path, len, "%s/%s/match.json", st_platform_card(), name);
-}
-
-static bool written(const char *name, const char *text) {
+static bool written(const char *text) {
     char path[160];
     snprintf(path, sizeof path, "%s/own", st_platform_card());
     st_card_mkdir(path);
-    snprintf(path, sizeof path, "%s/%s", st_platform_card(), name);
+    snprintf(path, sizeof path, "%s/%s", st_platform_card(), ST_OWN_DOPE);
     st_card_mkdir(path);
-    file_of(path, sizeof path, name);
+    st_plan_path(path, sizeof path, ST_OWN_DOPE, "match.json");
     return st_card_write(path, text, strlen(text));
 }
 
@@ -35,103 +29,16 @@ static bool loaded(const char *name) {
     return st_data_load(name, problem, sizeof problem);
 }
 
-bool st_own_open(const char *name) {
-    if (strcmp(st_data_in_use(), name) == 0 || loaded(name)) {
-        return true;
-    }
-    if (strcmp(name, ST_OWN_DOPE) == 0) {
-        return st_own_set_card(&CARD_NEW);
-    }
-    return written(name, PRACTICE_NEW) && loaded(name);
-}
-
-bool st_own_match(void) {
-    char name[96];
-    return st_data_own() ? st_platform_setting("match", name, sizeof name) && name[0] : st_data_match() != NULL;
+bool st_own_open(void) {
+    return st_data_dope() || loaded(ST_OWN_DOPE) || st_own_set_card(&CARD_NEW);
 }
 
 void st_own_leave(void) {
     char name[96];
-    if (st_data_own() && !(st_platform_setting("match", name, sizeof name) && name[0] && loaded(name))) {
+    if (st_data_dope() && !(st_platform_setting("match", name, sizeof name) && name[0] && loaded(name))) {
         st_data_unload();
     }
 }
-
-/* ---- Practice ----------------------------------------------------------------------------------------------------- */
-
-/* The file as it stands, its targets in *targets; the caller's to delete */
-static cJSON *practice(cJSON **targets) {
-    char path[160];
-    size_t n;
-    file_of(path, sizeof path, ST_OWN_PRACTICE);
-    char *text = st_card_read(path, &n);
-    cJSON *file = text ? cJSON_ParseWithLength(text, n) : NULL;
-    free(text);
-    *targets = cJSON_GetObjectItemCaseSensitive(
-        cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(file, "stages"), 0), "targets");
-    return file;
-}
-
-static bool practice_kept(cJSON *file) {
-    char *text = cJSON_Print(file);
-    const bool ok = text && written(ST_OWN_PRACTICE, text) && loaded(ST_OWN_PRACTICE);
-    cJSON_free(text);
-    cJSON_Delete(file);
-    if (ok) {
-        st_data_touched(0);
-    }
-    return ok;
-}
-
-static int number_of(const cJSON *target) {
-    const cJSON *id = cJSON_GetObjectItemCaseSensitive(target, "id");
-    return cJSON_IsString(id) ? atoi(id->valuestring + 1) : 0;
-}
-
-bool st_own_add(void) {
-    cJSON *targets, *file = practice(&targets), *t;
-    int last = 0;
-    cJSON_ArrayForEach(t, targets) {
-        last = number_of(t) > last ? number_of(t) : last;
-    }
-    if (!targets || cJSON_GetArraySize(targets) >= ST_PRACTICE_MAX) {
-        cJSON_Delete(file);
-        return false;
-    }
-    char id[16];
-    snprintf(id, sizeof id, "T%d", last + 1);
-    t = cJSON_CreateObject();
-    cJSON_AddStringToObject(t, "id", id);
-    cJSON_AddStringToObject(t, "look", "plate");
-    cJSON_AddItemToArray(targets, t);
-    return practice_kept(file);
-}
-
-bool st_own_remove(int i) {
-    cJSON *targets, *file = practice(&targets), *t = cJSON_GetArrayItem(targets, i);
-    if (!t || cJSON_GetArraySize(targets) < 2) {            /* the last one stays: there is always a target to type */
-        cJSON_Delete(file);
-        return false;
-    }
-    st_data_forget_target(0, cJSON_GetObjectItemCaseSensitive(t, "id")->valuestring);
-    cJSON_DeleteItemFromArray(targets, i);
-    return practice_kept(file);
-}
-
-bool st_own_size(int i, double mm) {
-    cJSON *targets, *file = practice(&targets), *t = cJSON_GetArrayItem(targets, i);
-    if (!t) {
-        cJSON_Delete(file);
-        return false;
-    }
-    cJSON_DeleteItemFromObjectCaseSensitive(t, "w_mm");
-    if (mm > 0) {
-        cJSON_AddNumberToObject(t, "w_mm", mm);
-    }
-    return practice_kept(file);
-}
-
-/* ---- the dope card ------------------------------------------------------------------------------------------------ */
 
 static double number(const cJSON *o, const char *key, double otherwise) {
     const cJSON *v = cJSON_GetObjectItemCaseSensitive(o, key);
@@ -139,7 +46,7 @@ static double number(const cJSON *o, const char *key, double otherwise) {
 }
 
 st_own_card_t st_own_card(void) {
-    const cJSON *c = strcmp(st_data_in_use(), ST_OWN_DOPE) == 0
+    const cJSON *c = st_data_dope()
                          ? cJSON_GetObjectItemCaseSensitive(st_data_match()->json, "card") : NULL;
     return (st_own_card_t){.from_m = number(c, "from_m", CARD_NEW.from_m), .to_m = number(c, "to_m", CARD_NEW.to_m),
                            .step_m = number(c, "step_m", CARD_NEW.step_m), .wind_ms = number(c, "wind_ms", CARD_NEW.wind_ms)};
@@ -169,7 +76,7 @@ bool st_own_set_card(const st_own_card_t *c) {
     if (n < 1) {
         return false;
     }
-    const bool was = strcmp(st_data_in_use(), ST_OWN_DOPE) == 0;
+    const bool was = st_data_dope();
     cJSON *file = cJSON_CreateObject();
     cJSON_AddStringToObject(file, "format", "owmc-match/2");
     snprintf(name, sizeof name, "Dope card, wind %g m/s", c->wind_ms);
@@ -194,7 +101,7 @@ bool st_own_set_card(const st_own_card_t *c) {
         cJSON_AddItemToArray(targets, t);
     }
     char *text = cJSON_PrintUnformatted(file);
-    const bool ok = text && written(ST_OWN_DOPE, text) && loaded(ST_OWN_DOPE);
+    const bool ok = text && written(text) && loaded(ST_OWN_DOPE);
     cJSON_free(text);
     cJSON_Delete(file);
     if (ok && was) {

@@ -20,12 +20,16 @@ static bool s_borrowing;            /* a match read for the agent, not put in us
 static bool s_unread;                   /* its record is on the card and could not be read: nothing is written over it */
 static bool s_unsaved;                  /* a change the card did not take, until the shooter is told */
 
+bool st_data_dope(void) {
+    return data_match && strcmp(data_name, ST_OWN_DOPE) == 0;
+}
+
 bool st_data_own(void) {
-    return data_match && strncmp(data_name, "own/", 4) == 0;
+    return data_match && (data_match->by_hand || st_data_dope());
 }
 
 st_wind_t st_data_wind(void) {
-    const cJSON *card = st_data_own() ? cJSON_GetObjectItemCaseSensitive(data_match->json, "card") : NULL;
+    const cJSON *card = st_data_dope() ? cJSON_GetObjectItemCaseSensitive(data_match->json, "card") : NULL;
     if (!card) {
         return st_platform_wind();
     }
@@ -86,6 +90,15 @@ bool st_data_load(const char *name, char *problem, int len) {
     for (int i = 0; i < m->n_stages && cJSON_IsString(offered); i++) {
         s_waiting = strcmp(m->stages[i].id, offered->valuestring) == 0 ? i : s_waiting;
     }
+    return true;
+}
+
+bool st_data_use(const char *name, char *problem, int len) {
+    if (!st_data_load(name, problem, len)) {
+        return false;
+    }
+    st_platform_set_setting("match", name);
+    st_api_event("match_in_use", "screen", name, NULL);
     return true;
 }
 

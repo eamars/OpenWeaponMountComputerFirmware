@@ -18,8 +18,8 @@
  * "start" is the screen before the first page (35.23), "start/45" an application loading, at 45 percent. "loader" is the
  * Tab5's loader (35.24), "loader/alone", no_card, nothing, unsaved, many and not_loaded its other cases (loader_sim.c).
  *
- * A page may be followed by keys pressed once it is open, after a '+': "targets/8+{down}135" opens stage 9's
- * targets, presses the down arrow, then types 135. Keys by name: {up} {down} {left} {right} {enter} {esc} {tab}
+ * A page may be followed by keys pressed once it is open, after a '+': "ranges/8+{down}135" opens stage 9's
+ * ranges, presses the down arrow, then types 135. Keys by name: {up} {down} {left} {right} {enter} {esc} {tab}
  * {back}. Its picture is named by the page in view once the keys are pressed: OUT/<name>_<arg>.png.
  *
  * The keys: arrows, Enter, Esc, Tab and letters, as on the Tab5's keyboard.

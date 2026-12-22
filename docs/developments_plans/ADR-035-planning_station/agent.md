@@ -46,7 +46,7 @@ behind each:
 
 | The agent is given | It reaches |
 |---|---|
-| The station's name, `owmc-station-<n>.local` (Load a match shows it, 35.6) | The station over Wi-Fi: everything below |
+| The station's name, `owmc-station-<n>.local` (New targets shows it, 35.30) | The station over Wi-Fi: everything below |
 | The station's card, in the shooter's computer | The match files, the record to read, and the guide (`agent.md` at the card's root) |
 | Only the matchbook and "my OWMC planning station" | The project's page on GitHub, which links the guide and the match file's format |
 
@@ -60,7 +60,7 @@ counts are from the 48 match files of 2026-12-17 (450 stages, 1078 targets).
 
 | The shooter says | What the agent needs from the station | Where it stands |
 |---|---|---|
-| D1. "Here's the matchbook for Saturday. Put it on my station." | The format and the writer's rules; the station's reading of the file, to check with the shooter | On record (35.6, the match file). Done 48 times by agents given only the format |
+| D1. "Here's the matchbook for Saturday. Put it on my station." | The format and the writer's rules; the station's reading of the file, to check with the shooter | On record (35.30, the match file). Done 48 times by agents given only the format |
 | D2. "The club sent a corrected matchbook." | The new edition replaces the old under the same name; what the shooter added is kept; a stage changed at the match and also in the new file is pointed out | On record (Changes at the match) |
 | D3. "The match director posted the ranges for stage 9." | Where a range goes: the match file (published by the match) or the record (learnt by the shooter) | New. 107 of 450 stages lack some range, 32 name no target |
 | D4. "Check this match file a friend made." | The station's reading, without having to read the format first | On record (read leniently, refused with a reason) |
@@ -72,8 +72,8 @@ counts are from the 48 match files of 2026-12-17 (450 stages, 1078 targets).
 
 | The shooter says | What the agent needs | Where it stands |
 |---|---|---|
-| U1. "Put it on, and make it the match." | Store, then make it the match in use | On record (35.6's Use this match) |
-| U2. "What matches are on my station?" | The list, newest first, the one in use marked | On record (35.6) |
+| U1. "Put it on, and make it the match." | Store, then make it the match in use | On record (35.30's Open) |
+| U2. "What matches are on my station?" | The list, newest first, the one in use marked | On record (35.30) |
 | U3. "Take last season's matches off." / "Put that one back." | Remove that can be undone, and Put back | New for matches; the same as Rifles' Remove (35.5) |
 | U4. "I only have the card." | The card's own folders and the guide on it | On record (the card's layout) |
 
@@ -525,7 +525,8 @@ review checklist put to the station itself, every door and a wrong turn at each.
   - PATCH and OPTIONS were answered by the web server itself, in one bare line. They say what the path takes now.
   - A refused `added` pointed to the index; it points to its own part of the schema.
   - The shooter's words are `shooter_notes`: `notes` is the match file's, the agent's own.
-- **Not built, no one has asked for it yet:** Practice, the dope card and the rifles over this interface.
+- **Not built, no one has asked for it yet:** the dope card and the rifles over this interface. A list made by hand is a
+  match here as any other.
 
 Two blind agents (Sonnet, low effort, an empty folder, `curl` alone, a copy of the card on a PC), one sentence each:
 - "How did our squad do on stage 3 of my match, and what should I remember for stage 4?" All read right: the scores, the

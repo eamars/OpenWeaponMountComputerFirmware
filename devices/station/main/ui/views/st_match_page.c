@@ -1,6 +1,6 @@
 /*
  * 35.1 The match, in 35.18's frame: a card a stage, each saying how far its targets are and where it stands with the
- * rifle; under them Load a match, then the next stage to shoot, where the keys start. Two rows of five in view; more
+ * rifle; under them the squad, then the next stage to shoot, where the keys start. Two rows of five in view; more
  * rows scroll.
  */
 #include <math.h>
@@ -199,11 +199,6 @@ static void state_words(lv_obj_t *parent, const st_stage_t *st, int stage) {
     }
 }
 
-static void open_load(void *arg) {
-    (void)arg;
-    st_nav_go(&st_page_load, 0);
-}
-
 /* The squad, on the stage the rifle holds, else the next to shoot */
 static void open_squad(void *arg) {
     st_nav_go(&st_page_squad, (int)(intptr_t)arg);
@@ -265,33 +260,26 @@ static lv_obj_t *stage_card(lv_obj_t *grid, int x, int y, int i, const st_stage_
 
 static void build(lv_obj_t *scr, int arg) {
     (void)arg;
-    st_own_leave();                             /* from Practice or the dope card: the match again */
+    st_own_leave();                             /* from the dope card: the match again */
     const match_t *m = st_data_match();
-    if (!m) {                                   /* no match: the first page says so, with Load a match */
-        st_nav_place(&st_page_home);
+    if (!m || m->by_hand) {                     /* no match in use: Targets has what there is */
+        st_nav_place(&st_page_targets);
         return;
     }
     st_frame(scr, m->name, ST_FRAME_BACK);
-    static ST_LARGE st_summary_t checks;
-    st_data_checks(&checks);
     int next = next_stage(), at = next;
     st_stage_t st;
-    char sub[24] = "";
-    if (checks.n_checks > 0) {
-        snprintf(sub, sizeof sub, "%d to check", checks.n_checks);
-    }
     for (int i = 0; i < m->n_stages; i++) {     /* the stage being shot: the one the rifle holds, else the next */
         st_data_stage(i, &st);
         at = st.state == ST_STATE_ON || st.state == ST_STATE_AGAIN ? i : at;
     }
     at = at < 0 && m->n_stages > 0 ? 0 : at;
-    /* Load a match, the squad on the stage being shot, then the next stage to shoot: the page's next step */
-    const int n_acts = 1 + (at >= 0) + (next >= 0);
-    st_on_tap(st_action(scr, 0, n_acts, "Load a match", sub, false), open_load, NULL);
+    /* the squad on the stage being shot, then the next stage to shoot: the page's next step */
+    const int n_acts = (at >= 0) + (next >= 0);
     if (at >= 0) {
         char on[32];
         snprintf(on, sizeof on, "%s %.12s", "stage", m->stages[at].id);
-        st_on_tap(st_action(scr, 1, n_acts, "Squad", on, false), open_squad, (void *)(intptr_t)at);
+        st_on_tap(st_action(scr, 0, n_acts, "Squad", on, false), open_squad, (void *)(intptr_t)at);
     }
     if (next >= 0) {
         char words[40];
