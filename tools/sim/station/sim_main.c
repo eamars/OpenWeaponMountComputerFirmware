@@ -122,9 +122,9 @@ static lv_draw_buf_t *screen_drawn(lv_color_format_t cf) {
     return buf;
 }
 
-/* A blur drawn in strips samples its edges unlike one drawn whole: up to 9 levels of 255 inside glass, two steps of
- * the panel's 16-bit colour, unseen. A part left as it was differs by far more. */
-#define STALE_LEVELS 12
+/* A part drawn alone may round a pixel by a level or two; anything more is a part left as it was, or one whose look
+ * depends on where the parts meet (LVGL's own blur did, and it showed on the Tab5) */
+#define STALE_LEVELS 3
 
 /* A part that changed and was not drawn again (35.18's frame keeps its parts between pages): the screen as the
  * redraws left it against the screen drawn afresh; the pixels that differ, named on stderr */
@@ -439,7 +439,7 @@ int main(int argc, char **argv) {
 
     if (snap) {
         lv_display_t *d = lv_display_create(1280, 720);
-        static uint8_t buf[1280 * 72 * 4];
+        static uint8_t buf[1280 * 56 * 4];              /* the parts the Tab5 draws a page in: their edges show here too */
         lv_display_set_buffers(d, buf, NULL, sizeof buf, LV_DISPLAY_RENDER_MODE_PARTIAL);
         lv_display_set_flush_cb(d, flush_fb);
         s_snap_dir = snap;

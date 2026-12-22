@@ -458,6 +458,14 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   the switch, no longer a word (USB-A power had one); work under way is the three dots, no longer an ellipsis on some
   pages; what is only read has no fill, in Settings too; Wi-Fi is one drawing, in the status and as a network's strength;
   the screen's keyboard has its symbols on every page.
+- **The page behind a dialog** (2026-12-22). The owner: "The blurry background looks wrong to me, it seems the
+  implementation is fragmented". It was: LVGL blurs within each part it draws, the Tab5 draws a page in 13 strips, and at
+  every strip's edge the blur began afresh, cutting words in two. The board had it right ("its blur made once, as it
+  opens"), so that is how it is made now: one picture of the panel as it stands, made small, softened and stretched back,
+  over the page until the dialog closes; the page does not redraw under it. A dialog opens in 0.30 s (0.27 s before). The
+  remote control's snap hid it, being a fresh drawing of the page in one piece: it copies the panel's own memory now. Every
+  question in the station is the one dialog (`st_ask`); the unit's is its own one screen (`ui_confirm`), the loader asks
+  none.
 - **One input box** (`st_input`, built 2026-12-22; its states on 35.18). The owner: "I cannot tell if the input box is
   focused or not, no blink cursor or box of selection". Every place that takes typing is the one box, open where the
   typing goes and nowhere else: a box round it, its name in the box's colour, a cursor that blinks; the value it held is
@@ -1177,8 +1185,8 @@ object marked twice more than it needs (where it starts, at its parent's corner,
 the frame's changes are now made with their parent hidden and each object marked once where it ends (`st_quiet_*`).
 And a blurred widget is drawn again whole for any change within it (LVGL): the glass of the keyboard, the numpad and
 the dialog was blurred, so each key drew the whole screen; the owner: "If the full screen blur is costly then I'm happy
-to remove". Without the blur the page's words read through it, so the glass is solid now; the dialog's veil keeps its
-blur. On the PC, on the Change page a tap draws 10-28% of the screen (all of it before); every page and every tap
+to remove". Without the blur the page's words read through it, so the glass is solid now; the dialog's veil kept its
+blur until 2026-12-22 (below). On the PC, on the Change page a tap draws 10-28% of the screen (all of it before); every page and every tap
 draws as the old build did, but the keyboard's solid glass. On the Tab5, the screen's keyboard: a letter 46 ms (225),
 Aa 57 ms (257), opening it 71 ms (255); three rounds of every page, the worst frame 34-94 ms, no restart. The wind on
 Stage, Plan and Match was left as it is: what the wind changes there is most of the stage's table, so a part would draw

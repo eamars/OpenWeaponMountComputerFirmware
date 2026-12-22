@@ -77,3 +77,6 @@ CONFIG_LV_USE_QRCODE=y
 CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM=y
 CONFIG_MDNS_MEMORY_ALLOC_SPIRAM=y
 CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
+# The shadow of what floats over a page (a dialog, the numpad, the keyboard: 40 px and a corner of 22) worked out once,
+# not again for every part of the screen drawn
+CONFIG_LV_DRAW_SW_SHADOW_CACHE_SIZE=64

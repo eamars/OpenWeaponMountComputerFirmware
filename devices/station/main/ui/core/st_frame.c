@@ -751,15 +751,21 @@ void st_ask(const char *title, const char *lost, const char *confirm, void (*yes
     s_ask.yes = yes;
     s_ask.arg = arg;
     s_ask.at = -1;
-    /* the page behind, blurred and dimmed; it takes every touch, so nothing on the page reacts */
-    lv_obj_t *veil = st_box(lv_layer_top(), 0, 0, 1280, 720);
+    /* the page behind, a picture of it blurred and dimmed, over the page on its own screen, so what it covers is not
+     * drawn; it takes every touch, so nothing on the page reacts */
+    const lv_image_dsc_t *behind = st_backdrop_behind();
+    lv_obj_t *veil = st_box(lv_screen_active(), 0, 0, ST_W, ST_H);
     lv_obj_set_clickable(veil, true);
-    lv_obj_set_style_bg_color(veil, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(veil, (lv_opa_t)(0.18 * 255), 0);
-    lv_obj_set_style_blur_backdrop(veil, true, 0);
-    lv_obj_set_style_blur_radius(veil, 12, 0);
+    if (behind) {
+        lv_obj_t *picture = lv_image_create(veil);
+        lv_image_set_src(picture, behind);
+        lv_obj_set_clickable(picture, false);
+    } else {
+        lv_obj_set_style_bg_color(veil, lv_color_black(), 0);
+        lv_obj_set_style_bg_opa(veil, LV_OPA_50, 0);
+    }
     s_ask.veil = veil;
-    lv_obj_t *d = st_glass(veil, (1280 - DIALOG_W) / 2, (720 - DIALOG_H) / 2, DIALOG_W, DIALOG_H);
+    lv_obj_t *d = st_glass(veil, (ST_W - DIALOG_W) / 2, (ST_H - DIALOG_H) / 2, DIALOG_W, DIALOG_H);
     lv_obj_set_scrollable(d, false);
     int w = DIALOG_W - 2 * D_PAD;
     lv_obj_t *t = st_text(d, D_PAD, D_PAD, w, title, ST_BODY, st_c->ink, LV_TEXT_ALIGN_LEFT, 40);

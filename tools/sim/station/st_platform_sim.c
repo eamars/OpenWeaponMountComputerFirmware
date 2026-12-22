@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "cJSON.h"
+#include "lvgl.h"
 #include "sim_station.h"
 #include "st_platform.h"
 #include "st_record.h"
@@ -177,6 +178,26 @@ void st_platform_set_north(double offset_deg, const char *how) {
     st_platform_clock(now);
     cJSON_DeleteItemFromObjectCaseSensitive(n, "at");
     cJSON_AddStringToObject(n, "at", now);
+}
+
+bool st_platform_shown(uint16_t *px) {
+    lv_draw_buf_t *all = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
+    if (!all) {
+        return false;
+    }
+    for (uint32_t y = 0; y < all->header.h; y++) {
+        memcpy(px + y * all->header.w, all->data + y * all->header.stride, all->header.w * 2);
+    }
+    lv_draw_buf_destroy(all);
+    return true;
+}
+
+const uint16_t *st_platform_screen(int *right, int *down) {
+    static uint16_t *px;
+    px = px ? px : malloc(1280 * 720 * 2);
+    *right = 1;
+    *down = 1280;
+    return px && st_platform_shown(px) ? px : NULL;
 }
 
 void *st_platform_big(size_t size) {

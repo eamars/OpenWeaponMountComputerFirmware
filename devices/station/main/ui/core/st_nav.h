@@ -43,7 +43,7 @@ void st_nav_replace(int arg);
 void st_nav_refresh(void);
 
 /* As it, when the page changes by itself (new data, a second gone by): once no finger is down, as a button made again
- * under a finger would lose its tap */
+ * under a finger would lose its tap, and no dialog is open over it, which shows the page as it was */
 void st_nav_changed(void);
 
 /* While a page is built, before it reads what it shows: it is made again when what now() returns has changed, looked at

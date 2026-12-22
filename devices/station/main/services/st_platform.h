@@ -139,6 +139,13 @@ void st_platform_host(char out[64]);
 /* A large block that lives as long as the station runs (a picture made once): in PSRAM on the Tab5. NULL when none */
 void *st_platform_big(size_t size);
 
+/* What the screen shows now, 1280 x 720 in RGB565, into px from st_platform_big; false when it can't be had */
+bool st_platform_shown(uint16_t *px);
+
+/* The same where it stands, to read a part or a mean of it: the pixel at x, y is at [x * right + y * down] from what is
+ * returned, as the panel may be turned; NULL when it can't be had. Good until something is drawn */
+const uint16_t *st_platform_screen(int *right, int *down);
+
 /* The station's own settings, kept off the card: a short string by name; false when not set */
 bool st_platform_setting(const char *name, char *out, size_t len);
 void st_platform_set_setting(const char *name, const char *value);

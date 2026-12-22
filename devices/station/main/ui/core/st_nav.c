@@ -418,7 +418,11 @@ static void build_later(void *unused) {
     }
 }
 
-static bool finger_down(void) {
+/* A finger down, or a dialog open: not the time to make the page again by itself */
+static bool in_use(void) {
+    if (s_modal) {
+        return true;
+    }
     for (lv_indev_t *i = lv_indev_get_next(NULL); i; i = lv_indev_get_next(i)) {
         if (lv_indev_get_type(i) == LV_INDEV_TYPE_POINTER && lv_indev_get_state(i) == LV_INDEV_STATE_PRESSED) {
             return true;
@@ -427,21 +431,21 @@ static bool finger_down(void) {
     return false;
 }
 
-static lv_timer_t *s_lifts;                 /* waiting for the finger to lift */
+static lv_timer_t *s_waits;                 /* for that to end */
 
-static void lifts_step(lv_timer_t *t) {
-    if (!finger_down()) {
-        s_lifts = NULL;
+static void waits_step(lv_timer_t *t) {
+    if (!in_use()) {
+        s_waits = NULL;
         lv_timer_delete(t);
         rebuild();
     }
 }
 
 void st_nav_changed(void) {
-    if (!finger_down()) {
+    if (!in_use()) {
         rebuild();
-    } else if (!s_lifts) {
-        s_lifts = lv_timer_create(lifts_step, 30, NULL);
+    } else if (!s_waits) {
+        s_waits = lv_timer_create(waits_step, 30, NULL);
     }
 }
 

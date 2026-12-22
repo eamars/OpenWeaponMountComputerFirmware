@@ -129,7 +129,8 @@ static void cmd_lastreset(void) {
 
 /* ---- snap ----------------------------------------------------------------------------------------------------------- */
 
-static lv_draw_buf_t *s_snap;
+static uint16_t *s_snap;                    /* the copy, the screen's size; its memory kept */
+static bool s_snapped;
 
 static void snap_line(const char *line, void *ctx) {
     (void)ctx;
@@ -138,49 +139,34 @@ static void snap_line(const char *line, void *ctx) {
     }
 }
 
-/* The page and what is open over it (a dialog, on the top layer, which a copy of the screen leaves out: moved onto
- * the screen for the copy, and back) */
+/* What the panel shows, from its own memory: not a fresh drawing of the page, which hid what drawing it in parts did */
 static void snap_job(void *arg) {
     (void)arg;
-    lv_obj_t *over[8];
-    uint32_t n_over = lv_obj_get_child_count(lv_layer_top());
-    n_over = n_over > 8 ? 8 : n_over;
-    for (uint32_t i = 0; i < n_over; i++) {
-        over[i] = lv_obj_get_child(lv_layer_top(), 0);
-        lv_obj_set_parent(over[i], lv_screen_active());
-    }
-    lv_obj_update_layout(lv_screen_active());
-    s_snap = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
-    for (uint32_t i = 0; i < n_over; i++) {
-        lv_obj_set_parent(over[i], lv_layer_top());
-    }
+    lv_refr_now(NULL);
+    s_snap = s_snap ? s_snap : st_platform_big((size_t)ST_W * ST_H * 2);
+    s_snapped = s_snap && st_platform_shown(s_snap);
 }
 
 /* The copy stays until the next snap, so a line the PC lost can be asked for again (`snap line <i>`): the station's
  * USB console loses a packet now and then, which on a screen of some MB leaves no copy whole */
 static void cmd_snap(void) {
-    if (s_snap) {
-        lv_draw_buf_destroy(s_snap);
-        s_snap = NULL;
-    }
+    s_snapped = false;
     if (!lv_display_get_default() || !in_lvgl(snap_job, NULL)) {
         reply("@err busy");
         return;
     }
-    if (!s_snap) {
+    if (!s_snapped) {
         reply("@err nomem");
         return;
     }
-    uint32_t w = s_snap->header.w, h = s_snap->header.h;
-    uint32_t lines = rc_snap_print(s_snap->data, w, h, s_snap->header.stride, snap_line, NULL);
-    reply("@ok snap %" PRIu32 " %" PRIu32 " lines=%" PRIu32, w, h, lines);
+    uint32_t lines = rc_snap_print((const uint8_t *)s_snap, ST_W, ST_H, ST_W * 2, snap_line, NULL);
+    reply("@ok snap %d %d lines=%" PRIu32, ST_W, ST_H, lines);
 }
 
 static void cmd_snap_line(uint32_t index) {
-    if (!s_snap) {
+    if (!s_snapped) {
         reply("@err no snap");
-    } else if (!rc_snap_print_line(s_snap->data, s_snap->header.w, s_snap->header.h, s_snap->header.stride, index,
-                                   snap_line, NULL)) {
+    } else if (!rc_snap_print_line((const uint8_t *)s_snap, ST_W, ST_H, ST_W * 2, index, snap_line, NULL)) {
         reply("@err no such line");
     } else {
         reply("@ok snap line %" PRIu32, index);

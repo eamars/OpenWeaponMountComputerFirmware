@@ -51,7 +51,8 @@ void st_platform_set_north(double offset_deg, const char *how) {
 }
 
 void *st_platform_big(size_t size) {
-    return heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    const size_t line = 128;                    /* whole cache lines, as the PPA writes them (st_platform_shown) */
+    return heap_caps_aligned_alloc(line, (size + line - 1) & ~(line - 1), MALLOC_CAP_SPIRAM);
 }
 
 bool st_platform_setting(const char *name, char *out, size_t len) {
