@@ -19,10 +19,49 @@ static int s_waiting = -1, s_landed = -1;  /* the stage offered to the rifle (pl
 static bool s_borrowing;            /* a match read for the agent, not put in use (st_data_borrow) */
 static cJSON *s_plan;               /* the station's record of it: plan.json, {} when there is none yet */
 
+static bool own(const char *name) {
+    return strncmp(name, "own/", 4) == 0;
+}
+
+static void file_of(char *path, size_t len, const char *name, const char *file) {
+    snprintf(path, len, "%s/%s%s/%s", st_platform_card(), own(name) ? "" : "matches/", name, file);
+}
+
+bool st_data_own(void) {
+    return s_match && own(s_name);
+}
+
+st_wind_t st_data_wind(void) {
+    const cJSON *card = st_data_own() ? cJSON_GetObjectItemCaseSensitive(s_match->json, "card") : NULL;
+    if (!card) {
+        return st_platform_wind();
+    }
+    const cJSON *v = cJSON_GetObjectItemCaseSensitive(card, "wind_ms");
+    const double ms = cJSON_IsNumber(v) ? v->valuedouble : 0;
+    return (st_wind_t){.known = true, .speed_ms = ms, .gust_ms = ms, .from_deg = 90, .has_line = true};
+}
+
+/* The rifle holds one stage of one match, kept by the match's name: in every other none is on it. Kept from before this
+ * was, nothing is known, and the record stands */
+static void on_rifle_checked(void) {
+    char has[96];
+    if (!st_platform_setting("rifle_has", has, sizeof has) || strcmp(has, s_name) == 0) {
+        return;
+    }
+    cJSON *ps;
+    cJSON_ArrayForEach(ps, cJSON_GetObjectItemCaseSensitive(s_plan, "stages")) {
+        cJSON *r = cJSON_GetObjectItemCaseSensitive(ps, "record");
+        if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(r, "on_rifle"))) {
+            cJSON_ReplaceItemInObjectCaseSensitive(r, "on_rifle", cJSON_CreateFalse());
+        }
+    }
+    cJSON_DeleteItemFromObjectCaseSensitive(s_plan, "left_rifle");
+}
+
 bool st_data_load(const char *name, char *problem, int len) {
     char path[256];
     size_t n;
-    snprintf(path, sizeof path, "%s/matches/%s/match.json", st_platform_card(), name);
+    file_of(path, sizeof path, name, "match.json");
     char *text = st_card_read(path, &n);
     if (!text) {
         snprintf(problem, len, "no file %s", path);
@@ -42,13 +81,14 @@ bool st_data_load(const char *name, char *problem, int len) {
     s_match = m;
     st_copy(s_name, sizeof s_name, name);
     cJSON_Delete(s_plan);
-    snprintf(path, sizeof path, "%s/matches/%s/plan.json", st_platform_card(), name);
+    file_of(path, sizeof path, name, "plan.json");
     text = st_card_read(path, &n);
     s_plan = text ? cJSON_Parse(text) : NULL;
     free(text);
     if (!s_plan) {
         s_plan = cJSON_CreateObject();
     }
+    on_rifle_checked();
     /* a stage sent waits on the station until the rifle's Pull, across a restart (ADR-035 step 6) */
     s_waiting = s_landed = -1;
     const cJSON *offered = cJSON_GetObjectItemCaseSensitive(s_plan, "offered");
@@ -90,7 +130,7 @@ static void time_of(const cJSON *at, char *out, size_t len) {
 }
 
 double st_data_line(const st_stage_t *st, int i, bool *known) {
-    st_wind_t w = st_platform_wind();
+    st_wind_t w = st_data_wind();
     bool k = true;
     double line = 0;
     if (i >= 0 && i < st->n && st->t[i].has_bearing) {
@@ -213,7 +253,8 @@ void st_data_stage(int i, st_stage_t *out) {
     /* a change is known by its number (plan.json "changes" counts them), never by its time: the rifle has it when the
      * Pull took that number */
     double change_n = num(change, "n", -1), sent_change = num(record, "sent_change", -2);
-    bool change_unsent = out->changed && change_n != sent_change;
+    bool change_unsent = (out->changed && change_n != sent_change) ||
+                         cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(record, "touched"));
     out->change_unsent = change_unsent && out->sent;
 
     bool bad = false, reach = false;
@@ -234,7 +275,7 @@ void st_data_stage(int i, st_stage_t *out) {
         out->state = missing ? ST_STATE_FIND : ST_STATE_PLAN;
     } else if (on_rifle) {
         /* Send again when the wind now gives the rifle other holds than it was sent */
-        st_wind_t w = st_platform_wind();
+        st_wind_t w = st_data_wind();
         out->state = change_unsent ? ST_STATE_AGAIN : ST_STATE_ON;
         for (int k = 0; k < out->n && w.known && !change_unsent; k++) {
             char then[32], now[32];
@@ -245,9 +286,9 @@ void st_data_stage(int i, st_stage_t *out) {
                 break;
             }
         }
-    } else if (out->sent && change_unsent) {
+    } else if (out->sent && change_unsent && !st_data_own()) {
         out->state = ST_STATE_AGAIN;                    /* changed at the match since it was sent */
-    } else if (out->sent) {
+    } else if (out->sent && !st_data_own()) {           /* one of the station's own is never done: it is sent anew */
         out->state = ST_STATE_SENT;
     } else if (missing) {
         out->state = ST_STATE_FIND;
@@ -410,6 +451,13 @@ bool st_data_send(int stage) {
         return false;
     }
     s_waiting = stage;                  /* the rifle holds one stage: a new offer replaces the last */
+    const st_wind_t w = st_data_wind();
+    cJSON *wind = cJSON_CreateObject();                     /* the wind its holds are for: it may move before the Pull */
+    cJSON_AddNumberToObject(wind, "speed_ms", w.speed_ms);
+    cJSON_AddNumberToObject(wind, "gust_ms", w.gust_ms);
+    cJSON_AddNumberToObject(wind, "from_deg", w.from_deg);
+    cJSON_DeleteItemFromObjectCaseSensitive(s_plan, "offered_wind");
+    cJSON_AddItemToObject(s_plan, "offered_wind", wind);
     cJSON_DeleteItemFromObjectCaseSensitive(s_plan, "offered");
     cJSON_AddStringToObject(s_plan, "offered", s_match->stages[stage].id);
     return save();
@@ -427,11 +475,12 @@ int st_data_landed(void) {
 
 void st_data_pulled(void) {
     if (!s_match || s_waiting < 0) {
+        st_platform_set_setting("rifle_has", "");           /* another match's, offered before a restart */
         return;
     }
     char at[20];
     stamp(at);
-    st_wind_t w = st_platform_wind();
+    st_platform_set_setting("rifle_has", s_name);
     cJSON *stages = child(s_plan, "stages");
     for (int i = 0; i < s_match->n_stages; i++) {           /* the rifle holds one stage */
         cJSON *r = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(stages, s_match->stages[i].id),
@@ -452,11 +501,17 @@ void st_data_pulled(void) {
     if (at[0]) {
         cJSON_AddStringToObject(one, "at", at);
     }
-    cJSON *wind = cJSON_AddObjectToObject(one, "wind");
-    cJSON_AddNumberToObject(wind, "speed_ms", w.speed_ms);
-    cJSON_AddNumberToObject(wind, "gust_ms", w.gust_ms);
-    cJSON_AddNumberToObject(wind, "from_deg", w.from_deg);
+    cJSON *wind = cJSON_DetachItemFromObjectCaseSensitive(s_plan, "offered_wind");
+    if (!wind) {                                            /* offered by a version that did not keep it */
+        const st_wind_t w = st_data_wind();
+        wind = cJSON_CreateObject();
+        cJSON_AddNumberToObject(wind, "speed_ms", w.speed_ms);
+        cJSON_AddNumberToObject(wind, "gust_ms", w.gust_ms);
+        cJSON_AddNumberToObject(wind, "from_deg", w.from_deg);
+    }
+    cJSON_AddItemToObject(one, "wind", wind);
     cJSON_AddItemToArray(sent, one);
+    cJSON_DeleteItemFromObjectCaseSensitive(record, "touched");
     cJSON_DeleteItemFromObjectCaseSensitive(record, "on_rifle");
     cJSON_AddTrueToObject(record, "on_rifle");
     const cJSON *change = cJSON_GetObjectItemCaseSensitive(ps, "changed");
@@ -474,6 +529,13 @@ void st_data_pulled(void) {
 }
 
 void st_data_on_rifle(bool on) {
+    char has[96];
+    if (st_platform_setting("rifle_has", has, sizeof has) && (!s_match || strcmp(has, s_name) != 0)) {
+        if (!on) {                              /* another match's stage left the rifle's card */
+            st_platform_set_setting("rifle_has", "");
+        }
+        return;
+    }
     if (!s_match) {
         return;
     }
@@ -508,7 +570,7 @@ void st_data_on_rifle(bool on) {
 
 static bool save(void) {
     char path[256];
-    snprintf(path, sizeof path, "%s/matches/%s/plan.json", st_platform_card(), s_name);
+    file_of(path, sizeof path, s_name, "plan.json");
     char *text = cJSON_Print(s_plan);
     bool ok = text && st_card_write(path, text, strlen(text));
     cJSON_free(text);
@@ -525,7 +587,29 @@ bool st_data_set_range(int stage, const char *target, double value, bool yards) 
     cJSON *a = added_target(stage, target);
     cJSON_DeleteItemFromObjectCaseSensitive(a, yards ? "range_m" : "range_yd");
     set_num(a, yards ? "range_yd" : "range_m", value);
+    st_data_touched(stage);
     return save();
+}
+
+void st_data_forget_target(int stage, const char *target) {
+    cJSON *ps = child(child(s_plan, "stages"), s_match->stages[stage].id);
+    cJSON_DeleteItemFromObjectCaseSensitive(child(child(ps, "added"), "targets"), target);
+    save();
+}
+
+void st_data_touched(int stage) {
+    cJSON *record = cJSON_GetObjectItemCaseSensitive(
+        cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(s_plan, "stages"), s_match->stages[stage].id),
+        "record");
+    if (cJSON_GetObjectItemCaseSensitive(record, "sent") && !cJSON_GetObjectItemCaseSensitive(record, "touched")) {
+        cJSON_AddTrueToObject(record, "touched");
+    }
+    if (s_waiting == stage && !st_data_send(stage)) {
+        st_platform_rifle_offer(NULL);          /* it can't be told now: not the old one either */
+        s_waiting = -1;
+        cJSON_DeleteItemFromObjectCaseSensitive(s_plan, "offered");
+    }
+    save();
 }
 
 bool st_data_set_bearing(int stage, const char *target, double bearing_deg, bool aimed, double inclination_deg) {
@@ -540,6 +624,7 @@ bool st_data_set_bearing(int stage, const char *target, double bearing_deg, bool
     if (aimed) {
         set_num(a, "inclination_deg", inclination_deg);
     }
+    st_data_touched(stage);
     return save();
 }
 
@@ -1126,7 +1211,7 @@ int st_data_steps(int stage, const bool *dial, st_step_t *out, int max, int *row
     st_stage_t st;
     int used = 0, n = st_data_shots(stage, shots, max < ST_SHOTS_MAX ? max : ST_SHOTS_MAX);
     st_data_stage(stage, &st);
-    const st_wind_t w = st_platform_wind();
+    const st_wind_t w = st_data_wind();
     double turret = 0;                          /* it stays where it was last dialled */
     for (int i = 0; i < n; i++) {
         st_step_t *s = &out[i];
@@ -1163,7 +1248,8 @@ static int planned(int stage, st_step_t *steps, int *rows) {
 int st_data_rows(const st_stage_t *st, st_row_t *rows) {
     static st_step_t steps[ST_SHOTS_MAX];       /* the screens' task */
     char keys[ST_TARGETS_MAX][24];
-    const st_wind_t w = st_platform_wind();
+    const st_wind_t w = st_data_wind();
+    const bool each = strcmp(s_name, ST_OWN_DOPE) == 0;     /* the dope card: a row a range, also where two hold the same */
     int used = 0, in_plan = 0;
     const int n = planned((int)(st->s - s_match->stages), steps, &in_plan);
     for (int i = 0; i < st->n; i++) {
@@ -1174,6 +1260,10 @@ int st_data_rows(const st_stage_t *st, st_row_t *rows) {
             continue;
         }
         int row = row_for(keys, &used, ST_TARGETS_MAX, r->h.drop, &r->h, r->key);
+        if (each) {
+            row = used = i + 1;
+            row--;
+        }
         if (n > 0) {                            /* with a plan, the row its first shot reads; none when it has no shot */
             row = -1;
             for (int k = 0; k < n && row < 0; k++) {
@@ -1225,7 +1315,11 @@ static bool offer_of(int stage, st_offer_t *o) {
     const long number = strtol(s->id, &end, 10);
     o->number = !s->no_id && end != s->id && *end == 0 && number >= 0 && number < 1000 ? (int)number : -1;
     st_copy(o->match, sizeof o->match, s_match->name ? s_match->name : "");
-    if (o->number < 0 && !s->no_id) {           /* "3A": the rifle has no number for it, so it is in the name */
+    if (st_data_own()) {                        /* "Practice": its name, and no stage's number */
+        o->number = -1;
+        o->match[0] = 0;
+        st_copy(o->name, sizeof o->name, s_match->name);
+    } else if (o->number < 0 && !s->no_id) {           /* "3A": the rifle has no number for it, so it is in the name */
         snprintf(o->name, sizeof o->name, "Stage %.12s%s%.32s", s->id, s->name && s->name[0] ? ", " : "", s->name ? s->name : "");
     } else {
         st_copy(o->name, sizeof o->name, s->name ? s->name : "");

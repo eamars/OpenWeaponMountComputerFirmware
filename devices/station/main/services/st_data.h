@@ -10,6 +10,7 @@
 
 #include "match_model.h"
 #include "st_holds.h"
+#include "st_platform.h"
 
 #define ST_TARGETS_MAX 32
 
@@ -66,6 +67,17 @@ typedef struct {
 #define ST_REASONS 4
 extern const char *const st_reasons[ST_REASONS];   /* why a stage is changed, as 35.7 offers them */
 
+/* The station's own stages, each a match of one stage beside the matches, under these names (35.13; st_own.h): targets
+ * typed to practise, and a card of holds for many ranges, worked out for a wind of its own */
+#define ST_OWN_PRACTICE "own/practice"
+#define ST_OWN_DOPE "own/dope"
+
+/* Whether the match in use is one of them */
+bool st_data_own(void);
+
+/* The wind the match in use is worked out for: the wind in use, but on the dope card its own, across from the right */
+st_wind_t st_data_wind(void);
+
 /* Loads the match in the card's matches/<name>/; false, with why, when it can't be read */
 bool st_data_load(const char *name, char *problem, int len);
 
@@ -83,6 +95,12 @@ int st_data_next(void);
 
 /* A target's range, found at the stage (typed), kept beside the match file; false when it can't be saved */
 bool st_data_set_range(int stage, const char *target, double value, bool yards);
+
+/* A target of a stage of the station's own taken away, with what was typed for it */
+void st_data_forget_target(int stage, const char *target);
+
+/* The stage's targets changed: one on the rifle goes again, one waiting for the rifle's Pull waits as it is now */
+void st_data_touched(int stage);
 
 /* A target's direction from north: aimed with the station (with its inclination), or typed */
 bool st_data_set_bearing(int stage, const char *target, double bearing_deg, bool aimed, double inclination_deg);

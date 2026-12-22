@@ -38,9 +38,11 @@ to have.
 | 31 | **Line up with the rifle** (the unit's `heading`): North offers it and says the rifle can't say yet | 2 | The next ADR, as [link.md](link.md) has it |
 | 32 | **The link and the battery:** what the open link costs the unit; two hours on battery, linked and not | 1 | The unit on battery, with the owner |
 
-**Waiting for the owner's decision, not built:** Practice and the dope card (35.13), an IPSC stage's plan (35.14), the
-timer and the squad (35.15), truing from hits (35.16), the ideas (35.17). Settings (35.12) is built on the owner's word,
-its board not yet approved.
+**Being built for the owner to try blind (2026-12-23):** Practice and the dope card (35.13) are;
+next an IPSC stage's plan (35.14), the squad (35.15) and truing from hits (35.16).
+
+**Waiting for the owner's decision, not built:** the ideas (35.17). Settings (35.12) is built on the owner's word, its
+board not yet approved.
 
 **Proofs with hands (16):**
 - the clock over a power-off, and the motion sensor's directions against the station's;
@@ -94,6 +96,8 @@ its board not yet approved.
 | The loader: apps from the card, the station and M5Stack's demo; a copy cut short recovered; each app's settings kept | | On the Tab5 |
 | Applications: the loader's list with each app's details, the station's row in Settings that opens it, the app in use saved to the card before another takes its place | | On the Tab5, in Standard; the other skins, no card and nothing to start on a PC |
 | **A corrected match file on a stage changed at the match:** the stage's card asks Keep change?, the stage shows both orders with what each changed, one is kept; an agent at work named in the status | 35.22 | On a PC, a corrected file put on through the station's own interface; its look on the Tab5 not yet seen |
+| **Practice and the dope card:** targets typed by hand, held and sent as a stage is; the rifle's holds for many ranges, sent for one wind or saved as a page to print. Each a stage of the station's own beside the matches (`services/st_own.c`), the match in use as it was after them | 35.13 | On a PC, with the keyboard and without, in Standard and Claude; on the Tab5 to owmc-3861330: two targets and an 11-row card pulled, the numbers the same |
+| **A stage that went, and what was typed since:** a range, a direction or a size changed after Send is offered to the rifle as it is now, and asks Send again once pulled; the wind kept is the one the holds were sent for; a stage of another match on the rifle takes the mark off this one's | | On the Tab5: a range changed after the Pull asks Send again |
 | **Wi-Fi on the battery:** off by itself after ten minutes with no network, as the unit; with one that nothing has used for ten minutes the station asks, once; on again when plugged in | | On the Tab5, the battery and the ten minutes pretended (`power pretend`, `wifi unused`) |
 | **The card after a crash:** told to stop sending before it is started (`services/st_sd_esp.c`, the loader's too) | | On the Tab5, crashed 9 times while it read: 3 times the card was left sending, and it started at the first try each time, in 46 ms. Without it: refused for 3 s, or for good |
 | **The loader's saves:** a full card and a card gone in the middle leave the app in use as it was, and nothing half written after the next save | | On the Tab5, its card filled to 2 MB free; the card's clock cut for one taken out |

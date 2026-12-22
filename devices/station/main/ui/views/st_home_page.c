@@ -6,6 +6,7 @@
 #include "st_frame.h"
 #include "st_icons.h"
 #include "st_kit.h"
+#include "st_own.h"
 #include "st_views.h"
 
 #define TILE_W ((ST_CONTENT_W - 3 * ST_GAP) / 4)
@@ -13,6 +14,7 @@
 
 static void open_load(void *arg) {
     (void)arg;
+    st_own_leave();
     st_nav_go(&st_page_load, 0);
 }
 
@@ -35,13 +37,15 @@ static void place(lv_obj_t *scr, int i, const lv_image_dsc_t *icon, const char *
 
 static void build(lv_obj_t *scr, int arg) {
     (void)arg;
-    bool match = st_data_match() != NULL;
+    bool match = st_own_match();
     st_frame(scr, NULL, 0);                     /* the first page: no Back, no title */
     st_on_tap(st_action(scr, 0, 1, "Load a match", NULL, !match), open_load, NULL);
     int i = 0;
     if (match) {
         place(scr, i++, &st_icon_place_match, "Match", &st_page_match, true);
     }
+    place(scr, i++, &st_icon_place_practice, "Practice", &st_page_practice, false);
+    place(scr, i++, &st_icon_place_dope, "Dope card", &st_page_dope, false);
     place(scr, i++, &st_icon_place_weather, "Weather", &st_page_weather, false);
     place(scr, i++, &st_icon_place_rifles, "Rifles", &st_page_rifles, false);
     place(scr, i++, &st_icon_place_settings, "Settings", &st_page_settings, false);

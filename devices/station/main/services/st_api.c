@@ -679,7 +679,7 @@ static cJSON *reading(const char *name) {
 static st_api_screen_t reload_if_in_use(const char *name) {
     char use[96], problem[160];
     in_use(use);
-    if (strcmp(use, name) != 0) {
+    if (strcmp(use, name) != 0 || st_data_own()) {     /* Practice or the dope card open: the match is read again after */
         return ST_API_SCREEN_SAME;
     }
     if (!st_data_load(name, problem, sizeof problem)) {

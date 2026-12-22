@@ -18,6 +18,8 @@ extern const lv_image_dsc_t st_icon_lock;
 extern const lv_image_dsc_t st_icon_info;
 extern const lv_image_dsc_t st_icon_keys_off;
 extern const lv_image_dsc_t st_icon_place_match;
+extern const lv_image_dsc_t st_icon_place_practice;
+extern const lv_image_dsc_t st_icon_place_dope;
 extern const lv_image_dsc_t st_icon_place_weather;
 extern const lv_image_dsc_t st_icon_place_rifles;
 extern const lv_image_dsc_t st_icon_place_settings;

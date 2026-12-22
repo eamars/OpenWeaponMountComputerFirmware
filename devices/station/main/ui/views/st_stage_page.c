@@ -249,7 +249,7 @@ static void open_wind(void *arg) {
 
 /* How far the holds moved since the stage was sent, in tenths of a mil: the most any target's moved */
 static int moved_tenths(const st_stage_t *st) {
-    st_wind_t w = st_platform_wind();
+    st_wind_t w = st_data_wind();
     double most = 0;
     for (int i = 0; i < st->n && w.known; i++) {
         const st_target_t *t = &st->t[i];
@@ -304,7 +304,7 @@ static step_t next_step(const st_stage_t *st, int used, int stage) {
     if (st->state == ST_STATE_FIND || st->state == ST_STATE_CHECK) {
         return STEP_RANGES;
     }
-    if (!st_platform_wind().known) {
+    if (!st_data_wind().known) {
         return STEP_WIND;
     }
     if (used > st_platform_rifle_card().rows) {
@@ -338,6 +338,23 @@ static main_t main_of(step_t step) {
 static void send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int used, int stage, int n) {
     char t[32];
     int at = n - 1;
+    /* a stage of the station's own is put right on its own page: why it can't go stands in Send's place */
+    if (st_data_own() && (step == STEP_RANGES || step == STEP_ROWS || step == STEP_NONE)) {
+        t[0] = 0;
+        for (int i = 0; i < st->n && step == STEP_RANGES && !t[0]; i++) {
+            if (!st->t[i].range.set || st->t[i].bad_range) {
+                snprintf(t, sizeof t, "%s: range?", st->t[i].t->id);
+            }
+        }
+        if (step == STEP_ROWS) {
+            snprintf(t, sizeof t, "%d rows, %d at most", used, st_platform_rifle_card().rows);
+        } else if (step == STEP_NONE) {
+            snprintf(t, sizeof t, "%s", st->state == ST_STATE_BEYOND ? "beyond its reach" :
+                     st_holds_present() ? "no holds yet" : "no rifle in use");
+        }
+        st_centred(st_standing(scr, at, n), "Send", ST_BODY, st_c->caption, t, st_c->caption, ST_CAP);
+        return;
+    }
     switch (step) {
     case STEP_NONE:
         return;
@@ -404,7 +421,27 @@ static void send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int us
         st_on_tap(st_action(scr, at, n, "Send again", t, true), send_tap, (void *)(intptr_t)stage);
         return;
     }
-    st_on_tap(st_action(scr, at, n, "Send", "to the rifle", true), send_tap, (void *)(intptr_t)stage);
+    if (strcmp(st_data_in_use(), ST_OWN_DOPE) == 0) {           /* the dope card: the wind its rows are for */
+        snprintf(t, sizeof t, "wind %g m/s", st_data_wind().speed_ms);
+    } else {
+        snprintf(t, sizeof t, "to the rifle");
+    }
+    st_on_tap(st_action(scr, at, n, "Send", t, true), send_tap, (void *)(intptr_t)stage);
+}
+
+void st_send_action(lv_obj_t *scr, int stage, int n) {
+    st_stage_t st;
+    st_row_t holds[ST_TARGETS_MAX];
+    st_data_stage(stage, &st);
+    const int used = st_data_rows(&st, holds);
+    send_action(scr, &st, next_step(&st, used, stage), used, stage, n);
+}
+
+unsigned st_stage_mood(int stage) {
+    st_stage_t st;
+    st_row_t holds[ST_TARGETS_MAX];
+    st_data_stage(stage, &st);
+    return mood(&st, next_step(&st, st_data_rows(&st, holds), stage));
 }
 
 static void build(lv_obj_t *scr, int stage) {

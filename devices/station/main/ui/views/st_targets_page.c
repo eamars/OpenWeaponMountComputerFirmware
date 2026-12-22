@@ -87,6 +87,10 @@ static int name_w(const st_stage_t *st) {
 
 static void title_words(int stage, const char *what, char *out, int len) {
     const match_t *m = st_data_match();
+    if (st_data_own()) {
+        snprintf(out, len, "%s \xe2\x80\xa2 %s", what, m->name);
+        return;
+    }
     snprintf(out, len, "%s \xe2\x80\xa2 %s %s", what, match_word(m), m->stages[stage].id);
 }
 

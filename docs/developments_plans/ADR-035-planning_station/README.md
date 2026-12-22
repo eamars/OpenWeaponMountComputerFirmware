@@ -1443,8 +1443,9 @@ and not approved, and for a look at other ballistic calculators first. Drawn on 
 - **35.12 Settings** as planned above, in five pages: Links, Wi-Fi, Screen and keys, The card, This station. Keys are
   "as they come" or "keypad always", for gloves. The skin (Standard, Claude or DeepSeek) is on the same page, beside
   Light and Dark.
-- **35.13 Practice and the dope card** as planned above. With no match, the Match page offers Load a match, Practice
-  and Dope card. The dope card's table has the wind across at 1 to 4 m/s, as a printed range card; Send puts its
+- **35.13 Practice and the dope card** as planned above (built 2026-12-23, for the owner to try without being shown;
+  what differs from the plan: both stand on the first page, with a match or without; Save writes a page any browser
+  prints, `dope cards/` on the SD card, not a picture). The dope card's table has the wind across at 1 to 4 m/s, as a printed range card; Send puts its
   ranges on the unit's card with one wind.
 - **35.14 An IPSC stage.** For all divisions (the owner); the rifle's unit has no part in it. With no rifle for the
   match, the stage's own places, targets and course of fire turn the stage page into its plan (format 2 has no

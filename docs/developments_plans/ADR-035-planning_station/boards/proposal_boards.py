@@ -1420,32 +1420,31 @@ def B12():
 
 
 def practice_framed():
-    rows = [("T1  100 m", "0.9  R0.4", "", False, ""), ("T2&nbsp;&nbsp;" + kit.typed_within("15", " m"), "", "", True, ""),
+    rows = [("T1  100 m", "0.9  R0.4", "", False, ""), ("T2&nbsp;&nbsp;" + kit.typed_within("150", " m"), "", "", True, ""),
             ("Wind", "2.0 / 3.5 m/s from 3:00", "", False, "")]
     detail = (value_box(DX, BODY_Y, DW, "Holds, mil • at 150 m", "2.2&nbsp;&nbsp;R0.7") +
-              kit.field_row(DX, BODY_Y + 112, DW, 96, "Size", "100 mm"))
-    add = card(act_x(0, 2), ACT_Y, ACT_W, ACT_H, centred("Add", BODY, sub="a target", sub_colour=CAPTION))
-    return screen(add + send_card(act_x(1, 2), ACT_Y) + status_lines3() + title_of("Practice") + list_rows_(rows) +
+              kit.field_row(DX, BODY_Y + 112, DW, 96, "Plate's width", "100 mm"))
+    return screen(actions([("Remove", "T2"), ("Add", "a target"), ("Send", "to the rifle")]) + status_lines3() + title_of("Practice") + list_rows_(rows) +
                   detail)
 
 
 def dope_card_framed():
     fw = (CONTENT_W - 48) // 4
-    fields = "".join(kit.field_row(CONTENT_X + i * (fw + 16), BODY_Y, fw, 96, c, v, current=i == 2)
+    fields = "".join(card(CONTENT_X + i * (fw + 16), BODY_Y, fw, 96, stacked([(c, CAP, CAPTION), (v, VALUE, "#fff")], pad=20))
                      for i, (c, v) in enumerate([("From", "50 m"), ("To", "300 m"), ("Step", "25 m"), ("Wind", "2 m/s")]))
     winds = (1, 2, 3, 4)
-    cols = [("Range", 200), ("Drop, mil", 200)] + [(f"{v} m/s", (CONTENT_W - 32 - 400) // 4) for v in winds]
+    cols = [("Range", 200), ("Drop, mil", 200)] + [(f"{v} m/s across", (CONTENT_W - 32 - 400) // 4) for v in winds]
     rows = [[(f"{r} m", BODY, "#fff"), (f"{kit.elev(r):.1f}", VALUE, "#fff")] +
             [(f"{kit.wind_hold(r, v):.1f}", BODY, "#fff") for v in winds] for r in range(50, 301, 25)]
     visible = (BODY_ACT_H - 112 - TABLE_HEAD_H - 8) // TABLE_ROW_H
-    rail_ = actions([("Save", "to print"), ("Send", "11 rows of 12")])
+    rail_ = actions([("Save", "to print"), ("Send", "wind 2 m/s")])
     return screen(rail_ + status_lines3() + title_of(f"Dope card • {kit.RIFLE}") + fields +
                   table_at(CONTENT_X, BODY_Y + 112, cols, rows, visible))
 
 
 B13_TITLE = "35.13 Practice and the dope card"
 def B13():
-    return (proposal(B13_TITLE, "In 35.18's frame: practice a stage typed by hand, sent as a stage is; the dope card "
+    return (title(B13_TITLE, "In 35.18's frame: practice a stage typed by hand, sent as a stage is; the dope card "
                                 "its range and step above a table that scrolls. The first page without a match is 35.0.") +
             row(col(1280, frame_label("PRACTICE: A STAGE MADE BY HAND"), practice_framed()), top=28) +
             row(col(1280, frame_label("THE DOPE CARD"), dope_card_framed()), top=48))
@@ -1654,10 +1653,10 @@ FIRST_TREE = ttree(
        tn("The match, as shot", rail_of("Save") + kit.tch(note="the stages a list, the open one's wind and hits"),
           k="todo", board="35.17 proposal"),
        k="root", board="35.1"),
-    tn("Practice", rail_of("Send", "Add a target", main="Send") +
-       kit.tch(note="the targets and the wind a list"), k="todo", board="35.13 proposal"),
+    tn("Practice", rail_of("Send", "Add a target", "Remove it", main="Send") +
+       kit.tch(note="the targets and the wind a list"), k="page", board="35.13"),
     tn("Dope card", rail_of("Send", "Save", main="Send") + kit.tch(note="From · To · Step · Wind above the table"),
-       k="todo", board="35.13 proposal"),
+       k="page", board="35.13"),
     tn("Weather", kit.tch("Kestrel", "By hand", note="the values; the wind's dial; in use over 2 · 5 · 10 min"),
        k="root", board="35.4"),
     tn("Rifles", rail_of("Use this rifle", "Add a rifle", "Remove", "Removed", main="Use this rifle") +

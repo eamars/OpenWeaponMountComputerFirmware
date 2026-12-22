@@ -9,6 +9,7 @@
 #include "st_backdrop.h"
 #include "st_data.h"
 #include "st_frame.h"
+#include "st_own.h"
 #include "st_platform.h"
 #include "st_theme.h"
 #include "st_views.h"
@@ -25,7 +26,7 @@ static void wind_watch(lv_timer_t *t) {
     last = w;
     seen = true;
     const st_page_t *p = st_nav_current(NULL);
-    if (moved && (p == &st_page_stage || p == &st_page_match || p == &st_page_plan)) {
+    if (moved && (p == &st_page_stage || p == &st_page_match || p == &st_page_plan || p == &st_page_practice)) {
         st_nav_changed();
     }
     /* the targets page while Read asks the Kestrel, and as its answer comes */
@@ -207,7 +208,8 @@ static void rifle_watch(lv_timer_t *t) {
         }
     }
     const uint32_t news = st_platform_rifle_news();
-    if (news != seen && st_nav_current(NULL) == &st_page_stage) {
+    const st_page_t *p = st_nav_current(NULL);
+    if (news != seen && (p == &st_page_stage || p == &st_page_practice || p == &st_page_dope)) {
         st_nav_changed();
     }
     seen = news;
@@ -215,6 +217,7 @@ static void rifle_watch(lv_timer_t *t) {
 
 static void data_changed(bool replaced) {
     if (replaced) {             /* another match, or none: the first page, and the match over it (35.0) */
+        st_own_leave();
         st_nav_start(&st_page_home, st_data_match() ? &st_page_match : NULL, 0);
     } else {
         st_nav_changed();
@@ -247,6 +250,8 @@ void st_ui_start(void) {
     st_nav_register(&st_page_network);
     st_nav_register(&st_page_phone);
     st_nav_register(&st_page_stage);
+    st_nav_register(&st_page_practice);
+    st_nav_register(&st_page_dope);
     st_nav_register(&st_page_targets);
     st_nav_register(&st_page_aim);
     st_nav_register(&st_page_north);

@@ -43,6 +43,12 @@ ICONS = {
     "settings": (40, 40, "0 0 24 24",
                  f'<circle cx="12" cy="12" r="7" fill="none" stroke="{C}" stroke-width="5" stroke-dasharray="3.4 2"/>'
                  f'<circle cx="12" cy="12" r="5" fill="none" stroke="{C}" stroke-width="2.6"/>'),
+    "practice": (40, 40, "0 0 24 24",
+                 f'<circle cx="12" cy="12" r="9.5" fill="none" stroke="{C}" stroke-width="2.4"/><circle cx="12" cy="12" '
+                 f'r="5" fill="none" stroke="{C}" stroke-width="2.4"/><circle cx="12" cy="12" r="1.6" fill="{C}"/>'),
+    "dope": (40, 40, "0 0 24 24",
+             f'<rect x="3" y="2.5" width="18" height="19" rx="2.5" fill="none" stroke="{C}" stroke-width="2.4"/>'
+             f'<path d="M7 8 L17 8 M7 12 L17 12 M7 16 L13 16" stroke="{C}" stroke-width="2.4" stroke-linecap="round"/>'),
     "bluetooth": (26, 26, "0 0 24 24",
                   f'<path d="M7 7 L17 16 L12 21 L12 3 L17 8 L7 17" fill="none" stroke="{C}" stroke-width="2.4" '
                   f'stroke-linejoin="round"/>'),
@@ -80,7 +86,7 @@ ICONS = {
                  f'stroke-linecap="round"/>'),
 }
 # The first page's places (35.0), at 72 px: drawn once as above, kept only at this size
-for _name in ("match", "weather", "rifles", "settings"):
+for _name in ("match", "practice", "dope", "weather", "rifles", "settings"):
     ICONS["place_" + _name] = (72, 72) + ICONS.pop(_name)[2:]
 
 

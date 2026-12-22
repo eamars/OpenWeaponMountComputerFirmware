@@ -10,6 +10,7 @@
 #include "st_data.h"
 #include "st_frame.h"
 #include "st_kit.h"
+#include "st_own.h"
 #include "st_views.h"
 
 #define GRID_W (ST_CONTENT_W - ST_GAP - ST_SCROLL_W)
@@ -219,6 +220,7 @@ static lv_obj_t *stage_card(lv_obj_t *grid, int x, int y, int i, const st_stage_
 
 static void build(lv_obj_t *scr, int arg) {
     (void)arg;
+    st_own_leave();                             /* from Practice or the dope card: the match again */
     const match_t *m = st_data_match();
     if (!m) {                                   /* no match: the first page says so, with Load a match */
         st_nav_place(&st_page_home);

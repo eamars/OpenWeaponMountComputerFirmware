@@ -21,6 +21,8 @@ extern const st_page_t st_page_add_rifle;  /* 35.5 adding a rifle: from a Kestre
 extern const st_page_t st_page_kestrel_read; /* 35.5 a Kestrel 5700's guns, read to keep */
 extern const st_page_t st_page_kestrel_link; /* 35.5 waiting for Kestrel LiNK as a Kestrel */
 extern const st_page_t st_page_load;       /* 35.6 loading a match */
+extern const st_page_t st_page_practice;   /* 35.13 targets typed by hand, a stage of the station's own */
+extern const st_page_t st_page_dope;       /* 35.13 the dope card: the rifle's holds for many ranges */
 extern const st_page_t st_page_settings;   /* 35.12, the station's own settings */
 extern const st_page_t st_page_rifle;      /* 35.27 the rifle linked: what it says of itself */
 extern const st_page_t st_page_rifle_link; /* 35.27 linking one: those that are ready */
@@ -43,6 +45,11 @@ void st_links_line(char *out, size_t len);
 
 /* A shot of a stage's order (35.7): where it is taken from, or what it was; its target and rounds */
 lv_obj_t *st_shot_chip(lv_obj_t *parent, int x, int w, const st_shot_t *shot, bool picked, bool tap);
+
+/* A stage's step to the rifle, the last of a page's n actions: Send, what it waits for, or what became of it (35.2);
+ * and her band's mood with it (35.20) */
+void st_send_action(lv_obj_t *scr, int stage, int n);
+unsigned st_stage_mood(int stage);
 
 /* "Stage 4 • Port holes": the stage's word, its id and its name */
 void st_stage_title(int stage, char *out, int len);
