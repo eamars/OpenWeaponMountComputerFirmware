@@ -39,6 +39,25 @@ static void veil(lv_obj_t *parent, int x, int y, int w, int h) {
     lv_obj_set_style_bg_opa(v, (lv_opa_t)(0.82 * 255), 0);
 }
 
+/* The same behind a page's title, with no edge: words to read, not a button to press */
+#define GLOW_OPA ((lv_opa_t)(0.86 * 255))
+static void glow(lv_obj_t *parent, int x, int y, int w, int h) {
+    if (st_theme_skin() == ST_SKIN_STANDARD) {
+        return;
+    }
+    lv_obj_t *v = st_box(parent, x, y, w, h);
+    lv_obj_set_overflow_visible(v, true);
+    /* LVGL's shadow leaves the box's middle empty, all but 1 px inside its edge: filled by a box of just that, so the two
+     * meet and never overlap, which shows as a line */
+    lv_obj_t *middle = st_box(v, 1, 1, w - 2, h - 2);
+    lv_obj_set_style_bg_color(middle, st_c->screen, 0);
+    lv_obj_set_style_bg_opa(middle, GLOW_OPA, 0);
+    lv_obj_set_style_shadow_color(v, st_c->screen, 0);
+    lv_obj_set_style_shadow_width(v, 40, 0);
+    lv_obj_set_style_shadow_spread(v, 20, 0);
+    lv_obj_set_style_shadow_opa(v, GLOW_OPA, 0);
+}
+
 /* ---- the status lines ---------------------------------------------------------------------------------------------- */
 
 static lv_obj_t *status_row(lv_obj_t *scr, int x, int y) {
@@ -347,7 +366,7 @@ static void title_line(const char *title, bool back, unsigned flags) {
         if (back) {
             int tw = k.end - ST_TITLE_X;
             int ww = st_text_width(k.title, ST_BODY) + 32;
-            veil(l, ST_TITLE_X - 8, ST_CONTENT_Y, ww < tw ? ww : tw, ST_TITLE_H);
+            glow(l, ST_TITLE_X + 8, ST_CONTENT_Y + 28, (ww < tw ? ww : tw) - 32, ST_TITLE_H - 56);
             s_back = st_back(l, ST_CONTENT_X, ST_CONTENT_Y);
             st_on_tap(s_back, back_tap, NULL);
             st_page_title(l, ST_TITLE_X + 8, ST_CONTENT_Y, tw - 16, title, NULL, ST_BODY);   /* a long name cut short */
@@ -608,7 +627,7 @@ typedef struct {
 static void (*s_kb_key)(uint32_t key);
 static bool s_kb_caps, s_kb_symbols;
 static const char *s_kb_what, *s_kb_done;       /* what is typed, and what its main key says */
-static char s_kb_words[72];
+static char s_kb_words[256];                    /* the longest field's: a stage's notes */
 static int s_kb_head = -1, s_kb_keys = -1;      /* its parts: what is typed, and the keys (st_nav_part) */
 static lv_obj_t *s_kb_letters[26], *s_kb_aa;    /* Aa changes these in place: only they are drawn again */
 static char s_kb_chars[26];
@@ -767,10 +786,20 @@ static struct {
     void *arg;
 } s_ask;
 
+/* The page has been drawn since the last dialog went: until then the screen still shows that dialog, and one opened in
+ * its place at once, a question from the corner's sheet, stands on the picture already made */
+static bool s_page_seen = true;
+
+static void drawn(lv_event_t *e) {
+    (void)e;
+    s_page_seen |= !s_ask.veil;
+}
+
 static void ask_close(void) {
     st_nav_modal(NULL);
     if (s_ask.veil) {
         lv_obj_delete(s_ask.veil);
+        s_page_seen = false;
     }
     memset(&s_ask, 0, sizeof s_ask);
 }
@@ -827,7 +856,13 @@ static lv_obj_t *dialog_open(int buttons, int h) {
     s_ask.said = NULL;
     /* the page behind, a picture of it blurred and dimmed, over the page on its own screen, so what it covers is not
      * drawn; it takes every touch, so nothing on the page reacts */
-    const lv_image_dsc_t *behind = st_backdrop_behind();
+    static const lv_image_dsc_t *behind;
+    static bool watched;
+    if (!watched) {
+        lv_display_add_event_cb(lv_display_get_default(), drawn, LV_EVENT_REFR_READY, NULL);
+        watched = true;
+    }
+    behind = s_page_seen || !behind ? st_backdrop_behind() : behind;
     lv_obj_t *veil = st_box(lv_screen_active(), 0, 0, ST_W, ST_H);
     lv_obj_set_clickable(veil, true);
     if (behind) {
@@ -885,6 +920,12 @@ lv_obj_t *st_sheet(int h, void (*key)(uint32_t key)) {
 
 void st_sheet_close(void) {
     ask_close();
+}
+
+void st_dialog_close(void) {
+    if (s_ask.buttons != 1) {
+        ask_close();
+    }
 }
 
 void st_ask(const char *title, const char *lost, const char *confirm, void (*yes)(void *arg), void *arg) {

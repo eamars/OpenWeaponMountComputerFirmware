@@ -244,7 +244,7 @@ bool st_platform_set_time(int year, int month, int day, int hour, int minute, co
 void st_platform_time_source(char out[16]);
 
 /* The motion sensor: where its readings come from ("the station", later "the GNSS module", which also has a
- * compass); hold-still calibration of the gyroscope's zero, false while it is not still */
+ * compass); hold-still calibration of the gyroscope's zero, false with no sensor */
 void st_platform_motion_source(char out[24]);
 bool st_platform_motion_calibrate(void);
 

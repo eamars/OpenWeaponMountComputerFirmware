@@ -432,7 +432,8 @@ const st_page_t st_page_truing = {.name = "truing", .build = build_truing};
 enum { G_RANGE, G_BY };
 static st_number_t s_g = {.field = -1};
 static double s_range, s_off;                   /* where it was shot; how far, mil */
-static bool s_off_said, s_low;
+static bool s_off_said;
+static enum { SIDE_NONE, SIDE_LOW, SIDE_HIGH } s_side;          /* where the group went, once said */
 
 static bool guided_kept(void) {
     if (s_g.typed[0]) {
@@ -465,7 +466,7 @@ static void guided_tap(void *arg) {
 }
 
 static void side_tap(void *arg) {
-    s_low = arg != NULL;
+    s_side = arg ? SIDE_LOW : SIDE_HIGH;
     if (guided_kept() && !s_off_said) {
         st_number_open(&s_g, G_BY);
     }
@@ -527,8 +528,8 @@ static void make_guided(lv_obj_t *scr, int arg) {
         .refused = typing && s_g.refused[0] ? s_g.refused : NULL, .open = typing, .kept = st_number_kept(&s_g), .held = typing}),
               guided_tap, (void *)G_RANGE);
     const int hw = (ST_DETAIL_W - ST_GAP) / 2;
-    st_on_tap(st_choice(scr, ST_DETAIL_X, ST_BODY_Y + STEP, hw / 2 - ST_GAP / 2, 96, "Low", s_low, ST_BODY), side_tap, (void *)1);
-    st_on_tap(st_choice(scr, ST_DETAIL_X + hw / 2 + ST_GAP / 2, ST_BODY_Y + STEP, hw / 2 - ST_GAP / 2, 96, "High", !s_low, ST_BODY), side_tap, NULL);
+    st_on_tap(st_choice(scr, ST_DETAIL_X, ST_BODY_Y + STEP, hw / 2 - ST_GAP / 2, 96, "Low", s_side == SIDE_LOW, ST_BODY), side_tap, (void *)1);
+    st_on_tap(st_choice(scr, ST_DETAIL_X + hw / 2 + ST_GAP / 2, ST_BODY_Y + STEP, hw / 2 - ST_GAP / 2, 96, "High", s_side == SIDE_HIGH, ST_BODY), side_tap, NULL);
     typing = st_number_typing(&s_g, G_BY);
     v[0] = 0;
     if (s_off_said) {
@@ -541,7 +542,7 @@ static void make_guided(lv_obj_t *scr, int arg) {
               guided_tap, (void *)G_BY);
     const bool said = s_off_said || (s_g.field == G_BY && s_g.typed[0]);
     const bool trued = r.trued_ms > 0;
-    if (said && drop && off > 0 && st_calls_fit_one(range, s_low ? -off : off, &s_t)) {
+    if (said && s_side && drop && off > 0 && st_calls_fit_one(range, s_side == SIDE_LOW ? -off : off, &s_t)) {
         velocity_words(&s_t, t, sizeof t);
         st_value_box(scr, ST_DETAIL_X, ST_BODY_Y + 2 * STEP, ST_DETAIL_W, "The velocity it fits", t);
         keep_action(scr, &s_t);
@@ -559,7 +560,7 @@ static void build_guided(lv_obj_t *scr, int arg) {
     if (!st_nav_again()) {
         s_range = s_off = 0;
         s_off_said = false;
-        s_low = true;
+        s_side = SIDE_NONE;
         st_number_open(&s_g, -1);
     }
     st_nav_watch(scr, st_holds_ready, 500);
@@ -570,7 +571,7 @@ static void build_guided(lv_obj_t *scr, int arg) {
     if (s_g.field == G_RANGE || s_off_said) {
         snprintf(v, sizeof v, "%g", s_g.field == G_RANGE ? s_range : s_off);
     }
-    st_number_pad(scr, &s_g, s_g.field == G_BY ? (s_low ? "Low by" : "High by") : "Range", v, s_g.field == G_BY ? " mil" : " m", guided_key);
+    st_number_pad(scr, &s_g, s_g.field == G_RANGE ? "Range" : s_side == SIDE_LOW ? "Low by" : s_side == SIDE_HIGH ? "High by" : "By", v, s_g.field == G_BY ? " mil" : " m", guided_key);
 }
 
 static bool key_guided(uint32_t k, int arg) {

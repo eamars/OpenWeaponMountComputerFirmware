@@ -9,7 +9,7 @@ Each device is a folder in `devices/`, its own ESP-IDF project (ADR-035):
 | Folder | The device | Its hardware | Where it stands |
 |---|---|---|---|
 | `devices/rifle/` | **The unit**, on the rifle: the level, the timer, the dope card | An ESP32-S3 with an AMOLED touch screen, a BNO085 motion sensor and an AXP2101 power manager ([technical brief](docs/technical_brief.md)) | Released; units are in the field |
-| `devices/station/` | **The planning station**, beside the shooter (ADR-035) | An M5Stack Tab5: an ESP32-P4, with an ESP32-C6 as its radio | Builds, and its pages run on a PC; not yet on a Tab5 |
+| `devices/station/` | **The planning station**, beside the shooter (ADR-035) | An M5Stack Tab5: an ESP32-P4, with an ESP32-C6 as its radio | Runs on the owner's Tab5, linked to a unit; no release yet |
 | `devices/timer/` | **The shot timer** (ADR-036) | An M5Stack StopWatch: an ESP32-S3 with a round AMOLED | Builds, and its screens run on a PC; runs on a StopWatch, driven over USB or Wi-Fi |
 
 ```

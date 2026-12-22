@@ -491,9 +491,9 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   whose list, typing and Send it keeps:
   - **The answer large,** in the running clock's 140 px digits: up, the wind, the gust's. What it stands on is beside it
     and changed there: the range typed or stepped by 5 m, the wind by 0.5 m/s and by half an hour of the clock, the angle
-    by the station's own tilt.
+    by the station's own tilt. The plate's width, as Practice has it, for what it forgives.
   - **Live, or what if.** The Kestrel's wind until it is changed there; then it is a question that no other page takes,
-    says so, and Live puts the Kestrel's back.
+    says so by the answer, is never sent, and Live puts the Kestrel's back.
   - **How sure to be:** what ten metres and one m/s are worth here, and how much of either the plate forgives.
   - **What was looked at** (2026-12-23): the Kestrel 5700's manual (two winds, the 5 s mean and the largest; range,
     direction of fire and wind each in a menu under the answer), its LiNK app's reviews (small text in bright sun, targets
@@ -552,7 +552,8 @@ is ringed, and a page opens with its next step ringed, so Enter alone still walk
 taken: the actions in the top row beside the title (four crowd it, and her face is hidden on every full row).
 Standard's top row stays plain. In the girls' skins **her band** lies behind the top row, her world in landscape with
 her face after the title (DeepSeek among orcas at a seaside range, Claude under her shelter at sunset; ear muffs and
-a tinted wraparound shield, no gun), her paper behind the words on it; it follows the stage as her rail did (35.20).
+a tinted wraparound shield, no gun), her paper behind the words on it, with no edge behind the title, where a box of it looked like
+a button; it follows the stage as her rail did (35.20).
 Her band is 128 high and fades into the page over its lower 56 px (the owner, 2026-12-22): cut sharp at 128 it touched
 the content's top, and at 112 it ran along the foot of Back, the title and the status, so it has no edge for either to
 meet. Built in the firmware (2026-12-22) and seen on the Tab5 in the Claude skin, and on a PC in all three skins:
@@ -616,7 +617,7 @@ How the screens are made for it:
   |---|---|---|---|---|
   | Digits, `.` | the open row's number, where the page has one | typed; the first replaces the value held | typed | nothing |
   | `-` `+` | nothing | `-`: the other side of zero, where there is one | typed | nothing |
-  | Letters | M W R S: the first page's places; P: the status corner; N, S on a latitude: its side | nothing | typed | nothing |
+  | Letters | M W R S P D: the first page's places; O (on, off): the status corner; N, S on a latitude: its side | nothing | typed | nothing |
   | The symbols' row, Space | nothing; Space: the squad's clock | nothing | typed | nothing |
   | Aa or Sym, held | nothing | nothing | capitals, and the second symbol of a key | nothing |
   | Backspace | Back, a page a press | the last digit; on the value held, all of it | the last character | Cancel, Close |
@@ -661,12 +662,12 @@ for the firmware by `tools/skins/make_station_skins.py`, so the station shows wh
 - The station starts on the first page, not on the match. Match opens the match in use, or the matches on the card with
   none; Load a match is on the match's page alone.
 - **The status corner is a button,** on every page: Wi-Fi, Bluetooth and the Kestrel each switched, then Close, Restart
-  and Switch off, what the unit's power button opens. The Tab5's own button goes to its power chip and nowhere else
+  and Switch off (which asks), what the unit's power button opens. The Tab5's own button goes to its power chip and nowhere else
   (its schematic: S1 to the PMS150G), so a press never reaches the station. Bluetooth off lets both the rifle and the
   Kestrel go, and is kept over a restart. The Kestrel let go keeps the weather as last read.
 - The battery's picture fills with its charge, and is as large as the lines beside it.
 - **Notes** beside Done on How to shoot: the shooter's own words, at most 200 characters, by either keyboard, kept as
-  they are typed. The stage's page shows them under its table; an agent reads them, and adds to them only when asked.
+  they are typed. The stage's page shows them under its table, at the words' size when two lines hold them; an agent reads them, and adds to them only when asked.
 
 ### The screens are made from the match file
 
@@ -678,13 +679,12 @@ for a matchbook, but made from any match file by a few rules, so a new match nee
 - **What is missing and matters is said where it would be, with a tag, with what it costs:** "Range?" in the range's
   place; on a stage's card, what the stage lacks in the same form: "Ranges?", "Targets?", "≈ Ranges" (ranges
   given roughly).
-- **The main action is the next thing the stage needs:** Add targets when the matchbook names none, Find ranges
-  while a target has none, Wind while the station has none at all (no Kestrel, nothing typed: it opens the wind by
+- **What the stage lacks first is its next step, the last of its actions:** Add targets when the matchbook names none, Find
+  ranges while a target has none, Wind while the station has none at all (no Kestrel, nothing typed: it opens the wind by
   hand), then Send to the rifle. A button that cannot act is not drawn.
-- **The matchbook's words are always there:** the course of fire and the positions as printed, their first lines
-  beside the table and the whole on a page of their own (**Read it whole**). Measured on the 48 real matchbooks: 47 of
-  450 stages' briefs fit beside the table, all of them on the page. What the match file's writer inferred is behind a
-  row of its own ("3 reading notes"), not mixed with them.
+- **The matchbook's words** (the course of fire and the positions as printed) stood beside the table and on a page of
+  their own on the first boards. The frame (35.18) gave their room to the dope, and no page of the station shows them
+  now; the match file keeps them whole, and an agent reads them.
 - **Room follows the amount:** the table is as wide as its columns and the brief takes the rest; the shot order's cards
   share the width, in two rows past five; a brief too long for its box scrolls. A choice every position leaves to the
   shooter is said once ("you pick each position"), not on every card.

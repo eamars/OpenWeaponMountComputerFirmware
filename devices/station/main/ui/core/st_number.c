@@ -8,9 +8,11 @@
 #include "st_platform.h"
 
 void st_typed_delete(char *typed, bool *emptied, uint32_t key) {
-    const size_t len = strlen(typed);
+    size_t len = strlen(typed);
     if (len > 0 && key == LV_KEY_BACKSPACE) {
-        typed[len - 1] = 0;
+        while (--len > 0 && (typed[len] & 0xC0) == 0x80) {      /* a letter whole: an agent's words may have any */
+        }
+        typed[len] = 0;
     } else {
         typed[0] = 0;
     }

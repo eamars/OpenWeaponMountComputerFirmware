@@ -201,7 +201,7 @@ static void shown_in(lv_obj_t *list, lv_obj_t *row) {
     lv_area_t l, r;
     lv_obj_get_coords(list, &l);
     lv_obj_get_coords(row, &r);
-    if (r.y1 >= l.y1 && r.y2 <= l.y2) {
+    if (r.y1 >= l.y1 && r.y2 <= l.y2 && r.x1 >= l.x1 && r.x2 <= l.x2) {
         return;
     }
     lv_obj_scroll_to_view(row, LV_ANIM_OFF);
@@ -687,7 +687,13 @@ void st_nav_key(uint32_t key) {
     case 's': case 'S':
         st_nav_place(by_name("settings"));
         break;
-    case 'p': case 'P':                         /* the status corner's */
+    case 'p': case 'P':
+        st_nav_place(by_name("practice"));
+        break;
+    case 'd': case 'D':
+        st_nav_place(by_name("dope"));
+        break;
+    case 'o': case 'O':                         /* the status corner's: on, off */
         st_frame_corner();
         break;
     default:

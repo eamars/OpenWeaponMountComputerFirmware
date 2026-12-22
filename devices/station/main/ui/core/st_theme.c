@@ -43,8 +43,8 @@ static const st_colours_t LIGHT_CLAUDE = {
     .led = 0xff4818,
 };
 static const st_colours_t LIGHT_DEEPSEEK = {
-    .screen = HEX(0xf5f9ff), .card = HEX(0xe3eaf7), .current = HEX(0xc9d8ff), .main = HEX(0x4361f0),
-    .accent = HEX(0x3651d6), .ink = HEX(0x1b2550), .caption = HEX(0x4f5d86), .soft = HEX(0x24305e),
+    .screen = HEX(0xf5f9ff), .card = HEX(0xcbd9f3), .current = HEX(0xa9beff), .main = HEX(0x4361f0),
+    .accent = HEX(0x3651d6), .ink = HEX(0x1b2550), .caption = HEX(0x414e78), .soft = HEX(0x24305e),
     .on = HEX(0xffffff), .on_soft = HEX(0xdfe8ff), .tag = HEX(0xffcf4d), .live = HEX(0x2e7d32), .line = HEX(0x8fa2d8),
     .panel = HEX(0xffffff), .frame = HEX(0xb9c8f5), .danger = HEX(0xd9435f), .amber = HEX(0x8f5600),
     .led = 0x1838ff,

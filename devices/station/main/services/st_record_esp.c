@@ -61,25 +61,26 @@ static bool add(const char *folder, const char *date, const char *suffix, const 
     if (!begun && !st_card_mkdir(dir)) {
         return false;
     }
-    snprintf(text, sizeof text, "%s%.200s\n", begun ? "" : header, words);
+    snprintf(text, sizeof text, "%s%.440s\n", begun ? "" : header, words);
     return st_card_append(path, text, strlen(text));
 }
 
-/* The lines waiting, once there is a date and a card for them; one not written stays first */
+/* The lines waiting, once there is a date and a card for them; one not written is kept, and first the next time */
 static void write_lines(void) {
+    static line_t l;
+    static bool held;
     char date[11], clock[8];
-    line_t l;
     st_platform_date(date);
     st_platform_clock(clock);
-    while (date[0] && xQueuePeek(s_lines, &l, 0) == pdTRUE) {
+    while (date[0] && (held || xQueueReceive(s_lines, &l, 0) == pdTRUE)) {
         char text[440];
-        snprintf(text, sizeof text, "%s %.200s", l.clock[0] ? l.clock : clock, l.words);
+        held = true;
+        snprintf(text, sizeof text, "%s %.420s", l.clock[0] ? l.clock : clock, l.words);
         if (!add("log", l.date[0] ? l.date : date, ".txt", "", text)) {
             return;
         }
-        if (xQueueReceive(s_lines, &l, 0) == pdTRUE) {
-            free(l.words);
-        }
+        free(l.words);
+        held = false;
     }
 }
 

@@ -15,6 +15,13 @@ char *st_card_read(const char *path, size_t *len);
 /* A file written whole; false when it was not, the old one then still in place */
 bool st_card_write(const char *path, const void *data, size_t len);
 
+/* The same in two steps, for an old file that is moved elsewhere between them: the new one whole beside the old, then,
+ * the old one gone, in its place. A cut between the two leaves the new one, which the next read takes. Forget: the new
+ * one dropped, the old one kept; false when the old one is gone already */
+bool st_card_prepare(const char *path, const void *data, size_t len);
+bool st_card_finish(const char *path);
+bool st_card_forget(const char *path);
+
 /* Added to the end of a file, begun when there is none: for what is written down a line at a time. A power cut may lose
  * the line being written, never those before it */
 bool st_card_append(const char *path, const void *data, size_t len);

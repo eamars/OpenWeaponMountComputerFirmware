@@ -91,7 +91,8 @@ static void table(lv_obj_t *scr, const st_own_card_t *c, int rows) {
         cell(head, col_x(2 + w), t, ST_CAP, st_c->caption);
     }
     const int y = TABLE_Y + HEAD_H + 8;
-    lv_obj_t *list = st_scroller(scr, ST_CONTENT_X, y, TABLE_W, ST_BODY_Y + ST_BODY_ACT_H - y,
+    const int h = (ST_BODY_Y + ST_BODY_ACT_H - y) / ROW_H * ROW_H;           /* its last row whole */
+    lv_obj_t *list = st_scroller(scr, ST_CONTENT_X, y, TABLE_W, h,
                                  ST_CONTENT_X + ST_CONTENT_W - ST_SCROLL_W);
     for (int i = 0; i < rows; i++) {
         const double m = c->from_m + i * c->step_m;

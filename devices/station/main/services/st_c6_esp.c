@@ -44,7 +44,7 @@ static void set_status(const char *words, int code) {
     } else {
         snprintf(s, sizeof s, "%s", words);
     }
-    memcpy(s_status, s, sizeof s_status);       /* read by `state` from another task: whole words, never torn */
+    memcpy(s_status, s, sizeof s_status);       /* read by `state` from another task, for a person: a mix of two once is no harm */
     ESP_LOGI(TAG, "%s", s_status);
 }
 
@@ -78,7 +78,7 @@ int st_c6_radio_at(void) {
 }
 
 /* The station's radio onto the C6 over ESP-Hosted, then the C6 and the station restarted; returns only on a failure */
-static void radio_put(const uint8_t *image, size_t len, const esp_hosted_coprocessor_fwver_t *v) {
+static void radio_put(const uint8_t *image, size_t len, bool versioned, const esp_hosted_coprocessor_fwver_t *v) {
     char tried[32];
     int tries;
     radio_wanted(&tries);
@@ -108,8 +108,9 @@ static void radio_put(const uint8_t *image, size_t len, const esp_hosted_coproce
             ESP_LOGE(TAG, "the C6 refused the image at its end: %d", err);
         }
     }
-    /* a C6 from ESP-Hosted 2.6 on switches to the new image when asked; an older one does when the image ends */
-    if (err == ESP_OK && (v->major1 > 2 || (v->major1 == 2 && v->minor1 > 5))) {
+    /* a C6 from ESP-Hosted 2.6 on switches to the new image when asked; an older one does when the image ends. One that did
+     * not say what it runs is asked: a refusal is a failure, tried again at the next start */
+    if (err == ESP_OK && (!versioned || v->major1 > 2 || (v->major1 == 2 && v->minor1 > 5))) {
         err = esp_hosted_cp_ota_activate();
     }
     if (err != ESP_OK) {
@@ -164,7 +165,7 @@ static bool c6_up(void) {
     int tries;
     const uint8_t *image = radio_due(&len);
     if (image) {
-        radio_put(image, len, &v);      /* restarts when it went on */
+        radio_put(image, len, versioned, &v);      /* restarts when it went on */
     } else if (!radio_wanted(&tries) && tries >= RADIO_TRIES) {
         set_status("radio not updated", tries);
     }

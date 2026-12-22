@@ -37,6 +37,7 @@ static struct {
 static struct {
     bool open;
     int stage;
+    char match[96], id[24];     /* whose stage it is: another match, or edition, may come into use while they are typed */
     char words[ST_NOTES_MAX];
     int part;                   /* its box (st_nav_part): made again as they are typed */
 } s_n;
@@ -45,6 +46,8 @@ static lv_obj_t *s_notes_box;
 static void notes_open(void *arg) {
     (void)arg;
     s_n.open = true;
+    st_copy(s_n.match, sizeof s_n.match, st_data_in_use());
+    st_copy(s_n.id, sizeof s_n.id, st_data_match()->stages[s_n.stage].id);
     st_copy(s_n.words, sizeof s_n.words, st_data_notes(s_n.stage));
     st_nav_refresh();
 }
@@ -52,7 +55,8 @@ static void notes_open(void *arg) {
 static void notes_close(bool keep) {
     if (s_n.open) {
         s_n.open = false;
-        if (keep) {
+        if (keep && st_data_has_stage(s_n.stage) && strcmp(s_n.match, st_data_in_use()) == 0 &&
+            strcmp(s_n.id, st_data_match()->stages[s_n.stage].id) == 0) {
             st_data_set_notes(s_n.stage, s_n.words);
         }
     }

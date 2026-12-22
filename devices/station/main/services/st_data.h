@@ -65,6 +65,7 @@ typedef struct {
 
 #define ST_SHOTS_MAX 32
 #define ST_REASONS 4
+int st_data_change_reason(int stage);    /* why it was changed, one of these; -1 not changed, or in other words */
 extern const char *const st_reasons[ST_REASONS];   /* why a stage is changed, as 35.7 offers them */
 
 /* The station's own stages, each a match of one stage beside the matches, under these names (35.13; st_own.h): targets
@@ -100,7 +101,10 @@ bool st_data_set_range(int stage, const char *target, double value, bool yards);
 void st_data_forget_target(int stage, const char *target);
 
 /* The stage's targets changed: one on the rifle goes again, one waiting for the rifle's Pull waits as it is now */
-void st_data_touched(int stage);
+bool st_data_touched(int stage);
+
+/* Whether a change was not taken by the card since this was last asked: a full card, none, or a record it can't read */
+bool st_data_unsaved(void);
 
 /* A target's direction from north: aimed with the station (with its inclination), or typed */
 bool st_data_set_bearing(int stage, const char *target, double bearing_deg, bool aimed, double inclination_deg);

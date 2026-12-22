@@ -133,12 +133,16 @@ static void light(lv_obj_t *row, int x, int w) {
     lv_anim_start(&a);
 }
 
-#define NOTES_H 80                              /* two lines of them */
+#define NOTES_H 88                              /* two lines of them, at the words' size when they fit */
 
 void st_notes_words(lv_obj_t *box, int x, int w, const char *words) {
-    lv_obj_t *t = st_text(box, x, 0, w, words, ST_CAP, st_c->ink, LV_TEXT_ALIGN_LEFT, 32);
+    lv_point_t two;
+    lv_text_get_size(&two, words, st_font(ST_BODY), 0, 0, w, LV_TEXT_FLAG_NONE);
+    const bool large = two.y <= 2 * lv_font_get_line_height(st_font(ST_BODY));
+    const int lh = large ? 38 : 32;
+    lv_obj_t *t = st_text(box, x, 0, w, words, large ? ST_BODY : ST_CAP, st_c->ink, LV_TEXT_ALIGN_LEFT, lh);
     lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_style_max_height(t, 64, 0);
+    lv_obj_set_style_max_height(t, 2 * lh, 0);
     lv_obj_align(t, LV_ALIGN_LEFT_MID, x, 0);
 }
 
@@ -195,8 +199,12 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds, in
         st_hold_t h;
         bool beyond = !holds[i].has && st_holds_present() && st_holds_air() &&
                       !st_holds_for(match_range_m(t->range), t->inclination_deg, 0, 0, 0, &h);
-        if (target_mm(t->t) > 0 && !beyond && !t->bad_range) {
-            snprintf(s, sizeof s, "%.2f", target_mm(t->t) / match_range_m(t->range));
+        if (!beyond && !t->bad_range) {
+            const double mm = target_mm(t->t);
+            st_copy(s, sizeof s, "\xe2\x80\x93");               /* the matchbook gives none */
+            if (mm > 0) {
+                snprintf(s, sizeof s, "%.2f", mm / match_range_m(t->range));
+            }
             st_line(cell(row, COL_SIZE, 0), s, ST_BODY, st_c->caption, 0);
         }
         if (holds[i].has) {

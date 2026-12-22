@@ -3,6 +3,8 @@
  * offered the unit's firmware (ADR-035). Its screens read the update's state as they draw (Settings, Wi-Fi and
  * update), so the engine's news needs nothing here; the station never idles, so nothing holds it awake.
  */
+#include <string.h>
+
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_task_wdt.h"
@@ -28,7 +30,7 @@ static void watchdog_restarts(bool on) {
 
 void ota_port_show(const char *step, int read, int size) {
     if (step) {
-        watchdog_restarts(false);
+        watchdog_restarts(strcmp(step, "Preparing") != 0);
     }
     (void)read;
     (void)size;

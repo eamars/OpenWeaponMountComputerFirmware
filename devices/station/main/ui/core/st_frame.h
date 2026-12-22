@@ -90,6 +90,9 @@ void st_frame_corner(void);
 lv_obj_t *st_sheet(int h, void (*key)(uint32_t key));
 void st_sheet_close(void);
 
+/* A question or a sheet that is open, gone unanswered; what is only said (st_tell) stays */
+void st_dialog_close(void);
+
 /* An offer, in the same dialog: nothing is lost either way. `no` (and Esc) leaves everything as it was */
 void st_offer(const char *title, const char *words, const char *no, const char *action, void (*yes)(void *arg), void *arg);
 

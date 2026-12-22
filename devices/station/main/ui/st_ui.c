@@ -174,6 +174,14 @@ static void sleep_watch(lv_timer_t *t) {
     }
 }
 
+/* A change the card did not take: said once, wherever it was made */
+static void card_watch(lv_timer_t *t) {
+    (void)t;
+    if (!st_dialog_open() && st_data_unsaved()) {
+        st_tell("Not saved", "The card did not take the last change. Is it in, and has it room?", "OK", NULL);
+    }
+}
+
 /* The keyboard's first light in the skin's colour, dark with the screen */
 static void light_watch(lv_timer_t *t) {
     (void)t;
@@ -224,6 +232,7 @@ static void rifle_watch(lv_timer_t *t) {
 static void data_changed(bool replaced) {
     if (replaced) {             /* another match, or none: the first page, and the match over it (35.0) */
         st_own_leave();
+        st_dialog_close();      /* it asked about the match before */
         st_nav_start(&st_page_home, st_data_match() ? &st_page_match : NULL, 0);
     } else {
         st_nav_changed();
@@ -285,6 +294,7 @@ void st_ui_start(void) {
     lv_timer_create(wifi_watch, 1000, NULL);
     lv_timer_create(key_watch, 15, NULL);
     lv_timer_create(light_watch, 250, NULL);
+    lv_timer_create(card_watch, 1000, NULL);
     lv_timer_create(rifle_watch, 250, NULL);
     st_nav_start(&st_page_home, NULL, 0);
 }

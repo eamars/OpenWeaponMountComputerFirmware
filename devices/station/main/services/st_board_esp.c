@@ -121,6 +121,11 @@ static void light_step(void *arg) {
     }
 }
 
+static int brightness(void) {
+    char v[8];
+    return st_platform_setting("brightness", v, sizeof v) ? atoi(v) : 80;
+}
+
 /* The backlight to a brightness in `ms`, 0: at once. A fade under way turns from where it has got to */
 static void light_to(int percent, int ms) {
     if (!s_light_timer) {
@@ -305,6 +310,9 @@ void st_platform_switch_off(st_off_t why) {
         esp_io_expander_set_level(s_io1, PIN_PWROFF, i & 1);
         vTaskDelay(pdMS_TO_TICKS(50));
     }
+    vTaskDelay(pdMS_TO_TICKS(1000));                         /* the power gone meanwhile */
+    ESP_LOGE(TAG, "still on: the power controller did not take it");
+    light_to(brightness(), 0);
 }
 
 /* ---- the clock: RX8130CE, kept in UTC; shown in the station's time zone ------------------------------------------ */
@@ -717,11 +725,6 @@ void st_platform_set_brightness(int percent) {
     light_to(percent, FADE_IN_MS);
     snprintf(v, sizeof v, "%d", percent);
     st_platform_set_setting("brightness", v);
-}
-
-static int brightness(void) {
-    char v[8];
-    return st_platform_setting("brightness", v, sizeof v) ? atoi(v) : 80;
 }
 
 /* ---- the task that reads them --------------------------------------------------------------------------------- */

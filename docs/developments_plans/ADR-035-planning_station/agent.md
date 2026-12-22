@@ -346,7 +346,7 @@ None of this needs a Tab5 to be tried. A stand-in on a PC serves the interface f
 guide and the schemas from the files the firmware will compile in, keeps match files and records as the station
 would, and has no resolver, as a CI build has none: `worked_out` has no holds, which is a case to rehearse too.
 
-The interface itself is the firmware's own: `devices/station/main/services/st_api.c`, the Tab5's interface with no
+The interface itself is the firmware's own: `devices/station/main/services/st_api.c` and its two parts beside it, the Tab5's interface with no
 ESP-IDF in it, run on the PC by the station's PC build (`tools/sim`, `--api`), with the reading (`st_reading.c`) it
 serves, so what is rehearsed is what the station answers (since 2026-12-22; before, the stand-in was Python and asked
 only the reading of the C). `tools/station_api/rehearse.py` runs one rehearsal: a blind agent, a

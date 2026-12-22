@@ -55,7 +55,22 @@ char *st_card_read(const char *path, size_t *len) {
     return buf;
 }
 
-bool st_card_write(const char *path, const void *data, size_t len) {
+bool st_card_finish(const char *path) {
+    return finish(path) && exists(path);
+}
+
+bool st_card_forget(const char *path) {
+    char whole[300];
+    if (!exists(path)) {
+        return false;
+    }
+    if (with(whole, sizeof whole, path, NEW)) {
+        remove(whole);
+    }
+    return true;
+}
+
+bool st_card_prepare(const char *path, const void *data, size_t len) {
     char part[300], whole[300];
     if (!with(part, sizeof part, path, PART) || !with(whole, sizeof whole, path, NEW) || !finish(path)) {
         return false;
@@ -75,6 +90,14 @@ bool st_card_write(const char *path, const void *data, size_t len) {
     remove(whole);
     if (rename(part, whole) != 0) {
         remove(part);
+        return false;
+    }
+    return true;
+}
+
+bool st_card_write(const char *path, const void *data, size_t len) {
+    char whole[300];
+    if (!st_card_prepare(path, data, len) || !with(whole, sizeof whole, path, NEW)) {
         return false;
     }
     /* Neither FAT nor Windows renames over a file, so the old one goes first. From here a cut leaves the whole new

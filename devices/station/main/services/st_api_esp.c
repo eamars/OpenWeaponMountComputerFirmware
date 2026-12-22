@@ -25,6 +25,7 @@
 
 #define TAG "st_api"
 #define BODY_MAX (1024 * 1024 + 64 * 1024)      /* a picture of 1 MB, and room for a refusal to say so */
+#define QUIET_MAX 3                         /* an agent that stops sending keeps every other one waiting */
 #define LOCK_MS 5000                            /* the screens' longest redraw is well under this */
 #define WAIT_STEP_MS 250                        /* an events request waiting: asked again this often */
 #define WAITS_MAX 4                             /* of the server's 7 connections, so 3 are left for the rest */
@@ -160,14 +161,16 @@ static esp_err_t serve(httpd_req_t *req) {
     if (!body) {
         return send_busy(req, "no memory for the body");
     }
+    int quiet = 0;                      /* waits of the server's own 5 s with nothing sent, one after another */
     for (size_t got = 0; got < len;) {
         int n = httpd_req_recv(req, body + got, len - got);
-        if (n == HTTPD_SOCK_ERR_TIMEOUT) {
+        if (n == HTTPD_SOCK_ERR_TIMEOUT && ++quiet < QUIET_MAX) {
             continue;
         }
+        quiet = n > 0 ? 0 : quiet;
         if (n <= 0) {
             free(body);
-            return ESP_FAIL;            /* the agent went away: nothing was done */
+            return ESP_FAIL;            /* the agent went away, or stopped sending: nothing was done */
         }
         got += (size_t)n;
     }

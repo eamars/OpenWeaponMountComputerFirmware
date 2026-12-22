@@ -58,6 +58,11 @@ static uint32_t hash_of(const state_t now[ROWS]) {
 
 static void make(void);
 
+static void switch_off(void *arg) {
+    (void)arg;
+    st_platform_switch_off(ST_OFF_MENU);
+}
+
 static void press(void *arg) {
     state_t now[ROWS];
     read(now);
@@ -82,7 +87,7 @@ static void press(void *arg) {
         return;
     case SWITCH_OFF:
         st_sheet_close();
-        st_platform_switch_off(ST_OFF_MENU);
+        st_ask("Switch off?", "Its power button starts it again.", "Switch off", switch_off, NULL);
         return;
     default:
         st_sheet_close();

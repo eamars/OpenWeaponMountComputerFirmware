@@ -66,7 +66,7 @@ static void start(int stage) {
         }
     }
     s_c.picked = 0;
-    s_c.reason = 0;
+    s_c.reason = st_data_change_reason(stage);
     s_c.edited = false;
 }
 
@@ -186,7 +186,8 @@ static void done_tap(void *arg) {
     for (int i = 0; i < s_c.n_pulled; i++) {
         pulled[i] = s_c.pulled[i];
     }
-    st_data_set_change(s_c.stage, pulled, s_c.n_pulled, s_c.shots, s_c.n, s_c.reason);
+    st_data_set_change(s_c.stage, pulled, s_c.n_pulled, s_c.shots, s_c.n,
+                       s_c.reason < 0 ? ST_REASONS - 1 : s_c.reason);       /* none picked: Other */
     s_c.stage = -1;
     st_nav_back();
 }
@@ -235,7 +236,7 @@ static void make_targets(lv_obj_t *scr, int arg) {
     (void)arg;
     st_stage_t st;
     st_data_stage(s_c.stage, &st);
-    caption(scr, TARGETS_Y, "Targets");
+    caption(scr, TARGETS_Y, "Pull a target");
     for (int i = 0; i < st.n && i < 5; i++) {
         const st_target_t *t = &st.t[i];
         bool pulled = is_pulled(t->t->id);

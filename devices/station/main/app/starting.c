@@ -37,7 +37,7 @@ static void prepare_task(void *arg) {
 void starting_begin(void) {
     st_ui_look();
     s_waiting = xTaskGetCurrentTaskHandle();
-    /* its stack as the LVGL task's, in the PSRAM: a match's file is read on it */
+    /* its stack as large as the LVGL task's, and in the PSRAM: a match's file is read on it */
     if (xTaskCreatePinnedToCoreWithCaps(prepare_task, "prepare", 24 * 1024, NULL, 3, &s_prepare, 1,
                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
         s_prepare = NULL;

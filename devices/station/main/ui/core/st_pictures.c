@@ -87,7 +87,7 @@ static void head(lv_layer_t *layer, float x, float y, float hx, float hy, float 
     lv_draw_triangle(layer, &t);
 }
 
-/* Words with their baseline at y: left of x, centred on it or right of it, as SVG's text-anchor */
+/* Words with their baseline at y: from x, or centred on it, as SVG's text-anchor */
 static void words(lv_layer_t *layer, const char *text, float x, float baseline, int size, lv_color_t c,
                   lv_text_align_t align) {
     const lv_font_t *f = st_font(size);
@@ -101,12 +101,80 @@ static void words(lv_layer_t *layer, const char *text, float x, float baseline, 
     d.text_local = 1;
     d.align = align;
     int ix = (int)lroundf(x);
-    lv_area_t a = {ix, top, ix + 200, top + lh};
+    lv_area_t a = {ix, top, ix + 600, top + lh};
     if (align == LV_TEXT_ALIGN_CENTER) {
         a.x1 = ix - 100;
         a.x2 = ix + 100;
     }
     lv_draw_label(layer, &d, &a);
+}
+
+typedef struct {
+    float x, y;
+    const char *name;
+} named_t;
+
+typedef struct {
+    float x1, y1, x2, y2;
+} place_t;
+
+static bool apart(const place_t *a, const place_t *b) {
+    return a->x2 < b->x1 || b->x2 < a->x1 || a->y2 < b->y1 || b->y2 < a->y1;
+}
+
+/* The marks' names, each beside its dot: at its right, else its left, above it or below, where no other dot and no name
+ * is. Dots that touch share one place, their names in a row from left to right */
+static void names(lv_layer_t *layer, named_t *m, int n, const lv_area_t *in) {
+    for (int i = 1; i < n; i++) {                       /* left to right */
+        const named_t k = m[i];
+        int at = i;
+        for (; at > 0 && m[at - 1].x > k.x; at--) {
+            m[at] = m[at - 1];
+        }
+        m[at] = k;
+    }
+    place_t taken[64];                                  /* the dots, then the names as they are placed */
+    int n_taken = n, group[32];
+    for (int i = 0; i < n; i++) {
+        taken[i] = (place_t){m[i].x - 10, m[i].y - 10, m[i].x + 10, m[i].y + 10};
+        group[i] = i;
+        for (int k = 0; k < i; k++) {
+            if (!apart(&taken[k], &taken[i])) {
+                group[i] = group[k];
+                break;
+            }
+        }
+    }
+    for (int i = 0; i < n; i++) {
+        if (group[i] != i) {
+            continue;
+        }
+        char row[96] = "";
+        float right = m[i].x, y = m[i].y, top = y, foot = y;
+        for (int k = i; k < n; k++) {
+            if (group[k] == i) {
+                const size_t at = strlen(row);
+                snprintf(row + at, sizeof row - at, "%s%s", at ? " " : "", m[k].name);
+                right = m[k].x;
+                top = fminf(top, m[k].y);
+                foot = fmaxf(foot, m[k].y);
+            }
+        }
+        const float w = st_text_px(row), mid = (m[i].x + right - w) / 2;
+        y = (top + foot) / 2;
+        const float at[4][2] = {{right + 16, y}, {m[i].x - 16 - w, y}, {mid, top - 26}, {mid, foot + 26}};
+        int pick = 0;
+        for (int c = 3; c >= 0; c--) {
+            const place_t p = {at[c][0], at[c][1] - 12, at[c][0] + w, at[c][1] + 12};
+            bool clear = p.x1 >= in->x1 && p.x2 <= in->x2 && p.y1 >= in->y1 && p.y2 <= in->y2;
+            for (int k = 0; k < n_taken && clear; k++) {
+                clear = (k < n && group[k] == i) || apart(&p, &taken[k]);
+            }
+            pick = clear ? c : pick;
+        }
+        taken[n_taken++] = (place_t){at[pick][0], at[pick][1] - 12, at[pick][0] + w, at[pick][1] + 12};
+        words(layer, row, at[pick][0], at[pick][1] + 8, ST_CAP, st_c->ink, LV_TEXT_ALIGN_LEFT);
+    }
 }
 
 /* ---- From above ------------------------------------------------------------------------------------------------- */
@@ -131,17 +199,22 @@ static void above_draw(lv_event_t *e) {
     if (s->wind_known) {                                /* the wind, coming in towards the shooter */
         double wa = RAD(s->wind_from_deg - s->ref_deg);
         float hx = (float)sin(wa), hy = (float)-cos(wa);
-        line(layer, cx + 250 * hx, cy + 250 * hy, cx + 150 * hx, cy + 150 * hy, st_c->accent, 5, true, 0, 0);
-        head(layer, cx + 150 * hx, cy + 150 * hy, hx, hy, 22, 11, st_c->accent);
+        /* from behind, moved up into the picture, and to the side of the shooter */
+        const float up = fmaxf(0, cy + 250 * hy - (oy + h - 14));
+        const float from = up > 0 && fabsf(150 * hx) < 60 ? cx + (hx < 0 ? -60 : 60) - 150 * hx : cx;
+        line(layer, from + 250 * hx, cy - up + 250 * hy, from + 150 * hx, cy - up + 150 * hy, st_c->accent, 5, true, 0, 0);
+        head(layer, from + 150 * hx, cy - up + 150 * hy, hx, hy, 22, 11, st_c->accent);
     }
+    named_t named[32];
     for (int i = 0; i < s->n; i++) {
         const st_mark_t *m = &s->marks[i];
         double ta = RAD(m->bearing_deg - s->ref_deg);
         float x = cx + (float)(m->range_m * px * sin(ta)), y = cy - (float)(m->range_m * px * cos(ta));
         line(layer, cx, cy, x, y, st_c->frame, 2, false, 0, 0);
         dot(layer, x, y, 9, st_c->ink);
-        words(layer, m->id, x - 14, y - 16, ST_CAP, st_c->ink, LV_TEXT_ALIGN_CENTER);
+        named[i] = (named_t){x, y, m->id};
     }
+    names(layer, named, s->n, &a);
     if (s->needle) {
         double na = RAD(s->aim.bearing_deg - s->ref_deg);
         float x = cx + (float)(s->aim.range_m * 1.08 * px * sin(na)), y = cy - (float)(s->aim.range_m * 1.08 * px * cos(na));
