@@ -19,9 +19,9 @@ to have.
 | 3 | ~~The resolver's care, shared~~ built 2026-12-22 (below) | | |
 | 4 | ~~The station's holds~~ built 2026-12-22 (below); Send waits for the link (9) | | |
 | 5 | ~~The unit's memory with Bluetooth on~~ measured 2026-12-22 ([link.md](link.md), Measured first): there is room for the link to stay open while the unit is awake | | |
-| 6 | **The link's protocol approved** ([link.md](link.md)), its link open while the unit is awake | 1 | The owner |
-| 7 | **The unit's screens for the link:** the question before it links, its Station row, Pull from a station, the stage's time | 1 | 5, then drawn, then the owner's approval |
-| 8 | **The link's shared part and the unit's side,** proven with a PC as the station | 1 | 5, 6, 7 and a rifle unit |
+| 6 | ~~The link's protocol approved~~ by the owner 2026-12-22 ([link.md](link.md)): linked once with a question on the rifle, open while the unit is awake, a stage taken only on Pull, Bluetooth only | | |
+| 7 | **The screens for the link,** the unit's and the station's: drawn 2026-12-22, board 35.27 | 1 | The owner's approval |
+| 8 | **The unit's side of the link,** proven with a PC as the station. The messages are built and hold to [link.md](link.md)'s own examples (`components/owmc_link`, `tools/link/link_check.py`) | 1 | 7 and a rifle unit |
 | 9 | **The station's side of the link:** Send reaches the rifle, Waiting for Pull, On the rifle | 1 | 8 |
 | 10 | **End to end:** a stage sent, pulled on the unit, its holds the same on both and its time on the timer | 1 | 4 and 9 |
 | 11 | ~~The clock sets itself~~ built 2026-12-22 (below) | | |
@@ -39,7 +39,8 @@ to have.
 | 25 | The station's card tried again when it refuses its first start, after a crash in the middle of a read | 2 | Nothing |
 | 26 | The radio put on the C6 only when it changed: today one built again counts as another, unchanged or not, so an update may take 14 s more and a second restart | 2 | Nothing |
 | 27 | The screen's two fixed waits at a start (1.3 s), in M5Stack's board support | 3 | Nothing |
-| 29 | **The unit's settings against the station's** (the owner, 2026-12-22): every setting on the unit's pages (`devices/rifle/main/ui/settings`) listed, each marked in the station, missing though it belongs there, or the unit's alone and why; the missing ones drawn in Settings (35.12) for the owner | 2 | The piece of work under way, then nothing |
+| 29 | ~~The unit's settings against the station's~~ checked 2026-12-22: [settings.md](settings.md) | | |
+| 30 | **What the check found missing:** off by itself on an empty battery and after hours untouched, a switch for agents on the network, a failed update said, the screen turned over, the Kestrel in Links, the clock by hand | 2 | The owner's approval: board 35.26 |
 
 **Waiting for the owner's decision, not built:** Practice and the dope card (35.13), an IPSC stage's plan (35.14), the
 timer and the squad (35.15), truing from hits (35.16), the ideas (35.17). Settings (35.12) is built on the owner's word,

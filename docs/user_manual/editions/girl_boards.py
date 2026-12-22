@@ -792,7 +792,8 @@ STATION_ART = {
                "35.9_station_extremes": "worried", "35.11_station_motion": "explain_2",
                "35.20_station_rail_moods": "cheer", "35.22_station_agent": "explain_2",
                "35.23_station_start": "wink_0", "35.24_station_apps": "tap",
-               "35.25_station_networks": "teach"},
+               "35.25_station_networks": "teach", "35.26_station_missing": "explain_2",
+               "35.27_station_link": "wink_0"},
     "deepseek": {"35.0_station_tree": "teach", "35.0_station_first": "wink_2", "35.1_station_match": "tablet",
                  "35.6_station_load": "tablet", "35.2_station_stage": "rifle_screen", "35.10_station_plan": "teach",
                  "35.3_station_ranges": "aim", "35.7_station_change": "focus", "35.15_station_timer": "stopwatch",
@@ -802,7 +803,8 @@ STATION_ART = {
                  "35.9_station_extremes": "worried", "35.11_station_motion": "explain_2",
                  "35.20_station_rail_moods": "cheer", "35.22_station_agent": "teach",
                  "35.23_station_start": "wink_2", "35.24_station_apps": "teach",
-                 "35.25_station_networks": "tablet"},
+                 "35.25_station_networks": "tablet", "35.26_station_missing": "teach",
+                 "35.27_station_link": "rifle_screen"},
 }
 STATION_SAY = {
     "claude": {
@@ -870,6 +872,12 @@ STATION_SAY = {
         "35.25_station_networks":
             "Just like your phone ♪ Tap a network and type its password, once. I remember each one, so home and the "
             "range both just work.",
+        "35.26_station_missing":
+            "Forget me in your bag and I switch myself off ♪ On an empty battery too, with your files safe. And agents "
+            "come in only when you let them.",
+        "35.27_station_link":
+            "Say yes on the rifle once, and we find each other every time after ♪ I send the stage; it waits until you "
+            "tap Pull.",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page ♪ Press keys and the ring shows where they "
             "act; take my keys off and my numpad opens.",
@@ -944,6 +952,11 @@ STATION_SAY = {
             "back at this list ♡",
         "35.25_station_networks":
             "Tell me the password once and I'll remember~ At home or at the range, I find my own way onto the net ♡",
+        "35.26_station_missing":
+            "Left me in the bag? I'll switch off by myself~ Before the battery dies, too, and your files stay safe. "
+            "Agents only visit when you say so ♡",
+        "35.27_station_link":
+            "One yes on the rifle and we're linked~ I send the stage over, and it waits there for your Pull ♡",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page~ Press a key and the ring shows where it "
             "acts, take my keys off and my numpad pops up ♡",

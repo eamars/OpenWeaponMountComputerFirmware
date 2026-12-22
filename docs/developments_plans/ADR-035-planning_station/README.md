@@ -453,6 +453,15 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   list's end, so it can still be forgotten. The firmware's update moved from Wi-Fi to This station, and the station's name
   on the network with it. The unit keeps its one network as before: a device says whether it keeps its own
   (`wifi_port_keeps_networks`), and none of this runs on one that does not.
+- **35.26 Settings the station did not have** (a proposal, 2026-12-22), from the check of every setting on the unit
+  ([settings.md](settings.md)): off by itself when untouched for hours and on an empty battery, a switch that lets agents on
+  the network in, an update that did not start said, the date and time by hand, the screen upside down.
+- **35.27 A station and a rifle, linked** (a proposal, 2026-12-22): linking from both ends, Pull from a station, the stage's
+  time on the unit's timer. Three things it settles beyond the plan. The unit's Station row is always in Settings, not only
+  while a station is linked: it is the way in the first time, and the unit can be found only while its page is open. One
+  Pull serves the station and a Kestrel, and the line over it says what it would take: a stage sent and not taken yet comes
+  first. Pull never arms the timer: the stage's time is the first of the timer's times until its stage leaves the card, as
+  a shot at the zero range would start a timer already armed.
 - **The station's holds** (built 2026-12-22). Both devices reach the resolver through the same care (`resolver_rifle`),
   with the same inputs, so they agree. Three things came out of it. A target aimed at had its angle up or down kept and
   never used: it is now, as on the unit. Without a temperature or a pressure there are no holds: an air only assumed would
