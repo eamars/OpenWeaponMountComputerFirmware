@@ -430,6 +430,8 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
 - **35.12 Settings**, **35.13 Practice and the dope card**, **35.14 An IPSC stage: the plan, with the agent's help**,
   **35.15 The timer and the squad**, **35.16 Truing from hits**, **35.17 Ideas: the rifle's rounds, the match as
   shot, the squad's updates**.
+- **35.22 An agent at work** (drawn 2026-12-22): a stage changed at the match and in a corrected match file, both
+  orders side by side and one kept (agent.md's one question on the screen); and a connected agent's name in the status.
 
 **The frame (35.18, 2026-12-20).** Every page has two parts. **The rail** on the right, 208 px wide: up to four actions,
 the first the page's main action in orange (one or none), built from the page, so it replaces the parts' fixed

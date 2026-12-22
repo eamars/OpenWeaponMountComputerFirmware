@@ -26,12 +26,12 @@ to have.
 | 10 | **End to end:** a stage sent, pulled on the unit, its holds the same on both and its time on the timer | 1 | 4 and 9 |
 | 11 | ~~The clock sets itself~~ built 2026-12-22 (below) | | |
 | 12 | ~~The log and the weather's record on the card~~ built 2026-12-22 (below) | | |
-| 13 | **A corrected match file against a change made at the match:** kept for the shooter to decide, but no page asks | 2 | A board, then the owner's approval |
+| 13 | **A corrected match file against a change made at the match:** kept for the shooter to decide, but no page asks | 2 | The owner's approval: board 35.22 is drawn |
 | 14 | **Wi-Fi on battery:** the agent's guide says only while Load a match is open; the station keeps it on | 2 | The owner's decision |
 | 15 | **The first release with the station's files:** until then a station updates only from the local host | 2 | The ADR closed and merged |
 | 16 | **Proofs with hands** (below) | 2 | The owner |
 | 17 | A stage that can't be planned has no How to shoot (Next passes it since 2026-12-22) | 3 | 4 |
-| 18 | The agent's name on the screen when it says hello | 3 | A board |
+| 18 | The agent's name on the screen when it says hello | 3 | The owner's approval: board 35.22 |
 | 19 | ~~North opens on Rifle~~: it opens on Bearing since 2026-12-22, and Rifle says it is not connected; lining up with the rifle is the ADR after this one | | |
 | 20 | Every error in a matchbook reaching the shooter, rehearsed with agents | 3 | Nothing |
 | 21 | The boards drawn from match format 2 | 3 | Nothing |

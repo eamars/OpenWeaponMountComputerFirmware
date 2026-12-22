@@ -637,7 +637,7 @@ FORTY = [(n, FORTY_NAMES[(n - 1) % 10], FORTY_RANGES[(n - 1) % 10] if n % 7 != 3
 
 
 def match_framed(stages=kit.STAGES, name="Rimfire PRS, round two", first=0, nxt=("Next: stage 4", "Port holes"),
-                 load_sub=""):
+                 load_sub="", status=None):
     """The match's stage cards, rows of five, the scroll's place kept; first is the first card in view."""
     far, step = kit.scale_end(max(r for st in stages for r in st[2] if r))
     cw, ch = (CONTENT_W - 16 - SCROLL_W - 4 * 16) // 5, (BODY_ACT_H - 16) // 2
@@ -648,7 +648,7 @@ def match_framed(stages=kit.STAGES, name="Rimfire PRS, round two", first=0, nxt=
     bar = (scroll_bar(CONTENT_X + CONTENT_W - SCROLL_W, BODY_Y, BODY_ACT_H, at=first // 5 / rows, part=2 / rows)
            if rows > 2 else "")
     acts = [(nxt[0], nxt[1], True), ("Load a match", load_sub, False)]
-    return screen(rail_actions(acts) + status_lines() + title_of(name) + grid + bar)
+    return screen(rail_actions(acts) + (status or status_lines()) + title_of(name) + grid + bar)
 
 
 B1_TITLE = "35.1 The match"
@@ -1766,6 +1766,52 @@ def B20():
                                 "a hand change. Standard's top row stays plain.") + row(grid, top=28))
 
 
+# ---- 35.22 an agent at work: a corrected match file against a change made at the match, and who is connected ----------
+
+DECIDE_CHIP_W = (CONTENT_W - 4 * 16) // 5
+
+
+def order_row(y, words, sub, shots):
+    """One version of the stage's shot order: whose it is, then its shots, each that differs from the order as first
+    printed with what it was, as on 35.7."""
+    chips = "".join(kit.change_chip(CONTENT_X + i * (DECIDE_CHIP_W + 16), y + LABEL_H + 8, DECIDE_CHIP_W, 96,
+                                    pos, tid, 2, was) for i, (pos, tid, was) in enumerate(shots))
+    return label(CONTENT_X, y, CONTENT_W, words, sub=sub) + chips
+
+
+def decide_framed():
+    """The stage changed at the match, and its match file corrected since: both orders, one kept."""
+    mine = [("Position 1", "T1", None), ("Position 2", "T2", None), ("Position 3", "T3", None),
+            ("Position 4", "T4", None), ("Position 5", "T4", "T5")]
+    new = [("Position 1", "T1", None), ("Position 2", "T2", None), ("Position 3", "T4", "T3"),
+           ("Position 4", "T3", "T4"), ("Position 5", "T5", None)]
+    body = (order_row(BODY_Y, "Your change", "10:40 • T5 pulled, target damaged", mine) +
+            order_row(BODY_Y + LABEL_H + 8 + 96 + 24, "The new match file", "11:05 • put on by Claude", new))
+    acts = [("Use the new file", "drop my change", False), ("Keep my change", "", True)]
+    return screen(rail_actions(acts) + status_lines3() + title_of("Stage 4 • Port holes") + body)
+
+
+def decide_match_framed():
+    stages = [st if st[0] != 4 else (4, "Port holes", [113] * 5, "?Keep change?", "") for st in kit.STAGES]
+    return match_framed(stages)
+
+
+def agent_status(name):
+    """An agent at work, in the status's free place: Wi-Fi's arcs and its name."""
+    return match_framed(status=status_lines3(extra=(("Wi-Fi", "live"),)).replace(">Wi-Fi<", f">{name}<"))
+
+
+B22_TITLE = "35.22 An agent at work: its name, and a corrected match file"
+def B22():
+    return (proposal(B22_TITLE, "What the station shows when an agent puts a corrected match file on it after the "
+                                "stage was changed at the match, and while an agent is connected.") +
+            row(col(1280, frame_label("A STAGE BOTH CHANGED: ITS CARD SAYS SO"), decide_match_framed()), top=28) +
+            row(col(1280, frame_label("OPENED: BOTH ORDERS, WITH WHAT EACH CHANGED; UNTIL ONE IS PICKED, YOUR CHANGE IS USED"),
+                    decide_framed()), top=48) +
+            row(col(1280, frame_label("AN AGENT AT WORK: ITS NAME IN THE STATUS, UNTIL 10 S AFTER ITS LAST REQUEST"),
+                    agent_status("Claude")), top=48))
+
+
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
@@ -1786,4 +1832,5 @@ BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.8_station_keys", "StationKeys", B8_TITLE, B8),
           ("35.9_station_extremes", "StationExtremes", B9_TITLE, B9),
           ("35.11_station_motion", "StationMotion", B11_TITLE, B11),
-          ("35.20_station_rail_moods", "StationRailMoods", B20_TITLE, B20)]
+          ("35.20_station_rail_moods", "StationRailMoods", B20_TITLE, B20),
+          ("35.22_station_agent", "StationAgent", B22_TITLE, B22)]

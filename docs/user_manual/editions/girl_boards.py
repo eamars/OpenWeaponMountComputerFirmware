@@ -790,7 +790,7 @@ STATION_ART = {
                "35.4_station_weather": "kestrel", "35.5_station_rifles": "wink_0", "35.12_station_settings": "wink_0",
                "35.17_station_ideas": "explain_2", "35.18_station_frame": "teach", "35.8_station_keys": "tap",
                "35.9_station_extremes": "worried", "35.11_station_motion": "explain_2",
-               "35.20_station_rail_moods": "cheer"},
+               "35.20_station_rail_moods": "cheer", "35.22_station_agent": "explain_2"},
     "deepseek": {"35.0_station_tree": "teach", "35.0_station_first": "wink_2", "35.1_station_match": "tablet",
                  "35.6_station_load": "tablet", "35.2_station_stage": "rifle_screen", "35.10_station_plan": "teach",
                  "35.3_station_ranges": "aim", "35.7_station_change": "focus", "35.15_station_timer": "stopwatch",
@@ -798,7 +798,7 @@ STATION_ART = {
                  "35.4_station_weather": "wink_2", "35.5_station_rifles": "rifle_up", "35.12_station_settings": "wink_2",
                  "35.17_station_ideas": "explain_2", "35.18_station_frame": "teach", "35.8_station_keys": "explain_2",
                  "35.9_station_extremes": "worried", "35.11_station_motion": "explain_2",
-                 "35.20_station_rail_moods": "cheer"},
+                 "35.20_station_rail_moods": "cheer", "35.22_station_agent": "teach"},
 }
 STATION_SAY = {
     "claude": {
@@ -855,6 +855,8 @@ STATION_SAY = {
         "35.20_station_rail_moods":
             "On the range with you, ear muffs on ♪ A thumbs-up when your stage is on the rifle, and a worried look "
             "when something needs you.",
+        "35.22_station_agent":
+            "When I'm at work on your match, my name's up top ♪ And if a new match file meets your change, you pick.",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page ♪ Press keys and the ring shows where they "
             "act; take my keys off and my numpad opens.",
@@ -920,6 +922,8 @@ STATION_SAY = {
         "35.20_station_rail_moods":
             "Glasses on, ears covered, watching your page from the top row~ Thumbs up when it's on the rifle, and "
             "I'll fret with you when something's wrong ♡",
+        "35.22_station_agent":
+            "See the agent's name up top? It's busy with your match~ If its new file meets your change, you choose ♡",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page~ Press a key and the ring shows where it "
             "acts, take my keys off and my numpad pops up ♡",
