@@ -868,8 +868,8 @@ STATION_SAY = {
             "Tap one to read about it, then Load ♪ I keep your settings on the card, and a finger on the screen at "
             "switch-on brings you back here.",
         "35.25_station_networks":
-            "No phone? Pick your network here and type its password ♪ I remember each one, so home and the range both "
-            "just work.",
+            "Just like your phone ♪ Tap a network and type its password, once. I remember each one, so home and the "
+            "range both just work.",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page ♪ Press keys and the ring shows where they "
             "act; take my keys off and my numpad opens.",

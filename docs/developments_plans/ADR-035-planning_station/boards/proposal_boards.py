@@ -383,6 +383,22 @@ def in_place_screen():
     return screen(page_with_field(actions=("Keep", "Put back")))
 
 
+def input_states():
+    """The one input box in each of its states, at its size."""
+    w = (1280 - 3 * 32) // 4
+    cells = [("Closed: a button; nothing typed goes there", kit.input_box(0, 0, w, "Pressure", "1013.0 hPa")),
+             ("Open on the value it held, marked: the first key replaces it",
+              kit.card(0, 0, w, 96, stacked([("Pressure", CAP, ORANGE), (f"{kit.kept('1013.0')} hPa", VALUE, "#fff")]),
+                       "#fffffe", style=kit.OPEN_LOOK)),
+             ("Open and typed into: the cursor blinks", kit.card(0, 0, w, 96, stacked(
+                 [("Pressure", CAP, ORANGE), (f"98{kit.CURSOR} hPa", VALUE, "#fff")]), "#fffffe", style=kit.OPEN_LOOK)),
+             ("Open and empty, with what it is for", kit.find_box(0, 0, w, "", ""))]
+    out = "".join(f'<div style="width:{w}px"><div class="scr" style="position:relative;width:{w}px;height:96px;'
+                  f'background:none;box-shadow:none;border:0;color:#fff">{c}</div><div style="font:500 15px/20px Inter,'
+                  f'sans-serif;color:#55555a;margin-top:12px">{t}</div></div>' for t, c in cells)
+    return kit.themed(f'<div style="display:flex;gap:32px;width:1280px">{out}</div>')
+
+
 def overlay(x, y, w, h):
     return box(x, y, w, h, "", kit.glass())
 
@@ -816,7 +832,7 @@ def status_lines3(rifle="quiet", keys=None, extra=(), battery=82):
 def target_line(i, t, open_=False, typing=None, first=0):
     """A target in the list: its name, its range and direction, how the direction was found and the wind's clock."""
     tid, r, brg, how, _ = t
-    rng = f"{typing}{kit.CURSOR} m" if typing is not None else f"{r} m" if r else tag("Range?", CAP)
+    rng = kit.typed_within(typing, " m") if typing is not None else f"{r} m" if r else tag("Range?", CAP)
     where = f" • {brg}°" if brg is not None else ""
     clock_ = kit.unit_clock(kit.WIND[2] - (brg if brg is not None else kit.REF))
     second = f"{how or 'not aimed'} • Wind {clock_}" if r else (how or "not aimed")
@@ -860,9 +876,9 @@ def targets_framed(keys=True):
     if not keys:                             # the numpad over the detail, the open row's range beside it
         px = CONTENT_X + CONTENT_W - PAD_W
         body += overlay(px, PAD_Y, PAD_W, PAD_H) + \
-            box(px + 16, PAD_Y + 16, PAD_W - 32, PAD_HEAD, stacked([("T2 • Range", CAP, CAPTION),
+            box(px + 16, PAD_Y + 16, PAD_W - 32, PAD_HEAD, stacked([("T2 • Range", CAP, ORANGE),
                                                                    (f"135{kit.CURSOR} m", VALUE, "#fff")]),
-                f"background:{CURRENT};border-radius:22px")
+                f"{kit.OPEN_LOOK}border-radius:22px")
         keys_ = [["1", "2", "3", "Delete"], ["4", "5", "6", "Cancel"], ["7", "8", "9", "OK"], ["−", "0", ".", None]]
         ky = PAD_Y + 16 + PAD_HEAD + 16
         for r_, line in enumerate(keys_):
@@ -1402,7 +1418,7 @@ def B12():
 
 
 def practice_framed():
-    rows = [("T1  100 m", "0.9  R0.4", "", False, ""), (f"T2  15{kit.CURSOR} m", "", "", True, ""),
+    rows = [("T1  100 m", "0.9  R0.4", "", False, ""), ("T2&nbsp;&nbsp;" + kit.typed_within("15", " m"), "", "", True, ""),
             ("Wind", "2.0 / 3.5 m/s from 3:00", "", False, "")]
     detail = (value_box(DX, BODY_Y, DW, "Holds, mil • at 150 m", "2.2&nbsp;&nbsp;R0.7") +
               kit.field_row(DX, BODY_Y + 112, DW, 96, "Size", "100 mm"))
@@ -1526,7 +1542,7 @@ def calls_framed():
     cw_ = (DW - 32) // 3
     detail = ("".join(choice(DX + i * (cw_ + 16), BODY_Y, cw_, 96, c, c == "Low") for i, c in
                       enumerate(("Hit", "Low", "High"))) +
-              kit.field_row(DX, BODY_Y + 112, DW, 96, "By", "0.1 mil", current=True, typing=True))
+              kit.field_row(DX, BODY_Y + 112, DW, 96, "By", "0.1 mil", typing=True))
     return screen(rail_actions([("Keep", "then the next stage", True)]) + status_lines3() +
                   title_of("Stage 4 • the calls") + list_rows_(rows) + detail)
 
@@ -1544,7 +1560,7 @@ def guided_framed():
                     enumerate([("1  Shoot at 760 m", "near the speed of sound"), ("2  Hold 7.4", "the drop it gives"),
                                ("3  Say where it went", "the group, high or low")]))
     detail = (kit.field_row(DX, BODY_Y, DW, 96, "Range", "762 m") +
-              kit.field_row(DX, BODY_Y + 112, DW, 96, "The group", "0.3 low", current=True, typing=True) +
+              kit.field_row(DX, BODY_Y + 112, DW, 96, "The group", "0.3 low", typing=True) +
               value_box(DX, BODY_Y + 224, DW, "The velocity it fits • 12 slower", "851 m/s"))
     acts = [("Keep 851 m/s", "was 863 m/s", True), ("Not now", "", False)]
     return screen(rail_actions(acts) + status_lines3() + title_of("True the velocity • 6.5cm-140-24") + steps + detail)
@@ -1726,6 +1742,8 @@ def B18():
                 top=48) + row(places_rows(DIALOG_PLACES), top=20) +
             row(col(1280, frame_label("A FIELD REACHED BY THE KEYS: TYPED IN PLACE"), in_place_screen()), top=48) +
             row(places_rows(TYPING_PLACES), top=20) +
+            row(col(1280, frame_label("AN INPUT BOX: ONE, ON EVERY PAGE. IT IS OPEN WHERE THE TYPING GOES, AND NOWHERE ELSE"),
+                    input_states()), top=48) +
             row(col(1280, frame_label("A NUMBER TOUCHED, OR NO KEYBOARD: A NUMPAD OVER THE PAGE"), numpad_screen()), top=48) +
             row(places_rows(PAD_PLACES), top=20) +
             row(col(1280, frame_label("WORDS TOUCHED, OR NO KEYBOARD: A KEYBOARD OVER THE PAGE"), keyboard_screen()), top=48) +
@@ -2013,26 +2031,114 @@ def B24():
             row(grid, top=48))
 
 
-# ---- 35.25 joining a Wi-Fi network on the station itself, beside the phone's way ----------------------------------------
+# ---- 35.25 Wi-Fi, as phones have it (the owner, 2026-12-22): a switch, the networks heard, one page for each -----------
 
-NETWORKS = [("Workshop", "strong • joined before"), ("Range house", "strong • password"),
-            ("Phone hotspot", "fair • joined before"), ("Clubhouse guest", "weak • open"),
-            ("Another network", "hidden, or not in the list")]
-WIFI_GROUPS = [("Screen", "Standard • 80%"), ("Wi-Fi and update", "not set up"), ("Sound", "volume 50%"),
+WIFI_GROUPS = [("Screen", "Standard • 80%"), ("Wi-Fi", "Range house"), ("Sound", "volume 50%"),
                ("Power", "82%"), ("Motion sensor", "from the station")]
+HEARD = [("Range house", 3, True, "connected"), ("Workshop", 3, True, "joined before"),
+         ("Neighbour 5", 2, True, ""), ("Clubhouse guest", 1, False, "")]
+NET_W = DW - 24                          # a network's row, its list's scroll beside it
+HW = (CONTENT_W - 16) // 2
 
 
-def networks_framed(open_, detail, acts=(), on=None, rows=NETWORKS):
-    """The networks heard, the strongest first, the open one beside them; the one joined ticked."""
-    lst = list_rows_([(n, "strong • connected" if n == on else sub, TICK if n == on else "", n == open_, "")
-                      for n, sub in rows])
-    return screen(rail_actions(acts) + (status_lines3(extra=(("Wi-Fi", "quiet"),)) if on else status_lines3()) +
-                  title_of("Networks") + lst + detail)
+def switch(on):
+    """On or off: where the knob stands, and its colour."""
+    return (f'<svg width="104" height="56" viewBox="0 0 104 56" style="display:block" aria-hidden="true">'
+            f'<rect width="104" height="56" rx="28" fill="{ORANGE if on else "#757575"}"></rect>'
+            f'<circle cx="{76 if on else 28}" cy="28" r="22" fill="{kit.ON}"></circle></svg>')
 
 
-def password_field(typed="", typing=False, y=BODY_Y + 112):
-    value = f'{typed}{kit.CURSOR}' if typing else ("•" * len(typed) if typed else "tap to type")
-    return kit.field_row(DX, y, DW, 96, "Password", value, current=typing)
+def switch_row(x, y, w, words, on, sub=""):
+    left = stacked([(words, BODY, "#fff")] + ([(sub, CAP, CAPTION)] if sub else []), pad=0)
+    return card(x, y, w, 96, f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
+                             f'padding:0 20px;box-sizing:border-box"><div>{left}</div>{switch(on)}</div>')
+
+
+def strength(n, lock=False):
+    """How strongly a network is heard, one arc to three; a lock when it asks for a password."""
+    arcs = "".join(f'<path d="{p}" fill="none" stroke="{"#fff" if i < n else "#757575"}" stroke-width="2.6" '
+                   f'stroke-linecap="round" opacity="{1 if i < n else 0.45}"></path>'
+                   for i, p in enumerate(("M9 15.5 Q12 13 15 15.5", "M5.5 12 Q12 6.5 18.5 12", "M2 8.5 Q12 0 22 8.5")))
+    icon = (f'<svg width="40" height="40" viewBox="0 0 24 24" style="display:block" aria-hidden="true">{arcs}'
+            f'<circle cx="12" cy="19.5" r="2.2" fill="#fff"></circle></svg>')
+    padlock = ('<svg width="26" height="32" viewBox="0 0 26 32" style="display:block" aria-hidden="true">'
+               '<rect x="3" y="14" width="20" height="15" rx="3" fill="#fff"></rect><path d="M7.5 14 L7.5 9 Q7.5 3 13 3 '
+               'Q18.5 3 18.5 9 L18.5 14" fill="none" stroke="#fff" stroke-width="3"></path></svg>' if lock else
+               '<div style="width:26px"></div>')
+    return f'<div style="display:flex;align-items:center;gap:16px">{padlock}{icon}</div>'
+
+
+def network_row(i, name, n, lock, state, top):
+    """A tap joins it, or asks for its password on its page; the i at the end of one joined before opens that page."""
+    known = bool(state)
+    y, w = top + i * 112, NET_W - (112 if known else 0)
+    tick = f'<div style="width:44px">{TICK if state == "connected" else ""}</div>'
+    row_ = card(DX, y, w, 96, f'<div style="height:100%;display:flex;align-items:center;padding:0 20px;gap:4px;'
+                              f'box-sizing:border-box">{tick}<div style="flex:1;min-width:0">'
+                              f'{stacked([(name, BODY, "#fff")] + ([(state, CAP, CAPTION)] if state else []), pad=0)}</div>'
+                              f'{strength(n, lock)}</div>')
+    i_ = (f'<svg width="44" height="44" viewBox="0 0 24 24" style="display:block" aria-hidden="true"><circle cx="12" cy="12" '
+          f'r="9.5" fill="none" stroke="{ORANGE}" stroke-width="2.2"></circle><path d="M12 11 L12 17" stroke="{ORANGE}" '
+          f'stroke-width="2.6" stroke-linecap="round"></path><circle cx="12" cy="7.4" r="1.6" fill="{ORANGE}"></circle></svg>')
+    if known:
+        row_ += card(DX + w + 16, y, 96, 96, f'<div style="height:100%;display:flex;align-items:center;'
+                                             f'justify-content:center">{i_}</div>')
+    return row_
+
+
+def wifi_framed(on=True, networks=HEARD, group="Range house", note="", connected=True):
+    """Settings, Wi-Fi: the switch, then what the station hears; hidden ones and the phone's way at the foot."""
+    rows = [(n, group if n == "Wi-Fi" else s) for n, s in WIFI_GROUPS]
+    lst = list_rows_([(n, s, "", n == "Wi-Fi", "") for n, s in rows], scrolled=(0.0, 5 / 8))
+    body = switch_row(DX, BODY_Y, DW, "Wi-Fi", on)
+    if on:
+        shown = "".join(network_row(i, *net, BODY_Y + 112) for i, net in enumerate(networks[:3]))
+        body += shown + (scroll_bar(DX + DW - SCROLL_W, BODY_Y + 112, 336, 0.0, 3 / len(networks))
+                         if len(networks) > 3 else "")
+    if note:
+        body += say(DX + 20, BODY_Y + 120, DW - 40, 64, note)
+    acts = [("Set up with a phone", "", False), ("Add a network", "", False)] if on else []
+    status = status_lines3(extra=(("Wi-Fi", "quiet"),)) if on and connected else status_lines3()
+    return screen(rail_actions(acts) + status + title_of("Settings") + lst + body)
+
+
+def password_box(typed="", typing=False, x=CONTENT_X, w=HW, y=BODY_Y):
+    value = typed if typing else ("•" * len(typed) if typed else "")
+    return kit.input_box(x, y, w, "Password", value, typing)
+
+
+def network_parts(name, fields, acts=(), low=""):
+    return rail_actions(acts) + status_lines3() + title_of(name) + fields + low
+
+
+def network_page(*args, **kw):
+    """One network's page, the same for a new one, one joined before, a hidden one and the first ever."""
+    return screen(network_parts(*args, **kw))
+
+
+def by_itself(on=True, x=CONTENT_X + HW + 16, y=BODY_Y):
+    return switch_row(x, y, HW, "Join by itself", on, "whenever the station hears it")
+
+
+def facts(*pairs, y=BODY_Y + 112):
+    w = (CONTENT_W - 32) // 3
+    return "".join(value_box(CONTENT_X + i * (w + 16), y, w, n, v) for i, (n, v) in enumerate(pairs))
+
+
+def phone_page():
+    side = 432
+    steps = [("1", "On the phone, open the app ESP SoftAP Prov"), ("2", "Read this code with it"),
+             ("3", "Pick the network there and type its password")]
+    words = "".join(f'<div style="display:flex;align-items:center;gap:20px;height:96px"><div style="flex:none;width:56px;'
+                    f'height:56px;border-radius:28px;background:{kit.GREY};display:flex;align-items:center;'
+                    f'justify-content:center;font-size:{BODY}px">{n}</div><div style="font-size:{BODY}px;line-height:40px">'
+                    f'{w}</div></div>' for n, w in steps)
+    return screen(status_lines3() + title_of("Set up with a phone") +
+                  card(CONTENT_X, BODY_Y, side + 32, side + 32, tap=False,
+                       inner=f'<div style="padding:16px">{code_picture(side)}</div>') +
+                  box(CONTENT_X + side + 80, BODY_Y, CONTENT_W - side - 96, 3 * 96, words) +
+                  value_box(CONTENT_X + side + 60, BODY_Y + 336, CONTENT_W - side - 80, "The phone",
+                            "Waiting for it" + kit.WORKING))
 
 
 def code_picture(side):
@@ -2056,32 +2162,6 @@ def code_picture(side):
             f'fill="black" aria-hidden="true">{"".join(dark)}</svg>')
 
 
-def wifi_settings(rows, detail, act):
-    lst = list_rows_([(w, s, "", w == "Wi-Fi and update", "") for w, s in rows], scrolled=(0.0, 5 / 8))
-    on = rows is not WIFI_GROUPS
-    return screen(rail_actions([act]) + (status_lines3(extra=(("Wi-Fi", "quiet"),)) if on else status_lines3()) +
-                  title_of("Settings") + lst + detail)
-
-
-def wifi_not_set_up():
-    h = BODY_ACT_H - 224
-    panel = card(DX, BODY_Y + 224, DW, h, tap=False,
-                 inner=f'<div style="display:flex;gap:20px;padding:16px;box-sizing:border-box;height:100%">'
-                       f'{code_picture(h - 32)}<div style="flex:1;font-size:{CAP}px;line-height:30px">With the phone: the '
-                       f'app ESP SoftAP Prov reads this code and gives the station its network.<br><br>'
-                       f'<span style="color:{CAPTION}">Or pick a network here, and type its password.</span></div></div>')
-    detail = (kit.field_row(DX, BODY_Y, DW, 96, "Wi-Fi", "on", sub="not set up") +
-              kit.field_row(DX, BODY_Y + 112, DW, 96, "Firmware", "v1.6.0", sub="waiting for Wi-Fi") + panel)
-    return wifi_settings(WIFI_GROUPS, detail, ("Pick a network", "", True))
-
-
-def wifi_joined():
-    rows = [(n, "Range house" if n == "Wi-Fi and update" else s) for n, s in WIFI_GROUPS]
-    detail = (kit.field_row(DX, BODY_Y, DW, 96, "Wi-Fi", "on", sub="Range house • strong") +
-              kit.field_row(DX, BODY_Y + 112, DW, 96, "Firmware", "v1.6.0", sub="up to date • tap to check again"))
-    return wifi_settings(rows, detail, ("Networks", "", False))
-
-
 KEYS_LETTERS = [list("1234567890"), list("qwertyuiop"), list("asdfghjkl") + ["Del"], ["Aa"] + list("zxcvbnm") + [".", "-"],
                 [("Cancel", 2), ("#+=", 1), ("Space", 5), ("Join", 2)]]
 KEYS_SYMBOLS = [list("!@#$%^&*()"), list("-_=+[]{}\\|"), list(";:'\",.?/~") + ["Del"], list("`<>"),
@@ -2094,8 +2174,8 @@ def keyboard_over(page, what, typed, rows=None):
     out = [overlay(KB_X, KB_Y, KB_W, KB_H),
            box(KB_X + 16, KB_Y + 16, KB_W - 32, KB_HEAD,
                f'<div style="height:100%;display:flex;align-items:center;gap:20px;white-space:nowrap;padding:0 20px;'
-               f'background:{CURRENT};border-radius:22px;box-sizing:border-box">'
-               f'<span style="font-size:{CAP}px;color:{CAPTION}">{what}</span>'
+               f'{kit.OPEN_LOOK}border-radius:22px;box-sizing:border-box">'
+               f'<span style="font-size:{CAP}px;color:{ORANGE}">{what}</span>'
                f'<span style="font-size:{VALUE}px">{html.escape(typed)}{kit.CURSOR}</span></div>')]
     ky = KB_Y + 16 + KB_HEAD + 16
     for r, line in enumerate(rows or KEYS_LETTERS):
@@ -2110,54 +2190,51 @@ def keyboard_over(page, what, typed, rows=None):
     return screen(page + "".join(out))
 
 
-def networks_page(open_, detail):
-    """The page's own parts, without its screen, for a keyboard to stand over."""
-    lst = list_rows_([(n, sub, "", n == open_, "") for n, sub in NETWORKS])
-    return status_lines3() + title_of("Networks") + lst + detail
-
-
-def heard(words):
-    return value_box(DX, BODY_Y, DW, "Heard", words)
-
-
-B25_TITLE = "35.25 Joining a network"
+B25_TITLE = "35.25 Wi-Fi"
 def B25():
-    new = heard("Strong") + password_field()
+    new = password_box("Long-range", True) + by_itself() + facts(("Signal", "Strong"), ("Security", "WPA2"))
     halves = [
-        ("ITS SYMBOLS, AFTER #+=", keyboard_over(networks_page("Range house", new), "Password, Range house",
-                                                 "Long-range_22", KEYS_SYMBOLS)),
-        ("WITH THE STATION'S KEYBOARD ON: TYPED IN PLACE",
-         networks_framed("Range house", heard("Strong") + password_field("Long-range_22", True), [("Join", "", True)])),
-        ("JOINING", networks_framed("Range house", heard("Strong") + password_field("Long-range_22") +
-                                    value_box(DX, BODY_Y + 224, DW, "Range house", "Joining" + kit.WORKING),
-                                    [("Stop", "", False)])),
+        ("ITS SYMBOLS, AFTER #+=", keyboard_over(network_parts("Neighbour 5", new), "Password", "Long-range_22",
+                                                 KEYS_SYMBOLS)),
         ("NOT LET IN: THE PASSWORD STAYS, TO BE PUT RIGHT",
-         networks_framed("Range house", heard("Strong") + password_field("Long-range_22") +
-                         box(DX + 20, BODY_Y + 240, DW - 40, 96, tag("Not let in: check the password")),
-                         [("Join", "", True)])),
-        ("JOINED BEFORE: NO PASSWORD AGAIN",
-         networks_framed("Phone hotspot", heard("Fair") + value_box(DX, BODY_Y + 112, DW, "Password", "Kept") +
-                         words_at(BODY_Y + 240, "The station joins it by itself whenever it hears it, the strongest "
-                                                "first.", 64),
-                         [("Forget", "", False), ("Join", "", True)], on="Range house")),
-        ("NOT IN THE LIST: BY ITS NAME",
-         networks_framed("Another network",
-                         kit.field_row(DX, BODY_Y, DW, 96, "Name", "tap to type") + password_field() +
-                         words_at(BODY_Y + 240, "The Tab5 hears 2.4 GHz only: a network or a phone's hotspot on 5 GHz "
-                                                "is not in the list.", 64), [("Join", "", True)])),
+         network_page("Neighbour 5", password_box("Long-range_22", True) + by_itself() +
+                      facts(("Signal", "Fair"), ("Security", "WPA2")), [("Join", "", True)],
+                      box(CONTENT_X + 20, BODY_Y + 240, CONTENT_W - 40, 48, tag("Not let in: check the password")))),
+        ("ADD A NETWORK: THE SAME PAGE, ITS NAME TYPED TOO",
+         network_page("Add a network", kit.input_box(CONTENT_X, BODY_Y, HW, "Name", "Range-hidden", True) +
+                      password_box(x=CONTENT_X + HW + 16) + by_itself(x=CONTENT_X, y=BODY_Y + 112),
+                      [("Join", "", True)],
+                      say(CONTENT_X + 20, BODY_Y + 224, CONTENT_W - 40, 72,
+                          "For a hidden network. The Tab5 hears 2.4 GHz only: a network or a phone's hotspot on 5 GHz "
+                          "can't be joined."))),
+        ("ONE JOINED BEFORE, BY ITS i: THE SAME PAGE",
+         network_page("Range house", password_box("0123456789") + by_itself() +
+                      facts(("Signal", "Strong"), ("Security", "WPA2"), ("Address", "10.0.0.24")),
+                      [("Forget", "", False)])),
+        ("THE FIRST TIME: NOTHING JOINED YET",
+         wifi_framed(networks=[(n, k, lock, "") for n, k, lock, _ in HEARD], group="not connected", connected=False)),
+        ("OFF: NOTHING BUT THE SWITCH",
+         wifi_framed(False, group="off", note="Match files, the time and updates over Wi-Fi wait until it is on.")),
+        ("THE FIRMWARE'S UPDATE MOVES TO THIS STATION",
+         settings_framed("This station", value_box(DX, BODY_Y, DW, "Date and time • from Wi-Fi", "22 Dec 18:40") +
+                         kit.field_row(DX, BODY_Y + 112, DW, 96, "Firmware", "v1.6.0",
+                                       sub="up to date • tap to check again"),
+                         rows=[("Sound", "volume 50%"), ("Power", "82%"), ("Motion sensor", "from the station"),
+                               ("This station", "v1.6.0 • up to date"), ("The card", "12.4 GB free")],
+                         scrolled=(2 / 8, 5 / 8))),
     ]
     grid = (f'<div style="display:flex;flex-wrap:wrap;gap:28px 40px;width:1280px">'
             f'{"".join(kit._half(t, scr) for t, scr in halves)}</div>')
-    return (proposal(B25_TITLE, "The second way to give the station its network, beside the phone's: pick it from what the "
-                                "station hears, and type its password on the screen or the station's keyboard.") +
-            row(col(1280, frame_label("NOT SET UP: THE PHONE'S CODE, AND THE NEW WAY AT THE FOOT"), wifi_not_set_up()),
-                top=28) +
-            row(col(1280, frame_label("THE NETWORKS IT HEARS, THE STRONGEST FIRST; ONE OPENED"),
-                    networks_framed("Range house", new, [("Join", "", True)])), top=48) +
-            row(col(1280, frame_label("ITS PASSWORD, ON THE SCREEN'S KEYBOARD: SHOWN WHILE IT IS TYPED"),
-                    keyboard_over(networks_page("Range house", new), "Password, Range house", "Long-range")), top=48) +
-            row(grid, top=48) +
-            row(col(1280, frame_label("JOINED: BACK IN SETTINGS, AND THE WAY TO CHANGE IT LATER"), wifi_joined()), top=48))
+    return (proposal(B25_TITLE, "As phones have it: a switch, then the networks the station hears; a tap joins one. One "
+                                "page holds a network's password and settings, whichever way it is come to.") +
+            row(col(1280, frame_label("SETTINGS, WI-FI: THE ONE IN USE FIRST, THEN THE STRONGEST"), wifi_framed()), top=28) +
+            row(col(1280, frame_label("A NEW ONE TAPPED: ITS PAGE, READY FOR ITS PASSWORD"),
+                    network_page("Neighbour 5", password_box("", True) + by_itself() +
+                                 facts(("Signal", "Fair"), ("Security", "WPA2")), [("Join", "", True)])), top=48) +
+            row(col(1280, frame_label("WITHOUT THE STATION'S KEYBOARD, THE SCREEN'S COMES UP BY ITSELF"),
+                    keyboard_over(network_parts("Neighbour 5", new), "Password", "Long-range")), top=48) +
+            row(col(1280, frame_label("SET UP WITH A PHONE: A PAGE OF ITS OWN"), phone_page()), top=48) +
+            row(grid, top=48))
 
 
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),

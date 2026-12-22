@@ -763,7 +763,20 @@ REF = 232                               # T1, the first aimed: down the range on
 LW3 = 560
 KX3, KW3 = X0 + LW3 + GAP, CW - LW3 - GAP
 NORTH_WORDS = "rifle • 4 min ago"
-CURSOR = f'<span style="color:{ORANGE}">|</span>'
+# The one input box (st_input in the firmware). Open, what is typed goes into it: a box round it, its name in the box's
+# colour, a cursor that blinks; a value it held is marked whole, as the first key typed replaces it
+CURSOR = (f'<span style="display:inline-block;width:4px;height:1.15em;vertical-align:-0.2em;margin:0 3px;border-radius:2px;'
+          f'background:{ORANGE}"></span>')
+OPEN_LOOK = f"background:#fffffe;box-shadow:inset 0 0 0 4px {ORANGE};"
+
+
+def kept(value):
+    return f'<span style="background:{CURRENT}">{value}</span>{CURSOR}'
+
+
+def typed_within(value, unit):
+    """A value typed where it stands in a line of words: a target's range in its row."""
+    return (f'<span style="display:inline-block;padding:0 8px;border-radius:10px;{OPEN_LOOK}">{value}{CURSOR}{unit}</span>')
 
 
 def unit_clock(rel):
@@ -780,7 +793,7 @@ def target_holds(r, brg):
 
 def target_row(x, y, w, h, t, current=False, typing=None, north=True):
     tid, r, brg, how, _ = t
-    rng = f"{typing}{CURSOR} m" if typing is not None else f"{r} m" if r else tag("Range?", CAP)
+    rng = typed_within(typing, " m") if typing is not None else f"{r} m" if r else tag("Range?", CAP)
     if brg is None:
         where, how = "", "not aimed"
     elif north:
@@ -806,9 +819,20 @@ def field_row(x, y, w, h, caption, value, current=False, typing=False, sub=""):
     shown = f"{value}{CURSOR}" if typing else value
     right = stacked([(shown, VALUE, "#fff")] + ([(sub, CAP, CAPTION)] if sub else []), pad=0, align="flex-end")
     inner = (f'<div style="height:100%;display:flex;align-items:center;padding:0 20px;box-sizing:border-box;'
-             f'justify-content:space-between;gap:16px"><div style="font-size:{BODY}px;white-space:nowrap">{caption}'
+             f'justify-content:space-between;gap:16px"><div style="font-size:{BODY}px;white-space:nowrap;'
+             f'{f"color:{ORANGE}" if typing else ""}">{caption}'
              f'</div><div style="min-width:0">{right}</div></div>')
+    if typing:
+        return card(x, y, w, h, inner, "#fffffe", style=OPEN_LOOK)
     return card(x, y, w, h, inner, CURRENT if current else GREY, focus=current)
+
+
+def input_box(x, y, w, caption, value, typing=False, refused=""):
+    """An input box with its name over what is typed (st_input, over): the weather's values, a password, a name."""
+    top = tag(refused, CAP, pad=6) if refused else caption
+    lines = stacked([(top, CAP, ORANGE if typing else CAPTION), (f"{value}{CURSOR}" if typing else value or "&nbsp;",
+                                                                 VALUE, "#fff")])
+    return card(x, y, w, 96, lines, "#fffffe" if typing else GREY, style=OPEN_LOOK if typing else "")
 
 
 def from_above(w, h, targets=KYL, needle=None, north=True):
@@ -996,9 +1020,8 @@ REMOVED = [("6.5cm-140-26 old barrel", "6.5 Creedmoor • removed 30 Nov"), ("22
 
 
 def find_box(x, y, w, typed, count):
-    words = (f'{typed}<span style="color:{ORANGE}">|</span>' if typed else
-             f'<span style="color:{CAPTION}">Type to find a rifle</span>')
-    return card(x, y, w, 96, f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
+    words = f'{typed}{CURSOR}' if typed else f'{CURSOR}<span style="color:{CAPTION}">Find a rifle</span>'
+    return card(x, y, w, 96, bg="#fffffe", style=OPEN_LOOK, inner=f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
                              f'padding:0 20px;font-size:{BODY}px"><div>{words}</div><div style="font-size:{CAP}px;'
                              f'color:{CAPTION}">{count}</div></div>')
 

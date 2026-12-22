@@ -443,11 +443,20 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   list and the open one beside it, so a tap by mistake opens one and never loads it. The one in use first, with Start, no
   card needed; another says how to come back to the list, as it can't itself. The station's way there is one row in
   Settings, which closes the station and opens the same list: one list, not two.
-- **35.25 Joining a network** (drawn 2026-12-22, a proposal; the owner: "given the Tab5 has big screen, I want you to add
-  the secondary way to provision the unit"): beside the phone's code, a list of the networks the station hears, and the
-  password typed on the screen or on its keyboard. Networks joined before are kept, several of them (home, a phone's
-  hotspot at the range), and joined by themselves, the strongest first; their passwords are to stay in the Tab5, never in
-  the settings the loader keeps on the card. The screen's keyboard gets a layer of symbols, which it lacks for a password.
+- **35.25 Wi-Fi** (drawn 2026-12-22, a proposal). The owner: "given the Tab5 has big screen, I want you to add the
+  secondary way to provision the unit"; then, on the first drawing, "refer to the android/ios design": a switch for Wi-Fi,
+  the networks heard under it; setting up with the phone a step of its own, beside the button for a hidden network's name;
+  and one page for a network's password and settings, "shared by all path, including first time setup or change of wifi".
+  A tap joins one joined before; its i opens its page. Several are kept (home, a phone's hotspot at the range); their
+  passwords are to stay in the Tab5, never in the settings the loader keeps on the card. The screen's keyboard gets a layer
+  of symbols, which it lacks for a password. The firmware's update moves from Wi-Fi to This station.
+- **One input box** (`st_input`, built 2026-12-22; its states on 35.18). The owner: "I cannot tell if the input box is
+  focused or not, no blink cursor or box of selection". Every place that takes typing is the one box, open where the
+  typing goes and nowhere else: a box round it, its name in the box's colour, a cursor that blinks; the value it held is
+  marked whole, as the first key typed replaces it. With the keyboard on, a page opens its box by itself (Find, the first
+  target without a range, the first weather value missing), and the keys that reach a box open it; before, a weather
+  value could wear the keys' ring and take none of them. Without the keyboard no box is open but the one its numpad or
+  keyboard types into.
 
 **The frame (35.18, 2026-12-20).** Every page has two parts. **The rail** on the right, 208 px wide: up to four actions,
 the first the page's main action in orange (one or none), built from the page, so it replaces the parts' fixed
