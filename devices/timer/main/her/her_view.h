@@ -34,7 +34,17 @@ void her_view_pause(bool pause);
 /* An expression of her pack's ("calm", "happy", "laugh"...); false when she has none of that name */
 bool her_view_express(const char *name);
 
+/* How she is on this screen, until told otherwise: `first` for ms (NULL: not), then `rest` */
+void her_view_be(const char *first, uint32_t ms, const char *rest);
+
+/* She looks aside for ms: "left", "right", "up" or "down" */
+void her_view_look(const char *where, uint32_t ms);
+
+/* Dimmed: 0 (as she is) to 255 (black); composed again only when it changes */
 void her_view_dim(uint8_t dim);
+
+/* The dark closed in from the rim to `radius` px of the middle; 0: none */
+void her_view_dark(uint16_t radius);
 
 /* A touch on her at (x, y) of the round: she reacts by where it is (scripted). Returns the place in words ("your
  * nose"), NULL when she is not shown */

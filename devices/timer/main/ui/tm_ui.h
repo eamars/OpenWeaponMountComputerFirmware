@@ -30,5 +30,9 @@ void tm_ui_power_menu(void);
 /* Her face behind the screens, or not; dim 0 (none) to 255 */
 void tm_ui_her(bool on, uint8_t dim);
 
+/* When the beep comes, as the Start setting has it: before Start is pressed, or after; and PRS's warnings */
+const char *tm_ui_start_words(const tm_run_t *r, bool after);
+const char *tm_ui_warn_words(void);
+
 /* A button pressed (held: Blue held 1 s, after its press): it does what its word on the rim says. In the run's task */
 void tm_ui_button(tm_button_t button, bool held);

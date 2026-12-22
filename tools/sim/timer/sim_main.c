@@ -152,6 +152,11 @@ static int play(char *script) {
             st.gun = (uint8_t)atoi(step + 4);
             tm_settings_set(&st);
             tm_platform_shot_line(tm_gun_line_db((tm_gun_t)st.gun));
+        } else if (strncmp(step, "bat=", 4) == 0) {     /* the battery, percent: before what shows it */
+            sim_timer_battery(atoi(step + 4));
+            tk_rebuild_soon();
+        } else if (strcmp(step, "hello") == 0) {        /* past her hello */
+            pass(3600);
         } else if (strncmp(step, "idle=", 5) == 0) {    /* dark after that many ms */
             tm_ui_idle_after((uint32_t)atoi(step + 5));
         } else if (strcmp(step, "red") == 0) {          /* the red button held */
@@ -184,6 +189,7 @@ static int snaps(const char *out, int n, char **items) {
             *script++ = '\0';
         }
         sim_timer_set_ms(1000);
+        sim_timer_battery(82);
         tm_settings_load();
         wear();
         tm_run_init();

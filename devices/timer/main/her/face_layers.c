@@ -348,12 +348,59 @@ void face_layers_dim(uint8_t dim) {
     s_keep = (uint16_t)(256 - dim);
 }
 
-static void dim_row(uint16_t *px, int32_t n) {
-    const uint32_t k = s_keep;
+static uint16_t s_dark;
+#define DARK_SOFT   120         /* px from as she is to dark, half of it inside the radius */
+#define DARK_STEPS  60
+
+void face_layers_dark(uint16_t radius) {
+    s_dark = radius;
+}
+
+static void dim_row(uint16_t *px, int32_t n, uint32_t k) {
     for (int32_t i = 0; i < n; i++) {
         const uint32_t c = px[i];
         const uint32_t r = ((c >> 11) * k) >> 8, g = (((c >> 5) & 0x3F) * k) >> 8, b = ((c & 0x1F) * k) >> 8;
         px[i] = (uint16_t)((r << 11) | (g << 5) | b);
+    }
+}
+
+/* A row's pixels x1 to x2 kept by how far each is from the middle: rings of one share, from the soft edge's inside out */
+static void dark_row(uint16_t *px, int32_t x1, int32_t x2, int32_t y) {
+    const float cx = (fl.w - 1) / 2.f, dy = (float) y - (fl.h - 1) / 2.f;
+    int32_t in1 = x2 + 1, in2 = x1 - 1;         /* what the rings before covered: in1 to in2, none yet */
+    bool any = false;
+    for (int s = 0; s <= DARK_STEPS; s++) {
+        int32_t a = x1, b = x2;                 /* the last ring: everything left */
+        if (s < DARK_STEPS) {
+            const float radius = (float) s_dark - DARK_SOFT / 2.f + (float) DARK_SOFT * s / DARK_STEPS;
+            const float half2 = radius * radius - dy * dy;
+            if (radius <= 0 || half2 <= 0) {
+                continue;
+            }
+            const float half = sqrtf(half2);
+            a = LV_MAX(x1, (int32_t) ceilf(cx - half));
+            b = LV_MIN(x2, (int32_t) floorf(cx + half));
+            if (b < a) {
+                continue;
+            }
+        }
+        const float t = 1.f - (float) s / DARK_STEPS;
+        const uint32_t keep = (uint32_t) ((float) s_keep * t * t * (3.f - 2.f * t));
+        if (!any) {
+            in1 = b + 1;
+            in2 = b;
+            any = true;
+        }
+        if (keep < 256) {
+            if (in1 > a) {
+                dim_row(&px[a], in1 - a, keep);
+            }
+            if (b > in2) {
+                dim_row(&px[in2 + 1], b - in2, keep);
+            }
+        }
+        in1 = LV_MIN(in1, a);
+        in2 = LV_MAX(in2, b);
     }
 }
 
@@ -443,8 +490,10 @@ static void compose(const item_t *items, int n, const lv_area_t *r) {
                 line[x] = a >= 250 ? rgb[x] : blend(rgb[x], line[x], a);
             }
         }
-        if (s_keep < 256) {
-            dim_row(&line[x1], x2 - x1 + 1);
+        if (s_dark) {
+            dark_row(line, x1, x2, y);
+        } else if (s_keep < 256) {
+            dim_row(&line[x1], x2 - x1 + 1, s_keep);
         }
         memcpy(&fl.frame[y * fl.w + x1], &line[x1], (size_t) (x2 - x1 + 1) * 2);
     }

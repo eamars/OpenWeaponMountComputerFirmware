@@ -61,6 +61,9 @@ bool face_layers_iris(const char *seed, int side, float *x, float *y);
 
 // The timer's: her frame dimmed by `dim` (0: as she is, 255: black) from the next frame composed on
 void face_layers_dim(uint8_t dim);
+// The timer's: the dark closed in from the rim to `radius` px of the round's middle, soft at its edge (0: none), from
+// the next frame composed on
+void face_layers_dark(uint16_t radius);
 
 // What composing has cost since the previous call: frames composed, their mean and longest time, the mean share of
 // the screen, for the log

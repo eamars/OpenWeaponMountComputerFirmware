@@ -93,6 +93,15 @@ void tm_run_set_hit(uint32_t shot, bool hit);
 uint32_t tm_run_counted(const tm_run_t *r);
 const tm_shot_t *tm_run_last(const tm_run_t *r);
 
+/* PRS: a stage's score so far, of the shots that count */
+typedef struct {
+    uint32_t in_time;
+    uint32_t hits;                  /* of those in time */
+    uint32_t late;
+    uint32_t last_in_time_ms;       /* 0 when none */
+} tm_tally_t;
+tm_tally_t tm_run_tally(const tm_run_t *r);
+
 /* What the run is told */
 /* A press, as it goes down; held: the same press still down 1 s later (it matters only for PRS's Stop) */
 void tm_run_button(tm_button_t button, bool held);

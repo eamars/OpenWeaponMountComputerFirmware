@@ -2,6 +2,9 @@
  "about": "How a face of layers moves (ADR-007's animation stage), for every character unless her own characters/<name>/animation.json changes part of it. animation.py checks it against her layer set and compiles it into her face pack, which the board reads. Times in ms.",
  "expressions": {
   "about": "Each expression as the seed of each part. glances: she looks around with it. turn: her head's small turn with it, [across, up-down] as a share of a full turn (+ is right and down on the screen). when: what it shows, for whichever agent chooses her face; an expression without it is not offered.",
+  "listen": {"eyeL": "closed", "eyeR": "closed", "brows": "calm", "mouth": "calm", "face": "calm", "glances": false, "turn": [0.35, 0.25], "when": "the timer's: her eyes shut, listening for the beep"},
+  "beep": {"eyeL": "surprised", "eyeR": "surprised", "brows": "surprised", "mouth": "talk_a", "face": "calm", "glances": false, "turn": [0, -0.4], "when": "the timer's: the beep, her eyes and her mouth open with it"},
+  "focus": {"eyeL": "thinking", "eyeR": "thinking", "brows": "calm", "mouth": "calm", "face": "calm", "glances": false, "when": "the timer's: a string or a stage, her eyes on it"},
   "neutral": {"eyeL": "calm", "eyeR": "calm", "brows": "calm", "mouth": "calm", "face": "calm", "glances": true, "when": "at rest, calm"},
   "happy": {"eyeL": "happy", "eyeR": "happy", "brows": "happy", "mouth": "happy", "face": "calm", "turn": [0, -0.3], "when": "pleased, a happy smile with your eyes closed"},
   "laugh": {"eyeL": "laugh", "eyeR": "laugh", "brows": "laugh", "mouth": "laugh", "face": "calm", "turn": [0, -0.3], "when": "something is funny"},

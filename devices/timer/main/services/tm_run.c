@@ -87,6 +87,24 @@ uint32_t tm_run_counted(const tm_run_t *r) {
     return n;
 }
 
+tm_tally_t tm_run_tally(const tm_run_t *r) {
+    tm_tally_t t = {0};
+    for (uint32_t i = 0; i < r->shots; i++) {
+        const tm_shot_t *s = &r->shot[i];
+        if (s->out) {
+            continue;
+        }
+        if (s->late) {
+            t.late++;
+        } else {
+            t.in_time++;
+            t.hits += s->hit;
+            t.last_in_time_ms = s->at_ms;
+        }
+    }
+    return t;
+}
+
 const tm_shot_t *tm_run_last(const tm_run_t *r) {
     for (uint32_t i = r->shots; i > 0; i--) {
         if (!r->shot[i - 1].out) {

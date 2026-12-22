@@ -7,6 +7,7 @@
 #include <stdio.h>
 
 #include "plex_fonts.h"
+#include "tm_her.h"
 #include "tm_platform.h"
 
 #define HINT_R          198             /* the button words' baseline */
@@ -65,17 +66,36 @@ void tk_middle(const char *words) {
 
 /* "Working": three dots after a caption, fading (the boards' 1, 0.55 and 0.25 of the caption's colour) */
 void tk_working(int y, const char *words) {
+    static const uint8_t STANDARD[3] = {255, 140, 64}, HERS[3] = {255, 200, 150};       /* over her, never too dark */
+    const uint8_t *share = tm_her_on() ? HERS : STANDARD;
+    const lv_color_t ink = lv_color_hex(TK_CAPTION), ground = lv_color_hex(tk_colour(TK_ROLE_GROUND));
     char line[96];
-    snprintf(line, sizeof line, "%s #bdbdbd \xE2\x80\xA2# #686868 \xE2\x80\xA2# #2f2f2f \xE2\x80\xA2#", words);
+    int n = snprintf(line, sizeof line, "%s", words);
+    for (int i = 0; i < 3 && n < (int)sizeof line; i++) {
+        lv_color_t c = lv_color_mix(ink, ground, share[i]);
+        n += snprintf(line + n, sizeof line - (size_t)n, " #%02x%02x%02x \xE2\x80\xA2#", c.red, c.green, c.blue);
+    }
     lv_obj_t *l = tk_caption(y, line);
     lv_label_set_recolor(l, true);
 }
 
+#define BATTERY_LOW     10
+
+bool tk_battery_low(void) {
+    int pct = tm_platform_battery_pct();
+    return pct >= 0 && pct < BATTERY_LOW;
+}
+
 void tk_battery(void) {
     int pct = tm_platform_battery_pct();
-    if (pct >= 0) {
-        char words[16];
-        snprintf(words, sizeof words, "%d%%", pct);
+    if (pct < 0) {
+        return;
+    }
+    char words[16];
+    snprintf(words, sizeof words, "%d%%", pct);
+    if (pct < BATTERY_LOW) {
+        tk_tag_words(16, words);
+    } else {
         tk_caption(26, words);
     }
 }
@@ -85,9 +105,9 @@ static void pill_cb(lv_event_t *e) {
     tk_open(TK_PAGE_MENU, 0);
 }
 
-/* The way into the menu: the timer's name at the foot, a target 220 x 96 */
-void tk_pill(const char *name) {
-    lv_obj_t *p = tk_target(TM_ROUND_R - 110, TK_PILL_Y, 220, 96, 48, pill_cb, 0);
+/* The way into the menu: the timer's name, on a target w wide */
+static lv_obj_t *way_in(const char *name, int y, int w, int h) {
+    lv_obj_t *p = tk_target(TM_ROUND_R - w / 2, y, w, h, h / 2, pill_cb, 0);
     lv_obj_set_flex_flow(p, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(p, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(p, 10, 0);
@@ -102,6 +122,18 @@ void tk_pill(const char *name) {
     lv_obj_set_style_line_color(down, lv_color_hex(TK_WHITE), 0);
     lv_obj_set_style_line_rounded(down, true, 0);
     lv_obj_set_style_translate_y(down, 2, 0);
+    return p;
+}
+
+void tk_pill(const char *name) {
+    way_in(name, TK_PILL_Y, 220, 96);
+}
+
+/* 48 px tall over her hair, taking a finger as tall as a row */
+void tk_name_tag(const char *name) {
+    lv_point_t size;
+    lv_text_get_size(&size, name, &plex_32, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_obj_set_ext_click_area(way_in(name, 62, (int)size.x + 70, 48), 24);
 }
 
 /* The board's degrees (clockwise from 12) as LVGL's (clockwise from 3 o'clock) */
@@ -181,6 +213,22 @@ lv_obj_t *tk_tag_words(int y, const char *words) {
     lv_label_set_text(t, words);
     lv_obj_align(t, LV_ALIGN_TOP_MID, 0, y);
     return t;
+}
+
+void tk_caption_tag(int y, const char *words, const char *tag) {
+    lv_obj_t *line = lv_obj_create(tk_round);
+    lv_obj_remove_style_all(line);
+    lv_obj_set_size(line, TM_ROUND_D, LV_SIZE_CONTENT);
+    lv_obj_set_pos(line, 0, y);
+    lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(line, 14, 0);
+    lv_obj_set_clickable(line, false);
+    lv_obj_t *t = lv_label_create(line);
+    lv_obj_set_style_text_font(t, &plex_24, 0);
+    lv_obj_set_style_text_color(t, lv_color_hex(TK_CAPTION), 0);
+    lv_label_set_text(t, words);
+    lv_obj_set_parent(tk_tag_words(0, tag), line);
 }
 
 void tk_mmss(char *out, size_t size, uint32_t ms, bool tenths) {

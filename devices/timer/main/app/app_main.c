@@ -29,6 +29,8 @@
 static const char *TAG = "timer";
 
 /* The LVGL task's stack: a screen is built whole in it, and a copy of the screen (snap) is drawn in it */
+#define FADE_STEPS      12
+#define FADE_STEP_MS    40
 #define LVGL_TASK_STACK (16 * 1024)
 
 /* The panel is lit once its first frame is drawn: before that its memory shows noise */
@@ -80,7 +82,12 @@ void app_main(void) {
             lv_async_call(ui_start, NULL);
             lvgl_port_unlock();
             vTaskDelay(pdMS_TO_TICKS(150));
-            tm_platform_brightness(tm_settings()->brightness);
+            for (int i = 1; i <= FADE_STEPS; i++) {     /* the light comes up, as the unit's */
+                lvgl_port_lock(0);
+                tm_platform_brightness((uint8_t)(tm_settings()->brightness * i / FADE_STEPS));
+                lvgl_port_unlock();
+                vTaskDelay(pdMS_TO_TICKS(FADE_STEP_MS));
+            }
         } else {
             tm_board_buttons_start(button_log_cb, NULL);    /* no face to take them: the log shows them */
         }

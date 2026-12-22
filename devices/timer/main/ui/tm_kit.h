@@ -82,10 +82,13 @@ void tk_number(const char *figures, uint32_t colour);
 void tk_middle(const char *words);
 void tk_working(int y, const char *words);
 void tk_battery(void);
+bool tk_battery_low(void);                      /* under 10%: a tag to look at */
 void tk_pill(const char *name);
+void tk_name_tag(const char *name);             /* the same way in, at the top: the girls' skins */
 lv_obj_t *tk_arc(int r, int width, int from, int to, uint32_t colour, bool rounded);
 void tk_figures_tag(void);
 lv_obj_t *tk_tag_words(int y, const char *words);
+void tk_caption_tag(int y, const char *words, const char *tag);     /* a caption and a tag beside it, centred */
 void tk_hints(const char *yellow, tk_job_t yellow_job, const char *blue, tk_job_t blue_job);
 tk_job_t tk_job(tm_button_t button);
 void tk_mmss(char *out, size_t size, uint32_t ms, bool tenths);

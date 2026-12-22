@@ -31,6 +31,10 @@ void tm_platform_beep(uint32_t hz, uint32_t ms) {
     tm_run_beep_started(tm_platform_samples());
 }
 
+void sim_timer_battery(int pct) {
+    s_battery = pct;
+}
+
 int tm_platform_battery_pct(void) {
     return s_battery;
 }

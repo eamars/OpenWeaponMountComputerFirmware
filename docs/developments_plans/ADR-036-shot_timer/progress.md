@@ -346,3 +346,19 @@ looks off and flashes green is not off but in download mode: two quick presses o
   is cleared at the start. 14 restarts in a row, all clean.
 - At every start since the first, the expander refused the writes that switch the amplifier and the motor off: it answers
   nothing for some ms after the panel's reset. It is waited for (20 ms).
+
+**Her own screens** (board 36.10; `ui/tm_her.c`)
+- In a girl's skin the same states, numbers and buttons as Standard's, arranged around her: the timer's name a tag at the
+  top, her words in bubbles, the caption and the battery at the foot. As she is while nothing is read over her (hello,
+  Ready, Standby, the beep), at half behind figures and pages.
+- She says hello with the timer's name for 3.4 s after a start; Blue goes on at once. Standby: her eyes shut and the
+  dark closes in at one pace, whatever the wait. The beep: her eyes and mouth open, a ripple goes out. A string is a dial,
+  each shot ringed as it lands, and she looks toward it; a stage her wreath, a petal for every 3 s (30 at most: a
+  longer stage's are worth more), red from 10 s; the score the wreath again, with a burst and a laugh for a clean stage.
+- Three expressions of the timer's own (`listen`, `beep`, `focus`) are made of parts her pack already had.
+- Differs from the board: Ready is two presses, so "Ready, then Start" comes first and "Ready" after the first; the dial
+  is 6 px further in (180), where its dots clear the buttons' words.
+- Measured on the StopWatch in Claude's skin: 8 drilled shots, each -1 ms. Standby 54 ms a frame of hers on average (78
+  at most), 10 a second; a string 21 ms a refresh; 2.9 MB of PSRAM and 92 KB of internal RAM free.
+- **Low battery** (board 36.5), in every skin: under 10% its place becomes a tag to look at. It was not built before.
+- The screen's light comes up over half a second at a start, as the unit's.

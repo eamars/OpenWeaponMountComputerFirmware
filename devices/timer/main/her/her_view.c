@@ -108,8 +108,11 @@ static struct {
     const expression_t *mood, *expr, *shown;
     uint32_t react_until, emotion_until;
     const char *gaze;
+    bool told;                          /* where she looks was told (her_view_look), not her own glance */
     uint32_t next_glance, next_blink;
 } fv;
+static uint8_t s_dim;                   /* what her frame holds */
+static uint16_t s_dark;
 
 static uint32_t rand_between(uint32_t lo, uint32_t hi) {
     const uint32_t r = esp_random();
@@ -295,7 +298,7 @@ static void layers_show(bool all) {
 static void layers_rest(void) {
     const expression_t *e = fv.shown;
     const look_t *look = NULL;
-    for (size_t i = 0; e->gaze && fv.gaze != NULL && i < anim.looks_n; i++) {
+    for (size_t i = 0; (e->gaze || fv.told) && fv.gaze != NULL && i < anim.looks_n; i++) {
         if (strcmp(anim.looks[i].name, fv.gaze) == 0) {
             look = &anim.looks[i];
         }
@@ -462,6 +465,7 @@ static void tick_cb(lv_timer_t *t) {
     }
     if ((int32_t)(now - fv.next_glance) >= 0) {
         fv.gaze = fv.gaze == NULL && anim.looks_n > 0 ? anim.looks[esp_random() % anim.looks_n].name : NULL;
+        fv.told = false;
         fv.next_glance = now + (fv.gaze ? rand_between(anim.glance_look[0], anim.glance_look[1])
                                         : rand_between(anim.glance_rest[0], anim.glance_rest[1]));
         layers_rest();
@@ -613,12 +617,13 @@ void her_view_create(lv_obj_t *parent, uint8_t dim) {
     lv_obj_set_pos(fv.base, TM_ROUND_X, TM_ROUND_Y);
     lv_image_set_src(fv.base, &s_dsc);
     lv_obj_move_to_index(fv.base, 0);
-    static uint8_t composed_dim;            /* the dim her frame holds */
-    if (held && composed_dim != dim) {
+    if (held && (s_dim != dim || s_dark != 0)) {
         held = false;
     }
-    composed_dim = dim;
+    s_dim = dim;
+    s_dark = 0;
     face_layers_dim(dim);
+    face_layers_dark(0);
     fv.mood = fv.expr = fv.shown = find_expression("smile") ? find_expression("smile") : &s_exprs[0];
     const uint32_t now = lv_tick_get();
     fv.spring_ms = now;
@@ -665,11 +670,45 @@ bool her_view_express(const char *name) {
     return true;
 }
 
+void her_view_be(const char *first, uint32_t ms, const char *rest) {
+    const expression_t *r = find_expression(rest), *f = first ? find_expression(first) : NULL;
+    if (!fv.ready || !r) {
+        return;
+    }
+    fv.mood = fv.expr = r;
+    fv.emotion_until = 0;
+    const uint32_t now = lv_tick_get();
+    fv.react_until = f ? now + ms : 0;
+    fv.next_blink = now + (f && ms > 1500 ? ms : 1500);        /* no blink on the change itself: the beep's eyes are open */
+    show_expression(f ? f : r);
+}
+
+void her_view_look(const char *where, uint32_t ms) {
+    if (!fv.ready) {
+        return;
+    }
+    fv.gaze = where;
+    fv.told = true;
+    fv.next_glance = lv_tick_get() + ms;
+    layers_rest();
+}
+
 /* Dimmed in her frame as it is composed (face_layers_dim): the screen copies her, never blends her */
 void her_view_dim(uint8_t dim) {
-    if (fv.ready) {
-        lv_obj_t *parent = lv_obj_get_parent(fv.base);
-        her_view_create(parent, dim);
+    if (fv.ready && (dim != s_dim || s_dark != 0)) {
+        s_dim = dim;
+        s_dark = 0;
+        face_layers_dim(dim);
+        face_layers_dark(0);
+        layers_show(true);
+    }
+}
+
+void her_view_dark(uint16_t radius) {
+    if (fv.ready && radius != s_dark) {
+        s_dark = radius;
+        face_layers_dark(radius);
+        layers_show(true);
     }
 }
 

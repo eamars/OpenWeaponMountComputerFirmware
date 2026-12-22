@@ -17,6 +17,7 @@
 #include "freertos/task.h"
 #include "tm_audio.h"
 #include "tm_board.h"
+#include "wifi_port.h"
 #include "her_view.h"
 #include "tm_display.h"
 #include "tm_network.h"
@@ -47,8 +48,9 @@ void tm_platform_test_beep(void) {
 }
 
 void tm_platform_identity(char *name, size_t name_size, char *version, size_t version_size) {
-    tm_network_t n = tm_network();
-    snprintf(name, name_size, "%s", n.host);
+    char number[16];
+    unit_number(number, sizeof number);         /* the network's name, known before the network is up */
+    snprintf(name, name_size, "%s%s", wifi_port_host_prefix(), number);
     snprintf(version, version_size, "%s", esp_app_get_description()->version);
 }
 

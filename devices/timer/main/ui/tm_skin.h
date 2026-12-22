@@ -19,6 +19,8 @@ typedef enum {
     TK_ROLE_DANGER,             /* a target that ends what is going on */
     TK_ROLE_LEVEL,              /* what the microphone hears now */
     TK_ROLE_LINE,               /* the level a shot must reach; her own colour */
+    TK_ROLE_PETAL,              /* her wreath's, and its light */
+    TK_ROLE_PETAL_IN,
     TK_ROLES,
 } tk_role_t;
 
