@@ -6,7 +6,8 @@ else()
     set(RESOLVER_SRCS "resolver_none.c")
 endif()
 
+# resolver_rifle.c: the care every device that uses it needs, over either
 idf_component_register(
-    SRCS ${RESOLVER_SRCS}
+    SRCS "resolver_rifle.c" ${RESOLVER_SRCS}
     INCLUDE_DIRS "include"
-    REQUIRES esp_common)
+    REQUIRES esp_common freertos)

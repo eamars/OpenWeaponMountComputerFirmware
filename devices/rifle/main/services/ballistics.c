@@ -14,6 +14,7 @@
 #include "app_cfg.h"
 #include "common.h"
 #include "kestrel_service.h"
+#include "resolver_rifle.h"
 
 #define TAG "Ballistics"
 #define RIFLE_NAMESPACE "RIFLE"            // step 1's one rifle: read once, into the kept rifles
@@ -134,11 +135,9 @@ static void check_against_kestrel(const kl_live_t * live) {
         .wind_from_deg = live->wind_direction_deg,
     };
     resolver_holds_t holds = {0};
-    xSemaphoreTake(scratch_mutex, portMAX_DELAY);    // the resolver, one caller at a time
     int64_t start = esp_timer_get_time();
-    esp_err_t ret = resolver_solve(&weather, &shot, &holds);
+    esp_err_t ret = resolver_holds(&weather, &shot, &holds);
     uint32_t took_ms = (uint32_t) ((esp_timer_get_time() - start) / 1000);
-    xSemaphoreGive(scratch_mutex);
 
     ESP_LOGI(TAG, "check: %.0f m, inclination %.1f deg, fire %.0f deg, wind %.1f/%.1f m/s from %.0f deg, %.1f C, "
              "%.1f hPa, %.0f %%, latitude %.2f", live->range_m, live->inclination_deg, live->direction_of_fire_deg,
@@ -165,10 +164,10 @@ static esp_err_t save_slot(int index) {
 }
 
 
-// Decode a rifle for the resolver: the one in use from now on. Under the resolver's lock
+// Decode a rifle for the resolver: the one in use from now on. Not in the middle of a stage being worked out
 static esp_err_t set_resolver_rifle(const uint8_t * record, size_t len, resolver_rifle_info_t * info) {
     xSemaphoreTake(scratch_mutex, portMAX_DELAY);
-    const esp_err_t ret = resolver_set_rifle(record, len, info);
+    const esp_err_t ret = resolver_rifle_use(record, len, info);
     xSemaphoreGive(scratch_mutex);
     return ret;
 }
@@ -205,23 +204,12 @@ static void set_in_use(int index, const resolver_rifle_info_t * info, bool chang
 }
 
 
-// The resolver holds the rifle in use again, after a record that did not decode or was only looked at. rifle_mutex held
-static void reload_rifle_in_use(void) {
-    const int using = ballistics_rifle_in_use();
-    if (using >= 0 && slots[using].have) {
-        resolver_rifle_info_t info;
-        ESP_ERROR_CHECK_WITHOUT_ABORT(set_resolver_rifle(slots[using].record, sizeof(slots[using].record), &info));
-    }
-}
-
-
 // A rifle received (read from the Kestrel, or sent by the app): kept, and in use. Its name's place, else an empty
 // one, else the one received longest ago. rifle_mutex held
 static esp_err_t take_rifle(const uint8_t * record, size_t len, kestrel_gun_source_t source, bool replace_kept) {
     resolver_rifle_info_t info;
     esp_err_t ret = set_resolver_rifle(record, len, &info);
     if (ret != ESP_OK) {
-        reload_rifle_in_use();
         return ret;
     }
     // The app's Override: the kept rifles go once this one is known to be good
@@ -311,7 +299,6 @@ esp_err_t ballistics_use_rifle(int index) {
     const esp_err_t ret = set_resolver_rifle(slots[index].record, sizeof(slots[index].record), &info);
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "kept rifle %d does not decode: %s", index, esp_err_to_name(ret));
-        reload_rifle_in_use();
     }
     else {
         ESP_LOGI(TAG, "rifle %s in use, kept as %d", info.name, index);
@@ -332,6 +319,7 @@ esp_err_t ballistics_delete_rifle(int index) {
     note_slot_info(index, NULL);
     const esp_err_t ret = save_slot(index);
     if (ballistics_rifle_in_use() == index) {
+        resolver_rifle_none();
         set_in_use(-1, NULL, true);
     }
     xSemaphoreGive(rifle_mutex);
@@ -370,21 +358,10 @@ HEAPS_CAPS_ATTR static resolver_rifle_info_t list_info[KESTREL_GUN_LIST_MAX];
 static bool list_known[KESTREL_GUN_LIST_MAX];
 
 
-// On the Kestrel service's task, as each gun is read for picking. Working one out makes it the resolver's rifle, so
-// the one in use is put back under the same lock: no solve in between sees the listed gun
+// On the Kestrel service's task, as each gun is read for picking
 static void on_gun_listed(int slot, const uint8_t * record) {
     resolver_rifle_info_t info;
-    resolver_rifle_info_t in_use_info;
-    xSemaphoreTake(rifle_mutex, portMAX_DELAY);     // the rifle in use does not change under this
-    const int using = ballistics_rifle_in_use();
-    xSemaphoreTake(scratch_mutex, portMAX_DELAY);
-    const esp_err_t ret = resolver_set_rifle(record, KL_GUN_RECORD_SIZE, &info);
-    if (using >= 0 && slots[using].have) {
-        ESP_ERROR_CHECK_WITHOUT_ABORT(resolver_set_rifle(slots[using].record, sizeof(slots[using].record),
-                                                         &in_use_info));
-    }
-    xSemaphoreGive(scratch_mutex);
-    xSemaphoreGive(rifle_mutex);
+    const esp_err_t ret = resolver_rifle_look(record, KL_GUN_RECORD_SIZE, &info);
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "listed gun in slot %d does not decode: %s", slot, esp_err_to_name(ret));
     }
@@ -762,7 +739,7 @@ void ballistics_solve_stage(int count, ballistics_answer_t * answers) {
             .wind2_ms = s->gust_x10 / 10.0f,
             .wind_from_deg = from_deg,
         };
-        a->result = resolver_solve(&air, &shot, &a->holds);
+        a->result = resolver_holds(&air, &shot, &a->holds);
     }
     xSemaphoreGive(scratch_mutex);
 }
@@ -770,10 +747,7 @@ void ballistics_solve_stage(int count, ballistics_answer_t * answers) {
 
 esp_err_t ballistics_resolver_solve(const resolver_weather_t * weather, const resolver_shot_t * shot,
                                     resolver_holds_t * holds) {
-    xSemaphoreTake(scratch_mutex, portMAX_DELAY);    // the resolver, one caller at a time
-    esp_err_t ret = resolver_solve(weather, shot, holds);
-    xSemaphoreGive(scratch_mutex);
-    return ret;
+    return resolver_holds(weather, shot, holds);
 }
 
 
@@ -823,11 +797,11 @@ esp_err_t ballistics_init(void) {
         heap_caps_free(old);
     }
     else {
-        // Each kept rifle's numbers for the list, the one in use last, so it is the resolver's
+        // Each kept rifle's numbers for the list
         for (int i = 0; i < BALLISTICS_RIFLE_MAX; i++) {
             resolver_rifle_info_t info;
             if (slots[i].have && i != rifles.in_use &&
-                set_resolver_rifle(slots[i].record, sizeof(slots[i].record), &info) == ESP_OK) {
+                resolver_rifle_look(slots[i].record, sizeof(slots[i].record), &info) == ESP_OK) {
                 note_slot_info(i, &info);
             }
         }
