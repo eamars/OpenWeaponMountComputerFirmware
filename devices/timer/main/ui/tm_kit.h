@@ -53,6 +53,8 @@ typedef enum {
     TK_PAGE_SETTINGS,
     TK_PAGE_SOUND,
     TK_PAGE_LOUDNESS,
+    TK_PAGE_TONE,               /* the finder; arg: what it is at, value: the tone found */
+    TK_PAGE_PAR,                /* IPSC: the par's editor */
     TK_PAGE_SCREEN,
     TK_PAGE_SKIN,
     TK_PAGE_BRIGHTNESS,
@@ -61,6 +63,8 @@ typedef enum {
     TK_PAGE_VERSION,
     TK_PAGE_REVIEW,
     TK_PAGE_SHOT,               /* arg: the shot */
+    TK_PAGE_OFF_AFTER,
+    TK_PAGE_GOING_OFF,          /* arg: 1 when it goes by itself, so a press calls it off */
     TK_PAGE_POWER,              /* the red button held: over any screen, a run's too */
 } tk_page_id_t;
 

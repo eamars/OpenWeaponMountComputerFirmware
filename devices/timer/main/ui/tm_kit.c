@@ -412,7 +412,10 @@ lv_obj_t *tk_list_row(int i, const char *label, const char *value, lv_event_cb_t
     lv_obj_t *c = stacked(row);
     if (value) {
         line(c, label, &plex_24, TK_CAPTION);
-        line(c, value, &plex_32, TK_WHITE);
+        lv_obj_t *v = line(c, value, &plex_32, TK_WHITE);
+        lv_obj_set_width(v, lv_pct(100));               /* longer than the row (a build's version): dots */
+        lv_obj_set_height(v, lv_font_get_line_height(&plex_32));
+        lv_label_set_long_mode(v, LV_LABEL_LONG_MODE_DOTS);
     } else {
         line(c, label, &plex_32, TK_WHITE);
     }

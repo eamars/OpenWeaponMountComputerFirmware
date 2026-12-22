@@ -55,7 +55,8 @@ typedef struct {
     bool beep_heard_pending;        /* Standby: the beep asked for, its first sample not yet reported */
     uint64_t standby_until;         /* Standby: the sample the beep is asked at */
     uint64_t late_until;            /* PRS after Time, in Ready: late shots still heard until this sample */
-    uint32_t warned;                /* PRS: the warnings given, bit 0 at 30 s left, bit 1 at 10 s, bit 2 Time */
+    uint32_t warned;                /* PRS: the warnings given, bit 0 at 30 s left, bit 1 at 10 s, bit 2 Time; IPSC: the
+                                     * par's beep, bit 0 */
     bool kept;                      /* the result came back after a restart */
     bool cut_short;                 /* kept: the run had not ended when the timer restarted */
 } tm_run_t;
@@ -73,6 +74,7 @@ typedef struct {
     uint8_t run;                    /* tm_kept_run_t */
     uint16_t shots;
     uint32_t string_no;
+    uint32_t at_s;                  /* tm_platform_clock_s when it was saved, 0 unknown */
     tm_shot_t shot[TM_RUN_MAX_SHOTS];
 } tm_kept_t;
 

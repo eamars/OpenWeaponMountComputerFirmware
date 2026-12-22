@@ -16,6 +16,7 @@
 #include <stdint.h>
 
 #include "esp_err.h"
+#include "tm_tone.h"
 
 #define TM_AUDIO_RATE   48000
 
@@ -51,6 +52,10 @@ esp_err_t tm_audio_drill(uint32_t clicks, uint32_t every_ms);
 
 /* A sweep from hz_from to hz_to over ms, logged as the microphone hears it */
 esp_err_t tm_audio_sweep(uint32_t hz_from, uint32_t hz_to, uint32_t ms, int volume);
+
+/* The sweep's points as the microphone heard them so far, at most `max`; running: it goes on. And stopped */
+int tm_audio_sweep_points(tm_sweep_point_t *out, int max, bool *running);
+void tm_audio_sweep_stop(void);
 
 /* Listen for s seconds (0 stops), a sound being anything over line_db (dBFS) */
 void tm_audio_listen(uint32_t seconds, float line_db);

@@ -124,6 +124,17 @@ static void result_time(void) {
     }
 }
 
+/* Strings are counted from 1 again on a new day: the first Start this long after the last run. No time of day is
+ * known, only the time between */
+#define NEW_DAY_S       (8 * 3600)
+
+static uint32_t s_last_at;              /* the clock at the last run saved, 0 unknown */
+
+static bool new_day(void) {
+    uint32_t now = tm_platform_clock_s();
+    return s_last_at && now && (now < s_last_at || now - s_last_at >= NEW_DAY_S);   /* less: the clock lost its power */
+}
+
 /* The run saved as it stands: at the beep, each shot, each call, its end and a change of timer */
 static void keep(tm_kept_run_t run) {
     static tm_kept_t k;
@@ -131,6 +142,7 @@ static void keep(tm_kept_run_t run) {
     k.run = (uint8_t)run;
     k.shots = (uint16_t)s_run.shots;
     k.string_no = s_run.string_no;
+    k.at_s = s_last_at = tm_platform_clock_s();
     memcpy(k.shot, s_run.shot, s_run.shots * sizeof k.shot[0]);
     tm_platform_keep(&k, offsetof(tm_kept_t, shot) + s_run.shots * sizeof k.shot[0]);
 }
@@ -142,6 +154,7 @@ static void restore(void) {
         return;
     }
     s_run.string_no = k.string_no;
+    s_last_at = k.at_s;
     if (k.run == TM_KEPT_NONE || k.shots > TM_RUN_MAX_SHOTS || k.timer != s_run.timer) {
         return;
     }
@@ -271,7 +284,7 @@ void tm_run_button(tm_button_t button, bool held) {
         break;
     case TM_STATE_ARMED:                        /* Start, on the RO's call; or Back */
         if (button == TM_BUTTON_BLUE) {
-            s_run.string_no++;
+            s_run.string_no = new_day() ? 1 : s_run.string_no + 1;
             to_standby();
         } else {
             s_run.state = TM_STATE_READY;
@@ -333,14 +346,14 @@ static void prs_tick(void) {
     tm_warn_t warn = (tm_warn_t)tm_settings()->prs_warnings;
     if (warn == TM_WARN_30_10 && left <= 30000 && !(s_run.warned & 1) && s_run.stage_ms > 30000) {
         s_run.warned |= 1;
-        tm_platform_beep(TM_BEEP_HZ, WARN_BEEP_MS);
+        tm_platform_beep(tm_beep_hz(), WARN_BEEP_MS);
     }
     if (warn != TM_WARN_NONE && left <= 10000 && !(s_run.warned & 2) && s_run.stage_ms > 10000) {
         s_run.warned |= 2;
-        tm_platform_beep(TM_BEEP_HZ, WARN_BEEP_MS);
+        tm_platform_beep(tm_beep_hz(), WARN_BEEP_MS);
     }
     if (left == 0) {
-        tm_platform_beep(TM_BEEP_HZ, TIME_BEEP_MS);        /* Time */
+        tm_platform_beep(tm_beep_hz(), TIME_BEEP_MS);        /* Time */
         s_run.late_until = s_run.beep_sample + (uint64_t)(s_run.stage_ms + PRS_AFTER_MS) * TM_SAMPLE_RATE / 1000;
         to_ready(true);
     }
@@ -351,7 +364,7 @@ void tm_run_tick(void) {
     if (s_run.state == TM_STATE_STANDBY) {
         if (!s_run.beep_heard_pending && now >= s_run.standby_until) {
             s_run.beep_heard_pending = true;
-            tm_platform_beep(TM_BEEP_HZ, TM_BEEP_MS);
+            tm_platform_beep(tm_beep_hz(), TM_BEEP_MS);
         }
         return;
     }
@@ -361,5 +374,8 @@ void tm_run_tick(void) {
     s_run.elapsed_ms = ms_since(s_run.beep_sample, now);   /* the clock: read by the face, never a change */
     if (s_run.timer == TM_TIMER_PRS) {
         prs_tick();
+    } else if (tm_settings()->par_ms && !(s_run.warned & 1) && s_run.elapsed_ms >= tm_settings()->par_ms) {
+        s_run.warned |= 1;
+        tm_platform_beep(tm_beep_hz(), TM_BEEP_MS);
     }
 }

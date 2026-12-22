@@ -29,6 +29,7 @@ Options: --note, --ip (the address announced; default: the one this machine uses
 The planning station (ADR-035) reads its own manifest, `/p1/station_manifest.json`, so a unit is never offered its
 firmware: --device station serves the station's build (devices/station/build) or its OTA package under that name.
     python scripts/ota_host.py --device station --force    # the station's build, to a station
+    python scripts/ota_host.py --device timer --force      # the shot timer's (ADR-036: timer_manifest.json)
 
 Plain HTTP and no image signing, as the firmware is built (CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP): run it only on a
 network you trust.
@@ -50,7 +51,7 @@ PORT = 8080
 PACKAGE_MANIFEST = "manifest.json"
 DEVICES = Path(__file__).resolve().parents[1] / "devices"
 # Each device's manifest on this host, by the name its firmware asks for (ota_port_manifest_name())
-MANIFEST_NAMES = {"rifle": "manifest.json", "station": "station_manifest.json"}
+MANIFEST_NAMES = {"rifle": "manifest.json", "station": "station_manifest.json", "timer": "timer_manifest.json"}
 
 
 def image_version(image):
@@ -100,7 +101,7 @@ def main():
     ap.add_argument("--write-manifest", help="write the build's manifest here, with --url, and exit")
     ap.add_argument("--url", help="with --write-manifest: the firmware's address on its release")
     ap.add_argument("--device", choices=sorted(MANIFEST_NAMES), default="rifle",
-                    help="whose firmware: the unit's (rifle, the default) or the planning station's")
+                    help="whose firmware: the unit's (rifle, the default), the planning station's or the shot timer's")
     ap.add_argument("--ip", default=None)
     ap.add_argument("--port", type=int, default=PORT)
     args = ap.parse_args()

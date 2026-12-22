@@ -49,6 +49,24 @@ const char *tm_ui_start_words(const tm_run_t *r, bool after) {
     return after ? "the beep 1 to 4 s after Start" : "the beep in 1 to 4 s";
 }
 
+const char *tm_ui_par_words(void) {
+    static char a[24];
+    const uint32_t ms = tm_settings()->par_ms;
+    if (!ms) {
+        return NULL;
+    }
+    snprintf(a, sizeof a, "par %u.%u s", (unsigned)(ms / 1000), (unsigned)(ms % 1000 / 100));
+    return a;
+}
+
+/* "IPSC", with the par when there is one */
+static void ipsc_caption(void) {
+    char a[40];
+    const char *par = tm_ui_par_words();
+    snprintf(a, sizeof a, par ? "IPSC \xC2\xB7 %s" : "IPSC", par);
+    tk_caption(TK_CAP_Y, a);
+}
+
 static void standby(const tm_run_t *r) {
     tk_text(TM_ROUND_R - 40, "Standby", &plex_64, TK_WHITE, 80);
     tk_working(TK_LINE_Y, tm_ui_start_words(r, false));
@@ -83,7 +101,7 @@ static void ipsc(const tm_run_t *r) {
     }
     tk_battery();
     if (r->state == TM_STATE_ARMED) {           /* made ready: Start is the RO's call */
-        tk_caption(TK_CAP_Y, "IPSC");
+        ipsc_caption();
         tk_middle("Ready");
         tk_caption(TK_LINE_Y, tm_ui_start_words(r, true));
         tk_hints("Back", TK_JOB_RUN, "Start", TK_JOB_RUN);
@@ -91,7 +109,7 @@ static void ipsc(const tm_run_t *r) {
     }
     tk_pill("IPSC");
     if (!r->has_result) {
-        tk_caption(TK_CAP_Y, "IPSC");
+        ipsc_caption();
         tk_number("0.00", TK_CAPTION);
         tk_caption(TK_LINE_Y, "Ready, then Start");
         tk_hints(NULL, TK_JOB_NONE, "Ready", TK_JOB_RUN);
@@ -198,19 +216,38 @@ static uint32_t s_idle_ms = TM_IDLE_MS;
 static lv_obj_t *s_night;               /* over everything while dark: black, so nothing is drawn, and it takes the
                                          * touch that wakes, until that finger is lifted */
 static bool s_dark;
+static uint32_t s_fade_at;              /* the fade to dark began: 0, none */
+static uint32_t s_off_at;               /* going off */
 
 static bool wake(bool finger);
 
 static void night_cb(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
         wake(true);
-    } else if (!s_dark && s_night) {        /* the finger lifted, or slid off */
+    } else if (!s_dark && !s_fade_at && s_night) {      /* the finger lifted, or slid off */
         lv_obj_delete_async(s_night);
         s_night = NULL;
     }
 }
 
-static void go_dark(void) {
+/* The light's fade: after LIGHT_WAIT_MS (she grows sleepy) down to dark in LIGHT_FADE_MS */
+#define LIGHT_WAIT_MS   1200
+#define LIGHT_FADE_MS   1000
+
+/* True when it has reached dark */
+static bool fade(uint32_t since) {
+    uint32_t t = lv_tick_elaps(since);
+    if (t < LIGHT_WAIT_MS) {
+        return false;
+    }
+    t -= LIGHT_WAIT_MS;
+    uint32_t left = t < LIGHT_FADE_MS ? LIGHT_FADE_MS - t : 0;
+    tm_platform_brightness((uint8_t)(tm_settings()->brightness * left / LIGHT_FADE_MS));
+    return left == 0;
+}
+
+/* Clear until the light is gone: it only takes the touch that stops the fade */
+static void night(lv_opa_t opa) {
     if (!s_night) {
         s_night = lv_obj_create(lv_layer_top());
         lv_obj_remove_style_all(s_night);
@@ -221,7 +258,12 @@ static void go_dark(void) {
         lv_obj_add_event_cb(s_night, night_cb, LV_EVENT_RELEASED, NULL);
         lv_obj_add_event_cb(s_night, night_cb, LV_EVENT_PRESS_LOST, NULL);
     }
-    lv_obj_set_style_bg_opa(s_night, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_opa(s_night, opa, 0);
+}
+
+static void go_dark(void) {
+    night(LV_OPA_COVER);
+    s_fade_at = 0;
     s_dark = true;
     her_view_pause(true);
     tm_platform_dark(true);
@@ -230,18 +272,23 @@ static void go_dark(void) {
 /* finger: the touch that wakes it is still on the glass, so the black stays, clear, to take the rest of it */
 static bool wake(bool finger) {
     lv_display_trigger_activity(lv_display_get_default());
-    if (!s_dark) {
+    if (!s_dark && !s_fade_at) {
         return false;
     }
-    s_dark = false;
     if (finger) {
         lv_obj_set_style_bg_opa(s_night, LV_OPA_TRANSP, 0);
-    } else {
+    } else if (s_night) {
         lv_obj_delete(s_night);
         s_night = NULL;
     }
-    her_view_pause(false);
-    tm_platform_dark(false);
+    if (s_dark) {
+        s_dark = false;
+        her_view_pause(false);
+        tm_platform_dark(false);
+    }
+    s_fade_at = 0;
+    tm_platform_brightness(tm_settings()->brightness);
+    tk_rebuild_soon();                      /* she is awake again */
     return true;
 }
 
@@ -258,12 +305,104 @@ void tm_ui_idle_after(uint32_t ms) {
     lv_display_trigger_activity(lv_display_get_default());
 }
 
+/* ---- going off ---------------------------------------------------------------------------------------------------------- */
+
+#define EMPTY_FOR_MS    10000           /* the battery read empty this long */
+
+void tm_ui_go_off(bool by_itself) {
+    if (s_off_at) {
+        return;
+    }
+    if (s_dark) {                           /* nobody is looking */
+        s_off_at = lv_tick_get();
+        tm_platform_power_off();
+        return;
+    }
+    tk_close_all();
+    tk_open(TK_PAGE_GOING_OFF, by_itself);
+    s_off_at = lv_tick_get();
+}
+
+void tm_ui_going_off_page(void) {
+    tk_hints(NULL, TK_JOB_NONE, NULL, TK_JOB_NONE);
+    if (tm_her_on()) {
+        tm_her_going_off();
+    } else {
+        tk_text(TM_ROUND_R - 40, "Going off", &plex_64, TK_WHITE, 80);
+    }
+}
+
+/* A press while it goes off by itself: true, and it stays on */
+static bool stay_on(void) {
+    if (!s_off_at || !tk_page() || tk_page()->id != TK_PAGE_GOING_OFF || !tk_page()->arg) {
+        return false;
+    }
+    s_off_at = 0;
+    lv_display_trigger_activity(lv_display_get_default());
+    tm_platform_brightness(tm_settings()->brightness);
+    tk_close_all();
+    return true;
+}
+
+static uint32_t off_after_ms(void) {
+    switch ((tm_off_after_t)tm_settings()->off_after) {
+    case TM_OFF_10_MIN: return 10 * 60 * 1000;
+    case TM_OFF_NEVER: return 0;
+    default: return 30 * 60 * 1000;
+    }
+}
+
+/* In Ready alone, and on the battery alone: never in the middle of a run or of an update */
+static void off_tick(uint32_t idle) {
+    static uint32_t empty_at;
+    static bool asked;
+    if (s_off_at) {
+        if (!asked && !s_dark && fade(s_off_at)) {
+            asked = true;
+            tm_platform_power_off();
+        }
+        return;
+    }
+    if (tm_platform_on_usb() || tm_platform_update().state == TM_UPDATE_INSTALLING) {
+        empty_at = 0;
+        return;
+    }
+    if (tm_platform_battery_pct() == 0) {
+        empty_at = empty_at ? empty_at : lv_tick_get();
+        if (lv_tick_elaps(empty_at) >= EMPTY_FOR_MS) {
+            empty_at = 0;
+            tm_ui_go_off(true);
+            return;
+        }
+    } else {
+        empty_at = 0;
+    }
+    uint32_t after = off_after_ms();
+    if (after && idle >= after) {
+        tm_ui_go_off(true);
+    }
+}
+
 static void idle_tick(void) {
     if (tm_run_get()->state != TM_STATE_READY) {
         tm_ui_wake();                       /* a run is seen, whatever started it; and the time counts from its end */
-    } else if (!s_dark && lv_display_get_inactive_time(lv_display_get_default()) >= s_idle_ms) {
-        go_dark();
+        return;
     }
+    uint32_t idle = lv_display_get_inactive_time(lv_display_get_default());
+    if (!s_dark && !s_off_at) {
+        if (s_fade_at) {
+            if (fade(s_fade_at)) {
+                go_dark();
+            }
+        } else if (idle >= s_idle_ms && tm_platform_update().state != TM_UPDATE_INSTALLING) {
+            s_fade_at = lv_tick_get();
+            night(LV_OPA_TRANSP);
+            if (tm_her_on()) {
+                tm_her_sleep();
+            }
+        }
+    }
+    off_tick(idle);
 }
 
 /* ---- the screen ----------------------------------------------------------------------------------------------------- */
@@ -281,7 +420,7 @@ void tk_rebuild(void) {
     }
     s_clock_shown = countdown_key(r);
     if (tk_page()) {
-        if (tm_her_on()) {
+        if (tm_her_on() && tk_page()->id != TK_PAGE_GOING_OFF) {
             tm_her_page();
         }
         tm_pages_build(tk_page());
@@ -316,6 +455,10 @@ static void run_changed_cb(void *ctx) {
 }
 
 void tm_ui_button(tm_button_t button, bool held) {
+    if (s_off_at) {
+        stay_on();
+        return;
+    }
     tk_job_t job = tk_job(button);
     if (held) {                             /* a hold is the run's alone: PRS's Stop */
         if (job == TK_JOB_RUN) {
@@ -388,6 +531,10 @@ void tm_ui_her(bool on, uint8_t dim) {
  * the timer is ready; never during a string or a stage */
 static void her_tap_cb(lv_event_t *e) {
     (void)e;
+    if (s_off_at) {
+        stay_on();
+        return;
+    }
     lv_indev_t *indev = lv_indev_active();
     if (!indev || !her_view_shown() || tm_run_get()->state != TM_STATE_READY) {
         return;

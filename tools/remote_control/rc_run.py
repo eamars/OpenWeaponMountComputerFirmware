@@ -113,6 +113,7 @@ REPLY_PREFIXES = {
     "bnoreset": "@ok bnoreset",
     "settings": "@ok settings",
     "ota": "@ok ota",
+    "clock": "@ok clock",
     "top": "@ok top",
     "trace": "@ok trace",
     "layer": "@ok layer",
@@ -1167,7 +1168,7 @@ def timer_drill_string(session: Session, timer: str, clicks: int, every_ms: int,
         session.pump(0.5)
     run = timer_run(session)
     beep = next((m for line in session.lines[start:]
-                 if (m := re.search(r"beep t=\d+ hz=2700 ms=300 heard=(\d) late_ms=([\d.]+)", line))), None)
+                 if (m := re.search(r"beep t=\d+ hz=\d+ ms=300 heard=(\d) late_ms=([\d.]+)", line))), None)
     got = [ms for ms, _ in run["at_ms"]]
     want = [every_ms * (k + 1) for k in range(clicks)]
     errors = [g - w for g, w in zip(got, want)]

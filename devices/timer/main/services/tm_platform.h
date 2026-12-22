@@ -11,6 +11,7 @@
 
 #include "tm_run.h"
 #include "tm_settings.h"
+#include "tm_tone.h"
 
 #define TM_SAMPLE_RATE  48000           /* the codec's sample clock: every time of a run is counted on it */
 
@@ -21,8 +22,11 @@ uint64_t tm_platform_samples(void);
  * are never reported as sounds */
 void tm_platform_beep(uint32_t hz, uint32_t ms);
 
-/* The battery, 0 to 100, or -1 when unknown */
+/* The battery, 0 to 100, or -1 when unknown: evened out over some seconds, as its voltage sags with every beep */
 int tm_platform_battery_pct(void);
+
+/* On a USB supply, so nothing is taken from the battery */
+bool tm_platform_on_usb(void);
 
 /* A random number, for the random start */
 uint32_t tm_platform_random(void);
@@ -39,6 +43,13 @@ bool tm_platform_settings_load(tm_settings_t *s, const tm_settings_t *defaults, 
 
 /* The beep as a run sounds it, from the Sound page: not reported to the run */
 void tm_platform_test_beep(void);
+
+/* The beep's tone looked for: the speaker sweeps and the microphone hears it (tm_tone.h); its points so far */
+void tm_platform_sweep(bool start);             /* false: stopped */
+int tm_platform_sweep_points(tm_sweep_point_t *out, int max, bool *running);
+
+/* Seconds on a clock that goes on while the timer is off, from some moment of its own; 0 when unknown */
+uint32_t tm_platform_clock_s(void);
 
 /* This timer's name, as the network knows it, and its firmware's version */
 void tm_platform_identity(char *name, size_t name_size, char *version, size_t version_size);
@@ -61,6 +72,30 @@ void tm_platform_dark(bool dark);
 /* Off, or started again, once what is being kept is written: returns at once, about 0.3 s before */
 void tm_platform_power_off(void);
 void tm_platform_reboot(void);
+
+/* The firmware's update (ADR-015, ADR-029): looked for once the network is joined, and when asked */
+typedef enum {
+    TM_UPDATE_IDLE,             /* not looked yet: no network */
+    TM_UPDATE_CHECKING,
+    TM_UPDATE_NONE,             /* nothing newer */
+    TM_UPDATE_NO_ANSWER,
+    TM_UPDATE_WIFI_OFF,
+    TM_UPDATE_NOT_SET_UP,       /* no network given to it */
+    TM_UPDATE_OFFERED,
+    TM_UPDATE_INSTALLING,
+    TM_UPDATE_INSTALLED,        /* a restart runs it */
+    TM_UPDATE_FAILED,           /* this firmware stays */
+} tm_update_state_t;
+
+typedef struct {
+    tm_update_state_t state;
+    int percent;                /* installing: -1 when not known */
+    char version[32];           /* the one offered, "" when none */
+} tm_update_t;
+
+tm_update_t tm_platform_update(void);
+void tm_platform_update_check(void);
+void tm_platform_update_install(void);
 
 /* A press felt: the vibration motor for ms; returns at once */
 void tm_platform_buzz(uint32_t ms);

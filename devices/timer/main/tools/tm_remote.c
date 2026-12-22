@@ -34,6 +34,8 @@
 #include "tm_ui.h"
 #include "her_view.h"
 #include "tm_network.h"
+#include "firmware_check.h"
+#include "ota_update.h"
 #include "tm_platform.h"
 #include "tm_settings.h"
 
@@ -530,13 +532,40 @@ static void cmd_drill(int argc, char **argv) {
 static void reboot_task(void *arg) {
     (void)arg;
     vTaskDelay(pdMS_TO_TICKS(200));             /* the reply out first */
+    firmware_check_restart_asked();
     esp_restart();
 }
+
+static uint32_t s_off_for;              /* off <s>: 0, until the red button */
 
 static void off_task(void *arg) {
     (void)arg;
     vTaskDelay(pdMS_TO_TICKS(200));
-    tm_board_power_off();
+    if (s_off_for) {
+        tm_board_power_off_for(s_off_for);
+    } else {
+        tm_board_power_off();
+    }
+}
+
+/* ota: where the update stands; ota check: look for one now; ota install: the one offered */
+static void cmd_ota(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "check") == 0) {
+        tm_platform_update_check();
+    } else if (argc == 2 && strcmp(argv[1], "install") == 0) {
+        tm_platform_update_install();
+    } else if (argc != 1) {
+        reply("@err ota [check|install]");
+        return;
+    }
+    ota_status_t s;
+    char version[32], back[32] = "-";
+    ota_mode_get_status(&s, version, sizeof version);
+    firmware_check_fell_back(back, sizeof back);
+    reply("@ok ota state=%s check=%s version=%s step=%s read=%d size=%d err=%s fallback=%s pending=%d fellback=%s",
+          ota_status_state_name(s.state), ota_check_name(s.check), version[0] ? version : "-",
+          s.step && s.step[0] ? s.step : "-", s.read, s.size, s.err == ESP_OK ? "-" : esp_err_to_name(s.err),
+          firmware_fallback_name(firmware_check_fallback()), firmware_check_pending(), back[0] ? back : "-");
 }
 
 /* idle <s>: the screen dark after s seconds, not 5 minutes, until the timer starts again */
@@ -624,8 +653,16 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
                                                                        : "@err idle <s> (%s)", argv[1]);
     } else if (strcmp(c, "led") == 0 && argc == 2) {
         reply(tm_board_led(atoi(argv[1]) != 0) == ESP_OK ? "@ok led %s" : "@err led <0|1> (%s)", argv[1]);
+    } else if (strcmp(c, "ota") == 0) {
+        cmd_ota(argc, argv);
     } else if (strcmp(c, "red") == 0) {
         reply(lv_display_get_default() && tm_face_shown() && in_lvgl(red_job, NULL) ? "@ok red held" : "@err busy");
+    } else if (strcmp(c, "off") == 0 && argc == 2) {        /* and on again by itself */
+        s_off_for = (uint32_t)atoi(argv[1]);
+        reply("@ok off for %s s", argv[1]);
+        xTaskCreate(off_task, "off", 4096, NULL, 5, NULL);
+    } else if (strcmp(c, "clock") == 0) {
+        reply("@ok clock s=%" PRIu32, tm_platform_clock_s());
     } else if (strcmp(c, "off") == 0) {
         reply("@ok off (the power button starts it again)");
         xTaskCreate(off_task, "off", 4096, NULL, 5, NULL);
@@ -667,7 +704,7 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
         tm_display_touch_trace((uint32_t)atoi(argv[1]));
         reply("@ok touch tracing %d s in the log", atoi(argv[1]));
     } else if (strcmp(c, "beep") == 0) {
-        uint32_t hz = argc >= 2 ? (uint32_t)atoi(argv[1]) : 2700;
+        uint32_t hz = argc >= 2 ? (uint32_t)atoi(argv[1]) : tm_beep_hz();
         uint32_t ms = argc >= 3 ? (uint32_t)atoi(argv[2]) : 300;
         int vol = argc >= 4 ? atoi(argv[3]) : 100;
         tm_tone_t tone = argc >= 5 && strcmp(argv[4], "sine") == 0 ? TM_TONE_SINE : TM_TONE_SQUARE;

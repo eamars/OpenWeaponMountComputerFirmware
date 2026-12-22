@@ -16,13 +16,17 @@ void tm_ui_start(void);
 /* The face no longer shown: it stops following the run (before the screen is cleaned for another) */
 void tm_ui_stop(void);
 
-/* The screen goes dark after this long in Ready with no touch and no press, as the rifle unit's; never in a run, nor once
- * made ready. The touch or the press that wakes it does nothing else */
+/* The screen fades and goes dark after this long in Ready with no touch and no press, as the rifle unit's; never in a
+ * run, nor once made ready. The touch or the press that wakes it, or stops the fade, does nothing else */
 #define TM_IDLE_MS      (5 * 60 * 1000)
 
 void tm_ui_idle_after(uint32_t ms);         /* another time, until the timer starts again */
 bool tm_ui_dark(void);
 bool tm_ui_wake(void);                      /* a press: true when it only woke the screen */
+
+/* Going off: said, the light fading, then off. by_itself: a press calls it off (Off after, an empty battery) */
+void tm_ui_go_off(bool by_itself);
+void tm_ui_going_off_page(void);            /* its page */
 
 /* The red button held 1 s: the Power menu, as the rifle unit's */
 void tm_ui_power_menu(void);
@@ -33,6 +37,7 @@ void tm_ui_her(bool on, uint8_t dim);
 /* When the beep comes, as the Start setting has it: before Start is pressed, or after; and PRS's warnings */
 const char *tm_ui_start_words(const tm_run_t *r, bool after);
 const char *tm_ui_warn_words(void);
+const char *tm_ui_par_words(void);          /* "par 2.5 s"; NULL when none */
 
 /* A button pressed (held: Blue held 1 s, after its press): it does what its word on the rim says. In the run's task */
 void tm_ui_button(tm_button_t button, bool held);

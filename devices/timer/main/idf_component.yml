@@ -7,3 +7,4 @@ dependencies:
   espressif/esp_codec_dev: "1.5.11"
   espressif/mdns: "1.15.1"
   espressif/network_provisioning: "1.4.0"
+  espressif/json_parser: "2.0.0"

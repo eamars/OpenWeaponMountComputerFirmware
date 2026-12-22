@@ -516,6 +516,18 @@ void tm_her_page(void) {
     scene(SCENE_PAGE, 0);
 }
 
+void tm_her_sleep(void) {
+    s_scene = SCENE_NONE;
+    s_hello_at = 0;
+    her_view_be("sleepy", 1200, "listen");
+}
+
+void tm_her_going_off(void) {
+    her_view_dim(0);
+    tm_her_sleep();
+    bubble(352, 40, "Going off", false);
+}
+
 /* ---- the clock: what moves over her ----------------------------------------------------------------------------------- */
 
 static void tick_cb(lv_timer_t *t) {
@@ -645,6 +657,13 @@ static void string_running(const tm_run_t *r) {
     tk_hints(NULL, TK_JOB_NONE, "Stop", TK_JOB_RUN);
 }
 
+static void par_bubble(void) {
+    const char *par = tm_ui_par_words();
+    if (par) {
+        bubble(412, 24, par, false);
+    }
+}
+
 static void ipsc(const tm_run_t *r) {
     char a[64], b[16];
     if (r->state == TM_STATE_RUNNING) {
@@ -656,6 +675,7 @@ static void ipsc(const tm_run_t *r) {
         battery();
         bubble(292, 48, "Ready", true);
         bubble(370, 24, tm_ui_start_words(r, true), false);
+        par_bubble();
         tk_hints("Back", TK_JOB_RUN, "Start", TK_JOB_RUN);
         return;
     }
@@ -664,6 +684,7 @@ static void ipsc(const tm_run_t *r) {
         battery();
         tk_name_tag("IPSC");
         bubble(340, 32, "Ready, then Start", true);
+        par_bubble();
         tk_hints(NULL, TK_JOB_NONE, "Ready", TK_JOB_RUN);
         return;
     }

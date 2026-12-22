@@ -15,7 +15,9 @@
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "firmware_check.h"
 #include "her_view.h"
+#include "ota_update.h"
 #include "nvs_flash.h"
 #include "tm_audio.h"
 #include "tm_board.h"
@@ -67,6 +69,8 @@ void app_main(void) {
     ESP_ERROR_CHECK(err);
     ESP_ERROR_CHECK(esp_event_loop_create_default());
 
+    firmware_check_init();          /* how this firmware was booted: one installed over the air proves itself (ADR-029) */
+
     /* the remote control first, so a timer whose screen or sound fails can still be asked what failed */
     tm_remote_start();
 
@@ -95,8 +99,10 @@ void app_main(void) {
     /* the network last, its internal memory taken after the screen's and the sound's; then the remote control over it */
     if (tm_network_start() == ESP_OK) {
         tm_remote_start_wifi();
+        ota_update_start();
     } else {
         ESP_LOGE(TAG, "Wi-Fi did not start");
     }
+    firmware_check_start();
     ESP_LOGI(TAG, "started");
 }

@@ -47,6 +47,16 @@ dependencies:
       registry_url: https://components.espressif.com/
       type: service
     version: 2.9.3
+  espressif/jsmn:
+    component_hash: 9b2f6ba1e0fdac1a25e8f1b5a03bfbc8069b43980c62bba225d521ee6cefc6d0
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=4.3'
+    source:
+      registry_url: https://components.espressif.com
+      type: service
+    version: 1.2.0
   espressif/json_generator:
     component_hash: 7433f3e206d8ed81dc8335b77710a5186f36c9e8c8b5375b277d6f2b9b430496
     dependencies: []
@@ -54,6 +64,19 @@ dependencies:
       registry_url: https://components.espressif.com
       type: service
     version: 2.1.0
+  espressif/json_parser:
+    component_hash: 7a764bd9a057cacc93ccabefeca4cdc6ae558790582af9a639acdd015d5103ae
+    dependencies:
+    - name: espressif/jsmn
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: idf_version >=5.0
+      version: ~1.2
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 2.0.0
   espressif/mdns:
     component_hash: 2fa43caa78cc170842255bc7bf71f306bc815cae12e9496bfb12372423019ac7
     dependencies:
@@ -117,10 +140,11 @@ direct_dependencies:
 - espressif/esp_codec_dev
 - espressif/esp_lcd_sh8601
 - espressif/esp_lvgl_port
+- espressif/json_parser
 - espressif/mdns
 - espressif/network_provisioning
 - idf
 - lvgl/lvgl
-manifest_hash: 9c306a4273e47cf3a0ad90059f6921d294022573bdfa629ca68d17b203aa6ad0
+manifest_hash: a42dd28b137726a39bdd4dcfb4fb89a428a907e8b646fdb572fd7f23564e897e
 target: esp32s3
 version: 3.0.0

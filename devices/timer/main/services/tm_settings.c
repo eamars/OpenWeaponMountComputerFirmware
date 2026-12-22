@@ -7,6 +7,7 @@
 
 #include "tm_platform.h"
 #include "tm_run.h"
+#include "tm_tone.h"
 
 static const tm_settings_t DEFAULTS = {
     .timer = TM_TIMER_IPSC,
@@ -18,6 +19,7 @@ static const tm_settings_t DEFAULTS = {
     .gun = TM_GUN_UNSUPPRESSED,
     .skin = TM_SKIN_STANDARD,
     .brightness = 80,
+    .off_after = TM_OFF_30_MIN,
 };
 
 /* The first is measured by hand (a loud clap at 30 cm reads -10 to -12); the others are estimates, not yet heard at a
@@ -32,6 +34,10 @@ static tm_settings_t s_settings;
 
 const tm_settings_t *tm_settings(void) {
     return &s_settings;
+}
+
+uint32_t tm_beep_hz(void) {
+    return s_settings.tone_hz ? s_settings.tone_hz : TM_BEEP_HZ;
 }
 
 void tm_settings_load(void) {
@@ -60,6 +66,15 @@ void tm_settings_load(void) {
     }
     if (s_settings.skin >= TM_SKINS) {
         s_settings.skin = TM_SKIN_STANDARD;
+    }
+    if (s_settings.tone_hz && (s_settings.tone_hz < TM_TONE_MIN_HZ || s_settings.tone_hz > TM_TONE_MAX_HZ)) {
+        s_settings.tone_hz = 0;
+    }
+    if (s_settings.par_ms && (s_settings.par_ms < TM_PAR_MIN_MS || s_settings.par_ms > TM_PAR_MAX_MS)) {
+        s_settings.par_ms = 0;
+    }
+    if (s_settings.off_after > TM_OFF_NEVER) {
+        s_settings.off_after = TM_OFF_30_MIN;
     }
     if (s_settings.brightness < TM_BRIGHT_MIN || s_settings.brightness > TM_BRIGHT_MAX) {
         s_settings.brightness = DEFAULTS.brightness;

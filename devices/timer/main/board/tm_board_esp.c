@@ -16,6 +16,10 @@
 
 static const char *TAG = "tm_board";
 
+#define CLOCK_ADDR          0x32        /* RX8130CE */
+#define CLOCK_SEC           0x10        /* seconds to years, 7 registers, BCD */
+#define CLOCK_FLAGS         0x1D        /* bit 1: it lost its power since this was cleared */
+#define CLOCK_CONTROL       0x1E        /* bit 6: stopped */
 #define PMIC_ADDR           0x6E
 #define IOE_ADDR            0x4F
 #define BUS_HZ              100000      /* both chips' rate, as M5Stack runs them */
@@ -42,6 +46,9 @@ static const char *TAG = "tm_board";
 #define PM1_PWR_ON_BITS     0x07        /* charge, DC-DC and LDO, as M5Stack's power-on */
 #define PM1_LED_BIT         0x10        /* the green light, lit while high (its default) */
 #define PM1_SHUTDOWN        0xA1
+#define PM1_TIMER           0x38        /* seconds, 4 bytes */
+#define PM1_TIMER_CFG       0x3C        /* bit 3: armed; bits 0 to 2: what it does, 3 is on */
+#define PM1_TIMER_KEY       0x3D        /* 0xA5 starts it */
 #define PM1_CHARGE_PIN      2           /* the charger's status on the manager's G2, low while charging */
 
 /* The expander's registers: each a pair, PYG1 to PYG8 in the first, PYG9 to PYG14 in the second */
@@ -255,6 +262,52 @@ bool tm_board_power_button(bool *pressed) {
 
 esp_err_t tm_board_led(bool on) {
     return s_pmic_ok ? reg_bits(s_pmic, PM1_PWR_CFG, on ? PM1_LED_BIT : 0, on ? 0 : PM1_LED_BIT) : ESP_ERR_INVALID_STATE;
+}
+
+static uint32_t bcd(uint8_t v, uint8_t mask) {
+    v &= mask;
+    return (uint32_t)(v >> 4) * 10 + (v & 0x0F);
+}
+
+bool tm_board_clock(uint32_t *seconds) {
+    static i2c_master_dev_handle_t s_clock;
+    if (!s_clock && s_bus) {
+        s_clock = add_device(CLOCK_ADDR);
+    }
+    uint8_t flags, t[7];
+    if (!s_clock || reg_read(s_clock, CLOCK_FLAGS, &flags, 1) != ESP_OK) {
+        return false;
+    }
+    if (flags & 0x02) {                 /* its power was gone: started from 1 January 2000 */
+        const uint8_t from[] = {CLOCK_SEC, 0x00, 0x00, 0x00, 0x40, 0x01, 0x01, 0x00};
+        if (reg_write(s_clock, CLOCK_CONTROL, 0x40) != ESP_OK ||
+            i2c_master_transmit(s_clock, from, sizeof from, BUS_WAIT_MS) != ESP_OK ||
+            reg_write(s_clock, CLOCK_FLAGS, 0x00) != ESP_OK || reg_write(s_clock, CLOCK_CONTROL, 0x00) != ESP_OK) {
+            return false;
+        }
+        ESP_LOGW(TAG, "the clock chip had lost its power: it counts from now");
+    }
+    if (reg_read(s_clock, CLOCK_SEC, t, sizeof t) != ESP_OK) {
+        return false;
+    }
+    /* days since 1 March 2000, by years that begin in March, so the leap day is a year's last */
+    uint32_t day = bcd(t[4], 0x3F), month = bcd(t[5], 0x1F), year = bcd(t[6], 0xFF);
+    uint32_t m = (month + 9) % 12, y = year + 1 - (month < 3);      /* one more, so January 2000 is not under 0 */
+    uint32_t days = y * 365 + y / 4 + (m * 306 + 5) / 10 + day - 1;
+    *seconds = days * 86400 + bcd(t[2], 0x3F) * 3600 + bcd(t[1], 0x7F) * 60 + bcd(t[0], 0x7F);
+    return true;
+}
+
+void tm_board_power_off_for(uint32_t seconds) {
+    if (!s_pmic_ok) {
+        return;
+    }
+    const uint8_t count[] = {PM1_TIMER, (uint8_t)seconds, (uint8_t)(seconds >> 8), (uint8_t)(seconds >> 16),
+                             (uint8_t)(seconds >> 24)};
+    if (i2c_master_transmit(s_pmic, count, sizeof count, BUS_WAIT_MS) == ESP_OK &&
+        reg_write(s_pmic, PM1_TIMER_CFG, 0x08 | 0x03) == ESP_OK && reg_write(s_pmic, PM1_TIMER_KEY, 0xA5) == ESP_OK) {
+        tm_board_power_off();
+    }
 }
 
 void tm_board_power_off(void) {

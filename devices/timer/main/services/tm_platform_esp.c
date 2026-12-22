@@ -18,13 +18,15 @@
 #include "tm_audio.h"
 #include "tm_board.h"
 #include "wifi_port.h"
+#include "firmware_check.h"
 #include "her_view.h"
+#include "ota_update.h"
 #include "tm_display.h"
 #include "tm_network.h"
 #include "tm_platform.h"
 
 #define BEEP_VOLUME     100
-#define KEEP_NS         "tm_run"
+#define KEEP_NS         "tm_run2"       /* its second form: the clock with it */
 #define KEEP_STACK      4096            /* in internal RAM: the flash is written from it */
 #define KEEP_PRIO       2               /* under the run's and the sound's */
 #define BUZZ_DUTY       80
@@ -44,7 +46,24 @@ void tm_platform_beep(uint32_t hz, uint32_t ms) {
 }
 
 void tm_platform_test_beep(void) {
-    tm_platform_beep(TM_BEEP_HZ, TM_BEEP_MS);
+    tm_platform_beep(tm_beep_hz(), TM_BEEP_MS);
+}
+
+void tm_platform_sweep(bool start) {
+    if (start) {
+        tm_audio_sweep(TM_TONE_MIN_HZ, TM_TONE_MAX_HZ, TM_SWEEP_MS, BEEP_VOLUME);
+    } else {
+        tm_audio_sweep_stop();
+    }
+}
+
+int tm_platform_sweep_points(tm_sweep_point_t *out, int max, bool *running) {
+    return tm_audio_sweep_points(out, max, running);
+}
+
+uint32_t tm_platform_clock_s(void) {
+    uint32_t s;
+    return tm_board_clock(&s) ? s : 0;
 }
 
 void tm_platform_identity(char *name, size_t name_size, char *version, size_t version_size) {
@@ -54,13 +73,41 @@ void tm_platform_identity(char *name, size_t name_size, char *version, size_t ve
     snprintf(version, version_size, "%s", esp_app_get_description()->version);
 }
 
-int tm_platform_battery_pct(void) {
-    tm_board_power_t p = tm_board_power();
-    if (!p.pmic || p.battery_mv == 0) {
-        return -1;
+#define USB_MV          4000
+#define POWER_READ_MS   1000            /* the power manager asked no more often */
+
+static struct {
+    int64_t at_us;
+    bool known, usb;
+    float pct;
+} s_power;
+
+static void power_read(void) {
+    int64_t now = esp_timer_get_time();
+    if (s_power.at_us && now - s_power.at_us < POWER_READ_MS * 1000) {
+        return;
     }
-    int pct = ((int)p.battery_mv - CELL_EMPTY_MV) * 100 / (CELL_FULL_MV - CELL_EMPTY_MV);
-    return pct < 0 ? 0 : pct > 100 ? 100 : pct;
+    s_power.at_us = now;
+    tm_board_power_t p = tm_board_power();
+    s_power.usb = p.pmic && p.vin_mv >= USB_MV;
+    if (!p.pmic || p.battery_mv == 0) {
+        s_power.known = false;
+        return;
+    }
+    float pct = (float)((int)p.battery_mv - CELL_EMPTY_MV) * 100.0f / (CELL_FULL_MV - CELL_EMPTY_MV);
+    pct = pct < 0 ? 0 : pct > 100 ? 100 : pct;
+    s_power.pct = s_power.known ? s_power.pct + (pct - s_power.pct) * 0.1f : pct;
+    s_power.known = true;
+}
+
+int tm_platform_battery_pct(void) {
+    power_read();
+    return s_power.known ? (int)(s_power.pct + 0.5f) : -1;
+}
+
+bool tm_platform_on_usb(void) {
+    power_read();
+    return s_power.usb;
 }
 
 uint32_t tm_platform_random(void) {
@@ -177,6 +224,41 @@ void tm_platform_dark(bool dark) {
     tm_display_dark(dark);
 }
 
+/* ---- the update ----------------------------------------------------------------------------------------------------- */
+
+tm_update_t tm_platform_update(void) {
+    ota_status_t s;
+    tm_update_t u = {.percent = -1};
+    ota_mode_get_status(&s, u.version, sizeof u.version);
+    switch (s.state) {
+    case OTA_STATUS_WAITING:
+        u.state = s.check == OTA_CHECK_WIFI_OFF ? TM_UPDATE_WIFI_OFF
+                  : s.check == OTA_CHECK_NOT_SET_UP ? TM_UPDATE_NOT_SET_UP : TM_UPDATE_IDLE;
+        break;
+    case OTA_STATUS_CHECKING: u.state = TM_UPDATE_CHECKING; break;
+    case OTA_STATUS_NONE: u.state = TM_UPDATE_NONE; break;
+    case OTA_STATUS_NO_ANSWER: u.state = TM_UPDATE_NO_ANSWER; break;
+    case OTA_STATUS_OFFERED: u.state = TM_UPDATE_OFFERED; break;
+    case OTA_STATUS_INSTALLING:
+        u.state = TM_UPDATE_INSTALLING;
+        u.percent = s.size > 0 ? (int)((int64_t)s.read * 100 / s.size) : -1;
+        break;
+    case OTA_STATUS_INSTALLED: u.state = TM_UPDATE_INSTALLED; break;
+    case OTA_STATUS_FAILED: u.state = TM_UPDATE_FAILED; break;
+    }
+    return u;
+}
+
+void tm_platform_update_check(void) {
+    ota_mode_check_now();
+}
+
+void tm_platform_update_install(void) {
+    if (tm_platform_update().state == TM_UPDATE_OFFERED) {
+        ota_update_install();
+    }
+}
+
 /* ---- off and again ---------------------------------------------------------------------------------------------------- */
 
 #define LEAVE_US        300000          /* a kept run or setting asked just before is written by then */
@@ -190,6 +272,7 @@ static void leave_cb(void *off) {
 }
 
 static void leave(bool off) {
+    firmware_check_restart_asked();         /* asked for: a firmware still proving itself is kept, if it may be */
     const esp_timer_create_args_t args = {.callback = leave_cb, .arg = off ? (void *)1 : NULL, .name = "tm_leave"};
     esp_timer_handle_t t;
     if (esp_timer_create(&args, &t) == ESP_OK) {

@@ -48,6 +48,9 @@ static i2s_chan_handle_t s_rx;
 static esp_codec_dev_handle_t s_codec;
 static tm_audio_state_t s_state = {.out_volume = 85, .in_gain_db = 24.0f, .line_db = -12.0f, .floor_db = -120.0f,
                                    .peak_db = -120.0f};
+static tm_sweep_point_t s_sweep[TM_SWEEP_POINTS];       /* the last sweep's, written by the audio task */
+static atomic_int s_sweep_n;
+static atomic_bool s_sweeping, s_sweep_stop;
 static atomic_int s_level;              /* the loudest sample since tm_audio_level */
 static tm_sound_cb_t s_sound_cb;
 static void *s_sound_ctx;
@@ -415,6 +418,9 @@ static void audio_task(void *arg) {
                 }
             }
         } else if (tone.active) {
+            if (tone.req.sweep && atomic_exchange(&s_sweep_stop, false)) {
+                tone.done = tone_total(&tone.req);
+            }
             uint32_t hz = tone_hz(&tone);
             tone_fill(&tone, out, n);
             size_t wrote = 0;
@@ -429,11 +435,17 @@ static void audio_task(void *arg) {
                 tone.sweep_acc_n += (uint32_t)n;
                 if (tone.sweep_acc_n >= SWEEP_REPORT) {
                     ESP_LOGI(TAG, "sweep hz=%" PRIu32 " mic=%.1f", hz, db(tone.sweep_acc_peak));
+                    int k = atomic_load(&s_sweep_n);
+                    if (k < TM_SWEEP_POINTS) {
+                        s_sweep[k] = (tm_sweep_point_t){.hz = (uint16_t)hz, .db = db(tone.sweep_acc_peak)};
+                        atomic_store(&s_sweep_n, k + 1);
+                    }
                     tone.sweep_acc_n = 0;
                     tone.sweep_acc_peak = 0;
                 }
             }
             if (!tone.active) {
+                atomic_store(&s_sweeping, false);
                 tone.amp_off_us = esp_timer_get_time() + AMP_TAIL_MS * 1000;
             }
         } else if (tone.amp_off_us && esp_timer_get_time() >= tone.amp_off_us) {
@@ -481,7 +493,28 @@ esp_err_t tm_audio_sweep(uint32_t hz_from, uint32_t hz_to, uint32_t ms, int volu
     }
     tone_req_t r = {.hz_from = hz_from, .hz_to = hz_to, .samples = ms * (TM_AUDIO_RATE / 1000), .volume = volume,
                     .tone = TM_TONE_SINE, .sweep = true};
-    return ask_tone(&r);
+    atomic_store(&s_sweep_n, 0);
+    atomic_store(&s_sweep_stop, false);
+    atomic_store(&s_sweeping, true);
+    esp_err_t err = ask_tone(&r);
+    if (err != ESP_OK) {
+        atomic_store(&s_sweeping, false);
+    }
+    return err;
+}
+
+int tm_audio_sweep_points(tm_sweep_point_t *out, int max, bool *running) {
+    *running = atomic_load(&s_sweeping);
+    int n = atomic_load(&s_sweep_n);
+    n = n < max ? n : max;
+    memcpy(out, s_sweep, (size_t)n * sizeof out[0]);
+    return n;
+}
+
+void tm_audio_sweep_stop(void) {
+    if (atomic_load(&s_sweeping)) {
+        atomic_store(&s_sweep_stop, true);
+    }
 }
 
 void tm_audio_listen(uint32_t seconds, float line_db) {

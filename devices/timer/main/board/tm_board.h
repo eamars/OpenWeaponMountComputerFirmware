@@ -94,6 +94,13 @@ bool tm_board_power_button(bool *pressed);
  * is set here */
 esp_err_t tm_board_led(bool on);
 
+/* The clock chip's seconds, counted from when it last lost its power; it is not set to the time of day. False when it
+ * does not answer */
+bool tm_board_clock(uint32_t *seconds);
+
+/* Off, and on again by the power manager after so many seconds: a test of what an off keeps */
+void tm_board_power_off_for(uint32_t seconds);
+
 /* Off, by the power manager: the power button starts it again */
 void tm_board_power_off(void);
 

@@ -140,7 +140,9 @@ static int play(char *script) {
                 tk_page_id_t id;
             } PAGES[] = {{"menu", TK_PAGE_MENU}, {"settings", TK_PAGE_SETTINGS}, {"mic", TK_PAGE_MICROPHONE},
                          {"gun", TK_PAGE_GUN}, {"screen", TK_PAGE_SCREEN}, {"skin", TK_PAGE_SKIN},
-                         {"bright", TK_PAGE_BRIGHTNESS}, {"power", TK_PAGE_POWER}, {"stage", TK_PAGE_STAGE}};
+                         {"bright", TK_PAGE_BRIGHTNESS}, {"power", TK_PAGE_POWER}, {"offafter", TK_PAGE_OFF_AFTER},
+                         {"version", TK_PAGE_VERSION}, {"sound", TK_PAGE_SOUND},
+                         {"tone", TK_PAGE_TONE}, {"par", TK_PAGE_PAR}, {"goingoff", TK_PAGE_GOING_OFF}, {"stage", TK_PAGE_STAGE}};
             for (size_t i = 0; i < sizeof PAGES / sizeof PAGES[0]; i++) {
                 if (strcmp(step + 5, PAGES[i].name) == 0) {
                     tk_open(PAGES[i].id, 0);
@@ -157,6 +159,18 @@ static int play(char *script) {
             tk_rebuild_soon();
         } else if (strcmp(step, "hello") == 0) {        /* past her hello */
             pass(3600);
+        } else if (strncmp(step, "clock+", 6) == 0) {   /* hours gone by while it was off */
+            sim_timer_clock((uint32_t)atoi(step + 6) * 3600);
+        } else if (strncmp(step, "par=", 4) == 0) {
+            tm_settings_t st = *tm_settings();
+            st.par_ms = (uint32_t)atoi(step + 4);
+            tm_settings_set(&st);
+            tk_rebuild_soon();
+        } else if (strcmp(step, "usb") == 0) {
+            sim_timer_usb(true);
+        } else if (strncmp(step, "upd=", 4) == 0) {     /* the update: its state, and the percent after a dot: upd=7.45 */
+            const char *dot = strchr(step, '.');
+            sim_timer_update(atoi(step + 4), dot ? atoi(dot + 1) : -1);
         } else if (strncmp(step, "idle=", 5) == 0) {    /* dark after that many ms */
             tm_ui_idle_after((uint32_t)atoi(step + 5));
         } else if (strcmp(step, "red") == 0) {          /* the red button held */

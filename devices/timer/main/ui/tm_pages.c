@@ -9,6 +9,7 @@
 #include "tm_platform.h"
 #include "tm_run.h"
 #include "tm_settings.h"
+#include "tm_ui.h"
 
 #define SHOT_ROW_Y      228             /* a shot's page: its one target under the time */
 
@@ -46,6 +47,14 @@ static const char *start_value(const tm_run_t *r) {
     return r->timer == TM_TIMER_PRS ? "Random, 1 to 3 s" : "Random, 1 to 4 s";
 }
 
+static void par_words(char *out, size_t size, int ms) {
+    if (ms) {
+        snprintf(out, size, "%d.%d s", ms / 1000, ms % 1000 / 100);
+    } else {
+        snprintf(out, size, "Off");
+    }
+}
+
 static const char *warn_value(void) {
     switch ((tm_warn_t)tm_settings()->prs_warnings) {
     case TM_WARN_10: return "10 s left";
@@ -61,11 +70,13 @@ static void open_cb(lv_event_t *e) {
 static void menu(tk_page_t *page) {
     const tm_run_t *r = tm_run_get();
     bool prs = r->timer == TM_TIMER_PRS;
-    char stage[16];
+    char stage[16], par[16];
     tk_mmss(stage, sizeof stage, tm_settings()->prs_stage_ms, false);
+    par_words(par, sizeof par, (int)tm_settings()->par_ms);
     tk_title(prs ? "PRS" : "IPSC");
     const item_t ipsc_items[] = {
         {"Start", start_value(r), open_cb, TK_PAGE_START},
+        {"Par", par, open_cb, TK_PAGE_PAR},
         {"Timer", "IPSC", open_cb, TK_PAGE_TIMER},
         {"Settings", NULL, open_cb, TK_PAGE_SETTINGS},
     };
@@ -147,35 +158,56 @@ static void timer_choice(void) {
 
 /* ---- a number's editor: Done keeps it, Back leaves it ----------------------------------------------------------------- */
 
-static const struct {
-    int min, max, step;
-} EDITOR_STAGE = {TM_STAGE_MIN_MS, TM_STAGE_MAX_MS, TM_STAGE_STEP_MS},
-  EDITOR_BRIGHT = {TM_BRIGHT_MIN, TM_BRIGHT_MAX, TM_BRIGHT_STEP};
-
 static void show_value(const tk_page_t *page) {
     char a[16];
     if (page->id == TK_PAGE_BRIGHTNESS) {
         snprintf(a, sizeof a, "%d", page->value);
+    } else if (page->id == TK_PAGE_PAR && page->value) {
+        snprintf(a, sizeof a, "%d.%d", page->value / 1000, page->value % 1000 / 100);
+    } else if (page->id == TK_PAGE_PAR) {
+        snprintf(a, sizeof a, "Off");
     } else {
         tk_mmss(a, sizeof a, (uint32_t)page->value, false);
     }
+    const bool word = page->id == TK_PAGE_PAR && !page->value;     /* the figures' size has no letters */
+    lv_obj_set_style_text_font(s_value, word ? &plex_64 : &plex_84, 0);
+    lv_obj_set_y(s_value, 104 + (100 - lv_font_get_line_height(word ? &plex_64 : &plex_84)) / 2);
     lv_label_set_text(s_value, a);
 }
 
+static int clamp(int v, int min, int max) {
+    return v < min ? min : v > max ? max : v;
+}
+
+#define PAR_FIRST_MS    1000            /* from Off, the first step up */
+#define PAR_FAST_AFTER  12              /* a sign held this many repeats steps by whole seconds */
+
 static void step_cb(lv_event_t *e) {
+    static int held;
     tk_page_t *page = tk_page();
-    if (!page || (page->id != TK_PAGE_STAGE && page->id != TK_PAGE_BRIGHTNESS)) {
+    const int dir = (int)(intptr_t)lv_event_get_user_data(e);
+    held = lv_event_get_code(e) == LV_EVENT_LONG_PRESSED_REPEAT ? held + 1 : 0;
+    if (!page) {
         return;
     }
-    bool bright = page->id == TK_PAGE_BRIGHTNESS;
-    int step = bright ? EDITOR_BRIGHT.step : EDITOR_STAGE.step;
-    int min = bright ? EDITOR_BRIGHT.min : EDITOR_STAGE.min, max = bright ? EDITOR_BRIGHT.max : EDITOR_STAGE.max;
-    int v = page->value + (int)(intptr_t)lv_event_get_user_data(e) * step;
-    page->value = v < min ? min : v > max ? max : v;
-    show_value(page);
-    if (bright) {
+    if (page->id == TK_PAGE_STAGE) {
+        page->value = clamp(page->value + dir * TM_STAGE_STEP_MS, TM_STAGE_MIN_MS, TM_STAGE_MAX_MS);
+    } else if (page->id == TK_PAGE_BRIGHTNESS) {
+        page->value = clamp(page->value + dir * TM_BRIGHT_STEP, TM_BRIGHT_MIN, TM_BRIGHT_MAX);
         tm_platform_brightness((uint8_t)page->value);      /* seen as it is set */
+    } else if (page->id == TK_PAGE_PAR) {
+        const int step = held > PAR_FAST_AFTER ? 1000 : TM_PAR_STEP_MS;
+        if (page->value == 0) {
+            page->value = dir > 0 ? PAR_FIRST_MS : 0;
+        } else if (page->value + dir * step < TM_PAR_MIN_MS) {
+            page->value = 0;                                /* below the least: Off */
+        } else {
+            page->value = clamp(page->value + dir * step, 0, TM_PAR_MAX_MS);
+        }
+    } else {
+        return;
     }
+    show_value(page);
 }
 
 static void sign(int x, const char *words, int dir) {
@@ -189,7 +221,8 @@ static void sign(int x, const char *words, int dir) {
 }
 
 static void editor(tk_page_t *page, const char *title, const char *unit, int now) {
-    if (!page->value) {
+    if (!page->arg) {                       /* opened: from the setting, once */
+        page->arg = 1;
         page->value = now;
     }
     tk_title(title);
@@ -206,6 +239,14 @@ void tm_pages_done(tk_page_t *page) {
         tm_settings_t st = *tm_settings();
         st.prs_stage_ms = (uint32_t)page->value;
         tm_settings_set(&st);
+    } else if (page && page->id == TK_PAGE_PAR) {
+        tm_settings_t st = *tm_settings();
+        st.par_ms = (uint32_t)page->value;
+        tm_settings_set(&st);
+    } else if (page && page->id == TK_PAGE_TONE && page->value) {
+        tm_settings_t st = *tm_settings();
+        st.tone_hz = (uint16_t)page->value;
+        tm_settings_set(&st);
     } else if (page && page->id == TK_PAGE_BRIGHTNESS) {
         tm_settings_t st = *tm_settings();
         st.brightness = (uint8_t)page->value;
@@ -216,18 +257,25 @@ void tm_pages_done(tk_page_t *page) {
 void tm_pages_left(tk_page_t *page) {
     if (page && page->id == TK_PAGE_BRIGHTNESS) {
         tm_platform_brightness(tm_settings()->brightness);
+    } else if (page && page->id == TK_PAGE_TONE) {
+        tm_platform_sweep(false);
     }
 }
 
 /* ---- settings ------------------------------------------------------------------------------------------------------- */
 
 static void settings(tk_page_t *page) {
+    static const char *const OFF_AFTER[] = {"Off after 10 min", "Off after 30 min", "Stays on"};
+    char ready[48];
+    tm_update_t u = tm_platform_update();
+    snprintf(ready, sizeof ready, "%s is ready", u.version);
     tk_title("Settings");
     const item_t items[] = {
         {"Sound", NULL, open_cb, TK_PAGE_SOUND},
         {"Microphone", NULL, open_cb, TK_PAGE_MICROPHONE},
         {"Screen", NULL, open_cb, TK_PAGE_SCREEN},
-        {"Version", NULL, open_cb, TK_PAGE_VERSION},
+        {"Power", OFF_AFTER[tm_settings()->off_after], open_cb, TK_PAGE_OFF_AFTER},
+        {"Version", u.state == TM_UPDATE_OFFERED ? ready : NULL, open_cb, TK_PAGE_VERSION},
     };
     list(page, items, sizeof items / sizeof items[0]);
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
@@ -328,11 +376,20 @@ static void mic_tell(float db, bool counts) {
     s_mic.quiet = 0.0f;
 }
 
+static void version_tick(void);
+static void version_gone(void);
+static void tone_tick(void);
+static void tone_gone(void);
+
 void tm_pages_gone(void) {
     s_mic.fill = NULL;
+    version_gone();
+    tone_gone();
 }
 
 void tm_pages_tick(void) {
+    version_tick();
+    tone_tick();
     if (!s_mic.fill) {
         return;
     }
@@ -415,9 +472,137 @@ static void test_cb(lv_event_t *e) {
     tm_platform_test_beep();
 }
 
+/* ---- the tone finder: the curve drawn as the microphone hears it, weighed by an earmuff ------------------------------- */
+
+#define PLOT_X0         96              /* the board's plot: 1 to 5 kHz across, 16 dB down */
+#define PLOT_X1         370
+#define PLOT_Y0         136
+#define PLOT_Y1         300
+#define PLOT_DB         16.0f
+
+enum { TONE_OPENED, TONE_SWEEPS, TONE_FOUND, TONE_NOT_HEARD };
+
+static struct {
+    lv_obj_t *curve;                    /* NULL: the page is not on the screen */
+    lv_point_precise_t at[TM_SWEEP_POINTS];
+    int n;
+} s_plot;
+
+static int plot_x(uint32_t hz) {
+    return PLOT_X0 + (int)((hz - TM_TONE_MIN_HZ) * (PLOT_X1 - PLOT_X0) / (TM_TONE_MAX_HZ - TM_TONE_MIN_HZ));
+}
+
+/* The curve so far, its loudest at the top; true while the sweep goes on */
+static bool plot(tm_sweep_point_t *p, int *n) {
+    bool running;
+    *n = tm_platform_sweep_points(p, TM_SWEEP_POINTS, &running);
+    float top = -1000.0f;
+    for (int i = 0; i < *n; i++) {
+        float v = tm_tone_at_ear(p[i]);
+        top = v > top ? v : top;
+    }
+    for (int i = 0; i < *n; i++) {
+        float down = (top - tm_tone_at_ear(p[i])) / PLOT_DB;
+        s_plot.at[i].x = plot_x(p[i].hz);
+        s_plot.at[i].y = PLOT_Y0 + (int)((down > 1.0f ? 1.0f : down) * (PLOT_Y1 - PLOT_Y0));
+    }
+    if (*n != s_plot.n || !running) {
+        s_plot.n = *n;
+        lv_line_set_points(s_plot.curve, s_plot.at, (uint32_t)*n);
+    }
+    return running;
+}
+
+static lv_obj_t *plot_line(const lv_point_precise_t *at, uint32_t n, int width, uint32_t colour) {
+    lv_obj_t *l = lv_line_create(tk_round);
+    lv_obj_set_pos(l, 0, 0);
+    lv_obj_set_style_line_width(l, width, 0);
+    lv_obj_set_style_line_color(l, lv_color_hex(colour), 0);
+    lv_obj_set_style_line_rounded(l, true, 0);
+    if (n) {
+        lv_line_set_points(l, at, n);
+    }
+    return l;
+}
+
+static void axis_words(int x, const char *words) {
+    lv_obj_t *l = tk_caption(PLOT_Y1 + 8, words);
+    lv_obj_set_width(l, 120);
+    lv_obj_set_x(l, x - 60);
+}
+
+static void tone(tk_page_t *page) {
+    static const lv_point_precise_t BASE[] = {{PLOT_X0, PLOT_Y1}, {PLOT_X1, PLOT_Y1}};
+    static lv_point_precise_t mark[2];
+    static tm_sweep_point_t points[TM_SWEEP_POINTS];
+    int n;
+    if (page->arg == TONE_OPENED) {
+        page->arg = TONE_SWEEPS;
+        tm_platform_sweep(true);
+    }
+    if (page->arg == TONE_NOT_HEARD) {
+        tk_title("Tone");
+        tk_tag_words(TM_ROUND_R - 22, "The sweep was not heard");
+        tk_caption(TK_LINE_Y, "the tone stays as it was");
+        tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+        return;
+    }
+    plot_line(BASE, 2, 2, tk_colour(TK_ROLE_PRESSED));
+    axis_words(PLOT_X0, "1 kHz");
+    axis_words(PLOT_X1, "5 kHz");
+    s_plot.curve = plot_line(NULL, 0, 5, TK_WHITE);
+    s_plot.n = -1;
+    plot(points, &n);
+    if (page->arg == TONE_SWEEPS) {
+        tk_working(66, "Finding the tone");
+        tk_hints(NULL, TK_JOB_NONE, "Cancel", TK_JOB_BACK);
+        return;
+    }
+    char a[16];
+    const int x = plot_x((uint32_t)page->value);
+    int y = PLOT_Y0;
+    for (int i = 1; i < n; i++) {
+        if (points[i - 1].hz <= page->value && points[i].hz >= page->value) {
+            y = (int)s_plot.at[i].y;
+        }
+    }
+    mark[0] = (lv_point_precise_t){x, y};
+    mark[1] = (lv_point_precise_t){x, PLOT_Y1};
+    lv_obj_t *m = plot_line(mark, 2, 3, TK_LINE);
+    lv_obj_set_style_line_dash_width(m, 6, 0);
+    lv_obj_set_style_line_dash_gap(m, 6, 0);
+    mic_part(x - 9, y - 9, 18, 18, 9, TK_LINE);
+    tk_title("Found");
+    snprintf(a, sizeof a, "%d.%d kHz", page->value / 1000, page->value % 1000 / 100);
+    tk_body(344, a);
+    tk_caption(384, "the loudest through muffs");
+    tk_hints("Back", TK_JOB_BACK, "Use it", TK_JOB_DONE);
+}
+
+static void tone_gone(void) {
+    s_plot.curve = NULL;
+}
+
+static void tone_tick(void) {
+    static tm_sweep_point_t points[TM_SWEEP_POINTS];
+    tk_page_t *page = tk_page();
+    int n;
+    if (!s_plot.curve || !page || page->id != TK_PAGE_TONE || page->arg != TONE_SWEEPS || plot(points, &n)) {
+        return;
+    }
+    page->value = (int)tm_tone_pick(points, n);
+    page->arg = page->value ? TONE_FOUND : TONE_NOT_HEARD;
+    tk_rebuild_soon();
+}
+
 static void sound(tk_page_t *page) {
+    char hz[24];
+    const uint32_t f = tm_beep_hz();
+    snprintf(hz, sizeof hz, "%u.%u kHz%s", (unsigned)(f / 1000), (unsigned)(f % 1000 / 100),
+             tm_settings()->tone_hz ? ", found" : "");
     tk_title("Sound");
     const item_t items[] = {
+        {"Tone", hz, open_cb, TK_PAGE_TONE},
         {"Loudness", tm_settings()->loudness == TM_LOUD_HALF ? "Half" : "Full", open_cb, TK_PAGE_LOUDNESS},
         {"Test the beep", NULL, test_cb, 0},
     };
@@ -440,15 +625,110 @@ static void loudness(void) {
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
 }
 
-static void version(void) {
-    char name[32], ver[48];
-    tm_platform_identity(name, sizeof name, ver, sizeof ver);
-    tk_title("Version");
-    tk_caption(150, "This timer");
-    tk_body(184, name);
-    tk_caption(250, "Its firmware");
-    tk_body(284, ver);
+static void off_after_cb(lv_event_t *e) {
+    tm_settings_t st = *tm_settings();
+    st.off_after = (uint8_t)(intptr_t)lv_event_get_user_data(e);
+    tm_settings_set(&st);
+    tk_back();
+}
+
+static void off_after(void) {
+    uint8_t v = tm_settings()->off_after;
+    tk_title("Off after");
+    tk_choice_row(0, "10 min", "nothing done, on battery", v == TM_OFF_10_MIN, off_after_cb, TM_OFF_10_MIN);
+    tk_choice_row(1, "30 min", "nothing done, on battery", v == TM_OFF_30_MIN, off_after_cb, TM_OFF_30_MIN);
+    tk_choice_row(2, "Never", NULL, v == TM_OFF_NEVER, off_after_cb, TM_OFF_NEVER);
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+}
+
+/* ---- the version, and the update ------------------------------------------------------------------------------------ */
+
+static struct {
+    bool shown;
+    tm_update_t u;                      /* as drawn: drawn again when it changes */
+} s_version;
+
+static void check_cb(lv_event_t *e) {
+    (void)e;
+    tm_platform_update_check();
+}
+
+static void install_cb(lv_event_t *e) {
+    (void)e;
+    tm_platform_update_install();
+}
+
+static void restart_cb(lv_event_t *e) {
+    (void)e;
+    tm_platform_reboot();
+}
+
+static const char *update_words(tm_update_state_t s) {
+    switch (s) {
+    case TM_UPDATE_NONE: return "this is the newest";
+    case TM_UPDATE_NO_ANSWER: return "no answer from the network";
+    case TM_UPDATE_WIFI_OFF: return "Wi-Fi is off";
+    case TM_UPDATE_NOT_SET_UP: return "Wi-Fi is not set up";
+    case TM_UPDATE_FAILED: return "it did not install: this one stays";
+    default: return "";
+    }
+}
+
+#define UPDATE_ROW      1               /* its row, under the name and the version */
+#define UPDATE_WORDS_Y  320
+
+static void version(void) {
+    char name[40], ver[48], a[48];
+    tm_platform_identity(name, sizeof name, ver, sizeof ver);
+    tm_update_t u = tm_platform_update();
+    s_version.shown = true;
+    s_version.u = u;
+    tk_title("Version");
+    tk_caption(104, name);
+    tk_body(142, ver);
+    switch (u.state) {
+    case TM_UPDATE_CHECKING:
+        tk_working(240, "Looking for an update");
+        break;
+    case TM_UPDATE_OFFERED:
+        tk_list_row(UPDATE_ROW, "Install", u.version, install_cb, 0);
+        tk_caption(UPDATE_WORDS_Y, "about a minute, then a restart");
+        break;
+    case TM_UPDATE_INSTALLING:              /* no way out: nothing is timed while the flash is written */
+        if (u.percent >= 0) {
+            snprintf(a, sizeof a, "Installing %d%%", u.percent);
+        } else {
+            snprintf(a, sizeof a, "Installing");
+        }
+        tk_body(236, a);
+        tk_caption(UPDATE_WORDS_Y, "leave it on");
+        tk_hints(NULL, TK_JOB_NONE, NULL, TK_JOB_NONE);
+        return;
+    case TM_UPDATE_INSTALLED:
+        snprintf(a, sizeof a, "to run %s", u.version);
+        tk_list_row(UPDATE_ROW, "Restart", a, restart_cb, 0);
+        break;
+    default:
+        tk_list_row(UPDATE_ROW, "Check for update", NULL, check_cb, 0);
+        tk_caption(UPDATE_WORDS_Y, update_words(u.state));
+        break;
+    }
+    tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+}
+
+static void version_gone(void) {
+    s_version.shown = false;
+}
+
+static void version_tick(void) {
+    if (!s_version.shown) {
+        return;
+    }
+    tm_update_t u = tm_platform_update();
+    if (u.state != s_version.u.state || u.percent != s_version.u.percent) {
+        s_version.u = u;
+        tk_rebuild_soon();
+    }
 }
 
 /* ---- the review ----------------------------------------------------------------------------------------------------- */
@@ -601,7 +881,7 @@ static void reboot_cb(lv_event_t *e) {
 
 static void power_off_cb(lv_event_t *e) {
     (void)e;
-    tm_platform_power_off();
+    tm_ui_go_off(false);
 }
 
 static void power(void) {
@@ -625,11 +905,15 @@ void tm_pages_build(tk_page_t *page) {
     case TK_PAGE_SETTINGS: settings(page); break;
     case TK_PAGE_SOUND: sound(page); break;
     case TK_PAGE_LOUDNESS: loudness(); break;
+    case TK_PAGE_TONE: tone(page); break;
+    case TK_PAGE_PAR: editor(page, "Par", "seconds, then one more beep", (int)tm_settings()->par_ms); break;
     case TK_PAGE_MICROPHONE: microphone(); break;
     case TK_PAGE_GUN: gun_choice(); break;
     case TK_PAGE_VERSION: version(); break;
     case TK_PAGE_REVIEW: review(page); break;
     case TK_PAGE_SHOT: shot(page); break;
     case TK_PAGE_POWER: power(); break;
+    case TK_PAGE_OFF_AFTER: off_after(); break;
+    case TK_PAGE_GOING_OFF: tm_ui_going_off_page(); break;
     }
 }

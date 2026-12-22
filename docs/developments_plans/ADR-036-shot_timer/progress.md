@@ -362,3 +362,25 @@ looks off and flashes green is not off but in download mode: two quick presses o
   at most), 10 a second; a string 21 ms a refresh; 2.9 MB of PSRAM and 92 KB of internal RAM free.
 - **Low battery** (board 36.5), in every skin: under 10% its place becomes a tag to look at. It was not built before.
 - The screen's light comes up over half a second at a start, as the unit's.
+
+**Power** (Settings, Power)
+- Off after 10 min, 30 min (the default) or never, counted from the last touch, press or run's end; only in Ready, only
+  on the battery, never while an update installs. The battery read empty for 10 s does the same. It says "Going off" for
+  2 s, the light fading, and a press calls it off; from a dark screen it goes at once.
+- Before the screen goes dark she grows sleepy and shuts her eyes, then the light fades (2 s in all, in every skin); a
+  touch or a press in it only keeps the screen on. Power off in the red button's menu says "Going off" too.
+- The battery's percent is evened out over some 10 s: it had jumped by 7 with the load.
+- Shown on the PC, each in a run of its own: dark at 5 min and off at 30; not on USB, not in a stage with the battery
+  empty, not while installing. Not yet seen on a StopWatch on its battery.
+
+**Updates over Wi-Fi** (Settings, Version)
+- The unit's engine (`components/ota_update`) with a manifest of the timer's own, `timer_manifest.json`: the local host
+  first, then the latest release; the page checks, installs with its percent, and restarts. Nothing pops up: Settings
+  says "v1.6.0 is ready" on its Version row. `ota [check|install]` on the remote control, `ota_host.py --device timer`.
+- On the StopWatch: found, installed in 15 s, restarted by its own row, and kept after a minute (ADR-029).
+- **No release carries the timer's files yet**, so away from the local host a check finds no answer, and a firmware
+  installed over the air is kept only with the host still up. Releasing the timer is the owner's step (its lines in the
+  build workflow; the girls' faces are not in the repository, so a release's timer wears Standard).
+- Seen on the way: the timer had no address on the network all that evening. The router kept offering it one that
+  another device holds, and the timer declines it, as it should. The update was tried on a fixed address, in a build
+  that is not kept.

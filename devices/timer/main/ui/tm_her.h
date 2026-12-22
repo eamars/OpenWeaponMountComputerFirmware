@@ -19,6 +19,11 @@ void tm_her_face(const tm_run_t *r);
 /* Behind a page: at half, at rest */
 void tm_her_page(void);
 
+/* She grows sleepy and shuts her eyes, on whatever is shown; the next screen drawn, she is as it has her. And with
+ * words: the timer going off */
+void tm_her_sleep(void);
+void tm_her_going_off(void);
+
 /* What a stage's countdown shows of her wreath: drawn again when it changes */
 int32_t tm_her_petals(uint32_t left_ms, uint32_t total_ms);
 

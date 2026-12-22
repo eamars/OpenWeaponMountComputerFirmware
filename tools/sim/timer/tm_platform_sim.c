@@ -2,6 +2,7 @@
  * The timer's hardware on a PC (tools/sim): the sample clock is the sim's own clock (the window's ticks, or a script's
  * time in --snap), a beep is played at once, the battery is the world's, chance is seeded so a snap is the same each run.
  */
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 
@@ -37,6 +38,37 @@ void sim_timer_battery(int pct) {
 
 int tm_platform_battery_pct(void) {
     return s_battery;
+}
+
+static bool s_usb;
+static tm_update_t s_update = {.percent = -1};
+
+void sim_timer_usb(bool usb) {
+    s_usb = usb;
+}
+
+bool tm_platform_on_usb(void) {
+    return s_usb;
+}
+
+/* The state as a number of tm_update_state_t, the percent installed */
+void sim_timer_update(int state, int percent) {
+    s_update = (tm_update_t){.state = (tm_update_state_t)state, .percent = percent};
+    if (state >= TM_UPDATE_OFFERED && state <= TM_UPDATE_INSTALLED) {
+        snprintf(s_update.version, sizeof s_update.version, "v1.6.0");
+    }
+}
+
+tm_update_t tm_platform_update(void) {
+    return s_update;
+}
+
+void tm_platform_update_check(void) {
+    s_update.state = TM_UPDATE_CHECKING;
+}
+
+void tm_platform_update_install(void) {
+    s_update.state = TM_UPDATE_INSTALLING;
 }
 
 uint32_t tm_platform_random(void) {
@@ -116,4 +148,34 @@ void tm_platform_test_beep(void) {
 void tm_platform_identity(char *name, size_t name_size, char *version, size_t version_size) {
     snprintf(name, name_size, "owmc-timer-sim");
     snprintf(version, version_size, "the sim");
+}
+
+/* The sweep: a tone 50 Hz up every 60 ms or so, loud near 2 kHz, as a small speaker is */
+static uint64_t s_sweep_at;
+
+void tm_platform_sweep(bool start) {
+    s_sweep_at = start ? s_ms : 0;
+}
+
+int tm_platform_sweep_points(tm_sweep_point_t *out, int max, bool *running) {
+    const int whole = 100;
+    int n = s_sweep_at ? (int)((s_ms - s_sweep_at) * whole / TM_SWEEP_MS) : 0;
+    *running = s_sweep_at && n < whole;
+    n = n < whole ? n : whole;
+    n = n < max ? n : max;
+    for (int i = 0; i < n; i++) {
+        double hz = TM_TONE_MIN_HZ * pow((double)TM_TONE_MAX_HZ / TM_TONE_MIN_HZ, (double)i / whole), o = log2(hz / 2000.0);
+        out[i] = (tm_sweep_point_t){.hz = (uint16_t)hz, .db = (float)(-12.0 - 16.0 * o * o + sin(i * 0.7))};
+    }
+    return n;
+}
+
+static uint32_t s_clock_s = 1000000;
+
+void sim_timer_clock(uint32_t add_s) {
+    s_clock_s += add_s;
+}
+
+uint32_t tm_platform_clock_s(void) {
+    return s_clock_s + (uint32_t)(s_ms / 1000);
 }
