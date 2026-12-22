@@ -87,6 +87,17 @@ static void add_tap(void *arg) {
     st_nav_refresh();
 }
 
+static void calls_tap(void *arg) {
+    (void)arg;
+    st_stage_t st;
+    st_data_stage(0, &st);
+    if (keep_typed(&st)) {
+        st_nav_go(&st_page_calls, 0);
+    } else {
+        st_nav_refresh();
+    }
+}
+
 static void remove_tap(void *arg) {
     (void)arg;
     st_stage_t st;
@@ -183,13 +194,16 @@ static void make_body(lv_obj_t *scr, int arg) {
     char sub[32], v[16];
 
     /* the actions: the open target away, another, then the step to the rifle */
-    const bool remove = st.n > 1, add = st.n < ST_PRACTICE_MAX;
-    const int n = remove + add + 1;
+    const bool remove = st.n > 1, add = st.n < ST_PRACTICE_MAX, calls = st.sent;
+    const int n = remove + add + calls + 1;
     if (remove) {
         st_on_tap(st_action(scr, 0, n, "Remove", t->t->id, false), remove_tap, NULL);
     }
     if (add) {
         st_on_tap(st_action(scr, remove, n, "Add", "a target", false), add_tap, NULL);
+    }
+    if (calls) {                                /* once it was on the rifle: where the shots went */
+        st_on_tap(st_action(scr, remove + add, n, "The calls", "where it hit", false), calls_tap, NULL);
     }
     if (typed_enough(&st)) {
         st_on_tap(st_action(scr, n - 1, n, "Send", "to the rifle", true), send_tap, NULL);
@@ -238,6 +252,7 @@ static void build(lv_obj_t *scr, int arg) {
                  "Check that the SD card is in and has room", true);
         return;
     }
+    st_nav_watch(scr, st_holds_ready, 500);
     st_stage_t st;
     st_data_stage(0, &st);
     if (!st_nav_again()) {                      /* the first target that lacks its range, typed at once */

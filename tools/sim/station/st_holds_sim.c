@@ -127,6 +127,37 @@ bool st_holds_air(void) {
     return w.known[ST_W_TEMPERATURE] && w.known[ST_W_PRESSURE];
 }
 
+/* The velocity in use: tried, else trued, else the rifle's own; the drawn table's drops moved by what gravity does in the
+ * other flight time */
+static double s_tried;
+
+static double velocity(const st_rifle_t *r) {
+    return s_tried > 0 ? s_tried : r->trued_ms > 0 ? r->trued_ms : r->velocity_ms;
+}
+
+static double table_drop(const st_rifle_t *r, double range_m) {
+    const double v = velocity(r), g = 0.5 * 9.81 * 1000;
+    const double now = g * (range_m - 50) / (v * v), drawn = g * (range_m - 50) / (r->velocity_ms * r->velocity_ms);
+    return elev(range_m) + 1.35 * (now - drawn);
+}
+
+bool st_holds_try(double velocity_ms) {
+    s_tried = velocity_ms;
+    return st_holds_present();
+}
+
+bool st_holds_tried(double range_m, double inclination_deg, const double air[ST_W_N], double *drop) {
+    (void)air;
+    st_hold_t h;
+    const bool ok = st_holds_for(range_m, inclination_deg, 0, 0, 0, &h);
+    *drop = h.drop;
+    return ok;
+}
+
+void st_holds_try_end(void) {
+    s_tried = 0;
+}
+
 bool st_holds_for(double range_m, double inclination_deg, double wind_ms, double gust_ms, double from_deg, st_hold_t *out) {
     (void)inclination_deg;
     if (sim_no_resolver || range_m <= 0 || !st_holds_air()) {
@@ -135,12 +166,13 @@ bool st_holds_for(double range_m, double inclination_deg, double wind_ms, double
     double cross = sin(from_deg * M_PI / 180);
     st_rifle_t r;
     if (st_rifles_in_use(&r) && r.velocity_ms > SOUND && r.bc > 0) {
+        r.velocity_ms = velocity(&r);
         return point_mass(&r, range_m, wind_ms, gust_ms, cross, out);
     }
     if (range_m > REACH) {
         return false;
     }
-    out->drop = elev(range_m);
+    out->drop = st_rifles_in_use(&r) ? table_drop(&r, range_m) : elev(range_m);
     out->wind = wind_hold(range_m, wind_ms * fabs(cross));
     out->gust = wind_hold(range_m, gust_ms * fabs(cross));
     out->right = out->gust_right = cross >= 0;

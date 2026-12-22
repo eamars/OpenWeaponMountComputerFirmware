@@ -21,6 +21,8 @@ typedef struct {
     double velocity_ms, zero_m, sight_mm, twist_in, bc, bullet_gr, diameter_in;
     bool twist_right;
     char drag[8];               /* "G7", "G1", "Custom" */
+    double trued_ms;            /* the velocity its hits gave (35.16), used in place of the Kestrel's; 0 for none */
+    char trued_on[11];
 } st_rifle_t;
 
 /* A rifle's values as read from its record (st_holds_decode) */
@@ -53,6 +55,9 @@ void st_rifles_from_values(const st_rifle_values_t *v, st_rifle_t *out);
 bool st_rifles_keep(const uint8_t *record, size_t len, const char *source, char *name, size_t name_len);
 
 bool st_rifles_use(const char *name);
+
+/* The velocity a kept rifle's hits gave, kept beside its record, which stays the Kestrel's; 0 takes it away */
+bool st_rifles_true(const char *name, double velocity_ms);
 bool st_rifles_remove(const char *name);      /* to Removed rifles; never the one in use */
 bool st_rifles_remove_all(void);              /* every kept rifle to Removed rifles, the one in use too; safe on
                                                * any task (it keeps no list) */

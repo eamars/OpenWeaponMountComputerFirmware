@@ -45,7 +45,7 @@ static void sums(const st_step_t *steps, int n, const bool *dial, int *moves, do
 }
 
 static void way_facts(int stage, st_way_t way, char *out, int len) {
-    static st_step_t steps[ST_SHOTS_MAX];
+    static ST_LARGE st_step_t steps[ST_SHOTS_MAX];
     bool dial[ST_SHOTS_MAX];
     double most;
     int moves;
@@ -114,7 +114,7 @@ static void build(lv_obj_t *scr, int stage) {
         st_on_tap(c, way_tap, (void *)(intptr_t)i);
         st_focus_add(c, false);
     }
-    static st_step_t steps[ST_SHOTS_MAX];
+    static ST_LARGE st_step_t steps[ST_SHOTS_MAX];
     const int n = st_data_steps(stage, s_p.dial, steps, ST_SHOTS_MAX, NULL);
     int first = -1;
     for (int i = 0; i < n && first < 0; i++) {

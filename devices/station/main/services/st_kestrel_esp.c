@@ -23,7 +23,7 @@ static volatile job_t s_job;
 
 /* The guns as they arrive, read on the service's task: their values, worked out once */
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
-static st_gun_t s_guns[ST_KESTREL_GUNS_MAX];
+static ST_LARGE st_gun_t s_guns[ST_KESTREL_GUNS_MAX];
 static volatile uint32_t s_guns_seq;
 
 static void on_gun_listed(int slot, const uint8_t *record) {

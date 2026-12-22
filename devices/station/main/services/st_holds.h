@@ -8,6 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "st_platform.h"
 #include "st_rifles.h"
 
 typedef struct {
@@ -31,6 +32,12 @@ bool st_holds_air(void);
  * the target's line (0 head, 90 from the right). False past the rifle's reach, or without a rifle or the air. Kept, so
  * a page made again works out only what changed. With the station's data, from the task that has the screen's lock */
 bool st_holds_for(double range_m, double inclination_deg, double wind_ms, double gust_ms, double from_deg, st_hold_t *out);
+
+/* The rifle in use with another velocity, for truing (35.16): begun, its drops asked for in an air (by st_weather_value_t),
+ * ended; the holds in use are then as they were. False without a rifle */
+bool st_holds_try(double velocity_ms);
+bool st_holds_tried(double range_m, double inclination_deg, const double air[ST_W_N], double *drop);
+void st_holds_try_end(void);
 
 /* A rifle's values read from the Kestrel's record, by the resolver; false without one, or when it does not read */
 bool st_holds_decode(const uint8_t *record, size_t len, st_rifle_values_t *out);

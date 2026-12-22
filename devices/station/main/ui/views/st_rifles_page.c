@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "st_frame.h"
+#include "st_holds.h"
 #include "st_icons.h"
 #include "st_kestrel.h"
 #include "st_kit.h"
@@ -130,9 +131,14 @@ static void row_line(const st_rifle_t *r, const char *after, char *out, size_t l
     if (r->calibre[0]) {
         snprintf(out, len, "%s%s%s", r->calibre, after[0] ? " \xe2\x80\xa2 " : "", after);
     } else {
-        snprintf(out, len, "%.0f m/s \xe2\x80\xa2 zero %.0f m%s%s", r->velocity_ms, r->zero_m,
+        snprintf(out, len, "%.0f m/s \xe2\x80\xa2 zero %.0f m%s%s", r->trued_ms > 0 ? r->trued_ms : r->velocity_ms, r->zero_m,
                  after[0] ? " \xe2\x80\xa2 " : "", after);
     }
+}
+
+static void true_tap(void *arg) {
+    (void)arg;
+    st_nav_go(&st_page_true, 0);
 }
 
 static void add_tap(void *arg) {
@@ -149,7 +155,11 @@ static void removed_tap(void *arg) {
 /* A rifle's values, two to a line under its label */
 static void values(lv_obj_t *scr, const st_rifle_t *r, bool all) {
     char v[6][40];
-    snprintf(v[0], sizeof v[0], "%.0f m/s", r->velocity_ms);
+    if (r->trued_ms > 0) {
+        snprintf(v[0], sizeof v[0], "%.0f m/s, was %.0f", r->trued_ms, r->velocity_ms);
+    } else {
+        snprintf(v[0], sizeof v[0], "%.0f m/s", r->velocity_ms);
+    }
     snprintf(v[1], sizeof v[1], "%.0f m", r->zero_m);
     snprintf(v[2], sizeof v[2], "%.0f mm", r->sight_mm);
     snprintf(v[3], sizeof v[3], "1:%g in, %s", r->twist_in, r->twist_right ? "right" : "left");
@@ -164,7 +174,8 @@ static void values(lv_obj_t *scr, const st_rifle_t *r, bool all) {
     int n = all ? 6 : 4;
     for (int i = 0; i < n; i++) {
         int k = all ? i : SHORT[i];
-        st_value_box(scr, ST_DETAIL_X + (i % 2) * (HALF + ST_GAP), ST_BODY_Y + 88 + (i / 2) * 112, HALF, NAMES[k],
+        st_value_box(scr, ST_DETAIL_X + (i % 2) * (HALF + ST_GAP), ST_BODY_Y + 88 + (i / 2) * 112, HALF,
+                     k == 0 && r->trued_ms > 0 ? "Velocity \xe2\x80\xa2 trued" : NAMES[k],
                      v[k]);
     }
 }
@@ -271,6 +282,9 @@ static void build_list(lv_obj_t *scr, int arg) {
     }
     if (n_removed > 0) {
         acts[n_acts++] = (act_t){"Removed", removed, removed_tap};
+    }
+    if (this_in_use && !none && st_holds_present()) {
+        acts[n_acts++] = (act_t){"True it", "from where it hits", true_tap};
     }
     bool next = none || (open >= 0 && !this_in_use);
     if (none) {

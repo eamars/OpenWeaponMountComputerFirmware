@@ -8,6 +8,14 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+/* A large static no interrupt touches: on the Tab5 in the external memory, its internal one being the radio's and DMA's */
+#ifdef ESP_PLATFORM
+#include "esp_attr.h"
+#define ST_LARGE EXT_RAM_BSS_ATTR
+#else
+#define ST_LARGE
+#endif
 #include <string.h>
 
 /* Copies words into a field of `size`, cut to fit on purpose (a long name shown short), never mid-character */

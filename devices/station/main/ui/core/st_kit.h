@@ -74,7 +74,7 @@ lv_obj_t *st_switch_row(lv_obj_t *parent, int x, int y, int w, const char *words
 void st_stepper(lv_obj_t *parent, int x, int y, int value_w, const char *value, int size, void (*step)(void *arg),
                 lv_obj_t *keys[2]);
 
-/* A timer that lives as long as obj */
+/* A timer that lives as long as obj: one of the objects it changes, never the page (scr), which is kept and filled anew */
 lv_timer_t *st_timer(lv_obj_t *obj, lv_timer_cb_t cb, uint32_t ms, void *data);
 
 /* A tap on an object calls cb with the object's user data */

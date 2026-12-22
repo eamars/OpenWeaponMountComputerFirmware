@@ -98,7 +98,7 @@ cJSON *st_reading(void) {
     }
     cJSON *cant = cJSON_AddArrayToObject(r, "cant_plan");
     cJSON *checks = cJSON_AddArrayToObject(r, "checks");
-    static st_summary_t sum;
+    static ST_LARGE st_summary_t sum;
     st_data_checks(&sum);
     for (int i = 0; i < sum.n_checks; i++) {
         char w[200];
@@ -116,7 +116,7 @@ cJSON *st_reading(void) {
     cJSON *stages = cJSON_AddArrayToObject(r, "stages");
     int targets = 0, ranged = 0, sized = 0, rounds = 0, whole = 0, timed = 0;
     int order[256], n = st_data_order(order, 256);
-    static st_stage_t st;
+    static ST_LARGE st_stage_t st;
     for (int k = 0; k < n; k++) {
         int i = order[k];
         st_data_stage(i, &st);
@@ -241,8 +241,8 @@ cJSON *st_reading_worked_out(int stage) {
     if (!m || stage < 0 || stage >= m->n_stages) {
         return NULL;
     }
-    static st_stage_t st;
-    static st_row_t rows[ST_TARGETS_MAX];
+    static ST_LARGE st_stage_t st;
+    static ST_LARGE st_row_t rows[ST_TARGETS_MAX];
     st_data_stage(stage, &st);
     int used = st_data_rows(&st, rows);
     cJSON *w = cJSON_CreateObject();

@@ -18,7 +18,7 @@
 #define SHORTEST 8                              /* a password's length, as Wi-Fi has it: 8 to 63 */
 #define KEPT "\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2"
 
-static st_network_t s_nets[ST_NETWORKS_MAX];
+static ST_LARGE st_network_t s_nets[ST_NETWORKS_MAX];
 static int s_n;
 
 static void networks_read(void) {
@@ -467,7 +467,7 @@ const st_page_t st_page_phone = {.name = "phone", .build = build_phone, .left = 
 
 /* The rows keep the order the group opened with, new ones after them: what is heard changes each few seconds, and a row
  * must not move from under a finger */
-static char s_order[ST_NETWORKS_MAX][33];
+static ST_LARGE char s_order[ST_NETWORKS_MAX][33];
 static int s_n_order;
 static bool s_tapped;                           /* joined from here with a kept password: refused, its page opens */
 

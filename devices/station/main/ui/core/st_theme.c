@@ -9,6 +9,7 @@ LV_FONT_DECLARE(plex_32)
 LV_FONT_DECLARE(plex_36)
 LV_FONT_DECLARE(plex_40)
 LV_FONT_DECLARE(plex_48)
+LV_FONT_DECLARE(plex_140)
 
 /* The boards' light theme (station_boards.py, LIGHT): each dark colour's light pair */
 static const st_colours_t LIGHT_STANDARD = {
@@ -69,7 +70,7 @@ const lv_font_t *st_font(int size) {
         const lv_font_t *font;
     } FONTS[] = {
 #ifndef ST_FEW_FONTS                            /* the loader's build: only the sizes its pages use, for its room */
-        {48, &plex_48},
+        {140, &plex_140}, {48, &plex_48},                   /* 140: a running clock's digits (35.15) */
 #endif
         {40, &plex_40}, {36, &plex_36}, {32, &plex_32},
 #ifndef ST_FEW_FONTS

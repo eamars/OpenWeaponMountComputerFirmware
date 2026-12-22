@@ -340,6 +340,20 @@ static uint16_t crc_mcrf4xx(const uint8_t * data, size_t len) {
 }
 
 
+static void gun_record_sign(uint8_t record[KL_GUN_RECORD_SIZE]) {
+    const uint16_t crc = crc_mcrf4xx(&record[6], 430);
+    record[436] = crc & 0xff;
+    record[437] = crc >> 8;
+}
+
+
+void kl_gun_record_set_velocity(uint8_t record[KL_GUN_RECORD_SIZE], float velocity_ms) {
+    const float ft_s = velocity_ms / 0.3048f;   // the one value of the record that is not metric
+    memcpy(&record[6], &ft_s, sizeof(ft_s));
+    gun_record_sign(record);
+}
+
+
 esp_err_t kl_gun_record_from_upload(const uint8_t * upload, size_t len, uint8_t record[KL_GUN_RECORD_SIZE]) {
     // The long form [430 record bytes][28 bytes][u16 CRC over both], or the short [430 record bytes][u16 CRC]
     if (len != KL_GUN_UPLOAD_SIZE && len != KL_GUN_UPLOAD_SHORT_SIZE) {
@@ -351,9 +365,7 @@ esp_err_t kl_gun_record_from_upload(const uint8_t * upload, size_t len, uint8_t 
     // As GetGun gives it: [u16 slot][4 zero bytes][430 record bytes][u16 CRC over them]
     memset(record, 0, 6);
     memcpy(&record[6], upload, 430);
-    const uint16_t crc = crc_mcrf4xx(&record[6], 430);
-    record[436] = crc & 0xff;
-    record[437] = crc >> 8;
+    gun_record_sign(record);
     return ESP_OK;
 }
 

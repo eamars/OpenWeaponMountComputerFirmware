@@ -175,6 +175,9 @@ void kl_split_gun_record(const uint8_t record[KL_GUN_RECORD_SIZE], uint16_t slot
  */
 esp_err_t kl_gun_record_from_upload(const uint8_t * upload, size_t len, uint8_t record[KL_GUN_RECORD_SIZE]);
 
+/** @brief Another muzzle velocity in a gun record, m/s, its checksum worked out again: a record to solve with */
+void kl_gun_record_set_velocity(uint8_t record[KL_GUN_RECORD_SIZE], float velocity_ms);
+
 /** @brief Check the framing, CRC and crypto against the ICD's test vectors; logs and returns the result */
 esp_err_t kl_self_test(void);
 

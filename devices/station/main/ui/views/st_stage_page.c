@@ -230,6 +230,14 @@ static void open_plan(void *arg) {
     st_nav_go(&st_page_plan, (int)(intptr_t)arg);
 }
 
+static void open_calls(void *arg) {
+    st_nav_go(&st_page_calls, (int)(intptr_t)arg);
+}
+
+static void open_squad(void *arg) {
+    st_nav_go(&st_page_squad, (int)(intptr_t)arg);
+}
+
 static void open_change(void *arg) {
     st_nav_go(&st_page_change, (int)(intptr_t)arg);
 }
@@ -430,6 +438,10 @@ static void send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int us
     st_on_tap(st_action(scr, at, n, "Send", t, true), send_tap, (void *)(intptr_t)stage);
 }
 
+uint32_t st_holds_ready(void) {
+    return 1 + st_holds_present() + 2 * st_holds_air();
+}
+
 void st_send_action(lv_obj_t *scr, int stage, int n) {
     st_stage_t st;
     st_row_t holds[ST_TARGETS_MAX];
@@ -467,14 +479,14 @@ static void build(lv_obj_t *scr, int stage) {
     step_t step = next_step(&st, used, stage);
     st_frame(scr, title, ST_FRAME_BACK | mood(&st, step));
 
-    /* the actions, in the order a stage is worked: Change, Targets, How to shoot, then the step to the rifle. How to
-     * shoot stays once the stage is sent: the run that takes its place on the board, the squad's timing or the calls,
-     * waits for 35.15 and 35.16 */
+    /* the actions, in the order a stage is worked: Change, Targets, How to shoot, then the step to the rifle. Once it is
+     * on the rifle, where the shots went takes How to shoot's place, and once it is shot the squad's times too */
     main_t main = main_of(step);
-    bool plan = st_holds_present() && st_holds_air() && st.state != ST_STATE_TARGETS && st.state != ST_STATE_CANT &&
+    const bool on = st.state == ST_STATE_ON, shot = st.state == ST_STATE_SENT;
+    bool plan = !on && !shot && st_holds_present() && st_holds_air() && st.state != ST_STATE_TARGETS && st.state != ST_STATE_CANT &&
                 st.state != ST_STATE_BEYOND && st.state != ST_STATE_FIND && st.state != ST_STATE_CHECK;
     bool change = main != MAIN_CHANGE, how = plan && main != MAIN_PLAN;
-    int n = change + 1 + how + (main != MAIN_NONE), i = 0;
+    int n = change + 1 + how + on + 2 * shot + (main != MAIN_NONE), i = 0;
     if (change) {
         st_on_tap(st_action(scr, i++, n, "Change", "the stage", false), open_change, (void *)(intptr_t)stage);
     }
@@ -485,6 +497,12 @@ static void build(lv_obj_t *scr, int stage) {
         st_way_t way = st_data_plan(stage, dial, ST_SHOTS_MAX);
         lv_obj_t *b = st_action(scr, i++, n, "How to shoot", way == ST_WAY_NONE ? "no plan yet" : WAY_WORDS[way], false);
         st_on_tap(b, open_plan, (void *)(intptr_t)stage);
+    }
+    if (shot) {
+        st_on_tap(st_action(scr, i++, n, "Squad", "time and hits", false), open_squad, (void *)(intptr_t)stage);
+    }
+    if (on || shot) {
+        st_on_tap(st_action(scr, i++, n, "The calls", "where it hit", shot), open_calls, (void *)(intptr_t)stage);
     }
     send_action(scr, &st, step, used, stage, n);
 

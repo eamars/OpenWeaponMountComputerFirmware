@@ -13,12 +13,13 @@
 #include "st_number.h"
 #include "st_pictures.h"
 #include "st_run.h"
+#include "st_squad.h"
 #include "st_views.h"
 
 #define STEP (ST_LIST_ROW_H + ST_GAP)
 #define DISC 44
 
-static st_run_t s_runs[ST_RUNS_MAX];            /* the LVGL task's: read again as each page is made */
+static ST_LARGE st_run_t s_runs[ST_RUNS_MAX];            /* the LVGL task's: read again as each page is made */
 static int s_n, s_used;
 static st_number_t s_mag = {.field = -1};       /* the magazine, typed in its row */
 
@@ -40,6 +41,10 @@ static void open_walk(void *arg) {
 
 static void open_own(void *arg) {
     st_nav_go(&st_page_run_own, (int)(intptr_t)arg);
+}
+
+static void open_squad(void *arg) {
+    st_nav_go(&st_page_squad, (int)(intptr_t)arg);
 }
 
 static lv_obj_t *picture(lv_obj_t *scr, int stage, const match_route_t *route) {
@@ -189,7 +194,11 @@ static void make_stage(lv_obj_t *scr, int stage) {
     } else {
         snprintf(sub, sizeof sub, "%s of %d", run->from == ST_RUN_OWN ? "my own" : "as printed", s_n);
     }
-    st_on_tap(st_action(scr, 0, 2, "Plans", sub, false), open_plans, (void *)(intptr_t)stage);
+    if (st_squad_my_time(stage) > 0) {          /* once it is shot, what was shot takes the plans' place */
+        st_on_tap(st_action(scr, 0, 2, "Squad", "time and score", false), open_squad, (void *)(intptr_t)stage);
+    } else {
+        st_on_tap(st_action(scr, 0, 2, "Plans", sub, false), open_plans, (void *)(intptr_t)stage);
+    }
     st_on_tap(st_action(scr, 1, 2, "Walk it", "step by step", true), open_walk, (void *)(intptr_t)stage);
     lv_obj_t *list = st_list(scr, ST_BODY_Y, st_list_foot(2));
     for (int i = 0; i < run->n; i++) {
@@ -332,6 +341,10 @@ static void walk_done(void *arg) {
     st_nav_back();
 }
 
+static void walk_squad(void *arg) {
+    st_nav_go(&st_page_squad, (int)(intptr_t)arg);
+}
+
 static void build_walk(lv_obj_t *scr, int stage) {
     char title[64], t[96];
     runs_read(stage);
@@ -351,15 +364,17 @@ static void build_walk(lv_obj_t *scr, int stage) {
     snprintf(title, sizeof title, "Walk it \xe2\x80\xa2 place %d of %d", s_at + 1, run->n);
     st_frame(scr, title, ST_FRAME_BACK);
     const bool first = s_at == 0, last = s_at + 1 == run->n;
+    const int n = !first + 1 + last;
     if (!first) {
         snprintf(t, sizeof t, "%d, %s", s_at, run->p[s_at - 1].name);
-        st_on_tap(st_action(scr, 0, 2, "Previous", t, false), walk_to, (void *)(intptr_t)(s_at - 1));
+        st_on_tap(st_action(scr, 0, n, "Previous", t, false), walk_to, (void *)(intptr_t)(s_at - 1));
     }
-    if (last) {
-        st_on_tap(st_action(scr, !first, first ? 1 : 2, "Done", "the last place", true), walk_done, NULL);
+    if (last) {                                 /* walked: the run itself is next */
+        st_on_tap(st_action(scr, n - 2, n, "Squad", "time and score", false), walk_squad, (void *)(intptr_t)stage);
+        st_on_tap(st_action(scr, n - 1, n, "Done", "the last place", true), walk_done, NULL);
     } else {
         snprintf(t, sizeof t, "%d, %s", s_at + 2, run->p[s_at + 1].name);
-        st_on_tap(st_action(scr, !first, first ? 1 : 2, "Next", t, true), walk_to, (void *)(intptr_t)(s_at + 1));
+        st_on_tap(st_action(scr, n - 1, n, "Next", t, true), walk_to, (void *)(intptr_t)(s_at + 1));
     }
     /* what to do here, large: read standing, at arm's length */
     lv_obj_t *box = st_box(scr, ST_CONTENT_X, ST_BODY_Y, ST_LIST_W, ST_BODY_ACT_H);
@@ -408,7 +423,7 @@ const st_page_t st_page_run_walk = {.name = "walk", .build = build_walk, .key = 
 
 /* ---- the shooter's own ------------------------------------------------------------------------------------------------ */
 
-static st_run_t s_own;                          /* as it stands, kept at every touch */
+static ST_LARGE st_run_t s_own;                          /* as it stands, kept at every touch */
 static int s_place;                             /* the place open */
 
 static void own_changed(int stage) {

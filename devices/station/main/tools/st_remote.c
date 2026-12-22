@@ -545,7 +545,7 @@ static void cmd_weather(int argc, char **argv) {
  * no place in a log */
 static void wifi_reply(void *arg) {
     (void)arg;
-    static st_network_t nets[ST_NETWORKS_MAX];
+    static ST_LARGE st_network_t nets[ST_NETWORKS_MAX];
     char of[33];
     const st_wifi_t w = st_platform_wifi();
     const int n = st_platform_networks(nets, ST_NETWORKS_MAX);

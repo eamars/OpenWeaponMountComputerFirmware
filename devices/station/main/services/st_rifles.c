@@ -59,6 +59,8 @@ static bool load(const char *name, bool removed, st_rifle_t *r) {
     str(j, "removed", r->removed, sizeof r->removed);
     str(j, "drag", r->drag, sizeof r->drag);
     r->velocity_ms = num(j, "velocity_ms");
+    r->trued_ms = cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(j, "trued_ms")) ? num(j, "trued_ms") : 0;
+    str(j, "trued_on", r->trued_on, sizeof r->trued_on);
     r->zero_m = num(j, "zero_m");
     r->sight_mm = num(j, "sight_height_mm");
     r->twist_in = num(j, "twist_in");
@@ -165,6 +167,26 @@ static bool set_field(const char *name, bool removed, const char *key, const cha
     }
     bool ok = write_json(path, j);
     cJSON_Delete(j);
+    return ok;
+}
+
+bool st_rifles_true(const char *name, double velocity_ms) {
+    char path[256], today[11];
+    path_of(path, sizeof path, name, false);
+    cJSON *j = read_json(path);
+    if (!j) {
+        return false;
+    }
+    cJSON_DeleteItemFromObjectCaseSensitive(j, "trued_ms");
+    cJSON_DeleteItemFromObjectCaseSensitive(j, "trued_on");
+    if (velocity_ms > 0) {
+        st_platform_date(today);
+        cJSON_AddNumberToObject(j, "trued_ms", round(velocity_ms * 10) / 10);
+        cJSON_AddStringToObject(j, "trued_on", today);
+    }
+    const bool ok = write_json(path, j);
+    cJSON_Delete(j);
+    changed();
     return ok;
 }
 
@@ -341,6 +363,7 @@ bool st_holds_rifle(char *name, int name_len, char *line, int line_len) {
         return false;
     }
     st_copy(name, name_len, r.name);
-    snprintf(line, line_len, "%.0f m/s \xe2\x80\xa2 zero %.0f m", r.velocity_ms, r.zero_m);
+    snprintf(line, line_len, "%.0f m/s%s \xe2\x80\xa2 zero %.0f m", r.trued_ms > 0 ? r.trued_ms : r.velocity_ms,
+             r.trued_ms > 0 ? " trued" : "", r.zero_m);
     return true;
 }

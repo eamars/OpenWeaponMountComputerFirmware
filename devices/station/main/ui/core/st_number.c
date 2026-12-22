@@ -32,7 +32,7 @@ bool st_number_key(st_number_t *n, uint32_t key, bool point) {
         return false;
     }
     if (key >= '0' && key <= '9') {
-        if (len + 1 < sizeof n->typed && !(at && at[1])) {          /* to a tenth */
+        if (len + 1 < sizeof n->typed && !(at && at[1] && (!n->hundredths || at[2]))) {
             n->typed[len] = (char)key;
             n->typed[len + 1] = 0;
         }

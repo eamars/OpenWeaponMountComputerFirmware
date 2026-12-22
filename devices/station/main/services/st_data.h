@@ -162,6 +162,7 @@ void st_data_on_change(void (*cb)(bool replaced));
  * there is none (`make`; else NULL), to read or write; then kept on the card by st_data_keep. For the stage's run (st_run.h)
  * and its squad (st_squad.h) */
 struct cJSON *st_data_beside(int stage, const char *key, bool make);
+struct cJSON *st_data_record(void);           /* the match's own: plan.json whole; NULL with no match */
 bool st_data_keep(void);
 
 /* Tell the UI the data changed outside a page (st_data_on_change) */

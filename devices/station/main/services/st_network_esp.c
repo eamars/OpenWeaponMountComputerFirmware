@@ -81,7 +81,7 @@ static const char *security_words(uint8_t mode) {
 }
 
 int st_platform_networks(st_network_t *out, int max) {
-    static wifi_network_t nets[ST_NETWORKS_MAX];        /* the LVGL task's only */
+    static ST_LARGE wifi_network_t nets[ST_NETWORKS_MAX];        /* the LVGL task's only */
     int n = wifi_get_networks(nets, max < ST_NETWORKS_MAX ? max : ST_NETWORKS_MAX);
     for (int i = 0; i < n; i++) {
         const wifi_network_t *w = &nets[i];

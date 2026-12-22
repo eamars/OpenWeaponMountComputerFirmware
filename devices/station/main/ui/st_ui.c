@@ -253,6 +253,12 @@ void st_ui_start(void) {
     st_nav_register(&st_page_run_plans);
     st_nav_register(&st_page_run_walk);
     st_nav_register(&st_page_run_own);
+    st_nav_register(&st_page_squad);
+    st_nav_register(&st_page_squad_run);
+    st_nav_register(&st_page_squad_score);
+    st_nav_register(&st_page_calls);
+    st_nav_register(&st_page_truing);
+    st_nav_register(&st_page_true);
     st_nav_register(&st_page_practice);
     st_nav_register(&st_page_dope);
     st_nav_register(&st_page_targets);

@@ -13,6 +13,7 @@
 typedef struct {
     int field;                  /* the one typed into; -1 none */
     char typed[8];              /* what is typed; "" for nothing yet */
+    bool hundredths;            /* two digits after the point; else one */
     char refused[32];           /* why what was typed was not taken; "" */
     bool pad;                   /* the numpad wanted while the keyboard is missing: until Cancel, and at the next field */
     bool pad_up;                /* the numpad as the page was made */

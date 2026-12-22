@@ -106,7 +106,7 @@ st_link_t st_platform_link(st_link_which_t which) {
 
 bool st_platform_rifle_offer(const st_offer_t *o) {
     static ol_stage_t s;                        /* the screens' task */
-    static char told[OFFER_MAX];
+    static ST_LARGE char told[OFFER_MAX];
     if (!o) {
         xSemaphoreTake(s_lock, portMAX_DELAY);
         const bool had = s_offer[0] != 0;

@@ -53,6 +53,16 @@ extern const st_page_t st_page_run_plans;
 extern const st_page_t st_page_run_walk;
 extern const st_page_t st_page_run_own;
 
+extern const st_page_t st_page_squad;       /* 35.15 the squad on a stage: each one's time and hits (arg: the stage) */
+extern const st_page_t st_page_squad_run;   /* 35.15 a run by the station's own clock */
+extern const st_page_t st_page_squad_score; /* 35.15 a run scored by zones */
+extern const st_page_t st_page_calls;       /* 35.16 where the shots went (arg: the stage) */
+extern const st_page_t st_page_truing;      /* 35.16 what the match's calls say of the velocity */
+extern const st_page_t st_page_true;        /* 35.16 the velocity from one range, guided */
+
+/* Whether there are holds to show: a number that changes when a rifle or the weather comes or goes, for st_nav_watch */
+uint32_t st_holds_ready(void);
+
 /* A stage's step to the rifle, the last of a page's n actions: Send, what it waits for, or what became of it (35.2);
  * and her band's mood with it (35.20) */
 void st_send_action(lv_obj_t *scr, int stage, int n);

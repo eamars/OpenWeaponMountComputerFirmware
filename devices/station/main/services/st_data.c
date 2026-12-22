@@ -577,6 +577,10 @@ struct cJSON *st_data_beside(int stage, const char *key, bool make) {
                 : cJSON_GetObjectItemCaseSensitive(plan_stage(id), key);
 }
 
+struct cJSON *st_data_record(void) {
+    return s_match ? s_plan : NULL;
+}
+
 bool st_data_keep(void) {
     return s_match && save();
 }
@@ -1259,7 +1263,7 @@ static int planned(int stage, st_step_t *steps, int *rows) {
 }
 
 int st_data_rows(const st_stage_t *st, st_row_t *rows) {
-    static st_step_t steps[ST_SHOTS_MAX];       /* the screens' task */
+    static ST_LARGE st_step_t steps[ST_SHOTS_MAX];       /* the screens' task */
     char keys[ST_TARGETS_MAX][24];
     const st_wind_t w = st_data_wind();
     const bool each = strcmp(s_name, ST_OWN_DOPE) == 0;     /* the dope card: a row a range, also where two hold the same */
@@ -1302,9 +1306,9 @@ void st_data_row_name(char letter, char out[4]) {
 /* What Send gives the rifle: each row of its card once, in their order; with a plan the plan's numbers (the owner,
  * 2026-12-17), else the dope. False when they don't fit, or there are none */
 static bool offer_of(int stage, st_offer_t *o) {
-    static st_stage_t st;
-    static st_row_t rows[ST_TARGETS_MAX];
-    static st_step_t steps[ST_SHOTS_MAX];
+    static ST_LARGE st_stage_t st;
+    static ST_LARGE st_row_t rows[ST_TARGETS_MAX];
+    static ST_LARGE st_step_t steps[ST_SHOTS_MAX];
     st_data_stage(stage, &st);
     int count = st_data_rows(&st, rows);
     const int n = planned(stage, steps, NULL);

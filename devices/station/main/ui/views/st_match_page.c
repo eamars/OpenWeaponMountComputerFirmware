@@ -12,6 +12,7 @@
 #include "st_kit.h"
 #include "st_own.h"
 #include "st_run.h"
+#include "st_squad.h"
 #include "st_views.h"
 
 #define GRID_W (ST_CONTENT_W - ST_GAP - ST_SCROLL_W)
@@ -112,13 +113,35 @@ static void range_strip(lv_obj_t *parent, int w, const st_stage_t *st, int far, 
     lv_obj_add_event_cb(o, strip_free, LV_EVENT_DELETE, s);
 }
 
+/* The next stage to shoot: not yet sent; one shot on the move, never sent, not yet timed */
+static int next_stage(void) {
+    static ST_LARGE int order[256];
+    const int n = st_data_order(order, 256);
+    int next = st_data_next();
+    if (next < 0 || !st_run_stage(next)) {
+        return next;
+    }
+    for (int k = 0; k < n; k++) {
+        if (st_run_stage(order[k]) && st_squad_my_time(order[k]) <= 0) {
+            return order[k];
+        }
+    }
+    return -1;
+}
+
 /* Where a stage stands, the strongest words on its card after its name; a question it waits on comes before the rest */
 static void state_words(lv_obj_t *parent, const st_stage_t *st, int stage) {
     char t[24];
     const bool to_decide = st_data_to_decide(stage);
     if (!to_decide && st_run_stage(stage)) {                /* shot on the move: its plan, never a range */
-        static st_run_t runs[ST_RUNS_MAX];                  /* the LVGL task's */
+        static ST_LARGE st_run_t runs[ST_RUNS_MAX];                  /* the LVGL task's */
         int used;
+        const double mine = st_squad_my_time(stage);
+        if (mine > 0) {
+            snprintf(t, sizeof t, "Shot, %.2f s", mine);
+            st_line(parent, t, ST_CAP, st_c->caption, 0);
+            return;
+        }
         if (st_run_list(stage, runs, ST_RUNS_MAX, &used) == 0) {
             st_tag_tight(parent, "Plan?", ST_BODY);
             return;
@@ -179,6 +202,11 @@ static void state_words(lv_obj_t *parent, const st_stage_t *st, int stage) {
 static void open_load(void *arg) {
     (void)arg;
     st_nav_go(&st_page_load, 0);
+}
+
+/* The squad, on the stage the rifle holds, else the next to shoot */
+static void open_squad(void *arg) {
+    st_nav_go(&st_page_squad, (int)(intptr_t)arg);
 }
 
 static void open_stage(void *arg) {
@@ -244,21 +272,32 @@ static void build(lv_obj_t *scr, int arg) {
         return;
     }
     st_frame(scr, m->name, ST_FRAME_BACK);
-    static st_summary_t checks;
+    static ST_LARGE st_summary_t checks;
     st_data_checks(&checks);
-    int next = st_data_next();
+    int next = next_stage(), at = next;
     st_stage_t st;
     char sub[24] = "";
     if (checks.n_checks > 0) {
         snprintf(sub, sizeof sub, "%d to check", checks.n_checks);
     }
-    int n_acts = next >= 0 ? 2 : 1;             /* Load a match, then the next stage to shoot: the page's next step */
+    for (int i = 0; i < m->n_stages; i++) {     /* the stage being shot: the one the rifle holds, else the next */
+        st_data_stage(i, &st);
+        at = st.state == ST_STATE_ON || st.state == ST_STATE_AGAIN ? i : at;
+    }
+    at = at < 0 && m->n_stages > 0 ? 0 : at;
+    /* Load a match, the squad on the stage being shot, then the next stage to shoot: the page's next step */
+    const int n_acts = 1 + (at >= 0) + (next >= 0);
     st_on_tap(st_action(scr, 0, n_acts, "Load a match", sub, false), open_load, NULL);
+    if (at >= 0) {
+        char on[32];
+        snprintf(on, sizeof on, "%s %.12s", "stage", m->stages[at].id);
+        st_on_tap(st_action(scr, 1, n_acts, "Squad", on, false), open_squad, (void *)(intptr_t)at);
+    }
     if (next >= 0) {
         char words[40];
         snprintf(words, sizeof words, "Next: %s %s", "stage", m->stages[next].id);
         st_data_stage(next, &st);
-        lv_obj_t *b = st_action(scr, 1, n_acts, words, st.s->name, true);
+        lv_obj_t *b = st_action(scr, n_acts - 1, n_acts, words, st.s->name, true);
         st_on_tap(b, open_stage, (void *)(intptr_t)next);
     }
     double farthest = 0;
@@ -276,7 +315,7 @@ static void build(lv_obj_t *scr, int arg) {
     }
     lv_obj_t *grid = st_scroller(scr, ST_CONTENT_X, ST_BODY_Y, GRID_W, ST_BODY_ACT_H,
                                  ST_CONTENT_X + ST_CONTENT_W - ST_SCROLL_W);
-    static int order[256];
+    static ST_LARGE int order[256];
     int n = st_data_order(order, 256);
     int next_row = 0;
     for (int k = 0; k < n; k++) {

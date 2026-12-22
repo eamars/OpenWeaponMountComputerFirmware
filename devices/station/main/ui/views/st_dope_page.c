@@ -179,6 +179,7 @@ static void build(lv_obj_t *scr, int arg) {
                  "Check that the SD card is in and has room", true);
         return;
     }
+    st_nav_watch(scr, st_holds_ready, 500);
     if (!st_nav_again()) {
         st_number_open(&s_n, -1);
     }

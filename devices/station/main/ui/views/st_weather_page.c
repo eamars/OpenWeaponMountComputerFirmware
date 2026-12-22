@@ -235,7 +235,7 @@ static void make_body(lv_obj_t *scr, int arg) {
     st_value_box(scr, ST_CONTENT_X + 2 * (THIRD + ST_GAP), ROW2, THIRD, "Density altitude", dav);
 
     /* the wind: where it came from and how strong over ten minutes, the wind in use, the window it is taken over */
-    static st_reading_t readings[640];
+    static ST_LARGE st_reading_t readings[640];
     int n = st_platform_wind_readings(readings, 640);
     st_wind_t w = st_platform_wind();
     st_wind_dial(st_panel(scr, ST_CONTENT_X, ROW3, DIAL, DIAL), readings, n, window, w.known, w.from_deg);

@@ -8,6 +8,7 @@
 
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "kestrel_link.h"
 #include "resolver_rifle.h"
 #include "st_holds.h"
 #include "st_platform.h"
@@ -55,23 +56,39 @@ static void forget_kept(void) {
     }
 }
 
+static bool s_looked;                           /* the rifle in use was given since the last change */
+
+/* A rifle's record as it is solved with: its velocity the one given, or the one its hits gave, or the Kestrel's */
+static bool rifle_given(const char *name, double velocity_ms) {
+    static uint8_t record[ST_RIFLE_RECORD_SIZE];
+    resolver_rifle_info_t info;
+    st_rifle_t r;
+    if (!st_rifles_record(name, record)) {
+        return false;
+    }
+    if (velocity_ms <= 0 && st_rifles_in_use(&r)) {
+        velocity_ms = r.trued_ms;
+    }
+    if (velocity_ms > 0) {
+        kl_gun_record_set_velocity(record, (float)velocity_ms);
+    }
+    return resolver_rifle_use(record, sizeof record, &info) == ESP_OK;
+}
+
 /* The rifle in use given to the resolver, after each change to the rifles; true when there is one */
 static bool rifle_ready(void) {
     static uint32_t seen;
-    static bool looked;
     static int64_t again_us;
     const uint32_t now = st_rifles_changes();
-    if (looked && now == seen && (!again_us || esp_timer_get_time() < again_us)) {
+    if (s_looked && now == seen && (!again_us || esp_timer_get_time() < again_us)) {
         return s_rifle;
     }
-    looked = true;
+    s_looked = true;
     seen = now;
     again_us = 0;
     char name[48];
-    static uint8_t record[ST_RIFLE_RECORD_SIZE];
-    resolver_rifle_info_t info;
     const bool chosen = resolver_present() && st_platform_setting("rifle", name, sizeof name) && name[0];
-    s_rifle = chosen && st_rifles_record(name, record) && resolver_rifle_use(record, sizeof record, &info) == ESP_OK;
+    s_rifle = chosen && rifle_given(name, 0);
     if (!s_rifle) {
         resolver_rifle_none();
         again_us = chosen ? esp_timer_get_time() + TRY_AGAIN_US : 0;
@@ -80,6 +97,29 @@ static bool rifle_ready(void) {
     }
     forget_kept();
     return s_rifle;
+}
+
+bool st_holds_try(double velocity_ms) {
+    char name[48];
+    s_looked = false;                           /* whatever comes of it, the rifle is given again after */
+    return resolver_present() && st_platform_setting("rifle", name, sizeof name) && name[0] && rifle_given(name, velocity_ms);
+}
+
+bool st_holds_tried(double range_m, double inclination_deg, const double air[ST_W_N], double *drop) {
+    const resolver_weather_t in = {.temperature_c = (float)air[ST_W_TEMPERATURE], .station_pressure_hpa = (float)air[ST_W_PRESSURE],
+                                   .humidity_pct = (float)air[ST_W_HUMIDITY], .latitude_deg = (float)air[ST_W_LATITUDE]};
+    const resolver_shot_t to = {.range_m = (float)range_m, .inclination_deg = (float)inclination_deg};
+    resolver_holds_t r = {0};
+    if (resolver_holds(&in, &to, &r) != ESP_OK) {
+        return false;
+    }
+    *drop = -r.elevation_mil;
+    return true;
+}
+
+void st_holds_try_end(void) {
+    s_looked = false;
+    rifle_ready();
 }
 
 bool st_holds_present(void) {

@@ -15,7 +15,7 @@
 #define MAX 32
 #define CHECKS 4                                /* the detail's places for checks, under the match's label, above the action */
 
-static st_summary_t s_files[MAX];
+static ST_LARGE st_summary_t s_files[MAX];
 static int s_n;
 static int s_open = -1;                 /* the file whose summary is beside the list */
 
