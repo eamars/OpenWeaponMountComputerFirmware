@@ -443,13 +443,21 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   list and the open one beside it, so a tap by mistake opens one and never loads it. The one in use first, with Start, no
   card needed; another says how to come back to the list, as it can't itself. The station's way there is one row in
   Settings, which closes the station and opens the same list: one list, not two.
-- **35.25 Wi-Fi** (drawn 2026-12-22, a proposal). The owner: "given the Tab5 has big screen, I want you to add the
+- **35.25 Wi-Fi** (approved and built 2026-12-22). The owner: "given the Tab5 has big screen, I want you to add the
   secondary way to provision the unit"; then, on the first drawing, "refer to the android/ios design": a switch for Wi-Fi,
   the networks heard under it; setting up with the phone a step of its own, beside the button for a hidden network's name;
   and one page for a network's password and settings, "shared by all path, including first time setup or change of wifi".
-  A tap joins one joined before; its i opens its page. Several are kept (home, a phone's hotspot at the range); their
-  passwords are to stay in the Tab5, never in the settings the loader keeps on the card. The screen's keyboard gets a layer
-  of symbols, which it lacks for a password. The firmware's update moves from Wi-Fi to This station.
+  A tap joins one joined before; its i opens its page. Up to 16 are kept, and the station goes back to one it knows when
+  another is lost or does not let it in. Their passwords stay in the Tab5, with the loader's settings: the station's own
+  go to the card when another application is loaded, so they can't be there. A network known and not heard now is at the
+  list's end, so it can still be forgotten. The firmware's update moved from Wi-Fi to This station, and the station's name
+  on the network with it. The unit keeps its one network as before: a device says whether it keeps its own
+  (`wifi_port_keeps_networks`), and none of this runs on one that does not.
+- **One look, one part** (the owner, 2026-12-22: "I don't want you to have different symbol for different view. The same
+  code should be reused everywhere"). Each of these is one part of `st_kit` now, drawn the same on every page: on or off is
+  the switch, no longer a word (USB-A power had one); work under way is the three dots, no longer an ellipsis on some
+  pages; what is only read has no fill, in Settings too; Wi-Fi is one drawing, in the status and as a network's strength;
+  the screen's keyboard has its symbols on every page.
 - **One input box** (`st_input`, built 2026-12-22; its states on 35.18). The owner: "I cannot tell if the input box is
   focused or not, no blink cursor or box of selection". Every place that takes typing is the one box, open where the
   typing goes and nowhere else: a box round it, its name in the box's colour, a cursor that blinks; the value it held is

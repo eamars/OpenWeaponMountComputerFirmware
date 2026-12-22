@@ -461,22 +461,45 @@ bool st_platform_card_space(double *free_gb, double *total_gb) {
 }
 
 /* ---- Wi-Fi and the update: as the settings sim_wifi and sim_update say (a snap's world), connected and up to date
- * by default ------------------------------------------------------------------------------------------------------ */
+ * by default. sim_wifi "new": on, nothing joined yet. A password with "wrong" in it is refused, a network named "none"
+ * is not heard, and "slow" stays at joining ------------------------------------------------------------------------ */
+
+static st_network_t s_nets[] = {
+    {"Range house", 3, true, "WPA2", true, true, true}, {"Workshop", 3, true, "WPA2", true, true, false},
+    {"Neighbour 5", 2, true, "WPA2", false, true, false}, {"Clubhouse guest", 1, false, "Open", false, true, false},
+    {"Old phone", 0, true, "", true, false, false},
+};
+#define NETS ((int)(sizeof s_nets / sizeof s_nets[0]))
+static bool s_gone[NETS];
+static st_join_t s_join;
+static char s_join_name[33];
+static bool s_phone;
+
+static void wifi_kept(char out[16]) {
+    if (!st_platform_setting("sim_wifi", out, 16)) {
+        st_copy(out, 16, "connected");
+    }
+}
 
 st_wifi_t st_platform_wifi(void) {
     st_wifi_t w = {0};
-    if (!st_platform_setting("sim_wifi", w.state, sizeof w.state)) {
-        st_copy(w.state, sizeof w.state, "connected");
-    }
+    wifi_kept(w.state);
+    const bool none = strcmp(w.state, "new") == 0;
     w.on = strcmp(w.state, "off") != 0;
-    w.set_up = strcmp(w.state, "setting up") != 0;
-    st_copy(w.host, sizeof w.host, "owmc-station-2613496");
-    if (strcmp(w.state, "connected") == 0) {
-        st_copy(w.address, sizeof w.address, "192.168.2.41");
-    }
-    if (strcmp(w.state, "setting up") == 0) {
-        st_copy(w.setup_name, sizeof w.setup_name, "OWMC_STATION_2613496");
+    w.set_up = !none;
+    if (s_phone) {
+        st_copy(w.state, sizeof w.state, "setting up");
+        st_copy(w.setup_name, sizeof w.setup_name, "OWMC_STATION_1234567");
         st_copy(w.pop, sizeof w.pop, "48213907");
+    } else if (none) {
+        st_copy(w.state, sizeof w.state, "not connected");
+    }
+    st_copy(w.host, sizeof w.host, "owmc-station-1234567");
+    for (int i = 0; i < NETS; i++) {
+        if (s_nets[i].joined && strcmp(w.state, "connected") == 0) {
+            st_copy(w.name, sizeof w.name, s_nets[i].name);
+            st_copy(w.address, sizeof w.address, "10.0.0.24");
+        }
     }
     return w;
 }
@@ -485,8 +508,66 @@ void st_platform_wifi_on(bool on) {
     st_platform_set_setting("sim_wifi", on ? "connected" : "off");
 }
 
-void st_platform_wifi_forget(void) {
-    st_platform_set_setting("sim_wifi", "setting up");
+int st_platform_networks(st_network_t *out, int max) {
+    char kept[16];
+    wifi_kept(kept);
+    int n = 0;
+    for (int i = 0; i < NETS && n < max; i++) {
+        if (s_gone[i] || (strcmp(kept, "new") == 0 && !s_nets[i].strength)) {
+            continue;
+        }
+        out[n] = s_nets[i];
+        if (strcmp(kept, "new") == 0) {
+            out[n].known = out[n].joined = false;
+        }
+        n++;
+    }
+    return n;
+}
+
+void st_platform_networks_hear(void) {
+}
+
+void st_platform_network_join(const char *name, const char *password, bool by_itself, bool hidden) {
+    (void)hidden;
+    st_copy(s_join_name, sizeof s_join_name, name);
+    s_join = password && strstr(password, "wrong") ? ST_JOIN_PASSWORD : strcmp(name, "none") == 0 ? ST_JOIN_NOT_HEARD
+           : password && strstr(password, "slow") ? ST_JOIN_WORKING : ST_JOIN_DONE;
+    for (int i = 0; i < NETS && s_join == ST_JOIN_DONE; i++) {
+        const bool it = strcmp(s_nets[i].name, name) == 0;
+        s_nets[i].joined = it;
+        if (it) {
+            s_nets[i].known = true;
+            s_nets[i].by_itself = by_itself;
+            st_platform_set_setting("sim_wifi", "connected");
+        }
+    }
+}
+
+st_join_t st_platform_network_joining(char name[33]) {
+    st_copy(name, 33, s_join_name);
+    return s_join;
+}
+
+void st_platform_network_by_itself(const char *name, bool on) {
+    for (int i = 0; i < NETS; i++) {
+        if (strcmp(s_nets[i].name, name) == 0) {
+            s_nets[i].by_itself = on;
+        }
+    }
+}
+
+void st_platform_network_forget(const char *name) {
+    for (int i = 0; i < NETS; i++) {
+        if (strcmp(s_nets[i].name, name) == 0) {
+            s_nets[i].known = s_nets[i].joined = false;
+            s_gone[i] = !s_nets[i].strength;
+        }
+    }
+}
+
+void st_platform_wifi_phone(bool on) {
+    s_phone = on;
 }
 
 st_update_t st_platform_update(void) {

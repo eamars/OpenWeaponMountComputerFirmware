@@ -367,9 +367,11 @@ KB_PLACES = [("Keyboard", f"{KB_W} × {KB_H}", "Opens as the numpad does, for wo
                                                "screen; it covers the field, so its top says which."),
              ("What is typed", f"{KB_W - 32} × {KB_HEAD}", "The field's name and its words so far, at 32 px."),
              ("Keys", f"{KB_KEY_W} × {KB_KEY_H}", "The digits, the letters ten across, Aa for capitals, the point, "
-                                                  "the dash and Delete."),
-             ("Cancel, OK", f"{KB_KEY_W * 2 + KB_GAP} × {KB_KEY_H}", "Cancel leaves the words as they were; OK keeps them."),
-             ("Space", f"{KB_KEY_W * 6 + 5 * KB_GAP} × {KB_KEY_H}", "A space.")]
+                                                  "the dash and Delete. #+= turns the letters into the symbols, abc "
+                                                  "back: every character a password may have."),
+             ("Cancel, OK", f"{KB_KEY_W * 2 + KB_GAP} × {KB_KEY_H}", "Cancel leaves the words as they were; OK keeps them, or says "
+                                                                       "what they are for (Join)."),
+             ("Space", f"{KB_KEY_W * 5 + 4 * KB_GAP} × {KB_KEY_H}", "A space.")]
 
 
 def page_with_field(actions=("Keep", "Put back")):
@@ -421,7 +423,7 @@ def keyboard_screen():
     out = [overlay(KB_X, KB_Y, KB_W, KB_H),
            slot(KB_X + 16, KB_Y + 16, KB_W - 32, KB_HEAD, f"What is typed  ·  {KB_W - 32} × {KB_HEAD}")]
     rows = [list("1234567890"), list("qwertyuiop"), list("asdfghjkl") + ["Del"], ["Aa"] + list("zxcvbnm") + [".", "−"],
-            [("Cancel", 2), ("Space", 6), ("OK", 2)]]
+            [("Cancel", 2), ("#+=", 1), ("Space", 5), ("OK", 2)]]
     ky = KB_Y + 16 + KB_HEAD + 16
     for r, line in enumerate(rows):
         x = KB_X + 16
@@ -813,11 +815,8 @@ def status_lines3(rifle="quiet", keys=None, extra=(), battery=82):
                      f'color:{CAPTION}">Keyboard</div></div>')
     for n, st in extra:
         if n == "Wi-Fi":                     # its own icon: the network's arcs, orange when it is on
-            c = ORANGE
-            icon = (f'<path d="M2 9 Q12 0 22 9 M5.5 12.5 Q12 6.5 18.5 12.5 M9 16 Q12 13 15 16" fill="none" '
-                    f'stroke="{c}" stroke-width="2.4" stroke-linecap="round"></path><circle cx="12" cy="19.5" r="2" '
-                    f'fill="{c}"></circle>')
-            lines.append(f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, icon)}'
+            lines.append(f'<div style="display:flex;align-items:center;gap:4px;height:36px">'
+                         f'{kit._svg(26, kit.wifi_arcs(ORANGE))}'
                          f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;'
                          f'line-height:28px">{n}</div></div>')
         else:
@@ -1025,7 +1024,7 @@ def kestrel_read_framed():
     shown = KESTREL_GUNS[:LIST_FIT - 1]      # the guns as they arrive, the reading row under them: the rest scroll
     rows = list_rows_([(n, sub, TICK if ticked else "&nbsp;", open_, "") for n, sub, ticked, open_, _ in shown])
     reading = card(CONTENT_X, BODY_Y + len(shown) * (LIST_ROW_H + 16), LIST_ROW_W, LIST_ROW_H,
-                   stacked([("Reading the guns…", BODY, ORANGE), ("4 read", CAP, CAPTION)], pad=16), tap=False)
+                   stacked([("Reading the guns" + kit.WORKING, BODY, "#fff"), ("4 read", CAP, CAPTION)], pad=16), tap=False)
     reading += scroll_bar(CONTENT_X + LIST_W - SCROLL_W, BODY_Y, BODY_ACT_H, 0.0, LIST_FIT / (len(KESTREL_GUNS) + 1))
     vals = [("Velocity", "838 m/s"), ("Zero", "100 m"), ("Sight height", "48 mm"), ("Twist", "1:8 in, right"),
             ("Drag", "G7 0.315"), ("Bullet", "147 gr • 0.264 in")]
@@ -1039,7 +1038,7 @@ def kestrel_read_framed():
 # The station a Kestrel 5700 in the app's scan while this page is open, named as the unit names itself there.
 def link_wait_framed():
     words = stacked([("In Kestrel LiNK, connect to", BODY, CAPTION), ("ELITE - 7654321", kit.HOLD, "#fff"),
-                     ("Waiting for the phone…", BODY, ORANGE)], pad=0, align="center", gap=16)
+                     ("Waiting for the phone" + kit.WORKING, BODY, "#fff")], pad=0, align="center", gap=16)
     return screen(rail_actions([("Stop", "", False)]) + status_lines3() + title_of("Kestrel LiNK") +
                   box(CONTENT_X, BODY_Y, CONTENT_W, BODY_H - 96, words))
 
@@ -1275,11 +1274,13 @@ def looks_row():
     looks = [("The ring", "the keys' place, only while keys are pressed",
               card(8, 8, w, 96, centred("Targets", BODY)) + box(8, 8, w, 96, "", RING)),
              ("The pale fill", "the open row: where you are", card(8, 8, 300, 96, centred("T2  135 m", BODY), CURRENT)),
-             ("A tick", "chosen, in use, on: a shape, not a colour", choice(8, 8, w, 96, "2 min", True)),
+             ("A tick", "chosen or in use: a shape, not a colour", choice(8, 8, w, 96, "2 min", True)),
              ("A yellow tag", "look here: something is missing or moved",
               box(8, 8, 300, 96, centred(tag("Range?", BODY), BODY))),
              ("Red", "Confirm, for what can't be undone", card(8, 8, w, 96, centred("Confirm", BODY, kit.ON), kit.DANGER)),
              ("Running dots", "work under way, never a fill", send_card(8, 8, "waiting")),
+             ("A switch", "on or off: where its knob stands; the whole row is touched",
+              box(28, 28, 104, 56, switch(True)) + box(164, 28, 104, 56, switch(False))),
              ("A link's icon", "grey, slashed: off; orange: on; green, waves: messages flowing",
               box(20, 2, 280, 108, kit.link_line("Rifle", "off") + kit.link_line("Rifle", "quiet") +
                   kit.link_line("Kestrel", "live")))]
@@ -1671,9 +1672,13 @@ FIRST_TREE = ttree(
        k="root", board="35.5"),
     tn("Settings", kit.tch(note="the groups a list, the open one beside it"),
        tn("Links", rail_of("Pair", "Forget")),
-       tn("Wi-Fi"),
+       tn("Wi-Fi", rail_of("Set up with a phone", "Add a network") +
+          kit.tch(note="a switch; the networks heard: a tap joins one, its i opens its page"),
+          tn("A network", rail_of("Join", "Forget", main="Join") + kit.tch(note="its password, Join by itself; a hidden "
+                                                                               "one's name too"), k="page"),
+          tn("Set up with a phone", kit.tch(note="its code, while the page is open"), k="page"), board="35.25"),
        tn("Screen", kit.tch("Light", "Dark", note="Skin; Brightness; Sleep after")),
-       tn("This station", rail_of("Check")),
+       tn("This station", kit.tch("Firmware", note="the time; its name on the network")),
        tn("The card"),
        tn("Applications", rail_of("Open the list") + kit.tch(note="the station closes, the loader's list opens"),
           board="35.24"),
@@ -2041,31 +2046,7 @@ NET_W = DW - 24                          # a network's row, its list's scroll be
 HW = (CONTENT_W - 16) // 2
 
 
-def switch(on):
-    """On or off: where the knob stands, and its colour."""
-    return (f'<svg width="104" height="56" viewBox="0 0 104 56" style="display:block" aria-hidden="true">'
-            f'<rect width="104" height="56" rx="28" fill="{ORANGE if on else "#757575"}"></rect>'
-            f'<circle cx="{76 if on else 28}" cy="28" r="22" fill="{kit.ON}"></circle></svg>')
-
-
-def switch_row(x, y, w, words, on, sub=""):
-    left = stacked([(words, BODY, "#fff")] + ([(sub, CAP, CAPTION)] if sub else []), pad=0)
-    return card(x, y, w, 96, f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
-                             f'padding:0 20px;box-sizing:border-box"><div>{left}</div>{switch(on)}</div>')
-
-
-def strength(n, lock=False):
-    """How strongly a network is heard, one arc to three; a lock when it asks for a password."""
-    arcs = "".join(f'<path d="{p}" fill="none" stroke="{"#fff" if i < n else "#757575"}" stroke-width="2.6" '
-                   f'stroke-linecap="round" opacity="{1 if i < n else 0.45}"></path>'
-                   for i, p in enumerate(("M9 15.5 Q12 13 15 15.5", "M5.5 12 Q12 6.5 18.5 12", "M2 8.5 Q12 0 22 8.5")))
-    icon = (f'<svg width="40" height="40" viewBox="0 0 24 24" style="display:block" aria-hidden="true">{arcs}'
-            f'<circle cx="12" cy="19.5" r="2.2" fill="#fff"></circle></svg>')
-    padlock = ('<svg width="26" height="32" viewBox="0 0 26 32" style="display:block" aria-hidden="true">'
-               '<rect x="3" y="14" width="20" height="15" rx="3" fill="#fff"></rect><path d="M7.5 14 L7.5 9 Q7.5 3 13 3 '
-               'Q18.5 3 18.5 9 L18.5 14" fill="none" stroke="#fff" stroke-width="3"></path></svg>' if lock else
-               '<div style="width:26px"></div>')
-    return f'<div style="display:flex;align-items:center;gap:16px">{padlock}{icon}</div>'
+switch, switch_row, strength = kit.switch, kit.switch_row, kit.strength
 
 
 def network_row(i, name, n, lock, state, top):
@@ -2129,10 +2110,12 @@ def phone_page():
     side = 432
     steps = [("1", "On the phone, open the app ESP SoftAP Prov"), ("2", "Read this code with it"),
              ("3", "Pick the network there and type its password")]
+    by_hand = "or join OWMC_STATION_1234567 there, code 48213907"
     words = "".join(f'<div style="display:flex;align-items:center;gap:20px;height:96px"><div style="flex:none;width:56px;'
                     f'height:56px;border-radius:28px;background:{kit.GREY};display:flex;align-items:center;'
                     f'justify-content:center;font-size:{BODY}px">{n}</div><div style="font-size:{BODY}px;line-height:40px">'
-                    f'{w}</div></div>' for n, w in steps)
+                    f'{w}' + (f'<div style="font-size:{CAP}px;line-height:28px;color:{CAPTION}">{by_hand}</div>' if n == "2"
+                              else "") + '</div></div>' for n, w in steps)
     return screen(status_lines3() + title_of("Set up with a phone") +
                   card(CONTENT_X, BODY_Y, side + 32, side + 32, tap=False,
                        inner=f'<div style="padding:16px">{code_picture(side)}</div>') +
@@ -2218,15 +2201,16 @@ def B25():
         ("THE FIRMWARE'S UPDATE MOVES TO THIS STATION",
          settings_framed("This station", value_box(DX, BODY_Y, DW, "Date and time • from Wi-Fi", "22 Dec 18:40") +
                          kit.field_row(DX, BODY_Y + 112, DW, 96, "Firmware", "v1.6.0",
-                                       sub="up to date • tap to check again"),
+                                       sub="up to date • tap to check again") +
+                         value_box(DX, BODY_Y + 224, DW, "Its name on the network", "owmc-station-1234567.local"),
                          rows=[("Sound", "volume 50%"), ("Power", "82%"), ("Motion sensor", "from the station"),
                                ("This station", "v1.6.0 • up to date"), ("The card", "12.4 GB free")],
                          scrolled=(2 / 8, 5 / 8))),
     ]
     grid = (f'<div style="display:flex;flex-wrap:wrap;gap:28px 40px;width:1280px">'
             f'{"".join(kit._half(t, scr) for t, scr in halves)}</div>')
-    return (proposal(B25_TITLE, "As phones have it: a switch, then the networks the station hears; a tap joins one. One "
-                                "page holds a network's password and settings, whichever way it is come to.") +
+    return (title(B25_TITLE, "As phones have it: a switch, then the networks the station hears; a tap joins one. One "
+                             "page holds a network's password and settings, whichever way it is come to.") +
             row(col(1280, frame_label("SETTINGS, WI-FI: THE ONE IN USE FIRST, THEN THE STRONGEST"), wifi_framed()), top=28) +
             row(col(1280, frame_label("A NEW ONE TAPPED: ITS PAGE, READY FOR ITS PASSWORD"),
                     network_page("Neighbour 5", password_box("", True) + by_itself() +

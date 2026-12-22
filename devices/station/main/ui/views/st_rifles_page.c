@@ -226,7 +226,7 @@ static void build(lv_obj_t *scr, int arg) {
     s_list_part = st_nav_part(scr, build_list, arg);
     s_r.keyboard = s_r.keyboard && !st_platform_keyboard();
     if (s_r.keyboard) {
-        st_keyboard(scr, "Find a rifle", s_r.find, keyboard_key);
+        st_keyboard(scr, "Find a rifle", s_r.find, "OK", keyboard_key);
     }
 }
 
@@ -462,27 +462,11 @@ const st_page_t st_page_removed = {.name = "removed", .build = build_removed, .k
 
 /* ---- Add a rifle: from a Kestrel 5700, or from Kestrel LiNK (35.5) --------------------------------------------- */
 
-/* A page that shows the Kestrel's work redraws when its status changes: a timer on a box of the page, gone with it */
-static void watch_step(lv_timer_t *t) {
-    uint32_t *last = lv_timer_get_user_data(t);
+/* What the pages that show the Kestrel's work are made again for: its status */
+static uint32_t kestrel_now(void) {
     st_kestrel_status_t s;
     st_kestrel_status(&s);
-    if (s.seq != *last) {
-        *last = s.seq;
-        st_nav_refresh();
-    }
-}
-
-static void watch_gone(lv_event_t *e) {
-    lv_timer_delete(lv_event_get_user_data(e));
-}
-
-static void watch(lv_obj_t *scr, uint32_t seq) {
-    static uint32_t last;
-    last = seq;
-    lv_obj_t *anchor = st_box(scr, 0, 0, 1, 1);
-    lv_timer_t *t = lv_timer_create(watch_step, 250, &last);
-    lv_obj_add_event_cb(anchor, watch_gone, LV_EVENT_DELETE, t);
+    return s.seq;
 }
 
 static void add_5700_tap(void *arg) {
@@ -609,7 +593,7 @@ static void build_read(lv_obj_t *scr, int arg) {
             st_kestrel_status(&s);
         }
     }
-    watch(scr, s.seq);
+    st_nav_watch(scr, kestrel_now, 250);
     bool running = s.state == ST_K_SEARCHING || s.state == ST_K_READING;
 
     if (s_k.keeping && !running) {              /* kept: back to the rifles, the one in use first */
@@ -644,7 +628,7 @@ static void build_read(lv_obj_t *scr, int arg) {
         lv_obj_t *col = st_stacked(c, 16);
         lv_obj_set_style_pad_row(col, 0, 0);
         if (s.state == ST_K_SEARCHING) {
-            st_line(col, "Looking for Kestrels\xe2\x80\xa6", ST_BODY, st_c->main, ST_LIST_ROW_W - 32);
+            st_line(col, "Looking for Kestrels" ST_DOTS, ST_BODY, st_c->ink, ST_LIST_ROW_W - 32);
             st_line(col, "on, with the phone app closed", ST_CAP, st_c->caption, ST_LIST_ROW_W - 32);
         } else {
             st_line(col, s.found ? "Pick yours" : "No Kestrel found", ST_BODY, st_c->ink, ST_LIST_ROW_W - 32);
@@ -683,9 +667,9 @@ static void build_read(lv_obj_t *scr, int arg) {
         lv_obj_set_style_pad_row(col, 0, 0);
         char sub[48];
         if (s_k.keeping || s_k.keep_after_read) {
-            st_line(col, "Keeping\xe2\x80\xa6", ST_BODY, st_c->main, ST_LIST_ROW_W - 32);
+            st_line(col, "Keeping" ST_DOTS, ST_BODY, st_c->ink, ST_LIST_ROW_W - 32);
         } else if (running) {
-            st_line(col, s.read ? "Reading the guns\xe2\x80\xa6" : "Connecting\xe2\x80\xa6", ST_BODY, st_c->main,
+            st_line(col, s.read ? "Reading the guns" ST_DOTS : "Connecting" ST_DOTS, ST_BODY, st_c->ink,
                     ST_LIST_ROW_W - 32);
             if (s.read) {
                 snprintf(sub, sizeof sub, "%d read", s.read);
@@ -755,7 +739,7 @@ static void build_link(lv_obj_t *scr, int arg) {
         st_kestrel_receive();
         st_kestrel_status(&s);
     }
-    watch(scr, s.seq);
+    st_nav_watch(scr, kestrel_now, 250);
     bool waiting = s.state == ST_K_RECEIVING;
     st_on_tap(st_action(scr, 0, 1, waiting ? "Stop" : "Done", NULL, !waiting), link_stop_tap, NULL);
 
@@ -773,10 +757,10 @@ static void build_link(lv_obj_t *scr, int arg) {
     char words[96];
     uint32_t got = s.received - s_link_from;
     if (waiting && got == 0) {
-        st_line(col, "Waiting for the phone\xe2\x80\xa6", ST_BODY, st_c->main, 0);
+        st_line(col, "Waiting for the phone" ST_DOTS, ST_BODY, st_c->ink, 0);
     } else if (got > 0) {
         snprintf(words, sizeof words, "%s kept%s", s.received_name, got > 1 ? " and the others" : "");
-        st_line(col, words, ST_BODY, st_c->main, 0);
+        st_line(col, words, ST_BODY, st_c->ink, 0);
     } else {
         st_line(col, s.message, ST_BODY, st_c->caption, 0);
     }

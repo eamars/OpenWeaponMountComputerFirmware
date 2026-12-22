@@ -493,7 +493,7 @@ static void make_body(lv_obj_t *scr, int stage) {
     }
     if (wind_open(&st)) {
         st_read_t r = st_platform_read_wind_state();
-        st_on_tap(st_action(scr, 0, 3, "Read", r == ST_READ_WORKING ? "reading\xe2\x80\xa6" : r == ST_READ_FAILED ?
+        st_on_tap(st_action(scr, 0, 3, "Read", r == ST_READ_WORKING ? "reading" ST_DOTS : r == ST_READ_FAILED ?
                             "no answer" : "the Kestrel", false), read_wind, NULL);
         st_on_tap(st_action(scr, 1, 3, "Aim", "into the wind", false), open_aim, (void *)(intptr_t)-1);
         st_on_tap(st_action(scr, 2, 3, "North", sub, false), open_north, NULL);

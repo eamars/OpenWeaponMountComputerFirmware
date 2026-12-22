@@ -257,14 +257,6 @@ static void send_tap(void *arg) {
     st_nav_refresh();
 }
 
-/* A grey card in the step to the rifle's place, the row's last of n: where the step stands, read (its second line
- * caption); an action for the keys' Tab */
-static lv_obj_t *standing(lv_obj_t *scr, int n) {
-    lv_obj_t *b = st_card(scr, st_action_x(n - 1, n), ST_ACT_Y, ST_ACT_W, ST_ACT_H, st_c->card, false);
-    lv_obj_set_user_flag(b, ST_ACTION_FLAG, true);
-    return b;
-}
-
 /* What took the step to the rifle's place, when the stage is not ready to send: How to shoot, Change, or nothing */
 typedef enum { MAIN_SEND, MAIN_PLAN, MAIN_CHANGE, MAIN_NONE } main_t;
 
@@ -348,39 +340,23 @@ static void send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int us
     }
     if (step == STEP_WAITING) {
         /* offered: the rifle reads it at its Pull. The dots run, so the wait reads as work, not as stuck */
-        lv_obj_t *b = standing(scr, n);
-        lv_obj_t *col = st_stacked(b, 0);
-        lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_t *line = lv_obj_create(col);
-        lv_obj_remove_style_all(line);
-        lv_obj_set_clickable(line, false);
-        lv_obj_set_size(line, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-        lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        st_line(line, "Waiting", ST_BODY, st_c->ink, 0);
-        st_dots(line, ST_BODY, st_c->ink);
-        st_line(col, "Pull on the rifle", ST_CAP, st_c->caption, 0);
+        lv_obj_t *b = st_standing(scr, n - 1, n);
+        st_centred(b, "Waiting" ST_DOTS, ST_BODY, st_c->ink, "Pull on the rifle", st_c->caption, ST_CAP);
         st_focus_add(b, true);
         return;
     }
     if (step == STEP_NOLINK) {
-        lv_obj_t *b = standing(scr, n);
+        lv_obj_t *b = st_standing(scr, n - 1, n);
         st_centred(b, "Try again", ST_BODY, st_c->ink, "rifle not linked", st_c->caption, ST_CAP);
         st_on_tap(b, send_tap, (void *)(intptr_t)stage);
         st_focus_add(b, true);
         return;
     }
     if (step == STEP_ON) {
-        lv_obj_t *b = standing(scr, n);
+        lv_obj_t *b = st_standing(scr, n - 1, n);
         lv_obj_t *col = st_stacked(b, 0);
         lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_t *line = lv_obj_create(col);
-        lv_obj_remove_style_all(line);
-        lv_obj_set_clickable(line, false);
-        lv_obj_set_size(line, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-        lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_column(line, 8, 0);
+        lv_obj_t *line = st_run(col, 8);
         lv_obj_t *tick = st_icon(line, &st_icon_check, st_c->ink);
         if (st_data_landed() == stage) {
             st_fade_in(tick, 200);                  /* Pull pressed: the tick draws in, once */

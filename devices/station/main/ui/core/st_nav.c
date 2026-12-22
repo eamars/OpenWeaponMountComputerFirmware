@@ -214,6 +214,9 @@ static void build_page(void) {
     static const st_page_t *last_page;
     static int last_arg;
     bool again = last_page == top->page && last_arg == top->arg;
+    if (last_page && last_page != top->page && last_page->left) {
+        last_page->left();
+    }
     int keep = again && !s_page_moved ? s_at : -1;
     s_on_row = s_on_row && keep >= 0;               /* a new page starts with the arrows on its content */
     s_page_moved = false;
@@ -279,6 +282,7 @@ static void build_page(void) {
 }
 
 static uint32_t s_build_ms;
+static void rebuild(void);
 
 /* ---- a page's parts ----------------------------------------------------------------------------------------------- */
 
@@ -412,6 +416,51 @@ static void build_later(void *unused) {
     if (s_depth) {                              /* not before the first page (st_start) */
         build_now();
     }
+}
+
+static bool finger_down(void) {
+    for (lv_indev_t *i = lv_indev_get_next(NULL); i; i = lv_indev_get_next(i)) {
+        if (lv_indev_get_type(i) == LV_INDEV_TYPE_POINTER && lv_indev_get_state(i) == LV_INDEV_STATE_PRESSED) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static lv_timer_t *s_lifts;                 /* waiting for the finger to lift */
+
+static void lifts_step(lv_timer_t *t) {
+    if (!finger_down()) {
+        s_lifts = NULL;
+        lv_timer_delete(t);
+        rebuild();
+    }
+}
+
+void st_nav_changed(void) {
+    if (!finger_down()) {
+        rebuild();
+    } else if (!s_lifts) {
+        s_lifts = lv_timer_create(lifts_step, 30, NULL);
+    }
+}
+
+static uint32_t (*s_now)(void);              /* what the page is made again for (st_nav_watch), and as it was made */
+static uint32_t s_was;
+
+static void watch_step(lv_timer_t *t) {
+    (void)t;
+    const uint32_t now = s_now();
+    if (now != s_was) {
+        s_was = now;
+        st_nav_changed();
+    }
+}
+
+void st_nav_watch(lv_obj_t *scr, uint32_t (*now)(void), uint32_t ms) {
+    s_now = now;
+    s_was = now();
+    st_timer(st_box(scr, 0, 0, 1, 1), watch_step, ms, NULL);
 }
 
 uint32_t st_nav_build_ms(void) {

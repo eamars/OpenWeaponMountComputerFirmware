@@ -41,6 +41,10 @@ void st_frame_begin_part(int part);
  * walks the normal path. A page gives its actions in the order it is worked, the next step usually last. */
 lv_obj_t *st_action(lv_obj_t *scr, int i, int n, const char *label, const char *sub, bool next);
 
+/* In the place of action i of n, where something stands (Waiting, Joining): read, not pressed. Empty: the page puts its
+ * words in it; Tab reaches it as it does an action */
+lv_obj_t *st_standing(lv_obj_t *scr, int i, int n);
+
 /* Where a list at the content's left ends with a page's n actions: above them where they reach under it, else at the
  * body's foot */
 int st_list_foot(int n);
@@ -65,8 +69,9 @@ void st_numpad_typed(const char *value, const char *unit, bool kept);
 /* The screen's keyboard (35.18), for words: over the page, most of the screen, so its top names what is typed and
  * shows its words so far; then the keys, each sent to key() as the keyboard's would be: the digits and letters (Aa
  * shows them as capitals until pressed again), the point, the dash, ' ' for Space, Backspace for Delete, Esc for
- * Cancel, Enter for OK */
-void st_keyboard(lv_obj_t *scr, const char *what, const char *words, void (*key)(uint32_t key));
+ * Cancel, Enter for its main key, `done` (OK, or what the words are for: Join). #+= turns the letters into the
+ * symbols, and abc back: with them, every character of the keyboard's */
+void st_keyboard(lv_obj_t *scr, const char *what, const char *words, const char *done, void (*key)(uint32_t key));
 
 /* The keyboard's words as they now stand, after a key typed: only its top is drawn again */
 void st_keyboard_typed(const char *words);

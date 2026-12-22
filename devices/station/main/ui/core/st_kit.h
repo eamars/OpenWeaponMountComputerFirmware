@@ -16,6 +16,13 @@ lv_obj_t *st_box(lv_obj_t *parent, int x, int y, int w, int h);
 /* A filled shape, the boards' card: a button when tap, else a row read, not pressed */
 lv_obj_t *st_card(lv_obj_t *parent, int x, int y, int w, int h, lv_color_t bg, bool tap);
 
+/* Parts side by side, gap apart, each in the middle of the height: as wide as they are, taking no touch of their own */
+lv_obj_t *st_run(lv_obj_t *parent, int gap);
+
+/* At the end of any words: work under way (35.11). They are followed by three dots, one lit at a time, 400 ms each; the
+ * only thing that loops */
+#define ST_DOTS "\x01"
+
 /* One line of words: cut with "…" in w (w 0: as wide as the words) */
 lv_obj_t *st_line(lv_obj_t *parent, const char *words, int size, lv_color_t colour, int w);
 
@@ -43,9 +50,6 @@ lv_obj_t *st_tag(lv_obj_t *parent, const char *words, int size);
 /* A keypad's OK, the one key that keeps what is typed: filled in the main colour, her trim in its corner in her skin */
 lv_obj_t *st_main(lv_obj_t *parent, int x, int y, int w, int h);
 
-/* Work under way (35.11): three dots after words, one lit at a time, 400 ms each; the only thing that loops */
-lv_obj_t *st_dots(lv_obj_t *parent, int size, lv_color_t colour);
-
 /* Something that lands once (35.11): faded in over 200 ms, eased */
 void st_fade_in(lv_obj_t *obj, int ms);
 
@@ -58,13 +62,15 @@ lv_obj_t *st_back(lv_obj_t *parent, int x, int y);
 /* A page's title, its sub line under it, in 96 px */
 void st_page_title(lv_obj_t *parent, int x, int y, int w, const char *words, const char *sub, int size);
 
-/* A value: its caption left, the value right, marked (a second line) where its source differs (the boards'
- * value_row); a card, 96 px high */
-lv_obj_t *st_value_row(lv_obj_t *parent, int x, int y, int w, const char *caption, const char *value,
-                       const char *mark);
-
 /* An icon in a colour */
 lv_obj_t *st_icon(lv_obj_t *parent, const lv_image_dsc_t *icon, lv_color_t colour);
+
+/* On or off: where its knob stands, and its colour. In a row the whole row is touched, not only the switch */
+lv_obj_t *st_switch(lv_obj_t *parent, bool on);
+lv_obj_t *st_switch_row(lv_obj_t *parent, int x, int y, int w, const char *words, const char *sub, bool on);
+
+/* A timer that lives as long as obj */
+lv_timer_t *st_timer(lv_obj_t *obj, lv_timer_cb_t cb, uint32_t ms, void *data);
 
 /* A tap on an object calls cb with the object's user data */
 void st_on_tap(lv_obj_t *obj, void (*cb)(void *arg), void *arg);
@@ -90,6 +96,9 @@ void st_span(lv_obj_t *group, const char *words, lv_color_t colour, int size);
 
 /* How wide words are at a size, in pixels */
 int st_text_width(const char *words, int size);
+
+/* Words longer than room show their end, where the cursor is: words themselves, or their end written to out */
+const char *st_tail(const char *words, int size, int room, char *out, size_t len);
 
 /* A row with a caption on the left and a value on the right, its source under it (the boards' field_row): a tap changes
  * it or opens it. One that is typed into is st_input */

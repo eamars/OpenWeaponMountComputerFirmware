@@ -561,18 +561,34 @@ static void cmd_weather(int argc, char **argv) {
 
 /* ---- Wi-Fi and the update, in the unit's words (rc_run.py reads both) -------------------------------------------- */
 
+/* In the LVGL task, as the pages read them. The networks as counts: their names are on the screen, and a neighbour's has
+ * no place in a log */
+static void wifi_reply(void *arg) {
+    (void)arg;
+    static st_network_t nets[ST_NETWORKS_MAX];
+    char of[33];
+    const st_wifi_t w = st_platform_wifi();
+    const int n = st_platform_networks(nets, ST_NETWORKS_MAX);
+    int heard = 0, known = 0;
+    for (int i = 0; i < n; i++) {
+        heard += nets[i].strength > 0;
+        known += nets[i].known;
+    }
+    reply("@ok wifi=%s on=%d set_up=%d host=%s.local address=%s setup=%s heard=%d known=%d strength=%d join=%d", w.state,
+          w.on, w.set_up, w.host[0] ? w.host : "-", w.address[0] ? w.address : "-", w.setup_name[0] ? w.setup_name : "-",
+          heard, known, n > 0 ? nets[0].strength : 0, (int)st_platform_network_joining(of));
+}
+
 static void cmd_wifi(int argc, char **argv) {
     if (argc == 2 && (strcmp(argv[1], "on") == 0 || strcmp(argv[1], "off") == 0)) {
         st_platform_wifi_on(strcmp(argv[1], "on") == 0);
-    } else if (argc == 2 && strcmp(argv[1], "forget") == 0) {
-        st_platform_wifi_forget();
     } else if (argc != 1) {
-        reply("@err wifi [on | off | forget]");
+        reply("@err wifi [on | off]");
         return;
     }
-    st_wifi_t w = st_platform_wifi();
-    reply("@ok wifi=%s on=%d set_up=%d host=%s.local address=%s setup=%s", w.state, w.on, w.set_up,
-          w.host[0] ? w.host : "-", w.address[0] ? w.address : "-", w.setup_name[0] ? w.setup_name : "-");
+    if (!in_lvgl(wifi_reply, NULL)) {
+        reply("@err busy");
+    }
 }
 
 static void cmd_ota(int argc, char **argv) {

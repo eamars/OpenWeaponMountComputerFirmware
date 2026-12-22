@@ -21,6 +21,7 @@ typedef struct {
     const char *name;                       /* for opening by path: "stage" in "stage/4" */
     void (*build)(lv_obj_t *scr, int arg);  /* makes the page in scr, 1280 x 720 */
     bool (*key)(uint32_t key, int arg);     /* a key the page takes itself; NULL for none */
+    void (*left)(void);                     /* another page comes in its place, whichever way; NULL for nothing to end */
 } st_page_t;
 
 /* Starts on the first page, home, and on first over it (NULL: home alone), in the display's active screen */
@@ -38,8 +39,17 @@ void st_nav_back(void);
 /* The page in view made again with another argument (a page of a long list), in its place */
 void st_nav_replace(int arg);
 
-/* The page made again from the services (after a change of data) */
+/* The page made again from the services, for a tap or a key that changed something */
 void st_nav_refresh(void);
+
+/* As it, when the page changes by itself (new data, a second gone by): once no finger is down, as a button made again
+ * under a finger would lose its tap */
+void st_nav_changed(void);
+
+/* While a page is built, before it reads what it shows: it is made again when what now() returns has changed, looked at
+ * every ms. One for each page */
+void st_nav_watch(lv_obj_t *scr, uint32_t (*now)(void), uint32_t ms);
+
 /* How long the last page took to build, before it was drawn (the remote control's `perf`) */
 uint32_t st_nav_build_ms(void);
 

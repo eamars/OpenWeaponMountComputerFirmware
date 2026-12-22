@@ -23,13 +23,13 @@ static void wind_watch(lv_timer_t *t) {
     seen = true;
     const st_page_t *p = st_nav_current(NULL);
     if (moved && (p == &st_page_stage || p == &st_page_match || p == &st_page_plan)) {
-        st_nav_refresh();
+        st_nav_changed();
     }
     /* the targets page while Read asks the Kestrel, and as its answer comes */
     static st_read_t read;
     st_read_t r = st_platform_read_wind_state();
     if (r != read && p == &st_page_targets) {
-        st_nav_refresh();
+        st_nav_changed();
     }
     read = r;
     /* the weather page as its values, its wind or the Kestrel's state change, and as time moves its readings along */
@@ -41,7 +41,7 @@ static void wind_watch(lv_timer_t *t) {
         other |= wx.known[i] != shown.known[i] || fabs(wx.value[i] - shown.value[i]) >= 0.05;
     }
     if (p == &st_page_weather && (moved || other || (wx.kestrel && ++seconds >= 10))) {
-        st_nav_refresh();
+        st_nav_changed();
         shown = wx;
         seconds = 0;
     }
@@ -104,7 +104,7 @@ static void key_watch(lv_timer_t *t) {
     bool has = st_platform_keyboard();
     if (has != had) {
         had = has;
-        st_nav_refresh();
+        st_nav_changed();
     }
 }
 
@@ -112,7 +112,7 @@ static void data_changed(bool replaced) {
     if (replaced) {             /* another match, or none: the first page, and the match over it (35.0) */
         st_nav_start(&st_page_home, st_data_match() ? &st_page_match : NULL, 0);
     } else {
-        st_nav_refresh();
+        st_nav_changed();
     }
 }
 
@@ -135,6 +135,8 @@ void st_ui_start(void) {
     st_nav_register(&st_page_weather);
     st_nav_register(&st_page_rifles);
     st_nav_register(&st_page_settings);
+    st_nav_register(&st_page_network);
+    st_nav_register(&st_page_phone);
     st_nav_register(&st_page_stage);
     st_nav_register(&st_page_targets);
     st_nav_register(&st_page_aim);

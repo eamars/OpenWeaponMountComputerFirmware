@@ -30,7 +30,89 @@ lv_obj_t *st_card(lv_obj_t *parent, int x, int y, int w, int h, lv_color_t bg, b
     return o;
 }
 
+lv_obj_t *st_run(lv_obj_t *parent, int gap) {
+    lv_obj_t *r = lv_obj_create(parent);
+    lv_obj_remove_style_all(r);
+    lv_obj_set_scrollable(r, false);
+    lv_obj_set_clickable(r, false);
+    lv_obj_set_event_bubble(r, true);
+    lv_obj_set_size(r, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(r, gap, 0);
+    return r;
+}
+
+/* ---- words, and the dots after them ------------------------------------------------------------------------------- */
+
+#define DOTS_MS 400
+#define DOTS_LEFT 6
+#define DOTS_GAP 2
+#define DOTS_REST ((lv_opa_t)(0.25 * 255))
+
+static void timer_gone(lv_event_t *e) {
+    lv_timer_delete(lv_event_get_user_data(e));
+}
+
+lv_timer_t *st_timer(lv_obj_t *obj, lv_timer_cb_t cb, uint32_t ms, void *data) {
+    lv_timer_t *t = lv_timer_create(cb, ms, data);
+    lv_obj_add_event_cb(obj, timer_gone, LV_EVENT_DELETE, t);
+    return t;
+}
+
+static void dots_step(lv_timer_t *t) {
+    lv_obj_t *row = lv_timer_get_user_data(t);
+    int lit = ((int)(intptr_t)lv_obj_get_user_data(row) + 1) % 3;
+    lv_obj_set_user_data(row, (void *)(intptr_t)lit);
+    for (int i = 0; i < 3; i++) {
+        lv_obj_set_style_text_opa(lv_obj_get_child(row, i), i == lit ? LV_OPA_COVER : DOTS_REST, 0);
+    }
+}
+
+static void dots(lv_obj_t *parent, int size, lv_color_t colour) {
+    lv_obj_t *row = st_run(parent, DOTS_GAP);
+    lv_obj_set_style_pad_left(row, DOTS_LEFT, 0);
+    for (int i = 0; i < 3; i++) {
+        lv_obj_set_style_text_opa(st_line(row, "\xe2\x80\xa2", size, colour, 0), i == 0 ? LV_OPA_COVER : DOTS_REST, 0);
+    }
+    lv_obj_set_user_data(row, (void *)(intptr_t)0);
+    st_timer(row, dots_step, DOTS_MS, row);
+}
+
+/* Words that end with ST_DOTS: the words alone to out; false for any other */
+static bool under_way(const char *words, char *out, size_t len) {
+    const size_t n = words ? strlen(words) : 0;
+    if (!n || words[n - 1] != ST_DOTS[0]) {
+        return false;
+    }
+    snprintf(out, len, "%.*s", (int)(n - 1), words);
+    return true;
+}
+
+static int label_width(const char *words, int size) {
+    lv_point_t p;
+    lv_text_get_size(&p, words, st_font(size), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return p.x;
+}
+
+static int dots_width(int size) {
+    return DOTS_LEFT + 3 * label_width("\xe2\x80\xa2", size) + 2 * DOTS_GAP;
+}
+
+int st_text_width(const char *words, int size) {
+    char alone[96];
+    return under_way(words, alone, sizeof alone) ? label_width(alone, size) + dots_width(size) : label_width(words, size);
+}
+
 lv_obj_t *st_line(lv_obj_t *parent, const char *words, int size, lv_color_t colour, int w) {
+    char alone[96];
+    if (under_way(words, alone, sizeof alone)) {
+        lv_obj_t *run = st_run(parent, 0);
+        const int room = w > 0 ? w - dots_width(size) : 0;
+        st_line(run, alone, size, colour, room > 0 && label_width(alone, size) > room ? room : 0);
+        dots(run, size, colour);
+        return run;
+    }
     lv_obj_t *l = lv_label_create(parent);
     lv_obj_remove_style_all(l);
     lv_label_set_text(l, words ? words : "");
@@ -145,6 +227,44 @@ lv_obj_t *st_icon(lv_obj_t *parent, const lv_image_dsc_t *icon, lv_color_t colou
     return i;
 }
 
+#define SWITCH_W 104
+#define SWITCH_H 56
+#define KNOB 44
+
+lv_obj_t *st_switch(lv_obj_t *parent, bool on) {
+    lv_obj_t *s = st_card(parent, 0, 0, SWITCH_W, SWITCH_H, on ? st_c->accent : st_c->line, false);
+    lv_obj_set_style_radius(s, SWITCH_H / 2, 0);
+    lv_obj_set_event_bubble(s, true);
+    const int in = (SWITCH_H - KNOB) / 2;
+    lv_obj_set_style_radius(st_card(s, on ? SWITCH_W - in - KNOB : in, in, KNOB, KNOB, st_c->on, false), KNOB / 2, 0);
+    return s;
+}
+
+/* A row's right end: a column of lines there, the value and under it its source */
+static lv_obj_t *right_column(lv_obj_t *row) {
+    lv_obj_t *right = lv_obj_create(row);
+    lv_obj_remove_style_all(right);
+    lv_obj_set_size(right, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_clickable(right, false);
+    lv_obj_set_event_bubble(right, true);
+    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(right, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
+    lv_obj_set_style_pad_row(right, 2, 0);
+    return right;
+}
+
+lv_obj_t *st_switch_row(lv_obj_t *parent, int x, int y, int w, const char *words, const char *sub, bool on) {
+    lv_obj_t *r = st_card(parent, x, y, w, 96, st_c->card, true);
+    const int room = w - SWITCH_W - 3 * 20;
+    lv_obj_t *col = st_stacked(r, 20);
+    st_line(col, words, ST_BODY, st_c->ink, room);
+    if (sub && sub[0]) {
+        st_line(col, sub, ST_CAP, st_c->caption, room);
+    }
+    lv_obj_align(st_switch(r, on), LV_ALIGN_RIGHT_MID, -20, 0);
+    return r;
+}
+
 lv_obj_t *st_back(lv_obj_t *parent, int x, int y) {
     lv_obj_t *b = st_card(parent, x, y, ST_BUTTON, ST_BUTTON, st_c->card, true);
     lv_obj_center(st_icon(b, &st_icon_chevron, st_c->accent));
@@ -158,25 +278,6 @@ void st_page_title(lv_obj_t *parent, int x, int y, int w, const char *words, con
     if (sub && sub[0]) {
         st_line(c, sub, ST_CAP, st_c->caption, w);
     }
-}
-
-lv_obj_t *st_value_row(lv_obj_t *parent, int x, int y, int w, const char *caption, const char *value,
-                       const char *mark) {
-    lv_obj_t *r = st_card(parent, x, y, w, 96, st_c->card, true);
-    lv_obj_align(st_line(r, caption, ST_CAP, st_c->caption, 0), LV_ALIGN_LEFT_MID, 20, 0);
-    lv_obj_t *right = lv_obj_create(r);
-    lv_obj_remove_style_all(right);
-    lv_obj_set_size(right, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_clickable(right, false);
-    lv_obj_set_event_bubble(right, true);
-    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(right, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
-    st_line(right, value, 32, st_c->ink, 0);
-    if (mark) {
-        st_line(right, mark, ST_CAP, st_c->caption, 0);
-    }
-    lv_obj_align(right, LV_ALIGN_RIGHT_MID, -20, 0);
-    return r;
 }
 
 typedef struct {
@@ -326,12 +427,6 @@ void st_span(lv_obj_t *group, const char *words, lv_color_t colour, int size) {
     lv_spangroup_set_span_text(group, s, words);    /* sets the words and lays the group out again */
 }
 
-int st_text_width(const char *words, int size) {
-    lv_point_t p;
-    lv_text_get_size(&p, words, st_font(size), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    return p.x;
-}
-
 /* ---- where words and numbers are typed ---------------------------------------------------------------------------- */
 
 #define CURSOR_W 4
@@ -343,29 +438,18 @@ static void blink(lv_timer_t *t) {
     lv_obj_set_style_bg_opa(c, lv_obj_get_style_bg_opa(c, 0) == LV_OPA_COVER ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
 }
 
-static void timer_gone(lv_event_t *e) {
-    lv_timer_delete(lv_event_get_user_data(e));
-}
-
 /* It starts lit, and a key typed makes it again: it never blinks out under the typing */
 static lv_obj_t *cursor(lv_obj_t *parent, int size) {
     lv_obj_t *c = st_box(parent, 0, 0, CURSOR_W, size * 6 / 5);
     lv_obj_set_style_bg_color(c, st_c->accent, 0);
     lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(c, CURSOR_W / 2, 0);
-    lv_obj_add_event_cb(c, timer_gone, LV_EVENT_DELETE, lv_timer_create(blink, CURSOR_BLINK_MS, c));
+    st_timer(c, blink, CURSOR_BLINK_MS, c);
     return c;
 }
 
 lv_obj_t *st_typed(lv_obj_t *parent, const char *value, const char *after, const char *hint, int size, st_typed_t how) {
-    lv_obj_t *g = lv_obj_create(parent);
-    lv_obj_remove_style_all(g);
-    lv_obj_set_clickable(g, false);                 /* words: a touch on them is the button's under them */
-    lv_obj_set_scrollable(g, false);
-    lv_obj_set_size(g, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(g, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(g, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(g, 3, 0);
+    lv_obj_t *g = st_run(parent, 3);
     if (value[0]) {
         lv_obj_t *l = st_line(g, value, size, st_c->ink, 0);
         if (how == ST_TYPED_KEPT) {
@@ -392,8 +476,7 @@ void st_input_look(lv_obj_t *obj, bool open) {
     lv_obj_set_style_border_opa(obj, LV_OPA_COVER, 0);
 }
 
-/* Words longer than their room show their end, where the cursor is */
-static const char *tail(const char *words, int size, int room, char *out, size_t len) {
+const char *st_tail(const char *words, int size, int room, char *out, size_t len) {
     if (st_text_width(words, size) <= room) {
         return words;
     }
@@ -409,18 +492,7 @@ static const char *tail(const char *words, int size, int room, char *out, size_t
 }
 
 lv_obj_t *st_input_within(lv_obj_t *parent, const char *value, const char *unit, const char *after, int size, bool kept) {
-    lv_obj_t *line = lv_obj_create(parent);
-    lv_obj_remove_style_all(line);
-    lv_obj_set_clickable(line, false);
-    lv_obj_set_scrollable(line, false);
-    lv_obj_set_size(line, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(line, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *box = lv_obj_create(line);
-    lv_obj_remove_style_all(box);
-    lv_obj_set_clickable(box, false);
-    lv_obj_set_scrollable(box, false);
-    lv_obj_set_size(box, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_t *line = st_run(parent, 0), *box = st_run(line, 0);
     st_input_look(box, true);
     lv_obj_set_style_radius(box, 10, 0);
     lv_obj_set_style_pad_hor(box, 8, 0);
@@ -455,12 +527,12 @@ static void input_fill(lv_obj_t *box) {
         } else {
             st_line(col, in->caption, ST_CAP, name, room);
         }
-        st_typed(col, tail(in->value, ST_VALUE, room, cut, sizeof cut), in->unit, in->hint, ST_VALUE, how);
+        st_typed(col, st_tail(in->value, ST_VALUE, room, cut, sizeof cut), in->unit, in->hint, ST_VALUE, how);
         return;
     }
     const int edge = 20 - (in->open ? INPUT_BORDER : 0);
     if (!in->caption) {                                 /* words alone, from the left */
-        const char *v = tail(in->value, ST_BODY, room - (in->sub ? 100 : 0), cut, sizeof cut);
+        const char *v = st_tail(in->value, ST_BODY, room - (in->sub ? 100 : 0), cut, sizeof cut);
         lv_obj_align(st_typed(box, v, in->unit, in->hint, ST_BODY, how), LV_ALIGN_LEFT_MID, edge, 0);
         if (in->sub) {
             lv_obj_align(st_line(box, in->sub, ST_CAP, st_c->caption, 0), LV_ALIGN_RIGHT_MID, -edge, 0);
@@ -468,15 +540,8 @@ static void input_fill(lv_obj_t *box) {
         return;
     }
     lv_obj_align(st_line(box, in->caption, ST_BODY, name, 0), LV_ALIGN_LEFT_MID, edge, 0);
-    lv_obj_t *right = lv_obj_create(box);
-    lv_obj_remove_style_all(right);
-    lv_obj_set_size(right, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_clickable(right, false);
-    lv_obj_set_event_bubble(right, true);
-    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(right, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
-    lv_obj_set_style_pad_row(right, 2, 0);
-    st_typed(right, tail(in->value, ST_VALUE, room - st_text_width(in->caption, ST_BODY) - 40, cut, sizeof cut), in->unit,
+    lv_obj_t *right = right_column(box);
+    st_typed(right, st_tail(in->value, ST_VALUE, room - st_text_width(in->caption, ST_BODY) - 40, cut, sizeof cut), in->unit,
              in->hint, ST_VALUE, how);
     if (in->sub && in->sub[0]) {
         st_line(right, in->sub, ST_CAP, st_c->caption, 0);
@@ -521,14 +586,7 @@ lv_obj_t *st_field_row(lv_obj_t *parent, int x, int y, int w, int h, const char 
                        const char *sub) {
     lv_obj_t *r = st_card(parent, x, y, w, h, st_c->card, true);
     lv_obj_align(st_line(r, caption, ST_BODY, st_c->ink, 0), LV_ALIGN_LEFT_MID, 20, 0);
-    lv_obj_t *right = lv_obj_create(r);
-    lv_obj_remove_style_all(right);
-    lv_obj_set_size(right, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_clickable(right, false);
-    lv_obj_set_event_bubble(right, true);
-    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(right, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
-    lv_obj_set_style_pad_row(right, 2, 0);
+    lv_obj_t *right = right_column(r);
     st_line(right, value, ST_VALUE, st_c->ink, 0);
     if (sub && sub[0]) {
         st_line(right, sub, ST_CAP, st_c->caption, 0);
@@ -539,14 +597,7 @@ lv_obj_t *st_field_row(lv_obj_t *parent, int x, int y, int w, int h, const char 
 
 lv_obj_t *st_choice(lv_obj_t *parent, int x, int y, int w, int h, const char *label, bool picked, int size) {
     lv_obj_t *b = st_card(parent, x, y, w, h, st_c->card, true);
-    lv_obj_t *row = lv_obj_create(b);
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_clickable(row, false);
-    lv_obj_set_event_bubble(row, true);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, 12, 0);
+    lv_obj_t *row = st_run(b, 12);
     if (picked) {
         st_icon(row, &st_icon_check, st_c->ink);
     }
@@ -563,34 +614,6 @@ lv_obj_t *st_tag_tight(lv_obj_t *parent, const char *words, int size) {
 }
 
 /* ---- motion (35.11) ------------------------------------------------------------------------------------------------ */
-
-static void dots_step(lv_timer_t *t) {
-    lv_obj_t *row = lv_timer_get_user_data(t);
-    int lit = (int)(intptr_t)lv_obj_get_user_data(row);
-    lit = (lit + 1) % 3;
-    lv_obj_set_user_data(row, (void *)(intptr_t)lit);
-    for (int i = 0; i < 3; i++) {
-        lv_obj_set_style_text_opa(lv_obj_get_child(row, i), i == lit ? LV_OPA_COVER : (lv_opa_t)(0.25 * 255), 0);
-    }
-}
-
-lv_obj_t *st_dots(lv_obj_t *parent, int size, lv_color_t colour) {
-    lv_obj_t *row = lv_obj_create(parent);
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_left(row, 6, 0);
-    lv_obj_set_style_pad_column(row, 2, 0);
-    lv_obj_set_event_bubble(row, true);
-    for (int i = 0; i < 3; i++) {
-        lv_obj_t *d = st_line(row, "\xe2\x80\xa2", size, colour, 0);
-        lv_obj_set_style_text_opa(d, i == 0 ? LV_OPA_COVER : (lv_opa_t)(0.25 * 255), 0);
-    }
-    lv_obj_set_user_data(row, (void *)(intptr_t)0);
-    lv_timer_t *t = lv_timer_create(dots_step, 400, row);
-    lv_obj_add_event_cb(row, timer_gone, LV_EVENT_DELETE, t);
-    return row;
-}
 
 static void fade_step(void *obj, int32_t v) {
     lv_obj_set_style_opa(obj, (lv_opa_t)v, 0);

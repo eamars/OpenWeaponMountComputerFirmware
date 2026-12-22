@@ -321,6 +321,12 @@ int st_list_foot(int n) {
     return ST_BODY_Y + (under ? ST_BODY_ACT_H : ST_BODY_H);
 }
 
+lv_obj_t *st_standing(lv_obj_t *scr, int i, int n) {
+    lv_obj_t *b = st_card(scr, st_action_x(i, n), ST_ACT_Y, ST_ACT_W, ST_ACT_H, st_c->card, false);
+    lv_obj_set_user_flag(b, ST_ACTION_FLAG, true);
+    return b;
+}
+
 static lv_obj_t *action_make(lv_obj_t *parent, int x, const char *label, const char *sub) {
     lv_obj_t *b = st_card(parent, x, ST_ACT_Y, ST_ACT_W, ST_ACT_H, st_c->card, true);
     st_centred(b, label, ST_BODY, st_c->ink, sub, st_c->caption, ST_CAP);
@@ -527,7 +533,8 @@ void st_numpad_typed(const char *value, const char *unit, bool kept) {
 #define KB_W (2 * 16 + 10 * KB_KEY_W + 9 * KB_GAP)
 #define KB_H (16 + KB_HEAD + 16 + 5 * KB_KEY_H + 4 * KB_GAP + 16)
 
-#define KB_CAPS 1                                   /* Aa: the keyboard's own key, never sent */
+#define KB_CAPS 1                                   /* Aa and #+=: the keyboard's own keys, never sent */
+#define KB_SYMBOLS 2
 
 typedef struct {
     const char *label;
@@ -536,10 +543,10 @@ typedef struct {
 } kb_key_t;
 
 static void (*s_kb_key)(uint32_t key);
-static bool s_kb_caps;
-static const char *s_kb_what;
-static char s_kb_words[64];
-static int s_kb_head = -1;                      /* its part: what is typed (st_nav_part) */
+static bool s_kb_caps, s_kb_symbols;
+static const char *s_kb_what, *s_kb_done;       /* what is typed, and what its main key says */
+static char s_kb_words[72];
+static int s_kb_head = -1, s_kb_keys = -1;      /* its parts: what is typed, and the keys (st_nav_part) */
 static lv_obj_t *s_kb_letters[26], *s_kb_aa;    /* Aa changes these in place: only they are drawn again */
 static char s_kb_chars[26];
 static int s_kb_n_letters;
@@ -564,8 +571,13 @@ static void kb_tap(void *arg) {
         lv_obj_set_style_bg_color(s_kb_aa, s_kb_caps ? st_c->current : st_c->card, 0);
         return;
     }
+    if (k == KB_SYMBOLS) {
+        s_kb_symbols = !s_kb_symbols;
+        part_again(s_kb_keys);
+        return;
+    }
     if (k == LV_KEY_ESC || k == LV_KEY_ENTER) {
-        s_kb_caps = false;                          /* the next keyboard opens in small letters */
+        s_kb_caps = s_kb_symbols = false;           /* the next keyboard opens in small letters */
     }
     if (s_kb_key) {
         s_kb_key(k >= 'a' && k <= 'z' && s_kb_caps ? k - 'a' + 'A' : k);
@@ -578,21 +590,20 @@ static void kb_head(lv_obj_t *kb, int arg) {
     lv_obj_t *head = st_box(kb, 16, 16, KB_W - 32, KB_HEAD);
     st_input_look(head, true);
     lv_obj_set_style_radius(head, ST_RADIUS, 0);
-    lv_obj_t *line = lv_obj_create(head);          /* its name, then its words so far, on one line */
-    lv_obj_remove_style_all(line);
-    lv_obj_set_clickable(line, false);
-    lv_obj_set_size(line, KB_W - 72, LV_SIZE_CONTENT);
+    lv_obj_t *line = st_run(head, 20);              /* its name, then its words so far, on one line */
     lv_obj_align(line, LV_ALIGN_LEFT_MID, 16, 0);
-    lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(line, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(line, 20, 0);
+    char cut[96];
     st_line(line, s_kb_what, ST_CAP, st_c->accent, 0);
-    st_typed(line, s_kb_words, NULL, NULL, ST_BODY, ST_TYPED_OPEN);
+    st_typed(line, st_tail(s_kb_words, ST_BODY, KB_W - 100 - st_text_width(s_kb_what, ST_CAP), cut, sizeof cut), NULL,
+             NULL, ST_BODY, ST_TYPED_OPEN);
 }
 
-/* Its keys: the letters small or capitals, as Aa stands */
-static void kb_keys(lv_obj_t *kb) {
-    static const char *const ROWS[4] = {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"};
+/* Its keys: the letters small or capitals, as Aa stands, or the symbols */
+static void kb_keys(lv_obj_t *kb, int arg) {
+    (void)arg;
+    static const char *const LETTERS[4] = {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"};
+    static const char *const SYMBOLS[4] = {"!@#$%^&*()", "-_=+[]{}\\|", ";:'\",.?/~", "`<>"};
+    const char *const *rows = s_kb_symbols ? SYMBOLS : LETTERS;
     s_kb_n_letters = 0;
     int y0 = 16 + KB_HEAD + 16;
     for (int r = 0; r < 5; r++) {
@@ -603,21 +614,22 @@ static void kb_keys(lv_obj_t *kb) {
         static char letters[4][10][2];
         if (r == 4) {
             keys[n++] = (kb_key_t){"Cancel", LV_KEY_ESC, 2};
-            keys[n++] = (kb_key_t){"Space", ' ', 6};
-            keys[n++] = (kb_key_t){"OK", LV_KEY_ENTER, 2};
+            keys[n++] = (kb_key_t){s_kb_symbols ? "abc" : "#+=", KB_SYMBOLS, 1};
+            keys[n++] = (kb_key_t){"Space", ' ', 5};
+            keys[n++] = (kb_key_t){s_kb_done, LV_KEY_ENTER, 2};
         } else {
-            if (r == 3) {
+            if (r == 3 && !s_kb_symbols) {
                 keys[n++] = (kb_key_t){"Aa", KB_CAPS, 1};
             }
-            for (int i = 0; ROWS[r][i]; i++) {
-                char c = ROWS[r][i];
+            for (int i = 0; rows[r][i]; i++) {
+                char c = rows[r][i];
                 letters[r][i][0] = c >= 'a' && c <= 'z' && s_kb_caps ? (char)(c - 'a' + 'A') : c;
                 letters[r][i][1] = 0;
                 keys[n++] = (kb_key_t){letters[r][i], (uint32_t)c, 1};
             }
             if (r == 2) {
                 keys[n++] = (kb_key_t){"Delete", LV_KEY_BACKSPACE, 1};
-            } else if (r == 3) {
+            } else if (r == 3 && !s_kb_symbols) {
                 keys[n++] = (kb_key_t){".", '.', 1};
                 keys[n++] = (kb_key_t){"\xe2\x88\x92", '-', 1};
             }
@@ -627,7 +639,7 @@ static void kb_keys(lv_obj_t *kb) {
             lv_obj_t *b;
             if (keys[k].key == LV_KEY_ENTER) {
                 b = st_main(kb, x, y, w, KB_KEY_H);
-                st_centred(b, "OK", ST_BODY, st_c->on, NULL, st_c->on, ST_CAP);
+                st_centred(b, keys[k].label, ST_BODY, st_c->on, NULL, st_c->on, ST_CAP);
             } else {
                 bool on = keys[k].key == KB_CAPS && s_kb_caps;
                 b = st_card(kb, x, y, w, KB_KEY_H, on ? st_c->current : st_c->card, true);
@@ -655,15 +667,16 @@ static void kb_keys(lv_obj_t *kb) {
     }
 }
 
-void st_keyboard(lv_obj_t *scr, const char *what, const char *words, void (*key)(uint32_t key)) {
+void st_keyboard(lv_obj_t *scr, const char *what, const char *words, const char *done, void (*key)(uint32_t key)) {
     s_kb_key = key;
+    s_kb_done = done;
     s_kb_what = what;
     st_copy(s_kb_words, sizeof s_kb_words, words);
     int kx = (ST_W - KB_W) / 2, ky = ST_H - 16 - KB_H;
     lv_obj_t *kb = st_glass(scr, kx, ky, KB_W, KB_H);
     lv_obj_set_scrollable(kb, false);
     s_kb_head = st_nav_part(kb, kb_head, 0);
-    kb_keys(kb);
+    s_kb_keys = st_nav_part(kb, kb_keys, 0);
 }
 
 void st_keyboard_typed(const char *words) {

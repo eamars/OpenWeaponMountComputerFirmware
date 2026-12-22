@@ -443,6 +443,38 @@ LIVE = "#8bc34a"                        # messages flowing on a link: the one us
 OFF = CAPTION                           # a link not connected: the caption grey, dark enough in sun
 
 
+def wifi_arcs(c, lit=3):
+    """Wi-Fi's one symbol, its dot and three arcs (make_icons.py, wifi): as a network's strength, the arcs past `lit`
+    faint."""
+    arcs = ("M9 16 Q12 13 15 16", "M5.5 12.5 Q12 6.5 18.5 12.5", "M2 9 Q12 0 22 9")
+    return "".join(f'<path d="{d}" fill="none" stroke="{c}" stroke-width="2.4" stroke-linecap="round" '
+                   f'opacity="{1 if i < lit else 0.25}"></path>' for i, d in enumerate(arcs)) + (
+        f'<circle cx="12" cy="19.5" r="2" fill="{c}" opacity="{1 if lit else 0.25}"></circle>')
+
+
+def strength(n, lock=False):
+    """How strongly a network is heard, one arc to three; a lock when it asks for a password."""
+    padlock = ('<svg width="26" height="32" viewBox="0 0 26 32" style="display:block" aria-hidden="true">'
+               '<rect x="3" y="14" width="20" height="15" rx="3" fill="#fff"></rect><path d="M7.5 14 L7.5 9 Q7.5 3 13 3 '
+               'Q18.5 3 18.5 9 L18.5 14" fill="none" stroke="#fff" stroke-width="3"></path></svg>' if lock else
+               '<div style="width:26px"></div>')
+    return f'<div style="display:flex;align-items:center;gap:16px">{padlock}{_svg(40, wifi_arcs("#fff", n))}</div>'
+
+
+def switch(on):
+    """On or off, the one look for it (st_switch): where the knob stands, and its colour."""
+    return (f'<svg width="104" height="56" viewBox="0 0 104 56" style="display:block" aria-hidden="true">'
+            f'<rect width="104" height="56" rx="28" fill="{ORANGE if on else "#757575"}"></rect>'
+            f'<circle cx="{76 if on else 28}" cy="28" r="22" fill="{ON}"></circle></svg>')
+
+
+def switch_row(x, y, w, words, on, sub=""):
+    """The whole row is touched, not only its switch (st_switch_row)."""
+    left = stacked([(words, BODY, "#fff")] + ([(sub, CAP, CAPTION)] if sub else []), pad=0)
+    return card(x, y, w, 96, f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
+                             f'padding:0 20px;box-sizing:border-box"><div>{left}</div>{switch(on)}</div>')
+
+
 def link_line(name, state):
     """A link's state, a colour and a shape (never colour alone): not connected, grey with a slash; connected and
     quiet, orange; messages flowing, green with two waves, steady."""

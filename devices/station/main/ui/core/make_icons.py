@@ -16,6 +16,16 @@ import build                                                                    
 from PIL import Image                                                           # noqa: E402
 
 C = "#fff"
+
+
+def wifi(lit=3):
+    """Wi-Fi's one symbol: its dot and three arcs. As a network's strength, the arcs past `lit` faint."""
+    arcs = ("M9 16 Q12 13 15 16", "M5.5 12.5 Q12 6.5 18.5 12.5", "M2 9 Q12 0 22 9")
+    return "".join(f'<path d="{d}" fill="none" stroke="{C}" stroke-width="2.4" stroke-linecap="round" '
+                   f'opacity="{1 if i < lit else 0.25}"/>' for i, d in enumerate(arcs)) + (
+        f'<circle cx="12" cy="19.5" r="2" fill="{C}" opacity="{1 if lit else 0.25}"/>')
+
+
 # name: (width, height, viewBox, body), as the boards draw them
 ICONS = {
     "match": (40, 40, "0 0 24 24",
@@ -54,9 +64,15 @@ ICONS = {
               f'<path d="M3 11 L10 18 L23 4" fill="none" stroke="{C}" stroke-width="4" stroke-linecap="round" '
               f'stroke-linejoin="round"/>'),
     # 35.18's frame: a status line's Wi-Fi and the keyboard not answering
-    "wifi": (26, 26, "0 0 24 24",
-             f'<path d="M2 9 Q12 0 22 9 M5.5 12.5 Q12 6.5 18.5 12.5 M9 16 Q12 13 15 16" fill="none" stroke="{C}" '
-             f'stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="19.5" r="2" fill="{C}"/>'),
+    "wifi": (26, 26, "0 0 24 24", wifi()),
+    # 35.25: a network's strength (0: not heard now), its lock, and the way to its page
+    **{f"signal_{n}": (40, 40, "0 0 24 24", wifi(n)) for n in range(4)},
+    "lock": (26, 32, "0 0 26 32",
+             f'<rect x="3" y="14" width="20" height="15" rx="3" fill="{C}"/><path d="M7.5 14 L7.5 9 Q7.5 3 13 3 Q18.5 3 '
+             f'18.5 9 L18.5 14" fill="none" stroke="{C}" stroke-width="3"/>'),
+    "info": (44, 44, "0 0 24 24",
+             f'<circle cx="12" cy="12" r="9.5" fill="none" stroke="{C}" stroke-width="2.2"/><path d="M12 11 L12 17" '
+             f'stroke="{C}" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="7.4" r="1.6" fill="{C}"/>'),
     "keys_off": (26, 26, "0 0 24 24",
                  f'<rect x="1.5" y="5" width="21" height="14" rx="2.5" fill="none" stroke="{C}" stroke-width="2.2"/>'
                  f'<path d="M5 9 L7 9 M10 9 L12 9 M15 9 L17 9 M7 15 L17 15" stroke="{C}" stroke-width="2.2" '

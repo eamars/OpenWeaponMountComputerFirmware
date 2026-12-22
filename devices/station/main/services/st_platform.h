@@ -203,6 +203,7 @@ typedef struct {
     char state[16];
     bool on;                /* the user's switch */
     bool set_up;            /* a network is known */
+    char name[33];          /* the network joined, or being joined */
     char host[32];          /* owmc-station-<n>, its name on the network (.local) */
     char address[16];       /* while connected */
     char setup_name[24];    /* while setting up: the network the station opens, and its proof of possession */
@@ -211,7 +212,43 @@ typedef struct {
 
 st_wifi_t st_platform_wifi(void);
 void st_platform_wifi_on(bool on);
-void st_platform_wifi_forget(void);
+
+/* The networks: those the station hears, and those it joined before. The one joined first, then the strongest; the ones
+ * not heard now last */
+#define ST_NETWORKS_MAX 40
+typedef struct {
+    char name[33];
+    int strength;           /* 1 to 3; 0: not heard now */
+    bool locked;            /* it asks for a password */
+    char security[16];      /* "WPA2"; empty while it is not heard */
+    bool known;             /* joined before: its password is kept, in the station only */
+    bool by_itself;         /* joined whenever it is heard */
+    bool joined;            /* now */
+} st_network_t;
+int st_platform_networks(st_network_t *out, int max);
+
+/* Listens again, unless it did in the last seconds: asked for while the list is in view */
+void st_platform_networks_hear(void);
+
+/* Joins a network: with a password typed, or NULL for the one kept (none for an open one). hidden: it does not say its
+ * name, so it need not be heard first. Kept once it is joined; if it is not, the station goes back to one it knows. */
+void st_platform_network_join(const char *name, const char *password, bool by_itself, bool hidden);
+
+/* How the last join asked for went, and which network it was for */
+typedef enum {
+    ST_JOIN_NONE, ST_JOIN_WORKING, ST_JOIN_DONE,
+    ST_JOIN_PASSWORD,       /* not let in: its password */
+    ST_JOIN_NOT_HEARD,
+    ST_JOIN_FAILED,         /* no answer, or no address given */
+} st_join_t;
+st_join_t st_platform_network_joining(char name[33]);
+
+void st_platform_network_by_itself(const char *name, bool on);
+void st_platform_network_forget(const char *name);
+
+/* The phone's way: while it is on the station opens a network of its own (state "setting up"), where the phone's app
+ * gives it one; it leaves the network it is on meanwhile */
+void st_platform_wifi_phone(bool on);
 
 /* The update as Settings shows it. state: "waiting" (for Wi-Fi), "checking", "none" (up to date), "no answer",
  * "offered", "installing", "installed" (restart to run it), "failed" */
