@@ -1,11 +1,12 @@
 # ADR-036: a shot timer on the M5Stack StopWatch
 
-Status: **Draft**, not approved. Its screens are drawn as proposals on boards 36.0 to 36.10; 36.8 and 36.9 draw every state, what each button does in it, and what the timer keeps. Step 4 is under way at the owner's asking (2026-12-21): what is built is in [progress.md](progress.md).
+Status: **Draft**, not approved. Its screens are drawn as proposals on boards 36.0 to 36.10; 36.8 draws every state, what each button does in it, and what the timer keeps (36.6, 36.7 and 36.9 are ADR-037's). Step 4 is under way at the owner's asking (2026-12-21): what is built is in [progress.md](progress.md).
 
 ## What we want
 
 A shot timer for the match: the range officer's timer at an IPSC stage, and the stage timer at a PRS stage. It runs on
-the M5Stack StopWatch (SKU C152), a small round device, and it can be the planning station's timer (ADR-035, board 35.15).
+the M5Stack StopWatch (SKU C152), a small round device. The timer on its own is this ADR; linked to the rifle unit (the
+Companion) and to the planning station, it is [ADR-037](../ADR-037-companion/README.md), after this one.
 Timing is its core. It is built so another discipline (Steel Challenge, IDPA, practice drills) is a few rows on the same
 face, not a new device. Its beep and its listening are made the most of on this hardware: the codec, the speaker and
 the microphone.
@@ -18,15 +19,9 @@ loudness and whether the microphone can tell this bay's shots from the next bay'
 - 2026-12-18: "design the UI for the https://docs.m5stack.com/en/products/sku/C152 on a different canvas. The core
   function is the timer, but I want you to accommodate different shooting displine, optimized the onboard audio codec,
   and the speaker for beep. Initial function to support includes the IPSC shot timer, PRS shot timer."
-- 2026-12-18, asked for a proposal to fit the timer into the system (the unit, the station): "Companion first", the
-  shooter's own StopWatch that starts the unit on the officer's beep, before the squad's timer and the station.
 - 2026-12-19, after a review of the boards against the design rules: "Redraw. Also, I want you to design the
   workflow in terms of the flow chart, on what each button is assigned and how the internal state machine is tracked
   along with the design."
-- 2026-12-19, on how the devices talk (ADR-035): one protocol for the unit, the station and the timer. The stage's
-  time goes from the station to the timer; "In the absence of the station, the shot timer can communicate with OWMC on
-  the rifle for synchronization". "Companion mode is the one I want to support." No Wi-Fi in the field, for power.
-  This ADR and its boards brought in line with that link.
 - 2026-12-19, on the girls' skins (ADR-028) for the station and the timer: real skins, each device's own setting
   ("Real skins, own setting"); where her picture goes, "I want you to be smart and creative on this. You can use the
   qwen image to generate more girls if needed. Xiaoman HID is also a project of storing those assets."; and the
@@ -34,14 +29,16 @@ loudness and whether the microphone can tell this bay's shots from the next bay'
 - 2026-12-21, on step 4: "Can you start to work on the LVGL emulator, and the preliminary firmware? For the actual
   performance you can estimate based on Xiaoman HID project. The hardware will be available today, so I want you to
   make sure the hardware is available, you can get your hands on immediately."
+- 2026-12-22: the Companion and the link to the station into an ADR of their own ("Move them, and make it depend on
+  ADR-035/36 closure"): [ADR-037](../ADR-037-companion/README.md). This ADR closes without them.
 
 ## What we know
 
 ### The device (M5Stack's product page, checked 2026-12-18)
 
 - ESP32-S3R8, 16 MB flash, 8 MB PSRAM. The page lists 2.4 GHz Wi-Fi only. The ESP32-S3 has Bluetooth LE, but the
-  page does not say whether the board brings it out; checked on the device before anything is built on the link,
-  which is Bluetooth (ADR-035).
+  page does not say whether the board brings it out; checked on the device in ADR-037, whose link
+  is Bluetooth (ADR-035).
 - A 1.75 inch round AMOLED, 466 x 466 (CO5300, QSPI), with touch (CST820B). By its size and resolution that is 0.095 mm
   a pixel (266 ppi).
 - From the front: a yellow button at 10:30 and a blue one at 1:30, both on the upper rim. A red power button is at about
@@ -184,10 +181,10 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    | 36.3 | The PRS timer |
    | 36.4 | The beep and the microphone |
    | 36.5 | Settings, and when things go wrong |
-   | 36.6 | The companion: started by the officer's beep |
-   | 36.7 | The unit, started by the companion |
+   | 36.6 | The companion: started by the officer's beep (ADR-037) |
+   | 36.7 | The unit, started by the companion (ADR-037) |
    | 36.8 | The states and the buttons: IPSC and PRS, and what the timer keeps |
-   | 36.9 | The states and the buttons: the Companion, and its link |
+   | 36.9 | The states and the buttons: the Companion, and its link (ADR-037) |
    | 36.10 | Her timer, alive: the screens in the girls' skins, moving (drawn in the editions only) |
 
    They are drawn by `boards/timer_boards.py` in the station's frame and with its board check, plus a check of its own:
@@ -200,13 +197,13 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
      - the timer's name at the foot, which opens its menu;
      - beside each button, on the rim, its job at that moment, in an arc of the button's colour. No other yellow or
        blue is drawn, so an arc is always a button's.
-   - A run is worked on the two buttons alone. Blue moves the run on (Start, Stop, Arm, and Done, Keep, Use it at a
-     routine's end). Yellow is the screen's other button (Back, Review, Hit, Disarm, or the way to what would help).
-     Where the time ends a run by itself (PRS, the companion), blue stops it only on a hold of 1 s: in PRS it is the
+   - A run is worked on the two buttons alone. Blue moves the run on (Ready, Start, Stop, and Done, Keep, Use it at a
+     routine's end). Yellow is the screen's other button (Back, Review, Hit, or the way to what would help).
+     Where the time ends a run by itself (PRS), blue stops it only on a hold of 1 s: in PRS it is the
      twin of Hit, pressed on every call. Touch is for the review and the menus.
-   - The states (36.8, 36.9): a timer is always in one state (Ready, Standby, Running; Armed for the companion), and
+   - The states (36.8): a timer is always in one state (Ready, made ready, Standby, Running), and
      the state alone says what the face shows and what each button does. One task owns the state and the run's
-     record; the audio task, the buttons, the touch, the link and the timers post to it. The record is saved shot by
+     record; the audio task, the buttons, the touch and the timers post to it. The record is saved shot by
      shot; the state is not: a restart comes back in Ready with the run as far as it was heard.
    - A setting is kept the moment it is made; a number and a routine's result are kept on blue, and Back leaves
      them, as on the unit.
@@ -222,7 +219,7 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
      - "Time" called with a long beep;
      - yellow marks the spotter's hit; in review, a row opens the shot, its call Hit or Miss, ticked;
      - a shot later than the 0.3 s grace is said apart.
-   - Which timer is in use is a choice of three (IPSC, PRS, Companion) from the Timer row of every timer's menu.
+   - Which timer is in use is a choice (IPSC or PRS) from the Timer row of every timer's menu.
    - The look is the unit's and the station's state language on black, in the station's IBM Plex Sans Condensed. The
      bar of what the microphone hears is one look everywhere: white counts, grey must not, orange is the line between,
      each mark named under it.
@@ -255,51 +252,16 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
      beep her eyes and mouth open with it. Each face means one thing: eyes shut, listening for the beep; eyes and mouth
      open, the beep; smile, ready or a stage done; focus, a stage; happy, hello or a result; laughing, a clean stage
      only (every shot a hit, none late); dizzy, a restart that kept the string; thinking, something to sort out; shy,
-     asking the unit to link; sleepy, going off. She never judges an IPSC time and never frowns at a miss. Every number
+     asking the unit to link (ADR-037); sleepy, going off. She never judges an IPSC time and never frowns at a miss. Every number
      that is read stays where Standard has it and at its size, and nothing of hers is under a button's word. What the
      timer does is never late for her: the shots are timed on the codec's sample clock, the number is drawn before her
      frame, and a frame of hers that would be late is skipped. Her pictures are under the same terms as her other
      pictures (`main/skins/README.md`). The editions draw every board in each skin
      (`docs/user_manual/editions/girl_boards.py claude|deepseek --timer`) and 36.10 in them only, its screens moving
      (`boards/her_motion.py`, which needs a XiaomanHID checkout: her frames come from its own tools).
-   - Two exceptions to the rules, on purpose:
-     - the Microphone page shows its bar above the rows that change it, as the unit's Power page keeps its battery
-       on top;
-     - the unit asks before a StopWatch links, though Forget undoes a link: a link lets another device start the
-       timer. It asks only while its timer is not armed.
-2. **The companion first** (boards 36.6 and 36.7, proposals). The shooter's own StopWatch, a third timer on the
-   face ("Companion"), started by the officer's beep, whatever timer the officer uses:
-   - **Arming:** the unit is armed as now, by a tap on a preset. The unit and the StopWatch share one armed state:
-     arming or disarming on either moves both, and the StopWatch takes the unit's stage time. The unit owns it; with
-     no unit linked, the StopWatch is its own.
-   - **The beep:** the StopWatch listens for the officer's beep, learned once a match (its tone and its loudness
-     beside the shooter). A quieter beep from another bay passes by, and is counted on the screen.
-   - **The start:** the StopWatch starts its countdown and the unit's together, back-dated by the time it took to
-     recognise the beep.
-   - **The record:** it keeps the shooter's own shots, the last shot's time and the time to spare.
-   - **Nothing is lost:** every start the unit has today stays. A tap starts it when the beep was missed, and the
-     StopWatch follows the unit. A hold on the bar arms it again after a false start.
-   - **The link** is the OWMC link, one protocol for the unit, the station and the timer, defined in ADR-035's
-     [link.md](../ADR-035-planning_station/link.md):
-     - the StopWatch reaches for the unit, and the unit only waits to be reached;
-     - once linked, the two connect whenever both are awake and in reach, and stay connected: a connection kept
-       costs less than finding each other again. A dark unit is out of reach;
-     - it is linked from the StopWatch, which shows its own name while it asks; the unit asks once before it takes
-       the link, and either end can forget it;
-     - the unit owns its stage timer (the link's `countdown`): the StopWatch asks it to arm, to start from the
-       beep's moment, to stop and to disarm, and shows what the unit tells;
-     - with a unit linked and in reach, the StopWatch's stage time is the unit's; with none, the station's stage
-       gives it; with neither, its own setting.
-   - **On the unit:**
-     - one mark beside the band's time: orange while it listens, grey and slashed when the StopWatch is out of reach;
-     - a StopWatch page under Settings › Stage, shown only while one is linked.
-
-   The unit's side is its own ADR after this one. It is measured first: two Bluetooth links at once, and their memory
-   (ADR-035's step 6 measures the unit's memory with the link open). It can be proven before a StopWatch is at hand,
-   with a PC playing the timer (ADR-035's `link_run.py`).
-   After the companion come the squad's timer and the station (35.15): the timer's runs go to the station over the
-   same link, with no device as the hub. A commercial timer whose protocol is documented (AMG, SG, Special Pie) would
-   join as a timer through an adapter on the station; not supported for now (the owner, 2026-12-19).
+   - One exception to the rules, on purpose: the Microphone page shows its bar above the rows that change it, as the
+     unit's Power page keeps its battery on top.
+2. **The Companion:** moved to [ADR-037](../ADR-037-companion/README.md) (the owner, 2026-12-22).
 3. **Measured before building**, on a StopWatch at a range, the owner holding it:
    - the beep's level at 1 m and at the shooter's ear, against a commercial timer if one is at hand;
    - the speaker's curve, as the tone finder will see it;
@@ -317,8 +279,8 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    - **`devices/timer/`,** an ESP-IDF project for the ESP32-S3 with the shape of every device: `main/app`,
      `main/board` (the panel, the touch, the buttons, the codec), `main/services`, `main/ui`, `main/skins`,
      `main/tools`. Its line in CI's list once it builds.
-   - **The timer's state in plain C** (`main/services/tm_run.c`): the states of 36.8 and 36.9 and the run's record,
-     moved on by events (a button, a touch, a shot heard and its sample, the beep heard, a tick, the link), as the
+   - **The timer's state in plain C** (`main/services/tm_run.c`): the states of 36.8 and the run's record,
+     moved on by events (a button, a touch, a shot heard and its sample, the beep heard, a tick), as the
      one task that owns them (ADR-024). No ESP-IDF call in it, so the same file runs the timer on a PC.
    - **What the timer reads from its hardware through one header** (`tm_platform.h`, as the station's
      `st_platform.h`): the sample clock, the battery, a beep played, the record's storage. On the device in
@@ -341,8 +303,8 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    - **On the PC,** the sim draws her from the same pack through the same engine, so her screens are judged there
      first.
 
-   Proven on the PC before the device: each screen beside its board in the three skins, and every row of 36.8's and
-   36.9's tables played through by keys.
+   Proven on the PC before the device: each screen beside its board in the three skins, and every row of 36.8's
+   table played through by keys.
 
    Then, when a StopWatch is at hand, its first firmware is **the measuring one for step 3:** the codec, the amplifier
    and the microphone brought up, and remote control commands over its USB console (`components/rc_core`): a beep at
@@ -350,11 +312,9 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    panel and the touch follow (the unit's QSPI flush if the CO5300 takes it), and the screens from the PC run on the
    device.
 5. **Built in order, each proven on the device:**
-   - the companion: the beep learned and heard, the start sent to the unit, its own shots;
    - the IPSC timer: the beep and the shots on one codec clock, each string kept across a restart;
    - the PRS timer;
-   - Sound and Microphone, with the tone finder and the setting from the range;
-   - the timer's side of the link to the station (its runs, the stage's time), once ADR-035's link is built.
+   - Sound and Microphone, with the tone finder and the setting from the range.
 
 ## How the device shows it works
 
@@ -363,5 +323,20 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
   it cannot tell them apart.
 - The beep is heard through passive and electronic earmuffs at the shooter's place.
 - A restart in the middle of a string keeps the shots heard so far.
-- The companion starts the unit on an officer's beep within a tenth of a second of the officer's timer, and a beep
-  from the next bay does not start it.
+
+## What is left before it closes
+
+Built and proven on the StopWatch (progress.md): the IPSC and the PRS timer, Review, a run kept across a restart, the
+Microphone page, the red button, the dark screen, her face behind every screen.
+
+**No range needed**
+- Settings, Screen: which skin (today Claude is always worn), the brightness; both girls' packs in flash.
+- Her screens as 36.10 draws them: her eyes in Standby, the dial, the wreath, the ripples, her bubble, a skin's colours.
+- Settings, Power: Off after. Check for an update: the firmware over the air, as the unit's.
+- The tone finder (36.4), Par (IPSC, for practice), the day before dropped at a new day's first Start.
+- The boards brought to what is built: blue pressed twice to start, on 36.2, 36.3, 36.8 and 36.10.
+
+**At a range, the owner holding it** (step 3)
+- The beep: its level at 1 m and at the shooter's ear, and heard through passive and electronic earmuffs.
+- The shots: the lines for a suppressed rifle, a .22 rifle and a suppressed .22; the next bay's shots; the times against
+  a commercial timer. Then From the range (36.4), or the reason it is not worth building.

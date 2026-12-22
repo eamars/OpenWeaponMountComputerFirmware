@@ -971,8 +971,8 @@ TIMER_ART = {
 }
 TIMER_SAY = {
     "claude": [
-        "Three timers on one face: IPSC and PRS for the officer, the Companion for you ♪ A run is worked on my two "
-        "buttons alone.",
+        "Two timers on one face, IPSC and PRS, for the officer ♪ A run is worked on my two buttons alone. The Companion, "
+        "just for you, comes after.",
         "One face for every timer ♪ The number that matters in the middle, and on my rim, beside each button, what it "
         "does right now.",
         "Blue starts, then I close my eyes and wait with you for the random beep ♪ Every shot I hear is timed; the "
@@ -994,8 +994,8 @@ TIMER_SAY = {
         "clean stage. Every number stays where you'd look for it.",
     ],
     "deepseek": [
-        "Three timers, one face~ IPSC and PRS for the officer, the Companion just for you. A run needs only my two "
-        "buttons ♡",
+        "Two timers, one face~ IPSC and PRS for the officer. A run needs only my two buttons, and the Companion, just "
+        "for you, comes later ♡",
         "One face for every timer~ The number in the middle, and on my rim, beside each button, what it does right "
         "now ♡",
         "Press blue and I hold my breath with you for the beep~ Every shot I hear is timed, and the last one is your "

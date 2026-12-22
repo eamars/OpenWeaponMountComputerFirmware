@@ -468,7 +468,7 @@ def stepper(value, unit_words=""):
 
 
 def prs_time_editor():
-    inner = menu_title("Stage time") + stepper("1:30", "the station's stage: 1:30")
+    inner = menu_title("Stage time") + stepper("1:30", "in steps of 5 s")
     return device(inner, yellow="Back", blue="Done", status="")
 
 
@@ -485,7 +485,7 @@ def B3():
                                "Board 36.8 has every state and what each button does in it.") +
             row(cell(prs_ready(), "Ready",
                      "The stage time, big: the number every PRS stage brief gives. The officer says Stand by as blue "
-                     "is pressed; the beep follows in 1 to 3 s (PRS 3.3.6). The time can come from the station."),
+                     "is pressed; the beep follows in 1 to 3 s (PRS 3.3.6)."),
                 cell(prs_running(), "The stage",
                      "The ring is the time left, emptying clockwise: read from the corner of the eye, without the "
                      "figures. Yellow marks the latest shot a hit. Blue stops only on a hold of 1 s: it is the twin "
@@ -693,8 +693,8 @@ def B4():
 
 def settings_page():
     inner = (menu_title("Settings") + list_row(0, "Sound") + list_row(1, "Microphone") +
-             list_row(2, "Station", "Linked"))
-    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 6))
+             list_row(2, "Screen"))
+    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 5))
 
 
 def station_page():
@@ -706,10 +706,11 @@ def station_page():
     return device(inner, yellow="Back", status="")
 
 
-def timer_choice():
-    inner = (menu_title("Timer") + choice_row(0, "IPSC", "the officer's", tick=True) +
+def timer_choice(companion=False):
+    """companion: with ADR-037's third timer."""
+    inner = (menu_title("Timer") + choice_row(0, "IPSC", "the officer's", tick=not companion) +
              choice_row(1, "PRS", "the officer's, a stage time") +
-             choice_row(2, "Companion", "yours, on their beep"))
+             (choice_row(2, "Companion", "yours, on their beep", tick=True) if companion else ""))
     return device(inner, yellow="Back", status="")
 
 
@@ -749,25 +750,20 @@ def B5():
     return (proposal(B5_TITLE, "Settings are few: the timer is a timer. And the times it would be wrong to trust "
                                "it, drawn so they are seen.") +
             row(cell(settings_page(), "Settings",
-                     "Sound, Microphone, Station, Screen (brightness, stay on while timing, the skin), Power (off "
+                     "Sound, Microphone, Screen (brightness, stay on while timing, the skin), Power (off "
                      "after) and Version (the timer's name, Timer- and its number, and Check for an update): the timer's own, "
                      "under the menu of every timer."),
-                cell(station_page(), "The station",
-                     "The planning station's timer link (35.15), in the station's link look: orange, linked and "
-                     "quiet; green with waves while a string goes. Forget asks first. It is linked from the station, "
-                     "and the timer asks once before it takes the link."),
+                cell(timer_choice(), "Timer",
+                     "Which timer this is, the one in use ticked, from the Timer row of every timer's menu. A tap "
+                     "picks and goes back; that timer's Ready comes up."),
                 gap=80) +
-            row(cell(timer_choice(), "Timer",
-                     "Which timer this is: a choice of three, the one in use ticked, from the Timer row of every "
-                     "timer's menu. A tap picks and goes back; that timer's Ready comes up."),
-                col(600, head("THE BUTTONS"),
-                    note("Blue moves the run on, and is the one pressed without looking: Start, Stop, Arm, and at a "
-                         "routine's end Done, Keep, Use it."),
-                    note("Yellow is the screen's other button: Back, Review, Hit, Disarm, or the way to what would "
-                         "help (Microphone, when no shot was heard)."),
-                    note("Where the time ends a run by itself (PRS, the companion), blue stops it only on a hold of "
-                         "1 s. A button with nothing written beside it does nothing on that screen. Boards 36.8 and "
-                         "36.9 draw every state with its buttons.")), gap=80) +
+            row(col(1280, head("THE BUTTONS"),
+                    note("Blue moves the run on, and is the one pressed without looking: Ready, Start, Stop, and at a "
+                         "routine's end Done, Keep, Use it. Yellow is the screen's other button: Back, Review, Hit, or "
+                         "the way to what would help (Microphone, when no shot was heard)."),
+                    note("Where the time ends a run by itself (PRS), blue stops it only on a hold of 1 s. A button with "
+                         "nothing written beside it does nothing on that screen. Board 36.8 draws every state with its "
+                         "buttons."))) +
             row(cell(none_heard(), "No shots heard",
                      "Stopped with nothing heard: no time is drawn, and the tag says why in its place. Yellow goes "
                      "straight to Microphone, where the bar shows what it does hear."),
@@ -902,7 +898,7 @@ def linking():
 
 
 def B6():
-    return (proposal(B6_TITLE, "The shooter's own StopWatch, on the bag or the barricade by its magnet. It listens for "
+    return (proposal(B6_TITLE, "For ADR-037. The shooter's own StopWatch, on the bag or the barricade by its magnet. It listens for "
                                "the officer's beep, whatever timer the officer uses, starts the rifle's unit on it and "
                                "keeps the shooter's own shots. The officer's timer stays the official one. Board 36.9 "
                                "has every state, the link's included.") +
@@ -990,7 +986,7 @@ def B7():
                 [["Armed, it listens", "Orange"], ["Armed, out of reach", "Grey, slashed: a tap starts, as now"],
                  ["Running", "Orange, as armed"], ["No StopWatch linked", "Nothing: the band as today"]],
                 width=600, widths=[230, 370])
-    return (proposal(B7_TITLE, "The unit's stage timer as it is (board 3.5 of the manual), with one more way to "
+    return (proposal(B7_TITLE, "For ADR-037. The unit's stage timer as it is (board 3.5 of the manual), with one more way to "
                                "start: the companion's beep. Drawn in the unit's look, at its pixels. Every start it "
                                "has today stays.") +
             row(unit_snap(unit_band("P", True, ORANGE), "Armed, the StopWatch listening"),
@@ -1204,9 +1200,9 @@ def keeps_table():
              "kept"],
             ["The tone found, the line from the range", "Find the tone, From the range",
              "found or set again", "on Use it, on Keep", "replaced by the next", "kept"],
-            ["The officer's beep", "Learn, then Keep", "learned again", "on Keep", "replaced by the next",
+            ["The officer's beep (ADR-037)", "Learn, then Keep", "learned again", "on Keep", "replaced by the next",
              "kept"],
-            ["The unit, the station", "linked (36.9)", "a tap on another unit", "when linked",
+            ["The unit, the station (ADR-037)", "linked (36.9)", "a tap on another unit", "when linked",
              "Forget, on either side", "kept"],
             ["The state itself", "Ready, at start-up", "a press, a touch, an event", "not saved",
              "-", "Ready: a wait or a countdown is never resumed"]]
@@ -1337,7 +1333,7 @@ COMPANION_BUTTONS = [["Between stages", "Review (once a run is kept)", "Arm", "t
 
 
 def B9():
-    return (proposal(B9_TITLE, "The Companion and the unit share one armed state and one stage: whichever end moves "
+    return (proposal(B9_TITLE, "For ADR-037. The Companion and the unit share one armed state and one stage: whichever end moves "
                                "it, the other follows over the link. Grey arrows marked 'the unit' are what the unit "
                                "sends; the unit's own taps and holds are as the manual's board 3.5 has them.") +
             '<div style="height:28px"></div>' + head("THE COMPANION") + companion_chart() + button_table(COMPANION_BUTTONS) +
@@ -1358,7 +1354,13 @@ def B9():
                          "is armed, the next connection arms it again."),
                     note("Forget, with the two connected, ends the link on both. Apart, it ends where it is "
                          "pressed: the other says not linked, or out of reach, until it is linked again or "
-                         "forgotten there too.")), gap=40))
+                         "forgotten there too.")), gap=40) +
+            row(cell(timer_choice(companion=True), "Timer, with the Companion",
+                     "The third choice of the Timer row, once the Companion is built."),
+                cell(station_page(), "The station",
+                     "Settings gains a Station page: the planning station's timer link (35.15), in the station's link "
+                     "look: orange, linked and quiet; green with waves while a string goes. Forget asks first. It is "
+                     "linked from the station, and the timer asks once before it takes the link."), gap=80))
 
 
 # ---- the menu tree ----------------------------------------------------------------------------------------------------
@@ -1376,7 +1378,7 @@ IPSC_TREE = ttree(
     tn("The menu (the name at the foot)", "",
        tn("Start", tch("Random 1 to 4 s", "Fixed, 3 s", "On the button", d="Random 1 to 4 s"), k="page"),
        tn("Par", tch("Off", "a time", d="Off", note="a beep at each par, for practice")),
-       tn("Timer", tch("IPSC", "PRS", "Companion"), k="page", board="36.5"),
+       tn("Timer", tch("IPSC", "PRS"), k="page", board="36.5"),
        tn("Settings", tch(note="the timer's own; below")), k="page"))
 
 PRS_TREE = ttree(
@@ -1390,10 +1392,10 @@ PRS_TREE = ttree(
     tn("Review (yellow)", tch(note="each shot, its time, its call; Start (blue)"),
        tn("A shot", tch("Hit", "Miss", note="the call, ticked; Not a shot"), k="page"), k="page"),
     tn("The menu (the name at the foot)", "",
-       tn("Stage time", tch(note="the number editor; or from the station, with the stage"), k="page"),
+       tn("Stage time", tch(note="the number editor"), k="page"),
        tn("Start", tch("Random 1 to 3 s", "On the button", d="Random 1 to 3 s")),
        tn("Warnings", tch("30 s and 10 s", "10 s", "None", d="30 s and 10 s")),
-       tn("Timer", tch("IPSC", "PRS", "Companion"), k="page"),
+       tn("Timer", tch("IPSC", "PRS"), k="page"),
        tn("Settings"), k="page"))
 
 COMPANION_TREE = ttree(
@@ -1438,11 +1440,14 @@ TIMER_SETTINGS_TREE = ttree(
        tn("From the range", tch(note="the bays, 10 s; then one shot here; Keep, or Can't tell them apart"),
           k="page"), k="page",
        board="36.4"),
-    tn("Station", tch(note="the link's state"),
-       tn("Forget the station", tch(note="asks first"), k="reset"), k="page", board="36.5"),
     tn("Screen", tch(note="Brightness; Stay on while timing; Skin: Standard, Claude, DeepSeek")),
     tn("Power", tch(note="Off after: 10 min · 30 min · Never")),
     tn("Version", tch(note="the timer's name; Check for an update")), board="36.5")
+
+STATION_TREE = ttree(
+    "In Settings",
+    tn("Station", tch(note="the link's state"),
+       tn("Forget the station", tch(note="asks first"), k="reset"), k="page", board="36.9"))
 
 TIMER_LATER = ttree(
     "Not drawn yet",
@@ -1467,28 +1472,28 @@ TREE_LEGEND = ('<div class="legend">'
 
 
 def B0():
-    return (sb.TREE_CSS + proposal(B0_TITLE, "Three timers on one face: IPSC and PRS for the officer, the Companion "
-                                             "for the shooter; each has a menu at the foot of its screen, and the "
+    return (sb.TREE_CSS + proposal(B0_TITLE, "Two timers on one face, IPSC and PRS, for the officer; each has a "
+                                             "menu at the foot of its screen, and the "
                                              "timer's own settings under it. A run is worked on the two buttons "
                                              "alone. A setting is kept the moment it is made; a number and a "
                                              "routine's result are kept on blue (Done, Keep, Use it), and Back "
                                              "leaves them, as on the unit.") +
             row(col(1264, TREE_LEGEND), top=20) +
-            row(col(620, IPSC_TREE, '<div style="height:22px"></div>', PRS_TREE, '<div style="height:22px"></div>',
-                    COMPANION_TREE),
-                col(620, TIMER_SETTINGS_TREE, '<div style="height:22px"></div>', UNIT_TREE,
-                    '<div style="height:22px"></div>', TIMER_LATER), top=24) +
+            row(col(620, IPSC_TREE, '<div style="height:22px"></div>', PRS_TREE),
+                col(620, TIMER_SETTINGS_TREE, '<div style="height:22px"></div>', TIMER_LATER), top=24) +
             row(col(400, head("A TIMER, A FACE"),
                     note("Each discipline is a timer: its start, what it counts, what it shows big. They share "
                          "the face, the buttons and the settings, so a new one (Steel Challenge, IDPA) is a few "
                          "rows, not a new device.")),
                 col(400, head("THE BUTTONS"),
-                    note("Blue moves the run on: Start, Stop, Arm, Done. Yellow is the screen's other button: "
-                         "Review, Back, Hit, Disarm. Boards 36.8 and 36.9 draw every state with its buttons.")),
-                col(400, head("WITH THE STATION"),
-                    note("Linked, the timer is the station's timer (35.15): each run goes to the station as it "
-                         "ends, and the station's stage gives the PRS stage time. A Companion with a unit in "
-                         "reach takes its stage time from the unit.")), gap=40))
+                    note("Blue moves the run on: Ready, Start, Stop, Done. Yellow is the screen's other button: "
+                         "Review, Back, Hit. Board 36.8 draws every state with its buttons.")), gap=40) +
+            '<div style="height:36px"></div>' + head("WITH ADR-037: THE COMPANION AND THE STATION") +
+            row(col(620, COMPANION_TREE),
+                col(620, UNIT_TREE, '<div style="height:22px"></div>', STATION_TREE,
+                    note("Linked, the timer is the station's timer (35.15): each run goes to the station as it ends, "
+                         "and the station's stage gives the PRS stage time. A Companion with a unit in reach takes its "
+                         "stage time from the unit.")), top=16))
 
 
 # ---- her timer: the girls' skins (Claude, DeepSeek) -------------------------------------------------------------------
@@ -1642,7 +1647,7 @@ def B10():
                      "A miss is a bud in the wreath, where it fell in the stage's order. She smiles: she never "
                      "frowns at a miss."), gap=80) +
             row(cell(_companion_armed(True), "Armed: listening",
-                     "The Companion armed: she listens with her eyes shut, her head tipped. A far beep comes in from "
+                     "The Companion (ADR-037) armed: she listens with her eyes shut, her head tipped. A far beep comes in from "
                      "the rim as a faint grey ripple: she opens one eye toward it, and it is counted, passed by. The "
                      "officer's beep: her eyes and mouth open, a bright ripple, and the stage starts."),
                 cell(_kept(True), "Back after a restart: dizzy",
