@@ -515,6 +515,12 @@ static void off_task(void *arg) {
     tm_board_power_off();
 }
 
+/* red: the red button held, the Power menu */
+static void red_job(void *arg) {
+    (void)arg;
+    tm_ui_power_menu();
+}
+
 /* wifi: where it stands; wifi on|off: the radio; wifi rc 0|1: the remote control over it; wifi forget: set up anew */
 static void cmd_wifi(int argc, char **argv) {
     if (argc == 2 && (strcmp(argv[1], "on") == 0 || strcmp(argv[1], "off") == 0)) {
@@ -556,7 +562,7 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
         reply("@err empty");
     } else if (strcmp(c, "help") == 0) {
         reply("@ok help state snap tap lastreset reboot power off i2c reg pin bright vib touch beep sweep listen vol "
-              "gain analog gun audio face check button shot run drill timer swipe perf her wifi");
+              "red gain analog gun audio face check button shot run drill timer swipe perf her wifi");
     } else if (strcmp(c, "wifi") == 0) {
         cmd_wifi(argc, argv);
     } else if (strcmp(c, "pin") == 0 && argc == 3) {
@@ -583,6 +589,8 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
         xTaskCreate(reboot_task, "reboot", 4096, NULL, 5, NULL);
     } else if (strcmp(c, "power") == 0) {
         cmd_power();
+    } else if (strcmp(c, "red") == 0) {
+        reply(lv_display_get_default() && tm_face_shown() && in_lvgl(red_job, NULL) ? "@ok red held" : "@err busy");
     } else if (strcmp(c, "off") == 0) {
         reply("@ok off (the power button starts it again)");
         xTaskCreate(off_task, "off", 4096, NULL, 5, NULL);

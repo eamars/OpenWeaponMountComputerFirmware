@@ -22,6 +22,8 @@ static const char *TAG = "tm_face";
 
 #define QUEUE_LEN       32
 #define TICK_MS         10
+#define RED_POLL_MS     100
+#define RED_HOLD_MS     1000            /* the Power menu, as the rifle unit's button */
 #define HOLD_US         1000000         /* PRS's Stop: Blue held 1 s */
 
 typedef enum {
@@ -76,8 +78,30 @@ static void beep_cb(uint64_t at_sample, void *ctx) {
     post(&e);
 }
 
+/* The red button is the power manager's, asked in turn. A hold counts once let go of since the start: the press that
+ * switched the timer on is no hold */
+static void red_button(void) {
+    static uint32_t asked, since;
+    static enum { RED_FIRST, RED_UP, RED_DOWN, RED_TOLD } red;
+    if (lv_tick_elaps(asked) < RED_POLL_MS) {
+        return;
+    }
+    asked = lv_tick_get();
+    if (!tm_board_power_button_down()) {
+        red = RED_UP;
+    } else if (red == RED_UP) {
+        red = RED_DOWN;
+        since = asked;
+    } else if (red == RED_DOWN && lv_tick_elaps(since) >= RED_HOLD_MS) {
+        red = RED_TOLD;
+        ESP_LOGI(TAG, "the red button held: the Power menu");
+        tm_ui_power_menu();
+    }
+}
+
 static void run_timer_cb(lv_timer_t *t) {
     (void)t;
+    red_button();
     ev_t e;
     while (xQueueReceive(s_queue, &e, 0) == pdTRUE) {
         switch (e.kind) {

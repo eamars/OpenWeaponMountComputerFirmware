@@ -125,6 +125,8 @@ static int play(char *script) {
             st.gun = (uint8_t)atoi(step + 4);
             tm_settings_set(&st);
             tm_platform_shot_line(tm_gun_line_db((tm_gun_t)st.gun));
+        } else if (strcmp(step, "red") == 0) {          /* the red button held */
+            tm_ui_power_menu();
         } else if (strcmp(step, "s") == 0) {
             sim_timer_sound(-5.0f);
         } else {

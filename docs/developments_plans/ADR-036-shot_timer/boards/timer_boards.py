@@ -730,6 +730,12 @@ def kept():
     return device(inner, yellow="Review", blue="Start")
 
 
+def power_menu():
+    """The red button held 1 s, over any screen: the rifle unit's menu, its Cancel here the yellow button's Back."""
+    inner = menu_title("Power") + list_row(0, "Reboot") + list_row(1, "Power off", bg=DANGER)
+    return device(inner, yellow="Back", status="")
+
+
 def low_battery():
     if sb.SKIN != "standard":
         return _low_battery()
@@ -766,11 +772,16 @@ def B5():
                      "Stopped with nothing heard: no time is drawn, and the tag says why in its place. Yellow goes "
                      "straight to Microphone, where the bar shows what it does hear."),
                 cell(kept(), "Kept across a restart",
-                     "The red button is the power manager's: one press restarts the timer. A string is saved shot by "
-                     "shot, so a press by mistake loses nothing; the screen says it was kept."), gap=80) +
+                     "A string is saved shot by shot, so a restart or a power-off in the middle of one loses nothing; the "
+                     "screen says it was kept."), gap=80) +
             row(cell(low_battery(), "Low battery",
                      "The battery's place at the top becomes a tag under 10%. A string never stops for it; the "
-                     "timer switches off only between strings."), gap=80))
+                     "timer switches off only between strings."),
+                cell(power_menu(), "The red button",
+                     "As the rifle unit's power button: a press turns the timer on and does nothing while it is on; "
+                     "held about 1 s it opens this menu, over any screen, a run going on under it. It asks nothing "
+                     "more. Two quick presses switch off without the firmware, for a timer that has stopped; a hold "
+                     "of 4 s is the chip's download mode (a dark screen, the green light flashing)."), gap=80))
 
 
 # ---- the face ---------------------------------------------------------------------------------------------------------
@@ -1237,7 +1248,7 @@ def B8():
                          "them, so what the screen says is what the timer is doing; the words beside the buttons "
                          "come from the same table as what the buttons do.")),
                 col(620, head("A RESTART, IN ANY STATE"),
-                    note("The red button restarts the timer, in any state. It comes back in Ready: the run as far "
+                    note("Reboot, from the red button's menu, in any state. It comes back in Ready: the run as far "
                          "as it was heard, said kept (36.5); a wait is not resumed, and a stage's countdown is not "
                          "either: the officer's timer is the official one (IPSC 9.10)."),
                     note("PRS after Time: the microphone listens 5 s more, so a shot within 0.3 s still counts "

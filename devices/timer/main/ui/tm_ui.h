@@ -16,6 +16,9 @@ void tm_ui_start(void);
 /* The face no longer shown: it stops following the run (before the screen is cleaned for another) */
 void tm_ui_stop(void);
 
+/* The red button held 1 s: the Power menu, as the rifle unit's */
+void tm_ui_power_menu(void);
+
 /* Her face behind the screens, or not; dim 0 (none) to 255 */
 void tm_ui_her(bool on, uint8_t dim);
 

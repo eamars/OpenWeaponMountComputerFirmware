@@ -32,6 +32,13 @@ static const char *TAG = "tm_board";
 #define PM1_GPIO_FUNC0      0x16
 #define PM1_VBAT_L          0x22
 #define PM1_VIN_L           0x24
+#define PM1_BTN_STATUS      0x48        /* bit 0: the red button down now */
+#define PM1_BTN_CFG         0x49
+/* What the manager itself does with the red button. It keeps this through a restart, so it is set at every start:
+ * a double press (two within 250 ms) still switches off, the one way out when the firmware has stopped; one press does
+ * nothing while on (bit 0); the hold into download mode at its longest, 4 s, clear of the Power menu's 1 s */
+#define PM1_BTN_SETTING     0x3F
+#define PM1_BTN_CFG_2       0x4A        /* bit 0: the double press ignored */
 #define PM1_PWR_ON_BITS     0x17        /* charge, DC-DC, LDO and the LED, as M5Stack's power-on */
 #define PM1_SHUTDOWN        0xA1
 #define PM1_CHARGE_PIN      2           /* the charger's status on the manager's G2, low while charging */
@@ -202,6 +209,8 @@ static bool pmic_start(void) {
     err |= reg_bits(s_pmic, PM1_PWR_CFG, PM1_PWR_ON_BITS, 0);
     err |= reg_bits(s_pmic, PM1_GPIO_FUNC0, 0, 0x03 << (PM1_CHARGE_PIN * 2));   /* G2 a plain pin */
     err |= reg_bits(s_pmic, PM1_GPIO_MODE, 0, 1u << PM1_CHARGE_PIN);             /* an input */
+    err |= reg_write(s_pmic, PM1_BTN_CFG, PM1_BTN_SETTING);
+    err |= reg_write(s_pmic, PM1_BTN_CFG_2, 0x00);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "power manager: a write failed in the power-on");
     }
@@ -225,6 +234,11 @@ tm_board_power_t tm_board_power(void) {
         p.charging = (in & (1u << PM1_CHARGE_PIN)) == 0;
     }
     return p;
+}
+
+bool tm_board_power_button_down(void) {
+    uint8_t v = 0;
+    return s_pmic_ok && reg_read(s_pmic, PM1_BTN_STATUS, &v, 1) == ESP_OK && (v & 0x01);
 }
 
 void tm_board_power_off(void) {

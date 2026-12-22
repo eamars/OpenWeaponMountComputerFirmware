@@ -224,7 +224,7 @@ void tk_rebuild(void) {
     tm_pages_gone();
     lv_obj_clean(tk_round);
     const tm_run_t *r = tm_run_get();
-    if (tk_page() && r->state != TM_STATE_READY) {
+    if (tk_page() && tk_page()->id != TK_PAGE_POWER && r->state != TM_STATE_READY) {
         tk_close_all();                     /* a page is for Ready: a run started from elsewhere takes the screen */
     }
     if (tk_page()) {
@@ -247,6 +247,9 @@ static void clock_cb(lv_timer_t *t) {
 
 static void run_changed_cb(void *ctx) {
     (void)ctx;
+    if (tk_page() && tk_page()->id == TK_PAGE_POWER) {
+        return;                             /* it shows nothing of the run; drawn again, it would lose a tap under way */
+    }
     tk_rebuild_soon();
 }
 
@@ -266,6 +269,12 @@ void tm_ui_button(tm_button_t button, bool held) {
     case TK_JOB_DONE: tm_pages_done(tk_page()); tk_back(); break;
     case TK_JOB_MICROPHONE: tk_open(TK_PAGE_MICROPHONE, 0); break;
     case TK_JOB_NONE: break;
+    }
+}
+
+void tm_ui_power_menu(void) {
+    if (!tk_page() || tk_page()->id != TK_PAGE_POWER) {
+        tk_open(TK_PAGE_POWER, 0);          /* a run goes on under it, and Back returns to it */
     }
 }
 

@@ -142,6 +142,7 @@ REPLY_PREFIXES = {
     "perf": "@ok perf",
     "analog": "@ok analog",
     "gun": "@ok gun",
+    "red": "@ok red",
     "her": "@ok her",
 }
 FAILURE_MARKERS = (

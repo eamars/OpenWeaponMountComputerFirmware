@@ -86,6 +86,9 @@ void tm_board_vibrate(uint32_t ms, int duty);
 /* The vibration motor on at duty 0 to 100, or off (0); returns at once */
 void tm_board_motor(int duty);
 
+/* The red button, asked of the power manager over the bus (under 1 ms) */
+bool tm_board_power_button_down(void);
+
 /* Off, by the power manager: the power button starts it again */
 void tm_board_power_off(void);
 

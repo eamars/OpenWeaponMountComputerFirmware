@@ -10,6 +10,7 @@
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_random.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -158,6 +159,34 @@ void tm_platform_shot_line(float line_db) {
 
 float tm_platform_level(void) {
     return tm_audio_level();
+}
+
+/* ---- off and again ---------------------------------------------------------------------------------------------------- */
+
+#define LEAVE_US        300000          /* a kept run or setting asked just before is written by then */
+
+static void leave_cb(void *off) {
+    if (off) {
+        tm_board_power_off();
+    } else {
+        esp_restart();
+    }
+}
+
+static void leave(bool off) {
+    const esp_timer_create_args_t args = {.callback = leave_cb, .arg = off ? (void *)1 : NULL, .name = "tm_leave"};
+    esp_timer_handle_t t;
+    if (esp_timer_create(&args, &t) == ESP_OK) {
+        esp_timer_start_once(t, LEAVE_US);
+    }
+}
+
+void tm_platform_power_off(void) {
+    leave(true);
+}
+
+void tm_platform_reboot(void) {
+    leave(false);
 }
 
 /* ---- the buzz ------------------------------------------------------------------------------------------------------- */

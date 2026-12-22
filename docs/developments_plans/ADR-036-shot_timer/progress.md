@@ -289,3 +289,24 @@ on the remote control counts LVGL's refreshes and how long each takes (`full`: t
 - To do at a range: a suppressed centrefire rifle, a .22 rifle and a suppressed .22, from where the officer stands,
   each read on this page; then the two estimates are set. No line keeps out an open next bay, whose shots fill this
   microphone too.
+
+**The red button, as the rifle unit's power button** (the owner; board 36.5)
+
+| Press | The rifle unit | The timer |
+|---|---|---|
+| Once, while off | starts it | starts it |
+| Once, while on | wakes a dark screen, else nothing | nothing (its screen does not go dark yet) |
+| Held about 1 s | the Power menu: Reboot, Power off, Cancel | the Power menu: Reboot, Power off; Yellow is Back |
+| When it has stopped | held 10 s: the hardware restarts it | two quick presses: the power manager switches it off, then one starts it |
+
+- The menu opens over any screen; a run goes on under it and Back returns to it. A Reboot or a Power off in a run
+  keeps it as far as it was heard. `red` on the remote control opens it.
+- The power manager's own part is set at every start (0x49 to 0x3F, 0x4A to 0): it keeps these registers through a
+  restart, and its defaults would restart the timer on one press.
+- One difference stays: held 4 s (the chip's longest; it was 2) it goes into download mode, a dark screen with the green
+  light flashing. The chip can lock that out, but then a timer whose firmware does not start is harder to flash.
+- By the owner's hand on the StopWatch: a short press does nothing, the hold opens the menu, Power off, and one press
+  starts it. Off on USB power too: gone from the bus in half a second, and still off 13 s later. `timer_drill` PASS.
+  In a string of 9 drilled shots the menu opened and closed 4 times: each shot -1 ms.
+- Found on the way: a `snap` during a run moves the drill's later clicks by 10 ms (the test's own load), so a time is
+  never judged from a run a snap was taken in.

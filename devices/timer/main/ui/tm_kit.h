@@ -23,6 +23,7 @@
 #define TK_WHITE        0xFFFFFF
 #define TK_CAPTION      0xBDBDBD
 #define TK_GREY         0x424242        /* a target's ground */
+#define TK_DANGER       0xC62828        /* a target that ends what is going on */
 #define TK_STRUCK       0x9A9A96
 #define TK_TAG          0x6B5000        /* look here */
 #define TK_RING_BACK    0x2C2C30
@@ -55,6 +56,7 @@ typedef enum {
     TK_PAGE_VERSION,
     TK_PAGE_REVIEW,
     TK_PAGE_SHOT,               /* arg: the shot */
+    TK_PAGE_POWER,              /* the red button held: over any screen, a run's too */
 } tk_page_id_t;
 
 typedef struct {

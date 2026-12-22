@@ -526,6 +526,26 @@ static void shot(tk_page_t *page) {
 
 /* ---- the page ------------------------------------------------------------------------------------------------------- */
 
+/* ---- the red button's menu, as the rifle unit's: it asks nothing more ----------------------------------------------- */
+
+static void reboot_cb(lv_event_t *e) {
+    (void)e;
+    tm_platform_reboot();
+}
+
+static void power_off_cb(lv_event_t *e) {
+    (void)e;
+    tm_platform_power_off();
+}
+
+static void power(void) {
+    tk_title("Power");
+    tk_list_row(0, "Reboot", NULL, reboot_cb, 0);
+    lv_obj_t *off = tk_list_row(1, "Power off", NULL, power_off_cb, 0);
+    lv_obj_set_style_bg_color(off, lv_color_hex(TK_DANGER), 0);
+    tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+}
+
 void tm_pages_build(tk_page_t *page) {
     switch (page->id) {
     case TK_PAGE_MENU: menu(page); break;
@@ -541,5 +561,6 @@ void tm_pages_build(tk_page_t *page) {
     case TK_PAGE_VERSION: version(); break;
     case TK_PAGE_REVIEW: review(page); break;
     case TK_PAGE_SHOT: shot(page); break;
+    case TK_PAGE_POWER: power(); break;
     }
 }

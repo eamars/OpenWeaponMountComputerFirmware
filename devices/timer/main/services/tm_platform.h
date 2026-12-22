@@ -49,5 +49,9 @@ void tm_platform_shot_line(float line_db);
 /* The loudest the microphone has heard since the last call, dBFS */
 float tm_platform_level(void);
 
+/* Off, or started again, once what is being kept is written: returns at once, about 0.3 s before */
+void tm_platform_power_off(void);
+void tm_platform_reboot(void);
+
 /* A press felt: the vibration motor for ms; returns at once */
 void tm_platform_buzz(uint32_t ms);

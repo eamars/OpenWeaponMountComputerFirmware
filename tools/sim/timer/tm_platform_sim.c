@@ -80,6 +80,14 @@ float tm_platform_level(void) {
     return l;
 }
 
+void tm_platform_power_off(void) {
+    fprintf(stderr, "off at %.2f s\n", (double)s_ms / 1000.0);
+}
+
+void tm_platform_reboot(void) {
+    fprintf(stderr, "reboot at %.2f s\n", (double)s_ms / 1000.0);
+}
+
 void tm_platform_buzz(uint32_t ms) {
     fprintf(stderr, "buzz %u ms at %.2f s\n", (unsigned)ms, (double)s_ms / 1000.0);
 }

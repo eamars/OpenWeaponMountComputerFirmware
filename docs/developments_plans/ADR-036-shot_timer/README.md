@@ -76,8 +76,8 @@ speaker and microphone classes) gives what the product page does not. Not yet ch
   0xA1. Download mode: the power button held about 2 s, until the green LED lights.
 - **The red button and the green LED are the power manager's,** not the ESP32's (its datasheet). Two quick presses
   switch off; the LED flashes once at a reset and every 0.5 s in download mode. A single press restarts the timer only
-  while the manager's bit 0 of register 0x49 is 0. Read on the StopWatch it is 1 (0x2F: one press does nothing); the
-  chip's default is 0 and this firmware does not set it.
+  while the manager's bit 0 of register 0x49 is 0, the chip's default. This firmware sets it at every start, so the red
+  button behaves as the rifle unit's power button (progress.md, 2026-12-22).
 
 ### The rules
 
