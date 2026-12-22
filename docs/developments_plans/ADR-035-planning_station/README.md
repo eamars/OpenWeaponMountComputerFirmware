@@ -443,6 +443,11 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   list and the open one beside it, so a tap by mistake opens one and never loads it. The one in use first, with Start, no
   card needed; another says how to come back to the list, as it can't itself. The station's way there is one row in
   Settings, which closes the station and opens the same list: one list, not two.
+- **35.25 Joining a network** (drawn 2026-12-22, a proposal; the owner: "given the Tab5 has big screen, I want you to add
+  the secondary way to provision the unit"): beside the phone's code, a list of the networks the station hears, and the
+  password typed on the screen or on its keyboard. Networks joined before are kept, several of them (home, a phone's
+  hotspot at the range), and joined by themselves, the strongest first; their passwords are to stay in the Tab5, never in
+  the settings the loader keeps on the card. The screen's keyboard gets a layer of symbols, which it lacks for a password.
 
 **The frame (35.18, 2026-12-20).** Every page has two parts. **The rail** on the right, 208 px wide: up to four actions,
 the first the page's main action in orange (one or none), built from the page, so it replaces the parts' fixed

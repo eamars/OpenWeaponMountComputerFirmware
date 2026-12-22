@@ -39,6 +39,7 @@ to have.
 | 25 | The station's card tried again when it refuses its first start, after a crash in the middle of a read | 2 | Nothing |
 | 26 | The radio put on the C6 only when it changed: today one built again counts as another, unchanged or not, so an update may take 14 s more and a second restart | 2 | Nothing |
 | 27 | The screen's two fixed waits at a start (1.3 s), in M5Stack's board support | 3 | Nothing |
+| 28 | **Joining a Wi-Fi network on the station** (35.25): from a list, its password typed; several kept; the screen's keyboard with symbols | 2 | The owner's approval: board 35.25 |
 
 **Waiting for the owner's decision, not built:** Practice and the dope card (35.13), an IPSC stage's plan (35.14), the
 timer and the squad (35.15), truing from hits (35.16), the ideas (35.17). Settings (35.12) is built on the owner's word,
