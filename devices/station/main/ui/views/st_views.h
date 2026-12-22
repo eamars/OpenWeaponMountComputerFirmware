@@ -20,6 +20,11 @@ extern const st_page_t st_page_kestrel_read; /* 35.5 a Kestrel 5700's guns, read
 extern const st_page_t st_page_kestrel_link; /* 35.5 waiting for Kestrel LiNK as a Kestrel */
 extern const st_page_t st_page_load;       /* 35.6 loading a match */
 extern const st_page_t st_page_settings;   /* 35.12, the station's own settings */
+extern const st_page_t st_page_rifle;      /* 35.27 the rifle linked: what it says of itself */
+extern const st_page_t st_page_rifle_link; /* 35.27 linking one: those that are ready */
+extern const st_page_t st_page_kestrel;    /* 35.26 the station's Kestrel: another, or none */
+extern const st_page_t st_page_clock;      /* 35.26 the date and time, set by hand */
+#define ST_OFF_AFTER_H 2                    /* switched off after so many hours untouched, until Settings says another */
 extern const st_page_t st_page_network;    /* 35.25 one network: its password and settings, whichever way it is come to */
 extern const st_page_t st_page_phone;      /* 35.25 Wi-Fi set up with a phone */
 
@@ -28,6 +33,11 @@ extern const st_page_t st_page_phone;      /* 35.25 Wi-Fi set up with a phone */
 void st_wifi_group(lv_obj_t *scr);
 uint32_t st_wifi_now(void);
 void st_wifi_opened(void);
+
+/* Settings' Links (35.27): the rifle and the Kestrel; what it is made again for; and its line in the list */
+void st_links_group(lv_obj_t *scr);
+uint32_t st_links_now(void);
+void st_links_line(char *out, size_t len);
 
 /* A number that changes when words do, taken on from another's (0 for the first) */
 uint32_t st_words_hash(uint32_t from, const char *words);

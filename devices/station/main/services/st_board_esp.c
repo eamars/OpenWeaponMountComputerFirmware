@@ -156,6 +156,7 @@ static i2c_master_dev_handle_t s_ina;
 static esp_io_expander_handle_t s_io1;
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static st_power_t s_power;
+static int s_pretend = -1;                     /* a battery at this charge, for a test; -1: as it is */
 
 static bool ina_write16(uint8_t reg, uint16_t v) {
     uint8_t b[2] = {(uint8_t)(v >> 8), (uint8_t)v};
@@ -209,6 +210,13 @@ static void power_read(void) {
         p.percent = (cell - 3300) * 100 / (4150 - 3300);
         p.percent = p.percent < 0 ? 0 : p.percent > 100 ? 100 : p.percent;
         p.charging = p.current_ma > 10;
+        p.on_battery = p.current_ma < -50;                  /* the station alone takes 300 and more */
+    }
+    if (s_pretend >= 0) {
+        p.known = p.on_battery = true;
+        p.percent = s_pretend;
+        p.current_ma = -400;
+        p.charging = false;
     }
     taskENTER_CRITICAL(&s_lock);
     s_power.known = p.known;
@@ -217,6 +225,7 @@ static void power_read(void) {
         s_power.current_ma = p.current_ma;
         s_power.percent = p.percent;
         s_power.charging = p.charging;
+        s_power.on_battery = p.on_battery;
     }
     taskEXIT_CRITICAL(&s_lock);
 }
@@ -279,8 +288,15 @@ void st_platform_power_regs(char *out, size_t len) {
     }
 }
 
+void st_platform_power_pretend(int percent) {
+    s_pretend = percent;
+}
+
 void st_platform_switch_off(void) {
-    ESP_LOGW(TAG, "switching off");
+    ESP_LOGW(TAG, "switching off%s", s_pretend >= 0 ? ": not done, a test" : "");
+    if (s_pretend >= 0) {
+        return;
+    }
     firmware_check_restart_asked();         /* asked for: a firmware still proving itself is kept first (ADR-030) */
     light_to(0, 0);
     for (int i = 0; s_io1 && i < 10; i++) {                  /* the power controller's off: pulses on its line */
@@ -707,6 +723,19 @@ void st_board_start(void) {
 
 void st_platform_screen_on(bool on) {
     light_to(on ? brightness() : 0, on ? FADE_IN_MS : FADE_OUT_MS);
+}
+
+bool st_platform_upside_down(void) {
+    char v[4];
+    return st_platform_setting("rot", v, sizeof v) && atoi(v) == 3;
+}
+
+void st_platform_set_upside_down(bool on) {
+    st_platform_set_setting("rot", on ? "3" : "1");
+    lv_display_t *d = lv_display_get_default();
+    if (d) {
+        bsp_display_rotate(d, on ? LV_DISPLAY_ROTATION_270 : LV_DISPLAY_ROTATION_90);
+    }
 }
 
 void st_platform_version(char out[40]) {

@@ -17,7 +17,6 @@
 #include "st_platform.h"
 #include "st_views.h"
 
-#define CARD_ROWS 12                /* the rifle's dope card: 10, 12 (its default) or 15 rows, named A, B, C... */
 #define HEAD_H 40                   /* the table: a header that stays, rows of 48 that scroll under it */
 #define ROW_H_ 48
 #define ROWS_Y (ST_BODY_Y + HEAD_H + 8)
@@ -165,8 +164,10 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds) {
         if (same && holds[i].has && shown[i][0] && strcmp(shown[i], holds[i].key) != 0) {
             light(row, col_x(COL_DROP), COL_W[COL_DROP] + COL_W[COL_WIND]);
         }
-        if (holds[i].has) {
-            snprintf(s, sizeof s, "%c: %s", holds[i].letter, t->t->id);
+        if (holds[i].has && holds[i].letter) {
+            char name[4];
+            st_data_row_name(holds[i].letter, name);
+            snprintf(s, sizeof s, "%s: %s", name, t->t->id);
         } else {
             st_copy(s, sizeof s, t->t->id);
         }
@@ -237,6 +238,11 @@ static void open_weather(void *arg) {
     st_nav_go(&st_page_weather, 0);
 }
 
+static void open_link(void *arg) {
+    (void)arg;
+    st_nav_go(&st_page_rifle_link, 0);
+}
+
 static void open_wind(void *arg) {
     st_targets_wind((int)(intptr_t)arg);
 }
@@ -278,7 +284,7 @@ typedef enum {
     STEP_WIND,
     STEP_ROWS,      /* more rows than the rifle's card: how to shoot first */
     STEP_WAITING,   /* offered, the rifle to Pull */
-    STEP_NOLINK,    /* the rifle not linked */
+    STEP_NOLINK,    /* no rifle linked, or it is not connected */
     STEP_ON,
     STEP_AGAIN,
     STEP_SEND,
@@ -301,7 +307,7 @@ static step_t next_step(const st_stage_t *st, int used, int stage) {
     if (!st_platform_wind().known) {
         return STEP_WIND;
     }
-    if (used > CARD_ROWS) {
+    if (used > st_platform_rifle_card().rows) {
         return STEP_ROWS;
     }
     if (st_data_waiting() == stage) {
@@ -348,7 +354,7 @@ static void send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int us
         st_on_tap(st_action(scr, at, n, "Wind", "then Send", true), open_wind, (void *)(intptr_t)stage);
         return;
     case STEP_ROWS:
-        snprintf(t, sizeof t, "%d rows of %d", used, CARD_ROWS);
+        snprintf(t, sizeof t, "%d rows of %d", used, st_platform_rifle_card().rows);
         st_on_tap(st_action(scr, at, n, "How to shoot", t, true), open_plan, (void *)(intptr_t)stage);
         return;
     default:
@@ -361,9 +367,13 @@ static void send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int us
         st_focus_add(b, true);
         return;
     }
+    if (step == STEP_NOLINK && !st_platform_rifle().linked) {
+        st_on_tap(st_action(scr, at, n, "Link a rifle", "then Send", true), open_link, NULL);
+        return;
+    }
     if (step == STEP_NOLINK) {
         lv_obj_t *b = st_standing(scr, n - 1, n);
-        st_centred(b, "Try again", ST_BODY, st_c->ink, "rifle not linked", st_c->caption, ST_CAP);
+        st_centred(b, "Try again", ST_BODY, st_c->ink, "rifle not connected", st_c->caption, ST_CAP);
         st_on_tap(b, send_tap, (void *)(intptr_t)stage);
         st_focus_add(b, true);
         return;

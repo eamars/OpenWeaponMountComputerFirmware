@@ -16,6 +16,7 @@ static match_t *s_match;
 static char s_name[96];             /* its folder under the card's matches/ */
 static int s_waiting = -1, s_landed = -1;  /* the stage offered to the rifle (plan.json "offered"); the one that
                                              * just landed */
+static bool s_borrowing;            /* a match read for the agent, not put in use (st_data_borrow) */
 static cJSON *s_plan;               /* the station's record of it: plan.json, {} when there is none yet */
 
 bool st_data_load(const char *name, char *problem, int len) {
@@ -33,6 +34,9 @@ bool st_data_load(const char *name, char *problem, int len) {
     if (!m) {
         st_copy(problem, len, why);
         return false;
+    }
+    if (!s_borrowing && s_name[0] && strcmp(s_name, name) != 0) {
+        st_platform_rifle_offer(NULL);          /* another match in use: the last one's stage is not the rifle's to pull */
     }
     match_free(s_match);
     s_match = m;
@@ -362,7 +366,10 @@ bool st_data_borrow(const char *name, char *problem, int len) {
     s_aside.plan = s_plan;
     s_match = NULL;                     /* so the load below lets go of nothing */
     s_plan = NULL;
-    if (!st_data_load(name, problem, len)) {
+    s_borrowing = true;
+    const bool read = st_data_load(name, problem, len);
+    s_borrowing = false;
+    if (!read) {
         s_match = s_aside.match;
         s_plan = s_aside.plan;
         return false;
@@ -386,6 +393,7 @@ void st_data_give_back(void) {
 }
 
 void st_data_unload(void) {
+    st_platform_rifle_offer(NULL);
     match_free(s_match);
     s_match = NULL;
     s_name[0] = 0;
@@ -394,8 +402,11 @@ void st_data_unload(void) {
     s_waiting = s_landed = -1;
 }
 
+static bool offer_of(int stage, st_offer_t *o);
+
 bool st_data_send(int stage) {
-    if (!s_match || stage < 0 || stage >= s_match->n_stages || !st_platform_rifle_offer(stage)) {
+    st_offer_t o;
+    if (!s_match || stage < 0 || stage >= s_match->n_stages || !offer_of(stage, &o) || !st_platform_rifle_offer(&o)) {
         return false;
     }
     s_waiting = stage;                  /* the rifle holds one stage: a new offer replaces the last */
@@ -460,6 +471,39 @@ void st_data_pulled(void) {
     s_landed = s_waiting;
     s_waiting = -1;
     st_data_tell(false);
+}
+
+void st_data_on_rifle(bool on) {
+    if (!s_match) {
+        return;
+    }
+    const cJSON *left = cJSON_GetObjectItemCaseSensitive(s_plan, "left_rifle");
+    bool changed = false;
+    for (int i = 0; i < s_match->n_stages; i++) {
+        const char *id = s_match->stages[i].id;
+        cJSON *r = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(
+            cJSON_GetObjectItemCaseSensitive(s_plan, "stages"), id), "record");
+        const bool is = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(r, "on_rifle"));
+        const bool now = on ? is || (cJSON_IsString(left) && strcmp(left->valuestring, id) == 0) : false;
+        if (!r || is == now) {
+            continue;
+        }
+        cJSON_DeleteItemFromObjectCaseSensitive(r, "on_rifle");
+        cJSON_AddBoolToObject(r, "on_rifle", now);
+        cJSON_DeleteItemFromObjectCaseSensitive(s_plan, "left_rifle");
+        left = NULL;
+        if (!now) {
+            cJSON_AddStringToObject(s_plan, "left_rifle", id);
+        }
+        changed = true;
+        break;                                  /* the rifle holds one stage */
+    }
+    if (changed) {
+        s_by = "station";
+        save();
+        s_by = "screen";
+        st_data_tell(false);
+    }
 }
 
 static bool save(void) {
@@ -996,34 +1040,143 @@ bool st_data_set_plan(int stage, st_way_t way, const bool *dial, int n) {
     return save();
 }
 
+/* The row of the rifle's card a hold takes: the one of the same hold before it, else the next. As shown, to a tenth */
+static int row_for(char keys[][24], int *used, int max, double drop, const st_hold_t *h, char key[24]) {
+    char wind[8], gust[8];
+    st_data_hold_words(h->right, h->wind, wind, sizeof wind);
+    st_data_gust_words(h, gust, sizeof gust);
+    snprintf(key, 24, "%.1f %s %s", drop, wind, gust);
+    for (int k = 0; k < *used; k++) {
+        if (strcmp(keys[k], key) == 0) {
+            return k;
+        }
+    }
+    if (*used >= max) {
+        return -1;
+    }
+    memcpy(keys[*used], key, 24);
+    return (*used)++;
+}
+
+static bool dope_of(const st_stage_t *st, int i, const st_wind_t *w, st_hold_t *out) {
+    const st_target_t *t = &st->t[i];
+    return w->known && t->range.set && !t->pulled && !t->bad_range &&
+           st_holds_for(match_range_m(t->range), t->inclination_deg, w->speed_ms, w->gust_ms,
+                        w->from_deg - st_data_line(st, i, NULL), out);
+}
+
+int st_data_steps(int stage, const bool *dial, st_step_t *out, int max, int *rows) {
+    st_shot_t shots[ST_SHOTS_MAX];
+    char keys[ST_SHOTS_MAX][24];
+    st_stage_t st;
+    int used = 0, n = st_data_shots(stage, shots, max < ST_SHOTS_MAX ? max : ST_SHOTS_MAX);
+    st_data_stage(stage, &st);
+    const st_wind_t w = st_platform_wind();
+    double turret = 0;                          /* it stays where it was last dialled */
+    for (int i = 0; i < n; i++) {
+        st_step_t *s = &out[i];
+        memset(s, 0, sizeof *s);
+        s->shot = shots[i];
+        s->row = -1;
+        for (int k = 0; k < st.n; k++) {
+            if (strcmp(st.t[k].t->id, shots[i].target) == 0 && st.t[k].range.set) {
+                s->range_m = match_range_m(st.t[k].range);
+                s->known = dope_of(&st, k, &w, &s->dope);
+            }
+        }
+        const double drop = s->known ? round(s->dope.drop * 10) / 10 : 0;
+        turret = dial[i] ? drop : turret;
+        s->turret = turret;
+        s->hold = round((drop - turret) * 10) / 10 + 0.0;      /* never "-0.0" */
+        if (s->known) {
+            char key[24];
+            s->row = row_for(keys, &used, ST_SHOTS_MAX, s->hold, &s->dope, key);
+        }
+    }
+    if (rows) {
+        *rows = used;
+    }
+    return n;
+}
+
+/* The stage's steps as its plan has them; 0 without a plan */
+static int planned(int stage, st_step_t *steps, int *rows) {
+    bool dial[ST_SHOTS_MAX];
+    return st_data_plan(stage, dial, ST_SHOTS_MAX) == ST_WAY_NONE ? 0 : st_data_steps(stage, dial, steps, ST_SHOTS_MAX, rows);
+}
+
 int st_data_rows(const st_stage_t *st, st_row_t *rows) {
-    st_wind_t w = st_platform_wind();
-    int used = 0;
+    static st_step_t steps[ST_SHOTS_MAX];       /* the screens' task */
+    char keys[ST_TARGETS_MAX][24];
+    const st_wind_t w = st_platform_wind();
+    int used = 0, in_plan = 0;
+    const int n = planned((int)(st->s - s_match->stages), steps, &in_plan);
     for (int i = 0; i < st->n; i++) {
         st_row_t *r = &rows[i];
         memset(r, 0, sizeof *r);
-        const st_target_t *t = &st->t[i];
-        double line = st_data_line(st, i, NULL);
-        if (!w.known || !t->range.set || t->pulled || t->bad_range ||
-            !st_holds_for(match_range_m(t->range), t->inclination_deg, w.speed_ms, w.gust_ms, w.from_deg - line,
-                          &r->h)) {
+        r->has = dope_of(st, i, &w, &r->h);
+        if (!r->has) {
             continue;
         }
-        r->has = true;
-        char wind[8], gust[8];
-        st_data_hold_words(r->h.right, r->h.wind, wind, sizeof wind);
-        st_data_gust_words(&r->h, gust, sizeof gust);
-        snprintf(r->key, sizeof r->key, "%.1f %s %s", r->h.drop, wind, gust);
-        for (int k = 0; k < i && !r->letter; k++) {
-            if (rows[k].has && strcmp(rows[k].key, r->key) == 0) {
-                r->letter = rows[k].letter;
+        int row = row_for(keys, &used, ST_TARGETS_MAX, r->h.drop, &r->h, r->key);
+        if (n > 0) {                            /* with a plan, the row its first shot reads; none when it has no shot */
+            row = -1;
+            for (int k = 0; k < n && row < 0; k++) {
+                row = strcmp(steps[k].shot.target, st->t[i].t->id) == 0 ? steps[k].row : -1;
             }
         }
-        if (!r->letter) {
-            r->letter = (char)('A' + used++);
-        }
+        r->letter = row < 0 ? 0 : (char)('A' + row);
     }
-    return used;
+    return n > 0 ? in_plan : used;
+}
+
+void st_data_row_name(char letter, char out[4]) {
+    if (!letter) {
+        out[0] = 0;
+    } else if (st_platform_rifle_card().letters) {
+        out[0] = letter;
+        out[1] = 0;
+    } else {
+        snprintf(out, 4, "%d", (letter - 'A' + 1) % 100);
+    }
+}
+
+/* What Send gives the rifle: each row of its card once, in their order; with a plan the plan's numbers (the owner,
+ * 2026-12-17), else the dope. False when they don't fit, or there are none */
+static bool offer_of(int stage, st_offer_t *o) {
+    static st_stage_t st;
+    static st_row_t rows[ST_TARGETS_MAX];
+    static st_step_t steps[ST_SHOTS_MAX];
+    st_data_stage(stage, &st);
+    int count = st_data_rows(&st, rows);
+    const int n = planned(stage, steps, NULL);
+    memset(o, 0, sizeof *o);
+    if (count < 1 || count > ST_OFFER_ROWS_MAX) {
+        return false;
+    }
+    for (int i = (n > 0 ? n : st.n) - 1; i >= 0; i--) {     /* from the last, so a shared row has its first's range */
+        const int row = n > 0 ? steps[i].row : rows[i].letter - 'A';
+        const st_hold_t *h = n > 0 ? &steps[i].dope : &rows[i].h;
+        if (row < 0 || row >= count) {
+            continue;
+        }
+        o->rows[row] = (st_offer_row_t){
+            .range_m = n > 0 ? steps[i].range_m : match_range_m(st.t[i].range), .up_mil = n > 0 ? steps[i].hold : h->drop,
+            .right_mil = h->right ? h->wind : -h->wind, .gust_right_mil = h->gust_right ? h->gust : -h->gust};
+    }
+    o->n_rows = count;
+    const match_stage_t *s = st.s;
+    char *end;
+    const long number = strtol(s->id, &end, 10);
+    o->number = !s->no_id && end != s->id && *end == 0 && number >= 0 && number < 1000 ? (int)number : -1;
+    st_copy(o->match, sizeof o->match, s_match->name ? s_match->name : "");
+    if (o->number < 0 && !s->no_id) {           /* "3A": the rifle has no number for it, so it is in the name */
+        snprintf(o->name, sizeof o->name, "Stage %.12s%s%.32s", s->id, s->name && s->name[0] ? ", " : "", s->name ? s->name : "");
+    } else {
+        st_copy(o->name, sizeof o->name, s->name ? s->name : "");
+    }
+    o->time_s = s->time.has_s && s->time.s >= 1 ? (int)lround(s->time.s) : -1;
+    return true;
 }
 
 void st_data_hold_words(bool right, double mil, char *out, size_t len) {

@@ -305,15 +305,9 @@ static void make_bar(lv_obj_t *scr, int arg) {
             x += 112;
         }
         int sx = (x > X0 + 4 * 112 ? x : X0 + 4 * 112) + 32;   /* the rounds after the targets */
-        lv_obj_t *minus = st_card(scr, sx, BAR_Y, 96, 96, st_c->card, true);
-        st_centred(minus, "\xe2\x88\x92", 40, st_c->ink, NULL, st_c->ink, ST_CAP);
-        st_on_tap(minus, rounds_tap, (void *)(intptr_t)-1);
         char n[8];
         snprintf(n, sizeof n, "%d", sh->rounds);
-        st_centred(st_box(scr, sx + 96, BAR_Y, 88, 96), n, 40, st_c->ink, NULL, st_c->ink, ST_CAP);
-        lv_obj_t *plus = st_card(scr, sx + 184, BAR_Y, 96, 96, st_c->card, true);
-        st_centred(plus, "+", 40, st_c->ink, NULL, st_c->ink, ST_CAP);
-        st_on_tap(plus, rounds_tap, (void *)(intptr_t)1);
+        st_stepper(scr, sx, BAR_Y, 88, n, 40, rounds_tap, NULL);
     }
 }
 

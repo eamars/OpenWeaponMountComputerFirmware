@@ -16,11 +16,8 @@
 #include "esp_random.h"
 #include "esp_timer.h"
 
-#include "nimble/nimble_port.h"
-#include "nimble/nimble_port_freertos.h"
+#include "bt_host.h"
 #include "host/ble_hs.h"
-#include "services/gap/ble_svc_gap.h"
-#include "services/gatt/ble_svc_gatt.h"
 
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
@@ -39,7 +36,6 @@
 #define NVS_NAMESPACE "KESTREL"
 
 // Timeouts, ms
-#define KESTREL_SYNC_TIMEOUT_MS         5000
 #define KESTREL_CONNECT_TIMEOUT_MS      60000   // long enough to pick the HUD on the Kestrel the first time
 #define KESTREL_SUBSCRIBE_TIMEOUT_MS    10000
 #define KESTREL_OPEN_TIMEOUT_MS         10000
@@ -49,6 +45,7 @@
 #define KESTREL_DISCONNECT_TIMEOUT_MS   2000
 #define KESTREL_PHONE_CONNECT_TIMEOUT_MS 15000  // phone mode: the Kestrel answers at once when it advertises
 #define KESTREL_SEARCH_MS               8000
+#define KESTREL_SEEK_WAIT_MS            6000    // the link's own attempt to reach its rifle ends before
 #define KESTREL_GATTC_TIMEOUT_MS        3000
 
 #define KESTREL_CHUNK 20                // ATT MTU 23: the Kestrel does not exchange the MTU (ICD H-4)
@@ -88,7 +85,6 @@ static uint32_t keep_slots = 0;
 static int keep_in_use = -1;
 
 // Link events from the NimBLE host task to the service task
-#define EV_SYNCED       (1 << 0)
 #define EV_CONNECTED    (1 << 1)
 #define EV_DISCONNECTED (1 << 2)
 #define EV_SUBSCRIBED   (1 << 3)
@@ -100,6 +96,8 @@ static StreamBufferHandle_t rx_stream = NULL;
 static SemaphoreHandle_t indicate_done = NULL;
 static volatile int indicate_status = 0;
 static volatile uint16_t conn_handle = BLE_HS_CONN_HANDLE_NONE;
+static volatile bool stack_held = false;    // the job has the Bluetooth host open
+static bool seeking = false;                // and its turn to search or connect
 
 // Phone mode: this unit is the central and talks to the Kestrel's own LiNK service as a GATT client
 static bool central = false;
@@ -402,8 +400,9 @@ static int gap_event(struct ble_gap_event * event, void * arg);
 // the scan response. From a fixed random address made from the unit's own: a Kestrel paired with this unit as its
 // HUD reconnects to the HUD's address as soon as it sees it (ICD H-1), and would take the link the phone needs
 static int start_meter_advertising(void) {
-    uint8_t adv[31];
-    uint8_t rsp[31];
+    bt_advert_t advert = {.own_addr_type = BLE_OWN_ADDR_RANDOM, .event = gap_event};
+    uint8_t * adv = advert.data;
+    uint8_t * rsp = advert.rsp;
     size_t a = 0, r = 0;
 
     adv[a++] = 2; adv[a++] = BLE_HS_ADV_TYPE_FLAGS; adv[a++] = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
@@ -418,26 +417,12 @@ static int start_meter_advertising(void) {
     memcpy(&rsp[r], receive_name, name_len); r += name_len;
 
     // A static random address: the two top bits set; not the public address's bytes
-    uint8_t addr[6];
-    int rc = ble_hs_id_copy_addr(BLE_ADDR_PUBLIC, addr, NULL);
-    if (rc == 0) {
-        addr[0] ^= 0x5a;
-        addr[5] |= 0xc0;
-        rc = ble_hs_id_set_rnd(addr);
-    }
-    if (rc == 0) {
-        rc = ble_gap_adv_set_data(adv, a);
-    }
-    if (rc == 0) {
-        rc = ble_gap_adv_rsp_set_data(rsp, r);
-    }
-    if (rc == 0) {
-        struct ble_gap_adv_params params = {
-            .conn_mode = BLE_GAP_CONN_MODE_UND,
-            .disc_mode = BLE_GAP_DISC_MODE_GEN,
-        };
-        rc = ble_gap_adv_start(BLE_OWN_ADDR_RANDOM, NULL, BLE_HS_FOREVER, &params, gap_event, NULL);
-    }
+    int rc = ble_hs_id_copy_addr(BLE_ADDR_PUBLIC, advert.random, NULL);
+    advert.random[0] ^= 0x5a;
+    advert.random[5] |= 0xc0;
+    advert.data_len = (uint8_t) a;
+    advert.rsp_len = (uint8_t) r;
+    rc = rc != 0 ? rc : bt_host_advertise(BT_ADVERT_KESTREL, &advert);
     if (rc != 0) {
         ESP_LOGE(TAG, "advertising as a meter failed: %d", rc);
     }
@@ -448,8 +433,9 @@ static int start_meter_advertising(void) {
 // Advertising as a HUD the Kestrel lists and offers as available (ICD §14.3 step 1): the name in the
 // advertisement; the HUD service and NK's manufacturer data in the scan response
 static int start_advertising(void) {
-    uint8_t adv[31];
-    uint8_t rsp[31];
+    bt_advert_t advert = {.own_addr_type = BLE_OWN_ADDR_PUBLIC, .event = gap_event};
+    uint8_t * adv = advert.data;
+    uint8_t * rsp = advert.rsp;
     size_t a = 0, r = 0;
     size_t name_len = strlen(hud_name);
 
@@ -463,17 +449,9 @@ static int start_advertising(void) {
     rsp[r++] = 1 + sizeof(nk_manufacturer); rsp[r++] = BLE_HS_ADV_TYPE_MFG_DATA;
     memcpy(&rsp[r], nk_manufacturer, sizeof(nk_manufacturer)); r += sizeof(nk_manufacturer);
 
-    int rc = ble_gap_adv_set_data(adv, a);
-    if (rc == 0) {
-        rc = ble_gap_adv_rsp_set_data(rsp, r);
-    }
-    if (rc == 0) {
-        struct ble_gap_adv_params params = {
-            .conn_mode = BLE_GAP_CONN_MODE_UND,
-            .disc_mode = BLE_GAP_DISC_MODE_GEN,
-        };
-        rc = ble_gap_adv_start(BLE_OWN_ADDR_PUBLIC, NULL, BLE_HS_FOREVER, &params, gap_event, NULL);
-    }
+    advert.data_len = (uint8_t) a;
+    advert.rsp_len = (uint8_t) r;
+    int rc = bt_host_advertise(BT_ADVERT_KESTREL, &advert);
     if (rc != 0) {
         ESP_LOGE(TAG, "advertising failed: %d", rc);
     }
@@ -583,7 +561,11 @@ static int gap_event(struct ble_gap_event * event, void * arg) {
         if (central) {
             // Phone mode: this unit connected out; the status is the connection's
             ESP_LOGI(TAG, "connect: status %d", event->connect.status);
-            if (event->connect.status == 0) {
+            if (event->connect.status == 0 && !stack_held) {
+                // The job was cancelled as the Kestrel answered: the stack may run on for the link, so nobody else ends it
+                ble_gap_terminate(event->connect.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
+            }
+            else if (event->connect.status == 0) {
                 conn_handle = event->connect.conn_handle;
                 xEventGroupClearBits(link_events, EV_DISCONNECTED);
                 xEventGroupSetBits(link_events, EV_CONNECTED);
@@ -651,17 +633,6 @@ static int gap_event(struct ble_gap_event * event, void * arg) {
         break;
     }
     return 0;
-}
-
-
-static void on_sync(void) {
-    xEventGroupSetBits(link_events, EV_SYNCED);
-}
-
-
-static void host_task(void * param) {
-    nimble_port_run();      // returns after nimble_port_stop()
-    nimble_port_freertos_deinit();
 }
 
 
@@ -1021,62 +992,38 @@ static bool wait_link(EventBits_t bits, uint32_t timeout_ms) {
 
 
 static esp_err_t stack_start(void) {
-    const struct ble_gatt_svc_def * services = meter ? meter_services : gatt_services;
     xEventGroupClearBits(link_events, 0xff);
     xStreamBufferReset(rx_stream);
     conn_handle = BLE_HS_CONN_HANDLE_NONE;
+    const esp_err_t ret = meter ? bt_host_open(meter_services, receive_name) : bt_host_open(NULL, NULL);
+    stack_held = ret == ESP_OK;
+    return ret;
+}
 
-    esp_err_t ret = kestrel_port_bt_up();
-    if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "Bluetooth controller: %s", esp_err_to_name(ret));
-        return ret;
-    }
-    ret = nimble_port_init();
-    if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "nimble_port_init: %s", esp_err_to_name(ret));
-        kestrel_port_bt_down();
-        return ret;
-    }
-    ble_hs_cfg.sync_cb = on_sync;
-    ble_svc_gap_init();
-    ble_svc_gatt_init();
-    int rc = ble_gatts_count_cfg(services);
-    if (rc == 0) {
-        rc = ble_gatts_add_svcs(services);
-    }
-    if (rc == 0) {
-        rc = ble_svc_gap_device_name_set(meter ? receive_name : hud_name);
-    }
-    if (rc != 0) {
-        ESP_LOGE(TAG, "GATT setup failed: %d", rc);
-        nimble_port_deinit();
-        kestrel_port_bt_down();
-        return ESP_FAIL;
-    }
-    nimble_port_freertos_init(host_task);
 
-    if (!wait_link(EV_SYNCED, KESTREL_SYNC_TIMEOUT_MS)) {
-        return ESP_ERR_TIMEOUT;
+// Lets go of the job's own search or connection attempt, a cancel having cut it short, or of what is done with it
+static void seek_end(void) {
+    if (seeking) {
+        ble_gap_conn_cancel();
+        ble_gap_disc_cancel();
+        seeking = false;
+        bt_host_seek_end();
     }
-    return ESP_OK;
 }
 
 
 static void stack_stop(void) {
-    ble_gap_conn_cancel();      // a connect attempt or a search a cancel cut short; nothing if none
-    ble_gap_disc_cancel();
+    seek_end();
+    if (!stack_held) {
+        return;
+    }
     if (conn_handle != BLE_HS_CONN_HANDLE_NONE) {
         ble_gap_terminate(conn_handle, BLE_ERR_REM_USER_CONN_TERM);
         wait_link(EV_DISCONNECTED, KESTREL_DISCONNECT_TIMEOUT_MS);
     }
-    ble_gap_adv_stop();
-    if (nimble_port_stop() == 0) {
-        nimble_port_deinit();
-        kestrel_port_bt_down();
-    }
-    else {
-        ESP_LOGE(TAG, "nimble_port_stop failed");
-    }
+    bt_host_advertise(BT_ADVERT_KESTREL, NULL);
+    stack_held = false;
+    bt_host_close();
 }
 
 
@@ -1299,10 +1246,13 @@ static bool phone_connect(const kestrel_settings_t * to) {
     xEventGroupClearBits(link_events, EV_CONNECTED | EV_CONNECT_FAILED | EV_DISCONNECTED);
     ble_addr_t peer = {.type = to->peer_addr_type};
     memcpy(peer.val, to->peer_addr, sizeof(peer.val));
-    int rc = ble_gap_connect(BLE_OWN_ADDR_PUBLIC, &peer, KESTREL_PHONE_CONNECT_TIMEOUT_MS, NULL, gap_event, NULL);
+    seeking = bt_host_seek(KESTREL_SEEK_WAIT_MS);
+    int rc = !seeking ? BLE_HS_EBUSY :
+             ble_gap_connect(BLE_OWN_ADDR_PUBLIC, &peer, KESTREL_PHONE_CONNECT_TIMEOUT_MS, NULL, gap_event, NULL);
     EventBits_t got = rc == 0 ? xEventGroupWaitBits(link_events, EV_CONNECTED | EV_CONNECT_FAILED | EV_CANCEL,
                                                     pdFALSE, pdFALSE,
                                                     pdMS_TO_TICKS(KESTREL_PHONE_CONNECT_TIMEOUT_MS + 2000)) : 0;
+    seek_end();
     if (!(got & EV_CONNECTED)) {
         ESP_LOGW(TAG, "connect: rc %d", rc);
         return false;
@@ -1948,7 +1898,8 @@ static void run_search(void) {
         .passive = 0,           // the scan response may carry the name
         .filter_duplicates = 1,
     };
-    int rc = ble_gap_disc(BLE_OWN_ADDR_PUBLIC, KESTREL_SEARCH_MS, &params, gap_event, NULL);
+    seeking = bt_host_seek(KESTREL_SEEK_WAIT_MS);
+    int rc = seeking ? ble_gap_disc(BLE_OWN_ADDR_PUBLIC, KESTREL_SEARCH_MS, &params, gap_event, NULL) : BLE_HS_EBUSY;
     if (rc == 0) {
         wait_link(EV_SEARCH_DONE, KESTREL_SEARCH_MS + 2000);
     }
@@ -2579,6 +2530,8 @@ esp_err_t kestrel_service_init(void) {
         return ESP_ERR_NO_MEM;
     }
     memset(table_value, 0xff, sizeof(table_value));
+    bt_host_serve(gatt_services);
+    bt_host_set_name(hud_name);
 
     // The name the Kestrel lists: "HUD-" and the unit's number, so it stays the same
     unit_number(hud_serial, sizeof(hud_serial));
@@ -2586,7 +2539,7 @@ esp_err_t kestrel_service_init(void) {
     snprintf(receive_name, sizeof(receive_name), "ELITE - %s", hud_serial);
     snprintf(status.message, sizeof(status.message), "No pull yet");
 
-    // On the Bluetooth core: NimBLE's port takes events out of its queue under a critical section built on a lock
+    // On the Bluetooth core, as whoever opens the Bluetooth host: NimBLE's port takes events out of its queue under a critical section built on a lock
     // it makes for that call, which keeps out only tasks on the same core. Stopping the stack from the other core
     // while the host takes an event (a connection arriving as a cancelled pull stops) failed its assert
     // (npl_freertos_eventq_remove, 2026-11-07). The host, the controller and the timer that feeds them run on this core

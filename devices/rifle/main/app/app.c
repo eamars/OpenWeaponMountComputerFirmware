@@ -21,6 +21,8 @@
 #include "timer_view.h"
 #include "dope_view.h"
 #include "kestrel_service.h"
+#include "link_service.h"
+#include "station_stage.h"
 #include "main_tileview.h"
 #include "app_cfg.h"
 #include "bno085.h"
@@ -233,6 +235,10 @@ void app_main(void)
     // The Kestrel pull's task; Bluetooth stays off until a pull (ADR-007)
     boot_screen_set_step("Starting", "Kestrel link");
     start_or_restart(kestrel_service_init(), "Kestrel link");
+
+    // The link with the planning station (ADR-035); its radio too stays off until a station is linked
+    station_stage_init();
+    start_or_restart(link_service_start(), "Station link");
 #endif  // USE_BNO085
 
     // Whether this build has the ballistic resolver (ADR-023); with it, the rifle in use and the Kestrel's rifle reads

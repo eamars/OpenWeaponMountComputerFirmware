@@ -55,6 +55,9 @@ void st_kestrel_status(st_kestrel_status_t *out);
 bool st_kestrel_search(void);
 bool st_kestrel_pick(int found);
 
+/* The station has no Kestrel any more: its weather and its guns wait for another */
+void st_kestrel_forget(void);
+
 /* Read the picked Kestrel's guns; the selected one first */
 bool st_kestrel_read_guns(void);
 

@@ -1119,6 +1119,12 @@ lv_obj_t * settings_page_body(settings_page_t * page) {
 }
 
 
+void settings_page_rows(settings_page_t * page) {
+    lv_obj_set_hidden(page->list, false);
+    lv_obj_set_hidden(page->body, true);
+}
+
+
 settings_page_t * settings_ui_create(lv_obj_t * tile) {
     root = lv_obj_create(tile);
     lv_obj_remove_style_all(root);
@@ -1156,6 +1162,25 @@ bool settings_ui_is_open(settings_page_t * page) {
         }
     }
     return false;
+}
+
+
+bool settings_ui_in_view(void) {
+    return root != NULL && lv_obj_is_visible(root);
+}
+
+
+void settings_ui_ask(const char * question, const char * action, const char * cancel, ui_look_t look,
+                     void (*answered)(bool confirmed, void * ctx), void * ctx) {
+    ui_confirm_open(confirm, question, action, look, answered, ctx);
+    ui_confirm_set_cancel(confirm, cancel);
+}
+
+
+void settings_ui_ask_end(void) {
+    if (ui_confirm_is_open(confirm)) {
+        ui_confirm_close(confirm);
+    }
 }
 
 

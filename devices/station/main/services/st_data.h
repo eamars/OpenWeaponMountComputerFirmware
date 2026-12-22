@@ -130,6 +130,9 @@ int st_data_waiting(void);
 /* The rifle's Pull read the stage offered: recorded as sent now, with the wind in use, and the one on the rifle */
 void st_data_pulled(void);
 
+/* The rifle's card does not hold the stage pulled last any more (changed on the unit), or holds it again */
+void st_data_on_rifle(bool on);
+
 /* The stage that just landed on the rifle, once: for the tick drawn in (35.11); -1 after */
 int st_data_landed(void);
 
@@ -181,16 +184,32 @@ extern const char *const st_way_names[ST_WAYS];
 st_way_t st_data_plan(int stage, bool *dial, int max);
 bool st_data_set_plan(int stage, st_way_t way, const bool *dial, int n);
 
-/* A target's row on the rifle's card: its holds now, and the row's letter; targets with the same holds share a row */
+/* A stage's shots as a plan has them (dial, a flag a shot): the turret stays where it was last dialled, and a shot held
+ * is its dope less the turret. Shots with the same hold and wind read one row of the rifle's card */
+typedef struct {
+    st_shot_t shot;
+    double range_m;
+    bool known;                 /* its dope worked out */
+    st_hold_t dope;
+    double turret, hold;        /* mil, up; the hold 0 where it is dialled */
+    int row;                    /* on the rifle's card, from 0; -1 while it is not known */
+} st_step_t;
+int st_data_steps(int stage, const bool *dial, st_step_t *out, int max, int *rows);
+
+/* A target's holds now, and its row on the rifle's card; targets with the same holds share a row. With a plan kept the
+ * rows are the plan's, as Send gives them, and a target has the one its first shot reads */
 typedef struct {
     bool has;                   /* holds worked out (a resolver, a rifle, a wind, a range, not pulled) */
     st_hold_t h;
     char key[24];               /* the holds as shown */
-    char letter;
+    char letter;                /* 'A' the first; 0: none, a target the plan does not shoot */
 } st_row_t;
 
-/* Each target's row; the number of rows the stage takes on the rifle's card */
+/* Each target's row; the number of rows the stage takes on the rifle's card. In the screens' task */
 int st_data_rows(const st_stage_t *st, st_row_t *rows);
+
+/* A row's name as the rifle has it: "A", or "1" on a rifle that numbers its targets */
+void st_data_row_name(char letter, char out[4]);
 
 /* A wind hold as the screens and the reading write it: "R0.6", "L1.2" (its side, mil to a tenth) */
 void st_data_hold_words(bool right, double mil, char *out, size_t len);

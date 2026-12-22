@@ -39,8 +39,12 @@ uint32_t ol_moment(uint32_t at, uint32_t now, uint32_t arrived) {
 }
 
 
-// A hold to 0.01 mil. A side that rounds to nothing is kept: -0.00 is left, 0.00 right
+// A hold to 0.01 mil. One too small for it is given as 0.01 on its side: which way the wind blows is kept, and 0.00 is
+// no wind at all
 static void write_hold(ow_t * w, const char * name, float mil) {
+    if (mil != 0.0f && fabsf(mil) < 0.01f) {
+        mil = copysignf(0.01f, mil);
+    }
     ow_text(w, ",\"%s\":%.2f", name, (double) mil);
 }
 

@@ -73,61 +73,10 @@ CORE_DUMP_SAVED_MARKER = "Core dump has been saved to flash."
 CRASH_MARKERS = (RESET_MARKER, "Guru Meditation", ABORT_MARKER)  # expected in the watchdog scenario
 
 # Every @ok reply starts with the command's own prefix, so a stale reply cannot answer the next command
+# How a command's reply starts, where it is not "@ok <command>"
 REPLY_PREFIXES = {
-    "help": "@ok help",
     "state": ("@ok tile=", "@ok station ", "@ok loader "),  # the unit's, the planning station's, its loader's (ADR-035)
     "stats": "@ok free_int=",
-    "sleep": "@ok sleep",
-    "lastreset": "@ok lastreset",
-    "tear": "@ok tear",
-    "grav": "@ok grav",
-    "bt": "@ok bt",
-    "pmic": "@ok pmic",
-    "power": "@ok power",       # the planning station's supply (ADR-035)
-    "motion": "@ok motion",
-    "perf": "@ok perf",         # the station's frame times
-    "keyboard": "@ok keyboard", # the station's keyboard
-    "touch": "@ok touch",       # the station's touch screen
-    "apps": "@ok apps",         # the station's loader: the card's apps, one loaded, the card's files
-    "load": "@ok load ",
-    "put": "@ok put",
-    "rm": "@ok rm",
-    "sum": "@ok sum",
-    "boot": "@ok boot",
-    "as_on": "@ok as_on",
-    "time": "@ok time",
-    "snap": "@ok snap",
-    "outline": "@ok outline",
-    "kestrel": "@ok kestrel",
-    "tap": "@ok tap",
-    "swipe": "@ok swipe",
-    "tile": "@ok tile=",
-    "rot": "@ok rot=",
-    "wifi": "@ok wifi=",
-    "holds": "@ok holds",
-    "save": "@ok save",
-    "idle": "@ok idle",
-    "wake": "@ok wake",
-    "reboot": "@ok reboot",
-    "hang": "@ok hang",
-    "bnoreset": "@ok bnoreset",
-    "settings": "@ok settings",
-    "ota": "@ok ota",
-    "top": "@ok top",
-    "trace": "@ok trace",
-    "layer": "@ok layer",
-    "aim": "@ok aim",
-    "compass": "@ok compass",
-    "beep": "@ok beep",
-    "skin": "@ok skin",
-    "rifle": "@ok rifle",
-    "stage": "@ok stage",
-    "weather": "@ok weather",
-    "solve": "@ok solve",
-    # the planning station's own (devices/station/main/tools/st_remote.h)
-    "key": "@ok key",
-    "open": "@ok open",
-    "ls": "@ok ls",
 }
 FAILURE_MARKERS = (
     RESET_MARKER,
@@ -392,8 +341,7 @@ class Session:
         if reply.startswith("@err"):
             return True
         cmd = line.split()[0] if line.split() else ""
-        prefix = REPLY_PREFIXES.get(cmd)
-        if prefix is None or not reply.startswith(prefix):
+        if not cmd or not reply.startswith(REPLY_PREFIXES.get(cmd, f"@ok {cmd}")):
             return False
         # `state` and `tile` share a prefix; only `state` reports the rotation
         if cmd == "state":

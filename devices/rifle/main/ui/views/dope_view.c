@@ -14,6 +14,8 @@
 #include "value_editor.h"
 #include "settings_ui.h"
 #include "kestrel_service.h"
+#include "link_service.h"
+#include "station_stage.h"
 #include "ui_theme.h"
 
 #include <math.h>
@@ -90,12 +92,13 @@ static int confirm_target = -1;
 #define DOPE_KESTREL_REFRESH_MS 300
 #define DOPE_PULL_BUTTON_LANDSCAPE_PX 150
 static lv_obj_t * kestrel_row = NULL;
+static lv_obj_t * pull_words = NULL;
 static lv_obj_t * kestrel_label = NULL;
 static lv_obj_t * pull_button = NULL;
 static lv_obj_t * pull_label = NULL;
-static bool pull_working = false;
+static lv_obj_t * more_label = NULL;        // a second line under the first, softer: a station's stage
+static bool pull_from_station = false;      // what Pull would take: the station's stage, else the Kestrel's targets
 static bool pull_editor_open = false;       // the editor asks how many targets to pull
-static uint32_t kestrel_shown_sequence = UINT32_MAX;
 static uint32_t applied_result_id = 0;      // the last pull result put on the card
 
 
@@ -158,6 +161,12 @@ void dope_format_target_gust(char * buf, size_t size, const dope_target_t * targ
 }
 
 
+// A linked station fits its stages to the card
+static void tell_card(void) {
+    station_stage_card_is(dope_target_count(), dope_settings.target_names == DOPE_TARGET_NAMES_LETTERS);
+}
+
+
 esp_err_t load_dope_settings() {
     // Settings saved before the Card Size setting load with the default size
     esp_err_t ret = load_config_grown(NVS_NAMESPACE_SETTINGS, &dope_settings, &dope_settings_default,
@@ -171,11 +180,13 @@ esp_err_t load_dope_settings() {
     if (memchr(target_count_values, dope_settings.target_count, sizeof(target_count_values)) == NULL) {
         dope_settings.target_count = dope_settings_default.target_count;
     }
+    tell_card();
     return ret;
 }
 
 
 esp_err_t save_dope_settings() {
+    tell_card();
     return save_config(NVS_NAMESPACE_SETTINGS, &dope_settings, sizeof(dope_settings));
 }
 
@@ -298,7 +309,9 @@ static void refresh_card() {
 }
 
 
+// Changed by anything but a station's Pull: the card no longer holds the stage that was pulled
 static void save_card() {
+    station_stage_off_card();
     ESP_ERROR_CHECK_WITHOUT_ABORT(save_dope_config());
 }
 
@@ -604,34 +617,134 @@ void dope_card_replace(const dope_target_t * targets) {
 }
 
 
-// Shows the Kestrel row while Kestrel is on, its status, and puts each new complete pull on the card, whichever
-// tile is showing
+// A station's stage (ADR-035, link.md) replaces the card as a Kestrel's pull does: its rows, then empty ones. The names
+// are this card's own
+static void pull_stage(void) {
+    static EXT_RAM_BSS_ATTR ol_stage_t stage;
+    if (station_stage_sent(&stage) == STATION_SENT_NONE || stage.n_rows > dope_target_count()) {
+        return;
+    }
+    for (int i = 0; i < dope_target_count(); i++) {
+        dope_target_t * target = &dope_card.target[i];
+        memset(target, 0, sizeof(*target));
+        target->gust_x10 = DOPE_HOLD_NONE;
+        if (i < stage.n_rows) {
+            const ol_row_t * r = &stage.rows[i];
+            target->elevation_x10 = hold_x10(r->up_mil);
+            target->wind_x10 = hold_x10(r->right_mil);
+            target->range_m = (uint16_t) (r->range_m < 0 ? 0 : r->range_m > UINT16_MAX ? UINT16_MAX : lroundf(r->range_m));
+            target->flags = DOPE_TARGET_SET |
+                            zero_side_flag(target->wind_x10, r->right_mil, DOPE_TARGET_WIND_LEFT, DOPE_TARGET_WIND_RIGHT);
+            if (r->has_gust) {
+                target->gust_x10 = hold_x10(r->gust_right_mil);
+                target->flags |= zero_side_flag(target->gust_x10, r->gust_right_mil, DOPE_TARGET_GUST_LEFT,
+                                                DOPE_TARGET_GUST_RIGHT);
+            }
+        }
+    }
+    ESP_ERROR_CHECK_WITHOUT_ABORT(save_dope_config());
+    station_stage_pulled(&stage);
+    refresh_card();
+    ESP_LOGI(TAG, "stage %d put on the card: %d targets", stage.number, stage.n_rows);
+}
+
+
+typedef enum {
+    PULL_READY,             // Pull
+    PULL_WORKING,           // Pulling...
+    PULL_DONE,              // on the card
+    PULL_NOTHING,           // nothing to take now
+} pull_look_t;
+
+
+static void show_pull(pull_look_t look, const char * words, const char * more) {
+    static int shown = -1;
+    if (strcmp(lv_label_get_text(kestrel_label), words) != 0) {
+        lv_label_set_text(kestrel_label, words);
+    }
+    lv_obj_set_hidden(more_label, more[0] == '\0');
+    lv_obj_set_style_text_color(kestrel_label, more[0] == '\0' ? UI_COLOUR_CAPTION : UI_COLOUR_TEXT, LV_PART_MAIN);
+    if (strcmp(lv_label_get_text(more_label), more) != 0) {
+        lv_label_set_text(more_label, more);
+    }
+    if ((int) look == shown) {
+        return;
+    }
+    shown = look;
+    ui_button_set_working(pull_button, look == PULL_WORKING, look == PULL_READY ? UI_LOOK_ACTION : UI_LOOK_NEUTRAL);
+    lv_label_set_text(pull_label, look == PULL_WORKING ? "Pulling..." : look == PULL_DONE ? LV_SYMBOL_OK " On the card" :
+                      "Pull");
+    lv_obj_set_style_text_font(pull_label, look == PULL_DONE ? &lv_font_montserrat_24 : &lv_font_montserrat_32, LV_PART_MAIN);
+    lv_obj_set_width(pull_label, look == PULL_DONE ? lv_pct(94) : LV_SIZE_CONTENT);     // two lines on its side
+    if (look == PULL_NOTHING) {
+        lv_obj_set_style_text_color(pull_label, UI_COLOUR_DIM, LV_PART_MAIN);
+    }
+    else {
+        lv_obj_remove_local_style_prop(pull_label, LV_STYLE_TEXT_COLOR, LV_PART_MAIN);
+    }
+}
+
+
+// What Pull would take from the station, said over it
+static void show_station(station_sent_t is, const ol_stage_t * stage, const link_peer_t * station) {
+    char title[64], more[48], time[16] = "";
+    station_stage_t held;
+    if ((is == STATION_SENT_NONE || is == STATION_SENT_ON_CARD) && station_stage_on_card(&held)) {
+        station_stage_title(title, sizeof(title), held.number, held.name);      // known before the station is met again
+        show_pull(PULL_DONE, title, "from the station");
+        return;
+    }
+    if (is == STATION_SENT_NONE) {
+        show_pull(PULL_NOTHING, "Nothing sent yet", station->connected ? "Station connected" : "Station not in reach");
+        return;
+    }
+    station_stage_title(title, sizeof(title), stage->number, is == STATION_SENT_AGAIN ? "sent again" : stage->name);
+    if (stage->n_rows > dope_target_count()) {
+        snprintf(more, sizeof(more), "%d targets, the card has %d", stage->n_rows, dope_target_count());
+        show_pull(PULL_NOTHING, title, more);
+        return;
+    }
+    if (stage->time_s >= 0) {
+        snprintf(time, sizeof(time), ", %d:%02d", stage->time_s / 60, stage->time_s % 60);
+    }
+    snprintf(more, sizeof(more), "%d target%s%s", stage->n_rows, stage->n_rows == 1 ? "" : "s", time);
+    show_pull(PULL_READY, title, more);
+}
+
+
+// The row over the targets, while a Kestrel is on or a station is linked. One Pull for both, and the words over it say
+// what it would take: a stage sent and never pulled comes first, else the Kestrel's targets when it is on (board 35.27).
+// Puts each new complete pull of a Kestrel's on the card, whichever tile is showing
 static void kestrel_timer_cb(lv_timer_t * timer) {
     if (kestrel_row == NULL) {
         return;
     }
-    if (kestrel_settings.mode == KESTREL_MODE_OFF) {
-        lv_obj_set_hidden(kestrel_row, true);
-    }
-    else {
-        lv_obj_set_hidden(kestrel_row, false);
-    }
+    static EXT_RAM_BSS_ATTR ol_stage_t stage;
+    station_stage_t held;
+    const link_peer_t station = link_service_peer(OL_STATION);
+    const bool kestrel = kestrel_settings.mode != KESTREL_MODE_OFF;
+    const station_sent_t is = station.linked ? station_stage_sent(&stage) : STATION_SENT_NONE;
+    lv_obj_set_hidden(kestrel_row, !kestrel && !station.linked);
 
     kestrel_status_t s = kestrel_get_status();
     if (s.state == KESTREL_PULL_DONE && s.have_result && s.result_id != applied_result_id) {
         applied_result_id = s.result_id;
         apply_pull(&s);
     }
-    if (s.sequence != kestrel_shown_sequence) {
-        kestrel_shown_sequence = s.sequence;
-        lv_label_set_text(kestrel_label, s.message);
+    const bool working = s.state == KESTREL_PULL_RUNNING;
+    pull_from_station = station.linked && !working && (!kestrel || is == STATION_SENT_NEW || is == STATION_SENT_AGAIN);
+    if (pull_from_station) {
+        show_station(is, &stage, &station);
     }
-    // While a pull runs, Pull says so (and a tap does nothing)
-    bool working = s.state == KESTREL_PULL_RUNNING;
-    if (working != pull_working) {
-        pull_working = working;
-        lv_label_set_text(pull_label, working ? "Pulling..." : "Pull");
-        ui_button_set_working(pull_button, working, UI_LOOK_ACTION);
+    else if (kestrel && station_stage_on_card(&held) && s.state != KESTREL_PULL_FAILED && !working) {
+        char title[64];
+        station_stage_title(title, sizeof(title), held.number, held.number < 0 ? held.name : NULL);
+        strlcat(title, " is on the card", sizeof(title));
+        show_pull(PULL_READY, title, "Pull takes the Kestrel's");
+    }
+    else if (kestrel) {
+        // While a pull runs, Pull says so (and a tap does nothing)
+        show_pull(working ? PULL_WORKING : PULL_READY, s.message, "");
     }
 }
 
@@ -667,6 +780,15 @@ static void pull_editor_closed(int32_t value, void * ctx) {
 
 
 static void pull_clicked_cb(lv_event_t * e) {
+    if (pull_from_station) {
+        static EXT_RAM_BSS_ATTR ol_stage_t stage;
+        const station_sent_t is = station_stage_sent(&stage);
+        if (is != STATION_SENT_NONE && is != STATION_SENT_ON_CARD) {
+            pull_stage();
+            kestrel_timer_cb(NULL);
+        }
+        return;
+    }
     if (kestrel_get_status().state == KESTREL_PULL_RUNNING) {
         return;
     }
@@ -702,13 +824,26 @@ static void create_kestrel_row(lv_obj_t * parent) {
     lv_obj_set_scrollable(kestrel_row, false);
     lv_obj_set_hidden(kestrel_row, true);
 
-    kestrel_label = ui_label_create(kestrel_row, &lv_font_montserrat_20);
-    lv_obj_set_style_text_color(kestrel_label, UI_COLOUR_CAPTION, LV_PART_MAIN);
-    lv_label_set_long_mode(kestrel_label, LV_LABEL_LONG_MODE_WRAP);
+    pull_words = lv_obj_create(kestrel_row);
+    lv_obj_remove_style_all(pull_words);
+    lv_obj_set_height(pull_words, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(pull_words, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scrollable(pull_words, false);
+    lv_obj_set_clickable(pull_words, false);
+    kestrel_label = ui_label_create(pull_words, &lv_font_montserrat_20);
     lv_label_set_text(kestrel_label, "Kestrel");
+    more_label = ui_label_create(pull_words, &lv_font_montserrat_20);
+    lv_label_set_text(more_label, "");
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t * label = i ? more_label : kestrel_label;
+        lv_obj_set_width(label, lv_pct(100));
+        lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_WRAP);
+        lv_obj_set_style_text_color(label, UI_COLOUR_CAPTION, LV_PART_MAIN);
+    }
 
     pull_button = ui_button_create(kestrel_row, UI_LOOK_ACTION);
     pull_label = ui_label_create(pull_button, &lv_font_montserrat_32);
+    lv_obj_set_style_text_align(pull_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_text(pull_label, "Pull");
     lv_obj_add_event_cb(pull_button, pull_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
 
@@ -726,16 +861,15 @@ static void set_rotation_kestrel_row(bool portrait) {
 
     if (portrait) {
         lv_obj_set_grid_dsc_array(kestrel_row, portrait_cols, portrait_rows);
-        lv_obj_set_grid_cell(kestrel_label, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_CENTER, 0, 1);
+        lv_obj_set_grid_cell(pull_words, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_CENTER, 0, 1);
         lv_obj_set_grid_cell(pull_button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-        lv_obj_set_style_pad_left(kestrel_label, DOPE_HEADER_INSET_PX, LV_PART_MAIN);
     }
     else {
         lv_obj_set_grid_dsc_array(kestrel_row, landscape_cols, landscape_rows);
-        lv_obj_set_grid_cell(kestrel_label, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_CENTER, 0, 1);
+        lv_obj_set_grid_cell(pull_words, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_CENTER, 0, 1);
         lv_obj_set_grid_cell(pull_button, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-        lv_obj_set_style_pad_left(kestrel_label, DOPE_HEADER_INSET_PX, LV_PART_MAIN);
     }
+    lv_obj_set_style_pad_left(pull_words, DOPE_HEADER_INSET_PX, LV_PART_MAIN);
 }
 
 

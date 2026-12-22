@@ -1,11 +1,13 @@
 #include "st_ui.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "st_backdrop.h"
 #include "st_data.h"
+#include "st_frame.h"
 #include "st_platform.h"
 #include "st_theme.h"
 #include "st_views.h"
@@ -78,6 +80,52 @@ void st_ui_sleep(void) {
     st_platform_screen_on(false);
 }
 
+/* The battery nearly empty, or the station left untouched: it switches itself off cleanly rather than run until the
+ * battery cuts out (35.26). Plugged in, never */
+#define EMPTY_PERCENT 5
+#define EMPTY_FOR_S 10                          /* read as empty this long: a dip under load is not an empty battery */
+#define EMPTY_LEFT_S 60
+
+static void switch_off(void *arg) {
+    (void)arg;
+    st_platform_switch_off();
+}
+
+static void supply_watch(lv_timer_t *t) {
+    (void)t;
+    static int empty_s;                         /* how long it has read empty; the warning after EMPTY_FOR_S */
+    static bool said;
+    const st_power_t p = st_platform_power();
+    const bool battery = p.known && p.on_battery;
+    empty_s = battery && p.percent <= EMPTY_PERCENT ? empty_s + 1 : 0;
+    if (said && (!battery || p.percent > EMPTY_PERCENT + 2)) {
+        said = false;
+        st_tell_end();
+    }
+    const int left = EMPTY_FOR_S + EMPTY_LEFT_S - empty_s;
+    if (said || empty_s >= EMPTY_FOR_S) {
+        char words[96];
+        snprintf(words, sizeof words, "The station switches off in %d s, its files kept. Plug it in to go on.",
+                 left > 0 ? left : 0);
+        if (said) {
+            st_tell_words(words);
+        } else {
+            st_tell("Battery empty", words, "Switch off now", switch_off);
+        }
+        said = true;
+        if (left == 0) {
+            st_platform_switch_off();
+        }
+    }
+    char v[8];
+    const int hours = st_platform_setting("off_after_h", v, sizeof v) ? atoi(v) : ST_OFF_AFTER_H;
+    if (battery && hours > 0 && lv_display_get_inactive_time(NULL) >= (uint32_t)hours * 3600000u &&
+        strcmp(st_platform_update().state, "installing") != 0) {
+        lv_display_trigger_activity(NULL);      /* asked once */
+        st_platform_switch_off();
+    }
+}
+
 static void sleep_watch(lv_timer_t *t) {
     (void)t;
     char v[8];
@@ -108,6 +156,25 @@ static void key_watch(lv_timer_t *t) {
     }
 }
 
+/* The rifle: what became of the stage sent to it, and the stage's step to it as it comes and goes */
+static void rifle_watch(lv_timer_t *t) {
+    (void)t;
+    static uint32_t seen;
+    st_took_t took;
+    while ((took = st_platform_rifle_took()) != ST_TOOK_NOTHING) {
+        if (took == ST_TOOK_OFFER) {
+            st_data_pulled();
+        } else {
+            st_data_on_rifle(took == ST_TOOK_BACK);
+        }
+    }
+    const uint32_t news = st_platform_rifle_news();
+    if (news != seen && st_nav_current(NULL) == &st_page_stage) {
+        st_nav_changed();
+    }
+    seen = news;
+}
+
 static void data_changed(bool replaced) {
     if (replaced) {             /* another match, or none: the first page, and the match over it (35.0) */
         st_nav_start(&st_page_home, st_data_match() ? &st_page_match : NULL, 0);
@@ -135,6 +202,10 @@ void st_ui_start(void) {
     st_nav_register(&st_page_weather);
     st_nav_register(&st_page_rifles);
     st_nav_register(&st_page_settings);
+    st_nav_register(&st_page_clock);
+    st_nav_register(&st_page_rifle);
+    st_nav_register(&st_page_rifle_link);
+    st_nav_register(&st_page_kestrel);
     st_nav_register(&st_page_network);
     st_nav_register(&st_page_phone);
     st_nav_register(&st_page_stage);
@@ -151,7 +222,9 @@ void st_ui_start(void) {
     st_data_on_change(data_changed);
     lv_timer_create(wind_watch, 1000, NULL);
     lv_timer_create(sleep_watch, 1000, NULL);
+    lv_timer_create(supply_watch, 1000, NULL);
     lv_timer_create(key_watch, 15, NULL);
+    lv_timer_create(rifle_watch, 250, NULL);
     /* the first page, and the match over it when one is loaded (35.0) */
     st_nav_start(&st_page_home, st_data_match() ? &st_page_match : NULL, 0);
 }

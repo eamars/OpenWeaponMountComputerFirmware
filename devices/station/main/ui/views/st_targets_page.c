@@ -705,18 +705,16 @@ static struct {
     int body;                   /* the page but the numpad (st_nav_part) */
 } s_n = {.bearing = true};
 
-/* Set: lined up with the rifle, the station takes the unit's heading, which comes with the rifle's link (step 5):
- * until then north stays as it was. A bearing typed for the way the station points sets it now. With nothing to set
+/* Set: lined up with the rifle, the station takes the unit's heading, which the unit does not tell yet (link.md,
+ * `heading`): until then north stays as it was, and the page says so. A bearing typed for the way the station points sets it now. With nothing to set
  * it by, the page stays: its action says what is missing. */
 static void north_set(void *arg) {
     (void)arg;
     st_attitude_t a = st_platform_attitude();
-    if (s_n.bearing ? !s_n.typed[0] || !a.known : st_platform_link(ST_LINK_RIFLE) == ST_LINK_OFF) {
+    if (!s_n.bearing || !s_n.typed[0] || !a.known) {
         return;
     }
-    if (s_n.bearing) {
-        st_platform_set_north(wrap360(atof(s_n.typed) - a.yaw_deg), "typed");
-    }
+    st_platform_set_north(wrap360(atof(s_n.typed) - a.yaw_deg), "typed");
     st_nav_back();
 }
 
@@ -768,7 +766,7 @@ static void north_pad_key(uint32_t key) {
 
 /* All but the numpad; typed, it is made again (a part) */
 static void make_north(lv_obj_t *scr, int stage) {
-    char sub[24] = "lined up";
+    char sub[28] = "the rifle can't say yet";
     if (s_n.bearing && s_n.typed[0]) {
         snprintf(sub, sizeof sub, "%s\xc2\xb0 this way", s_n.typed);
     } else if (s_n.bearing) {

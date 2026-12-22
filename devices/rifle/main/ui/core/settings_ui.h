@@ -7,6 +7,8 @@
 
 #include <lvgl.h>
 
+#include "ui_theme.h"
+
 // The settings pages (ADR-008), in the design language of the other views (`embedded-ui-design` skill): black, a
 // pinned header on every page (Back, the Wi-Fi and battery status, the title), full-width rows that lock to a grid
 // (whole rows only, snapping to row edges), one action per row showing its value, a choice opening a full-screen
@@ -30,6 +32,9 @@ settings_page_t * settings_page_create(const char * title);
 
 /** @brief The page's area under its header, for a page that is not rows */
 lv_obj_t * settings_page_body(settings_page_t * page);
+
+/** @brief The page shows its rows again, in place of its body */
+void settings_page_rows(settings_page_t * page);
 
 /** @brief Remove a page's rows (to build them again, as when a mode changes what the page shows) */
 void settings_page_clear(settings_page_t * page);
@@ -122,6 +127,14 @@ void settings_ui_format_status(char * buf, size_t size);
 /** @brief Whether the page is open (anywhere on the stack), and whether it is the one showing */
 bool settings_ui_is_open(settings_page_t * page);
 bool settings_ui_is_top(settings_page_t * page);
+
+/** @brief Whether the settings are what the screen shows now, and not another tile */
+bool settings_ui_in_view(void);
+
+/** @brief A question that no row asks, on the settings' own confirmation screen; settings_ui_ask_end takes it away */
+void settings_ui_ask(const char * question, const char * action, const char * cancel, ui_look_t look,
+                     void (*answered)(bool confirmed, void * ctx), void * ctx);
+void settings_ui_ask_end(void);
 
 // Test hooks for the remote control (ADR-008): look at every page, list, editor and confirmation without touching
 // the screen. They never change a setting: a row that would (a toggle, an action that does not ask) is refused, and

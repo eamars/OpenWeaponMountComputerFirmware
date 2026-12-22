@@ -69,6 +69,11 @@ lv_obj_t *st_icon(lv_obj_t *parent, const lv_image_dsc_t *icon, lv_color_t colou
 lv_obj_t *st_switch(lv_obj_t *parent, bool on);
 lv_obj_t *st_switch_row(lv_obj_t *parent, int x, int y, int w, const char *words, const char *sub, bool on);
 
+/* A stepper: minus, the value in value_w between, plus. A tap on either calls step with -1 or 1; keys, when not NULL, is
+ * given the two, for the keys to reach */
+void st_stepper(lv_obj_t *parent, int x, int y, int value_w, const char *value, int size, void (*step)(void *arg),
+                lv_obj_t *keys[2]);
+
 /* A timer that lives as long as obj */
 lv_timer_t *st_timer(lv_obj_t *obj, lv_timer_cb_t cb, uint32_t ms, void *data);
 

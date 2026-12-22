@@ -33,6 +33,7 @@
 #include "st_keyboard.h"
 #include "st_touch.h"
 #include "st_nav.h"
+#include "st_link.h"
 #include "st_platform.h"
 #include "st_remote.h"
 #include "st_theme.h"
@@ -80,11 +81,6 @@ static const char *reset_name(esp_reset_reason_t r) {
     }
 }
 
-static int rotation(void) {
-    char v[4];
-    return st_platform_setting("rot", v, sizeof v) && atoi(v) == 3 ? 3 : 1;
-}
-
 typedef struct {
     char page[40];
 } state_t;
@@ -111,7 +107,7 @@ static void cmd_state(void) {
     }
     reply("@ok station rot=%d page=%s version=%s chip=v%d.%d screen=%s card=%s int_free=%u psram_free=%u up_s=%" PRId64
           " reset=%s c6=%s",
-          rotation(), s.page, esp_app_get_description()->version, chip.revision / 100, chip.revision % 100,
+          st_platform_upside_down() ? 3 : 1, s.page, esp_app_get_description()->version, chip.revision / 100, chip.revision % 100,
           lv_display_get_default() ? "yes" : "no", card ? "yes" : "no",
           (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
           esp_timer_get_time() / 1000000, reset_name(esp_reset_reason()), c6);
@@ -397,24 +393,18 @@ static void cmd_sleep(int touch_ms) {
 }
 
 static void rot_job(void *arg) {
-    lv_display_t *d = lv_display_get_default();
-    bsp_display_rotate(d, *(int *)arg == 3 ? LV_DISPLAY_ROTATION_270 : LV_DISPLAY_ROTATION_90);
+    st_platform_set_upside_down(*(int *)arg == 3);
     st_nav_refresh();
 }
 
 static void cmd_rot(int r) {
     if (r != 1 && r != 3) {
         reply("@err args (1: 90 degrees, 3: 270)");
-        return;
-    }
-    char v[4];
-    snprintf(v, sizeof v, "%d", r);
-    st_platform_set_setting("rot", v);
-    if (lv_display_get_default() && !in_lvgl(rot_job, &r)) {
+    } else if (!in_lvgl(rot_job, &r)) {
         reply("@err busy");
-        return;
+    } else {
+        reply("@ok rot=%d", r);
     }
-    reply("@ok rot=%d", r);
 }
 
 /* ---- ls --------------------------------------------------------------------------------------------------------- */
@@ -450,13 +440,16 @@ static void cmd_power(int argc, char **argv) {
         st_platform_power_regs(regs, sizeof regs);
         reply("@ok power regs %s", regs);
         return;
+    } else if (argc == 3 && strcmp(argv[1], "pretend") == 0) {
+        st_platform_power_pretend(strcmp(argv[2], "off") == 0 ? -1 : atoi(argv[2]));
+        vTaskDelay(pdMS_TO_TICKS(1500));        /* read again meanwhile */
     } else if (argc != 1) {
-        reply("@err power [fast 0|1 | usb 0|1 | regs]");
+        reply("@err power [fast 0|1 | usb 0|1 | regs | pretend <percent>|off]");
         return;
     }
     st_power_t p = st_platform_power();
-    reply("@ok power known=%d percent=%d pack_mv=%d current_ma=%d charging=%d fast=%d usb_out=%d", p.known, p.percent,
-          p.pack_mv, p.current_ma, p.charging, p.fast_charge, p.usb_out);
+    reply("@ok power known=%d percent=%d pack_mv=%d current_ma=%d charging=%d on_battery=%d fast=%d usb_out=%d", p.known,
+          p.percent, p.pack_mv, p.current_ma, p.charging, p.on_battery, p.fast_charge, p.usb_out);
 }
 
 static void cmd_motion(int argc, char **argv) {
@@ -654,7 +647,7 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         reply("@err empty");
     } else if (strcmp(argv[0], "help") == 0) {
         reply("@ok help state snap tap swipe perf key open rot sleep ls lastreset reboot power motion time beep kestrel weather "
-              "keyboard touch wifi ota");
+              "holds link keyboard touch wifi agents ota");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
     } else if (strcmp(argv[0], "snap") == 0 && argc == 3 && strcmp(argv[1], "line") == 0) {
@@ -692,6 +685,22 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         cmd_weather(argc, argv);
     } else if (strcmp(argv[0], "wifi") == 0) {
         cmd_wifi(argc, argv);
+    } else if (strcmp(argv[0], "link") == 0) {
+        if (argc == 3 && strcmp(argv[1], "ask") == 0) {
+            st_platform_rifle_ask(argv[2]);
+        } else if (argc == 2 && strcmp(argv[1], "forget") == 0) {
+            st_platform_rifle_forget();
+        } else if (argc == 3 && strcmp(argv[1], "look") == 0) {
+            st_platform_rifles_look(atoi(argv[2]) != 0);
+        }
+        char s[360];
+        st_link_state(s, sizeof s);
+        reply("@ok link %s", s);
+    } else if (strcmp(argv[0], "agents") == 0) {
+        if (argc == 2) {
+            st_platform_set_agents(strcmp(argv[1], "on") == 0);
+        }
+        reply("@ok agents %s", st_platform_agents() ? "on" : "off");
     } else if (strcmp(argv[0], "holds") == 0) {
         cmd_holds(argc, argv);
     } else if (strcmp(argv[0], "ota") == 0) {

@@ -49,9 +49,61 @@ void st_platform_clock(char out[8]);
 
 st_link_t st_platform_link(st_link_which_t which);
 
-/* Offer the rifle the stage in st_data's hands; it reads it when its Pull is pressed, and the link then calls
- * st_data_pulled(). False when the rifle can't be reached. What is offered is the rifle link's (ADR-035 step 6). */
-bool st_platform_rifle_offer(int stage);
+/* Offer the rifle a stage: it waits there until its Pull is pressed, and st_platform_rifle_took() then says so. A new
+ * offer takes the last one's place; it is kept across a restart. False when the rifle is not connected. NULL: the
+ * stage offered is taken back; one already on the rifle's card stays there */
+#define ST_OFFER_ROWS_MAX 15
+typedef struct {
+    double range_m, up_mil, right_mil, gust_right_mil;      /* the sides signed: right positive */
+} st_offer_row_t;
+typedef struct {
+    char match[48], name[48];
+    int number, time_s;                     /* -1: none */
+    int n_rows;
+    st_offer_row_t rows[ST_OFFER_ROWS_MAX];
+} st_offer_t;
+bool st_platform_rifle_offer(const st_offer_t *offer);
+
+/* What became of the stage on the rifle since this was last asked: each once */
+typedef enum {
+    ST_TOOK_NOTHING,
+    ST_TOOK_OFFER,                          /* Pull put the stage offered on its card */
+    ST_TOOK_LEFT,                           /* its card holds something else now */
+    ST_TOOK_BACK,                           /* and the stage pulled last again */
+} st_took_t;
+st_took_t st_platform_rifle_took(void);
+
+/* The rifle's card, as it last told it (12 rows, letters until then) */
+typedef struct {
+    int rows;
+    bool letters;                           /* A, B, C; else 1, 2, 3 */
+} st_card_size_t;
+st_card_size_t st_platform_rifle_card(void);
+
+/* The rifle's unit linked with this station (35.27): once, with a yes on the unit */
+typedef struct {
+    bool linked, connected;
+    bool forgotten;                         /* it forgot this station while they were apart: to be linked again */
+    bool needs_update;                      /* the two speak different versions of the link */
+    char name[16];                          /* "HUD-1234567" */
+    char stage[80];                         /* on its card, as sent: "Stage 4, Port holes"; "" none of this station's */
+    char taken_at[8];                       /* when; "" when not known */
+} st_rifle_link_t;
+st_rifle_link_t st_platform_rifle(void);
+void st_platform_rifle_forget(void);
+
+/* Counts what changes in it, in the rifles near, and in how asking goes */
+uint32_t st_platform_rifle_news(void);
+
+/* The rifles ready to be linked, the nearest first, while the page that lists them is open */
+#define ST_RIFLES_NEAR 6
+void st_platform_rifles_look(bool on);
+int st_platform_rifles_near(char names[ST_RIFLES_NEAR][16]);
+
+/* Asks one to be linked, and how that goes */
+typedef enum { ST_ASK_NONE, ST_ASK_WAITING, ST_ASK_BUSY, ST_ASK_REFUSED, ST_ASK_FAILED, ST_ASK_DONE } st_asking_t;
+void st_platform_rifle_ask(const char *name);
+st_asking_t st_platform_rifle_asking(char name[16]);
 
 /* The battery in percent, or -1 when not known */
 int st_platform_battery(void);
@@ -159,6 +211,7 @@ typedef struct {
     int pack_mv;                /* the battery's voltage */
     int current_ma;             /* into the battery: > 0 charging, < 0 running from it */
     bool charging;              /* charging now: the current in is more than a trickle */
+    bool on_battery;            /* the battery runs the station: nothing plugged in */
     bool fast_charge;           /* charging at 1 A, else 0.5 A */
     bool usb_out;               /* 5 V on the USB-A port (the keyboard's) */
 } st_power_t;
@@ -166,6 +219,9 @@ st_power_t st_platform_power(void);
 void st_platform_set_fast_charge(bool on);
 void st_platform_set_usb_out(bool on);
 void st_platform_switch_off(void);
+/* For a test, until -1: the supply reads as a battery at this charge with nothing plugged in, and switching off only
+ * says so in the log */
+void st_platform_power_pretend(int percent);
 /* The supply's registers as read now, for the remote control (reads only): the monitor's and the charger's pins */
 void st_platform_power_regs(char *out, size_t len);
 
@@ -188,6 +244,14 @@ void st_platform_set_brightness(int percent);
 /* The screen lit (as bright as set) or dark, for the start and Settings' Sleep after: it fades there, from wherever a
  * fade under way has got to, and the pages go on meanwhile */
 void st_platform_screen_on(bool on);
+
+/* The screen turned over, for a stand or a cable on the other side; kept across restarts */
+bool st_platform_upside_down(void);
+void st_platform_set_upside_down(bool on);
+
+/* Whether agents on the network may use the station's interface; off until its owner switches it on */
+bool st_platform_agents(void);
+void st_platform_set_agents(bool on);
 
 /* The firmware's version, "v1.5.0-140-g68dfcb3" */
 void st_platform_version(char out[40]);
@@ -266,6 +330,7 @@ typedef struct {
     int read, size;         /* installing: bytes read of the firmware's */
     char error[32];         /* failed: why */
     bool critical;          /* the offer is important */
+    char fell_back[32];     /* the version that did not start, so the station came back to this one; else empty */
 } st_update_t;
 
 st_update_t st_platform_update(void);

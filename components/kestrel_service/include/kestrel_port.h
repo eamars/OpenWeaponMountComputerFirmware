@@ -21,13 +21,4 @@ const char * kestrel_port_radio_blocked(void);
 /** @brief A point to log the free memory at, where the Bluetooth stack starts and stops */
 void kestrel_port_checkpoint(const char * where);
 
-/**
- * @brief Before the Bluetooth host starts: the controller ready for it. ESP_OK on a device whose controller is its own
- * chip's; where the controller is another chip's, the link to it brought up
- */
-esp_err_t kestrel_port_bt_up(void);
-
-/** @brief After the Bluetooth host stopped: the controller let go, as kestrel_port_bt_up() took it */
-void kestrel_port_bt_down(void);
-
 #endif  // KESTREL_PORT_H_

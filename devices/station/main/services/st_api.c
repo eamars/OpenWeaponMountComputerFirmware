@@ -1875,6 +1875,11 @@ static st_api_reply_t dispatch(const char *method, const route_t *r, const char 
 }
 
 st_api_reply_t st_api_handle(const char *method, const char *target, const char *host, const char *body, size_t len) {
+    if (!st_platform_agents()) {        /* its owner's switch: said, as an agent that finds no answer at all looks elsewhere */
+        return errorf(403, "agents_off", "/", NULL,
+                      "agents are switched off on this station: its owner switches them on there, in Settings, This station, "
+                      "Agents on the network");
+    }
     char path[PATH_LEN], query[PATH_LEN] = "";
     st_copy(path, sizeof path, target);
     char *q = strchr(path, '?');

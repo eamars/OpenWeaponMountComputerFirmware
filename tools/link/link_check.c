@@ -183,10 +183,11 @@ static void conversation(void) {
     for (int i = 0; i < 15; i++) {
         const ol_row_t *a = &A.stage.rows[i], *b = &B.stage.rows[i];
         float up = a->up_mil - b->up_mil, right = a->right_mil - b->right_mil, range = a->range_m - b->range_m;
-        HOLD("a row's holds to 0.01", up < 0.0051f && up > -0.0051f && right < 0.0051f && right > -0.0051f && range < 0.06f && range > -0.06f);
+        HOLD("a row's holds to 0.01", up < 0.0051f && up > -0.0051f && right < 0.0101f && right > -0.0101f && range < 0.06f && range > -0.06f);
         HOLD("a gust only where there is one", a->has_gust == b->has_gust);
     }
-    HOLD("a hold that rounds to nothing keeps its side", B.stage.rows[1].right_mil == 0 && 1 / B.stage.rows[1].right_mil < 0);
+    HOLD("a hold too small keeps its side", B.stage.rows[1].right_mil < 0);
+    HOLD("and none stays none", B.stage.rows[0].up_mil == 0);
 
     /* Pull, and the station knows */
     B.card = (ol_card_t){.rows = 12, .letters = true, .has_stage = true, .from = 7654321, .rev = 212};

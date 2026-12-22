@@ -69,9 +69,58 @@ st_link_t st_platform_link(st_link_which_t which) {
                                                                                                          : ST_LINK_OFF;
 }
 
-bool st_platform_rifle_offer(int stage) {
-    (void)stage;
+bool st_platform_rifle_offer(const st_offer_t *offer) {
+    (void)offer;
     return st_platform_link(ST_LINK_RIFLE) != ST_LINK_OFF;     /* the sim's {pull} key is the rifle's Pull */
+}
+
+st_took_t st_platform_rifle_took(void) {
+    return ST_TOOK_NOTHING;
+}
+
+/* "rifle_card" in the world: {"rows": 12, "letters": true} */
+st_card_size_t st_platform_rifle_card(void) {
+    const cJSON *rows = get("rifle_card", "rows");
+    return (st_card_size_t){.rows = cJSON_IsNumber(rows) ? rows->valueint : 12,
+                            .letters = !cJSON_IsFalse(get("rifle_card", "letters"))};
+}
+
+/* Linked while the world has a rifle link at all ("off" is linked and away), unless "rifle_none" */
+st_rifle_link_t st_platform_rifle(void) {
+    st_rifle_link_t r = {.linked = !cJSON_IsTrue(get("rifle_none", NULL))};
+    r.connected = r.linked && st_platform_link(ST_LINK_RIFLE) != ST_LINK_OFF;
+    st_copy(r.name, sizeof r.name, "HUD-1234567");
+    st_copy(r.stage, sizeof r.stage, "Stage 4 \xe2\x80\xa2 Port holes");
+    st_copy(r.taken_at, sizeof r.taken_at, "18:42");
+    return r;
+}
+
+void st_platform_rifle_forget(void) {
+}
+
+uint32_t st_platform_rifle_news(void) {
+    return 0;
+}
+
+void st_platform_rifles_look(bool on) {
+    (void)on;
+}
+
+int st_platform_rifles_near(char names[ST_RIFLES_NEAR][16]) {
+    st_copy(names[0], 16, "HUD-1234567");
+    st_copy(names[1], 16, "HUD-2345678");
+    return 2;
+}
+
+/* "rifle_asking" in the world: st_asking_t's number */
+void st_platform_rifle_ask(const char *name) {
+    (void)name;
+}
+
+st_asking_t st_platform_rifle_asking(char name[16]) {
+    const cJSON *a = get("rifle_asking", NULL);
+    st_copy(name, 16, "HUD-1234567");
+    return cJSON_IsNumber(a) ? (st_asking_t)a->valueint : ST_ASK_NONE;
 }
 
 int st_platform_battery(void) {
@@ -397,7 +446,8 @@ st_power_t st_platform_power(void) {
     p.known = b >= 0;
     p.percent = b;
     p.pack_mv = b >= 0 ? 2 * (3300 + b * (4150 - 3300) / 100) : 0;
-    p.current_ma = -620;
+    p.on_battery = !cJSON_IsFalse(get("on_battery", NULL));
+    p.current_ma = p.on_battery ? -620 : 0;
     p.fast_charge = setting_is("fast_charge", "1", false);
     p.usb_out = setting_is("usb_out", "1", true);
     return p;
@@ -405,6 +455,26 @@ st_power_t st_platform_power(void) {
 
 void st_platform_set_fast_charge(bool on) {
     st_platform_set_setting("fast_charge", on ? "1" : "0");
+}
+
+void st_platform_power_pretend(int percent) {
+    (void)percent;
+}
+
+bool st_platform_upside_down(void) {
+    return setting_is("rot", "3", false);
+}
+
+void st_platform_set_upside_down(bool on) {
+    st_platform_set_setting("rot", on ? "3" : "1");
+}
+
+bool st_platform_agents(void) {
+    return setting_is("agents", "1", false);
+}
+
+void st_platform_set_agents(bool on) {
+    st_platform_set_setting("agents", on ? "1" : "0");
 }
 
 void st_platform_set_usb_out(bool on) {
@@ -593,6 +663,7 @@ void st_platform_wifi_phone(bool on) {
 
 st_update_t st_platform_update(void) {
     st_update_t u = {0};
+    st_platform_setting("sim_fell_back", u.fell_back, sizeof u.fell_back);
     if (!st_platform_setting("sim_update", u.state, sizeof u.state)) {
         st_copy(u.state, sizeof u.state, "none");
     }

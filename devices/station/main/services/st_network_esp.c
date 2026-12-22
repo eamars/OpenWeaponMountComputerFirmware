@@ -118,6 +118,7 @@ void st_platform_wifi_phone(bool on) {
 
 st_update_t st_platform_update(void) {
     st_update_t u = {0};
+    firmware_check_fell_back(u.fell_back, sizeof u.fell_back);
     ota_status_t s;
     ota_mode_get_status(&s, u.version, sizeof u.version);
     snprintf(u.state, sizeof u.state, "%s", s.state == OTA_STATUS_NO_ANSWER ? "no answer" : ota_status_state_name(s.state));

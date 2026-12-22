@@ -288,8 +288,11 @@ cJSON *st_reading_worked_out(int stage) {
             cJSON_AddBoolToObject(o, "pulled", true);
         }
         if (rows[i].has) {
-            char c[2] = {rows[i].letter, 0}, h[16];
-            cJSON_AddStringToObject(o, "row", c);
+            char c[4], h[16];
+            st_data_row_name(rows[i].letter, c);
+            if (c[0]) {                         /* none for a target the plan does not shoot */
+                cJSON_AddStringToObject(o, "row", c);
+            }
             cJSON_AddNumberToObject(o, "drop", rows[i].h.drop);
             st_data_hold_words(rows[i].h.right, rows[i].h.wind, h, sizeof h);
             cJSON_AddStringToObject(o, "wind", h);

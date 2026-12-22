@@ -13,6 +13,7 @@
 #include "value_editor.h"
 #include "settings_ui.h"
 #include "ui_theme.h"
+#include "station_stage.h"
 
 #include <string.h>
 
@@ -44,13 +45,21 @@ static const uint8_t timer_step_options_s[] = {5, 10, 15};
 
 typedef struct {
     lv_obj_t * button;
+    lv_obj_t * caption; // the stage's: which; NULL on the shooter's own
     lv_obj_t * check;   // the armed one's tick, smaller than the time, as board 3.5 draws it
     lv_obj_t * label;
 } timer_preset_widget_t;
 
+// Before the shooter's three, while the card holds a station's stage that has a time: that time (ADR-035, board 35.27).
+// It is only offered: Pull never arms the timer, as a shot at the zero range would start it
+#define TIMER_STAGE TIMER_PRESET_COUNT
+#define TIMER_STAGE_REFRESH_MS 500
+
 static lv_obj_t * parent_container = NULL;
-static timer_preset_widget_t preset_widgets[TIMER_PRESET_COUNT];
-static int selected_preset = -1;    // the preset the timer is armed with; -1: none, the timer is hidden
+static timer_preset_widget_t preset_widgets[TIMER_PRESET_COUNT + 1];
+static int selected_preset = -1;    // the preset (or the stage) the timer is armed with; -1: none, the timer is hidden
+static station_stage_t stage;       // the one offered
+static bool stage_shown = false;
 
 static value_editor_t * editor = NULL;
 
@@ -93,17 +102,26 @@ The tile: three presets
 ----------------------------------------------------
 */
 
+static uint16_t preset_time(int preset) {
+    return preset == TIMER_STAGE ? (uint16_t) stage.time_s : countdown_timer_config.preset_s[preset];
+}
+
+
 // LVGL lock held. Each preset shows its time; the armed one is checked
 static void refresh_preset_widgets() {
-    for (int i = 0; i < TIMER_PRESET_COUNT; i++) {
+    for (int i = 0; i <= TIMER_STAGE; i++) {
         if (preset_widgets[i].label == NULL) {
             continue;
         }
         char text[8];
-        format_time(text, sizeof(text), countdown_timer_config.preset_s[i]);
+        format_time(text, sizeof(text), preset_time(i));
         lv_label_set_text(preset_widgets[i].label, text);
         // The armed one: selected, with a tick
         lv_obj_set_hidden(preset_widgets[i].check, i != selected_preset);
+        if (preset_widgets[i].caption != NULL) {        // on the selected look, that look's ink
+            lv_obj_set_style_text_color(preset_widgets[i].caption, i == selected_preset ? UI_COLOUR_ACTION_INK :
+                                        UI_COLOUR_ACCENT, LV_PART_MAIN);
+        }
 
         if (i == selected_preset) {
             lv_obj_add_state(preset_widgets[i].button, LV_STATE_CHECKED);
@@ -118,7 +136,7 @@ static void refresh_preset_widgets() {
 // Arm the timer with a preset: the time is loaded and held until a tap on the timer or the first shot starts it
 static void arm_preset(int preset) {
     selected_preset = preset;
-    countdown_timer_update_time(&countdown_timer, countdown_timer_config.preset_s[preset] * 1000);
+    countdown_timer_update_time(&countdown_timer, preset_time(preset) * 1000);
     enable_countdown_timer_widget(true);
     refresh_preset_widgets();
 }
@@ -223,8 +241,21 @@ Layout for the rotation
 void set_rotation_countdown_timer_config_view(lv_display_rotation_t display_rotation) {
     bool portrait = display_rotation == LV_DISPLAY_ROTATION_0 || display_rotation == LV_DISPLAY_ROTATION_180;
 
-    // The presets fill the tile in one line: stacked in portrait, side by side in landscape
-    lv_obj_set_flex_flow(parent_container, portrait ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
+    // The presets fill the tile in one line: stacked in portrait, side by side in landscape. With the stage's there are
+    // four, two by two in landscape
+    static const int32_t one[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t two[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t three[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t four[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    const int32_t * line = stage_shown ? four : three;
+    const bool square = stage_shown && !portrait;
+    lv_obj_set_grid_dsc_array(parent_container, square ? two : portrait ? one : line, square ? two : portrait ? line : one);
+    for (int i = 0; i <= TIMER_STAGE; i++) {
+        const int place = i == TIMER_STAGE ? 0 : i + stage_shown;       // the stage's is first
+        const int column = square ? place % 2 : portrait ? 0 : place;
+        const int row = square ? place / 2 : portrait ? place : 0;
+        lv_obj_set_grid_cell(preset_widgets[i].button, LV_GRID_ALIGN_STRETCH, column, 1, LV_GRID_ALIGN_STRETCH, row, 1);
+    }
 
     value_editor_set_rotation(editor, display_rotation);
 }
@@ -232,6 +263,34 @@ void set_rotation_countdown_timer_config_view(lv_display_rotation_t display_rota
 
 void countdown_timer_rotation_event_callback(lv_event_t * e) {
     set_rotation_countdown_timer_config_view(system_config.rotation);
+}
+
+
+// LVGL timer: the stage's time comes with Pull, and goes when its stage leaves the card, but not while the timer has it
+static void stage_timer_cb(lv_timer_t * timer) {
+    static uint32_t seen = UINT32_MAX;
+    const uint32_t now = station_stage_changes();
+    if (now == seen) {
+        return;
+    }
+    station_stage_t held;
+    const bool there = station_stage_on_card(&held) && held.time_s > 0;
+    if (selected_preset == TIMER_STAGE && !(there && held.time_s == stage.time_s)) {
+        return;                         // armed or running with it: looked at again until it is let go
+    }
+    seen = now;
+    if (there) {
+        char title[16];
+        stage = held;
+        station_stage_title(title, sizeof(title), stage.number, NULL);
+        lv_label_set_text(preset_widgets[TIMER_STAGE].caption, title);
+    }
+    if (there != stage_shown) {
+        stage_shown = there;
+        lv_obj_set_hidden(preset_widgets[TIMER_STAGE].button, !there);
+        set_rotation_countdown_timer_config_view(system_config.rotation);
+    }
+    refresh_preset_widgets();
 }
 
 
@@ -248,26 +307,37 @@ void create_countdown_timer_config_view(lv_obj_t * parent) {
     lv_obj_set_style_pad_row(parent_container, TIMER_TILE_GAP_PX, LV_PART_MAIN);
     lv_obj_set_style_pad_column(parent_container, TIMER_TILE_GAP_PX, LV_PART_MAIN);
     lv_obj_set_scrollable(parent_container, false);
-    lv_obj_set_flex_flow(parent_container, LV_FLEX_FLOW_COLUMN);
 
-    for (int i = 0; i < TIMER_PRESET_COUNT; i++) {
+    for (int i = 0; i <= TIMER_STAGE; i++) {
         lv_obj_t * button = ui_button_create(parent_container, UI_LOOK_NEUTRAL);
-        // Each preset takes an equal share of what the margins and gaps leave, in either direction
-        lv_obj_set_flex_grow(button, 1);
-        lv_obj_set_size(button, lv_pct(100), lv_pct(100));
         lv_obj_add_event_cb(button, preset_clicked_cb, LV_EVENT_SHORT_CLICKED, (void *) (intptr_t) i);
-        lv_obj_add_event_cb(button, preset_long_pressed_cb, LV_EVENT_LONG_PRESSED, (void *) (intptr_t) i);
+        preset_widgets[i].button = button;
+        lv_obj_t * line = button;
+        if (i == TIMER_STAGE) {         // its name over its time; nothing to edit, so a hold does nothing
+            lv_obj_set_flex_flow(button, LV_FLEX_FLOW_COLUMN);
+            lv_obj_set_flex_align(button, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+            lv_obj_set_style_pad_row(button, 0, LV_PART_MAIN);
+            preset_widgets[i].caption = ui_label_create(button, &lv_font_montserrat_20);
+            line = lv_obj_create(button);
+            lv_obj_remove_style_all(line);
+            lv_obj_set_size(line, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_clickable(line, false);
+            lv_obj_set_scrollable(line, false);
+            lv_obj_set_hidden(button, true);
+        }
+        else {
+            lv_obj_add_event_cb(button, preset_long_pressed_cb, LV_EVENT_LONG_PRESSED, (void *) (intptr_t) i);
+        }
 
         // The tick and the time side by side, centred together
-        lv_obj_set_flex_flow(button, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(button, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_column(button, 12, LV_PART_MAIN);
-
-        preset_widgets[i].button = button;
-        preset_widgets[i].check = ui_label_create(button, &lv_font_montserrat_24);
+        lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(line, 12, LV_PART_MAIN);
+        preset_widgets[i].check = ui_label_create(line, &lv_font_montserrat_24);
         lv_label_set_text(preset_widgets[i].check, LV_SYMBOL_OK);
-        preset_widgets[i].label = ui_label_create(button, &lv_font_montserrat_40);
+        preset_widgets[i].label = ui_label_create(line, &lv_font_montserrat_40);
     }
+    lv_timer_create(stage_timer_cb, TIMER_STAGE_REFRESH_MS, NULL);
 
     editor = value_editor_create(parent);
     ESP_ERROR_CHECK(editor == NULL ? ESP_ERR_NO_MEM : ESP_OK);

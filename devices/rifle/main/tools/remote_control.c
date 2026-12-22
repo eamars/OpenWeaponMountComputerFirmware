@@ -49,6 +49,8 @@
 #include "main_tileview.h"
 #include "display_shape.h"
 #include "kestrel_service.h"
+#include "link_service.h"
+#include "station_stage.h"
 #include "buzzer.h"
 #include "compass.h"
 #include "ballistics.h"
@@ -81,7 +83,7 @@ _Static_assert(RC_POINT_QUEUE_LEN <= RC_POINTER_QUEUE_LEN, "a swipe's points fit
 #define RC_MAX_ARGS 10  // "settings open How to pair"; "kestrel keep" and its slots
 
 #define RC_BT_DEPTH 24
-#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass beep skin rifle stage weather solve"
+#define RC_HELP_COMMANDS "help state stats sleep lastreset bt pmic snap outline tap swipe tile rot wifi kestrel save idle wake reboot hang bnoreset settings ota top tear grav trace layer aim compass beep skin rifle stage weather solve link"
 
 
 HEAPS_CAPS_ATTR remote_control_config_t remote_control_config;
@@ -1539,6 +1541,38 @@ static bool rc_cmd_beep(int argc, char **argv, char *reply, size_t reply_size) {
 }
 
 
+// The link with the planning station (ADR-035): `link`: the peers, the connections, what is sent and on the card;
+// `link ready 0|1`: as its page opened and closed; `link yes`, `link no`: the question's answer; `link forget`
+static bool rc_cmd_link(int argc, char **argv, char *reply, size_t reply_size) {
+#if USE_BNO085
+    if (argc == 3 && strcmp(argv[1], "ready") == 0) {
+        link_service_ready(strcmp(argv[2], "1") == 0);
+    }
+    else if (argc == 2 && (strcmp(argv[1], "yes") == 0 || strcmp(argv[1], "no") == 0)) {
+        link_service_answer(strcmp(argv[1], "yes") == 0);
+    }
+    else if (argc == 2 && strcmp(argv[1], "forget") == 0) {
+        link_service_forget(OL_STATION);
+    }
+    else if (argc != 1) {
+        return rc_reply(reply, reply_size, false, "@err args");
+    }
+    char state[200];
+    link_service_state(state, sizeof(state));
+    static EXT_RAM_BSS_ATTR ol_stage_t sent;
+    station_stage_t held;
+    const station_sent_t is = station_stage_sent(&sent);
+    const bool there = is != STATION_SENT_NONE;
+    const bool on = station_stage_on_card(&held);
+    return rc_reply(reply, reply_size, true, "@ok link %s asking=%07" PRIu32 " sent=%ld rows=%d time=%d is=%d card=%ld",
+                    state, station_stage_asking(), there ? (long) sent.rev : -1L, there ? sent.n_rows : 0,
+                    there ? sent.time_s : -1, is, on ? (long) held.rev : -1L);
+#else
+    return rc_reply(reply, reply_size, false, "@err link needs the dope card");
+#endif  // USE_BNO085
+}
+
+
 static bool rc_cmd_compass(int argc, char **argv, char *reply, size_t reply_size) {
 #if USE_BNO085
     if (argc == 1) {
@@ -1705,7 +1739,7 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     const char *cmd = argv[0];
     bool is_observer = strcmp(cmd, "idle") == 0 || strcmp(cmd, "state") == 0 || strcmp(cmd, "top") == 0 ||
                        strcmp(cmd, "stats") == 0 || strcmp(cmd, "sleep") == 0 || strcmp(cmd, "help") == 0 ||
-                       strcmp(cmd, "lastreset") == 0 || strcmp(cmd, "rifle") == 0 || strcmp(cmd, "stage") == 0 ||
+                       strcmp(cmd, "lastreset") == 0 || strcmp(cmd, "link") == 0 || strcmp(cmd, "rifle") == 0 || strcmp(cmd, "stage") == 0 ||
                        strcmp(cmd, "weather") == 0 || strcmp(cmd, "solve") == 0 ||
                        strcmp(cmd, "bt") == 0 || strcmp(cmd, "pmic") == 0 || strcmp(cmd, "snap") == 0;
     bool is_known = is_observer ||
@@ -1841,6 +1875,9 @@ static bool rc_execute_locked(char *line, char *reply, size_t reply_size) {
     }
     if (strcmp(cmd, "kestrel") == 0) {
         return rc_cmd_kestrel(argc, argv, reply, reply_size);
+    }
+    if (strcmp(cmd, "link") == 0) {
+        return rc_cmd_link(argc, argv, reply, reply_size);
     }
     if (strcmp(cmd, "rifle") == 0) {
         return rc_cmd_rifle(argc, argv, reply, reply_size);

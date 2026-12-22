@@ -1,9 +1,9 @@
 /*
  * Settings (35.12), in 35.18's frame: the station's own settings, a group a row, the open group beside the list. Of
- * the proposal only the Skin row is approved (2026-12-20); the station's housekeeping groups (Sound, Power, Motion
- * sensor, This station, The card) are built to the proposal's form for the owner to try on a Tab5; Wi-Fi is 35.25's
- * (st_wifi_page.c). A setting is changed where it is, a tap at a time, and kept at once; only Switch off asks first.
- * The links come with them.
+ * the proposal only the Skin row is approved (2026-12-20); the station's housekeeping groups (Sound, Motion sensor, The
+ * card) are built to the proposal's form for the owner to try on a Tab5; Screen, Power and This station are 35.26's,
+ * Wi-Fi is 35.25's (st_wifi_page.c), Links 35.27's (st_links_page.c). A setting is changed where it is, a tap at a time, and kept at once; only Switch off
+ * asks first.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,8 +19,8 @@
 static const char *const SKIN_KEYS[ST_SKINS] = {"standard", "claude", "deepseek"};
 static const char *const SKIN_NAMES[ST_SKINS] = {"Standard", "Claude", "DeepSeek"};
 
-enum { G_SCREEN, G_NETWORK, G_SOUND, G_POWER, G_MOTION, G_STATION, G_CARD, G_APPS, G_COUNT };
-static const char *const GROUPS[G_COUNT] = {"Screen", "Wi-Fi", "Sound", "Power", "Motion sensor",
+enum { G_SCREEN, G_NETWORK, G_LINKS, G_SOUND, G_POWER, G_MOTION, G_STATION, G_CARD, G_APPS, G_COUNT };
+static const char *const GROUPS[G_COUNT] = {"Screen", "Wi-Fi", "Links", "Sound", "Power", "Motion sensor",
                                             "This station", "The card", "Applications"};
 static int s_open = G_SCREEN;
 
@@ -29,14 +29,20 @@ static int setting_int(const char *name, int otherwise) {
     return st_platform_setting(name, v, sizeof v) ? atoi(v) : otherwise;
 }
 
-/* The next of a set of steps, after the one set (the first when it is none of them) */
-static int next_of(const int *steps, int n, int now) {
+/* A step along a set, minus or plus, from the one set (or the nearest under it); at its ends it stays */
+static int step_of(const int *steps, int n, int now, void *way) {
+    int at = 0;
     for (int i = 0; i < n; i++) {
-        if (steps[i] == now) {
-            return steps[(i + 1) % n];
-        }
+        at = steps[i] <= now ? i : at;
     }
-    return steps[0];
+    at += (int)(intptr_t)way;
+    return steps[at < 0 ? 0 : at >= n ? n - 1 : at];
+}
+
+static void keep_int(const char *name, int value) {
+    char v[8];
+    snprintf(v, sizeof v, "%d", value);
+    st_platform_set_setting(name, v);
 }
 
 /* ---- the groups' taps ------------------------------------------------------------------------------------------- */
@@ -51,32 +57,57 @@ static void next_skin(void *arg) {
 }
 
 static const int BRIGHT[] = {20, 40, 60, 80, 100};
-static void next_brightness(void *arg) {
-    (void)arg;
-    st_platform_set_brightness(next_of(BRIGHT, 5, setting_int("brightness", 80)));
+static void step_brightness(void *way) {
+    st_platform_set_brightness(step_of(BRIGHT, 5, setting_int("brightness", 80), way));
     st_nav_refresh();
 }
 
-static const int SLEEP_MIN[] = {0, 2, 5, 10};
-static void next_sleep(void *arg) {
-    (void)arg;
-    char v[8];
-    snprintf(v, sizeof v, "%d", next_of(SLEEP_MIN, 4, setting_int("sleep_min", 5)));
-    st_platform_set_setting("sleep_min", v);
+/* Never, kept as 0, is the longest */
+#define NEVER 9999
+static int never_last(int kept) {
+    return kept ? kept : NEVER;
+}
+
+static const int SLEEP_MIN[] = {2, 5, 10, NEVER};
+static void step_sleep(void *way) {
+    const int m = step_of(SLEEP_MIN, 4, never_last(setting_int("sleep_min", 5)), way);
+    keep_int("sleep_min", m == NEVER ? 0 : m);
     st_nav_refresh();
+}
+
+static const int OFF_H[] = {1, 2, 5, NEVER};
+static void step_off(void *way) {
+    const int h = step_of(OFF_H, 4, never_last(setting_int("off_after_h", ST_OFF_AFTER_H)), way);
+    keep_int("off_after_h", h == NEVER ? 0 : h);
+    st_nav_refresh();
+}
+
+static void turn_over(void *arg) {
+    (void)arg;
+    st_platform_set_upside_down(!st_platform_upside_down());
+    st_nav_refresh();
+}
+
+static void agents_tap(void *arg) {
+    (void)arg;
+    st_platform_set_agents(!st_platform_agents());
+    st_nav_refresh();
+}
+
+static void clock_tap(void *arg) {
+    (void)arg;
+    st_nav_go(&st_page_clock, 0);
 }
 
 static const int VOLUME[] = {0, 25, 50, 75, 100};
-static void next_volume(void *arg) {
-    (void)arg;
-    st_platform_set_volume(next_of(VOLUME, 5, setting_int("volume", 50)));
+static void step_volume(void *way) {
+    st_platform_set_volume(step_of(VOLUME, 5, setting_int("volume", 50), way));
     st_platform_beep(2000, 150);                    /* heard at the new volume */
     st_nav_refresh();
 }
 
-static void next_charge(void *arg) {
-    (void)arg;
-    st_platform_set_fast_charge(!st_platform_power().fast_charge);
+static void step_charge(void *way) {
+    st_platform_set_fast_charge((intptr_t)way > 0);
     st_nav_refresh();
 }
 
@@ -139,6 +170,9 @@ static void group_line(int g, char *out, size_t len) {
         snprintf(out, len, "%s", strcmp(w.state, "connected") == 0 && w.name[0] ? w.name : w.state);
         break;
     }
+    case G_LINKS:
+        st_links_line(out, len);
+        break;
     case G_SOUND:
         snprintf(out, len, setting_int("volume", 50) ? "volume %d%%" : "silent", setting_int("volume", 50));
         break;
@@ -195,6 +229,18 @@ static void on_off(lv_obj_t *scr, int i, const char *words, const char *sub, boo
     st_focus_add(r, false);
 }
 
+/* One of a few values in order: minus, plus (35.18) */
+#define STEP_VALUE_W 240
+static void stepper(lv_obj_t *scr, int i, const char *caption, const char *words, void (*step)(void *arg), bool first) {
+    const int w = 2 * ST_BUTTON + STEP_VALUE_W;
+    lv_obj_t *keys[2];
+    st_line(st_stacked(st_box(scr, ST_DETAIL_X, ROW_Y(i), ST_DETAIL_W - w, 96), 20), caption, ST_BODY, st_c->ink,
+            ST_DETAIL_W - w - 40);
+    st_stepper(scr, ST_DETAIL_X + ST_DETAIL_W - w, ROW_Y(i), STEP_VALUE_W, words, ST_VALUE, step, keys);
+    st_focus_add(keys[0], false);
+    st_focus_add(keys[1], first);
+}
+
 /* Read, not touched: its name over it, and after the name where it is from, or more of it */
 static void value(lv_obj_t *scr, int i, const char *caption, const char *words, const char *mark) {
     char name[96];
@@ -206,14 +252,19 @@ static void build_screen(lv_obj_t *scr) {
     char b[16], s[16];
     snprintf(b, sizeof b, "%d%%", setting_int("brightness", 80));
     int sleep_min = setting_int("sleep_min", 5);
-    snprintf(s, sizeof s, sleep_min ? "%d min" : "never", sleep_min);
+    snprintf(s, sizeof s, sleep_min ? "%d min" : "Never", sleep_min);
     field(scr, 0, "Skin", SKIN_NAMES[st_theme_skin()], NULL, next_skin, true);
-    field(scr, 1, "Brightness", b, NULL, next_brightness, false);
-    field(scr, 2, "Sleep after", s, "untouched; a touch wakes it", next_sleep, false);
+    stepper(scr, 1, "Brightness", b, step_brightness, false);
+    stepper(scr, 2, "Sleep after", s, step_sleep, false);
+    on_off(scr, 3, "Upside down", "for a stand, or a cable on the other side", st_platform_upside_down(), turn_over);
 }
 
 /* Where the update stands, in the row's second line, and what a tap does next */
 static void update_line(const st_update_t *u, char *out, size_t len) {
+    if (u->fell_back[0] && (strcmp(u->state, "none") == 0 || strcmp(u->state, "waiting") == 0)) {
+        snprintf(out, len, "%s did not start", u->fell_back);       /* the station came back to this one by itself */
+        return;
+    }
     if (strcmp(u->state, "waiting") == 0) {
         snprintf(out, len, "waiting for Wi-Fi");
     } else if (strcmp(u->state, "checking") == 0) {
@@ -240,21 +291,24 @@ static void update_line(const st_update_t *u, char *out, size_t len) {
 static void build_sound(lv_obj_t *scr) {
     char v[16];
     int vol = setting_int("volume", 50);
-    snprintf(v, sizeof v, vol ? "%d%%" : "off", vol);
-    field(scr, 0, "Volume", v, "a beep at each change", next_volume, true);
+    snprintf(v, sizeof v, vol ? "%d%%" : "Off", vol);
+    stepper(scr, 0, "Volume", v, step_volume, true);
 }
 
 static void build_power(lv_obj_t *scr) {
     st_power_t p = st_platform_power();
-    char v[24], mark[48];
+    char v[24], mark[48], off[16];
+    const int hours = setting_int("off_after_h", ST_OFF_AFTER_H);
+    snprintf(off, sizeof off, hours ? "%d h" : "Never", hours);
     if (p.known) {
         snprintf(v, sizeof v, "%d%%", p.percent);
         snprintf(mark, sizeof mark, "%.2f V \xe2\x80\xa2 %s %.2f A", p.pack_mv / 1000.0,
                  p.charging ? "charging" : p.current_ma < -10 ? "using" : "idle", abs(p.current_ma) / 1000.0);
     }
     value(scr, 0, "Battery", p.known ? v : "not read", p.known ? mark : NULL);
-    field(scr, 1, "Charge at", p.fast_charge ? "1 A" : "0.5 A", "from the USB-C port", next_charge, true);
+    stepper(scr, 1, "Charge at", p.fast_charge ? "1 A" : "0.5 A", step_charge, true);
     on_off(scr, 2, "USB-A power", "for the keyboard", p.usb_out, next_usb);
+    stepper(scr, 3, "Switch off after", off, step_off, false);
     st_on_tap(st_action(scr, 0, 1, "Switch off", NULL, false), switch_off_tap, NULL);
 }
 
@@ -278,15 +332,16 @@ static void build_station(lv_obj_t *scr) {
     st_platform_clock(clock);
     st_platform_time_source(from);
     snprintf(when, sizeof when, "%s %s", date, clock);
-    snprintf(mark, sizeof mark, "from %s", from);
+    snprintf(mark, sizeof mark, strcmp(from, "typed") == 0 ? "set by hand" : "from %s", from);
     st_platform_version(ver);
-    value(scr, 0, "Date and time", date[0] ? when : "not set", date[0] && from[0] ? mark : NULL);
+    field(scr, 0, "Date and time", date[0] ? when : "Not set", date[0] && from[0] ? mark : NULL, clock_tap, false);
     st_update_t u = st_platform_update();
     char line[80], host[48];
     update_line(&u, line, sizeof line);
     field(scr, 1, "Firmware", ver, line, update_tap, true);
     snprintf(host, sizeof host, "%s.local", st_platform_wifi().host);
     value(scr, 2, "Its name on the network", host, NULL);
+    on_off(scr, 3, "Agents on the network", "may read and change matches at that name", st_platform_agents(), agents_tap);
 }
 
 static void build_card(lv_obj_t *scr) {
@@ -326,6 +381,9 @@ static uint32_t settings_now(void) {
     if (s_open == G_NETWORK) {
         return st_wifi_now();
     }
+    if (s_open == G_LINKS) {
+        return st_links_now();
+    }
     if (s_open == G_STATION) {
         st_update_t u = st_platform_update();
         char line[80];
@@ -335,9 +393,10 @@ static uint32_t settings_now(void) {
     return 0;
 }
 
+/* arg: a group to open, for the remote control and a PC's snaps ("settings/6", This station); 0 the one open last */
 static void build_settings(lv_obj_t *scr, int arg) {
-    (void)arg;
     if (!st_nav_again()) {
+        s_open = arg > 0 && arg < G_COUNT ? arg : s_open;
         st_wifi_opened();
     }
     st_nav_watch(scr, settings_now, 250);
@@ -357,6 +416,7 @@ static void build_settings(lv_obj_t *scr, int arg) {
     switch (s_open) {
     case G_SCREEN: build_screen(scr); break;
     case G_NETWORK: st_wifi_group(scr); break;
+    case G_LINKS: st_links_group(scr); break;
     case G_SOUND: build_sound(scr); break;
     case G_POWER: build_power(scr); break;
     case G_MOTION: build_motion(scr); break;
