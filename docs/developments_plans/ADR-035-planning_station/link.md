@@ -3,7 +3,7 @@
 How the rifle's unit, the station and the shot timer talk to each other: one protocol for all three, and for any
 device made later. It is defined in [ADR-035](README.md); the timer's part is used by ADR-036.
 
-Status: **defined, not built, not approved.** What is marked "measured first" is settled on a device before anything
+Status: **approved by the owner 2026-12-22, not built.** What is marked "measured first" is settled on a device before anything
 relies on it.
 
 ## What it is for
@@ -407,7 +407,7 @@ the rifle's `countdown` is what both show.
   `layer_tour`, `state_change` with its three idles and wakes, a snap over Wi-Fi and a check for an update all did their
   work: no request for memory failed, no restart; the PC was connected again 9 to 10 s after each wake. The 70 KB mark
   fails with Bluetooth on, and with it off in this build: it was set when that much was free, and nothing asks for a
-  piece a seventh of it. **Proposed: the link stays open while the unit is awake,** and the mark becomes 20 KB, twice
+  piece a seventh of it. **The link stays open while the unit is awake** (the owner, 2026-12-22), and the mark becomes 20 KB, twice
   the largest piece asked for. Not measured: two devices connected at once (one cost nothing over none, as the stack
   takes its room for three at its start), and what the open link costs the battery.
 - **The Kestrel beside the link on the unit.** Whether the owner's Kestrel still takes the unit as its HUD with the
@@ -419,6 +419,10 @@ the rifle's `countdown` is what both show.
 - **How soon the timer finds its rifle after a wake,** and what the search costs its 450 mAh cell.
 
 ## Trying it without the devices
+
+`tools/link/link_check.py` builds the shared part (`components/owmc_link`) on a PC and gives it every message written in
+this page: whole, cut short at each byte, and with a byte changed. It then has a station and a rifle talk over a line that
+cuts, drops and fills up. This page and the code can't part without it failing.
 
 `tools/link/link_run.py` (written in ADR-035's step 6), run from the venv on a PC with Bluetooth, plays a station or a
 timer to a real unit: it links, sends a stage, reads `card`, and arms and starts the countdown. It proves the unit's

@@ -15,7 +15,7 @@ Each device is a folder in `devices/`, its own ESP-IDF project (ADR-035):
 ```
 devices/<device>/    one device: CMakeLists.txt, main/, sdkconfig.defaults*, partitions.csv, dependencies.lock,
                      and in its components/ the drivers only it uses
-components/          the parts two devices or more use: resolver, kestrel_link
+components/          the parts two devices or more use: resolver, kestrel_link, owmc_link
 cmake/device.cmake   what every device's project includes: the shared components, the resolver's switch
 tools/  scripts/     host tools; tools/sim/<device> is a device's own screens on a PC
 docs/                the ADRs, the user manual and its boards, the releases
