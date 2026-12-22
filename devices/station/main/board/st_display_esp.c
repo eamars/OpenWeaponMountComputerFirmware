@@ -1,13 +1,16 @@
 #include "st_display.h"
 
 #include "driver/ppa.h"
+#include "esp_cache.h"
 #include "esp_lcd_mipi_dsi.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
+#include "st_platform.h"
 
 static const char *TAG = "st_display";
 
-static ppa_client_handle_t s_srm;
+static ppa_client_handle_t s_srm, s_copy;
+static lv_display_t *s_disp;
 static void *s_fb;
 static int s_panel_w, s_panel_h;
 
@@ -58,6 +61,48 @@ static void flush(lv_display_t *disp, const lv_area_t *area, uint8_t *px) {
     }
 }
 
+/* From the panel's own memory, turned back as the user holds it (st_platform.h): what is seen, however it was drawn */
+bool st_platform_shown(uint16_t *px) {
+    if (!s_copy) {
+        return false;
+    }
+    const bool r270 = lv_display_get_rotation(s_disp) == LV_DISPLAY_ROTATION_270;
+    const ppa_srm_oper_config_t op = {
+        .in = {.buffer = s_fb,
+               .pic_w = (uint32_t)s_panel_w,
+               .pic_h = (uint32_t)s_panel_h,
+               .block_w = (uint32_t)s_panel_w,
+               .block_h = (uint32_t)s_panel_h,
+               .srm_cm = PPA_SRM_COLOR_MODE_RGB565},
+        .out = {.buffer = px,
+                .buffer_size = (uint32_t)(s_panel_w * s_panel_h * 2),
+                .pic_w = (uint32_t)s_panel_h,
+                .pic_h = (uint32_t)s_panel_w,
+                .srm_cm = PPA_SRM_COLOR_MODE_RGB565},
+        .rotation_angle = r270 ? PPA_SRM_ROTATION_ANGLE_90 : PPA_SRM_ROTATION_ANGLE_270,   /* flush's, turned back */
+        .scale_x = 1.0f,
+        .scale_y = 1.0f,
+        .mode = PPA_TRANS_MODE_BLOCKING,
+    };
+    const esp_err_t err = ppa_do_scale_rotate_mirror(s_copy, &op);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "the panel's picture not copied: %s", esp_err_to_name(err));
+    }
+    return err == ESP_OK;
+}
+
+const uint16_t *st_platform_screen(int *right, int *down) {
+    if (!s_fb) {
+        return NULL;
+    }
+    /* the PPA wrote it: what the CPU still holds of an earlier look is dropped */
+    esp_cache_msync(s_fb, (size_t)(s_panel_w * s_panel_h * 2), ESP_CACHE_MSYNC_FLAG_DIR_M2C);
+    const bool r270 = lv_display_get_rotation(s_disp) == LV_DISPLAY_ROTATION_270;
+    *right = r270 ? s_panel_w : -s_panel_w;     /* as flush places them */
+    *down = r270 ? -1 : 1;
+    return (const uint16_t *)s_fb + (r270 ? s_panel_w - 1 : (s_panel_h - 1) * s_panel_w);
+}
+
 void st_display_flush_start(lv_display_t *disp, int panel_w, int panel_h) {
     const port_display_t *port = lv_display_get_driver_data(disp);
     if (!port || port->disp_drv != disp || !port->panel_handle) {
@@ -72,6 +117,11 @@ void st_display_flush_start(lv_display_t *disp, int panel_w, int panel_h) {
         ESP_LOGW(TAG, "no frame buffer or no PPA: the port's own flush kept");
         return;
     }
+    const ppa_client_config_t copy = {.oper_type = PPA_OPERATION_SRM, .max_pending_trans_num = 1};
+    if (ppa_register_client(&copy, &s_copy) != ESP_OK) {
+        s_copy = NULL;
+    }
+    s_disp = disp;
     s_fb = fb;
     s_panel_w = panel_w;
     s_panel_h = panel_h;

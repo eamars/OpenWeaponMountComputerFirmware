@@ -22,3 +22,18 @@ void wifi_port_checkpoint(const char * where) {
 
 void wifi_port_radio_up(void) {
 }
+
+
+void wifi_port_setup_http(bool taken) {
+    (void) taken;
+}
+
+
+bool wifi_port_keeps_networks(void) {
+    return false;
+}
+
+
+esp_err_t wifi_port_networks_open(nvs_handle_t * h) {
+    return ESP_ERR_NOT_SUPPORTED;
+}

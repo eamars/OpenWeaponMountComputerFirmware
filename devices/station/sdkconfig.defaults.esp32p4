@@ -1,14 +1,24 @@
 # The Tab5's ESP32-P4 (ADR-035). The target is in sdkconfig.defaults; everything else is here.
 # The chip's revision is checked on the owner's Tab5 at its first start (step 5)
 CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+# A Tab5's chip is v1.0 or later (M5Stack's own firmware asks for that too), so its flash runs at 80 MHz on four
+# lines; on the oldest chips' 40 MHz and two, the station started a second later
+CONFIG_ESP32P4_REV_MIN_100=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_SPEED_200M=y
+# Not tested at every start: half a second, dark
+CONFIG_SPIRAM_MEMTEST=n
 # The code and its constants run from the PSRAM, as the unit's do: a flash write then keeps the cache on, so the
 # settings can be saved from a task whose stack is in the PSRAM (the Kestrel service's); without it that asserts
 CONFIG_SPIRAM_XIP_FROM_PSRAM=y
+# Only allocations under 1 KB from internal RAM, as the unit's: the station's data (a match read, its record, the
+# agent's replies) and its pages live in the PSRAM, and internal RAM is left to stacks, DMA and the radio's Wi-Fi
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=1024
 CONFIG_FREERTOS_HZ=1000
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
@@ -25,8 +35,9 @@ CONFIG_ESP_HOSTED_AUTO_CALL_INIT_BEFORE_APP_MAIN=n
 CONFIG_ESP_HOSTED_HOST_TRANSPORT_RESTART_ON_FAILURE=n
 # LVGL: the station's own fonts only (main/fonts), RGB565 as the panel takes it
 CONFIG_LV_COLOR_DEPTH_16=y
-# its memory from the heap (the PSRAM's 32 MB), not a fixed 64 KB pool: a match of fifteen stages needs more
-CONFIG_LV_USE_CLIB_MALLOC=y
+# its memory from the PSRAM's 32 MB (app_main.c), as the unit's, not a fixed 64 KB pool: a match of fifteen stages
+# needs more, and its many small objects would otherwise fill internal RAM
+CONFIG_LV_USE_CUSTOM_MALLOC=y
 CONFIG_LV_FONT_MONTSERRAT_14=y
 CONFIG_LV_USE_FLOAT=y
 CONFIG_LV_USE_OBSERVER=y
@@ -66,3 +77,6 @@ CONFIG_LV_USE_QRCODE=y
 CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM=y
 CONFIG_MDNS_MEMORY_ALLOC_SPIRAM=y
 CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
+# The shadow of what floats over a page (a dialog, the numpad, the keyboard: 40 px and a corner of 22) worked out once,
+# not again for every part of the screen drawn
+CONFIG_LV_DRAW_SW_SHADOW_CACHE_SIZE=64

@@ -1,7 +1,5 @@
 #include "st_theme.h"
 
-#include "st_backdrop.h"
-
 #include <string.h>
 
 LV_FONT_DECLARE(plex_24)
@@ -59,7 +57,6 @@ void st_theme_use(const char *skin) {
         s_skin = strcmp(skin, NAMES[i]) == 0 ? (st_skin_t)i : s_skin;
     }
     st_c = COLOURS[s_skin];
-    st_backdrop_make();
 }
 
 st_skin_t st_theme_skin(void) {
@@ -71,7 +68,14 @@ const lv_font_t *st_font(int size) {
         int size;
         const lv_font_t *font;
     } FONTS[] = {
-        {48, &plex_48}, {40, &plex_40}, {36, &plex_36}, {32, &plex_32}, {30, &plex_30}, {28, &plex_28}, {24, &plex_24},
+#ifndef ST_FEW_FONTS                            /* the loader's build: only the sizes its pages use, for its room */
+        {48, &plex_48},
+#endif
+        {40, &plex_40}, {36, &plex_36}, {32, &plex_32},
+#ifndef ST_FEW_FONTS
+        {30, &plex_30}, {28, &plex_28},
+#endif
+        {24, &plex_24},
     };
     for (size_t i = 0; i < sizeof FONTS / sizeof FONTS[0]; i++) {
         if (size >= FONTS[i].size) {

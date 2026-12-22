@@ -1,0 +1,95 @@
+# ADR-035: what is built, what is open, and what comes next
+
+Checked in the code and on a Tab5 on 2026-12-22. This page says what the station does and what it still lacks. The
+decisions, and the proof each part needs before the ADR closes, are in the [README](README.md).
+
+**The goal of this ADR:** one stage of a real match, with its holds, from the station to the dope card on the rifle.
+Today the station plans the whole match and has the weather and the wind, by hand or from a Kestrel, but it works out no
+holds and does not reach the rifle.
+
+## Next
+
+Numbered in the order to build. **1:** the goal needs it. **2:** needed to rely on the station at a match. **3:** better
+to have.
+
+| # | What is missing | Priority | What it waits for |
+|---|---|---|---|
+| 1 | ~~Weather by hand~~ built 2026-12-22 (below) | | |
+| 2 | ~~Weather and wind from the Kestrel~~ built 2026-12-22 (below); the real Kestrel is in 16 | | |
+| 3 | **The resolver's care, shared:** moved out of the unit's `ballistics.c` into `components/`, the same holds before and after | 1 | A rifle unit on a USB cable, to prove it |
+| 4 | **The station's holds:** drop and wind on the stage, the targets, the plan and Send, equal to the unit's to 0.1 mil | 1 | 3 |
+| 5 | **The unit's memory with Bluetooth on** while it is awake: decides whether its link stays open or opens for each job | 1 | A rifle unit on a USB cable |
+| 6 | **The link's protocol approved** ([link.md](link.md)) | 1 | The owner, best after 5 |
+| 7 | **The unit's screens for the link:** the question before it links, its Station row, Pull from a station, the stage's time | 1 | 5, then drawn, then the owner's approval |
+| 8 | **The link's shared part and the unit's side,** proven with a PC as the station | 1 | 5, 6, 7 and a rifle unit |
+| 9 | **The station's side of the link:** Send reaches the rifle, Waiting for Pull, On the rifle | 1 | 8 |
+| 10 | **End to end:** a stage sent, pulled on the unit, its holds the same on both and its time on the timer | 1 | 4 and 9 |
+| 11 | ~~The clock sets itself~~ built 2026-12-22 (below) | | |
+| 12 | ~~The log and the weather's record on the card~~ built 2026-12-22 (below) | | |
+| 13 | **A corrected match file against a change made at the match:** kept for the shooter to decide, but no page asks | 2 | The owner's approval: board 35.22 is drawn |
+| 14 | **Wi-Fi on battery:** the agent's guide says only while Load a match is open; the station keeps it on | 2 | The owner's decision |
+| 15 | **The first release with the station's files:** until then a station updates only from the local host | 2 | The ADR closed and merged |
+| 16 | **Proofs with hands** (below) | 2 | The owner |
+| 17 | A stage that can't be planned has no How to shoot (Next passes it since 2026-12-22) | 3 | 4 |
+| 18 | The agent's name on the screen when it says hello | 3 | The owner's approval: board 35.22 |
+| 19 | ~~North opens on Rifle~~: it opens on Bearing since 2026-12-22, and Rifle says it is not connected; lining up with the rifle is the ADR after this one | | |
+| 20 | Every error in a matchbook reaching the shooter, rehearsed with agents | 3 | Nothing |
+| 21 | The boards drawn from match format 2 | 3 | Nothing |
+| 23 | **The loader finished:** in the release and in CI; a full card, or one taken out while the app in use is saved, tried | 2 | Nothing |
+| 25 | The station's card tried again when it refuses its first start, after a crash in the middle of a read | 2 | Nothing |
+| 26 | The radio put on the C6 only when it changed: today one built again counts as another, unchanged or not, so an update may take 14 s more and a second restart | 2 | Nothing |
+| 27 | The screen's two fixed waits at a start (1.3 s), in M5Stack's board support | 3 | Nothing |
+| 29 | **The unit's settings against the station's** (the owner, 2026-12-22): every setting on the unit's pages (`devices/rifle/main/ui/settings`) listed, each marked in the station, missing though it belongs there, or the unit's alone and why; the missing ones drawn in Settings (35.12) for the owner | 2 | The piece of work under way, then nothing |
+
+**Waiting for the owner's decision, not built:** Practice and the dope card (35.13), an IPSC stage's plan (35.14), the
+timer and the squad (35.15), truing from hits (35.16), the ideas (35.17). Settings (35.12) is built on the owner's word,
+its board not yet approved.
+
+**Proofs with hands (16):**
+- the clock over a power-off, and the motion sensor's directions against the station's;
+- gloves, and water on the screen and the keys;
+- a card written while the battery is pulled;
+- the light theme in full sun;
+- the real Kestrel, and a gun sent from the Kestrel LiNK app on a phone;
+- the shared remote control on a rifle unit, over its USB cable, and a Kestrel pull and Stream on it: the Kestrel
+  service they share gained the station's stream;
+- the loader: switched on, reset, and with a finger on the screen;
+- the light's fade to dark and back: how fast it should be;
+- the case on the real kit.
+
+## Built
+
+"On the Tab5" means seen running there; "with" says what was behind it.
+
+| What | Board | Where it has run |
+|---|---|---|
+| The first page, the match's page, a stage as its matchbook page (holds missing) | 35.0, 35.1, 35.2 | On the Tab5, with the rimfire match |
+| Targets: a range typed, a direction, From above; aim with the station; north | 35.3 | On the Tab5; aiming and north not yet tried against the real world |
+| How to shoot, and a stage changed at the match, As printed asking first | 35.10, 35.7 | On the Tab5, the holds missing |
+| Weather by hand: each value typed by the keys or on the numpad, refused outside the unit's limits, deleted, kept over a restart | 35.4 | On the Tab5 |
+| Weather and wind from the Kestrel: connected as the phone app is, a reading a second, found again after a dropped link, giving way to a search or a read of its guns; Read on a stage | 35.4, 35.3 | On the Tab5, with the Kestrel emulator |
+| Rifles: found by typing, Remove and Put back, Remove for good asking first | 35.5 | On the Tab5 |
+| A rifle from a Kestrel 5700 | 35.5 | On the Tab5, with the Kestrel emulator through the C6 |
+| A rifle from the Kestrel LiNK app | 35.5 | Built; not yet tried on the Tab5 |
+| Load a match, with what the file holds and lacks | 35.6 | On the Tab5 |
+| Files written to break the screens | 35.9 | On a PC |
+| The frame without the rail, in the three skins, her band following the stage | 35.18, 35.20 | On the Tab5 |
+| The keyboard, its two lights, the screen's numpad and keyboard, held keys | 35.8 | On the Tab5, typed on by the owner |
+| Settings: skin, brightness, sleep, Wi-Fi, sound, power, motion sensor, version, the card | 35.12 | On the Tab5 |
+| Wi-Fi set up from the phone; the update over the air, the C6's radio with it | | On the Tab5, from the local host |
+| The agent's interface over Wi-Fi: a match stored, read, changed, removed and put back | | On the Tab5, an agent given only the station's name |
+| The clock, set from the internet once Wi-Fi is up and every hour after, kept by its own chip | | On the Tab5; over a power-off not yet tried |
+| Written on the card, a file a day: the log (its starts, what is done to the matches and by whom, the Kestrel and Wi-Fi coming and going) and the Kestrel's weather (each new wind, and once a minute) | | On the Tab5, read back over the agent's interface |
+| The start: the first page lit in 3.9 s; the ring or a bar while there is something to wait for (a new radio, an app loading), in the three skins | | On the Tab5; the ring on a PC |
+| The screen's light fades: to dark after Sleep after, on waking, at the start, to a new brightness | | On the Tab5, its level read every 25 ms; the look is the owner's to judge |
+| One input box on every page: where typing goes it is boxed, with a cursor that blinks | | On the Tab5 (Find, its cursor); every page on a PC, with the keyboard and without |
+| Wi-Fi as phones have it: a switch, the networks heard, one page for each network's password and settings, the phone's way a page of its own; several kept, in the Tab5 only | | On the Tab5, on the owner's network: the one from before taken over, a wrong password said (10 s) and back on its own (3 s), a hidden name nobody answers to, the switch, Join by itself off over a restart, the phone's network opening and closing with its page, Forget and a restart. Not yet: a new network joined with its password typed, a second one kept, a phone going through the set-up again |
+| One part for each look (a switch, work under way, a value read, Wi-Fi's symbol) on every page | | On a PC, in the three skins; Settings on the Tab5 |
+| A page that changes by itself waits for the finger to lift: the button under it was made again and its tap lost | | On the Tab5: 7 of 14 finger-long taps were taken on the Power page, now 14 of 14 |
+| The page behind a dialog blurred whole, once, as it opens; the remote control's snap is what the panel shows | | On the Tab5, read from the panel's memory: no edges; it opens in 0.30 s |
+| The shared Wi-Fi service on the unit: its own network kept, joined, lost and found again, the switch, the window running out; idle, wake, rotation | | On owmc-3861330 over USB (v1.5.0-206), no restart; `state_change` passes but for the 70 KB mark for the largest DMA block, which reads 63 KB on the build before too. Not tried: the phone's set-up, and on battery |
+| The loader: apps from the card, the station and M5Stack's demo; a copy cut short recovered; each app's settings kept | | On the Tab5 |
+| Applications: the loader's list with each app's details, the station's row in Settings that opens it, the app in use saved to the card before another takes its place | | On the Tab5, in Standard; the other skins, no card and nothing to start on a PC |
+| The match file, format 2, read and drawn | | On a PC, the owner's 48 files; one on the Tab5 |
+| A drawn page in 80 to 115 ms, a scroll frame in 22 ms, a tap drawing only what it changes | | On the Tab5 |
+| Shared with the unit: the Kestrel service, Wi-Fi, the update, the settings' storage, the remote control's core | | Both devices; the remote control's core not yet on a unit |

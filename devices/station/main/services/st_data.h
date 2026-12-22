@@ -77,7 +77,7 @@ bool st_data_has_stage(int i);
 /* Each stage of it, as the station uses it */
 void st_data_stage(int i, st_stage_t *out);
 
-/* The stage Enter opens: the first not yet sent */
+/* The stage Enter opens: the first not yet sent, one that can't be planned only when no other is left */
 int st_data_next(void);
 
 /* A target's range, found at the stage (typed), kept beside the match file; false when it can't be saved */
@@ -132,8 +132,21 @@ void st_data_pulled(void);
 /* The stage that just landed on the rifle, once: for the tick drawn in (35.11); -1 after */
 int st_data_landed(void);
 
-/* Called after the station's data changed outside a page (a Pull, the wind): the UI makes its page again */
-void st_data_on_change(void (*cb)(void));
+/* Called after the station's data changed outside a page (a Pull, the wind, an agent's write): the UI makes its page
+ * again; `replaced` when the match in use is another, or another edition, or none: the UI starts again from it */
+void st_data_on_change(void (*cb)(bool replaced));
+
+/* Tell the UI the data changed outside a page (st_data_on_change) */
+void st_data_tell(bool replaced);
+
+/* For the agent's interface (st_api): another match loaded in place of the one in use, which is kept aside whole and
+ * put back by st_data_give_back(), so the screens never see it. False, with why, when it can't be read; nothing
+ * changes then. Not nested. In the task the screens use (the LVGL lock held). */
+bool st_data_borrow(const char *name, char *problem, int len);
+void st_data_give_back(void);
+
+/* No match in use: the one loaded is let go (an agent removed it) */
+void st_data_unload(void);
 
 /* The match in use's checks (35.9: "8 to check" beside Load a match) */
 void st_data_checks(st_summary_t *out);

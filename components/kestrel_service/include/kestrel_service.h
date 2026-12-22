@@ -238,6 +238,13 @@ typedef struct {
 void kestrel_stream_set(bool wanted);
 
 /**
+ * @brief Let the stream run in phone mode too: connected to the Kestrel picked, as the phone app is. A pull, a search
+ * or any other job is then not refused while it runs: the stream gives the radio up for it and comes back after it.
+ * Off unless a device asks for it at start (the planning station, ADR-035)
+ */
+void kestrel_stream_as_phone(bool allowed);
+
+/**
  * @brief The unit goes idle (true) or wakes (false): Bluetooth is off while idle, and a wanted stream starts again at
  * the wake. Going idle, it returns once Bluetooth is off; not with the LVGL lock held
  */

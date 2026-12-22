@@ -15,13 +15,20 @@ The station: an M5Stack Tab5, 1280 x 720 px on 5" (about 0.0865 mm a pixel, 110.
 
    | Look | Means | Never used for |
    |---|---|---|
-   | Pale fill (`CURRENT`) | where you are: the rail's part, the row whose page is open beside a list, the row being typed into, the shot being changed | chosen, in use, on |
+   | Pale fill (`CURRENT`) | where you are: the rail's part, the row whose page is open beside a list, the shot being changed | chosen, in use, on |
    | A tick, before the words | chosen or in use (a choice of a set, the rifle in use, the 2 min window) | where you are; status (a link, the battery); a check passed |
    | The orange ring | the keyboard's place, **shown only while keys are pressed**: the first key brings it on the screen's next step, a touch puts it away | anything on a touched screen |
+   | The input box, open: a box in orange, its name in orange, a cursor that blinks | what is typed goes here, now; the value it held marked whole while nothing is typed. One part for every page (`st_input` in `ui/core/st_kit.h`; its states on board 35.18) | a box nothing can be typed into: without the keyboard, only the one its numpad or keyboard types into |
+   | The switch (`st_switch_row`) | on or off, and the whole row is touched | a choice of two values that are not on and off |
+   | Three running dots after words (`ST_DOTS`) | work under way: waiting, joining, reading | an ellipsis in their place |
    | Solid orange | the screen's one main action | titles, values, picked things (a picked hour on the wind's ring included) |
    | A yellow tag (`tag()`) | look here: something missing, moved or to check | decoration, counts that need no action |
    | Red (`DANGER`) | can't be undone, and asks first | anything that can be undone |
    | Running dots (`WORKING`) | work under way (Waiting for Pull) | a state that is done |
+
+   No live effect over a page (LVGL's blur, a layer's opacity over much of the screen): the Tab5 draws in strips of 56 lines, and an effect that looks at its neighbours starts afresh at each. What needs one is made once into a picture (`st_backdrop_behind`).
+
+   Each look is one part in `ui/core` (`st_kit.h`, `st_frame.h`, `st_list.h`), and one function in the boards' kit: a page uses it and never draws its own. A look a page needs that is not there is added there first.
 
    A state is never colour alone: the tick and the tag are shapes, red has its words. Information (a brief, the wind in use, a total) has no fill and no outline, so nothing looks pressed or picked that is not. Status is never a tick, whose absence nobody sees. A link (the rail's Rifle and Kestrel) is its icon, a colour and a shape: grey with a slash, not connected; orange, connected and quiet; green with two waves, messages flowing, steady, never blinking (`link_line()`). Green is used for nothing else. The battery is plain, and a tag when low ("12%"). A value's source is caption words ("by hand", "typed", "aimed"), not a tag. What a file holds is plain words, what it lacks a tag; nothing is marked for passing. In a picture, orange draws the wind in use, as a line, never a fill. No row carries a ›: a grey card is already a button. A picture of the stage (From above, the wind's ring) sits on a panel, `panel()`: white with a thin grey edge, so it stands out from the page and is neither a button (grey fill) nor a choice (pale fill, tick). Boards draw the station touched, so no ring shows; `keys_in_use()` draws a screen as it is with keys (35.8, 35.11).
 4. **One main action, top right.** The screen's next step, in orange, in the header's trailing corner (as an iPad's navigation bar). It is what the stage lacks first (Find ranges, Wind); a stage's card says the same lack as a tag (Ranges?), then Send. A button that can't act is not drawn; a step that can't be taken says why in its place.

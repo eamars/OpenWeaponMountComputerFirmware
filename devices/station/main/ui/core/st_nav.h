@@ -6,8 +6,8 @@
  * The first page is the root: every place opens on top of it, and Back leads to it (35.0, 35.18).
  *
  * The keys (35.8): one focus, an orange ring outside the edge, shown only while keys are in use (a touch hides it).
- * The arrows move it to the nearest focusable thing that way; Enter presses it (a page starts on its main action);
- * Esc goes back; Tab from the rail to the content and back; a letter opens one of the first page's places (M, W, R,
+ * The arrows move it to the nearest focusable thing that way; Enter presses it (a page starts on its next step);
+ * Esc goes back; Tab from the content to the page's actions and back; a letter opens one of the first page's places (M, W, R,
  * S) and changes nothing.
  */
 #pragma once
@@ -21,6 +21,7 @@ typedef struct {
     const char *name;                       /* for opening by path: "stage" in "stage/4" */
     void (*build)(lv_obj_t *scr, int arg);  /* makes the page in scr, 1280 x 720 */
     bool (*key)(uint32_t key, int arg);     /* a key the page takes itself; NULL for none */
+    void (*left)(void);                     /* another page comes in its place, whichever way; NULL for nothing to end */
 } st_page_t;
 
 /* Starts on the first page, home, and on first over it (NULL: home alone), in the display's active screen */
@@ -38,8 +39,17 @@ void st_nav_back(void);
 /* The page in view made again with another argument (a page of a long list), in its place */
 void st_nav_replace(int arg);
 
-/* The page made again from the services (after a change of data) */
+/* The page made again from the services, for a tap or a key that changed something */
 void st_nav_refresh(void);
+
+/* As it, when the page changes by itself (new data, a second gone by): once no finger is down, as a button made again
+ * under a finger would lose its tap, and no dialog is open over it, which shows the page as it was */
+void st_nav_changed(void);
+
+/* While a page is built, before it reads what it shows: it is made again when what now() returns has changed, looked at
+ * every ms. One for each page */
+void st_nav_watch(lv_obj_t *scr, uint32_t (*now)(void), uint32_t ms);
+
 /* How long the last page took to build, before it was drawn (the remote control's `perf`) */
 uint32_t st_nav_build_ms(void);
 
@@ -55,7 +65,7 @@ bool st_nav_open(const char *path);
 /* Registers a page for st_nav_open */
 void st_nav_register(const st_page_t *page);
 
-/* The page in view and its argument */
+/* The page in view and its argument; NULL before the first (st_start) */
 const st_page_t *st_nav_current(int *arg);
 
 /* While a page is built, once its rows are in it: a list that scrolls. Made again in place (a tap, a key, new data),
@@ -67,6 +77,21 @@ void st_nav_list(lv_obj_t *list, lv_obj_t *shown);
  * touch changes changes in its place: a list keeps the order it opened with until the page is left. */
 bool st_nav_again(void);
 
+/* While a page is built: a part of it made by its own function, make(box, arg), into a box the page's size (so its
+ * objects are placed as on the page), in parent. Returns its handle for st_nav_part_again, or -1 when it could not be
+ * a part (within another, or too many): then it is made as the page's own. */
+int st_nav_part(lv_obj_t *parent, void (*make)(lv_obj_t *box, int arg), int arg);
+
+/* The part made again, alone, once the tap or key that asks is done: only it is drawn again; its focus, its lists'
+ * scroll and its actions stay where they were. A part of a page since made anew is left alone. */
+void st_nav_part_again(int part);
+
+/* The part being made, or -1: the page itself (for the frame's actions) */
+int st_nav_making(void);
+
 /* While a page is built: a thing the keys can reach, in reading order; `first` is where the focus starts */
 void st_focus_add(lv_obj_t *obj, bool first);
+
+/* The thing the keys are on, ringed or not yet; NULL for none */
+lv_obj_t *st_focus_on(void);
 

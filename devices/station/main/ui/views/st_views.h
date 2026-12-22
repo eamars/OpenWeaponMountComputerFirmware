@@ -19,7 +19,18 @@ extern const st_page_t st_page_add_rifle;  /* 35.5 adding a rifle: from a Kestre
 extern const st_page_t st_page_kestrel_read; /* 35.5 a Kestrel 5700's guns, read to keep */
 extern const st_page_t st_page_kestrel_link; /* 35.5 waiting for Kestrel LiNK as a Kestrel */
 extern const st_page_t st_page_load;       /* 35.6 loading a match */
-extern const st_page_t st_page_settings;   /* 35.12, a proposal: the page is empty until it is decided */
+extern const st_page_t st_page_settings;   /* 35.12, the station's own settings */
+extern const st_page_t st_page_network;    /* 35.25 one network: its password and settings, whichever way it is come to */
+extern const st_page_t st_page_phone;      /* 35.25 Wi-Fi set up with a phone */
+
+/* Settings' Wi-Fi (35.25): the switch, the networks heard, the ways to add one; what it is made again for; and the group
+ * opened anew, its list sorted afresh */
+void st_wifi_group(lv_obj_t *scr);
+uint32_t st_wifi_now(void);
+void st_wifi_opened(void);
+
+/* A number that changes when words do, taken on from another's (0 for the first) */
+uint32_t st_words_hash(uint32_t from, const char *words);
 
 /* "Stage 4 • Port holes": the stage's word, its id and its name */
 void st_stage_title(int stage, char *out, int len);

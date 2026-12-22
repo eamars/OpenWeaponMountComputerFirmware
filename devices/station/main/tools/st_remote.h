@@ -4,9 +4,12 @@
  * the screen comes first as "@snap <w> <h> rgb565rle" and numbered base64 "@sd <i>" lines. Commands: help, state,
  * snap, snap line <i> (one data line of the last snap again), tap <x> <y> [ms], swipe <x0> <y0> <x1> <y1> <ms>,
  * perf start then perf (the frames drawn since, their mean and longest time), key <name>, open <page>, rot <1|3>,
- * ls [path], lastreset, reboot; the hardware: power [fast 0|1 | usb 0|1 | regs], motion [cal],
- * time [set YYYY-MM-DD HH:MM], beep [hz ms], keyboard; the Kestrel: kestrel [find | pick <i> | guns | receive | stop];
- * Wi-Fi and the update: wifi [on | off | forget], ota [check | install].
+ * ls [path], lastreset, reboot; sleep [ms] (the screen dark as Sleep after makes it, touched ms later, and the
+ * backlight every 25 ms, 0 to 1023); the hardware: power [fast 0|1 | usb 0|1 | regs], motion [cal],
+ * time [set YYYY-MM-DD HH:MM], beep [hz ms], keyboard, touch [burst <x> <y> <n> <ms>] (its counts; n quick taps queued
+ * as a finger's); the Kestrel: kestrel [find | pick <i> | guns | receive | stop]; the weather and the wind in use, their
+ * source and the Kestrel's stream: weather [kestrel | hand];
+ * Wi-Fi and the update: wifi [on | off], ota [check | install].
  */
 #pragma once
 

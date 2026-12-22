@@ -27,6 +27,21 @@ void wifi_port_checkpoint(const char *where) {
 void wifi_port_radio_up(void) {
 }
 
+/* No server of its own on port 80 */
+void wifi_port_setup_http(bool taken) {
+    (void)taken;
+}
+
+/* One network, given by the phone and kept by the radio, as the unit's */
+bool wifi_port_keeps_networks(void) {
+    return false;
+}
+
+esp_err_t wifi_port_networks_open(nvs_handle_t *h) {
+    (void)h;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
 esp_err_t tm_network_start(void) {
     return wifi_init();
 }

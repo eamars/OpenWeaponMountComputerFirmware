@@ -25,6 +25,10 @@ static inline void st_copy(char *dst, size_t size, const char *src) {
     dst[n] = 0;
 }
 
+/* A held key steps on after ST_KEY_REPEAT_AFTER_MS, then every ST_KEY_REPEAT_MS: the keyboard's and the screen's */
+#define ST_KEY_REPEAT_AFTER_MS 400
+#define ST_KEY_REPEAT_MS 80
+
 typedef enum { ST_LINK_OFF, ST_LINK_QUIET, ST_LINK_LIVE } st_link_t;
 typedef enum { ST_LINK_RIFLE, ST_LINK_KESTREL } st_link_which_t;
 
@@ -56,8 +60,8 @@ int st_platform_battery(void);
 st_wind_t st_platform_wind(void);
 
 /* The wind typed by hand (the weather By hand, 35.4; the stage's Wind, 35.3): it is the wind in use until the source
- * gives another */
-void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg);
+ * gives another. has_line: from_deg is still counted from the line the Kestrel read it against (line_deg) */
+void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg, bool has_line, double line_deg);
 
 /* Where the station points, from its own motion sensor: yaw in its own frame (degrees clockwise, its zero wherever it
  * started) and the inclination of its back (up positive). North turns the yaw into a bearing. */
@@ -89,7 +93,8 @@ bool st_platform_key(uint32_t *key);
 typedef enum { ST_W_TEMPERATURE, ST_W_PRESSURE, ST_W_HUMIDITY, ST_W_LATITUDE, ST_W_N } st_weather_value_t;
 typedef struct {
     bool kestrel;               /* the source: the Kestrel; else by hand */
-    char device[24];            /* the Kestrel's model, "Kestrel 5700" */
+    char device[24];            /* the Kestrel's name */
+    char state[32];             /* from the Kestrel: why no reading comes now ("connecting"), "" while they do */
     int age_s;                  /* since its last reading; -1 never */
     bool meter;                 /* the wind from a wind meter, a reading each second */
     bool known[ST_W_N];
@@ -98,6 +103,13 @@ typedef struct {
 } st_weather_t;
 st_weather_t st_platform_weather(void);
 void st_platform_set_weather_source(bool kestrel);
+
+/* The wind read from the Kestrel for a stage (Read, 35.3): its side of the Kestrel's own line put on the stage's, as the
+ * unit does, or as the Kestrel has it without one. At once while readings come, else the Kestrel is asked once; it is
+ * then the wind in use, as one typed */
+typedef enum { ST_READ_IDLE, ST_READ_WORKING, ST_READ_FAILED } st_read_t;
+void st_platform_read_wind(bool has_line, double line_deg);
+st_read_t st_platform_read_wind_state(void);
 
 /* The wind's readings of the last ten minutes, oldest first: how long ago, its speed, where it came from (a Kestrel's
  * reading may have no bearing) */
@@ -115,11 +127,24 @@ void st_platform_date(char out[11]);
 void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx);
 bool st_platform_mkdir(const char *folder);
 
+/* An empty folder removed; true when it is gone */
+bool st_platform_rmdir(const char *folder);
+
+/* True when the path is a folder */
+bool st_platform_is_folder(const char *path);
+
 /* The station's name on the network, "owmc-station-1234567.local", or "" while it is not on Wi-Fi */
 void st_platform_host(char out[64]);
 
 /* A large block that lives as long as the station runs (a picture made once): in PSRAM on the Tab5. NULL when none */
 void *st_platform_big(size_t size);
+
+/* What the screen shows now, 1280 x 720 in RGB565, into px from st_platform_big; false when it can't be had */
+bool st_platform_shown(uint16_t *px);
+
+/* The same where it stands, to read a part or a mean of it: the pixel at x, y is at [x * right + y * down] from what is
+ * returned, as the panel may be turned; NULL when it can't be had. Good until something is drawn */
+const uint16_t *st_platform_screen(int *right, int *down);
 
 /* The station's own settings, kept off the card: a short string by name; false when not set */
 bool st_platform_setting(const char *name, char *out, size_t len);
@@ -157,10 +182,11 @@ bool st_platform_motion_calibrate(void);
 void st_platform_beep(int hz, int ms);
 void st_platform_set_volume(int percent);
 
-/* The screen: its brightness in percent */
+/* The screen: its brightness in percent; it fades to it */
 void st_platform_set_brightness(int percent);
 
-/* The screen lit (as bright as set) or dark, for Settings' Sleep after */
+/* The screen lit (as bright as set) or dark, for the start and Settings' Sleep after: it fades there, from wherever a
+ * fade under way has got to, and the pages go on meanwhile */
 void st_platform_screen_on(bool on);
 
 /* The firmware's version, "v1.5.0-140-g68dfcb3" */
@@ -168,6 +194,13 @@ void st_platform_version(char out[40]);
 
 /* The card's room in GB; false with no card */
 bool st_platform_card_space(double *free_gb, double *total_gb);
+
+/* The applications on the card, for the loader to start in the station's place (ADR-035, step 9): how many, their names
+ * in `names`, "M5Stack demo, Planning station". -1 when no loader is in the flash */
+int st_platform_apps(char *names, size_t len);
+
+/* The station closed, the loader's list opened in its place */
+void st_platform_open_apps(void);
 
 /* ---- Wi-Fi and the update (the unit's, shared: components/wifi_service, components/ota_update) ------------------ */
 
@@ -177,6 +210,7 @@ typedef struct {
     char state[16];
     bool on;                /* the user's switch */
     bool set_up;            /* a network is known */
+    char name[33];          /* the network joined, or being joined */
     char host[32];          /* owmc-station-<n>, its name on the network (.local) */
     char address[16];       /* while connected */
     char setup_name[24];    /* while setting up: the network the station opens, and its proof of possession */
@@ -185,7 +219,43 @@ typedef struct {
 
 st_wifi_t st_platform_wifi(void);
 void st_platform_wifi_on(bool on);
-void st_platform_wifi_forget(void);
+
+/* The networks: those the station hears, and those it joined before. The one joined first, then the strongest; the ones
+ * not heard now last */
+#define ST_NETWORKS_MAX 40
+typedef struct {
+    char name[33];
+    int strength;           /* 1 to 3; 0: not heard now */
+    bool locked;            /* it asks for a password */
+    char security[16];      /* "WPA2"; empty while it is not heard */
+    bool known;             /* joined before: its password is kept, in the station only */
+    bool by_itself;         /* joined whenever it is heard */
+    bool joined;            /* now */
+} st_network_t;
+int st_platform_networks(st_network_t *out, int max);
+
+/* Listens again, unless it did in the last seconds: asked for while the list is in view */
+void st_platform_networks_hear(void);
+
+/* Joins a network: with a password typed, or NULL for the one kept (none for an open one). hidden: it does not say its
+ * name, so it need not be heard first. Kept once it is joined; if it is not, the station goes back to one it knows. */
+void st_platform_network_join(const char *name, const char *password, bool by_itself, bool hidden);
+
+/* How the last join asked for went, and which network it was for */
+typedef enum {
+    ST_JOIN_NONE, ST_JOIN_WORKING, ST_JOIN_DONE,
+    ST_JOIN_PASSWORD,       /* not let in: its password */
+    ST_JOIN_NOT_HEARD,
+    ST_JOIN_FAILED,         /* no answer, or no address given */
+} st_join_t;
+st_join_t st_platform_network_joining(char name[33]);
+
+void st_platform_network_by_itself(const char *name, bool on);
+void st_platform_network_forget(const char *name);
+
+/* The phone's way: while it is on the station opens a network of its own (state "setting up"), where the phone's app
+ * gives it one; it leaves the network it is on meanwhile */
+void st_platform_wifi_phone(bool on);
 
 /* The update as Settings shows it. state: "waiting" (for Wi-Fi), "checking", "none" (up to date), "no answer",
  * "offered", "installing", "installed" (restart to run it), "failed" */

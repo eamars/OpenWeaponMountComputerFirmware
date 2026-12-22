@@ -1,0 +1,5 @@
+# The loader's own, at the flash's end (components/st_boot/include/st_boot.h); the app before it has its own table at 0x8000
+# Name,     Type, SubType, Offset,   Size
+nvs,        data, nvs,     0xe61000, 0x6000
+phy_init,   data, phy,     0xe67000, 0x1000
+loader,     app,  factory, 0xe70000, 0x190000

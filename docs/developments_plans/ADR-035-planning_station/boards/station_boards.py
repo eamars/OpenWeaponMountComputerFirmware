@@ -144,11 +144,13 @@ SKINS = {
     "claude": dict(colours=["#f3e3cb", "#fffaf2", "#ffd2a3", "#c4603f", "#d9465f", "#2a2024", "#6e5a52", "#c8611e",
                             "#3d2f2c", "#a8907e", "#a8907e", "#a8907e", "#e0c9a8", "#ecd5b4", "#b4652c", "#6e5a52",
                             "#4a3a38", "#ffe9d9", "#fffdf8", "#fffaf2", "#f08a3c"],
-                   face_field="#f0c27a", load_art="claude_tablet.png", rail_art="claude_rail.jpg"),
+                   face_field="#f0c27a", load_art="claude_tablet.png", rail_art="claude_rail.jpg",
+                   band_art="claude_band.jpg"),
     "deepseek": dict(colours=["#e3eaf7", "#f5f9ff", "#c9d8ff", "#4361f0", "#d9435f", "#1b2550", "#4f5d86", "#3651d6",
                               "#24305e", "#8fa2d8", "#8fa2d8", "#8fa2d8", "#b9c8f5", "#d6e0fb", "#3651d6", "#4f5d86",
                               "#2f3a66", "#dfe8ff", "#ffffff", "#f3f8ff", "#4d6bfe"],
-                     face_field="#c8ecff", load_art="deepseek_tablet.png", rail_art="deepseek_rail.jpg"),
+                     face_field="#c8ecff", load_art="deepseek_tablet.png", rail_art="deepseek_rail.jpg",
+                     band_art="deepseek_band.jpg"),
 }
 HEX6 = re.compile(r"#[0-9a-fA-F]{6}(?![0-9a-fA-F])")
 
@@ -240,15 +242,33 @@ def paper(alpha=1.0):
     return f"rgba({int(c[1:3], 16)},{int(c[3:5], 16)},{int(c[5:7], 16)},{alpha})"
 
 
-def status_veil(top):
-    """In her skin, under the status lines from top (the first line's): her paper fading in over the line above, so
-    the words read on her picture however many lines there are. On Standard the rail is glass and needs none."""
+def veil(x, y, w, h):
+    """In her skin, her paper behind words that lie on her band, so they read on her picture; Standard needs none."""
     if SKIN == "standard":
         return ""
-    x, y, w, h = RAIL_GLASS
-    t = max(top - 48, 452)                       # never over the fourth action (to 448)
-    return (f'<div style="position:absolute;left:{x + 3}px;top:{t}px;width:{w - 6}px;height:{y + h - 3 - t}px;'
-            f'border-radius:0 0 19px 19px;background:linear-gradient({paper(0)},{paper(0.86)} {top - t}px)"></div>')
+    return (f'<div style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:22px;'
+            f'background:{paper(0.82)}"></div>')
+
+
+BAND_H = 128                             # her band: behind the top row, 1280 x 128 (35.21)
+BAND_FADE = 56                           # its foot fades into the page: no edge for a button or a tile to meet
+_BAND = {}
+
+
+def band_uri():
+    """Her band in her mood (35.20), as the boards carry it: her world in landscape, her face after the title."""
+    import base64
+    import io
+    from PIL import Image
+    key = (SKIN, RAIL_MOOD)
+    if key not in _BAND:
+        art = SKINS[SKIN]["band_art"].replace(".jpg", f"_{RAIL_MOOD}.jpg" if RAIL_MOOD else ".jpg")
+        img = Image.open(EDITIONS / "art" / art).convert("RGB")
+        img = img.resize((W, W * img.height // img.width), Image.LANCZOS).crop((0, 0, W, BAND_H))   # her head kept
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=88)
+        _BAND[key] = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+    return _BAND[key]
 
 
 def _backdrop_made():
@@ -315,23 +335,26 @@ def raised():
 
 
 def art_style():
-    """Her rail's picture for a board's page, once: every screen on the board shows it."""
-    return "" if SKIN == "standard" else f'<style>.rail-art{{background:url({backdrop()[1]}) 0 0/100% 100%}}</style>'
+    """Her band for a board's page, once: every screen on the board shows it."""
+    return "" if SKIN == "standard" else f'<style>.band-art{{background:url({band_uri()}) 0 0/100% 100%}}</style>'
 
 
 def screen(inner):
+    """A screen without the rail (35.21): the page's material under everything; in her skin her band behind the top
+    row, fading into the page at its foot."""
     SMALL.extend(int(n) for n in re.findall(r"font-size:(\d+)px", inner) if int(n) < CAP)
-    page, rail_glass = backdrop()
-    x, y, w, h = RAIL_GLASS
+    page = backdrop()[0]
     page_ = (f'<div style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;border-radius:inherit;'
              f'background:url({page}) 0 0/100% 100%"></div>')
-    art = 'class="rail-art" ' if SKIN != "standard" and not RAIL_MOOD else ""   # her picture: once in the page
-    # (art_style); a screen in one of her moods (35.20) carries its own
-    glass_ = (f'<div {art}style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:22px;'
-              f'box-sizing:border-box;{"" if art else f"background:url({rail_glass}) 0 0/100% 100%;"}'
-              f'border:{glass_edge()};box-shadow:0 2px 12px rgba(0,0,0,0.12)"></div>')
+    band = ""
+    if SKIN != "standard":
+        art = 'class="band-art" ' if not RAIL_MOOD else ""     # her band: once in the page (art_style); a screen
+        # in one of her moods (35.20) carries its own
+        band = (f'<div {art}style="position:absolute;left:0;top:0;width:{W}px;height:{BAND_H}px;'
+                f'border-radius:6px 6px 0 0;{"" if art else f"background:url({band_uri()}) 0 0/100% 100%;"}'
+                f'-webkit-mask:linear-gradient(#000 {BAND_H - BAND_FADE}px,transparent)"></div>')
     return themed(f'<div class="scr" data-bd="1" style="position:relative;padding:0;width:{W}px;height:{H}px;border-radius:6px;'
-                  f'color:#fff">{page_}{glass_}{inner}</div>')
+                  f'color:#fff">{page_}{band}{inner}</div>')
 
 
 def card(x, y, w, h, inner="", bg=GREY, ring=False, style="", focus=False, tap=True):
@@ -418,6 +441,38 @@ RAIL = [("match", "Match"), ("weather", "Weather"), ("rifles", "Rifles"), ("sett
 
 LIVE = "#8bc34a"                        # messages flowing on a link: the one use of green (light theme: #2e7d32)
 OFF = CAPTION                           # a link not connected: the caption grey, dark enough in sun
+
+
+def wifi_arcs(c, lit=3):
+    """Wi-Fi's one symbol, its dot and three arcs (make_icons.py, wifi): as a network's strength, the arcs past `lit`
+    faint."""
+    arcs = ("M9 16 Q12 13 15 16", "M5.5 12.5 Q12 6.5 18.5 12.5", "M2 9 Q12 0 22 9")
+    return "".join(f'<path d="{d}" fill="none" stroke="{c}" stroke-width="2.4" stroke-linecap="round" '
+                   f'opacity="{1 if i < lit else 0.25}"></path>' for i, d in enumerate(arcs)) + (
+        f'<circle cx="12" cy="19.5" r="2" fill="{c}" opacity="{1 if lit else 0.25}"></circle>')
+
+
+def strength(n, lock=False):
+    """How strongly a network is heard, one arc to three; a lock when it asks for a password."""
+    padlock = ('<svg width="26" height="32" viewBox="0 0 26 32" style="display:block" aria-hidden="true">'
+               '<rect x="3" y="14" width="20" height="15" rx="3" fill="#fff"></rect><path d="M7.5 14 L7.5 9 Q7.5 3 13 3 '
+               'Q18.5 3 18.5 9 L18.5 14" fill="none" stroke="#fff" stroke-width="3"></path></svg>' if lock else
+               '<div style="width:26px"></div>')
+    return f'<div style="display:flex;align-items:center;gap:16px">{padlock}{_svg(40, wifi_arcs("#fff", n))}</div>'
+
+
+def switch(on):
+    """On or off, the one look for it (st_switch): where the knob stands, and its colour."""
+    return (f'<svg width="104" height="56" viewBox="0 0 104 56" style="display:block" aria-hidden="true">'
+            f'<rect width="104" height="56" rx="28" fill="{ORANGE if on else "#757575"}"></rect>'
+            f'<circle cx="{76 if on else 28}" cy="28" r="22" fill="{ON}"></circle></svg>')
+
+
+def switch_row(x, y, w, words, on, sub=""):
+    """The whole row is touched, not only its switch (st_switch_row)."""
+    left = stacked([(words, BODY, "#fff")] + ([(sub, CAP, CAPTION)] if sub else []), pad=0)
+    return card(x, y, w, 96, f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
+                             f'padding:0 20px;box-sizing:border-box"><div>{left}</div>{switch(on)}</div>')
 
 
 def link_line(name, state):
@@ -740,7 +795,20 @@ REF = 232                               # T1, the first aimed: down the range on
 LW3 = 560
 KX3, KW3 = X0 + LW3 + GAP, CW - LW3 - GAP
 NORTH_WORDS = "rifle • 4 min ago"
-CURSOR = f'<span style="color:{ORANGE}">|</span>'
+# The one input box (st_input in the firmware). Open, what is typed goes into it: a box round it, its name in the box's
+# colour, a cursor that blinks; a value it held is marked whole, as the first key typed replaces it
+CURSOR = (f'<span style="display:inline-block;width:4px;height:1.15em;vertical-align:-0.2em;margin:0 3px;border-radius:2px;'
+          f'background:{ORANGE}"></span>')
+OPEN_LOOK = f"background:#fffffe;box-shadow:inset 0 0 0 4px {ORANGE};"
+
+
+def kept(value):
+    return f'<span style="background:{CURRENT}">{value}</span>{CURSOR}'
+
+
+def typed_within(value, unit):
+    """A value typed where it stands in a line of words: a target's range in its row."""
+    return (f'<span style="display:inline-block;padding:0 8px;border-radius:10px;{OPEN_LOOK}">{value}{CURSOR}{unit}</span>')
 
 
 def unit_clock(rel):
@@ -757,7 +825,7 @@ def target_holds(r, brg):
 
 def target_row(x, y, w, h, t, current=False, typing=None, north=True):
     tid, r, brg, how, _ = t
-    rng = f"{typing}{CURSOR} m" if typing is not None else f"{r} m" if r else tag("Range?", CAP)
+    rng = typed_within(typing, " m") if typing is not None else f"{r} m" if r else tag("Range?", CAP)
     if brg is None:
         where, how = "", "not aimed"
     elif north:
@@ -783,9 +851,20 @@ def field_row(x, y, w, h, caption, value, current=False, typing=False, sub=""):
     shown = f"{value}{CURSOR}" if typing else value
     right = stacked([(shown, VALUE, "#fff")] + ([(sub, CAP, CAPTION)] if sub else []), pad=0, align="flex-end")
     inner = (f'<div style="height:100%;display:flex;align-items:center;padding:0 20px;box-sizing:border-box;'
-             f'justify-content:space-between;gap:16px"><div style="font-size:{BODY}px;white-space:nowrap">{caption}'
+             f'justify-content:space-between;gap:16px"><div style="font-size:{BODY}px;white-space:nowrap;'
+             f'{f"color:{ORANGE}" if typing else ""}">{caption}'
              f'</div><div style="min-width:0">{right}</div></div>')
+    if typing:
+        return card(x, y, w, h, inner, "#fffffe", style=OPEN_LOOK)
     return card(x, y, w, h, inner, CURRENT if current else GREY, focus=current)
+
+
+def input_box(x, y, w, caption, value, typing=False, refused=""):
+    """An input box with its name over what is typed (st_input, over): the weather's values, a password, a name."""
+    top = tag(refused, CAP, pad=6) if refused else caption
+    lines = stacked([(top, CAP, ORANGE if typing else CAPTION), (f"{value}{CURSOR}" if typing else value or "&nbsp;",
+                                                                 VALUE, "#fff")])
+    return card(x, y, w, 96, lines, "#fffffe" if typing else GREY, style=OPEN_LOOK if typing else "")
 
 
 def from_above(w, h, targets=KYL, needle=None, north=True):
@@ -973,9 +1052,8 @@ REMOVED = [("6.5cm-140-26 old barrel", "6.5 Creedmoor • removed 30 Nov"), ("22
 
 
 def find_box(x, y, w, typed, count):
-    words = (f'{typed}<span style="color:{ORANGE}">|</span>' if typed else
-             f'<span style="color:{CAPTION}">Type to find a rifle</span>')
-    return card(x, y, w, 96, f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
+    words = f'{typed}{CURSOR}' if typed else f'{CURSOR}<span style="color:{CAPTION}">Find a rifle</span>'
+    return card(x, y, w, 96, bg="#fffffe", style=OPEN_LOOK, inner=f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;'
                              f'padding:0 20px;font-size:{BODY}px"><div>{words}</div><div style="font-size:{CAP}px;'
                              f'color:{CAPTION}">{count}</div></div>')
 

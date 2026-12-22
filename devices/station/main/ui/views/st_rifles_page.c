@@ -22,7 +22,7 @@
 static struct {
     char find[24];              /* typed to find a rifle */
     char before[24];            /* what it was as the screen's keyboard opened: Cancel puts it back */
-    bool keyboard;              /* the screen's keyboard up: the find box touched (35.18) */
+    bool keyboard;              /* the screen's keyboard up: the find box touched while the keyboard is missing */
     char open[48];              /* the rifle open beside the list */
     char removed_open[48];      /* the removed rifle open */
 } s_r;
@@ -171,7 +171,7 @@ static void values(lv_obj_t *scr, const st_rifle_t *r, bool all) {
 
 static void find_tap(void *arg) {
     (void)arg;
-    if (st_tap_by_touch()) {                    /* reached by the keys, it is typed into as it stands */
+    if (!st_platform_keyboard()) {              /* else it is typed into as it stands */
         st_copy(s_r.before, sizeof s_r.before, s_r.find);
         s_r.keyboard = true;
         st_nav_refresh();
@@ -191,7 +191,7 @@ static void keyboard_key(uint32_t k) {
         st_nav_refresh();
         return;
     }
-    key(k, -1);
+    key(k, 0);
 }
 
 static void show_all_tap(void *arg) {
@@ -203,10 +203,30 @@ static void show_all_tap(void *arg) {
 
 static void build_list(lv_obj_t *scr, int arg);
 
-static void build(lv_obj_t *scr, int arg) {
-    build_list(scr, arg);
+/* An action as a page lists them before placing them in its row */
+typedef struct {
+    const char *label, *sub;
+    void (*tap)(void *arg);
+} act_t;
+static int s_list_part = -1;                   /* the list and its rifle, made again as words are typed */
+
+/* A key typed into Find: the list and the keyboard's words drawn again, not the page */
+static void typed(void) {
+    if (s_list_part < 0) {
+        st_nav_refresh();
+        return;
+    }
+    st_nav_part_again(s_list_part);
     if (s_r.keyboard) {
-        st_keyboard(scr, "Find a rifle", s_r.find, keyboard_key);
+        st_keyboard_typed(s_r.find);
+    }
+}
+
+static void build(lv_obj_t *scr, int arg) {
+    s_list_part = st_nav_part(scr, build_list, arg);
+    s_r.keyboard = s_r.keyboard && !st_platform_keyboard();
+    if (s_r.keyboard) {
+        st_keyboard(scr, "Find a rifle", s_r.find, "OK", keyboard_key);
     }
 }
 
@@ -238,40 +258,36 @@ static void build_list(lv_obj_t *scr, int arg) {
 
     bool none = s_r.find[0] && n_shown == 0;   /* what is typed matches no rifle (35.5) */
 
-    /* the rail: Use this rifle and Remove, unless it is the one in use (its tick says so); Show all, while nothing is
-     * found; Removed, while any is there */
-    int a = 0;
-    if (open >= 0 && !this_in_use) {
-        st_on_tap(st_rail_action(scr, a++, "Use this rifle", NULL, true), use_tap, NULL);
-    }
-    char all[24];
+    /* the actions: Add a rifle; Remove, unless it is the one in use (its tick says so); Removed, while any is there;
+     * last the page's next step, Use this rifle, or Show all while nothing is found */
+    char all[24], removed[24];
     snprintf(all, sizeof all, "%d rifle%s", n, n == 1 ? "" : "s");
-    if (none) {
-        st_on_tap(st_rail_action(scr, a++, "Show all", all, true), show_all_tap, NULL);
-    }
-    bool add_main = a == 0;                     /* the main action when nothing else is */
-    st_on_tap(st_rail_action(scr, a++, "Add a rifle", NULL, add_main), add_tap, NULL);
+    snprintf(removed, sizeof removed, "%d rifle%s", n_removed, n_removed == 1 ? "" : "s");
+    act_t acts[4];
+    int n_acts = 0;
+    acts[n_acts++] = (act_t){"Add a rifle", NULL, add_tap};
     if (open >= 0 && !this_in_use && !none) {
-        st_on_tap(st_rail_action(scr, a++, "Remove", "this rifle", false), remove_tap, NULL);
+        acts[n_acts++] = (act_t){"Remove", "this rifle", remove_tap};
     }
     if (n_removed > 0) {
-        char sub[24];
-        snprintf(sub, sizeof sub, "%d rifle%s", n_removed, n_removed == 1 ? "" : "s");
-        st_on_tap(st_rail_action(scr, a++, "Removed", sub, false), removed_tap, NULL);
+        acts[n_acts++] = (act_t){"Removed", removed, removed_tap};
+    }
+    bool next = none || (open >= 0 && !this_in_use);
+    if (none) {
+        acts[n_acts++] = (act_t){"Show all", all, show_all_tap};
+    } else if (open >= 0 && !this_in_use) {
+        acts[n_acts++] = (act_t){"Use this rifle", NULL, use_tap};
+    }
+    for (int i = 0; i < n_acts; i++) {
+        st_on_tap(st_action(scr, i, n_acts, acts[i].label, acts[i].sub, next && i == n_acts - 1), acts[i].tap, NULL);
     }
 
     /* found by typing, then the list */
-    lv_obj_t *find = st_card(scr, ST_CONTENT_X, ST_BODY_Y, ST_LIST_ROW_W, 96, st_c->card, true);
-    st_on_tap(find, find_tap, NULL);
-    if (s_r.find[0]) {
-        lv_obj_align(st_typed(find, s_r.find, NULL, ST_BODY, true), LV_ALIGN_LEFT_MID, 20, 0);
-        if (none) {
-            lv_obj_align(st_line(find, "none", ST_CAP, st_c->caption, 0), LV_ALIGN_RIGHT_MID, -20, 0);
-        }
-    } else {
-        lv_obj_align(st_line(find, "Type to find a rifle", ST_BODY, st_c->caption, 0), LV_ALIGN_LEFT_MID, 20, 0);
-    }
-    lv_obj_t *list = st_list(scr, ST_BODY_Y + 96 + ST_GAP);
+    /* with the keyboard on, every letter typed on this page goes into it: it is open */
+    st_on_tap(st_input(scr, ST_CONTENT_X, ST_BODY_Y, ST_LIST_ROW_W, 96, &(st_input_t){
+        .value = s_r.find, .hint = "Find a rifle", .sub = none ? "none" : NULL,
+        .open = s_r.keyboard || st_platform_keyboard(), .held = true}), find_tap, NULL);
+    lv_obj_t *list = st_list(scr, ST_BODY_Y + 96 + ST_GAP, st_list_foot(n_acts));
     lv_obj_t *open_row = NULL;
     for (int k = 0; k < n_shown; k++) {
         const st_rifle_t *r = &s_list[shown[k]];
@@ -282,7 +298,7 @@ static void build_list(lv_obj_t *scr, int arg) {
         lv_obj_t *row = st_list_row(list, k, r->name, line, any_in_use && strcmp(r->name, in_use.name) == 0,
                                     shown[k] == open);
         st_on_tap(row, open_tap, (void *)(intptr_t)shown[k]);
-        st_focus_add(row, a == 0 && shown[k] == open);
+        st_focus_add(row, !next && shown[k] == open);
         open_row = shown[k] == open ? row : open_row;
     }
     st_nav_list(list, open_row);
@@ -305,14 +321,7 @@ static void build_list(lv_obj_t *scr, int arg) {
 }
 
 static bool key(uint32_t k, int arg) {
-    bool closed = s_r.keyboard && arg >= 0;     /* a key on the keyboard closes the screen's: typing goes on in place */
-    if (closed) {
-        s_r.keyboard = false;
-        if (k == LV_KEY_ESC) {
-            st_nav_refresh();
-            return true;
-        }
-    }
+    (void)arg;
     size_t n = strlen(s_r.find);
     if (k >= 0x20 && k < 0x7f && (isalnum((int)k) || k == '.' || k == '-' || k == ' ')) {
         if (n + 1 < sizeof s_r.find) {
@@ -339,12 +348,9 @@ static bool key(uint32_t k, int arg) {
         at = at < 0 ? 0 : (at + (k == LV_KEY_UP ? n_shown - 1 : 1)) % n_shown;
         st_copy(s_r.open, sizeof s_r.open, s_list[shown[at]].name);
     } else {
-        if (closed) {
-            st_nav_refresh();
-        }
-        return closed;
+        return false;
     }
-    st_nav_refresh();
+    typed();
     return true;
 }
 
@@ -418,9 +424,9 @@ static void build_removed(lv_obj_t *scr, int arg) {
     if (at < 0) {
         return;
     }
-    st_on_tap(st_rail_action(scr, 0, "Put back", NULL, true), put_back_tap, NULL);
-    st_on_tap(st_rail_action(scr, 1, "Remove", "for good\xe2\x80\xa6", false), forget_tap, NULL);
-    lv_obj_t *list = st_list(scr, ST_BODY_Y);
+    st_on_tap(st_action(scr, 0, 2, "Remove", "for good\xe2\x80\xa6", false), forget_tap, NULL);
+    st_on_tap(st_action(scr, 1, 2, "Put back", NULL, true), put_back_tap, NULL);
+    lv_obj_t *list = st_list(scr, ST_BODY_Y, st_list_foot(2));
     lv_obj_t *open_row = NULL;
     for (int i = 0; i < n; i++) {
         char line[80], when[16], removed[24];
@@ -456,27 +462,11 @@ const st_page_t st_page_removed = {.name = "removed", .build = build_removed, .k
 
 /* ---- Add a rifle: from a Kestrel 5700, or from Kestrel LiNK (35.5) --------------------------------------------- */
 
-/* A page that shows the Kestrel's work redraws when its status changes: a timer on a box of the page, gone with it */
-static void watch_step(lv_timer_t *t) {
-    uint32_t *last = lv_timer_get_user_data(t);
+/* What the pages that show the Kestrel's work are made again for: its status */
+static uint32_t kestrel_now(void) {
     st_kestrel_status_t s;
     st_kestrel_status(&s);
-    if (s.seq != *last) {
-        *last = s.seq;
-        st_nav_refresh();
-    }
-}
-
-static void watch_gone(lv_event_t *e) {
-    lv_timer_delete(lv_event_get_user_data(e));
-}
-
-static void watch(lv_obj_t *scr, uint32_t seq) {
-    static uint32_t last;
-    last = seq;
-    lv_obj_t *anchor = st_box(scr, 0, 0, 1, 1);
-    lv_timer_t *t = lv_timer_create(watch_step, 250, &last);
-    lv_obj_add_event_cb(anchor, watch_gone, LV_EVENT_DELETE, t);
+    return s.seq;
 }
 
 static void add_5700_tap(void *arg) {
@@ -492,7 +482,7 @@ static void add_link_tap(void *arg) {
 static void build_add(lv_obj_t *scr, int arg) {
     (void)arg;
     st_frame(scr, "Add a rifle", ST_FRAME_BACK);
-    lv_obj_t *list = st_list(scr, ST_BODY_Y);
+    lv_obj_t *list = st_list(scr, ST_BODY_Y, st_list_foot(0));
     lv_obj_t *a = st_list_row(list, 0, "Kestrel 5700", "With the phone app closed", false, false);
     st_on_tap(a, add_5700_tap, NULL);
     st_focus_add(a, true);
@@ -603,7 +593,7 @@ static void build_read(lv_obj_t *scr, int arg) {
             st_kestrel_status(&s);
         }
     }
-    watch(scr, s.seq);
+    st_nav_watch(scr, kestrel_now, 250);
     bool running = s.state == ST_K_SEARCHING || s.state == ST_K_READING;
 
     if (s_k.keeping && !running) {              /* kept: back to the rifles, the one in use first */
@@ -618,7 +608,14 @@ static void build_read(lv_obj_t *scr, int arg) {
         keep_now(&s);
     }
 
-    lv_obj_t *list = st_list(scr, ST_BODY_Y);
+    /* the actions: after a read that failed Another Kestrel and Try again; last Keep the ticked, the next step */
+    int n_ticked = 0;
+    for (uint32_t m = s_k.ticked; m; m &= m - 1) {
+        n_ticked++;
+    }
+    bool keep = n_ticked > 0 && !s_k.keeping, failed = s.state == ST_K_FAILED && !s_k.keeping;
+    int n_acts = !s.kestrel[0] ? (s.state == ST_K_SEARCHING ? 0 : 1) : keep + 2 * failed;
+    lv_obj_t *list = st_list(scr, ST_BODY_Y, st_list_foot(n_acts));
     int rows = 0;
     if (!s.kestrel[0]) {
         /* no Kestrel picked yet: the ones near, to pick from (a firing line has many) */
@@ -631,12 +628,12 @@ static void build_read(lv_obj_t *scr, int arg) {
         lv_obj_t *col = st_stacked(c, 16);
         lv_obj_set_style_pad_row(col, 0, 0);
         if (s.state == ST_K_SEARCHING) {
-            st_line(col, "Looking for Kestrels\xe2\x80\xa6", ST_BODY, st_c->main, ST_LIST_ROW_W - 32);
+            st_line(col, "Looking for Kestrels" ST_DOTS, ST_BODY, st_c->ink, ST_LIST_ROW_W - 32);
             st_line(col, "on, with the phone app closed", ST_CAP, st_c->caption, ST_LIST_ROW_W - 32);
         } else {
             st_line(col, s.found ? "Pick yours" : "No Kestrel found", ST_BODY, st_c->ink, ST_LIST_ROW_W - 32);
             st_line(col, s.found ? "to read its guns" : s.message, ST_CAP, st_c->caption, ST_LIST_ROW_W - 32);
-            st_on_tap(st_rail_action(scr, 0, "Search again", NULL, s.found == 0), search_tap, NULL);
+            st_on_tap(st_action(scr, 0, 1, "Search again", NULL, s.found == 0), search_tap, NULL);
         }
         st_nav_list(list, NULL);
         return;
@@ -670,9 +667,9 @@ static void build_read(lv_obj_t *scr, int arg) {
         lv_obj_set_style_pad_row(col, 0, 0);
         char sub[48];
         if (s_k.keeping || s_k.keep_after_read) {
-            st_line(col, "Keeping\xe2\x80\xa6", ST_BODY, st_c->main, ST_LIST_ROW_W - 32);
+            st_line(col, "Keeping" ST_DOTS, ST_BODY, st_c->ink, ST_LIST_ROW_W - 32);
         } else if (running) {
-            st_line(col, s.read ? "Reading the guns\xe2\x80\xa6" : "Connecting\xe2\x80\xa6", ST_BODY, st_c->main,
+            st_line(col, s.read ? "Reading the guns" ST_DOTS : "Connecting" ST_DOTS, ST_BODY, st_c->ink,
                     ST_LIST_ROW_W - 32);
             if (s.read) {
                 snprintf(sub, sizeof sub, "%d read", s.read);
@@ -687,19 +684,15 @@ static void build_read(lv_obj_t *scr, int arg) {
     }
     st_nav_list(list, open_row);
 
-    /* the rail: Keep the ticked; Try again after a read that failed */
-    int a = 0, n_ticked = 0;
-    for (uint32_t m = s_k.ticked; m; m &= m - 1) {
-        n_ticked++;
+    int a = 0;
+    if (failed) {
+        st_on_tap(st_action(scr, a++, n_acts, "Another Kestrel", NULL, false), search_tap, NULL);
+        st_on_tap(st_action(scr, a++, n_acts, "Try again", s.kestrel, !keep), again_tap, NULL);
     }
-    if (n_ticked > 0 && !s_k.keeping) {
+    if (keep) {
         char sub[24];
         snprintf(sub, sizeof sub, "%d ticked", n_ticked);
-        st_on_tap(st_rail_action(scr, a++, "Keep", sub, true), keep_tap, NULL);
-    }
-    if (s.state == ST_K_FAILED && !s_k.keeping) {
-        st_on_tap(st_rail_action(scr, a++, "Try again", s.kestrel, n_ticked == 0), again_tap, NULL);
-        st_on_tap(st_rail_action(scr, a++, "Another Kestrel", NULL, false), search_tap, NULL);
+        st_on_tap(st_action(scr, a++, n_acts, "Keep", sub, true), keep_tap, NULL);
     }
 
     /* the open gun's values, as the Kestrel gave them */
@@ -746,11 +739,11 @@ static void build_link(lv_obj_t *scr, int arg) {
         st_kestrel_receive();
         st_kestrel_status(&s);
     }
-    watch(scr, s.seq);
+    st_nav_watch(scr, kestrel_now, 250);
     bool waiting = s.state == ST_K_RECEIVING;
-    st_on_tap(st_rail_action(scr, 0, waiting ? "Stop" : "Done", NULL, !waiting), link_stop_tap, NULL);
+    st_on_tap(st_action(scr, 0, 1, waiting ? "Stop" : "Done", NULL, !waiting), link_stop_tap, NULL);
 
-    lv_obj_t *box = st_box(scr, ST_CONTENT_X, ST_BODY_Y, ST_CONTENT_W, ST_BODY_H - 96);
+    lv_obj_t *box = st_box(scr, ST_CONTENT_X, ST_BODY_Y, ST_CONTENT_W, ST_BODY_ACT_H);
     lv_obj_t *col = lv_obj_create(box);
     lv_obj_remove_style_all(col);
     lv_obj_set_clickable(col, false);
@@ -764,10 +757,10 @@ static void build_link(lv_obj_t *scr, int arg) {
     char words[96];
     uint32_t got = s.received - s_link_from;
     if (waiting && got == 0) {
-        st_line(col, "Waiting for the phone\xe2\x80\xa6", ST_BODY, st_c->main, 0);
+        st_line(col, "Waiting for the phone" ST_DOTS, ST_BODY, st_c->ink, 0);
     } else if (got > 0) {
         snprintf(words, sizeof words, "%s kept%s", s.received_name, got > 1 ? " and the others" : "");
-        st_line(col, words, ST_BODY, st_c->main, 0);
+        st_line(col, words, ST_BODY, st_c->ink, 0);
     } else {
         st_line(col, s.message, ST_BODY, st_c->caption, 0);
     }

@@ -430,6 +430,49 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
 - **35.12 Settings**, **35.13 Practice and the dope card**, **35.14 An IPSC stage: the plan, with the agent's help**,
   **35.15 The timer and the squad**, **35.16 Truing from hits**, **35.17 Ideas: the rifle's rounds, the match as
   shot, the squad's updates**.
+- **35.22 An agent at work** (drawn 2026-12-22): a stage changed at the match and in a corrected match file, both
+  orders side by side and one kept (agent.md's one question on the screen); and a connected agent's name in the status.
+- **35.23 Starting up, and loading an application** (approved and built 2026-12-22, `ui/core/st_start.c`): the unit's boot
+  screen (ADR-032) at the station's size. A ring while the station can't say how long; a bar and its percent when it can:
+  an app from the card, and the first start after an update that brings a new radio, which ends in a restart. An app not
+  loaded: why, and Try again or Applications. In the girls' skins her world whole, the scene her band is cut from grown
+  downwards, so her head is where the band shows it once the page arrives. **Changed in the building:** the ring was drawn
+  for every start's last second. What it covered is now done while the panel wakes, so the first page is the first thing
+  lit; the ring shows only when the pages are not ready by then.
+- **35.24 Applications** (approved and built 2026-12-22): the loader's page in the station's frame, the applications a
+  list and the open one beside it, so a tap by mistake opens one and never loads it. The one in use first, with Start, no
+  card needed; another says how to come back to the list, as it can't itself. The station's way there is one row in
+  Settings, which closes the station and opens the same list: one list, not two.
+- **35.25 Wi-Fi** (approved and built 2026-12-22). The owner: "given the Tab5 has big screen, I want you to add the
+  secondary way to provision the unit"; then, on the first drawing, "refer to the android/ios design": a switch for Wi-Fi,
+  the networks heard under it; setting up with the phone a step of its own, beside the button for a hidden network's name;
+  and one page for a network's password and settings, "shared by all path, including first time setup or change of wifi".
+  A tap joins one joined before; its i opens its page. Up to 16 are kept, and the station goes back to one it knows when
+  another is lost or does not let it in. Their passwords stay in the Tab5, with the loader's settings: the station's own
+  go to the card when another application is loaded, so they can't be there. A network known and not heard now is at the
+  list's end, so it can still be forgotten. The firmware's update moved from Wi-Fi to This station, and the station's name
+  on the network with it. The unit keeps its one network as before: a device says whether it keeps its own
+  (`wifi_port_keeps_networks`), and none of this runs on one that does not.
+- **One look, one part** (the owner, 2026-12-22: "I don't want you to have different symbol for different view. The same
+  code should be reused everywhere"). Each of these is one part of `st_kit` now, drawn the same on every page: on or off is
+  the switch, no longer a word (USB-A power had one); work under way is the three dots, no longer an ellipsis on some
+  pages; what is only read has no fill, in Settings too; Wi-Fi is one drawing, in the status and as a network's strength;
+  the screen's keyboard has its symbols on every page.
+- **The page behind a dialog** (2026-12-22). The owner: "The blurry background looks wrong to me, it seems the
+  implementation is fragmented". It was: LVGL blurs within each part it draws, the Tab5 draws a page in 13 strips, and at
+  every strip's edge the blur began afresh, cutting words in two. The board had it right ("its blur made once, as it
+  opens"), so that is how it is made now: one picture of the panel as it stands, made small, softened and stretched back,
+  over the page until the dialog closes; the page does not redraw under it. A dialog opens in 0.30 s (0.27 s before). The
+  remote control's snap hid it, being a fresh drawing of the page in one piece: it copies the panel's own memory now. Every
+  question in the station is the one dialog (`st_ask`); the unit's is its own one screen (`ui_confirm`), the loader asks
+  none.
+- **One input box** (`st_input`, built 2026-12-22; its states on 35.18). The owner: "I cannot tell if the input box is
+  focused or not, no blink cursor or box of selection". Every place that takes typing is the one box, open where the
+  typing goes and nowhere else: a box round it, its name in the box's colour, a cursor that blinks; the value it held is
+  marked whole, as the first key typed replaces it. With the keyboard on, a page opens its box by itself (Find, the first
+  target without a range, the first weather value missing), and the keys that reach a box open it; before, a weather
+  value could wear the keys' ring and take none of them. Without the keyboard no box is open but the one its numpad or
+  keyboard types into.
 
 **The frame (35.18, 2026-12-20).** Every page has two parts. **The rail** on the right, 208 px wide: up to four actions,
 the first the page's main action in orange (one or none), built from the page, so it replaces the parts' fixed
@@ -438,8 +481,7 @@ keyboard only when it stops answering). **The content:** a title line (Back and 
 page), then a body of 1024 × 576. The first page is the root: its places (Match, Weather, Rifles, Settings), and the
 station starts on the match when one is loaded, Back leading to the first page. A question puts its answers on the
 rail; what can't be undone asks in a dialog over the blurred page, Cancel and a red Confirm of one size. A value is
-typed the way its field was opened: where it stands when reached by the keys, on a numpad or keyboard floating over
-the page when touched, and always on those while the keyboard does not answer. A
+typed where it stands, and on a numpad or keyboard floating over the page while the keyboard does not answer. A
 drop-down opens to whichever side has room. Long lists and tables scroll; their words are capped, never wrapped into
 paragraphs. One picture lies under the whole screen behind a thick wash, and the rail is glass on it (Apple's
 sidebar, Android Auto's shades of one background); in a girl's skin the rail is her own picture, her face where the
@@ -460,6 +502,23 @@ hand changed: ready on every page; a thumbs-up once the stage is on the rifle; w
 protection, at what only the shooter can put right (a stage that can't be planned, a range nobody can shoot, the
 rifle not linked). The stage page takes her mood from the same next step as its main action, so the two never
 disagree. Two more pictures each, 1.3 MB of flash in all.
+
+**The frame without the rail (the owner, 2026-12-21 and 22; 35.18 redrawn).** On the Tab5 the rail took a sixth of
+the screen's width and stood mostly empty: most pages have one action or two. The rail is gone, and the frame is the
+top row and the content. **The top row**, as high as before (96): Back, then the page's name, flexing from Back to
+the status, and the status at the row's right end, two lines to a column, the battery first. The first page has no
+Back and no title. **The content** has the whole width, 1248 × 576. **A page's actions** stand in a row at the
+content's foot, 300 × 96 each, from its right end, in the order the page is worked (a stage: Change, Targets, How to
+shoot, Send); the content above them is 1248 × 464. **There is no main action:** no orange button; Enter presses what
+is ringed, and a page opens with its next step ringed, so Enter alone still walks the normal path. Weighed and not
+taken: the actions in the top row beside the title (four crowd it, and her face is hidden on every full row).
+Standard's top row stays plain. In the girls' skins **her band** lies behind the top row, her world in landscape with
+her face after the title (DeepSeek among orcas at a seaside range, Claude under her shelter at sunset; ear muffs and
+a tinted wraparound shield, no gun), her paper behind the words on it; it follows the stage as her rail did (35.20).
+Her band is 128 high and fades into the page over its lower 56 px (the owner, 2026-12-22): cut sharp at 128 it touched
+the content's top, and at 112 it ran along the foot of Back, the title and the status, so it has no edge for either to
+meet. Built in the firmware (2026-12-22) and seen on the Tab5 in the Claude skin, and on a PC in all three skins:
+every page in this frame, Tab moving the keys between the content and the actions.
 
 **The keyboard, the screen's keypad, gloves and rain** (the owner, 2026-12-17: the keyboard stays on; the screen's
 keypad stays in the design, so the station still works when the keyboard fails; gloves and rain are designed for).
@@ -490,15 +549,15 @@ How the screens are made for it:
   next stage on the match, Use for the stage on the weather), so Enter alone walks the normal path. The arrows and Tab
   move the ring, and so does a touch. Nothing else is ringed in orange; what is picked or current is marked by a tick
   or a fill (the rail's part, a rifle or match in use, a choice).
-- **No line of keys along the bottom** (35.18): Enter is the rail's main action, Esc is Back, as on every page.
+- **No line of keys along the bottom** (35.18): Enter presses what is ringed, Esc is Back, as on every page.
 - **The screen's keypad** (LVGL's button matrix, keys at least 120 px):
   - opens by itself when the keyboard does not answer or is taken off, and the station says so ("Keyboard not
     answering: the screen's keypad is on");
-  - opens when a number's field is touched, keyboard or not, so the station flat on a bag, a key that has died or a
-    glove too thick for 9 mm keys all type by touch (the owner, 2026-12-20: in place of a **Keypad** button beside
-    every number, and of a "keypad always" setting); a key pressed while it is open closes it, and the typing goes on
-    in place (built the same day for the targets' fields and north's bearing, the fields the
-    station has; checked on the PC by a touch and by the keys);
+  - stays away while the keyboard answers: a field touched is typed into where it stands. From 2026-12-20 it opened at
+    every touch of a field, keyboard or not, for a dead key or a thick glove; used on the Tab5 it covered the page and
+    went at the first key, so the owner took it for a fault (2026-12-22). For a dead key or a thick glove the keyboard
+    is taken off, and the keypad opens;
+  - put away by Cancel, it comes back at the next field touched;
   - and the screen's text keyboard likewise for words (built 2026-12-20 for Rifles' find box, the one place the
     station takes words yet).
 - **Gloves on the screen:** what the field uses is at least 96 px high (about 8 mm, the unit's own rows), the keys a
@@ -864,14 +923,16 @@ rifles/removed/<name>.json          a rifle removed, until Put back or Remove fo
 matches/removed/<name>.<time>/     a match removed or replaced by a corrected edition, with its pictures and
                                     record, until Put back
 agent.md  match.schema.json         the agent's guide and the match file's format, as the firmware has them
-weather/<date>.csv                  every reading of the day: time, temperature, pressure, humidity, wind, direction
-log/<date>.txt                      the station's own log
+weather/<date>.csv                  the Kestrel's readings of the day, each new wind and once a minute: time, temperature,
+                                    pressure, humidity, wind, gust, direction
+log/<date>.txt                      the station's own log: its starts, what was done to the matches and by whom, the
+                                    Kestrel and Wi-Fi coming and going
 ```
 
 - **Readable by anyone:** JSON and CSV, named by date, so a day's match, its winds and what was sent can be read and
   checked on a PC after the match, or given back to an agent.
 - **Written so a power cut loses nothing kept:** each file is written whole under a new name and then renamed over the
-  old (the NP-F550 battery is removable, and comes out). A weather file is appended a line at a time.
+  old (the NP-F550 battery is removable, and comes out). A weather file and the log are appended a line at a time.
 - **No card:** the station says so on its first page and on Load a match, and runs with the weather and the rifles in
   use from its flash; nothing is lost when the card comes back. It does not format a card by itself.
 - **Room:** a day's weather at a reading every 2 s is about 2 MB; a match file a few tens of kilobytes. Any card holds
@@ -1037,11 +1098,11 @@ empty Match page went with the old frame: in her skins the rail is her picture. 
 The Tab5 build is clean (GCC warned on four calls the PC's compiler let pass). Where the firmware is not the board yet:
 - How to shoot stays on the rail after a stage is sent: the run's own pages (35.15, 35.16) are proposals.
 - The plan's shot rows keep a fill: each is tapped to switch between dialling and holding.
-- The wind row's Read the Kestrel does nothing yet: the platform reads no wind from the Kestrel. North from the rifle
-  waits for the rifle's link.
+- North from the rifle waits for the rifle's link. (The wind row's Read did nothing either until 2026-12-22.)
 - Rifles: no Add a rifle and no Edit (its page is not drawn), so nothing to remove or duplicate from there.
-- The match's Next does not skip a stage that cannot be planned, and such a stage has no How to shoot.
-- Weather typed by hand is not typed yet (as in step 4c).
+- A stage that cannot be planned has no How to shoot. (The match's Next skips it since 2026-12-22.)
+- Weather typed by hand is not typed yet (as in step 4c). Built 2026-12-22: a value by hand is a card, typed in place
+  or on the numpad, whose minus reads N / S for the latitude; its limits are the unit's.
 
 ### 5. On a Tab5: the first hour
 
@@ -1085,8 +1146,71 @@ waited. Now (as Espressif advises for the P4, and as the espp Tab5 package does)
 A new page now draws in 80–115 ms (its build 15–35 ms before), a scroll frame in 22 ms (about 44 a second, 30 before).
 Tried and left out: the C library's copies (no gain); a 256 KB L2 cache (pages twice as slow: it takes the internal
 RAM the C6's link needs); draw buffers in internal RAM (too little of it). The rest of a page's time is LVGL's own
-drawing, the page's picture behind the cards the largest part of it (about 40 ms). The owner, on the Tab5: a scroll now smooth; a new
+drawing: every picture on the screen together took about 40 ms of it, the page's picture alone (the wash under the
+whole screen) 15-22 ms of a new page (68-86 ms without it) and 5 ms of a scroll frame (17.5). The owner, on the Tab5:
+a scroll now smooth; a new
 page still slow, accepted for now. If it is taken up again, the page's picture is the next part to cut.
+
+**Landscape drawn natively, without the turn?** (the owner, 2026-12-21: the station never turns to portrait). Measured
+with the drawing alone, nothing sent to the panel: a new page 87-103 ms (90-105 with the PPA's turn), a scroll frame
+18 ms (22.6). The turn costs a page nothing and a scroll frame about 4 ms, LVGL waiting on the PPA's last small part:
+all that drawing natively could win. It would cost much more: the panel (MIPI-DSI, video mode) scans 720-pixel lines
+with no frame memory of its own, so its frame buffer stays portrait whatever is drawn; drawing into it turned means
+LVGL laying out, clipping, scrolling and touching in turned coordinates, which its renderer does not do (turned fonts
+and pictures are the small part), a patch carried through every LVGL upgrade, and the station's pages no longer the
+PC's. Kept: the PPA's turn.
+
+**The page's picture, in each skin:** every skin has one, stretched from 160 × 90 to the screen: on Standard a picture
+blurred and washed 80% toward the page's near-white; in Claude's and DeepSeek's, her rail picture blurred and washed
+86% into her paper colour, so the page carries her tint. Without it each is its flat page colour; the rail (Standard's
+glass, her own picture) is another picture and stays.
+
+**The frame kept from page to page** (the owner, 2026-12-21: "fragment the draw area so each area only update when
+needed"). Every page, and every page made again in place (a tap, new data), deleted the whole screen and made it
+again, so LVGL drew all of it. Now the frame's parts are kept under the page (`st_frame`): the picture, the rail, each
+status line, the title line and each rail action, each made again only when what it shows changes; a page's own
+objects are deleted one by one, so only their areas are drawn again. The status lines follow their state between
+pages too (once a second), so they no longer go stale. On the PC every page in the three skins draws as before, pixel
+for pixel; `sim.py --snap` now also keeps the screen as the redraws leave it and names any part not drawn again
+(`stale`). On the Tab5, against a new page in full (87-105 ms): Home 35-63 ms, Settings 73 ms, Weather 93 ms, the same
+page made again 48 ms; a scroll unchanged (22.5 ms); three rounds of every page, the worst frame 53-90 ms (82-114),
+no restart. The keys and touch reach the rail's actions kept from the page before.
+
+**A tap draws what it changed** (step 2, 2026-12-21). A page may be made of parts (`st_nav_part`), each by its own
+piece of the page's build, one way to show each state as before; a tap makes again only the parts it changed, and only
+they are drawn. Built on the Change page (each tap remakes its row: the targets, the shot order, the picked shot, why,
+the rail) and the screen's keyboard (its words as typed; Aa changes its letters in place). Two causes of whole-screen
+redraws found and removed on the way: LVGL keeps 32 areas to draw again and past that draws the screen, and each new
+object marked twice more than it needs (where it starts, at its parent's corner, and where it moved from): parts and
+the frame's changes are now made with their parent hidden and each object marked once where it ends (`st_quiet_*`).
+And a blurred widget is drawn again whole for any change within it (LVGL): the glass of the keyboard, the numpad and
+the dialog was blurred, so each key drew the whole screen; the owner: "If the full screen blur is costly then I'm happy
+to remove". Without the blur the page's words read through it, so the glass is solid now; the dialog's veil kept its
+blur until 2026-12-22 (below). On the PC, on the Change page a tap draws 10-28% of the screen (all of it before); every page and every tap
+draws as the old build did, but the keyboard's solid glass. On the Tab5, the screen's keyboard: a letter 46 ms (225),
+Aa 57 ms (257), opening it 71 ms (255); three rounds of every page, the worst frame 34-94 ms, no restart. The wind on
+Stage, Plan and Match was left as it is: what the wind changes there is most of the stage's table, so a part would draw
+nearly what the page draws now. The Change page's timing on the Tab5 waits for a match on its card.
+
+**No tap lost** (the owner, 2026-12-21: "your virtual keyboard seems oddly not responsive"). The port read the touch in
+LVGL's task, once for each of the controller's reports and as it stood then: a tap that began and ended while LVGL
+drew was read as a finger already up, and lost. The touch is now read in its own task at each report (the
+controller's interrupt) and each press, move and release queued; LVGL takes the queue in order, several in one read
+(`board/st_touch_esp.c`). On the Tab5, `touch burst` queues taps as the task queues a finger's: 25 Deletes then 15
+letters, each tap 10 ms down and 10 ms apart while each redraw took 47 ms, typed 15 letters; no sample dropped. The owner then
+typed on it: 123 presses read, all taken by LVGL. A held Delete on the screen's keyboard steps on as a held key on
+the keyboard does (`st_on_tap_held`; after 400 ms, then every 80 ms, one setting for both): held 1000 ms on the
+Tab5 it took 8 letters, and a tap after it one. So does the numpad's Delete: a number typed makes again the page
+under the numpad and the numpad's top (both parts), and its keys stay, held. On the Tab5, North's bearing typed 123,
+then Delete held 500 ms left 1; each step drew in 91 ms.
+
+**The Kestrel's weather and wind** (2026-12-22). With the Kestrel picked as the source, the station stays connected to it
+as the phone app does and reads its live solution once a second: the unit's Stream (ADR-020), which a device may now
+ask to run in phone mode (`kestrel_stream_as_phone`); the unit does not. A search or a read of its guns has the radio
+first. The phone app can't connect to that Kestrel meanwhile: By hand lets it go. A Kestrel tells the wind set on it,
+so the same wind told again is no reading; the wind in use is the average of the window's readings, their strongest
+gust, and with none in the window the last one stands. Read on a stage puts the Kestrel's wind on T1's line when T1 is
+aimed, as the unit does; before, the wind keeps the line the Kestrel read it against, and T1 is taken to be on it.
 
 **The keyboard, the sound and Wi-Fi on the first Tab5** (2026-12-21):
 - The beep sounds, both tones heard.
@@ -1155,15 +1279,19 @@ Built before the Tab5 came (2026-12-21), proven on a PC and, for the shared code
 I2C bus: the INA226 at 0x41 with a 5 mOhm shunt, the RX8130CE clock at 0x32, the second I/O expander at 0x44 (the
 charger's enable, its 1 A select, the USB-A port's 5 V, the power-off line) and the BMI270 at 0x68. Built to Settings'
 proposal form (35.12) ahead of its board, so the owner can try it on the Tab5; the board follows what the owner keeps:
-- **Screen:** the skin, the brightness, and sleep after a time untouched; the touch that wakes it does nothing else.
+- **Screen:** the skin, the brightness, and sleep after a time untouched; the touch that wakes it does nothing else. The
+  light fades as the unit's does (ADR-031; the owner, 2026-12-22): out in 0.6 s, in within 0.25 s from the moment the
+  finger lands, at the start and to a new brightness too, evenly to the eye; a touch while it fades out turns it round
+  and presses nothing. Stepped by the station every 5 ms: the P4's own curve fade ran past the top at its first use after
+  a start and began again from the bottom, over and over.
 - **Sound:** a beep on the speaker, its volume.
 - **Power:** the battery's charge from its voltage (3.3 to 4.15 V a cell), its voltage and current, the charger at
   0.5 A (the default: less heat in the case) or 1 A, the USB-A port's 5 V for the keyboard, Switch off (asks first).
 - **Motion sensor:** the back's inclination from gravity, the turn since start from the gyroscope, and the gyroscope's
   zero held still. It is one source behind one interface, so the GNSS module's BMI270 and compass take the Tab5's place
   when it is fitted; the module, its GNSS and its barometer come with a later ADR.
-- **This station:** the date and time (kept by the clock chip in UTC, shown in New Zealand time; set over the remote
-  control until a source sets it), the version. **The card:** its free room.
+- **This station:** the date and time (kept by the clock chip in UTC, shown in New Zealand time; set from the
+  internet, `pool.ntp.org`, once Wi-Fi is up and every hour after, since 2026-12-22), the version. **The card:** its free room.
 - **The camera** has no job on the station yet, so it is left unpowered.
 - To check on the first Tab5: the sign of the battery's current, the BMI270's axes against the station's, the clock
   keeping its time over a power-off.
@@ -1205,9 +1333,9 @@ order, each proven before the next:
 - **Two kinds of link at once from the station:** the OWMC link to the unit, and the Kestrel's own to the real
   Kestrel, as a phone (its weather). Both are the station connecting out, which NimBLE allows; that it holds them,
   and a third for the timer, through ESP-Hosted is checked in step 5.
-- **The agent's part needed for it** (agent.md, What is built when): the doors, the guide, the index, the schema,
-  the station, the matches and their reading, the removed ones, the hello and the events. The rimfire match is sent
-  by an agent, and the firmware answers the requests of step 4b's rehearsal as the stand-in did.
+- **The agent's part** (agent.md, What is built when): every path the served guide names, from one code
+  (`st_api.c`) that the Tab5 serves and the PC stand-in asks, so the guide is true on both. The rimfire match is
+  sent by an agent, and the firmware answers the requests of step 4b's rehearsal as the stand-in did.
 - **To settle in this step:** what drops the link most (the unit idle, or off), so **Rifle not connected** says what
   to do; and how long a unit that wakes takes to be connected again.
 
@@ -1367,7 +1495,80 @@ Galileo, BeiDou, up to 25 Hz, about 1.5 m), a BMI270, a BMM150 magnetometer and 
 (I2C and the receiver's UART), with an external antenna. It would give the station a compass, its latitude, the time
 and station pressure. It is the owner's plan to fit one later; it shapes no screen today.
 
+### 9. Apps from the card: a loader in the flash
+
+The owner (2026-12-22): applications on the SD card, one picked, copied to the flash and started from there; the one in
+the flash started by default; another reached from an app; a loader always in the flash, at its end, so each app has the
+rest of it and other makers' firmware can be loaded too.
+
+```
+0x2000   the bootloader (ours, always)
+0x8000   the app: its own partition table, then all it holds       up to 14 MB
+0xE60000 the loader: its own partition table and app               1.6 MB, never written by a copy
+```
+
+- **Each app brings its own map.** The station keeps its two slots, its update over Wi-Fi and its fallback; its map
+  ended before 0xE60000 already. An app with one big slot has the whole of it. A file area that reaches into the
+  loader's place is made shorter; an app that does is refused.
+- **The bootloader is ESP-IDF's with one choice more** (`devices/station/bootloader_components`, 80 bytes). The chip
+  starts only from the flash's start, so that piece stays ours and a file's own bootloader is passed over. Switched on
+  or reset: the loader. Restarted by itself: the app, unless it asked for the loader (`st_boot.h`). Whichever does not
+  start, the other does.
+- **The loader** (`devices/station/loader`), an ESP-IDF project of its own as the radio is: the screen, the touch, the
+  card. Switched on, it starts the app at once unless a finger is on the screen; then it lists the apps.
+- **An app is a whole firmware file** in the card's `apps/`, as `esptool merge-bin` writes one and M5Stack publishes
+  its own. Its partition table is erased first and written last, so a copy cut short never looks whole.
+- **An app's settings** go to the card (`apps/settings/`) before another takes its place, and come back with it.
+- **The app in use is never lost:** when the card holds no file of the very same build, it is saved there before another
+  takes its place, 1.6 s for the station. Its file is as `esptool merge-bin` would write it, the app in the first slot
+  whichever it ran from, so it can be put on by a cable too; an older version's file is left as it is. When the card
+  does not take it, nothing is replaced.
+- **Weighed and not taken:** the copy in the bootloader (no room for a card's driver, no screen, ESP-IDF's drivers do
+  not run there); two slots with the station always in one (7 MB an app, and no other maker's firmware).
+
+**Proven on the Tab5** (2026-12-22):
+- The loader starts from the flash's end; with no loader there the station starts all the same.
+- It takes 1.5 of its 1.6 MB, its remote control and the station's look in it (0.9 before the look: the fonts and her
+  pictures). It adds 0.5 s to a start.
+- The station loaded from the card in 16 to 20 s (the flash's erasing 7.7, its writing 7.4, the card 0.5), the flash then the
+  file byte for byte. Cut at 0.3, 2, 6 and 11 s, the loader came up each time with the app offered again.
+- M5Stack's demo V1.0 (ESP-IDF 5.5.7) loaded and started, and ran for the 25 s watched; ESP-IDF does not promise that a
+  bootloader starts an app of an older ESP-IDF. Then the station again, its settings and its match as they were.
+- The station in use, not on the card, saved and brought back, the flash then the build's own bytes; the same from its
+  second slot, as after an update over Wi-Fi, an older version in the first.
+
+**A start in 3.9 s, not 5.6** (switched on to the first page, the loader in it; the same day):
+- The flash ran as the oldest chips need it, 40 MHz on two lines. A Tab5's chip is v1.0 or later (M5Stack's own firmware
+  asks for that), so it runs at 80 MHz on four; and the PSRAM is no longer tested at each start. The bootloader has
+  848 bytes left of its 24 KB.
+- The match is read and the pages' picture made on a task of their own while the panel wakes; they are ready a second
+  before it can be lit.
+- Of the 3.4 s left to the station, the firmware's loading and checking take 1.4 and the screen 1.7, most of it two fixed
+  waits: 0.5 s before the board is asked which panel it has, 0.8 s after the panel is switched on (M5Stack's board
+  support).
+
+**The loader's pages** wear the station's skin: read, never written, from the station's settings while it is in the flash,
+and remembered by the loader for when another app is. An app is called what its file is called. A card taken out and put
+back is started again by Try again and by Applications.
+
+**Found on the way:**
+- The P4's JPEG decoder takes a picture to be in video's range of brightness and colour: her pictures came out too bright
+  and yellow until their files were written in it (`tools/skins/make_station_skins.py`).
+- LVGL's rotation was set from the start-up task without LVGL's lock, its own task already running: the loader crashed
+  once at its next page, after LVGL was left with an event on a stack given back. The station did the same. Both set it
+  under the lock now; the loader came up again by itself with the app offered.
+- The card refuses its first start after a reset in the middle of a read: the loader tries again. The station's start
+  does not yet.
+- Wi-Fi's network is kept on the C6, not in the flash, and is one for every app. An app built on ESP-Hosted 2.x has no
+  Wi-Fi on our radio (3.x; ESP-Hosted's migration guide).
+
+**Still to do:** the owner's hands (below); the loader in the release and in CI; the station's card tried again; a card
+that is full or taken out while the app in use is saved, not tried yet.
+
 ## How the unit shows it works
+
+What the station does today, what it still lacks, what each open part waits for and which comes next:
+[progress.md](progress.md).
 
 - [x] The owner approves boards 35.0 to 35.11 (2026-12-19).
 - [ ] The owner decides on each proposal, 35.12 to 35.17 (step 8).
@@ -1404,7 +1605,8 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 - [ ] The rail's content refined, now it stands on the right (the owner, 2026-12-20): drawn, approved, built.
 - [ ] What 35.4, 35.5 and 35.7 name but do not draw (step 4c: a value typed in place, words typed, Add a rifle, the
       question before what can't be undone): drawn, approved, built and measured as the rest. The question and typing
-      in place are drawn in 35.18 and built (typing on the targets page); words typed and Add a rifle are not.
+      in place are drawn in 35.18 and built (typing on the targets page), and Add a rifle and the
+      weather typed by hand are built (step 6).
 - [ ] The rifles as the Kestrel's records (the owner, 2026-12-21): 35.5 redrawn and approved; a rifle read from a
       Kestrel 5700, then from Kestrel LiNK, through the unit's code moved into `components/`; its holds from the
       resolver on a Tab5.
@@ -1429,10 +1631,18 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 - [ ] The remote control's core, shared (`components/rc_core`, 2026-12-21), on a unit over its USB cable: flashed,
       `scenario state_change` passes, and `tap`, `swipe` and `snap` answer as before. Both devices build with it with
       no warning; no unit was connected when it was moved. On a Tab5, the station's `state`, `snap` and `tap`.
-- [ ] On a Tab5: the station starts on the ESP-IDF in use, draws its Match page, finds the Kestrel through the C6 and
-      reads its weather, and is found by its name on the network.
-- [ ] The rimfire match, sent to the station as a match file over Wi-Fi by an agent given only the station's name,
-      lands on the card and on its first page; the firmware answers step 4b's requests as the stand-in did.
+- [x] On a Tab5: the station starts on the ESP-IDF in use, draws its Match page, finds the Kestrel through the C6 and
+      reads its weather, and is found by its name on the network (2026-12-22, the Kestrel the emulator, running the
+      real meter's firmware: its values and its wind on the station as on its own screen; the link cut, found again
+      by itself; its guns read meanwhile, the weather back after; 5 KB of internal RAM while connected).
+- [ ] The loader (step 9), in the owner's hands: switched on and reset, the station starts by itself; with a finger on
+      the screen, the list of apps; M5Stack's demo picked, on the screen, and the station after it.
+- [x] The rimfire match, sent to the station as a match file over Wi-Fi by an agent given only the station's name,
+      lands on the card and on its first page; the firmware answers step 4b's requests as the stand-in did
+      (2026-12-22: a Sonnet 5.5 agent at low effort, told only the station's name and where the file was, read the
+      guide, said hello, stored the match and put it in use in nine requests, unhelped; the Tab5 showed its Match
+      page at once. One code answers on both: `st_api.c`, served over HTTP on the Tab5 and asked by the PC
+      stand-in, every path the guide names, each request answered in 60 to 250 ms on the Tab5.)
 - [ ] On a unit, with the link open and two devices connected: free internal RAM and the largest DMA block as on the
       build before, `state_change` passes, `layer_tour` passes its memory mark; a unit with nothing linked never
       starts Bluetooth for the link; the owner's Kestrel still pulls and streams.

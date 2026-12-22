@@ -143,6 +143,50 @@ void wifi_announce_service(const char * service, const char * proto, uint16_t po
 esp_err_t wifi_wait_for_expire(uint32_t block_wait_ms);
 bool wifi_is_expired();
 
+// ---- Several networks, on a device that keeps them itself (wifi_port_keeps_networks) --------------------------------
+// On any other device the requests do nothing and there is nothing to read.
+
+#define WIFI_NETWORKS_MAX 24
+
+typedef struct {
+    char name[33];
+    int8_t signal;          // dBm; 0 while it is not heard
+    uint8_t security;       // wifi_auth_mode_t, while it is heard
+    bool known;             // joined before, its password kept
+    bool has_password;      // a known one: it has one
+    bool by_itself;         // joined whenever it is heard
+    bool joined;            // now, with an address
+} wifi_network_t;
+
+/** @brief The networks heard and the ones known: the one joined, then the strongest, then those not heard. Any task */
+int wifi_get_networks(wifi_network_t * out, int max);
+
+/** @brief Listen again, unless it did in the last seconds. While a list of them is in view. Returns at once */
+void wifi_request_hear();
+
+/**
+ * @brief Join a network: with a password, or NULL for the one kept (an open network has none). hidden: it does not say
+ * its name. Kept once it is joined; when it is not, the device goes back to one it knows. Returns at once
+ */
+void wifi_request_join(const char * name, const char * password, bool by_itself, bool hidden);
+
+/** @brief How the last join asked for went, and the network it was for */
+typedef enum {
+    WIFI_JOIN_NONE,
+    WIFI_JOIN_TRYING,
+    WIFI_JOIN_JOINED,
+    WIFI_JOIN_REFUSED,      // its password
+    WIFI_JOIN_NOT_HEARD,
+    WIFI_JOIN_FAILED,       // no answer, or no address given
+} wifi_join_e;
+wifi_join_e wifi_get_join(char name[33]);
+
+void wifi_request_by_itself(const char * name, bool on);
+void wifi_request_forget(const char * name);
+
+/** @brief The phone's set-up on or off: its SoftAP and code (wifi_provision_state). It leaves the network meanwhile */
+void wifi_request_phone(bool on);
+
 esp_err_t save_wifi_user_config();
 esp_err_t load_wifi_user_config();
 

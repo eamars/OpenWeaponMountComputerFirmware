@@ -86,6 +86,15 @@ bool st_card_write(const char *path, const void *data, size_t len) {
     return rename(whole, path) == 0;
 }
 
+bool st_card_append(const char *path, const void *data, size_t len) {
+    FILE *f = fopen(path, "ab");
+    if (!f) {
+        return false;
+    }
+    bool ok = fwrite(data, 1, len, f) == len;
+    return fclose(f) == 0 && ok;
+}
+
 bool st_card_remove(const char *path) {
     char half[300];
     if (with(half, sizeof half, path, NEW)) {
@@ -174,4 +183,25 @@ char *st_card_names(const char *folder, const char *suffix, size_t size, int *n)
 
 bool st_card_mkdir(const char *folder) {
     return st_platform_mkdir(folder);
+}
+
+bool st_card_exists(const char *path) {
+    char half[300];
+    return exists(path) || (with(half, sizeof half, path, NEW) && exists(half));
+}
+
+bool st_card_rename(const char *from, const char *to) {
+    finish(from);
+    if (exists(to) || st_platform_is_folder(to)) {
+        return false;
+    }
+    return rename(from, to) == 0;
+}
+
+bool st_card_rmdir(const char *folder) {
+    return st_platform_rmdir(folder);
+}
+
+bool st_card_is_folder(const char *path) {
+    return st_platform_is_folder(path);
 }

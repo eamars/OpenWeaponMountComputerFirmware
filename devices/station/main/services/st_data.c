@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "cJSON.h"
+#include "st_api.h"
 #include "st_card.h"
 #include "st_holds.h"
 #include "st_platform.h"
@@ -291,16 +292,18 @@ int st_data_next(void) {
     if (!s_match) {
         return -1;
     }
-    int order[256], n = order_of(s_match, order, 256);
+    int order[256], n = order_of(s_match, order, 256), cant = -1;
     for (int k = 0; k < n; k++) {
         int i = order[k];
         st_stage_t st;
         st_data_stage(i, &st);
-        if (st.state != ST_STATE_SENT && st.state != ST_STATE_ON && st.state != ST_STATE_AGAIN) {
+        if (st.state == ST_STATE_CANT) {
+            cant = cant < 0 ? i : cant;
+        } else if (st.state != ST_STATE_SENT && st.state != ST_STATE_ON && st.state != ST_STATE_AGAIN) {
             return i;
         }
     }
-    return n > 0 ? order[0] : 0;
+    return cant >= 0 ? cant : n > 0 ? order[0] : 0;
 }
 
 /* ---- what the shooter adds, kept beside the match file ----------------------------------------------------------- */
@@ -320,11 +323,71 @@ static cJSON *added_target(int stage, const char *target) {
     return child(child(child(ps, "added"), "targets"), target);
 }
 
-static void (*s_on_change)(void);
+static void (*s_on_change)(bool replaced);
 static bool save(void);
+static const char *s_by = "screen";     /* who changed the record, for the agent's events */
 
-void st_data_on_change(void (*cb)(void)) {
+void st_data_on_change(void (*cb)(bool replaced)) {
     s_on_change = cb;
+}
+
+void st_data_tell(bool replaced) {
+    if (s_on_change) {
+        s_on_change(replaced);
+    }
+}
+
+/* The match in use, kept aside while another is borrowed */
+static struct {
+    bool held;
+    match_t *match;
+    char name[96];
+    int waiting, landed;
+    cJSON *plan;
+} s_aside;
+
+bool st_data_borrow(const char *name, char *problem, int len) {
+    if (s_aside.held) {
+        st_copy(problem, len, "a match is borrowed already");
+        return false;
+    }
+    s_aside.match = s_match;
+    st_copy(s_aside.name, sizeof s_aside.name, s_name);
+    s_aside.waiting = s_waiting;
+    s_aside.landed = s_landed;
+    s_aside.plan = s_plan;
+    s_match = NULL;                     /* so the load below lets go of nothing */
+    s_plan = NULL;
+    if (!st_data_load(name, problem, len)) {
+        s_match = s_aside.match;
+        s_plan = s_aside.plan;
+        return false;
+    }
+    s_aside.held = true;
+    return true;
+}
+
+void st_data_give_back(void) {
+    if (!s_aside.held) {
+        return;
+    }
+    match_free(s_match);
+    cJSON_Delete(s_plan);
+    s_match = s_aside.match;
+    st_copy(s_name, sizeof s_name, s_aside.name);
+    s_waiting = s_aside.waiting;
+    s_landed = s_aside.landed;
+    s_plan = s_aside.plan;
+    s_aside.held = false;
+}
+
+void st_data_unload(void) {
+    match_free(s_match);
+    s_match = NULL;
+    s_name[0] = 0;
+    cJSON_Delete(s_plan);
+    s_plan = NULL;
+    s_waiting = s_landed = -1;
 }
 
 bool st_data_send(int stage) {
@@ -387,12 +450,12 @@ void st_data_pulled(void) {
         set_num(record, "sent_change", change_n);
     }
     cJSON_DeleteItemFromObjectCaseSensitive(s_plan, "offered");
+    s_by = "station";                   /* the rifle's Pull */
     save();
+    s_by = "screen";
     s_landed = s_waiting;
     s_waiting = -1;
-    if (s_on_change) {
-        s_on_change();
-    }
+    st_data_tell(false);
 }
 
 static bool save(void) {
@@ -401,6 +464,9 @@ static bool save(void) {
     char *text = cJSON_Print(s_plan);
     bool ok = text && st_card_write(path, text, strlen(text));
     cJSON_free(text);
+    if (ok) {
+        st_api_event("record_changed", s_by, s_name, NULL);
+    }
     return ok;
 }
 

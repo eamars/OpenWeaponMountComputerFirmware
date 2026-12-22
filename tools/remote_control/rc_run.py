@@ -75,7 +75,8 @@ CRASH_MARKERS = (RESET_MARKER, "Guru Meditation", ABORT_MARKER)  # expected in t
 # Every @ok reply starts with the command's own prefix, so a stale reply cannot answer the next command
 REPLY_PREFIXES = {
     "help": "@ok help",
-    "state": ("@ok tile=", "@ok station ", "@ok timer "),  # the unit's, the station's (ADR-035), the timer's (ADR-036)
+    # the unit's, the station's and its loader's (ADR-035), the timer's (ADR-036)
+    "state": ("@ok tile=", "@ok station ", "@ok loader ", "@ok timer "),
     "stats": "@ok free_int=",
     "sleep": "@ok sleep",
     "lastreset": "@ok lastreset",
@@ -87,6 +88,14 @@ REPLY_PREFIXES = {
     "motion": "@ok motion",
     "perf": "@ok perf",         # the station's frame times
     "keyboard": "@ok keyboard", # the station's keyboard
+    "touch": "@ok touch",       # the station's touch screen
+    "apps": "@ok apps",         # the station's loader: the card's apps, one loaded, the card's files
+    "load": "@ok load ",
+    "put": "@ok put",
+    "rm": "@ok rm",
+    "sum": "@ok sum",
+    "boot": "@ok boot",
+    "as_on": "@ok as_on",
     "time": "@ok time",
     "snap": "@ok snap",
     "outline": "@ok outline",
@@ -470,7 +479,7 @@ class Session:
             reply = self._exchange("state", READY_PROBE_PERIOD_S)
             if reply is not None and reply.startswith("@ok"):
                 self.booting = False
-                self.device = ("station" if reply.startswith("@ok station")
+                self.device = ("station" if reply.startswith(("@ok station", "@ok loader"))
                                else "timer" if reply.startswith("@ok timer") else "unit")
                 print(f"ready: {reply}")
                 # Probes sent while the device booted may be answered in a burst; drop those answers

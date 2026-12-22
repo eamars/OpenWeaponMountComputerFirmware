@@ -14,8 +14,11 @@
 #include <string.h>
 
 #include "cJSON.h"
+#include "lvgl.h"
 #include "sim_station.h"
 #include "st_platform.h"
+#include "st_record.h"
+#include "st_weather.h"
 
 static char s_card[512] = "card";
 static cJSON *s_world;
@@ -131,12 +134,15 @@ void sim_wind_rise(double by) {
     put(w, "gust_ms", cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(w, "gust_ms")) + by);
 }
 
-void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg) {
+void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg, bool has_line, double line_deg) {
     cJSON *w = obj("wind");
     put(w, "speed_ms", speed_ms);
     put(w, "gust_ms", gust_ms);
     put(w, "from_deg", from_deg);
-    cJSON_DeleteItemFromObjectCaseSensitive(w, "line_deg");     /* typed as a bearing: read against no line */
+    cJSON_DeleteItemFromObjectCaseSensitive(w, "line_deg");
+    if (has_line) {
+        cJSON_AddNumberToObject(w, "line_deg", line_deg);
+    }
 }
 
 st_attitude_t st_platform_attitude(void) {
@@ -172,6 +178,26 @@ void st_platform_set_north(double offset_deg, const char *how) {
     st_platform_clock(now);
     cJSON_DeleteItemFromObjectCaseSensitive(n, "at");
     cJSON_AddStringToObject(n, "at", now);
+}
+
+bool st_platform_shown(uint16_t *px) {
+    lv_draw_buf_t *all = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
+    if (!all) {
+        return false;
+    }
+    for (uint32_t y = 0; y < all->header.h; y++) {
+        memcpy(px + y * all->header.w, all->data + y * all->header.stride, all->header.w * 2);
+    }
+    lv_draw_buf_destroy(all);
+    return true;
+}
+
+const uint16_t *st_platform_screen(int *right, int *down) {
+    static uint16_t *px;
+    px = px ? px : malloc(1280 * 720 * 2);
+    *right = 1;
+    *down = 1280;
+    return px && st_platform_shown(px) ? px : NULL;
 }
 
 void *st_platform_big(size_t size) {
@@ -217,8 +243,31 @@ st_weather_t st_platform_weather(void) {
                 w.by_hand[i] = true;
             }
         }
+        double typed;
+        if ((!w.kestrel || i == ST_W_LATITUDE) && st_weather_by_hand(i, &typed)) {
+            w.known[i] = w.by_hand[i] = true;           /* typed on the page: over the world's */
+            w.value[i] = typed;
+        }
     }
     return w;
+}
+
+/* The world's wind, put on the stage's line; nothing to wait for */
+void st_platform_read_wind(bool has_line, double line_deg) {
+    st_wind_t w = st_platform_wind();
+    if (w.known) {
+        double from = has_line && w.has_line ? w.from_deg - w.line_deg + line_deg : w.from_deg;
+        st_platform_set_wind(w.speed_ms, w.gust_ms, fmod(from + 720, 360), !has_line && w.has_line, w.line_deg);
+    }
+}
+
+st_read_t st_platform_read_wind_state(void) {
+    return ST_READ_IDLE;
+}
+
+/* A PC writes nothing down: a card rehearsed on is compared whole afterwards */
+void st_record_log(const char *line) {
+    (void)line;
 }
 
 void st_platform_set_weather_source(bool kestrel) {
@@ -289,6 +338,15 @@ void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx
 bool st_platform_mkdir(const char *folder) {
     return _mkdir(folder) == 0 || GetLastError() == ERROR_ALREADY_EXISTS;
 }
+
+bool st_platform_rmdir(const char *folder) {
+    return _rmdir(folder) == 0;
+}
+
+bool st_platform_is_folder(const char *path) {
+    DWORD a = GetFileAttributesA(path);
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+}
 #else
 #include <dirent.h>
 #include <errno.h>
@@ -309,6 +367,15 @@ void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx
 
 bool st_platform_mkdir(const char *folder) {
     return mkdir(folder, 0775) == 0 || errno == EEXIST;
+}
+
+bool st_platform_rmdir(const char *folder) {
+    return rmdir(folder) == 0;
+}
+
+bool st_platform_is_folder(const char *path) {
+    struct stat s;
+    return stat(path, &s) == 0 && S_ISDIR(s.st_mode);
 }
 #endif
 
@@ -400,6 +467,14 @@ void st_platform_version(char out[40]) {
     st_copy(out, 40, "v1.5.0 (PC)");
 }
 
+int st_platform_apps(char *names, size_t len) {
+    snprintf(names, len, "M5Stack demo, Planning station, Range logger");
+    return 3;
+}
+
+void st_platform_open_apps(void) {
+}
+
 bool st_platform_card_space(double *free_gb, double *total_gb) {
     *free_gb = 12.4;
     *total_gb = 15.9;
@@ -407,22 +482,45 @@ bool st_platform_card_space(double *free_gb, double *total_gb) {
 }
 
 /* ---- Wi-Fi and the update: as the settings sim_wifi and sim_update say (a snap's world), connected and up to date
- * by default ------------------------------------------------------------------------------------------------------ */
+ * by default. sim_wifi "new": on, nothing joined yet. A password with "wrong" in it is refused, a network named "none"
+ * is not heard, and "slow" stays at joining ------------------------------------------------------------------------ */
+
+static st_network_t s_nets[] = {
+    {"Range house", 3, true, "WPA2", true, true, true}, {"Workshop", 3, true, "WPA2", true, true, false},
+    {"Neighbour 5", 2, true, "WPA2", false, true, false}, {"Clubhouse guest", 1, false, "Open", false, true, false},
+    {"Old phone", 0, true, "", true, false, false},
+};
+#define NETS ((int)(sizeof s_nets / sizeof s_nets[0]))
+static bool s_gone[NETS];
+static st_join_t s_join;
+static char s_join_name[33];
+static bool s_phone;
+
+static void wifi_kept(char out[16]) {
+    if (!st_platform_setting("sim_wifi", out, 16)) {
+        st_copy(out, 16, "connected");
+    }
+}
 
 st_wifi_t st_platform_wifi(void) {
     st_wifi_t w = {0};
-    if (!st_platform_setting("sim_wifi", w.state, sizeof w.state)) {
-        st_copy(w.state, sizeof w.state, "connected");
-    }
+    wifi_kept(w.state);
+    const bool none = strcmp(w.state, "new") == 0;
     w.on = strcmp(w.state, "off") != 0;
-    w.set_up = strcmp(w.state, "setting up") != 0;
-    st_copy(w.host, sizeof w.host, "owmc-station-2613496");
-    if (strcmp(w.state, "connected") == 0) {
-        st_copy(w.address, sizeof w.address, "192.168.2.41");
-    }
-    if (strcmp(w.state, "setting up") == 0) {
-        st_copy(w.setup_name, sizeof w.setup_name, "OWMC_STATION_2613496");
+    w.set_up = !none;
+    if (s_phone) {
+        st_copy(w.state, sizeof w.state, "setting up");
+        st_copy(w.setup_name, sizeof w.setup_name, "OWMC_STATION_1234567");
         st_copy(w.pop, sizeof w.pop, "48213907");
+    } else if (none) {
+        st_copy(w.state, sizeof w.state, "not connected");
+    }
+    st_copy(w.host, sizeof w.host, "owmc-station-1234567");
+    for (int i = 0; i < NETS; i++) {
+        if (s_nets[i].joined && strcmp(w.state, "connected") == 0) {
+            st_copy(w.name, sizeof w.name, s_nets[i].name);
+            st_copy(w.address, sizeof w.address, "10.0.0.24");
+        }
     }
     return w;
 }
@@ -431,8 +529,66 @@ void st_platform_wifi_on(bool on) {
     st_platform_set_setting("sim_wifi", on ? "connected" : "off");
 }
 
-void st_platform_wifi_forget(void) {
-    st_platform_set_setting("sim_wifi", "setting up");
+int st_platform_networks(st_network_t *out, int max) {
+    char kept[16];
+    wifi_kept(kept);
+    int n = 0;
+    for (int i = 0; i < NETS && n < max; i++) {
+        if (s_gone[i] || (strcmp(kept, "new") == 0 && !s_nets[i].strength)) {
+            continue;
+        }
+        out[n] = s_nets[i];
+        if (strcmp(kept, "new") == 0) {
+            out[n].known = out[n].joined = false;
+        }
+        n++;
+    }
+    return n;
+}
+
+void st_platform_networks_hear(void) {
+}
+
+void st_platform_network_join(const char *name, const char *password, bool by_itself, bool hidden) {
+    (void)hidden;
+    st_copy(s_join_name, sizeof s_join_name, name);
+    s_join = password && strstr(password, "wrong") ? ST_JOIN_PASSWORD : strcmp(name, "none") == 0 ? ST_JOIN_NOT_HEARD
+           : password && strstr(password, "slow") ? ST_JOIN_WORKING : ST_JOIN_DONE;
+    for (int i = 0; i < NETS && s_join == ST_JOIN_DONE; i++) {
+        const bool it = strcmp(s_nets[i].name, name) == 0;
+        s_nets[i].joined = it;
+        if (it) {
+            s_nets[i].known = true;
+            s_nets[i].by_itself = by_itself;
+            st_platform_set_setting("sim_wifi", "connected");
+        }
+    }
+}
+
+st_join_t st_platform_network_joining(char name[33]) {
+    st_copy(name, 33, s_join_name);
+    return s_join;
+}
+
+void st_platform_network_by_itself(const char *name, bool on) {
+    for (int i = 0; i < NETS; i++) {
+        if (strcmp(s_nets[i].name, name) == 0) {
+            s_nets[i].by_itself = on;
+        }
+    }
+}
+
+void st_platform_network_forget(const char *name) {
+    for (int i = 0; i < NETS; i++) {
+        if (strcmp(s_nets[i].name, name) == 0) {
+            s_nets[i].known = s_nets[i].joined = false;
+            s_gone[i] = !s_nets[i].strength;
+        }
+    }
+}
+
+void st_platform_wifi_phone(bool on) {
+    s_phone = on;
 }
 
 st_update_t st_platform_update(void) {

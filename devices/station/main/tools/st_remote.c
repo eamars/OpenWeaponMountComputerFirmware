@@ -30,10 +30,12 @@
 #include "st_c6.h"
 #include "st_kestrel.h"
 #include "st_keyboard.h"
+#include "st_touch.h"
 #include "st_nav.h"
 #include "st_platform.h"
 #include "st_remote.h"
 #include "st_theme.h"
+#include "st_ui.h"
 
 #define LVGL_WAIT_MS 3000
 
@@ -127,7 +129,8 @@ static void cmd_lastreset(void) {
 
 /* ---- snap ----------------------------------------------------------------------------------------------------------- */
 
-static lv_draw_buf_t *s_snap;
+static uint16_t *s_snap;                    /* the copy, the screen's size; its memory kept */
+static bool s_snapped;
 
 static void snap_line(const char *line, void *ctx) {
     (void)ctx;
@@ -136,49 +139,34 @@ static void snap_line(const char *line, void *ctx) {
     }
 }
 
-/* The page and what is open over it (a dialog, on the top layer, which a copy of the screen leaves out: moved onto
- * the screen for the copy, and back) */
+/* What the panel shows, from its own memory: not a fresh drawing of the page, which hid what drawing it in parts did */
 static void snap_job(void *arg) {
     (void)arg;
-    lv_obj_t *over[8];
-    uint32_t n_over = lv_obj_get_child_count(lv_layer_top());
-    n_over = n_over > 8 ? 8 : n_over;
-    for (uint32_t i = 0; i < n_over; i++) {
-        over[i] = lv_obj_get_child(lv_layer_top(), 0);
-        lv_obj_set_parent(over[i], lv_screen_active());
-    }
-    lv_obj_update_layout(lv_screen_active());
-    s_snap = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
-    for (uint32_t i = 0; i < n_over; i++) {
-        lv_obj_set_parent(over[i], lv_layer_top());
-    }
+    lv_refr_now(NULL);
+    s_snap = s_snap ? s_snap : st_platform_big((size_t)ST_W * ST_H * 2);
+    s_snapped = s_snap && st_platform_shown(s_snap);
 }
 
 /* The copy stays until the next snap, so a line the PC lost can be asked for again (`snap line <i>`): the station's
  * USB console loses a packet now and then, which on a screen of some MB leaves no copy whole */
 static void cmd_snap(void) {
-    if (s_snap) {
-        lv_draw_buf_destroy(s_snap);
-        s_snap = NULL;
-    }
+    s_snapped = false;
     if (!lv_display_get_default() || !in_lvgl(snap_job, NULL)) {
         reply("@err busy");
         return;
     }
-    if (!s_snap) {
+    if (!s_snapped) {
         reply("@err nomem");
         return;
     }
-    uint32_t w = s_snap->header.w, h = s_snap->header.h;
-    uint32_t lines = rc_snap_print(s_snap->data, w, h, s_snap->header.stride, snap_line, NULL);
-    reply("@ok snap %" PRIu32 " %" PRIu32 " lines=%" PRIu32, w, h, lines);
+    uint32_t lines = rc_snap_print((const uint8_t *)s_snap, ST_W, ST_H, ST_W * 2, snap_line, NULL);
+    reply("@ok snap %d %d lines=%" PRIu32, ST_W, ST_H, lines);
 }
 
 static void cmd_snap_line(uint32_t index) {
-    if (!s_snap) {
+    if (!s_snapped) {
         reply("@err no snap");
-    } else if (!rc_snap_print_line(s_snap->data, s_snap->header.w, s_snap->header.h, s_snap->header.stride, index,
-                                   snap_line, NULL)) {
+    } else if (!rc_snap_print_line((const uint8_t *)s_snap, ST_W, ST_H, ST_W * 2, index, snap_line, NULL)) {
         reply("@err no such line");
     } else {
         reply("@ok snap line %" PRIu32, index);
@@ -263,6 +251,9 @@ typedef struct {
     bool drew;
     uint32_t frames, flushes;
     int64_t total_us, max_us, flush_us, wait_us;
+    uint32_t marked;                            /* areas marked to draw again, and the largest of them */
+    int32_t largest;
+    lv_area_t largest_area;
 } perf_t;
 static perf_t s_perf;
 static bool s_perf_on;
@@ -276,6 +267,16 @@ static void perf_event(lv_event_t *e) {
     case LV_EVENT_FLUSH_FINISH: s_perf.flush_us += now - s_perf.flush_at; break;
     case LV_EVENT_FLUSH_WAIT_START: s_perf.wait_at = now; break;
     case LV_EVENT_FLUSH_WAIT_FINISH: s_perf.wait_us += now - s_perf.wait_at; break;
+    case LV_EVENT_INVALIDATE_AREA: {             /* what was marked to draw again: how many, and the largest */
+        const lv_area_t *a = lv_event_get_param(e);
+        int32_t size = lv_area_get_size(a);
+        s_perf.marked++;
+        if (size > s_perf.largest) {
+            s_perf.largest = size;
+            s_perf.largest_area = *a;
+        }
+        break;
+    }
     case LV_EVENT_REFR_READY:
         if (s_perf.drew) {
             int64_t t = now - s_perf.refr_at;
@@ -313,10 +314,11 @@ static void cmd_perf(bool start) {
     lvgl_port_unlock();
     uint32_t n = p.frames ? p.frames : 1;
     reply("@ok perf s=%.1f frames=%" PRIu32 " frame_ms=%.1f max_ms=%.1f flushes=%" PRIu32 " flush_ms=%.1f wait_ms=%.1f "
-          "build_ms=%" PRIu32,
+          "build_ms=%" PRIu32 " marked=%" PRIu32 " largest=%d,%d-%d,%d",
           (double)(esp_timer_get_time() - p.since) / 1e6, p.frames, (double)p.total_us / n / 1000.0,
           (double)p.max_us / 1000.0, p.flushes, (double)p.flush_us / n / 1000.0, (double)p.wait_us / n / 1000.0,
-          st_nav_build_ms());
+          st_nav_build_ms(), p.marked, (int)p.largest_area.x1, (int)p.largest_area.y1, (int)p.largest_area.x2,
+          (int)p.largest_area.y2);
 }
 
 static void cmd_key(const char *name) {
@@ -361,6 +363,36 @@ static void cmd_open(const char *path) {
         return;
     }
     reply(o.ok ? "@ok open %s" : "@err no_page %s", path);
+}
+
+static void sleep_job(void *arg) {
+    (void)arg;
+    if (st_nav_current(NULL)) {                 /* not while the station starts: its pages catch the touch */
+        st_ui_sleep();
+    }
+}
+
+/* The middle of the page is touched, on whatever is there: it must not be pressed */
+#define SLEEP_STEP_MS 25
+static void cmd_sleep(int touch_ms) {
+    if (!lv_display_get_default() || !in_lvgl(sleep_job, NULL)) {
+        reply("@err busy");
+        return;
+    }
+    size_t n = (size_t)snprintf(s_reply, s_reply_size, "@ok sleep light=");
+    const int end = touch_ms < 0 ? 800 : touch_ms + 500;
+    TickType_t last = xTaskGetTickCount();
+    for (int at = 0; at <= end; at += SLEEP_STEP_MS) {
+        if (n + 8 < s_reply_size) {
+            n += (size_t)snprintf(s_reply + n, s_reply_size - n, "%s%d", at ? "," : "", st_board_light());
+        }
+        if (touch_ms >= 0 && at / SLEEP_STEP_MS == touch_ms / SLEEP_STEP_MS) {
+            st_touch_inject(true, ST_W / 2, ST_H / 2);
+        } else if (touch_ms >= 0 && at / SLEEP_STEP_MS == touch_ms / SLEEP_STEP_MS + 4) {
+            st_touch_inject(false, ST_W / 2, ST_H / 2);
+        }
+        vTaskDelayUntil(&last, pdMS_TO_TICKS(SLEEP_STEP_MS));
+    }
 }
 
 static void rot_job(void *arg) {
@@ -487,20 +519,62 @@ static void cmd_kestrel(int argc, char **argv) {
     }
 }
 
+static void cmd_weather(int argc, char **argv) {
+    if (argc == 2 && (strcmp(argv[1], "kestrel") == 0 || strcmp(argv[1], "hand") == 0)) {
+        st_platform_set_weather_source(strcmp(argv[1], "kestrel") == 0);
+    } else if (argc != 1) {
+        reply("@err weather [kestrel | hand]");
+        return;
+    }
+    static const char *const NAMES[ST_W_N] = {"temp", "hpa", "humidity", "lat"};
+    st_weather_t x = st_platform_weather();
+    st_wind_t w = st_platform_wind();
+    int n = snprintf(s_reply, s_reply_size, "@ok weather from=%s age_s=%d link=%d", x.kestrel ? "kestrel" : "hand",
+                     x.age_s, (int)st_platform_link(ST_LINK_KESTREL));
+    for (int i = 0; i < ST_W_N && n < (int)s_reply_size - 32; i++) {
+        char v[24] = "-";
+        if (x.known[i]) {
+            snprintf(v, sizeof v, "%.1f%s", x.value[i], x.by_hand[i] ? "(hand)" : "");
+        }
+        n += snprintf(s_reply + n, s_reply_size - n, " %s=%s", NAMES[i], v);
+    }
+    if (n < (int)s_reply_size - 120) {
+        snprintf(s_reply + n, s_reply_size - n, " wind=%s%.1f/%.1f from=%.0f readings=%d line=%.0f state=%s",
+                 w.known ? "" : "none ", w.speed_ms, w.gust_ms, w.from_deg, w.readings, w.has_line ? w.line_deg : -1,
+                 x.state[0] ? x.state : "-");
+    }
+}
+
 /* ---- Wi-Fi and the update, in the unit's words (rc_run.py reads both) -------------------------------------------- */
+
+/* In the LVGL task, as the pages read them. The networks as counts: their names are on the screen, and a neighbour's has
+ * no place in a log */
+static void wifi_reply(void *arg) {
+    (void)arg;
+    static st_network_t nets[ST_NETWORKS_MAX];
+    char of[33];
+    const st_wifi_t w = st_platform_wifi();
+    const int n = st_platform_networks(nets, ST_NETWORKS_MAX);
+    int heard = 0, known = 0;
+    for (int i = 0; i < n; i++) {
+        heard += nets[i].strength > 0;
+        known += nets[i].known;
+    }
+    reply("@ok wifi=%s on=%d set_up=%d host=%s.local address=%s setup=%s heard=%d known=%d strength=%d join=%d", w.state,
+          w.on, w.set_up, w.host[0] ? w.host : "-", w.address[0] ? w.address : "-", w.setup_name[0] ? w.setup_name : "-",
+          heard, known, n > 0 ? nets[0].strength : 0, (int)st_platform_network_joining(of));
+}
 
 static void cmd_wifi(int argc, char **argv) {
     if (argc == 2 && (strcmp(argv[1], "on") == 0 || strcmp(argv[1], "off") == 0)) {
         st_platform_wifi_on(strcmp(argv[1], "on") == 0);
-    } else if (argc == 2 && strcmp(argv[1], "forget") == 0) {
-        st_platform_wifi_forget();
     } else if (argc != 1) {
-        reply("@err wifi [on | off | forget]");
+        reply("@err wifi [on | off]");
         return;
     }
-    st_wifi_t w = st_platform_wifi();
-    reply("@ok wifi=%s on=%d set_up=%d host=%s.local address=%s setup=%s", w.state, w.on, w.set_up,
-          w.host[0] ? w.host : "-", w.address[0] ? w.address : "-", w.setup_name[0] ? w.setup_name : "-");
+    if (!in_lvgl(wifi_reply, NULL)) {
+        reply("@err busy");
+    }
 }
 
 static void cmd_ota(int argc, char **argv) {
@@ -543,8 +617,8 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     if (argc == 0) {
         reply("@err empty");
     } else if (strcmp(argv[0], "help") == 0) {
-        reply("@ok help state snap tap swipe perf key open rot ls lastreset reboot power motion time beep kestrel "
-              "keyboard wifi ota");
+        reply("@ok help state snap tap swipe perf key open rot sleep ls lastreset reboot power motion time beep kestrel weather "
+              "keyboard touch wifi ota");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
     } else if (strcmp(argv[0], "snap") == 0 && argc == 3 && strcmp(argv[1], "line") == 0) {
@@ -563,6 +637,8 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         cmd_open(argv[1]);
     } else if (strcmp(argv[0], "rot") == 0 && argc == 2) {
         cmd_rot(atoi(argv[1]));
+    } else if (strcmp(argv[0], "sleep") == 0) {
+        cmd_sleep(argc >= 2 ? atoi(argv[1]) : -1);
     } else if (strcmp(argv[0], "ls") == 0) {
         cmd_ls(argc >= 2 ? argv[1] : "");
     } else if (strcmp(argv[0], "power") == 0) {
@@ -576,6 +652,8 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         reply("@ok beep");
     } else if (strcmp(argv[0], "kestrel") == 0) {
         cmd_kestrel(argc, argv);
+    } else if (strcmp(argv[0], "weather") == 0) {
+        cmd_weather(argc, argv);
     } else if (strcmp(argv[0], "wifi") == 0) {
         cmd_wifi(argc, argv);
     } else if (strcmp(argv[0], "ota") == 0) {
@@ -584,6 +662,24 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         char s[160];
         st_keyboard_status(s, sizeof s);
         reply("@ok keyboard %s", s);
+    } else if (strcmp(argv[0], "touch") == 0 && argc == 6 && strcmp(argv[1], "burst") == 0) {
+        /* n quick taps at x y, each held ms and ms apart, queued as the touch task queues a finger's: none lost */
+        int x = atoi(argv[2]), y = atoi(argv[3]), n = atoi(argv[4]), ms = atoi(argv[5]);
+        n = n < 1 ? 1 : n > 50 ? 50 : n;
+        ms = ms < 1 ? 1 : ms > 500 ? 500 : ms;
+        for (int i = 0; i < n; i++) {
+            st_touch_inject(true, x, y);
+            vTaskDelay(pdMS_TO_TICKS(ms));
+            st_touch_inject(false, x, y);
+            vTaskDelay(pdMS_TO_TICKS(ms));
+        }
+        char s[160];
+        st_touch_status(s, sizeof s);
+        reply("@ok touch %s", s);
+    } else if (strcmp(argv[0], "touch") == 0) {
+        char s[160];
+        st_touch_status(s, sizeof s);
+        reply("@ok touch %s", s);
     } else if (strcmp(argv[0], "lastreset") == 0) {
         cmd_lastreset();
     } else if (strcmp(argv[0], "reboot") == 0) {

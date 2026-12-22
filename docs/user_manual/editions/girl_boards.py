@@ -790,7 +790,9 @@ STATION_ART = {
                "35.4_station_weather": "kestrel", "35.5_station_rifles": "wink_0", "35.12_station_settings": "wink_0",
                "35.17_station_ideas": "explain_2", "35.18_station_frame": "teach", "35.8_station_keys": "tap",
                "35.9_station_extremes": "worried", "35.11_station_motion": "explain_2",
-               "35.20_station_rail_moods": "cheer"},
+               "35.20_station_rail_moods": "cheer", "35.22_station_agent": "explain_2",
+               "35.23_station_start": "wink_0", "35.24_station_apps": "tap",
+               "35.25_station_networks": "teach"},
     "deepseek": {"35.0_station_tree": "teach", "35.0_station_first": "wink_2", "35.1_station_match": "tablet",
                  "35.6_station_load": "tablet", "35.2_station_stage": "rifle_screen", "35.10_station_plan": "teach",
                  "35.3_station_ranges": "aim", "35.7_station_change": "focus", "35.15_station_timer": "stopwatch",
@@ -798,19 +800,21 @@ STATION_ART = {
                  "35.4_station_weather": "wink_2", "35.5_station_rifles": "rifle_up", "35.12_station_settings": "wink_2",
                  "35.17_station_ideas": "explain_2", "35.18_station_frame": "teach", "35.8_station_keys": "explain_2",
                  "35.9_station_extremes": "worried", "35.11_station_motion": "explain_2",
-                 "35.20_station_rail_moods": "cheer"},
+                 "35.20_station_rail_moods": "cheer", "35.22_station_agent": "teach",
+                 "35.23_station_start": "wink_2", "35.24_station_apps": "teach",
+                 "35.25_station_networks": "tablet"},
 }
 STATION_SAY = {
     "claude": {
         "35.0_station_tree":
-            "Everything starts from my first page ♪ Each page sits under the one that opens it, and on my rail "
-            "its main action comes first, in orange.",
+            "Everything starts from my first page ♪ Each page sits under the one that opens it, its actions "
+            "in the order you'll use them.",
         "35.0_station_first":
             "With a match loaded I open on it; without one, here ♪ Practice, a dope card, the weather, your rifles "
             "and my settings, one tap each.",
         "35.1_station_match":
-            "The whole match on one page, a card a stage ♪ The next stage to shoot waits on my rail. A yellow tag "
-            "means look here!",
+            "The whole match on one page, a card a stage ♪ The next stage to shoot waits at the bottom right. A "
+            "yellow tag means look here!",
         "35.6_station_load":
             "A match comes as a match file, on my card or over Wi-Fi ♪ Open one and I tell you what it holds and "
             "what it lacks.",
@@ -850,14 +854,25 @@ STATION_SAY = {
             "Ideas nobody asked for, drawn so you can judge them ♪ Each from what I already know, a small step on "
             "a page I already have.",
         "35.18_station_frame":
-            "Every page of mine is built the same: the page on the left, my rail on the right ♪ Each place "
-            "has a fixed size, so nothing gets wordy.",
+            "Every page of mine is built the same: a row along the top, the page under it ♪ Each place has a "
+            "fixed size, so nothing gets wordy.",
         "35.20_station_rail_moods":
             "On the range with you, ear muffs on ♪ A thumbs-up when your stage is on the rifle, and a worried look "
             "when something needs you.",
+        "35.22_station_agent":
+            "When I'm at work on your match, my name's up top ♪ And if a new match file meets your change, you pick.",
+        "35.23_station_start":
+            "I'm up as soon as the screen is ♪ If I need a moment my ring turns, and a bar fills when I know how long "
+            "it takes.",
+        "35.24_station_apps":
+            "Tap one to read about it, then Load ♪ I keep your settings on the card, and a finger on the screen at "
+            "switch-on brings you back here.",
+        "35.25_station_networks":
+            "Just like your phone ♪ Tap a network and type its password, once. I remember each one, so home and the "
+            "range both just work.",
         "35.8_station_keys":
-            "Enter is my main action and Esc is Back, on every page ♪ Press keys and a ring shows where they act; "
-            "touch a number and my numpad opens.",
+            "Enter presses what's ringed and Esc is Back, on every page ♪ Press keys and the ring shows where they "
+            "act; take my keys off and my numpad opens.",
         "35.9_station_extremes":
             "Too many stages, words too long, a file written badly, or no match file at all? I have a rule for "
             "each, drawn here ♪",
@@ -867,14 +882,14 @@ STATION_SAY = {
     },
     "deepseek": {
         "35.0_station_tree":
-            "It all starts on my first page~ Each page sits under the one that opens it, its main action first "
-            "on my rail, in orange ♡",
+            "It all starts on my first page~ Each page sits under the one that opens it, its actions in the order "
+            "you'll use them ♡",
         "35.0_station_first":
             "Match loaded? I open right on it~ No match? Here: practice, a dope card, the weather, your rifles, my "
             "settings, one tap each ♡",
         "35.1_station_match":
-            "Your whole match, one card a stage~ The next stage to shoot waits on my rail. A yellow tag means look "
-            "here ♡",
+            "Your whole match, one card a stage~ The next stage to shoot waits bottom right. A yellow tag means "
+            "look here ♡",
         "35.6_station_load":
             "Bring me a match file on my card or over Wi-Fi~ Open one and I tell you what it holds and what's "
             "missing ♡",
@@ -915,14 +930,23 @@ STATION_SAY = {
             "Some ideas nobody asked for, drawn so you can judge~ Each from what I already know, a small step on a "
             "page I already have ♡",
         "35.18_station_frame":
-            "Every page I show is built the same~ The page on the left, my rail on the right, each place a "
-            "fixed size so nothing gets wordy ♡",
+            "Every page I show is built the same~ A row along the top, the page under it, each place a fixed "
+            "size so nothing gets wordy ♡",
         "35.20_station_rail_moods":
-            "Glasses on, ears covered, watching your page from the rail~ Thumbs up when it's on the rifle, and I'll "
-            "fret with you when something's wrong ♡",
+            "Glasses on, ears covered, watching your page from the top row~ Thumbs up when it's on the rifle, and "
+            "I'll fret with you when something's wrong ♡",
+        "35.22_station_agent":
+            "See the agent's name up top? It's busy with your match~ If its new file meets your change, you choose ♡",
+        "35.23_station_start":
+            "Waking up by the sea~ If I need a moment my ring turns, and a bar tells you just how far I am ♡",
+        "35.24_station_apps":
+            "Off to another app? I'll keep your things on the card~ Switch on with a finger on the screen and you're "
+            "back at this list ♡",
+        "35.25_station_networks":
+            "Tell me the password once and I'll remember~ At home or at the range, I find my own way onto the net ♡",
         "35.8_station_keys":
-            "Enter is my main action and Esc is Back, on every page~ Press a key and a ring shows where it acts, "
-            "touch a number and my numpad pops up ♡",
+            "Enter presses what's ringed and Esc is Back, on every page~ Press a key and the ring shows where it "
+            "acts, take my keys off and my numpad pops up ♡",
         "35.9_station_extremes":
             "More than a page holds, words too long, a broken file~ I have a rule for each, drawn here from files "
             "made to break me ♡",

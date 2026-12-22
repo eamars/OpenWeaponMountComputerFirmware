@@ -3,14 +3,20 @@
  *
  *   station_sim [--card DIR] [--world FILE]                       a window: the mouse is a finger, the keys the Tab5's
  *   station_sim [--card DIR] [--world FILE] --snap OUT PAGE...    each page ("match", "stage/3") to OUT/<page>.png
- *   --read NAME, --worked-out NAME ID, --check FILE, --station: the station's reading as JSON on stdout, for the agent's
- *   interface stand-in (tools/station_api); --no-resolver before them for a station without the resolver
+ *   --api: the agent's interface, its requests on stdin and its replies on stdout (see api()), for its stand-in
+ *   (tools/station_api); before it --no-resolver for a station without the resolver, --match NAME the match in use,
+ *   --setting NAME=VALUE one of the station's settings
  *   --settle MS before --snap: how long each page and its keys run before the picture (450: its motion done)
  *   keys after '+' also take {wind} (the wind rises 1 m/s), {pull} (the rifle's Pull) and {tap:X,Y} (a finger
  *   on the screen at X,Y: a press and a release, as a touch, not a key)
- *   each page snapped names on stderr any part inside a button that would take its touch ("dead touch")
+ *   each page snapped names on stderr any part inside a button that would take its touch ("dead touch"), and any
+ *   pixels the redraws left as they were though the page changed them ("stale"); with SIM_DRAWN set, how much of the
+ *   screen its last redraw took ("drawn"), so a change drawn in part shows as one
  *   --skin NAME before --snap: wear that skin (standard, claude, deepseek) in place of the world's
  *   --match NAME before --snap: that match folder in use in place of the world's (the world file is not changed)
+ *
+ * "start" is the screen before the first page (35.23), "start/45" an application loading, at 45 percent. "loader" is the
+ * Tab5's loader (35.24), "loader/alone", no_card, nothing, unsaved, many and not_loaded its other cases (loader_sim.c).
  *
  * A page may be followed by keys pressed once it is open, after a '+': "targets/8+{down}135" opens stage 9's
  * targets, presses the down arrow, then types 135. Keys by name: {up} {down} {left} {right} {enter} {esc} {tab}
@@ -21,6 +27,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 #include <SDL.h>
 
@@ -30,14 +40,34 @@
 #include "cJSON.h"
 #include "match_model.h"
 #include "st_data.h"
-#include "st_reading.h"
+#include "st_api.h"
 #include "st_platform.h"
 #include "st_nav.h"
+#include "st_start.h"
 #include "st_ui.h"
 
-static void flush_none(lv_display_t *d, const lv_area_t *area, uint8_t *px) {
-    (void)area;
-    (void)px;
+/* In snaps, what LVGL's redraws of changed parts leave on the screen, as a panel would keep it */
+#define FB_W 1280
+#define FB_H 720
+static uint8_t s_fb[FB_W * FB_H * 4];
+static const char *s_snap_dir;
+static long s_drawn_px, s_last_drawn_px;     /* drawn in the refresh going on, and in the last that drew */
+
+static void refr_ready(lv_event_t *e) {
+    (void)e;
+    if (s_drawn_px) {
+        s_last_drawn_px = s_drawn_px;
+        s_drawn_px = 0;
+    }
+}
+
+static void flush_fb(lv_display_t *d, const lv_area_t *area, uint8_t *px) {
+    int32_t w = lv_area_get_width(area);
+    uint32_t stride = lv_draw_buf_width_to_stride((uint32_t)w, LV_COLOR_FORMAT_XRGB8888);
+    for (int32_t y = area->y1; y <= area->y2; y++) {
+        memcpy(s_fb + ((size_t)y * FB_W + (size_t)area->x1) * 4, px + (size_t)(y - area->y1) * stride, (size_t)w * 4);
+    }
+    s_drawn_px += (long)w * lv_area_get_height(area);
     lv_display_flush_ready(d);
 }
 
@@ -74,9 +104,9 @@ static void keys_start(void) {
 
 /* ---- snaps ------------------------------------------------------------------------------------------------------ */
 
-static int save_png(const char *path) {
-    /* what is open over the page (a dialog) is on the top layer, which a snapshot of the screen leaves out: it is
-     * moved onto the screen for the picture, and back */
+/* The whole screen drawn afresh. What is open over the page (a dialog) is on the top layer, which a snapshot of the
+ * screen leaves out: it is moved onto the screen for the picture, and back */
+static lv_draw_buf_t *screen_drawn(lv_color_format_t cf) {
     lv_obj_t *over[8];
     uint32_t n_over = lv_obj_get_child_count(lv_layer_top());
     n_over = n_over > 8 ? 8 : n_over;
@@ -85,10 +115,68 @@ static int save_png(const char *path) {
         lv_obj_set_parent(over[i], lv_screen_active());
     }
     lv_obj_update_layout(lv_screen_active());
-    lv_draw_buf_t *buf = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB888);
+    lv_draw_buf_t *buf = lv_snapshot_take(lv_screen_active(), cf);
     for (uint32_t i = 0; i < n_over; i++) {
         lv_obj_set_parent(over[i], lv_layer_top());
     }
+    return buf;
+}
+
+/* A part drawn alone may round a pixel by a level or two; anything more is a part left as it was, or one whose look
+ * depends on where the parts meet (LVGL's own blur did, and it showed on the Tab5) */
+#define STALE_LEVELS 3
+
+/* A part that changed and was not drawn again (35.18's frame keeps its parts between pages): the screen as the
+ * redraws left it against the screen drawn afresh; the pixels that differ, named on stderr */
+static int stale(const char *name) {
+    lv_refr_now(NULL);
+    lv_draw_buf_t *buf = screen_drawn(LV_COLOR_FORMAT_XRGB8888);
+    if (!buf) {
+        return 1;
+    }
+    long n = 0;
+    int x1 = FB_W, y1 = FB_H, x2 = -1, y2 = -1;
+    for (int y = 0; y < FB_H; y++) {
+        const uint8_t *row = buf->data + (size_t)y * buf->header.stride;
+        for (int x = 0; x < FB_W; x++) {
+            const uint8_t *a = row + x * 4, *b = s_fb + ((size_t)y * FB_W + (size_t)x) * 4;
+            if (abs(a[0] - b[0]) > STALE_LEVELS || abs(a[1] - b[1]) > STALE_LEVELS || abs(a[2] - b[2]) > STALE_LEVELS) {
+                n++;
+                x1 = x < x1 ? x : x1;
+                x2 = x > x2 ? x : x2;
+                y1 = y < y1 ? y : y1;
+                y2 = y > y2 ? y : y2;
+            }
+        }
+    }
+    lv_draw_buf_destroy(buf);
+    if (n) {
+        fprintf(stderr, "stale %s: %ld pixels not drawn again, in %d,%d to %d,%d\n", name, n, x1, y1, x2, y2);
+        if (s_snap_dir) {                       /* the screen as the redraws left it, beside the snap */
+            char path[600];
+            snprintf(path, sizeof path, "%s/%s_screen.png", s_snap_dir, name);
+            unsigned char *rgb = malloc((size_t)FB_W * FB_H * 3);
+            for (size_t i = 0; i < (size_t)FB_W * FB_H; i++) {
+                rgb[i * 3 + 0] = s_fb[i * 4 + 2];
+                rgb[i * 3 + 1] = s_fb[i * 4 + 1];
+                rgb[i * 3 + 2] = s_fb[i * 4 + 0];
+            }
+            unsigned char *png = NULL;
+            size_t len = 0;
+            FILE *f = lodepng_encode24(&png, &len, rgb, FB_W, FB_H) ? NULL : fopen(path, "wb");
+            if (f) {
+                fwrite(png, 1, len, f);
+                fclose(f);
+            }
+            lv_free(png);
+            free(rgb);
+        }
+    }
+    return n != 0;
+}
+
+static int save_png(const char *path) {
+    lv_draw_buf_t *buf = screen_drawn(LV_COLOR_FORMAT_RGB888);
     if (!buf) {
         return 1;
     }
@@ -231,64 +319,81 @@ static void settle(void) {
     }
 }
 
-/* ---- the station's reading, for the agent's interface stand-in (tools/station_api) ---------------------------- */
-
-static int print_json(cJSON *j) {
-    char *text = cJSON_PrintUnformatted(j);
-    fputs(text, stdout);
-    fputc('\n', stdout);
-    cJSON_free(text);
-    cJSON_Delete(j);
-    return 0;
+/* The screen before the first page, over the pages: turning, or loading at a percent */
+static int start_snap(const char *dir, int percent) {
+    lv_obj_t *s = st_start_make(lv_screen_active(), st_start_read(ST_START_PICTURE), percent < 0 ? "Starting" : "Loading",
+                                percent < 0 ? NULL : "Planning station", "v1.6.0");
+    if (percent >= 0) {
+        st_start_percent(s, percent);
+    }
+    settle();
+    char path[600];
+    snprintf(path, sizeof path, percent < 0 ? "%s/start.png" : "%s/start_%d.png", dir, percent);
+    int failed = save_png(path);
+    lv_obj_delete(s);
+    printf("%s\n", path);
+    return failed;
 }
 
-/* --read NAME: the reading of matches/NAME, or its refusal. --worked-out NAME ID: one stage's worked_out.
- * --check FILE: {"ok": true}, or the refusal of a file that is not a match file the station can use. */
-static int reading(const char *mode, const char *what, const char *id) {
-    if (strcmp(mode, "--station") == 0) {
-        return print_json(st_reading_station());
+/* One of the loader's pages, on a screen of its own */
+static int loader_snap(const char *dir, const char *which, const char *keys) {
+    lv_obj_t *station = lv_screen_active(), *s = lv_obj_create(NULL);
+    lv_screen_load(s);
+    sim_loader(which);
+    settle();
+    if (keys) {
+        press(keys);
+        settle();
     }
-    if (strcmp(mode, "--check") == 0) {
-        FILE *f = fopen(what, "rb");
-        if (!f) {
+    char path[600], name[64];
+    snprintf(name, sizeof name, "loader_%s%s", which, keys ? "_open" : "");
+    snprintf(path, sizeof path, "%s/%s.png", dir, name);
+    int failed = dead_touch(s, false, name) + save_png(path);
+    lv_screen_load(station);
+    lv_obj_delete(s);
+    printf("%s\n", path);
+    return failed;
+}
+
+/* ---- the agent's interface, for its stand-in (tools/station_api) ------------------------------------------------ */
+
+/* --api: requests on stdin, each a line "METHOD TARGET HOST LENGTH" and its body; each answered on stdout by a line
+ * "STATUS TYPE LENGTH WAIT_S SCREEN" and its body, through the firmware's own st_api. Ends with stdin. */
+static int api(void) {
+#ifdef _WIN32
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
+    char problem[160], use[96];
+    if (st_platform_setting("match", use, sizeof use) && use[0]) {
+        st_data_load(use, problem, sizeof problem);         /* the match in use, as the station starts with it */
+    }
+    st_api_start();
+    char line[700];
+    while (fgets(line, sizeof line, stdin)) {
+        char method[16], target[600], host[128];
+        unsigned long len;
+        if (sscanf(line, "%15s %599s %127s %lu", method, target, host, &len) != 4) {
             return 2;
         }
-        fseek(f, 0, SEEK_END);
-        long n = ftell(f);
-        fseek(f, 0, SEEK_SET);
-        char *text = malloc((size_t)n + 1);
-        size_t got = fread(text, 1, (size_t)n, f);
-        fclose(f);
-        char problem[MATCH_PROBLEM_LEN];
-        match_t *m = match_read(text, got, problem);
-        free(text);
-        if (!m) {
-            return print_json(st_reading_refusal(problem));
+        char *body = malloc(len + 1);
+        if (!body || fread(body, 1, len, stdin) != len) {
+            return 2;
         }
-        match_free(m);
-        cJSON *ok = cJSON_CreateObject();
-        cJSON_AddBoolToObject(ok, "ok", true);
-        return print_json(ok);
+        body[len] = 0;
+        st_api_reply_t r = st_api_handle(method, target, strcmp(host, "-") ? host : NULL, body, len);
+        free(body);
+        printf("%d %s %lu %d %d\n", r.status, r.type, (unsigned long)r.len, r.wait_s, (int)r.screen);
+        fwrite(r.body, 1, r.len, stdout);
+        fflush(stdout);
+        free(r.body);
     }
-    char problem[160];
-    if (!st_data_load(what, problem, sizeof problem)) {
-        return print_json(st_reading_refusal(problem));
-    }
-    if (strcmp(mode, "--read") == 0) {
-        return print_json(st_reading());
-    }
-    const match_t *m = st_data_match();
-    for (int i = 0; i < m->n_stages; i++) {
-        if (strcmp(m->stages[i].id, id) == 0) {
-            return print_json(st_reading_worked_out(i));
-        }
-    }
-    fprintf(stderr, "no stage %s\n", id);
-    return 3;
+    return 0;
 }
 
 int main(int argc, char **argv) {
     const char *card = "tools/sim/card", *world = "tools/sim/world.json", *snap = NULL, *match = NULL, *skin = NULL;
+    const char *setting = NULL;
     int first_page = argc;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--card") == 0 && i + 1 < argc) {
@@ -299,15 +404,19 @@ int main(int argc, char **argv) {
             match = argv[++i];
         } else if (strcmp(argv[i], "--no-resolver") == 0) {
             sim_no_resolver = true;
-        } else if ((strcmp(argv[i], "--read") == 0 || strcmp(argv[i], "--check") == 0) && i + 1 < argc) {
+        } else if (strcmp(argv[i], "--setting") == 0 && i + 1 < argc) {
+            setting = argv[++i];
+        } else if (strcmp(argv[i], "--api") == 0) {
             sim_station_set(card, world);
-            return reading(argv[i], argv[i + 1], NULL);
-        } else if (strcmp(argv[i], "--station") == 0) {
-            sim_station_set(card, world);
-            return reading(argv[i], NULL, NULL);
-        } else if (strcmp(argv[i], "--worked-out") == 0 && i + 2 < argc) {
-            sim_station_set(card, world);
-            return reading(argv[i], argv[i + 1], argv[i + 2]);
+            if (match) {
+                st_platform_set_setting("match", match);
+            }
+            if (setting && strchr(setting, '=')) {
+                char name[64];
+                snprintf(name, sizeof name, "%.*s", (int)(strchr(setting, '=') - setting), setting);
+                st_platform_set_setting(name, strchr(setting, '=') + 1);
+            }
+            return api();
         } else if (strcmp(argv[i], "--skin") == 0 && i + 1 < argc) {
             skin = argv[++i];
         } else if (strcmp(argv[i], "--settle") == 0 && i + 1 < argc) {
@@ -330,9 +439,13 @@ int main(int argc, char **argv) {
 
     if (snap) {
         lv_display_t *d = lv_display_create(1280, 720);
-        static uint8_t buf[1280 * 72 * 4];
+        static uint8_t buf[1280 * 56 * 4];              /* the parts the Tab5 draws a page in: their edges show here too */
         lv_display_set_buffers(d, buf, NULL, sizeof buf, LV_DISPLAY_RENDER_MODE_PARTIAL);
-        lv_display_set_flush_cb(d, flush_none);
+        lv_display_set_flush_cb(d, flush_fb);
+        s_snap_dir = snap;
+        lv_display_add_event_cb(d, refr_ready, LV_EVENT_REFR_READY, NULL);
+        st_ui_look();
+        st_ui_prepare();
         st_ui_start();
         int failed = 0;
         for (int i = first_page; i < argc; i++) {
@@ -341,6 +454,14 @@ int main(int argc, char **argv) {
             char *keys = strchr(page, '+');
             if (keys) {
                 *keys++ = 0;
+            }
+            if (strncmp(page, "start", 5) == 0) {
+                failed += start_snap(snap, page[5] ? atoi(page + 6) : -1);
+                continue;
+            }
+            if (strncmp(page, "loader", 6) == 0) {
+                failed += loader_snap(snap, page[6] ? page + 7 : "list", keys);
+                continue;
             }
             if (!st_nav_open(page)) {
                 fprintf(stderr, "no page %s\n", page);
@@ -362,6 +483,10 @@ int main(int argc, char **argv) {
             }
             snprintf(path, sizeof path, "%s/%s.png", snap, name);
             failed += dead_touch(lv_screen_active(), false, name) + dead_touch(lv_layer_top(), false, name);
+            failed += stale(name);
+            if (getenv("SIM_DRAWN")) {          /* how much of the screen the last redraw took: a part, or all */
+                fprintf(stderr, "drawn %s: %ld%%\n", name, s_last_drawn_px * 100 / (FB_W * FB_H));
+            }
             failed += save_png(path);
             printf("%s\n", path);
         }
@@ -372,6 +497,8 @@ int main(int argc, char **argv) {
     lv_sdl_window_set_title(d, "OWMC station");
     lv_sdl_mouse_create();
     keys_start();
+    st_ui_look();
+    st_ui_prepare();
     st_ui_start();
     for (;;) {
         uint32_t wait = lv_timer_handler();

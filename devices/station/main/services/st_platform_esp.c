@@ -9,11 +9,17 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
+#include <unistd.h>
 
 #include "bsp/esp-bsp.h"
+#include "esp_flash.h"
 #include "esp_heap_caps.h"
+#include "esp_image_format.h"
 #include "nvs.h"
 #include "sys/stat.h"
+#include "st_air.h"
+#include "st_boot.h"
 #include "st_platform.h"
 
 #define NVS_SPACE "station"
@@ -23,23 +29,12 @@ const char *st_platform_card(void) {
 }
 
 st_link_t st_platform_link(st_link_which_t which) {
-    (void)which;
-    return ST_LINK_OFF;
+    return which == ST_LINK_KESTREL ? st_air_link() : ST_LINK_OFF;      /* no rifle link yet */
 }
 
 bool st_platform_rifle_offer(int stage) {
     (void)stage;
     return false;                       /* no rifle link yet */
-}
-
-static st_wind_t s_wind;            /* the wind typed by hand, until the links bring one */
-
-st_wind_t st_platform_wind(void) {
-    return s_wind;
-}
-
-void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg) {
-    s_wind = (st_wind_t){.known = true, .speed_ms = speed_ms, .gust_ms = gust_ms, .from_deg = from_deg};
 }
 
 static st_north_t s_north;
@@ -56,7 +51,8 @@ void st_platform_set_north(double offset_deg, const char *how) {
 }
 
 void *st_platform_big(size_t size) {
-    return heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    const size_t line = 128;                    /* whole cache lines, as the PPA writes them (st_platform_shown) */
+    return heap_caps_aligned_alloc(line, (size + line - 1) & ~(line - 1), MALLOC_CAP_SPIRAM);
 }
 
 bool st_platform_setting(const char *name, char *out, size_t len) {
@@ -80,22 +76,40 @@ void st_platform_set_setting(const char *name, const char *value) {
     nvs_close(h);
 }
 
-/* ---- the weather, the date, the card's folders ------------------------------------------------------------------ */
+/* ---- the applications the loader can start ------------------------------------------------ */
 
-st_weather_t st_platform_weather(void) {
-    return (st_weather_t){.age_s = -1};
+int st_platform_apps(char *names, size_t len) {
+    static int loader = -1;                     /* in the flash or not: looked for once */
+    if (loader < 0) {
+        uint8_t first = 0;
+        loader = esp_flash_read(NULL, &first, ST_LOADER_APP, 1) == ESP_OK && first == ESP_IMAGE_HEADER_MAGIC;
+    }
+    if (len) {
+        names[0] = 0;
+    }
+    if (!loader) {
+        return -1;
+    }
+    int n = 0;
+    size_t at = 0;
+    DIR *d = opendir(BSP_SD_MOUNT_POINT "/apps");
+    for (struct dirent *e; d && (e = readdir(d));) {
+        const char *dot = strrchr(e->d_name, '.');
+        if (!dot || strcasecmp(dot, ".bin") != 0) {
+            continue;
+        }
+        n++;
+        if (at < len) {
+            at += (size_t)snprintf(names + at, len - at, "%s%.*s", n > 1 ? ", " : "", (int)(dot - e->d_name), e->d_name);
+        }
+    }
+    if (d) {
+        closedir(d);
+    }
+    return n;
 }
 
-void st_platform_set_weather_source(bool kestrel) {
-    (void)kestrel;
-}
-
-int st_platform_wind_readings(st_reading_t *out, int max) {
-    (void)out;
-    (void)max;
-    return 0;
-}
-
+/* ---- the card's folders ------------------------------------------------------------------ */
 
 void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx) {
     DIR *d = opendir(folder);
@@ -114,6 +128,20 @@ bool st_platform_mkdir(const char *folder) {
     return mkdir(folder, 0775) == 0 || errno == EEXIST;
 }
 
+bool st_platform_rmdir(const char *folder) {
+    return rmdir(folder) == 0;
+}
+
+bool st_platform_is_folder(const char *path) {
+    struct stat s;
+    return stat(path, &s) == 0 && S_ISDIR(s.st_mode);
+}
+
 void st_platform_host(char out[64]) {
-    out[0] = 0;
+    st_wifi_t w = st_platform_wifi();
+    if (strcmp(w.state, "connected") == 0 && w.host[0]) {
+        snprintf(out, 64, "%s.local", w.host);
+    } else {
+        out[0] = 0;
+    }
 }

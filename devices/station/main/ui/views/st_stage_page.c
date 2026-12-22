@@ -1,7 +1,7 @@
 /*
- * 35.2 A stage, in 35.18's frame: the step to the rifle the rail's main action, in each of its states, then How to
- * shoot, Targets and Change; the dope in the matchbook's columns a table, a row a target, its header staying while
- * the rows scroll.
+ * 35.2 A stage, in 35.18's frame: the dope in the matchbook's columns a table across the width, a row a target, its
+ * header staying while the rows scroll; under it the stage's actions in the order a stage is worked, Change, Targets,
+ * How to shoot, and last the step to the rifle in each of its states.
  */
 #include <math.h>
 #include <stdio.h>
@@ -25,7 +25,7 @@
 
 /* Target: its row on the rifle and its name, one fact ("A: T1"; targets with the same holds share a letter) */
 enum { COL_TARGET, COL_RANGE, COL_SIZE, COL_DROP, COL_WIND, N_COLS };
-static const int COL_W[N_COLS] = {260, 180, 160, 160, 240};
+static const int COL_W[N_COLS] = {300, 220, 200, 220, 284};      /* the table's width, 1224 */
 static const char *const HEAD[N_COLS] = {"Target", "Range", "Size, mil", "Drop, mil", "Wind, mil"};
 
 void st_stage_title(int stage, char *out, int len) {
@@ -139,9 +139,8 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds) {
         lv_obj_t *h = st_line(head, HEAD[c], ST_CAP, st_c->caption, COL_W[c] - 16);
         lv_obj_align(h, LV_ALIGN_LEFT_MID, col_x(c) + 16, 0);
     }
-    lv_obj_t *list = st_scroller(scr, ST_CONTENT_X, ROWS_Y, TABLE_W, ST_BODY_Y + ST_BODY_H - ROWS_Y,
+    lv_obj_t *list = st_scroller(scr, ST_CONTENT_X, ROWS_Y, TABLE_W, ST_BODY_Y + ST_BODY_ACT_H - ROWS_Y,
                                  ST_CONTENT_X + ST_CONTENT_W - ST_SCROLL_W);
-    lv_obj_set_scroll_snap_y(list, LV_SCROLL_SNAP_NONE);
     char rifle[40] = "", line[64];
     st_holds_rifle(rifle, sizeof rifle, line, sizeof line);
     /* the holds shown last time on this stage, to light the ones the wind moved since */
@@ -216,7 +215,7 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds) {
     }
 }
 
-/* ---- the rail ------------------------------------------------------------------------------------------------------ */
+/* ---- the actions --------------------------------------------------------------------------------------------------- */
 
 static void open_targets(void *arg) {
     st_nav_go(&st_page_targets, (int)(intptr_t)arg);
@@ -258,16 +257,10 @@ static void send_tap(void *arg) {
     st_nav_refresh();
 }
 
-/* A grey card in the main action's place: where the step to the rifle stands, read (its second line caption) */
-static lv_obj_t *standing(lv_obj_t *scr) {
-    return st_card(scr, ST_ACTION_X, ST_CONTENT_Y, ST_ACTION_W, ST_ACTION_H, st_c->card, false);   /* a state, not a button */
-}
-
-/* The step to the rifle, the rail's first, in each of the stage's states (35.2); what it opens instead, when the
- * stage is not ready to send. Returns what took the main action's place: How to shoot, Change, or nothing. */
+/* What took the step to the rifle's place, when the stage is not ready to send: How to shoot, Change, or nothing */
 typedef enum { MAIN_SEND, MAIN_PLAN, MAIN_CHANGE, MAIN_NONE } main_t;
 
-/* The stage's next step towards the rifle: what the main action says, and her rail's mood with it (35.20) */
+/* The stage's next step towards the rifle: what its action says, and her band's mood with it (35.20) */
 typedef enum {
     STEP_NONE,      /* nothing to send: printed only, sent and done, no targets, beyond reach */
     STEP_CHANGE,    /* can't be planned: change it */
@@ -316,62 +309,54 @@ static unsigned mood(const st_stage_t *st, step_t step) {
     return wrong ? ST_FRAME_WORRIED : 0;
 }
 
-static main_t send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int used, int stage) {
+/* What takes the step to the rifle's place, before it is made: the row's other actions follow from it */
+static main_t main_of(step_t step) {
+    return step == STEP_NONE ? MAIN_NONE : step == STEP_CHANGE ? MAIN_CHANGE : step == STEP_ROWS ? MAIN_PLAN : MAIN_SEND;
+}
+
+/* The step to the rifle, the last of the row's n actions, in each of the stage's states (35.2); what it opens instead,
+ * when the stage is not ready to send. It is the page's next step: the keys' ring starts on it. */
+static void send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int used, int stage, int n) {
     char t[32];
+    int at = n - 1;
     switch (step) {
     case STEP_NONE:
-        return MAIN_NONE;
+        return;
     case STEP_CHANGE:
-        st_on_tap(st_rail_action(scr, 0, "Change", "to put it right", true), open_change, (void *)(intptr_t)stage);
-        return MAIN_CHANGE;
+        st_on_tap(st_action(scr, at, n, "Change", "to put it right", true), open_change, (void *)(intptr_t)stage);
+        return;
     case STEP_RANGES:
-        st_on_tap(st_rail_action(scr, 0, "Ranges", "then Send", true), open_targets, (void *)(intptr_t)stage);
-        return MAIN_SEND;
+        st_on_tap(st_action(scr, at, n, "Ranges", "then Send", true), open_targets, (void *)(intptr_t)stage);
+        return;
     case STEP_WIND:
-        st_on_tap(st_rail_action(scr, 0, "Wind", "then Send", true), open_wind, (void *)(intptr_t)stage);
-        return MAIN_SEND;
+        st_on_tap(st_action(scr, at, n, "Wind", "then Send", true), open_wind, (void *)(intptr_t)stage);
+        return;
     case STEP_ROWS:
         snprintf(t, sizeof t, "%d rows of %d", used, CARD_ROWS);
-        st_on_tap(st_rail_action(scr, 0, "How to shoot", t, true), open_plan, (void *)(intptr_t)stage);
-        return MAIN_PLAN;
+        st_on_tap(st_action(scr, at, n, "How to shoot", t, true), open_plan, (void *)(intptr_t)stage);
+        return;
     default:
         break;
     }
     if (step == STEP_WAITING) {
         /* offered: the rifle reads it at its Pull. The dots run, so the wait reads as work, not as stuck */
-        lv_obj_t *b = standing(scr);
-        lv_obj_t *col = st_stacked(b, 0);
-        lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_t *line = lv_obj_create(col);
-        lv_obj_remove_style_all(line);
-        lv_obj_set_clickable(line, false);
-        lv_obj_set_size(line, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-        lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        st_line(line, "Waiting", ST_BODY, st_c->ink, 0);
-        st_dots(line, ST_BODY, st_c->ink);
-        st_line(col, "Pull on the rifle", ST_CAP, st_c->caption, 0);
+        lv_obj_t *b = st_standing(scr, n - 1, n);
+        st_centred(b, "Waiting" ST_DOTS, ST_BODY, st_c->ink, "Pull on the rifle", st_c->caption, ST_CAP);
         st_focus_add(b, true);
-        return MAIN_SEND;
+        return;
     }
     if (step == STEP_NOLINK) {
-        lv_obj_t *b = standing(scr);
+        lv_obj_t *b = st_standing(scr, n - 1, n);
         st_centred(b, "Try again", ST_BODY, st_c->ink, "rifle not linked", st_c->caption, ST_CAP);
         st_on_tap(b, send_tap, (void *)(intptr_t)stage);
         st_focus_add(b, true);
-        return MAIN_SEND;
+        return;
     }
     if (step == STEP_ON) {
-        lv_obj_t *b = standing(scr);
+        lv_obj_t *b = st_standing(scr, n - 1, n);
         lv_obj_t *col = st_stacked(b, 0);
         lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_t *line = lv_obj_create(col);
-        lv_obj_remove_style_all(line);
-        lv_obj_set_clickable(line, false);
-        lv_obj_set_size(line, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-        lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(line, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_column(line, 8, 0);
+        lv_obj_t *line = st_run(col, 8);
         lv_obj_t *tick = st_icon(line, &st_icon_check, st_c->ink);
         if (st_data_landed() == stage) {
             st_fade_in(tick, 200);                  /* Pull pressed: the tick draws in, once */
@@ -382,7 +367,7 @@ static main_t send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int 
             st_line(col, t, ST_CAP, st_c->caption, 0);
         }
         st_focus_add(b, true);
-        return MAIN_SEND;
+        return;
     }
     if (step == STEP_AGAIN) {
         if (st->change_unsent) {
@@ -390,11 +375,10 @@ static main_t send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int 
         } else {
             snprintf(t, sizeof t, "holds moved %.1f", moved_tenths(st) / 10.0);
         }
-        st_on_tap(st_rail_action(scr, 0, "Send again", t, true), send_tap, (void *)(intptr_t)stage);
-        return MAIN_SEND;
+        st_on_tap(st_action(scr, at, n, "Send again", t, true), send_tap, (void *)(intptr_t)stage);
+        return;
     }
-    st_on_tap(st_rail_action(scr, 0, "Send", "to the rifle", true), send_tap, (void *)(intptr_t)stage);
-    return MAIN_SEND;
+    st_on_tap(st_action(scr, at, n, "Send", "to the rifle", true), send_tap, (void *)(intptr_t)stage);
 }
 
 static void build(lv_obj_t *scr, int stage) {
@@ -411,25 +395,26 @@ static void build(lv_obj_t *scr, int stage) {
     step_t step = next_step(&st, used, stage);
     st_frame(scr, title, ST_FRAME_BACK | mood(&st, step));
 
-    /* the rail: the step to the rifle, then what else the stage offers */
-    main_t main = send_action(scr, &st, step, used, stage);
-    int i = main == MAIN_NONE ? 0 : 1;
-    /* How to shoot, before the stage is sent and after: the run that takes its place on the board, the squad's
-     * timing or the calls, waits for 35.15 and 35.16 */
+    /* the actions, in the order a stage is worked: Change, Targets, How to shoot, then the step to the rifle. How to
+     * shoot stays once the stage is sent: the run that takes its place on the board, the squad's timing or the calls,
+     * waits for 35.15 and 35.16 */
+    main_t main = main_of(step);
     bool plan = st_holds_present() && st.state != ST_STATE_TARGETS && st.state != ST_STATE_CANT &&
                 st.state != ST_STATE_BEYOND && st.state != ST_STATE_FIND && st.state != ST_STATE_CHECK;
-    if (plan && main != MAIN_PLAN) {
+    bool change = main != MAIN_CHANGE, how = plan && main != MAIN_PLAN;
+    int n = change + 1 + how + (main != MAIN_NONE), i = 0;
+    if (change) {
+        st_on_tap(st_action(scr, i++, n, "Change", "the stage", false), open_change, (void *)(intptr_t)stage);
+    }
+    st_on_tap(st_action(scr, i++, n, "Targets", "range, aim", false), open_targets, (void *)(intptr_t)stage);
+    if (how) {
         static const char *const WAY_WORDS[ST_WAYS] = {"dial each", "dial once, then hold", "hold everything"};
         bool dial[ST_SHOTS_MAX];
         st_way_t way = st_data_plan(stage, dial, ST_SHOTS_MAX);
-        lv_obj_t *how = st_rail_action(scr, i++, "How to shoot", way == ST_WAY_NONE ? "no plan yet" : WAY_WORDS[way],
-                                       false);
-        st_on_tap(how, open_plan, (void *)(intptr_t)stage);
+        lv_obj_t *b = st_action(scr, i++, n, "How to shoot", way == ST_WAY_NONE ? "no plan yet" : WAY_WORDS[way], false);
+        st_on_tap(b, open_plan, (void *)(intptr_t)stage);
     }
-    st_on_tap(st_rail_action(scr, i++, "Targets", "range, aim", false), open_targets, (void *)(intptr_t)stage);
-    if (main != MAIN_CHANGE) {
-        st_on_tap(st_rail_action(scr, i++, "Change", "the stage", false), open_change, (void *)(intptr_t)stage);
-    }
+    send_action(scr, &st, step, used, stage, n);
 
     /* the content: why it can't be planned; else the dope; else, with no ranges, the stage's picture */
     if (st.state == ST_STATE_CANT && st.cant[0]) {
@@ -446,7 +431,7 @@ static void build(lv_obj_t *scr, int stage) {
     }
     if (!any_range && match_view_picture_kind(st.s) != MATCH_PICTURE_NONE) {
         const match_view_opts_t opts = {.fonts = {st_font(24), st_font(32), st_font(40), st_font(48)}};
-        match_view_picture(st_panel(scr, ST_CONTENT_X, ST_BODY_Y, ST_CONTENT_W, ST_BODY_H), st.s, &opts);
+        match_view_picture(st_panel(scr, ST_CONTENT_X, ST_BODY_Y, ST_CONTENT_W, ST_BODY_ACT_H), st.s, &opts);
     } else if (st.n > 0) {
         table(scr, &st, holds);
     }

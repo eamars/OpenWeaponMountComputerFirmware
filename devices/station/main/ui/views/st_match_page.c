@@ -1,6 +1,7 @@
 /*
  * 35.1 The match, in 35.18's frame: a card a stage, each saying how far its targets are and where it stands with the
- * rifle; the next stage to shoot the rail's main action. Two rows of five in view; more rows scroll.
+ * rifle; under them Load a match, then the next stage to shoot, where the keys start. Two rows of five in view; more
+ * rows scroll.
  */
 #include <math.h>
 #include <stdio.h>
@@ -13,7 +14,7 @@
 
 #define GRID_W (ST_CONTENT_W - ST_GAP - ST_SCROLL_W)
 #define CARD_W ((GRID_W - 4 * ST_GAP) / 5)
-#define CARD_H ((ST_BODY_H - ST_GAP) / 2)
+#define CARD_H ((ST_BODY_ACT_H - ST_GAP) / 2)    /* two rows above the actions */
 #define STRIP_H 52
 
 /* The range line's end: the match's farthest target, rounded up to a tick */
@@ -166,8 +167,9 @@ static lv_obj_t *stage_card(lv_obj_t *grid, int x, int y, int i, const st_stage_
     lv_obj_remove_style_all(col);
     lv_obj_set_size(col, LV_PCT(100), LV_PCT(100));
     lv_obj_set_clickable(col, false);
-    lv_obj_set_style_pad_top(col, 14, 0);
-    lv_obj_set_style_pad_bottom(col, 14, 0);
+    /* 10 above and below: a name of two lines (68), the range line (52) and where it stands (84) in a card 224 high */
+    lv_obj_set_style_pad_top(col, 10, 0);
+    lv_obj_set_style_pad_bottom(col, 10, 0);
     lv_obj_set_style_pad_left(col, 18, 0);
     lv_obj_set_style_pad_right(col, 14, 0);
     lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
@@ -220,18 +222,19 @@ static void build(lv_obj_t *scr, int arg) {
     st_data_checks(&checks);
     int next = st_data_next();
     st_stage_t st;
-    if (next >= 0) {
-        char words[40];
-        snprintf(words, sizeof words, "Next: %s %s", "stage", m->stages[next].id);
-        st_data_stage(next, &st);
-        lv_obj_t *b = st_rail_action(scr, 0, words, st.s->name, true);
-        st_on_tap(b, open_stage, (void *)(intptr_t)next);
-    }
     char sub[24] = "";
     if (checks.n_checks > 0) {
         snprintf(sub, sizeof sub, "%d to check", checks.n_checks);
     }
-    st_on_tap(st_rail_action(scr, next >= 0 ? 1 : 0, "Load a match", sub, false), open_load, NULL);
+    int n_acts = next >= 0 ? 2 : 1;             /* Load a match, then the next stage to shoot: the page's next step */
+    st_on_tap(st_action(scr, 0, n_acts, "Load a match", sub, false), open_load, NULL);
+    if (next >= 0) {
+        char words[40];
+        snprintf(words, sizeof words, "Next: %s %s", "stage", m->stages[next].id);
+        st_data_stage(next, &st);
+        lv_obj_t *b = st_action(scr, 1, n_acts, words, st.s->name, true);
+        st_on_tap(b, open_stage, (void *)(intptr_t)next);
+    }
     double farthest = 0;
     for (int i = 0; i < m->n_stages; i++) {
         st_data_stage(i, &st);
@@ -245,7 +248,7 @@ static void build(lv_obj_t *scr, int arg) {
     if (farthest > 0) {
         scale_end(farthest, &far, &step);
     }
-    lv_obj_t *grid = st_scroller(scr, ST_CONTENT_X, ST_BODY_Y, GRID_W, ST_BODY_H,
+    lv_obj_t *grid = st_scroller(scr, ST_CONTENT_X, ST_BODY_Y, GRID_W, ST_BODY_ACT_H,
                                  ST_CONTENT_X + ST_CONTENT_W - ST_SCROLL_W);
     static int order[256];
     int n = st_data_order(order, 256);

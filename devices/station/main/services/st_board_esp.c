@@ -18,11 +18,14 @@
 #include "bmi270.h"
 #include "bsp/esp-bsp.h"
 #include "driver/i2c_master.h"
+#include "driver/ledc.h"
 #include "esp_app_desc.h"
 #include "esp_codec_dev.h"
 #include "esp_io_expander.h"
 #include "esp_io_expander_pi4ioe5v6408.h"
 #include "esp_log.h"
+#include "esp_netif_sntp.h"
+#include "esp_timer.h"
 #include "esp_vfs_fat.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -58,6 +61,83 @@ static bool write_regs(i2c_master_dev_handle_t dev, uint8_t reg, const uint8_t *
     buf[0] = reg;
     memcpy(buf + 1, data, n);
     return i2c_master_transmit(dev, buf, n + 1, I2C_MS) == ESP_OK;
+}
+
+/* ---- the backlight ---------------------------------------------------------------------------------------------- */
+
+/* Its PWM as the BSP sets it up, 10 bits. Faded in steps from the esp_timer task, which runs before the drawing, so it
+ * is even however busy that is. Not by the LEDC's own curve fade: the first after a start ran past the top and began
+ * again from the bottom, over and over (ESP-IDF 6.1.1, a P4 v1.3) */
+#define LIGHT_MODE LEDC_LOW_SPEED_MODE
+#define LIGHT_CH CONFIG_BSP_DISPLAY_BRIGHTNESS_LEDC_CH
+#define LIGHT_FULL 1023
+#define EYE 2.2f                                /* seen, twice as bright is some four times the light */
+#define FADE_OUT_MS 600
+#define FADE_IN_MS 250
+#define FADE_STEP_US 5000
+
+static portMUX_TYPE s_light_lock = portMUX_INITIALIZER_UNLOCKED;
+static struct {
+    uint32_t to;
+    int ms;
+    bool fresh;                                 /* not taken up by light_step yet */
+} s_light_ask;
+static esp_timer_handle_t s_light_timer;
+
+/* The one place the backlight is set, in the esp_timer task: evenly to the eye, from where it is */
+static void light_step(void *arg) {
+    (void)arg;
+    static float from, to;                      /* as seen, 0 to 1 */
+    static uint32_t target;
+    static int64_t begun;
+    static int ms;
+    const int64_t now = esp_timer_get_time();
+    portENTER_CRITICAL(&s_light_lock);
+    const bool fresh = s_light_ask.fresh;
+    if (fresh) {
+        target = s_light_ask.to;
+        ms = s_light_ask.ms;
+        s_light_ask.fresh = false;
+    }
+    portEXIT_CRITICAL(&s_light_lock);
+    if (fresh) {
+        from = powf((float)ledc_get_duty(LIGHT_MODE, LIGHT_CH) / LIGHT_FULL, 1 / EYE);
+        to = powf((float)target / LIGHT_FULL, 1 / EYE);
+        begun = now;
+    }
+    const float part = ms > 0 ? (float)(now - begun) / (ms * 1000.0f) : 1;
+    ledc_set_duty(LIGHT_MODE, LIGHT_CH,
+                  part >= 1 ? target : (uint32_t)lroundf(LIGHT_FULL * powf(from + (to - from) * part, EYE)));
+    ledc_update_duty(LIGHT_MODE, LIGHT_CH);
+    if (part >= 1) {
+        esp_timer_stop(s_light_timer);
+        portENTER_CRITICAL(&s_light_lock);
+        const bool more = s_light_ask.fresh;    /* asked since: whoever asked may have found the timer still running */
+        portEXIT_CRITICAL(&s_light_lock);
+        if (more) {
+            esp_timer_start_periodic(s_light_timer, FADE_STEP_US);
+        }
+    }
+}
+
+/* The backlight to a brightness in `ms`, 0: at once. A fade under way turns from where it has got to */
+static void light_to(int percent, int ms) {
+    if (!s_light_timer) {
+        const esp_timer_create_args_t t = {.callback = light_step, .name = "light", .skip_unhandled_events = true};
+        if (esp_timer_create(&t, &s_light_timer) != ESP_OK) {
+            return;
+        }
+    }
+    portENTER_CRITICAL(&s_light_lock);
+    s_light_ask.to = (uint32_t)(LIGHT_FULL * percent / 100);
+    s_light_ask.ms = ms;
+    s_light_ask.fresh = true;
+    portEXIT_CRITICAL(&s_light_lock);
+    esp_timer_start_periodic(s_light_timer, FADE_STEP_US);      /* refused while it runs: it takes this up */
+}
+
+int st_board_light(void) {
+    return (int)ledc_get_duty(LIGHT_MODE, LIGHT_CH);
 }
 
 /* ---- the supply: INA226 and the charger's pins ------------------------------------------------------------------ */
@@ -202,7 +282,7 @@ void st_platform_power_regs(char *out, size_t len) {
 void st_platform_switch_off(void) {
     ESP_LOGW(TAG, "switching off");
     firmware_check_restart_asked();         /* asked for: a firmware still proving itself is kept first (ADR-030) */
-    bsp_display_backlight_off();
+    light_to(0, 0);
     for (int i = 0; s_io1 && i < 10; i++) {                  /* the power controller's off: pulses on its line */
         esp_io_expander_set_level(s_io1, PIN_PWROFF, i & 1);
         vTaskDelay(pdMS_TO_TICKS(50));
@@ -291,6 +371,50 @@ void st_platform_date(char out[11]) {
     }
 }
 
+/* The time as it now is, kept by the clock chip, and where it is from */
+static bool clock_keep(time_t t, const char *how) {
+    char from[16];
+    s_clock_set = true;
+    if (!st_platform_setting("time_from", from, sizeof from) || strcmp(from, how) != 0) {
+        st_platform_set_setting("time_from", how);
+    }
+    struct tm u;
+    gmtime_r(&t, &u);
+    uint8_t r[7] = {bcd(u.tm_sec), bcd(u.tm_min), bcd(u.tm_hour), (uint8_t)(1u << u.tm_wday), bcd(u.tm_mday),
+                    bcd(u.tm_mon + 1), bcd(u.tm_year - 100)};
+    bool ok = write_regs(s_rtc, 0x10, r, 7);
+    uint8_t clear = 0x7F;                                   /* the low-voltage flag cleared: the time is good */
+    return write_regs(s_rtc, 0x1D, &clear, 1) && ok;
+}
+
+/* From the internet, once Wi-Fi is up and then every hour. Told on the network's task; kept by the board's */
+static volatile bool s_synced;
+
+static void on_sync(struct timeval *tv) {
+    (void)tv;
+    s_synced = true;
+}
+
+void st_board_clock_sync(void) {
+    esp_sntp_config_t cfg = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+    cfg.sync_cb = on_sync;
+    esp_err_t err = esp_netif_sntp_init(&cfg);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "the time is not asked for: %s", esp_err_to_name(err));
+    }
+}
+
+static void clock_step(void) {
+    if (!s_synced) {
+        return;
+    }
+    s_synced = false;
+    time_t now = time(NULL);
+    bool ok = clock_keep(now, "Wi-Fi");
+    ESP_LOGI(TAG, "time set (Wi-Fi)%s, stack left %u", ok ? "" : ", the clock chip not written",
+             (unsigned)uxTaskGetStackHighWaterMark(NULL));
+}
+
 bool st_platform_set_time(int year, int month, int day, int hour, int minute, const char *how) {
     struct tm tm = {.tm_year = year - 1900, .tm_mon = month - 1, .tm_mday = day, .tm_hour = hour, .tm_min = minute,
                     .tm_isdst = -1};
@@ -300,15 +424,7 @@ bool st_platform_set_time(int year, int month, int day, int hour, int minute, co
     }
     struct timeval tv = {.tv_sec = t};
     settimeofday(&tv, NULL);
-    s_clock_set = true;
-    st_platform_set_setting("time_from", how);
-    struct tm u;
-    gmtime_r(&t, &u);
-    uint8_t r[7] = {bcd(u.tm_sec), bcd(u.tm_min), bcd(u.tm_hour), (uint8_t)(1u << u.tm_wday), bcd(u.tm_mday),
-                    bcd(u.tm_mon + 1), bcd(u.tm_year - 100)};
-    bool ok = write_regs(s_rtc, 0x10, r, 7);
-    uint8_t clear = 0x7F;                                   /* the low-voltage flag cleared: the time is good */
-    ok &= write_regs(s_rtc, 0x1D, &clear, 1);
+    bool ok = clock_keep(t, how);
     ESP_LOGI(TAG, "time set (%s): %04d-%02d-%02d %02d:%02d local%s", how, year, month, day, hour, minute,
              ok ? "" : ", the clock chip not written");
     return true;
@@ -549,12 +665,12 @@ void st_platform_set_volume(int percent) {
 void st_platform_set_brightness(int percent) {
     char v[8];
     percent = percent < 10 ? 10 : percent > 100 ? 100 : percent;
-    bsp_display_brightness_set(percent);
+    light_to(percent, FADE_IN_MS);
     snprintf(v, sizeof v, "%d", percent);
     st_platform_set_setting("brightness", v);
 }
 
-int st_board_brightness(void) {
+static int brightness(void) {
     char v[8];
     return st_platform_setting("brightness", v, sizeof v) ? atoi(v) : 80;
 }
@@ -570,6 +686,7 @@ static void board_task(void *arg) {
         motion_step(0.02f);
         if (n++ % 50 == 0) {
             power_read();
+            clock_step();
         }
     }
 }
@@ -589,11 +706,7 @@ void st_board_start(void) {
 }
 
 void st_platform_screen_on(bool on) {
-    if (on) {
-        bsp_display_brightness_set(st_board_brightness());
-    } else {
-        bsp_display_backlight_off();
-    }
+    light_to(on ? brightness() : 0, on ? FADE_IN_MS : FADE_OUT_MS);
 }
 
 void st_platform_version(char out[40]) {

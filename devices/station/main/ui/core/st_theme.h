@@ -13,29 +13,26 @@
 #define ST_RADIUS 22
 #define ST_BUTTON 96                            /* a button's short side, at least */
 
-/* The frame (35.18), on every page: the content on the left, a title line (Back and the title) and the body under
- * it; the rail on the right, its actions from the top and its status lines from the foot, so Back and the main
- * action stand in opposite corners */
-#define ST_ACTION_X 1056
-#define ST_ACTION_W 208
-#define ST_ACTION_H 96
-#define ST_ACTIONS 4
-#define ST_STATUS_ROW 40
-#define ST_STATUS_ROWS 6
-#define ST_GLASS_X 1048                         /* the rail's glass, floating 8 px from the screen's edges */
-#define ST_GLASS_Y 8
-#define ST_GLASS_W 224
-#define ST_GLASS_H 704
+/* The frame (35.18, without the rail since 35.21): the top row (Back, the page's title, its status at the row's right
+ * end) and the content under it, the whole width; a page's actions in a row at the content's foot, from its right end,
+ * in the order the page is worked */
 #define ST_CONTENT_X 16
 #define ST_CONTENT_Y 16
-#define ST_CONTENT_W 1024
+#define ST_CONTENT_W 1248
 #define ST_TITLE_H 96
 #define ST_TITLE_X (ST_CONTENT_X + ST_BUTTON + ST_GAP)
-#define ST_TITLE_W (ST_CONTENT_W - ST_BUTTON - ST_GAP)
+#define ST_STATUS_COL 184                       /* a column of status lines: two lines, the battery first */
+#define ST_STATUS_LINE 44
+#define ST_BAND_H 128                           /* her band behind the top row, in the girls' skins */
 #define ST_BODY_Y 128
 #define ST_BODY_H 576
+#define ST_ACT_W 300                            /* an action, in the row at the content's foot */
+#define ST_ACT_H 96
+#define ST_ACTIONS 4
+#define ST_ACT_Y (ST_BODY_Y + ST_BODY_H - ST_ACT_H)
+#define ST_BODY_ACT_H (ST_ACT_Y - ST_GAP - ST_BODY_Y)   /* the content above the actions: 464 */
 #define ST_SCROLL_W 8                           /* where a list stands, shown only when its rows don't fit */
-#define ST_LIST_W 400                           /* a list beside its open row's detail */
+#define ST_LIST_W 480                           /* a list beside its open row's detail */
 #define ST_LIST_ROW_W (ST_LIST_W - ST_GAP - ST_SCROLL_W)
 #define ST_LIST_ROW_H 96
 #define ST_DETAIL_X (ST_CONTENT_X + ST_LIST_W + ST_GAP)

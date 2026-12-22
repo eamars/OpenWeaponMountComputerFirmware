@@ -15,6 +15,10 @@ char *st_card_read(const char *path, size_t *len);
 /* A file written whole; false when it was not, the old one then still in place */
 bool st_card_write(const char *path, const void *data, size_t len);
 
+/* Added to the end of a file, begun when there is none: for what is written down a line at a time. A power cut may lose
+ * the line being written, never those before it */
+bool st_card_append(const char *path, const void *data, size_t len);
+
 /* A file deleted; true when it is gone, also when there was none */
 bool st_card_remove(const char *path);
 
@@ -30,3 +34,15 @@ int st_card_each(const char *folder, void (*fn)(const char *name, void *ctx), vo
 char *st_card_names(const char *folder, const char *suffix, size_t size, int *n);
 
 bool st_card_mkdir(const char *folder);
+
+/* True when a file is there, whole: also when only its ".new" is (a cut came before it took the old one's place) */
+bool st_card_exists(const char *path);
+
+/* A file or a whole folder renamed, as the card's folders do it: false when `to` is there already, or it failed */
+bool st_card_rename(const char *from, const char *to);
+
+/* An empty folder removed */
+bool st_card_rmdir(const char *folder);
+
+/* True when the path is a folder */
+bool st_card_is_folder(const char *path);

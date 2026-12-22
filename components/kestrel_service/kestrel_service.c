@@ -1294,6 +1294,36 @@ static esp_err_t read_guns(kl_live_t * live, bool * live_ok, bool * stopped) {
 }
 
 
+// Phone mode's link, shared by a pull and the stream: the picked Kestrel connected to, as the phone app does
+static bool phone_connect(const kestrel_settings_t * to) {
+    xEventGroupClearBits(link_events, EV_CONNECTED | EV_CONNECT_FAILED | EV_DISCONNECTED);
+    ble_addr_t peer = {.type = to->peer_addr_type};
+    memcpy(peer.val, to->peer_addr, sizeof(peer.val));
+    int rc = ble_gap_connect(BLE_OWN_ADDR_PUBLIC, &peer, KESTREL_PHONE_CONNECT_TIMEOUT_MS, NULL, gap_event, NULL);
+    EventBits_t got = rc == 0 ? xEventGroupWaitBits(link_events, EV_CONNECTED | EV_CONNECT_FAILED | EV_CANCEL,
+                                                    pdFALSE, pdFALSE,
+                                                    pdMS_TO_TICKS(KESTREL_PHONE_CONNECT_TIMEOUT_MS + 2000)) : 0;
+    if (!(got & EV_CONNECTED)) {
+        ESP_LOGW(TAG, "connect: rc %d", rc);
+        return false;
+    }
+    return true;
+}
+
+
+// The phone link starts with GetPrivacyStatus, as the vendor app and the reference client do (ICD §5.3 1-4)
+static esp_err_t phone_open(void) {
+    kl_packet_t p;
+    if (send_command(KL_OP_GET_PRIVACY_STATUS, NULL, 0) != ESP_OK ||
+        expect(KL_TYPE_RESPONSE, -1, KESTREL_REPLY_TIMEOUT_MS, &p) != ESP_OK) {
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    // 00: privacy off, every read works without the PIN (ICD §5.4); the owner keeps it off, so no PIN is sent
+    ESP_LOGI(TAG, "privacy status %02x", p.len > 0 ? p.payload[0] : 0xff);
+    return send_ack(KL_OP_GET_PRIVACY_STATUS);
+}
+
+
 static void run_pull(int count) {
     kl_live_t live;
     bool live_ok = false;
@@ -1358,14 +1388,7 @@ static void run_pull(int count) {
     else {
         // Phone mode: connect to the Kestrel picked on the Kestrel page, as the phone app does
         set_status(KESTREL_PULL_RUNNING, "Connecting to %s", run_settings.peer_name);
-        ble_addr_t peer = {.type = run_settings.peer_addr_type};
-        memcpy(peer.val, run_settings.peer_addr, sizeof(peer.val));
-        int rc = ble_gap_connect(BLE_OWN_ADDR_PUBLIC, &peer, KESTREL_PHONE_CONNECT_TIMEOUT_MS, NULL, gap_event, NULL);
-        EventBits_t got = rc == 0 ? xEventGroupWaitBits(link_events, EV_CONNECTED | EV_CONNECT_FAILED | EV_CANCEL,
-                                                        pdFALSE, pdFALSE,
-                                                        pdMS_TO_TICKS(KESTREL_PHONE_CONNECT_TIMEOUT_MS + 2000)) : 0;
-        if (!(got & EV_CONNECTED)) {
-            ESP_LOGW(TAG, "connect: rc %d", rc);
+        if (!phone_connect(&run_settings)) {
             failure = "Kestrel not found: on, normal Bluetooth mode, phone app closed?";
             goto stop;
         }
@@ -1378,15 +1401,7 @@ static void run_pull(int count) {
         }
         phase_done(KESTREL_PHASE_SUBSCRIBE);
 
-        // The phone link starts with GetPrivacyStatus, as the vendor app and the reference client do (ICD §5.3 1-4)
-        if (send_command(KL_OP_GET_PRIVACY_STATUS, NULL, 0) != ESP_OK ||
-            expect(KL_TYPE_RESPONSE, -1, KESTREL_REPLY_TIMEOUT_MS, &p) != ESP_OK) {
-            failure = "No answer from the Kestrel";
-            goto stop;
-        }
-        // 00: privacy off, every read works without the PIN (ICD §5.4); the owner keeps it off, so no PIN is sent
-        ESP_LOGI(TAG, "privacy status %02x", p.len > 0 ? p.payload[0] : 0xff);
-        if (send_ack(KL_OP_GET_PRIVACY_STATUS) != ESP_OK) {
+        if (phone_open() != ESP_OK) {
             failure = "No answer from the Kestrel";
             goto stop;
         }
@@ -1963,19 +1978,24 @@ static void run_search(void) {
 ----------------------------------------------------
 The stream (ADR-020): the Kestrel's live solution, read about once a second for as long as the level's Stream
 foreground is shown and the unit is awake. HUD mode: the unit advertises, the Kestrel connects, and after a dropped
-link it comes back by itself
+link it comes back by itself. On a device that streams as a phone (kestrel_stream_as_phone(); the planning station,
+ADR-035) it connects to the picked Kestrel, and looks for it again after a dropped link; a job asked for meanwhile has
+the radio first, and the stream comes back after it
 ----------------------------------------------------
 */
 
 #define KESTREL_STREAM_PERIOD_MS 1000
 #define KESTREL_STREAM_REPLY_TIMEOUT_MS 3000    // a solution took 0.9 to 1.2 s on the bench (ADR-020 step 1)
 #define KESTREL_STREAM_RETRY_MS 2000            // after a link that did not open, before advertising again
+#define KESTREL_STREAM_LOOK_MS 10000            // as a phone: a Kestrel not found is looked for again after this
 #define KESTREL_STREAM_AGAIN_MS 5000            // a wanted stream that could not run is tried again this often
 #define KESTREL_STREAM_STOP_TIMEOUT_MS 5000     // an idle waits this long for Bluetooth to stop
 
 static volatile bool stream_wanted = false;     // the Stream foreground is shown
 static volatile bool stream_suspended = false;  // the unit is idle
 static volatile bool stream_running = false;    // run_stream() has the radio
+static bool stream_phone = false;               // the device streams in phone mode too
+static volatile bool job_waiting = false;       // a job was asked for: the stream lets the radio go
 HEAPS_CAPS_ATTR static kestrel_stream_t stream; // under status_mutex
 
 
@@ -2017,7 +2037,12 @@ uint32_t kestrel_stream_now_ms(void) {
 
 // Why the stream may not run now, or NULL: the mode it works in, and the same radio rule as a pull's
 static const char * stream_blocked(void) {
-    if (kestrel_settings.mode != KESTREL_MODE_HUD) {
+    if (stream_phone && kestrel_settings.mode == KESTREL_MODE_PHONE) {
+        if (kestrel_settings.peer_name[0] == '\0') {
+            return "No Kestrel picked";
+        }
+    }
+    else if (kestrel_settings.mode != KESTREL_MODE_HUD) {
         return "Stream needs Kestrel mode HUD";
     }
     return kestrel_port_radio_blocked();
@@ -2025,7 +2050,7 @@ static const char * stream_blocked(void) {
 
 
 static bool stream_stopping(void) {
-    return !stream_wanted || stream_suspended || (xEventGroupGetBits(link_events) & EV_CANCEL) != 0;
+    return !stream_wanted || stream_suspended || job_waiting || (xEventGroupGetBits(link_events) & EV_CANCEL) != 0;
 }
 
 
@@ -2043,13 +2068,17 @@ static void run_stream(void) {
     kl_packet_t p;
     uint16_t nack_reason = 0;
     uint8_t counter = 0;
+    const kestrel_settings_t to = kestrel_settings;
 
     if (failure != NULL) {
         set_stream(KESTREL_STREAM_OFF, "%s", failure);
         return;
     }
+    if (job_waiting) {
+        return;
+    }
     xEventGroupClearBits(link_events, EV_CANCEL);
-    central = false;
+    central = to.mode == KESTREL_MODE_PHONE;
     stream_running = true;
     set_stream(KESTREL_STREAM_WAITING, "Starting Bluetooth");
     kestrel_port_checkpoint("kestrel: before BLE start");
@@ -2065,22 +2094,43 @@ static void run_stream(void) {
         kl_deframer_reset(&deframer);
         rx_len = rx_pos = 0;
         xStreamBufferReset(rx_stream);
-        int rc = start_advertising();
-        if (rc != 0 && rc != BLE_HS_EALREADY) {
-            failure = "Advertising failed";
-            break;
+        if (central) {
+            set_stream(KESTREL_STREAM_WAITING, "Looking for %s", to.peer_name);
+            if (!phone_connect(&to)) {
+                xEventGroupWaitBits(link_events, EV_CANCEL, pdFALSE, pdFALSE, pdMS_TO_TICKS(KESTREL_STREAM_LOOK_MS));
+                failure = stream_blocked();
+                continue;
+            }
         }
-        set_stream(KESTREL_STREAM_WAITING, "Waiting for the Kestrel (%s)", hud_name);
-        while (!stream_wait(EV_CONNECTED, 1000)) {
-            if (stream_stopping() || (failure = stream_blocked()) != NULL) {
-                goto stop;
+        else {
+            int rc = start_advertising();
+            if (rc != 0 && rc != BLE_HS_EALREADY) {
+                failure = "Advertising failed";
+                break;
+            }
+            set_stream(KESTREL_STREAM_WAITING, "Waiting for the Kestrel (%s)", hud_name);
+            while (!stream_wait(EV_CONNECTED, 1000)) {
+                if (stream_stopping() || (failure = stream_blocked()) != NULL) {
+                    goto stop;
+                }
             }
         }
 
         set_stream(KESTREL_STREAM_LINKING, "Kestrel connected");
         const char * stalled = NULL;
         esp_err_t open_ret = ESP_OK;
-        if (!stream_wait(EV_SUBSCRIBED, KESTREL_SUBSCRIBE_TIMEOUT_MS)) {
+        if (central) {
+            if ((open_ret = client_subscribe()) != ESP_OK) {
+                stalled = "no LiNK service";
+            }
+            else if ((open_ret = phone_open()) != ESP_OK) {
+                stalled = "no answer";
+            }
+            else if ((open_ret = authenticate()) != ESP_OK) {
+                stalled = "authentication";
+            }
+        }
+        else if (!stream_wait(EV_SUBSCRIBED, KESTREL_SUBSCRIBE_TIMEOUT_MS)) {
             stalled = "no subscription";
         }
         else if ((open_ret = expect(KL_TYPE_COMMAND, KL_OP_FREE_TO_COMMUNICATE, KESTREL_OPEN_TIMEOUT_MS, &p)) != ESP_OK ||
@@ -2145,7 +2195,7 @@ static void run_stream(void) {
                 xSemaphoreTake(status_mutex, portMAX_DELAY);
                 stream.drops++;
                 xSemaphoreGive(status_mutex);
-                break;      // advertise again; the Kestrel comes back by itself
+                break;      // the link again: advertised for, or connected to
             }
             else if (!stream_stopping()) {
                 // The link is up, and no solution came that could be read
@@ -2175,6 +2225,11 @@ void kestrel_stream_set(bool wanted) {
     else if (wanted && service_task != NULL) {
         xTaskNotify(service_task, REQ_STREAM, eSetBits);
     }
+}
+
+
+void kestrel_stream_as_phone(bool allowed) {
+    stream_phone = allowed;
 }
 
 
@@ -2234,6 +2289,12 @@ static void service_task_fn(void * param) {
         // A wanted stream that is not running (the mode, Wi-Fi set-up, a failure) is tried again by itself
         const bool again = stream_wanted && !stream_suspended;
         xTaskNotifyWait(0, UINT32_MAX, &requests, again ? pdMS_TO_TICKS(KESTREL_STREAM_AGAIN_MS) : portMAX_DELAY);
+        if (requests & ~REQ_STREAM) {
+            if (job_waiting) {
+                xEventGroupClearBits(link_events, EV_CANCEL);   // it ended the stream, not this job
+            }
+            job_waiting = false;
+        }
         if (requests & REQ_SEARCH) {
             run_search();
         }
@@ -2256,8 +2317,8 @@ static void service_task_fn(void * param) {
 
 
 static esp_err_t radio_allowed(void) {
-    // One job has the radio at a time, and a stream keeps it for as long as it is shown
-    if (stream_running) {
+    // One job has the radio at a time, and a stream keeps it for as long as it is shown; as a phone it gives way
+    if (stream_running && !central) {
         set_status(KESTREL_PULL_FAILED, "Not while Stream is on");
         return ESP_ERR_INVALID_STATE;
     }
@@ -2272,6 +2333,17 @@ static esp_err_t radio_allowed(void) {
 }
 
 
+// A job is about to be asked for: a stream running as a phone, or about to, lets the radio go for it
+static void ask_radio(void) {
+    if (stream_phone) {
+        job_waiting = true;
+        if (stream_running) {
+            xEventGroupSetBits(link_events, EV_CANCEL);
+        }
+    }
+}
+
+
 // The job takes the settings as they are now; a change from here on cancels it
 static void start_job(bool search) {
     run_settings = kestrel_settings;
@@ -2279,11 +2351,16 @@ static void start_job(bool search) {
     run_is_receive = false;
     run_is_guns = false;
     xEventGroupClearBits(link_events, EV_CANCEL);
+    ask_radio();
     set_status(KESTREL_PULL_RUNNING, "Starting");
 }
 
 
 void kestrel_settings_changed(void) {
+    if (stream_running && central && !job_waiting) {
+        xEventGroupSetBits(link_events, EV_CANCEL);     // the stream starts again with the Kestrel picked now
+        xTaskNotify(service_task, REQ_STREAM, eSetBits);
+    }
     // A receive uses none of the Kestrel settings
     if (kestrel_get_status().state != KESTREL_PULL_RUNNING || run_is_receive) {
         return;
@@ -2432,6 +2509,7 @@ esp_err_t kestrel_keep_guns(uint32_t slots, int in_use) {
     }
     keep_slots = slots;
     keep_in_use = in_use;
+    ask_radio();
     set_status(KESTREL_PULL_RUNNING, "Keeping the rifles");
     xTaskNotify(service_task, REQ_KEEP, eSetBits);
     return ESP_OK;
