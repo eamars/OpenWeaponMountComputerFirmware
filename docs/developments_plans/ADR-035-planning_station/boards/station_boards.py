@@ -146,8 +146,8 @@ SKINS = {
                             "#4a3a38", "#ffe9d9", "#fffdf8", "#fffaf2", "#f08a3c"],
                    face_field="#f0c27a", load_art="claude_tablet.png", rail_art="claude_rail.jpg",
                    band_art="claude_band.jpg"),
-    "deepseek": dict(colours=["#e3eaf7", "#f5f9ff", "#c9d8ff", "#4361f0", "#d9435f", "#1b2550", "#4f5d86", "#3651d6",
-                              "#24305e", "#8fa2d8", "#8fa2d8", "#8fa2d8", "#b9c8f5", "#d6e0fb", "#3651d6", "#4f5d86",
+    "deepseek": dict(colours=["#cbd9f3", "#f5f9ff", "#a9beff", "#4361f0", "#d9435f", "#1b2550", "#414e78", "#3651d6",
+                              "#24305e", "#8fa2d8", "#8fa2d8", "#8fa2d8", "#b9c8f5", "#d6e0fb", "#3651d6", "#414e78",
                               "#2f3a66", "#dfe8ff", "#ffffff", "#f3f8ff", "#4d6bfe"],
                      face_field="#c8ecff", load_art="deepseek_tablet.png", rail_art="deepseek_rail.jpg",
                      band_art="deepseek_band.jpg"),
@@ -248,6 +248,14 @@ def veil(x, y, w, h):
         return ""
     return (f'<div style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:22px;'
             f'background:{paper(0.82)}"></div>')
+
+
+def glow(x, y, w, h):
+    """The same behind a page's title, with no edge: words to read, not a button to press."""
+    if SKIN == "standard":
+        return ""
+    return (f'<div style="position:absolute;left:{x + 8}px;top:{y + 20}px;width:{w - 16}px;height:{h - 40}px;'
+            f'border-radius:28px;background:{paper(0.86)};filter:blur(12px)"></div>')
 
 
 BAND_H = 128                             # her band: behind the top row, 1280 x 128 (35.21)
@@ -895,11 +903,19 @@ def from_above(w, h, targets=KYL, needle=None, north=True):
                f'stroke-linecap="round"></line>'
                f'<path d="M{x2:.1f} {y2:.1f} L{x2 + 22 * hx - 11 * hy:.1f} {y2 + 22 * hy + 11 * hx:.1f} '
                f'L{x2 + 22 * hx + 11 * hy:.1f} {y2 + 22 * hy - 11 * hx:.1f} Z" fill="{ORANGE}"></path>')
-    for tid, r, brg, _, _ in known:
-        x, y = pt(r, brg)
+    dots = sorted((*pt(r, brg), tid) for tid, r, brg, _, _ in known)
+    for x, y, _ in dots:
         out.append(f'<line x1="{cx}" y1="{cy}" x2="{x:.1f}" y2="{y:.1f}" stroke="#303033" stroke-width="2"></line>'
-                   f'<circle cx="{x:.1f}" cy="{y:.1f}" r="9" fill="#fff"></circle>'
-                   f'<text x="{x - 14:.1f}" y="{y - 16:.1f}" fill="#fff" font-size="24" text-anchor="middle">{tid}</text>')
+                   f'<circle cx="{x:.1f}" cy="{y:.1f}" r="9" fill="#fff"></circle>')
+    while dots:                             # each name beside its dot; dots that touch share a row of names
+        row = [dots.pop(0)]
+        for d in dots[:]:
+            if any(abs(d[0] - r_[0]) <= 20 and abs(d[1] - r_[1]) <= 20 for r_ in row):
+                row.append(d)
+                dots.remove(d)
+        y = (min(d[1] for d in row) + max(d[1] for d in row)) / 2
+        out.append(f'<text x="{row[-1][0] + 16:.1f}" y="{y + 8:.1f}" fill="#fff" font-size="24">'
+                   f'{" ".join(d[2] for d in row)}</text>')
     if needle:
         tid, r, brg = needle
         x, y = pt(r * 1.08, brg)
@@ -1097,7 +1113,8 @@ KEY_ROWS = [["Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "+", 
             ["Ctrl", "Alt", "z", "x", "c", "v", "b", "n", "m", ". ,", "←", "↓", "→", "Space"]]
 FIELD_KEYS = {"Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "+", "⌫", "↑", "↓", "←", "→", "Enter",
               ". ,", "Tab"}
-JUMP_KEYS = {"m": "Match", "w": "Weather", "r": "Rifles", "s": "Settings"}
+JUMP_KEYS = {"m": "Match", "w": "Weather", "r": "Rifles", "s": "Settings", "p": "Practice", "d": "Dope card",
+             "o": "On, off"}
 
 
 def keyboard_drawing(kw=82, kh=76, g=6):
