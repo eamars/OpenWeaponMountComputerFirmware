@@ -41,6 +41,10 @@ jobs:
           . "$IDF_PATH/export.sh"
           set -o pipefail
           idf.py -C "devices/$DEVICE" build 2>&1 | tee build.log
+          # the station's loader, at its flash's end (ADR-035, step 9): a project of its own, in the same release
+          if [ "$DEVICE" = station ]; then
+            idf.py -C devices/station/loader build 2>&1 | tee -a build.log
+          fi
 
       - name: No compiler warnings from our code
         run: |
@@ -48,7 +52,7 @@ jobs:
           # LVGL's and the other managed components' own warnings are not ours and do not count
           # ESP-IDF compiles with -fdiagnostics-color=always: strip the colour codes before matching
           if sed 's/\x1b\[[0-9;]*[mK]//g' build.log |
-             grep -E "^$GITHUB_WORKSPACE/(devices/$DEVICE/(main|components)|components)/[^:]+:[0-9]+:[0-9]+: warning:"; then
+             grep -E "^$GITHUB_WORKSPACE/(devices/$DEVICE/(loader/)?(main|components|bootloader_components)|components)/[^:]+:[0-9]+:[0-9]+: warning:"; then
             echo "::error::The build warns in our code (listed above)"
             exit 1
           fi
@@ -116,16 +120,8 @@ jobs:
           name="OWMCStation-$VERSION"
           build=devices/station/build
           cp "$build/OWMCStation.bin" "dist/$name.bin"
-          # What a first flash over USB needs, in one file: the bootloader, the partition table, the slot table, the
-          # firmware and the addresses (flash_args, for esptool's write-flash @flash_args)
-          python - "$build" "dist/$name-flash.zip" <<'PY'
-          import sys, zipfile
-          build, out = sys.argv[1], sys.argv[2]
-          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-              for f in ("bootloader/bootloader.bin", "partition_table/partition-table.bin", "ota_data_initial.bin",
-                        "OWMCStation.bin", "flash_args"):
-                  z.write(f"{build}/{f}", f)
-          PY
+          # What a first flash over USB needs, in one file: the station's parts, its loader and the addresses
+          python scripts/station_flash_zip.py "dist/$name-flash.zip"
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$VERSION/$name.bin"
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             note=(--note-file "docs/releases/${VERSION}_note.txt")

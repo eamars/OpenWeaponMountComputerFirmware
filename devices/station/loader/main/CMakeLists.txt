@@ -5,7 +5,7 @@ set(art "${station}/skins")
 idf_component_register(SRCS "loader_main.c" "app_image.c" "loader_ui.c" "loader_remote.c" "finger.c" "look.c"
                             "${station}/ui/core/st_theme.c" "${station}/ui/core/st_kit.c"
                             "${station}/ui/core/st_icons.c" "${station}/ui/core/st_start.c"
-                            "${station}/ui/core/st_list.c"
+                            "${station}/ui/core/st_list.c" "${station}/services/st_sd_esp.c"
                             "${art}/st_skin_art.c" "${art}/st_start_art_esp.c" ${fonts}
                        INCLUDE_DIRS "." "${station}/ui/core" "${station}/skins" "${station}/services"
                        EMBED_FILES "${art}/standard_start.jpg" "${art}/claude_start.jpg" "${art}/claude_page.jpg"

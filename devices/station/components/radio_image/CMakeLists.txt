@@ -1,7 +1,8 @@
 # The station's radio (devices/station/radio), built with the station and carried in its image: at start the station
 # puts it on the C6 when the C6 runs another (main/services/st_c6_esp.c), so a station flashed over USB or updated
 # over the air brings its C6 with it. The radio's build and its settings stay in the station's build folder.
-idf_component_register(SRCS "radio_image.c" INCLUDE_DIRS "include")
+set(radio_id "${CMAKE_CURRENT_BINARY_DIR}/radio_id.c")
+idf_component_register(SRCS "radio_image.c" "${radio_id}" INCLUDE_DIRS "include")
 
 set(radio_dir "${CMAKE_CURRENT_LIST_DIR}/../../radio")
 set(radio_build "${BUILD_DIR}/radio")
@@ -22,3 +23,6 @@ externalproject_add(station_radio
     USES_TERMINAL_BUILD TRUE)
 
 target_add_binary_data(${COMPONENT_LIB} "${radio_bin}" BINARY DEPENDS station_radio)
+add_custom_command(OUTPUT "${radio_id}"
+    COMMAND ${python} "${CMAKE_CURRENT_LIST_DIR}/radio_id.py" "${radio_bin}" "${radio_id}"
+    DEPENDS "${radio_bin}" station_radio "${CMAKE_CURRENT_LIST_DIR}/radio_id.py" VERBATIM)

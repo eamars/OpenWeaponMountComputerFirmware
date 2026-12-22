@@ -22,6 +22,7 @@
 #include "freertos/task.h"
 #include "loader.h"
 #include "st_boot.h"
+#include "st_sd.h"
 #include "st_start.h"
 
 #define TAG "loader"
@@ -77,19 +78,6 @@ void loader_read(loader_list_t *out) {
     }
 }
 
-/* A reset in the middle of a read leaves the card sending: it refuses the next start or two, and then takes one */
-static esp_err_t mount(void) {
-    esp_err_t err = ESP_FAIL;
-    for (int i = 0; i < 4 && err != ESP_OK; i++) {
-        if (i) {
-            vTaskDelay(pdMS_TO_TICKS(100));
-        }
-        err = bsp_sdcard_mount();
-        ESP_LOGI(TAG, "card, try %d: %s", i + 1, esp_err_to_name(err));
-    }
-    return err;
-}
-
 void loader_start_app(void) {
     ESP_LOGI(TAG, "to the app");
     vTaskDelay(pdMS_TO_TICKS(20));
@@ -108,7 +96,7 @@ static void step(const app_copy_t *at) {
 /* A card taken out and put back answers only once it is started again */
 static void card_again(void) {
     bsp_sdcard_unmount();
-    mount();
+    st_sd_start();
 }
 
 static void show_list(void) {
@@ -230,7 +218,7 @@ void app_main(void) {
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&console));
     usb_serial_jtag_vfs_use_driver();
 
-    const esp_err_t card = mount();
+    const esp_err_t card = st_sd_start();
     loader_look();
     bsp_display_cfg_t cfg = {
         .lvgl_port_cfg = ESP_LVGL_PORT_INIT_CONFIG(),

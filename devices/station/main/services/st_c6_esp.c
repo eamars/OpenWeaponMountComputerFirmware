@@ -48,47 +48,29 @@ static void set_status(const char *words, int code) {
     ESP_LOGI(TAG, "%s", s_status);
 }
 
-/* The radio's identity: the first bytes of its ELF's SHA-256, from its app description (after the image's and the
- * first segment's headers), in hex */
-static void radio_id(const uint8_t *image, size_t len, char out[17]) {
-    out[0] = 0;
-    if (len < 32 + 176 || image[0] != 0xE9) {
-        return;
-    }
-    for (int i = 0; i < 8; i++) {
-        snprintf(out + 2 * i, 3, "%02x", image[32 + 144 + i]);
-    }
-}
-
-/* Whether this image is to go on the C6: not when it already went, nor after it failed RADIO_TRIES times. How many
- * times it was tried in `tries` */
-static bool radio_wanted(const char *id, int *tries) {
+/* Whether this firmware's radio is to go on the C6: not when it already went, nor after it failed RADIO_TRIES times.
+ * How many times it was tried in `tries` */
+static bool radio_wanted(int *tries) {
     char kept[24], tried[32];
     *tries = 0;
-    if (!id[0] || (st_platform_setting("c6_radio", kept, sizeof kept) && strcmp(kept, id) == 0)) {
+    if (st_platform_setting("c6_radio", kept, sizeof kept) && strcmp(kept, radio_id) == 0) {
         return false;
     }
-    if (st_platform_setting("c6_tries", tried, sizeof tried) && strncmp(tried, id, 16) == 0) {
+    if (st_platform_setting("c6_tries", tried, sizeof tried) && strncmp(tried, radio_id, 16) == 0) {
         *tries = atoi(tried + 16);
     }
     return *tries < RADIO_TRIES;
 }
 
-/* This firmware's radio when the C6 is to get it, its identity in `id`; NULL when not */
-static const uint8_t *radio_due(size_t *len, char id[17]) {
-    const uint8_t *image = radio_image(len);
+/* This firmware's radio when the C6 is to get it; NULL when not */
+static const uint8_t *radio_due(size_t *len) {
     int tries;
-    radio_id(image, *len, id);
-    if (firmware_check_pending() || !radio_wanted(id, &tries)) {
-        return NULL;
-    }
-    return image;
+    return firmware_check_pending() || !radio_wanted(&tries) ? NULL : radio_image(len);
 }
 
 void st_c6_look(void) {
     size_t len;
-    char id[17];
-    atomic_store(&s_radio_at, radio_due(&len, id) ? 0 : -1);
+    atomic_store(&s_radio_at, radio_due(&len) ? 0 : -1);
 }
 
 int st_c6_radio_at(void) {
@@ -96,11 +78,11 @@ int st_c6_radio_at(void) {
 }
 
 /* The station's radio onto the C6 over ESP-Hosted, then the C6 and the station restarted; returns only on a failure */
-static void radio_put(const uint8_t *image, size_t len, const char *id, const esp_hosted_coprocessor_fwver_t *v) {
+static void radio_put(const uint8_t *image, size_t len, const esp_hosted_coprocessor_fwver_t *v) {
     char tried[32];
     int tries;
-    radio_wanted(id, &tries);
-    snprintf(tried, sizeof tried, "%s%d", id, tries + 1);    /* counted before: a crash mid-way counts too */
+    radio_wanted(&tries);
+    snprintf(tried, sizeof tried, "%s%d", radio_id, tries + 1);    /* counted before: a crash mid-way counts too */
     st_platform_set_setting("c6_tries", tried);
     ESP_LOGW(TAG, "the C6 runs another radio: putting this firmware's on it (%u bytes)", (unsigned)len);
     esp_err_t err = esp_hosted_cp_ota_begin();
@@ -134,7 +116,7 @@ static void radio_put(const uint8_t *image, size_t len, const char *id, const es
         set_status("radio update failed", err);
         return;
     }
-    st_platform_set_setting("c6_radio", id);
+    st_platform_set_setting("c6_radio", radio_id);
     atomic_store(&s_radio_at, 100);
     set_status("radio updated: restarting", 0);
     esp_hosted_deinit();
@@ -176,12 +158,11 @@ static bool c6_up(void) {
     esp_hosted_coprocessor_fwver_t v = {0};
     bool versioned = esp_hosted_get_coprocessor_fwversion(&v) == 0;
     size_t len;
-    char id[17];
     int tries;
-    const uint8_t *image = radio_due(&len, id);
+    const uint8_t *image = radio_due(&len);
     if (image) {
-        radio_put(image, len, id, &v);      /* restarts when it went on */
-    } else if (!radio_wanted(id, &tries) && tries >= RADIO_TRIES) {
+        radio_put(image, len, &v);      /* restarts when it went on */
+    } else if (!radio_wanted(&tries) && tries >= RADIO_TRIES) {
         set_status("radio not updated", tries);
     }
     s_up = true;

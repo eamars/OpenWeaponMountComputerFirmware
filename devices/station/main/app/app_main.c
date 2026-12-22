@@ -29,6 +29,7 @@
 #include "st_platform.h"
 #include "st_record.h"
 #include "st_remote.h"
+#include "st_sd.h"
 #include "starting.h"
 
 static const char *TAG = "station";
@@ -90,7 +91,7 @@ void app_main(void) {
     st_c6_look();                   /* a new radio for the C6: said from the start's first frame */
 
     /* the card holds the user's files; the station starts without one and says so on its pages */
-    err = bsp_sdcard_mount();
+    err = st_sd_start();
     ESP_LOGI(TAG, "card: %s", err == ESP_OK ? "mounted" : esp_err_to_name(err));
     starting_begin();
 

@@ -1,5 +1,6 @@
 #include "app_image.h"
 
+#include <dirent.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -252,6 +253,9 @@ static bool settings_keep(uint8_t *buf) {
         remove(path);
         ok = rename(part, path) == 0;
     }
+    if (!ok) {
+        remove(part);
+    }
     ESP_LOGI(TAG, "%s's settings: %s", app.name, ok ? "kept" : "not kept");
     return ok;
 }
@@ -397,6 +401,22 @@ static uint32_t area_used(const esp_partition_info_t *p, uint8_t *buf) {
     return used;
 }
 
+/* What a save cut short left, by a card taken out or the power gone: it could not be taken away then */
+static void parts_clear(void) {
+    DIR *d = opendir("/sdcard/apps");
+    char path[300];
+    for (struct dirent *e; d && (e = readdir(d));) {
+        const char *dot = strrchr(e->d_name, '.');
+        if (dot && strcmp(dot, ".part") == 0) {
+            snprintf(path, sizeof path, "/sdcard/apps/%s", e->d_name);
+            remove(path);
+        }
+    }
+    if (d) {
+        closedir(d);
+    }
+}
+
 app_result_t app_save(const char *path, void (*step)(const app_copy_t *at)) {
     static uint8_t raw[ESP_PARTITION_TABLE_MAX_LEN];
     static table_t t;
@@ -427,6 +447,7 @@ app_result_t app_save(const char *path, void (*step)(const app_copy_t *at)) {
     for (int i = 0; i < n; i++) {
         end = parts[i].at + parts[i].len > end ? parts[i].at + parts[i].len : end;
     }
+    parts_clear();
     snprintf(part, sizeof part, "%s.part", path);
     FILE *f = fopen(part, "wb");
     app_copy_t at = {.total = end - FIRST_AT};
