@@ -54,6 +54,7 @@ const digital_level_view_config_t digital_level_view_config_default = {
 
 static lv_obj_t * tilt_angle_label = NULL;
 static lv_obj_t * tilt_angle_button = NULL;
+static lv_style_t box_style;                // the boxes along the level's top: the tilt, and the holds waiting
 static lv_obj_t * parent_container = NULL;
 static lv_obj_t * overlay_container = NULL;
 
@@ -186,19 +187,20 @@ static void tilt_sign_room_cb(lv_event_t * e) {
 }
 
 
-void create_roll_deg_indicator(lv_obj_t * parent) {
-    // Create button
-    static lv_style_t btn_style;  // NOTE: "static" is required to hold the style within the memory
-    lv_style_init(&btn_style);
-    lv_style_set_bg_color(&btn_style, UI_COLOUR_BACKGROUND);
-    lv_style_set_bg_opa(&btn_style, LV_OPA_COVER);
-    lv_style_set_border_width(&btn_style, 2);
-    lv_style_set_border_color(&btn_style, UI_COLOUR_TEXT);
-    lv_style_set_shadow_width(&btn_style, 0);
-    lv_style_set_pad_all(&btn_style, 0);        // the digits centred in the board's 48 px, not pushed by the theme's pads
+static void create_box_style(void) {
+    lv_style_init(&box_style);
+    lv_style_set_bg_color(&box_style, UI_COLOUR_BACKGROUND);
+    lv_style_set_bg_opa(&box_style, LV_OPA_COVER);
+    lv_style_set_border_width(&box_style, 2);
+    lv_style_set_border_color(&box_style, UI_COLOUR_TEXT);
+    lv_style_set_shadow_width(&box_style, 0);
+    lv_style_set_pad_all(&box_style, 0);        // the digits centred in the board's 48 px, not pushed by the theme's pads
+}
 
+
+void create_roll_deg_indicator(lv_obj_t * parent) {
     tilt_angle_button = lv_btn_create(parent);
-    lv_obj_add_style(tilt_angle_button, &btn_style, LV_PART_MAIN);
+    lv_obj_add_style(tilt_angle_button, &box_style, LV_PART_MAIN);
     lv_obj_set_size(tilt_angle_button, 80, 48);     // as the boards draw it
     lv_obj_add_event_cb(tilt_angle_button, tilt_angle_button_event_cb, LV_EVENT_SHORT_CLICKED, NULL);
     lv_obj_add_event_cb(tilt_angle_button, tilt_angle_button_event_cb, LV_EVENT_LONG_PRESSED, NULL);
@@ -314,6 +316,15 @@ static const level_foreground_t * select_level_foreground(int foreground) {
 }
 
 
+// Right to the settings and left to the resolver (in a build with it, ADR-023) always; up and down only to a tile the
+// foreground uses, and down to the dope tile too while a station's holds wait there (ADR-035)
+static void offer_tiles(void) {
+    const lv_dir_t resolver = resolver_present() ? LV_DIR_LEFT : LV_DIR_NONE;
+    const lv_dir_t waiting = dope_holds_waiting() ? LV_DIR_BOTTOM : LV_DIR_NONE;
+    main_tileview_set_tile_dir(parent_container, LV_DIR_RIGHT | resolver | waiting | current_foreground->tiles);
+}
+
+
 // LVGL lock held. The first call builds the start-up foreground
 static void show_level_foreground(const level_foreground_t * wanted) {
     if (wanted == current_foreground) {
@@ -324,11 +335,74 @@ static void show_level_foreground(const level_foreground_t * wanted) {
     }
     current_foreground = wanted;
     current_foreground->constructor(overlay_container);
+    offer_tiles();
+}
 
-    // Right to the settings and left to the resolver (in a build with it, ADR-023) always; up and down only to a tile
-    // this foreground uses
-    const lv_dir_t resolver = resolver_present() ? LV_DIR_LEFT : LV_DIR_NONE;
-    main_tileview_set_tile_dir(parent_container, LV_DIR_RIGHT | resolver | current_foreground->tiles);
+
+/*
+----------------------------------------------------
+The holds waiting (ADR-035, board 35.31): a station sent what nobody has pulled, so the holds on show are not the
+newest. It says no stage: a number here was read as the stage of the holds under it
+----------------------------------------------------
+*/
+
+#define HOLDS_NOTICE_WIDTH_PX 84            // to 8 px short of the tilt box in portrait
+#define HOLDS_NOTICE_HEIGHT_PX 60
+#define HOLDS_NOTICE_TOUCH_EXTRA_PX 16      // to the screen's corner, and down to the dope card's first row
+#define HOLDS_NOTICE_REFRESH_MS 300
+#define HOLDS_NOTICE_FADE_MS 200
+static lv_obj_t * holds_notice = NULL;
+
+
+static void holds_notice_clicked_cb(lv_event_t * e) {
+    dope_show_pull();
+}
+
+
+static void holds_notice_timer_cb(lv_timer_t * timer) {
+    static bool was_waiting = false;
+    const bool waiting = dope_holds_waiting();
+    if (waiting != was_waiting) {
+        was_waiting = waiting;
+        offer_tiles();
+    }
+    // Not over a stage about to be shot, or being shot: while the timer is on, until its time is up
+    const bool timer_on = level_band_timer_shown() &&
+                          get_countdown_timer_state(&countdown_timer) != COUNTDOWN_TIMER_EXPIRED;
+    const bool show = waiting && !timer_on;
+    if (show == !lv_obj_is_hidden(holds_notice)) {
+        return;
+    }
+    lv_obj_set_hidden(holds_notice, !show);
+    if (show) {
+        lv_obj_fade_in(holds_notice, HOLDS_NOTICE_FADE_MS, 0);
+    }
+}
+
+
+static void create_holds_notice(lv_obj_t * parent) {
+    holds_notice = lv_btn_create(parent);
+    lv_obj_add_style(holds_notice, &box_style, LV_PART_MAIN);
+    lv_obj_set_style_radius(holds_notice, display_concentric_radius(DISPLAY_MARGIN_PX), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(holds_notice, UI_COLOUR_PRESSED, LV_PART_MAIN | LV_STATE_PRESSED);
+    lv_obj_set_size(holds_notice, HOLDS_NOTICE_WIDTH_PX, HOLDS_NOTICE_HEIGHT_PX);
+    lv_obj_align(holds_notice, LV_ALIGN_TOP_LEFT, DISPLAY_MARGIN_PX, DISPLAY_MARGIN_PX);
+    lv_obj_set_ext_click_area(holds_notice, HOLDS_NOTICE_TOUCH_EXTRA_PX);
+    lv_obj_set_flex_flow(holds_notice, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(holds_notice, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(holds_notice, 6, LV_PART_MAIN);
+    lv_obj_add_event_cb(holds_notice, holds_notice_clicked_cb, LV_EVENT_SHORT_CLICKED, NULL);
+
+    // "New" and the way to them, then "holds" on a line of its own
+    static const char * const words[] = {"New", LV_SYMBOL_UP, "holds"};
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t * label = lv_label_create(holds_notice);
+        lv_label_set_text_static(label, words[i]);
+        lv_obj_set_style_text_font(label, &lv_font_montserrat_20, LV_PART_MAIN);
+        lv_obj_set_style_text_color(label, i == 1 ? UI_COLOUR_ACCENT : UI_COLOUR_TEXT, LV_PART_MAIN);
+    }
+    lv_obj_set_hidden(holds_notice, true);
+    lv_timer_create(holds_notice_timer_cb, HOLDS_NOTICE_REFRESH_MS, NULL);
 }
 
 
@@ -341,6 +415,8 @@ void create_digital_level_overlay(lv_obj_t *parent)
     lv_obj_set_style_bg_opa(overlay_container, LV_OPA_TRANSP, LV_PART_MAIN);
     lv_obj_center(overlay_container);
 
+    create_box_style();
+    create_holds_notice(overlay_container);     // under the tilt box, whose touches stay its own
     create_roll_deg_indicator(overlay_container);
     countdown_timer_setup(&countdown_timer, level_band_timer_update_cb, NULL);
     show_level_foreground(select_level_foreground(digital_level_view_config.foreground));

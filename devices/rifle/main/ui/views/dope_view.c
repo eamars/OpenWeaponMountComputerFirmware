@@ -15,6 +15,7 @@
 #include "settings_ui.h"
 #include "kestrel_service.h"
 #include "link_service.h"
+#include "main_tileview.h"
 #include "station_stage.h"
 #include "ui_theme.h"
 
@@ -98,6 +99,7 @@ static lv_obj_t * pull_button = NULL;
 static lv_obj_t * pull_label = NULL;
 static lv_obj_t * more_label = NULL;        // a second line under the first, softer: a station's stage
 static bool pull_from_station = false;      // what Pull would take: the station's stage, else the Kestrel's targets
+static bool holds_waiting = false;          // the station's stage is one nobody has pulled
 static bool pull_editor_open = false;       // the editor asks how many targets to pull
 static uint32_t applied_result_id = 0;      // the last pull result put on the card
 
@@ -706,6 +708,24 @@ static void show_station(station_sent_t is, const ol_stage_t * stage, const link
 }
 
 
+static void scroll_to_pull(void) {
+    if (lv_obj_get_scroll_y(target_list) != 0) {
+        lv_obj_scroll_to_y(target_list, 0, LV_ANIM_OFF);
+    }
+}
+
+
+bool dope_holds_waiting(void) {
+    return holds_waiting;
+}
+
+
+void dope_show_pull(void) {
+    scroll_to_pull();
+    lv_tileview_set_tile(main_tileview, lv_obj_get_parent(target_list), LV_ANIM_ON);     // as the swipe up shows it
+}
+
+
 // The row over the targets, while a Kestrel is on or a station is linked. One Pull for both, and the words over it say
 // what it would take: a stage sent and never pulled comes first, else the Kestrel's targets when it is on (board 35.27).
 // Puts each new complete pull of a Kestrel's on the card, whichever tile is showing
@@ -726,7 +746,13 @@ static void kestrel_timer_cb(lv_timer_t * timer) {
         apply_pull(&s);
     }
     const bool working = s.state == KESTREL_PULL_RUNNING;
-    pull_from_station = station.linked && !working && (!kestrel || is == STATION_SENT_NEW || is == STATION_SENT_AGAIN);
+    const bool unpulled = is == STATION_SENT_NEW || is == STATION_SENT_AGAIN;
+    pull_from_station = station.linked && !working && (!kestrel || unpulled);
+    const bool waiting = pull_from_station && unpulled && stage.n_rows <= dope_target_count();
+    if (waiting && !holds_waiting && lv_tileview_get_tile_active(main_tileview) != lv_obj_get_parent(target_list)) {
+        scroll_to_pull();       // the way there, a swipe up, then ends at Pull
+    }
+    holds_waiting = waiting;
     if (pull_from_station) {
         show_station(is, &stage, &station);
     }
@@ -1069,6 +1095,9 @@ void enable_dope_config_view(bool enable) {
             value_editor_close(editor);
         }
         close_confirm();
+        if (holds_waiting) {
+            scroll_to_pull();
+        }
     }
 }
 

@@ -794,7 +794,8 @@ STATION_ART = {
                "35.23_station_start": "wink_0", "35.24_station_apps": "tap",
                "35.25_station_networks": "teach", "35.26_station_missing": "explain_2",
                "35.27_station_link": "wink_0", "35.28_station_corner": "tap",
-               "35.29_station_resolver": "teach", "35.30_station_targets": "binoculars"},
+               "35.29_station_resolver": "teach", "35.30_station_targets": "binoculars",
+               "35.31_station_waiting": "tap"},
     "deepseek": {"35.0_station_tree": "teach", "35.0_station_first": "wink_2", "35.1_station_match": "tablet",
                  "35.2_station_stage": "rifle_screen", "35.10_station_plan": "teach",
                  "35.3_station_ranges": "aim", "35.7_station_change": "focus", "35.15_station_timer": "stopwatch",
@@ -806,7 +807,8 @@ STATION_ART = {
                  "35.23_station_start": "wink_2", "35.24_station_apps": "teach",
                  "35.25_station_networks": "tablet", "35.26_station_missing": "teach",
                  "35.27_station_link": "rifle_screen", "35.28_station_corner": "wink_2",
-                 "35.29_station_resolver": "aim", "35.30_station_targets": "tablet"},
+                 "35.29_station_resolver": "aim", "35.30_station_targets": "tablet",
+                 "35.31_station_waiting": "rifle_screen"},
 }
 STATION_SAY = {
     "claude": {
@@ -887,6 +889,9 @@ STATION_SAY = {
         "35.30_station_targets":
             "Three plates on a quiet afternoon, or a whole match? ♪ Type the plates in yourself. For the match, hand the "
             "book to your agent and it fills me in.",
+        "35.31_station_waiting":
+            "I sent your stage, now where did it go? ♪ Look beside the tilt on your rifle: tap it there, then Pull. Your "
+            "old holds stay until you do.",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page ♪ Press keys and the ring shows where they "
             "act. Backspace takes back what you typed, or takes you back.",
@@ -972,6 +977,9 @@ STATION_SAY = {
         "35.30_station_targets":
             "A few plates? Type them in, just ranges~ A whole match? Let your agent read the book, and I'll have every "
             "stage waiting ♡",
+        "35.31_station_waiting":
+            "Your stage is on the rifle already~ See it beside the tilt? Tap it, then Pull. Until then I don't touch your "
+            "holds ♡",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page~ Press a key and the ring shows where it "
             "acts. Backspace takes back what you typed, or takes you back ♡",
@@ -1006,8 +1014,18 @@ def station_boards(girl):
         art = f"{girl}_{STATION_ART[girl][file]}.png"
         if not (ART / art).exists():          # a picture still to be made: her explaining one stands in
             art = f"{girl}_explain_2.png"
-        out.append((file, canvas_name, title, sb.skinned(make()), STATION_SAY[girl][file], art))
+        out.append((file, canvas_name, title, skinned_with_unit(make(), THEMES[girl], sb), STATION_SAY[girl][file], art))
     return out, sb
+
+
+def skinned_with_unit(html, t, sb):
+    """A station's board in her skin; the unit's own screens on it (proposal_boards.unit_snap marks them) as the unit
+    wears her: her picture on a levelled one, her buttons, her colours."""
+    lv = t["level"]
+    unit = {**dict(zip(ON_UNIT, t["unit"])), LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"]}
+    parts = re.split(r"<!--/?unit-->", html)        # outside, a unit's screen, outside...
+    return "".join(map_colours(level_screens(glossed(part, t), t), unit, unit) if i % 2 else sb.skinned(part)
+                   for i, part in enumerate(parts))
 
 
 # ---- the shot timer (ADR-036) ---------------------------------------------------------------------------------------

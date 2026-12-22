@@ -406,7 +406,7 @@ static void send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int us
     if (step == STEP_WAITING) {
         /* offered: the rifle reads it at its Pull. The dots run, so the wait reads as work, not as stuck */
         lv_obj_t *b = st_standing(scr, n - 1, n);
-        st_centred(b, "Waiting" ST_DOTS, ST_BODY, st_c->ink, "Pull on the rifle", st_c->caption, ST_CAP);
+        st_centred(b, "Waiting" ST_DOTS, ST_BODY, st_c->ink, "Rifle: swipe up, then Pull", st_c->caption, ST_CAP);
         st_focus_add(b, true);
         return;
     }

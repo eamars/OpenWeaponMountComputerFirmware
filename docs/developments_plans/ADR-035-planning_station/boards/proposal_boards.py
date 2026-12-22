@@ -695,7 +695,7 @@ def send_card(x, y, state="send", time="08:42", moved="0.2", w=ACT_W):
     """The stage's step to the rifle, the last of its actions, in each of its states: a plain card (35.21: no main
     action), its words the state."""
     words = {"weather": ("Weather", "then Send"), "wind": ("Wind", "then Send"), "send": ("Send", "to the rifle"),
-             "waiting": ("Waiting" + kit.WORKING, "Pull on the rifle"),
+             "waiting": ("Waiting" + kit.WORKING, "Rifle: swipe up, then Pull"),
              "on": (f"{kit.CHECK_INLINE} On the rifle", f"since {time}"), "again": ("Send again", f"holds moved {moved}"),
              "ranges": ("Ranges", "then Send"), "change": ("Change", "to put it right"),
              "rows": ("How to shoot", "14 rows of 12")}.get(state, ("Try again", "rifle not linked"))
@@ -1321,7 +1321,7 @@ def motion_framed():
     dots = lambda k: (' <span style="letter-spacing:2px">' + "".join(
         f'<span style="opacity:{1 if i == k else 0.25}">•</span>' for i in range(3)) + "</span>")
     w = ACT_W
-    wait = [(f"{t} ms", card(8, 8, w, 96, centred("Waiting" + dots(k), BODY, "#fff", "Pull on the rifle", CAPTION, CAP)))
+    wait = [(f"{t} ms", card(8, 8, w, 96, centred("Waiting" + dots(k), BODY, "#fff", "Rifle: swipe up, then Pull", CAPTION, CAP)))
             for k, t in enumerate((0, 400, 800))]
     tick = lambda o: kit.CHECK.replace("<svg", f'<svg style="display:inline;vertical-align:-3px;opacity:{o}"')
     landed = [(t, card(8, 8, w, 96, centred(f"{tick(o)} On the rifle", BODY, "#fff", "since 08:42", CAPTION, CAP)))
@@ -2359,6 +2359,8 @@ UNIT_N, STATION_N = "HUD-1234567", "Station-7654321"
 
 def unit_snap(html_, words):
     w = 456 if 'class="scr L"' in html_ else 280
+    if kit.SKIN != "standard":              # marked, so an edition dresses it as the unit wears her (girl_boards.py)
+        html_ = f"<!--unit-->{html_}<!--/unit-->"
     return (f'<div class="unit" style="width:{w}px">{html_}<div style="font:500 15px/21px Inter,sans-serif;color:#2a2a2e;'
             f'margin-top:14px">{words}</div></div>')
 
@@ -2684,6 +2686,90 @@ def B30():
                 side("By keys", "T opens Targets and H the resolver, for holds, from any page. ↑ ↓ pick, Enter opens."), top=28))
 
 
+# ---- 35.31, a stage waiting for Pull, said where the shooter looks --------------------------------------------------------
+
+NOTICE_W, NOTICE_H = 84, 60             # from the unit's margin to 8 px short of the tilt box; ends 18 px over the dope's rows
+
+
+def holds_notice(first="New", second="holds", arrow=0):
+    """On the level, left of the tilt box in both rotations: the station sent something nobody has pulled, so the holds on
+    show are not the newest. The box is the tilt box's; the arrow is the way to them."""
+    up = ('<svg width="20" height="12" viewBox="0 0 22 13" style="display:block"><path d="M2.5 10.5 L11 3 L19.5 10.5" fill="none" '
+          'stroke="#ff9800" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg>')
+    lines = "".join(f'<div style="display:flex;align-items:center;gap:6px">{words}{up if i == arrow else ""}</div>'
+                    for i, words in enumerate((first, second)))
+    return (f'<div style="position:absolute;left:8px;top:8px;width:{NOTICE_W}px;height:{NOTICE_H}px;box-sizing:border-box;'
+            f'border:2px solid #fff;border-radius:22px;background:#000;color:#fff;display:flex;flex-direction:column;'
+            f'align-items:center;justify-content:center;font-size:20px;line-height:24px">'
+            f'{lines}</div>')
+
+
+def on_screen(screen_, over):
+    """`over` drawn on a unit's screen, last."""
+    assert screen_.endswith("</div>")
+    return screen_[:-len("</div>")] + over + "</div>"
+
+
+def level_waiting(kind="P", fg="match", bg="level_level", angle="0", notice=None, **kw):
+    import screens as unit
+    return on_screen(unit.level(kind, bg, fg, angle, **kw), holds_notice() if notice is None else notice)
+
+
+def stage_before(screen_):
+    """The card still holding the stage before: board 35.27's drawing has stage 4's row on it."""
+    return screen_.replace("113 m", "440 m").replace("U1.3", "U2.2")
+
+
+def level_after():
+    """The level once stage 4 is pulled: its one row."""
+    import screens as unit
+    html_ = unit.level("P", "level_level", "match", "0").replace("440 m", "113 m").replace("U2.2", "U1.3")
+    assert "next B" in html_
+    return html_.replace("next B", "")
+
+
+def pull_on_level():
+    """The way not taken: Pull itself on the level, at an action's size."""
+    import screens as unit
+    return on_screen(unit.level("P", "level_level", "match", "0"),
+                     unit.button(8, 326, 264, 122, '<div style="text-align:center;line-height:34px"><div style="font-size:20px;'
+                                 'line-height:24px">Stage 4</div>Pull</div>', "#f57c00", 34))
+
+
+B31_TITLE = "35.31 A stage waiting for the rifle"
+def B31():
+    import screens as unit
+    words = "font:400 16px/24px Inter,sans-serif;color:#2a2a2e"
+    return (built(B31_TITLE, "The station says where on the rifle, and the rifle's level says that newer holds wait. Pull stays the "
+                                "only thing that changes the card.") +
+            row(col(1280, frame_label("ON THE RIFLE: FROM THE LEVEL TO THE CARD"), unit_row(
+                unit_snap(level_waiting(), "<b>1. New holds wait,</b> beside the tilt box. A tap on it, or a swipe up, opens the dope "
+                                           "card. The holds in use stay in sight."),
+                unit_snap(stage_before(unit.dope_station("Stage 4, Port holes", "1 target, 2:00", True)),
+                          "<b>2. The dope card,</b> as today, opened at its top: which stage, and Pull."),
+                unit_snap(unit.dope_station("Stage 4, Port holes", "from the station", None),
+                          "<b>3. Pulled,</b> as today: stage 4's holds replace the ones before."),
+                unit_snap(level_after(), "<b>4. Back on the level:</b> the new holds, and no notice."))), top=28) +
+            row(col(1280, frame_label("ON THE STATION, AFTER SEND: THE LAST ACTION SAYS WHERE PULL IS"), stage_framed("waiting")),
+                top=48) +
+            row(col(1280, frame_label("ON THE RIFLE: THE SAME PLACE ON EVERY LEVEL, OVER NO NUMBER"), unit_row(
+                unit_snap(level_waiting("P", "dope", "level_right", "2"), "<b>With the dope card on the level.</b>"),
+                unit_snap(level_waiting("P", "stream"), "<b>With the Kestrel's stream.</b>"),
+                unit_snap(unit.level("P", "level_level", "match", "0", timer=True),
+                          "<b>The timer armed, running or paused:</b> no notice until it is over."),
+                f'<div style="width:280px;{words}"><b>One wording for all:</b> a stage, a list made by hand, or either sent again. The '
+                f'dope card says which.<br><br><b>It comes in once,</b> in 200 ms, with no sound: a beep at a match is somebody\'s '
+                f'timer.<br><br><b>With nothing sent,</b> or no station linked, the level is as today.</div>')), top=48) +
+            row(unit_row(
+                unit_snap(level_waiting("L", "match"), "<b>On its side.</b>"),
+                unit_snap(level_waiting("L", "dope", "level_right", "2"), "<b>On its side, with the dope card.</b>")), top=36) +
+            row(col(1280, frame_label("NOT BUILT"), unit_row(
+                unit_snap(level_waiting(notice=holds_notice("Stage", "4", arrow=1)), "<b>The stage's number.</b> Drawn first. Somebody who had never "
+                          "seen the unit took the old holds under it for stage 4's."),
+                unit_snap(pull_on_level(), "<b>Pull on the level itself.</b> One press less, but it hides the holds, and a stray touch "
+                                           "while shooting replaces the card."))), top=48))
+
+
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
@@ -2712,4 +2798,5 @@ BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.27_station_link", "StationLink", B27_TITLE, B27),
           ("35.28_station_corner", "StationCorner", B28_TITLE, B28),
           ("35.29_station_resolver", "StationResolver", B29_TITLE, B29),
-          ("35.30_station_targets", "StationTargets", B30_TITLE, B30)]
+          ("35.30_station_targets", "StationTargets", B30_TITLE, B30),
+          ("35.31_station_waiting", "StationWaiting", B31_TITLE, B31)]

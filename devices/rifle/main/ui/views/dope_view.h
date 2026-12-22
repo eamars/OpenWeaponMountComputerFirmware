@@ -132,6 +132,15 @@ void dope_format_target_wind(char * buf, size_t size, const dope_target_t * targ
 /** @brief A target's gust after its wind: "0.7" on the wind's side, "R0.7" when the sides differ or the wind has none */
 void dope_format_target_gust(char * buf, size_t size, const dope_target_t * target);
 
+/**
+ * @brief Whether holds a station sent wait for Pull, which nobody has pulled: the card on show is not the newest
+ * (ADR-035, board 35.31). LVGL lock held
+ */
+bool dope_holds_waiting(void);
+
+/** @brief Show the dope tile, Pull in view. LVGL task */
+void dope_show_pull(void);
+
 void create_dope_config_view(lv_obj_t * parent);
 void enable_dope_config_view(bool enable);
 void dope_config_view_rotation_event_callback(lv_event_t * e);

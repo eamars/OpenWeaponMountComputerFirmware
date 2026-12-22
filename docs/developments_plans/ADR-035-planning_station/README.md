@@ -544,6 +544,16 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   - **A list is a match file** of one stage with `"by_hand": true` (`st_lists.c`), in `matches/` beside the others, so the
     card, the agent's interface, the record and the rifle treat it as a match. An agent that writes it anew without the
     mark makes a match of it, the ranges typed kept. The dope card alone stands beside the matches (`own/dope`).
+- **35.31 A stage waiting for the rifle** (approved and built 2026-12-23). In the first trial of the station by AI shooters
+  one never got a list onto the rifle: "Pull on the rifle" did not say where, and the rifle's level showed nothing waiting.
+  - **The station's last action after Send** says where: "Rifle: swipe up, then Pull".
+  - **The rifle's level says "New holds"** in a box left of the tilt box, over no number in either rotation or any foreground. A
+    tap on it, or the swipe up, opens the dope card at its top, where Pull is as today. It goes once pulled, comes back when
+    something is sent again, and keeps away while the timer is armed, running or paused, until its time is up. No sound.
+    While it waits, the swipe up works on every foreground, those with no way to the dope card of their own included.
+  - **Not the stage's number:** drawn first as "Stage 4", a reader who had never seen the unit took the old holds under it
+    for stage 4's; with "New holds" two others did not.
+  - **Not Pull on the level itself:** it would hide the holds, and a stray touch while shooting would replace the card.
 - **One input box** (`st_input`, built 2026-12-22; its states on 35.18). The owner: "I cannot tell if the input box is
   focused or not, no blink cursor or box of selection". Every place that takes typing is the one box, open where the
   typing goes and nowhere else: a box round it, its name in the box's colour, a cursor that blinks; the value it held is
@@ -816,7 +826,7 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   rifle's card takes 12"). It is never sent in parts: a second Send would need both hands on both devices under the
   clock.
 - **The hand-off is drawn.** The step to the rifle has five states in the stage's corner: **Send to the rifle**;
-  **Waiting for Pull** (press Pull on the rifle); **On the rifle** since when; **Send again** when the wind moved its
+  **Waiting** (Rifle: swipe up, then Pull; 35.31); **On the rifle** since when; **Send again** when the wind moved its
   holds by 0.1 mil or more, or the stage changed; and **Rifle not connected** in the action's place, a tag on
   a button, **Try again**, which reaches for the rifle at once; and the rifle's icon grey and slashed on the rail. Which of the two drops the link is found in step 6, so the words say the one that helps.
 - **One wind in use.** Every stage not yet sent follows the wind in use (Weather: the last 2, 5 or 10 minutes); a
