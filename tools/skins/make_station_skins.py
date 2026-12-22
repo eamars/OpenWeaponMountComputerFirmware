@@ -54,10 +54,8 @@ def rgb888(img):
 
 def band(page, mood):
     """Her band (35.21) at the screen's width, in a mood (35.20), its last BAND_FADE px faded into the page's picture under it,
-    as the boards' mask fades it: so the station draws it opaque."""
-    art = kit.SKINS[kit.SKIN]["band_art"].replace(".jpg", f"_{mood}.jpg" if mood else ".jpg")
-    pic = Image.open(kit.EDITIONS / "art" / art).convert("RGB")
-    pic = pic.resize((kit.W, kit.W * pic.height // pic.width), Image.LANCZOS).crop((0, 0, kit.W, kit.BAND_H))
+    as the boards' mask fades it. The station fades it in after the title itself (st_backdrop_band)."""
+    pic = kit.band_picture(mood)
     under = page.resize((kit.W, kit.H), Image.BILINEAR).crop((0, 0, kit.W, kit.BAND_H))
     mask = Image.new("L", (kit.W, kit.BAND_H))
     for y in range(kit.BAND_H):
@@ -111,7 +109,9 @@ def starts():
             for y in range(h - fade, h):
                 mask.paste(round(255 * (h - y) / fade), (0, y, kit.W, y + 1))
             start.paste(art, (0, 0), mask)
-            page.paste(band(page, ""), (0, 0))
+            shown = Image.new("L", (kit.W, 1))                    # as behind the station's titles: hers here is short
+            shown.putdata([round(255 * (1 - kit.title_cover(x, 0))) for x in range(kit.W)])
+            page.paste(band(page, ""), (0, 0), shown.resize((kit.W, kit.BAND_H)))
             jpeg(page, f"{skin}_page.jpg")
         jpeg(start, f"{skin}_start.jpg")
 

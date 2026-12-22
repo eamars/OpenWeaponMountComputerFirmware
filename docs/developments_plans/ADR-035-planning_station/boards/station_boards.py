@@ -256,31 +256,54 @@ def veil(x, y, w, h):
             f'background:{paper(0.82)}"></div>')
 
 
-def glow(x, y, w, h):
-    """The same behind a page's title, with no edge: words to read, not a button to press."""
-    if SKIN == "standard":
-        return ""
-    return (f'<div style="position:absolute;left:{x + 8}px;top:{y + 20}px;width:{w - 16}px;height:{h - 40}px;'
-            f'border-radius:28px;background:{paper(0.86)};filter:blur(12px)"></div>')
-
-
 BAND_H = 128                             # her band: behind the top row, 1280 x 128 (35.21)
 BAND_FADE = 56                           # its foot fades into the page: no edge for a button or a tile to meet
 _BAND = {}
+
+
+# She stands between the title and the status: her picture is moved right by this much, what it leaves at the left (its own
+# edge, mirrored) under the title's fade
+BAND_MOVED = {"claude": 250, "deepseek": 300}
+TITLE_FADE, TITLE_FADE_IN, TITLE_LEAST, TITLE_COVER = 290, 60, 330, 0.95
+
+
+def band_picture(mood=None):
+    """Her band at the screen's width, in a mood (35.20), whole: neither faded at its foot nor under the title."""
+    from PIL import Image, ImageOps
+    art = SKINS[SKIN]["band_art"].replace(".jpg", f"_{mood}.jpg" if mood else ".jpg")
+    img = Image.open(EDITIONS / "art" / art).convert("RGB")
+    img = img.resize((W, W * img.height // img.width), Image.LANCZOS).crop((0, 0, W, BAND_H))        # her head kept
+    d = BAND_MOVED[SKIN]
+    out = Image.new("RGB", (W, BAND_H))
+    out.paste(ImageOps.mirror(img.crop((0, 0, d, BAND_H))), (0, 0))
+    out.paste(img.crop((0, 0, W - d, BAND_H)), (d, 0))
+    return out
+
+
+def title_cover(x, end):
+    """How much of the page lies over her picture at x, behind a title that ends at `end`: the page to the title's end, then
+    her picture coming in. A short title, or none, as one that ends at TITLE_LEAST, so she stands the same on every page."""
+    t = min(max((x - (max(end, TITLE_LEAST) - TITLE_FADE_IN)) / TITLE_FADE, 0), 1)
+    return TITLE_COVER * (1 - t * t * (3 - 2 * t))
+
+
+def band_mask(end):
+    """The band's mask as CSS: the title's fade across it, and its foot's."""
+    first = max(end, TITLE_LEAST) - TITLE_FADE_IN
+    stops = ",".join(f"rgba(0,0,0,{1 - title_cover(first + TITLE_FADE * i / 12, end):.3f}) {first + TITLE_FADE * i / 12:.0f}px"
+                     for i in range(13))
+    return (f"-webkit-mask:linear-gradient(90deg,{stops}),linear-gradient(#000 {BAND_H - BAND_FADE}px,transparent);"
+            f"-webkit-mask-composite:source-in;mask-composite:intersect")
 
 
 def band_uri():
     """Her band in her mood (35.20), as the boards carry it: her world in landscape, her face after the title."""
     import base64
     import io
-    from PIL import Image
     key = (SKIN, RAIL_MOOD)
     if key not in _BAND:
-        art = SKINS[SKIN]["band_art"].replace(".jpg", f"_{RAIL_MOOD}.jpg" if RAIL_MOOD else ".jpg")
-        img = Image.open(EDITIONS / "art" / art).convert("RGB")
-        img = img.resize((W, W * img.height // img.width), Image.LANCZOS).crop((0, 0, W, BAND_H))   # her head kept
         buf = io.BytesIO()
-        img.save(buf, "JPEG", quality=88)
+        band_picture(RAIL_MOOD).save(buf, "JPEG", quality=88)
         _BAND[key] = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
     return _BAND[key]
 
@@ -355,18 +378,19 @@ def art_style():
 
 def screen(inner):
     """A screen without the rail (35.21): the page's material under everything; in her skin her band behind the top
-    row, fading into the page at its foot."""
+    row, fading into the page at its foot and coming in after the title, whose end title_of leaves in `inner`."""
     SMALL.extend(int(n) for n in re.findall(r"font-size:(\d+)px", inner) if int(n) < CAP)
     page = backdrop()[0]
     page_ = (f'<div style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;border-radius:inherit;'
              f'background:url({page}) 0 0/100% 100%"></div>')
-    band = ""
+    band, end = "", re.search(r"<!--title:(\d+)-->", inner)
+    inner = inner.replace(end.group(0), "") if end else inner
     if SKIN != "standard":
         art = 'class="band-art" ' if not RAIL_MOOD else ""     # her band: once in the page (art_style); a screen
         # in one of her moods (35.20) carries its own
         band = (f'<div {art}style="position:absolute;left:0;top:0;width:{W}px;height:{BAND_H}px;'
                 f'border-radius:6px 6px 0 0;{"" if art else f"background:url({band_uri()}) 0 0/100% 100%;"}'
-                f'-webkit-mask:linear-gradient(#000 {BAND_H - BAND_FADE}px,transparent)"></div>')
+                f'{band_mask(int(end.group(1)) if end else 0)}"></div>')
     return themed(f'<div class="scr" data-bd="1" style="position:relative;padding:0;width:{W}px;height:{H}px;border-radius:6px;'
                   f'color:#fff">{page_}{band}{inner}</div>')
 

@@ -180,11 +180,6 @@ static void content(void) {
 
 void loader_ui_list(const loader_list_t *list, lv_image_dsc_t *picture) {
     s_page = page("applications", picture);
-    if (st_theme_skin() != ST_SKIN_STANDARD) {          /* her paper behind the words on her band, as the station's */
-        lv_obj_t *veil = st_card(s_page, ST_CONTENT_X, ST_CONTENT_Y, st_text_width("Applications", ST_BODY) + 40,
-                                 ST_TITLE_H, st_c->screen, false);
-        lv_obj_set_style_bg_opa(veil, LV_OPA_80, 0);
-    }
     st_page_title(s_page, ST_CONTENT_X + 20, ST_CONTENT_Y, ST_CONTENT_W, "Applications", NULL, ST_BODY);
     s_l = *list;
     s_open = 0;

@@ -200,7 +200,7 @@ FRAME_PLACES = [("Back", f"{BACK_W} × {TITLE_H}", "To the page before; Esc too.
                 ("Background", "1280 × 720", "One picture under the whole screen behind a thick wash: the page's "
                  "text and parts sit on it. No box marks the content off."),
                 ("Her band", f"1280 × {kit.BAND_H}", "The girls' skins only: her world in landscape behind the top "
-                 "row, her face after the title; her paper behind the words on it. Standard's row is plain."),
+                 "row, coming in after the title, which stands on the page; her face between it and the status. Standard's row is plain."),
                 ("A picture", "its place", "On a lighter shade of the background, never a white box."),
                 ("Floating", "a dialog, a keypad, a list", "Glass over the page.")]
 FIRST_PLACES = [("Top row", "the status only", "The first page has no Back and no title."),
@@ -652,9 +652,8 @@ def rail_actions(acts):
 
 
 def title_of(words):
-    w = min(round(kit.plex_len(words, BODY)) + 32, TITLE_W)
-    return (back(CONTENT_X, CONTENT_Y) + kit.glow(TITLE_X - 8, CONTENT_Y, w, TITLE_H) +
-            kit.page_title(TITLE_X + 8, CONTENT_Y, words, w=TITLE_W - 16))
+    end = TITLE_X + 8 + min(round(kit.plex_len(words, BODY)), TITLE_W - 16) + 16
+    return f"<!--title:{end}-->" + back(CONTENT_X, CONTENT_Y) + kit.page_title(TITLE_X + 8, CONTENT_Y, words, w=TITLE_W - 16)
 
 
 FORTY_NAMES = ["Log", "Barricade", "Tank trap", "Ramp", "Rooftop", "Tyre", "Spool", "Rungs", "Prone", "Skills"]
@@ -2017,7 +2016,7 @@ APPS = [("Planning station", "v1.6.0 • in use", "tick"), ("M5Stack demo", "V1.
 def loader_title(words):
     """The loader's top row: the page's name alone; it has nothing to go back to and no links to show."""
     w = round(kit.plex_len(words, BODY)) + 40
-    return kit.glow(CONTENT_X, CONTENT_Y, w, TITLE_H) + kit.page_title(CONTENT_X + 20, CONTENT_Y, words, w=w)
+    return kit.page_title(CONTENT_X + 20, CONTENT_Y, words, w=w)
 
 
 def apps_framed(open_, detail, acts=(), apps=APPS):

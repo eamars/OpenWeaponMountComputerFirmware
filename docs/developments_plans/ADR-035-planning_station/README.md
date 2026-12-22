@@ -587,8 +587,13 @@ is ringed, and a page opens with its next step ringed, so Enter alone still walk
 taken: the actions in the top row beside the title (four crowd it, and her face is hidden on every full row).
 Standard's top row stays plain. In the girls' skins **her band** lies behind the top row, her world in landscape with
 her face after the title (DeepSeek among orcas at a seaside range, Claude under her shelter at sunset; ear muffs and
-a tinted wraparound shield, no gun), her paper behind the words on it, with no edge behind the title, where a box of it looked like
-a button; it follows the stage as her rail did (35.20).
+a tinted wraparound shield, no gun); it follows the stage as her rail did (35.20). **The title stands on the page, and her
+picture comes in after it** (the owner, 2026-12-23): a box of her paper behind the title looked like a button, and a soft patch of it
+"looks strange". Both came of one thing: she stood where most titles end. She now stands between the title and the status, the
+picture moved right and faded into the page from the left as it is at its foot. The fade ends where the title does, never
+nearer the left than for a short one, so she stands the same on every page, the first too; behind a title that reaches her she
+goes faint, and with the keyboard lost the status covers her. Tried and not taken: an outline round the letters (a sticker),
+the whole picture paler. The station makes the fade once a title from the two pictures it holds (`st_backdrop_band`).
 Her band is 128 high and fades into the page over its lower 56 px (the owner, 2026-12-22): cut sharp at 128 it touched
 the content's top, and at 112 it ran along the foot of Back, the title and the status, so it has no edge for either to
 meet. Built in the firmware (2026-12-22) and seen on the Tab5 in the Claude skin, and on a PC in all three skins:

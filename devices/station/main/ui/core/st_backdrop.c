@@ -173,12 +173,44 @@ const lv_image_dsc_t *st_backdrop_behind(void) {
     return &image;
 }
 
-const lv_image_dsc_t *st_backdrop_band(st_mood_t mood) {
+/* The fade behind a title, as the boards have it (station_boards.title_cover): it begins FADE_IN px before the title's end,
+ * and never nearer the left than for one that ends at LEAST, so she stands the same on every page */
+#define FADE 290
+#define FADE_IN 60
+#define LEAST 330
+#define COVER (0.95f * 256)
+
+const lv_image_dsc_t *st_backdrop_band(st_mood_t mood, int title_end) {
     const st_backdrop_art_t *a = &st_backdrop_art[st_theme_skin()];
     if (!a->band[mood]) {
         return NULL;
     }
-    static lv_image_dsc_t bands[3];
-    describe(&bands[mood], a->band[mood], ST_W, ST_BAND_H);
-    return &bands[mood];
+    static lv_image_dsc_t image;
+    static uint16_t *px;
+    px = px ? px : st_platform_big((size_t)ST_W * ST_BAND_H * 2);
+    if (!px || !s_page_px) {
+        describe(&image, a->band[mood], ST_W, ST_BAND_H);
+        return &image;
+    }
+    static uint16_t cover[ST_W];                /* of the page over her picture, of 256 */
+    const int from = (title_end > LEAST ? title_end : LEAST) - FADE_IN;
+    const int to = from + FADE < ST_W ? from + FADE : ST_W;
+    for (int x = 0; x < to; x++) {
+        const float t = x > from ? (float)(x - from) / FADE : 0;
+        cover[x] = (uint16_t)(COVER * (1 - t * t * (3 - 2 * t)));
+    }
+    for (int y = 0; y < ST_BAND_H; y++) {
+        const uint16_t *under = s_page_px + y * ST_W, *hers = (const uint16_t *)a->band[mood] + y * ST_W;
+        uint16_t *out = px + y * ST_W;
+        for (int x = 0; x < to; x++) {
+            const uint32_t c = cover[x], d = ST_BAYER[y & 3][x & 3] * 16u + 8, p = under[x], h = hers[x];
+            const uint32_t r = ((p >> 11) * c + (h >> 11) * (256 - c) + d) >> 8;
+            const uint32_t g = ((p >> 5 & 63) * c + (h >> 5 & 63) * (256 - c) + d) >> 8;
+            const uint32_t b = ((p & 31) * c + (h & 31) * (256 - c) + d) >> 8;
+            out[x] = (uint16_t)(r << 11 | g << 5 | b);
+        }
+        memcpy(out + to, hers + to, (size_t)(ST_W - to) * 2);
+    }
+    describe(&image, px, ST_W, ST_BAND_H);
+    return &image;
 }

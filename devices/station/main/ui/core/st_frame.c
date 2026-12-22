@@ -39,25 +39,6 @@ static void veil(lv_obj_t *parent, int x, int y, int w, int h) {
     lv_obj_set_style_bg_opa(v, (lv_opa_t)(0.82 * 255), 0);
 }
 
-/* The same behind a page's title, with no edge: words to read, not a button to press */
-#define GLOW_OPA ((lv_opa_t)(0.86 * 255))
-static void glow(lv_obj_t *parent, int x, int y, int w, int h) {
-    if (st_theme_skin() == ST_SKIN_STANDARD) {
-        return;
-    }
-    lv_obj_t *v = st_box(parent, x, y, w, h);
-    lv_obj_set_overflow_visible(v, true);
-    /* LVGL's shadow leaves the box's middle empty, all but 1 px inside its edge: filled by a box of just that, so the two
-     * meet and never overlap, which shows as a line */
-    lv_obj_t *middle = st_box(v, 1, 1, w - 2, h - 2);
-    lv_obj_set_style_bg_color(middle, st_c->screen, 0);
-    lv_obj_set_style_bg_opa(middle, GLOW_OPA, 0);
-    lv_obj_set_style_shadow_color(v, st_c->screen, 0);
-    lv_obj_set_style_shadow_width(v, 40, 0);
-    lv_obj_set_style_shadow_spread(v, 20, 0);
-    lv_obj_set_style_shadow_opa(v, GLOW_OPA, 0);
-}
-
 /* ---- the status lines ---------------------------------------------------------------------------------------------- */
 
 static lv_obj_t *status_row(lv_obj_t *scr, int x, int y) {
@@ -318,17 +299,29 @@ static st_mood_t mood_of(unsigned flags) {
     return flags & ST_FRAME_WORRIED ? ST_MOOD_WORRIED : flags & ST_FRAME_SENT ? ST_MOOD_SENT : ST_MOOD_READY;
 }
 
-static int s_band_key[2] = {-1, -1};            /* its skin, its mood */
+static int s_band_key[3] = {-1, -1, -1};        /* its skin, its mood, the title's end */
 
-/* Her world in landscape behind the top row (35.21), in her mood as the stage stands (35.20); Standard's row is
- * plain */
-static void band(unsigned flags) {
-    int k[2] = {(int)st_theme_skin(), (int)mood_of(flags)};
+/* Where the title's words begin, and how wide they may be: to the status */
+#define TITLE_WORDS_X (ST_TITLE_X + 8)
+
+static int title_room(unsigned flags) {
+    return status_x0(flags) - ST_GAP - TITLE_WORDS_X - 8;
+}
+
+/* Her world in landscape behind the top row (35.21), in her mood as the stage stands (35.20), coming in after the page's
+ * title; Standard's row is plain */
+static void band(const char *title, unsigned flags) {
+    int end = 0;
+    if (title && (flags & ST_FRAME_BACK) && st_theme_skin() != ST_SKIN_STANDARD) {
+        const int w = st_text_width(title, ST_BODY), room = title_room(flags);
+        end = TITLE_WORDS_X + (w < room ? w : room) + ST_GAP;
+    }
+    int k[3] = {(int)st_theme_skin(), (int)mood_of(flags), end};
     if (memcmp(k, s_band_key, sizeof k) == 0) {
         return;
     }
     st_empty(s_layers[L_BAND]);
-    const lv_image_dsc_t *b = st_backdrop_band(mood_of(flags));
+    const lv_image_dsc_t *b = st_backdrop_band(mood_of(flags), end);
     if (b) {
         uint32_t from = st_quiet_begin(s_layers[L_BAND]);
         lv_obj_t *img = lv_image_create(s_layers[L_BAND]);
@@ -364,12 +357,9 @@ static void title_line(const char *title, bool back, unsigned flags) {
         uint32_t from = st_quiet_begin(l);
         s_back = NULL;
         if (back) {
-            int tw = k.end - ST_TITLE_X;
-            int ww = st_text_width(k.title, ST_BODY) + 32;
-            glow(l, ST_TITLE_X + 8, ST_CONTENT_Y + 28, (ww < tw ? ww : tw) - 32, ST_TITLE_H - 56);
             s_back = st_back(l, ST_CONTENT_X, ST_CONTENT_Y);
             st_on_tap(s_back, back_tap, NULL);
-            st_page_title(l, ST_TITLE_X + 8, ST_CONTENT_Y, tw - 16, title, NULL, ST_BODY);   /* a long name cut short */
+            st_page_title(l, TITLE_WORDS_X, ST_CONTENT_Y, title_room(flags), title, NULL, ST_BODY);   /* a long name cut short */
         }
         st_quiet_end(l, from);
         memcpy(&s_title_key, &k, sizeof k);
@@ -461,7 +451,7 @@ void st_frame(lv_obj_t *scr, const char *title, unsigned flags) {
     s_title = title;
     s_framed = true;
     picture();
-    band(flags);
+    band(title, flags);
     status_lines(flags);
     title_line(title, (flags & ST_FRAME_BACK) != 0, flags);
 }

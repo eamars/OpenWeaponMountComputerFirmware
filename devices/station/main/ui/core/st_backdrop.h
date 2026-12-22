@@ -38,5 +38,7 @@ const lv_image_dsc_t *st_backdrop_page(void);
  * can't be made. The picture is the same one each time: the last asked for. */
 const lv_image_dsc_t *st_backdrop_behind(void);
 
-/* Her band in a mood; NULL on Standard */
-const lv_image_dsc_t *st_backdrop_band(st_mood_t mood);
+/* Her band in a mood, behind a title that ends at title_end (0: none): the page to there, then her picture coming in, so the
+ * words are on the page and she stands after them. NULL on Standard. The picture is the same one each time: the last asked
+ * for */
+const lv_image_dsc_t *st_backdrop_band(st_mood_t mood, int title_end);
