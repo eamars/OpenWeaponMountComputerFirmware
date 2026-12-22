@@ -7,4 +7,4 @@ The buttons' trims (`*_action`, `*_confirm`, `*_neutral`, `*_pressed`: a flower,
 The pictures of the girls (`*_level_*`) are not under the firmware's licence:
 
 - `deepseek_level_*`: the DeepSeek whale girl, a design by 上善无形 (ZipZipPipe), CC BY-NC-SA 4.0; these pictures are redrawn from it and shared on the same terms.
-- `claude_level_*`: the Claude girl, fan art; non-commercial use only.
+- `claude_level_*`: the Claude girl, fan art, drawn with a LoRA by the same author as the whale girl's; non-commercial use only.

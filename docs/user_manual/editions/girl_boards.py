@@ -1002,18 +1002,18 @@ def station_boards(girl):
 TIMER = HERE.parents[2] / "docs" / "developments_plans" / "ADR-036-shot_timer" / "boards"
 TIMER_ART = {
     "claude": ["teach", "stopwatch", "focus", "stopwatch", "explain_2", "wink_0", "binoculars", "tap", "teach",
-               "explain_2"],
+               "explain_2", "teach", "cheer"],
     "deepseek": ["teach", "stopwatch", "aim", "stopwatch", "explain_2", "wink_2", "rifle_up", "rifle_screen", "teach",
-                 "explain_2"],
+                 "explain_2", "teach", "cheer"],
 }
 TIMER_SAY = {
     "claude": [
-        "Three timers on one face: IPSC and PRS for the officer, the Companion for you ♪ A run is worked on my two "
-        "buttons alone.",
+        "Two timers on one face, IPSC and PRS, for the officer ♪ A run is worked on my two buttons alone. The Companion, "
+        "just for you, comes after.",
         "One face for every timer ♪ The number that matters in the middle, and on my rim, beside each button, what it "
         "does right now.",
-        "Blue starts, then I close my eyes and wait with you for the random beep ♪ Every shot I hear is timed; the "
-        "last one is your time.",
+        "Blue once and I'm ready; once more on the officer's call, and I close my eyes and wait with you for the beep ♪ "
+        "Every shot I hear is timed; the last one is your time.",
         "I count your stage time down where you can see it, warn you before the end, and call time with a long beep ♪ "
         "Yellow marks a hit.",
         "I beep at the tone you hear best through earmuffs, and learn to hear your bay, not the next one ♪ My speaker "
@@ -1027,14 +1027,18 @@ TIMER_SAY = {
         "I'm always in one state, and that state alone says what my face shows and what each button does ♪",
         "The unit and I share one armed state and one stage ♪ Whichever of us moves it, the other follows over the "
         "link.",
+        "The unit has these, so I should too ♪ Give me your Wi-Fi with your phone, see that I'm charging, and choose when I "
+        "close my eyes.",
+        "This one's mine ♪ I close my eyes to listen for the beep, peek up while you shoot, and laugh only at a "
+        "clean stage. Every number stays where you'd look for it.",
     ],
     "deepseek": [
-        "Three timers, one face~ IPSC and PRS for the officer, the Companion just for you. A run needs only my two "
-        "buttons ♡",
+        "Two timers, one face~ IPSC and PRS for the officer. A run needs only my two buttons, and the Companion, just "
+        "for you, comes later ♡",
         "One face for every timer~ The number in the middle, and on my rim, beside each button, what it does right "
         "now ♡",
-        "Press blue and I hold my breath with you for the beep~ Every shot I hear is timed, and the last one is your "
-        "time ♡",
+        "Blue once and I'm ready, blue again and I hold my breath with you for the beep~ Every shot I hear is timed, and "
+        "the last one is your time ♡",
         "I count the stage down where you can see me, warn you near the end, then a long beep for time~ Yellow marks "
         "each hit ♡",
         "I beep at the tone that carries best through earmuffs, and learn to hear your bay, not the next~ My speaker "
@@ -1045,6 +1049,9 @@ TIMER_SAY = {
         "The unit's timer stays as it is~ It just gets one more way to start: when I hear the officer's beep ♡",
         "I'm always in exactly one state~ It alone says what my face shows and what each button does ♡",
         "The unit and I share one armed state and one stage~ Whoever moves it, the other follows over the link ♡",
+        "The unit taught me these~ Scan my code to give me your Wi-Fi, see me charging, and pick when I doze off ♡",
+        "My own timer~ Eyes closed means I'm listening for the beep, I peek up while you shoot, and a clean stage "
+        "makes me laugh ♡ Your numbers stay right where they were.",
     ],
 }
 
@@ -1060,7 +1067,7 @@ def timer_boards(girl, t):
     lv = t["level"]
     unit = {**dict(zip(ON_UNIT, t["unit"])), LEFT: lv["left"], RIGHT: lv["right"], LEVEL: lv["field"]}
     out = []
-    for i, (file, canvas_name, title, make) in enumerate(tb.BOARDS):
+    for i, (file, canvas_name, title, make) in enumerate(tb.BOARDS + [tb.HER_BOARD]):
         sb.SMALL.clear()
         inner = level_screens(glossed(tb.EXTRA + make(), t), t)
         out.append((file, canvas_name, title, map_colours(inner, frame, unit), TIMER_SAY[girl][i],

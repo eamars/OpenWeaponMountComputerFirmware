@@ -102,6 +102,14 @@ const rc_serial_config_t remote_control_serial = {
     .read_wait_ms = 500,    // then it looks for a stop request; well under rc_serial_stop()'s 2 s
 };
 
+// The same over Wi-Fi (components/rc_net): its log after a restart says why the unit restarted
+const rc_net_config_t remote_control_net = {
+    .execute = remote_control_execute,
+    .stack_size = REMOTE_CONTROL_TASK_STACK,
+    .stack_caps = HEAPS_CAPS_ALLOC_DEFAULT_FLAGS,
+    .last_reset = crash_report_last_reset,
+};
+
 
 static SemaphoreHandle_t rc_execute_mutex = NULL;
 

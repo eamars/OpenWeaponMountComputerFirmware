@@ -20,8 +20,6 @@
 
 #define TAG "WiFiConfig"
 
-#define PROV_QR_VERSION         "v1"
-#define PROV_TRANSPORT_SOFTAP   "softap"
 
 // The Wi-Fi settings page (ADR-008). It shows the Wi-Fi service through the UI bridge's subjects and asks the
 // service for changes; it never calls esp_wifi_* (which it used to do with the LVGL lock held) (ADR-005 step 3)
@@ -92,8 +90,8 @@ static void open_qr_page(void * ctx) {
         lv_qrcode_set_size(qr_code, side - 10);     // the code is scaled before its data is set
 
         char payload[150];
-        snprintf(payload, sizeof(payload), "{\"ver\":\"%s\",\"name\":\"%s\",\"pop\":\"%s\",\"transport\":\"%s\"}",
-                 PROV_QR_VERSION, wifi_provision_state.service_name, wifi_provision_state.pop, PROV_TRANSPORT_SOFTAP);
+        snprintf(payload, sizeof(payload), WIFI_PROVISION_QR_FORMAT, wifi_provision_state.service_name,
+                 wifi_provision_state.pop);
         lv_qrcode_update(qr_code, payload, strlen(payload));
     }
 }

@@ -21,6 +21,7 @@ set(ALL_DEPS
     esp_driver_usb_serial_jtag
     rc_snap
     rc_core
+    rc_net
 
     # Sensor
     bno08x
@@ -50,9 +51,6 @@ set(ALL_DEPS
     # Power management
     XPowersLib
     esp_pm
-
-    # The log kept across a restart, written through the cache (ADR-024)
-    esp_mm
 
     # Kestrel pull over BLE (ADR-007), the service shared with the planning station (ADR-035)
     bt

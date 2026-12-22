@@ -75,7 +75,8 @@ CRASH_MARKERS = (RESET_MARKER, "Guru Meditation", ABORT_MARKER)  # expected in t
 # Every @ok reply starts with the command's own prefix, so a stale reply cannot answer the next command
 # How a command's reply starts, where it is not "@ok <command>"
 REPLY_PREFIXES = {
-    "state": ("@ok tile=", "@ok station ", "@ok loader "),  # the unit's, the planning station's, its loader's (ADR-035)
+    # the unit's, the planning station's, its loader's (ADR-035), the shot timer's (ADR-036)
+    "state": ("@ok tile=", "@ok station ", "@ok loader ", "@ok timer "),
     "stats": "@ok free_int=",
 }
 FAILURE_MARKERS = (
@@ -107,7 +108,7 @@ KEEP_AWAKE_S = 20.0       # re-select the home tile this often during long dwell
 WATCH_PERIOD_S = 10.0     # watch scenario: one `state` check this often
 READY_DRAIN_S = 1.0       # after the first answer, replies to earlier probes may still arrive
 FINAL_PUMP_S = 5.0        # keep reading this long after a scenario's last command
-RESTARTING_SCENARIOS = ("watchdog",)    # restart the unit on purpose: not failed by it
+RESTARTING_SCENARIOS = ("watchdog", "timer_keep")    # restart the device on purpose: not failed by it
 # The level tile's layers (ADR-017), by their stored numbers (digital_level_view_controller.h)
 LAYER_BACKGROUNDS = 4     # Level, Block, Chevrons, Off
 LAYER_FOREGROUNDS = 4     # Match, Off, Dope, Stream
@@ -278,7 +279,7 @@ class Session:
         self.last_stats_time = None
         self.snap_header = None   # "@snap <w> <h> <format>" of the screen copy being received
         self.snap_data = []       # its "@sd" base64 lines
-        self.station = False      # the device is a planning station (its `state` says so)
+        self.device = "unit"      # "unit", "station" (ADR-035) or "timer" (ADR-036), as its `state` says
 
     def close(self):
         """Close the port and the log file."""
@@ -343,9 +344,9 @@ class Session:
         cmd = line.split()[0] if line.split() else ""
         if not cmd or not reply.startswith(REPLY_PREFIXES.get(cmd, f"@ok {cmd}")):
             return False
-        # `state` and `tile` share a prefix; only `state` reports the rotation
+        # the unit's `state` and `tile` share a prefix; only `state` reports the rotation
         if cmd == "state":
-            return " rot=" in reply
+            return " rot=" in reply or not reply.startswith("@ok tile=")
         if cmd == "tile":
             return " rot=" not in reply
         return True
@@ -400,7 +401,8 @@ class Session:
             reply = self._exchange("state", READY_PROBE_PERIOD_S)
             if reply is not None and reply.startswith("@ok"):
                 self.booting = False
-                self.station = reply.startswith(("@ok station", "@ok loader"))     # a square panel: no corners to mark
+                self.device = ("station" if reply.startswith(("@ok station", "@ok loader"))
+                               else "timer" if reply.startswith("@ok timer") else "unit")
                 print(f"ready: {reply}")
                 # Probes sent while the device booted may be answered in a burst; drop those answers
                 self.pump(READY_DRAIN_S)
@@ -497,7 +499,7 @@ class Session:
             self.failures.append(f"snap: {len(pixels)} pixels, expected {width * height}")
             return False
 
-        write_snap_png(path, width, height, pixels, 0 if self.station else PANEL_CORNER_RADIUS_PX)
+        write_snap_png(path, width, height, pixels, self.device)
         self._write_log("#", f"snap saved: {path}")
         print(f"snap: {path}")
         return True
@@ -597,8 +599,14 @@ class Session:
         return True
 
 
-def outside_panel(x: int, y: int, width: int, height: int, radius: int = PANEL_CORNER_RADIUS_PX) -> bool:
-    """True when pixel (x, y) lies in a rounded-off corner of the panel, where nothing is shown."""
+def outside_panel(x: int, y: int, width: int, height: int, device: str = "unit") -> bool:
+    """True when pixel (x, y) is one the device's screen does not show: the unit's rounded corners, outside the timer's
+    round (ADR-036: 466 across, its frame's middle); the station's panel is square and shows all."""
+    if device == "station":
+        return False
+    if device == "timer":
+        return (x - (width - 1) / 2) ** 2 + (y - (height - 1) / 2) ** 2 > 233 ** 2
+    radius = PANEL_CORNER_RADIUS_PX
     cx = radius if x < radius else (width - 1 - radius if x > width - 1 - radius else None)
     cy = radius if y < radius else (height - 1 - radius if y > height - 1 - radius else None)
     if cx is None or cy is None:
@@ -606,9 +614,9 @@ def outside_panel(x: int, y: int, width: int, height: int, radius: int = PANEL_C
     return (x - cx) ** 2 + (y - cy) ** 2 > radius ** 2
 
 
-def write_snap_png(path: pathlib.Path, width: int, height: int, pixels: list, radius: int = PANEL_CORNER_RADIUS_PX):
-    """Write RGB565 pixels as an RGB PNG; pixels the panel cannot show (its corners rounded by `radius`, the unit's)
-    are tinted red, so content cut by a corner stands out."""
+def write_snap_png(path: pathlib.Path, width: int, height: int, pixels: list, device: str = "unit"):
+    """Write RGB565 pixels as an RGB PNG; pixels the device's screen cannot show (outside_panel) are tinted red, so
+    content cut by its edge stands out."""
     rows = bytearray()
     for y in range(height):
         rows.append(0)  # PNG filter: none
@@ -617,7 +625,7 @@ def write_snap_png(path: pathlib.Path, width: int, height: int, pixels: list, ra
             r = ((v >> 11) & 0x1F) * 255 // 31
             g = ((v >> 5) & 0x3F) * 255 // 63
             b = (v & 0x1F) * 255 // 31
-            if radius and outside_panel(x, y, width, height, radius):
+            if outside_panel(x, y, width, height, device):
                 r, g, b = (r + 255) // 2, g // 2, b // 2
             rows += bytes((r, g, b))
 
@@ -999,6 +1007,238 @@ def scenario_layer_tour(session: Session):
         session.failures.append(f"free_int {end} ended more than {LAYER_TOUR_MAX_LOSS_BYTES} below its start {start}")
 
 
+# The shot timer's bring-up (ADR-036 step 4): every part of a StopWatch, its sound and its face in one run
+TIMER_SNAPS = pathlib.Path(__file__).resolve().parents[2] / "logs" / "rc" / "timer"
+
+
+def scenario_timer_bringup(session: Session):
+    """A StopWatch's first run (ADR-036): its parts, its beep heard by its own microphone (the codec's loop: how
+    late a beep reaches the microphone), a sweep (the speaker as the microphone hears it), then its face run by the
+    remote control: Start, the beep, three shots, Stop. Snaps of the check and the face go to logs/rc/timer/."""
+    state = session.command("state")
+    for part in ("screen=yes", "audio=yes", "pmic=yes", "expander=yes"):
+        if part not in state:
+            session.failures.append(f"state lacks {part}")
+    if "touch=cst816s" not in state:
+        print("note: the touch is not read (state says which chip answered)")
+    print(f"READING i2c {session.command('i2c')}")
+    print(f"READING {session.command('power')}")
+    session.command("check")
+    session.pump(1.0)
+    session.snap(TIMER_SNAPS / "check.png")
+
+    start = len(session.lines)
+    session.command("listen 8 -40")
+    session.pump(1.0)
+    session.command("beep 2700 300 100")
+    session.pump(1.5)
+    session.command("sweep 300 8000 4000 60")
+    session.pump(5.5)
+    lines = session.lines[start:]
+    beep = next((m for line in lines if (m := re.search(r"beep t=\d+ hz=2700 .*heard=(\d) late_ms=([\d.]+) "
+                                                         r"mic=(-?[\d.]+)", line))), None)
+    if beep is None or beep.group(1) != "1":
+        session.failures.append("the beep was not heard by the microphone")
+    else:
+        print(f"READING loop late_ms={beep.group(2)} mic={beep.group(3)}")
+    sweep = [(int(m.group(1)), float(m.group(2))) for line in lines
+             if (m := re.search(r"sweep hz=(\d+) mic=(-?[\d.]+)", line))]
+    if sweep:
+        loudest = max(sweep, key=lambda s: s[1])
+        print(f"READING sweep points={len(sweep)} loudest_hz={loudest[0]} loudest_dbfs={loudest[1]}")
+        print("READING sweep " + " ".join(f"{hz}:{db:.0f}" for hz, db in sweep[::4]))
+    else:
+        session.failures.append("the sweep logged nothing")
+
+    session.command("face")
+    session.pump(1.0)
+    session.snap(TIMER_SNAPS / "face_ready.png")
+    session.command("button blue")
+    session.command("button blue")          # Ready, then Start
+    session.pump(5.0)                       # the random start, 1 to 4 s, then the beep
+    for _ in range(3):
+        session.command("shot")
+        session.pump(0.4)
+    session.snap(TIMER_SNAPS / "face_running.png")
+    session.command("button blue")
+    session.pump(1.0)
+    session.snap(TIMER_SNAPS / "face_result.png")
+
+
+TIMER_CALL_TOLERANCE_MS = 30     # Time and the warnings against the stage's time: the run's own tick is 10 ms
+TIMER_DRILL_TOLERANCE_MS = 2      # a shot's time against the click's: the sample clock's, and where a sound starts
+
+
+def timer_run(session: Session) -> dict:
+    """The timer's `run` reply as a dict, at_ms as a list of (ms, flags)."""
+    reply = session.command("run") or ""
+    run = dict(re.findall(r"(\w+)=(\S+)", reply))
+    shots = [] if run.get("at_ms", "-") == "-" else run["at_ms"].split(",")
+    run["at_ms"] = [(int(s.split("+")[0]), s.split("+")[1:]) for s in shots]
+    return run
+
+
+def timer_drill_string(session: Session, timer: str, clicks: int, every_ms: int, wait_s: float) -> None:
+    """One drilled string: Start, the beep, the timer's own clicks as shots; each shot must be at its click's time."""
+    start = len(session.lines)
+    if not (session.command(f"drill {clicks} {every_ms}") or "").startswith("@ok"):
+        session.failures.append(f"{timer}: the drill did not start")
+        return
+    session.pump(wait_s)
+    if timer == "ipsc":
+        session.command("button blue")      # IPSC's Stop
+        session.pump(0.5)
+    run = timer_run(session)
+    beep = next((m for line in session.lines[start:]
+                 if (m := re.search(r"beep t=\d+ hz=\d+ ms=300 heard=(\d) late_ms=([\d.]+)", line))), None)
+    got = [ms for ms, _ in run["at_ms"]]
+    want = [every_ms * (k + 1) for k in range(clicks)]
+    errors = [g - w for g, w in zip(got, want)]
+    late = beep.group(2) if beep else "?"
+    print(f"READING drill {timer} string={run.get('string')} state={run.get('state')} shots={len(got)}/{clicks} "
+          f"beep_heard={beep.group(1) if beep else '?'} beep_late_ms={late} errors_ms={errors}")
+    if run.get("state") != "ready" or run.get("result") != "1":
+        session.failures.append(f"{timer}: the string did not end with a result (state={run.get('state')})")
+    if len(got) != clicks:
+        session.failures.append(f"{timer}: {len(got)} shots for {clicks} clicks (the timer's own beeps are no shots)")
+    lost = [m.group(1) for line in session.lines[start:] if (m := re.search(r"tm_audio: lost ms=(\d+)", line))]
+    if lost:
+        session.failures.append(f"{timer}: the microphone's samples lost, {' + '.join(lost)} ms")
+    if any(abs(e) > TIMER_DRILL_TOLERANCE_MS for e in errors):
+        session.failures.append(f"{timer}: a shot's time off its click's by more than {TIMER_DRILL_TOLERANCE_MS} ms")
+    if timer == "prs":                      # Time, called when it is: the long beep against the start's
+        heard = {int(m.group(2)): int(m.group(1)) for line in session.lines[start:]
+                 if (m := re.search(r"beep t=(\d+) hz=\d+ ms=(\d+) heard=1", line))}
+        off = heard[1200] - heard[300] - int(run["stage_ms"]) if {300, 1200} <= heard.keys() else None
+        print(f"READING drill prs time_called_off_ms={off}")
+        if off is None or abs(off) > TIMER_CALL_TOLERANCE_MS:
+            session.failures.append(f"prs: Time called {off} ms off the stage's time")
+
+
+def scenario_timer_drill(session: Session):
+    """The timer's times proven on a StopWatch (ADR-036): strings whose shots are the timer's own clicks, played in
+    the beep's stream at exact multiples of a split from its first sample, so a shot's time must equal its click's.
+    Three IPSC strings (each random start), then one PRS stage of the stage time set (1:30 by default) through its
+    warnings and Time, whose beeps must not count. About two minutes."""
+    session.command("face")
+    session.pump(1.0)
+    session.command("timer ipsc")
+    for _ in range(3):
+        timer_drill_string(session, "ipsc", 5, 1000, 10.0)
+    session.snap(TIMER_SNAPS / "drill_ipsc.png")
+    session.command("timer prs")
+    stage_s = int(timer_run(session).get("stage_ms", "90000")) / 1000
+    if stage_s < 40:
+        session.failures.append(f"the PRS stage is {stage_s:.0f} s: the drill needs 40 s or more (its menu)")
+        return
+    # Clicks up to 32 s before Time, clear of the warnings (a beep ends the drill's clicks), 3 s apart at most
+    every_ms = 2900
+    clicks = min(20, int((stage_s - 32) * 1000 // every_ms))
+    timer_drill_string(session, "prs", clicks, every_ms, stage_s + 4.0)   # 1 to 3 s to the beep, then the stage
+    session.snap(TIMER_SNAPS / "drill_prs.png")
+    session.command("timer ipsc")
+
+
+def timer_restart(session: Session) -> dict:
+    """Restart the timer and wait for it; its run as it came back."""
+    session.command("reboot")
+    session.booting = True
+    session.pump(3.0)
+    if not session.wait_ready():
+        session.failures.append("the timer did not come back from its restart")
+        return {}
+    session.pump(2.0)
+    return timer_run(session)
+
+
+def scenario_timer_hands(session: Session):
+    """The timer told apart from its shooter's hands (ADR-036), on a StopWatch with a person beside it, under a minute:
+    in an IPSC string, presses of Yellow (which do nothing there) and claps: the claps count, no press does; then in a
+    PRS stage, each press of Yellow is one hit and nothing more. For the gun set (`gun`): on the quieter two a press is
+    heard and must not count. The person checks the claps against `counted`."""
+    clean = lambda line: re.sub(r"\x1b\[[0-9;]*m", "", line)
+    presses = lambda start: [int(m.group(1)) for line in session.lines[start:]
+                             if (m := re.search(r"press yellow at=(\d+)", clean(line)))]
+    session.command("face")
+    timer_before = timer_run(session).get("timer", "ipsc")
+    session.command("timer ipsc")
+    start = len(session.lines)
+    session.command("button blue")
+    session.command("button blue")
+    print("HANDS 1: 10 presses of YELLOW, then 5 loud claps", flush=True)
+    session.pump(27.0)
+    session.command("button blue")
+    session.pump(0.5)
+    counted = len(timer_run(session)["at_ms"])
+    pressed = presses(start)
+    sounds = [(int(m.group(1)), float(m.group(2))) for line in session.lines[start:]
+              if (m := re.search(r"sound t=\d+ at=(\d+) peak=(-?[\d.]+)", clean(line)))]
+    at_press = [s for s in sounds if any(-30 <= s[0] - p <= 300 for p in pressed)]
+    print(f"READING hands_string presses={len(pressed)} counted={counted} sounds_dbfs={[p for _, p in sounds]} "
+          f"at_a_press={at_press}")
+    if len(pressed) < 5:
+        session.failures.append(f"too few presses seen ({len(pressed)})")
+    if counted != len(sounds) - len(at_press):
+        session.failures.append(f"{counted} shots for {len(sounds)} sounds, {len(at_press)} of them presses")
+    if counted == 0:
+        session.failures.append("no clap counted")
+
+    session.command("timer prs")
+    start = len(session.lines)              # before the start: a quick hand presses as soon as it beeps
+    session.command("button blue")
+    session.command("button blue")
+    print("HANDS 2: after the beep, 5 presses of YELLOW, then hands off", flush=True)
+    session.pump(14.0)
+    session.command("button blue hold")
+    session.pump(1.0)
+    flags = [f for _, f in timer_run(session)["at_ms"]]
+    pressed = presses(start)
+    print(f"READING hands_hits presses={len(pressed)} shots={len(flags)} hits={sum('hit' in f for f in flags)}")
+    if not pressed:
+        session.failures.append("no press of Yellow in the stage")
+    elif len(flags) != len(pressed) or not all("hit" in f for f in flags):
+        session.failures.append(f"{len(pressed)} presses of Hit gave {len(flags)} shots: each is one hit, nothing more")
+    session.command(f"timer {timer_before}")
+
+
+def scenario_timer_keep(session: Session):
+    """What the timer keeps across a restart (ADR-036, board 36.8), over Wi-Fi so the session survives it: a drilled
+    string's result comes back as it was, said kept; a string cut short by a restart comes back as far as it was
+    heard, said so; the next Start clears it. About a minute."""
+    session.command("face")
+    session.pump(1.0)
+    session.command("timer ipsc")
+    timer_drill_string(session, "ipsc", 5, 1000, 10.0)
+    before = timer_run(session)
+    after = timer_restart(session)
+    print(f"READING keep ended string={after.get('string')} kept={after.get('kept')} "
+          f"cut_short={after.get('cut_short')} at_ms={[ms for ms, _ in after.get('at_ms', [])]}")
+    if (after.get("state") != "ready" or after.get("kept") != "1" or after.get("cut_short") != "0"
+            or after.get("at_ms") != before["at_ms"] or after.get("string") != before.get("string")):
+        session.failures.append("an ended string did not come back as it was, said kept")
+    session.snap(TIMER_SNAPS / "kept.png")
+
+    session.command("drill 8 1000")
+    session.pump(7.5)                       # the beep 1 to 4 s after Start, then some of the clicks
+    heard = timer_run(session)
+    after = timer_restart(session)
+    got = [ms for ms, _ in after.get("at_ms", [])]
+    print(f"READING keep cut string={after.get('string')} kept={after.get('kept')} cut_short={after.get('cut_short')} "
+          f"shots={len(got)} (heard before the restart: {heard.get('shots')}) at_ms={got}")
+    if after.get("state") != "ready" or after.get("kept") != "1" or after.get("cut_short") != "1" or not got:
+        session.failures.append("a string cut short did not come back as far as heard")
+    elif any(abs(ms - 1000 * (k + 1)) > TIMER_DRILL_TOLERANCE_MS for k, ms in enumerate(got)):
+        session.failures.append("a kept shot's time changed")
+    elif len(got) < int(heard.get("shots", "0")):
+        session.failures.append("shots heard before the restart were lost")
+    session.snap(TIMER_SNAPS / "kept_cut.png")
+
+    timer_drill_string(session, "ipsc", 3, 1000, 8.0)
+    again = timer_run(session)
+    if again.get("kept") != "0":
+        session.failures.append("the next string was still said kept")
+
+
 # Profile (ADR-022): the same measurements before and after a dependency update
 PROFILE_LAYERS = ((0, 0), (1, 0), (2, 0), (0, 2), (0, 1))    # (background, foreground): Level, Block and Chevrons
                                                              # with Match; Level with Dope; Level with Off
@@ -1097,6 +1337,10 @@ def scenario_profile(session: Session):
 
 
 SCENARIOS = {
+    "timer_bringup": scenario_timer_bringup,
+    "timer_drill": scenario_timer_drill,
+    "timer_keep": scenario_timer_keep,
+    "timer_hands": scenario_timer_hands,
     "profile": scenario_profile,
     "layer_tour": scenario_layer_tour,
     "state_change": scenario_state_change,

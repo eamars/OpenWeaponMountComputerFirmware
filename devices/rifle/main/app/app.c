@@ -265,7 +265,7 @@ void app_main(void)
     }
 
     // And over Wi-Fi, when switched on (ADR-013)
-    ret = rc_net_init();
+    ret = rc_net_init(&remote_control_net);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Failed to start the remote control over Wi-Fi: %s", esp_err_to_name(ret));
     }

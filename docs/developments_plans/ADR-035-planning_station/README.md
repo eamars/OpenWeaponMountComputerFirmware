@@ -121,6 +121,8 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
 - 2026-12-21, on the station's update: "Prepare the OTA as well. This includes the C6 chip." Asked how the station is
   given its Wi-Fi network: as the unit, through the phone's provisioning app, now; a list of networks typed on the
   station later, with Settings' board.
+- 2026-12-23, on the shot timer: "I'm happy to close, and handle the rest in the ADR-035." ADR-036 is closed with the
+  timer built and proven at the desk; its checks at a range and in the owner's hands are this ADR's.
 
 ## What we know
 
@@ -1679,6 +1681,9 @@ What the station does today, what it still lacks, what each open part waits for 
       and USB-C work through their cap and door; the keys and the screen's edges with gloves; the GNSS antenna has a
       fix; the keyboard's joint firm in the hand; charged and run a session in the case without getting hot; water
       poured over it as rain falls drains out and leaves the inside dry.
+- [ ] The shot timer's proofs, taken over from ADR-036 ([progress.md](progress.md), The shot timer): at a range, its
+      shots counted and its times within a hundredth of a commercial timer's, its beep heard through earmuffs; in the
+      owner's hands, given its network by a phone, and off by itself on its battery.
 
 ## Not in this ADR
 

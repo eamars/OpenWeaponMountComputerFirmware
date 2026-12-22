@@ -74,8 +74,8 @@ Tools:
 
 The firmware is GPLv3. See [LICENSE](LICENSE).
 
-The girls' pictures in the Claude and DeepSeek skins (`devices/rifle/main/skins/*_level_*`, and their art in `docs/user_manual/editions/art`) are not under the GPL:
+The girls' pictures in the Claude and DeepSeek skins (`devices/rifle/main/skins/*_level_*`, their faces in `devices/timer/main/skins`, and their art in `docs/user_manual/editions/art`) are not under the GPL:
 - The DeepSeek whale girl is a design by 上善无形 (ZipZipPipe), under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); her pictures here are redrawn from it and shared on the same terms.
-- The Claude girl is fan art, for non-commercial use only.
+- The Claude girl is fan art, drawn with a LoRA by the same author as the whale girl's, for non-commercial use only.
 
-Both girls are fan-made. This project is not affiliated with or endorsed by Anthropic or DeepSeek. A release's firmware holds these pictures, so the non-commercial terms apply to it too.
+Both girls are fan-made. This project is not affiliated with or endorsed by Anthropic or DeepSeek. A release's firmware and the shot timer's USB package hold these pictures, so the non-commercial terms apply to it too.

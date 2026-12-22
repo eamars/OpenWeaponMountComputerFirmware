@@ -1,0 +1,344 @@
+# ADR-036: a shot timer on the M5Stack StopWatch
+
+Status: **Built**, approved 2026-12-22, closed by the owner 2026-12-23 with the timer built and proven at the desk; its checks at a range and in the owner's hands are [ADR-035](../ADR-035-planning_station/progress.md)'s (33 and 34 there). Boards 36.0 to 36.5, 36.8, 36.10 and 36.11 are its spec (36.6, 36.7 and 36.9 are ADR-037's proposals); 36.8 draws every state, what each button does in it, and what the timer keeps. What was built and measured is in [progress.md](progress.md).
+
+## What we want
+
+A shot timer for the match: the range officer's timer at an IPSC stage, and the stage timer at a PRS stage. It runs on
+the M5Stack StopWatch (SKU C152), a small round device. The timer on its own is this ADR; linked to the rifle unit (the
+Companion) and to the planning station, it is [ADR-037](../ADR-037-companion/README.md), after this one.
+Timing is its core. It is built so another discipline (Steel Challenge, IDPA, practice drills) is a few rows on the same
+face, not a new device. Its beep and its listening are made the most of on this hardware: the codec, the speaker and
+the microphone.
+
+This ADR settles the screens first, on boards, then measures the hardware before anything is built. The beep's
+loudness and whether the microphone can tell this bay's shots from the next bay's are the two things most likely to fail.
+
+## Owner's direction
+
+- 2026-12-18: "design the UI for the https://docs.m5stack.com/en/products/sku/C152 on a different canvas. The core
+  function is the timer, but I want you to accommodate different shooting displine, optimized the onboard audio codec,
+  and the speaker for beep. Initial function to support includes the IPSC shot timer, PRS shot timer."
+- 2026-12-19, after a review of the boards against the design rules: "Redraw. Also, I want you to design the
+  workflow in terms of the flow chart, on what each button is assigned and how the internal state machine is tracked
+  along with the design."
+- 2026-12-19, on the girls' skins (ADR-028) for the station and the timer: real skins, each device's own setting
+  ("Real skins, own setting"); where her picture goes, "I want you to be smart and creative on this. You can use the
+  qwen image to generate more girls if needed. Xiaoman HID is also a project of storing those assets."; and the
+  editions drawn for every board, "Everything, proposals too".
+- 2026-12-21, on step 4: "Can you start to work on the LVGL emulator, and the preliminary firmware? For the actual
+  performance you can estimate based on Xiaoman HID project. The hardware will be available today, so I want you to
+  make sure the hardware is available, you can get your hands on immediately."
+- 2026-12-22: the Companion and the link to the station into an ADR of their own ("Move them, and make it depend on
+  ADR-035/36 closure"): [ADR-037](../ADR-037-companion/README.md). This ADR closes without them.
+
+## What we know
+
+### The device (M5Stack's product page, checked 2026-12-18)
+
+- ESP32-S3R8, 16 MB flash, 8 MB PSRAM. The page lists 2.4 GHz Wi-Fi only. The ESP32-S3 has Bluetooth LE, but the
+  page does not say whether the board brings it out; checked on the device in ADR-037, whose link
+  is Bluetooth (ADR-035).
+- A 1.75 inch round AMOLED, 466 x 466 (CO5300, QSPI), with touch (CST820B). By its size and resolution that is 0.095 mm
+  a pixel (266 ppi).
+- From the front: a yellow button at 10:30 and a blue one at 1:30, both on the upper rim. A red power button is at about
+  8 o'clock. The power button belongs to the power manager (M5PM1): as shipped, one press powers on or restarts the
+  device, and two presses switch it off.
+- Audio:
+  - an ES8311 codec;
+  - one MEMS microphone, part not named;
+  - an AW8737A amplifier driving a 1 W, 8 ohm 1318 cavity speaker.
+  - The amplifier and the codec's power are switched through an expander (M5IOE1).
+- Other parts: a vibration motor, a BMI270 IMU, an RX8130CE RTC and a 450 mAh battery.
+- Ports: an HY2.0-4P port (5 V, G10, G11) and a 14-pin expansion bus behind.
+- The case: a magnet in the back and a lanyard hole. 52 x 52 x 15.5 mm, 39 g.
+
+### The StopWatch, from M5Stack's own code (checked 2026-12-21)
+
+M5Stack's board support for the StopWatch (M5GFX's board spec and its power-on, M5Unified's power manager, expander,
+speaker and microphone classes) gives what the product page does not. Not yet checked on a device.
+- **The panel** is driven as 468 x 468 from its 6th column: the CO5300 takes a window only from an even column and
+  row. The round, 466 across, is its middle. Its tear signal is on GPIO 38.
+- **The touch** is one of two chips, found at start: a CST816S at 0x15, reporting on a 233 x 233 grid, or a CST9217 at
+  0x5A. The product page names a CST820B.
+- **The internal bus** (GPIO 47 and 48) holds the power manager (M5PM1, 0x6E), the expander (M5IOE1, 0x4F), the
+  touch, the codec (ES8311, 0x18), the clock (0x32), the motion sensor (0x68) and an NFC chip (0x50).
+- **The expander** switches the panel's supply (PYG8), the panel's and the touch's resets (PYG5, PYG4), the codec's
+  supply (PYG3), the amplifier (PYG10) and the motor (PYG9, its PWM channel 1). Its PYG1 routes the rear pins between
+  the UART and the USB: the firmware never drives it.
+- **The buttons:** yellow on GPIO 2, blue on GPIO 1, each low while pressed. **The codec's I2S:** MCLK 18, BCLK 17,
+  WS 15, to the speaker 21, from the microphone 16. The ES8311 arms its capture only by a write to its SYSTEM
+  register while the I2S clock runs.
+- **The battery** is read from the power manager in millivolts; its G2 is low while charging. Power-off is its command
+  0xA1. Download mode: the power button held about 2 s, until the green LED lights.
+- **The red button and the green LED are the power manager's,** not the ESP32's (its datasheet). Two quick presses
+  switch off; the LED flashes once at a reset and every 0.5 s in download mode. A single press restarts the timer only
+  while the manager's bit 0 of register 0x49 is 0, the chip's default. This firmware sets it at every start, so the red
+  button behaves as the rifle unit's power button (progress.md, 2026-12-22).
+
+### The rules
+
+**IPSC** (Combined Rules, January 2024):
+- 8.3: the commands run "Load And Make Ready", "Are You Ready?", "Standby", then the start signal "within 1 to 4
+  seconds" (8.3.3).
+- 9.2.1: in Comstock the time stops on the last shot.
+- 9.10: only the officer's timer gives the official time. A faulty timer means a reshoot.
+- 9.7.1: the hit factor is the points over the time.
+- USPSA has the same 1 to 4 s.
+
+**PRS** (2026 rules):
+- 3.3.6: the commands are "Stand by", then "Engage", the beep coming within 1 to 3 s, then "Time".
+- 3.1.13: the officer uses a shot timer at every Pro and Regional stage.
+- 3.3.11: a shot up to 0.3 s past the stage time counts.
+- 3.7.1: the last shot's time within the time plus 0.3 s is the tie-break.
+- The rules set no standard stage time; 90 s is their example.
+
+### Other timers
+
+- AMG Commander:
+  - a fixed plus a random delay, up to 3 pars;
+  - sensitivity 1 to 10, an echo gap from 0.10 s;
+  - a beep of "105 dB, 1.5 kHz";
+  - Bluetooth to PractiScore.
+- CED7000:
+  - a random 2 to 5 s start;
+  - sensitivity in 8 levels, an echo filter of 0.02 to 0.09 s (default 0.08);
+  - a beep of about 110 dB.
+- CED8000:
+  - a field mode that counts down a stage time;
+  - "Virginia Count" marks shots after the time.
+- Pocket Pro II: a random start, 1 to 4 s by default.
+- MDT's Crush It: a stage timer seen by the shooter, warning at 2:00, 1:00, 0:30, 0:20 and 0:10.
+- No maker gives the distance its dB figure was measured at.
+- No round or watch-style shot timer was found, apart from Apple Watch apps. No timer scores the hit factor itself;
+  PractiScore does it on the phone.
+- What users complain of:
+  - the next bay's shots counted;
+  - suppressed rifles missed;
+  - beeps not heard through electronic earmuffs, which compress above about 82 dB.
+
+### What timers have in common, and connecting to them (survey, 2026-12-18)
+
+Read from the makers' manuals and reviews: AMG Commander, CED7000 and CED8000, Pocket Pro II, PACT, Special Pie,
+SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps).
+- **What nearly every timer has:**
+  - an instant or random start;
+  - a par beep;
+  - the total, first shot, split and count, with a review of each shot;
+  - sensitivity and an echo gap;
+  - the beep's volume;
+  - an automatic power-off;
+  - the time stopped on the last shot.
+- **Rare, and valued:**
+  - comparing strings (AMG, three side by side);
+  - a large memory (Kestrel, 50 strings);
+  - a countdown for the walkthrough (Special Pie, CED);
+  - a listen ("spy") mode that starts on another timer's beep (CED, SG);
+  - a remote display (CED's BigBoard);
+  - weather sealing (Kestrel IP67, Special Pie IPX4);
+  - vibration (wrist timers only).
+- **No timer scores the hit factor itself;** PractiScore does it on the phone.
+- **Bluetooth protocols documented by third parties:**
+  - AMG: the Nordic UART service, ASCII commands, shots pushed in hundredths
+    ([DenisZhadan/AmgLabCommander](https://github.com/DenisZhadan/AmgLabCommander));
+  - SG's API v3.2: sessions, the beep's moment, each shot in ms, a shot list read back, and the par and the delay set
+    remotely ([jkesseler/sg-timer-led-display](https://github.com/jkesseler/sg-timer-led-display));
+  - Special Pie: start, stop and shots; it cannot be started remotely.
+- **PractiScore** reads about a dozen timers (the string, every shot, the splits) and says a timer imitating another
+  brand's protocol is not supported.
+- **Starting other things:** CED has a 5 V pulse with its beep and an RF link to its display; SG and SHOTSYNC send the
+  beep to Bluetooth earmuffs. The ESP32-S3 has no Classic Bluetooth, so this timer cannot send audio to earmuffs.
+- **No hit sensor on steel** was found feeding a timer.
+
+### Sound, from sources and one calculation
+
+- The ES8311: a 24-bit ADC and DAC at 8 to 96 kHz, 100 dB SNR on the ADC. It has an ALC with a noise gate, and range
+  compression on its output.
+- MEMS microphones overload at about 110 to 120 dB SPL. A shot peaks at 148 to 174 dB at the shooter's ear and 149 to
+  167 dB a metre to the side (Meinke 2017). So every shot near the timer clips its microphone. A level alone may not tell
+  this bay's shot from the next bay's: the next bay's shot may clip it too.
+- Where an RO holds the timer a shot is quieter. Peaks in dB SPL, 0.6 m beside the muzzle / at the shooter's ear / 1 m
+  behind the shooter's head (NIOSH, [Murphy and others 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC8588962/)): .308
+  176 / 161 / 150, suppressed 150 / 137 / 123; a .22 rifle 152 to 157 / 140 / 125 to 127, suppressed 131 / 120 to 122 /
+  100 to 105. No measurement at 2 m was found; a doubling of the distance takes about 6 dB.
+- The StopWatch's microphone (LinkMems LMA3729T381, on its schematic): -38 dBV at 94 dB SPL, overloaded at 125 dB SPL.
+- No maker gives its sensitivity in dB. The CED7000 starts at 4 or 5 of 8. The Kestrel KST1000 has a preset each for
+  Rifle, Pistol, 22LR, Suppressed, Suppressed 22 and Dry Fire (Pistol: 15000; raise it for louder shots).
+- The ear is most sensitive at 2 to 5 kHz. Passive earmuffs cut high tones most: a Peltor Bull's Eye cuts 28 dB at 1 kHz
+  and 38 dB at 4 kHz.
+- Speakers of this size are rated 96 to 100 dB at 10 cm, which works out to about 87 to 90 dB at 30 cm (a calculation,
+  not a measurement). The dedicated timers give 105 to 110 dB. **The beep may be too quiet; it is measured first.**
+
+## What we do
+
+1. **The boards, approved** (2026-12-22):
+
+   | Board | What it shows |
+   |---|---|
+   | 36.0 | The menu tree |
+   | 36.1 | The face |
+   | 36.2 | The IPSC timer |
+   | 36.3 | The PRS timer |
+   | 36.4 | The beep and the microphone |
+   | 36.5 | Settings, and when things go wrong |
+   | 36.6 | The companion: started by the officer's beep (ADR-037) |
+   | 36.7 | The unit, started by the companion (ADR-037) |
+   | 36.8 | The states and the buttons: IPSC and PRS, and what the timer keeps |
+   | 36.9 | The states and the buttons: the Companion, and its link (ADR-037) |
+   | 36.10 | Her timer, alive: the screens in the girls' skins, moving (drawn in the editions only) |
+   | 36.11 | Carried over from the unit's menu: Wi-Fi, Dark after, charging, an update first |
+
+   They are drawn by `boards/timer_boards.py` in the station's frame and with its board check, plus a check of its own:
+   no words or targets off the round or under a button's word. They sit on their own canvas.
+
+   - One face for every timer:
+     - the battery at the top where a run can start, hidden from Start to the run's end;
+     - the one number that matters in the middle, with one line under it; before there is one, a word in its place
+       (Ready), never a time nobody shot;
+     - the timer's name at the foot, which opens its menu;
+     - beside each button, on the rim, its job at that moment, in an arc of the button's colour. No other yellow or
+       blue is drawn, so an arc is always a button's.
+   - A run is worked on the two buttons alone. Blue moves the run on (Ready, Start, Stop, and Done, Keep, Use it at a
+     routine's end). Yellow is the screen's other button (Back, Review, Hit, or the way to what would help).
+     Where the time ends a run by itself (PRS), blue stops it only on a hold of 1 s: in PRS it is the
+     twin of Hit, pressed on every call. Touch is for the review and the menus.
+   - The states (36.8): a timer is always in one state (Ready, made ready, Standby, Running), and
+     the state alone says what the face shows and what each button does. One task owns the state and the run's
+     record; the audio task, the buttons, the touch and the timers post to it. The record is saved shot by
+     shot; the state is not: a restart comes back in Ready with the run as far as it was heard.
+   - A setting is kept the moment it is made; a number and a routine's result are kept on blue, and Back leaves
+     them, as on the unit.
+   - IPSC:
+     - a random start of 1 to 4 s;
+     - each shot heard shown as the latest shot's time, the count and the split;
+     - the last shot is the time;
+     - in review, a row opens the shot, which can be marked "Not a shot", and put back; its row stays, struck.
+   - PRS:
+     - a random start of 1 to 3 s;
+     - the time left as a ring and as figures read from the rifle;
+     - warnings at 30 s (the beep) and 10 s (the beep, and the figures in a tag; the ring stays white);
+     - "Time" called with a long beep;
+     - yellow marks the spotter's hit; in review, a row opens the shot, its call Hit or Miss, ticked;
+     - a shot later than the 0.3 s grace is said apart.
+   - Which timer is in use is a choice (IPSC or PRS) from the Timer row of every timer's menu.
+   - The look is the unit's and the station's state language on black, in the station's IBM Plex Sans Condensed. The
+     bar of what the microphone hears is one look everywhere: white counts, grey must not, orange is the line between,
+     each mark named under it.
+   - **Skins** (the owner, 2026-12-19): the unit's three, Standard, Claude and DeepSeek (ADR-028), chosen on the timer
+     itself, in Settings › Screen; it does not follow the unit's or the station's. A skin changes the screen's
+     colours by their role, as on the unit's dark screens (`TIMER_SKINS` in `boards/timer_boards.py`), with one rule
+     of the timer's own: no yellow or blue is drawn but a button's arc, so Claude's gold and DeepSeek's blue stay off
+     the screen (her orange line is Claude's orange, DeepSeek's mint). What a tap does has the unit's looks (its
+     board 00): orange for a screen's one main action, red for what asks first, grey for the rest, darker under a
+     finger; in her skins the main action is her line's colour with dark words. The buttons' arcs, the look-here tag, the green
+     of a live link and the case are the same in every skin. **Her timer** (36.10; the owner, 2026-12-21: her
+     screens are arranged around her, not Standard's with a face added; and alive, the owner the same day: her
+     face moved as XiaomanHID moves it, and the time told in new ways). Her face is XiaomanHID's (the owner's desktop
+     companion, the same two girls), moved by that project's own engine: she blinks, glances about, and eases from one
+     expression to the next. The time is told by shapes as well as figures:
+     - **a string as a dial:** 12 o'clock is the beep, one turn 20 s; each shot heard lands as a dot on the rim where
+       its time falls, so the result keeps the string's rhythm (the draw, the pairs, the reloads) beside its time;
+     - **a stage as her wreath:** over the top of the round, a petal for every 3 s; it closes in toward 12 o'clock
+       from both ends as the time runs, red from 10 s left; at Time it blooms back as the score, a hit a petal,
+       a miss a bud, and on a clean stage the petals burst;
+     - **a sound as a ripple:** a far beep comes in from the rim, faint and grey, and she opens one eye toward it; the
+       officer's beep goes out from her, bright;
+     - **her words in her bubble,** as on XiaomanHID: the timer's name, Ready, Standby, Beep!.
+     - **the timer's name is a tag at the top,** under the battery and above her eyes, on every screen that has a
+       menu, and opens it as Standard's name at the foot does; so the dial and the wreath keep the whole rim, and a
+       result's caption goes to the foot.
+
+     **On every screen her whole face is the background** (the owner, 2026-12-21), alive; where figures or words are
+     read over her (a run, a result, a page of settings) it is dimmed to half. Tried without first: white figures on
+     her pale skin could not be read; at half they read and she stays alive behind them. In Standby she shuts her eyes
+     and the dark closes in from the rim at one pace whatever the wait, so it never tells the wait's length; on the
+     beep her eyes and mouth open with it. Each face means one thing: eyes shut, listening for the beep; eyes and mouth
+     open, the beep; smile, ready or a stage done; focus, a stage; happy, hello or a result; laughing, a clean stage
+     only (every shot a hit, none late); dizzy, a restart that kept the string; thinking, something to sort out; shy,
+     asking the unit to link (ADR-037); sleepy, going off. She never judges an IPSC time and never frowns at a miss. Every number
+     that is read stays where Standard has it and at its size, and nothing of hers is under a button's word. What the
+     timer does is never late for her: the shots are timed on the codec's sample clock, the number is drawn before her
+     frame, and a frame of hers that would be late is skipped. Her pictures are under the same terms as her other
+     pictures (`main/skins/README.md`). The editions draw every board in each skin
+     (`docs/user_manual/editions/girl_boards.py claude|deepseek --timer`) and 36.10 in them only, its screens moving
+     (`boards/her_motion.py`, which needs a XiaomanHID checkout: her frames come from its own tools).
+   - One exception to the rules, on purpose: the Microphone page shows its bar above the rows that change it, as the
+     unit's Power page keeps its battery on top.
+2. **The Companion:** moved to [ADR-037](../ADR-037-companion/README.md) (the owner, 2026-12-22).
+3. **Measured before building**, on a StopWatch at a range, the owner holding it:
+   - the beep's level at 1 m and at the shooter's ear, against a commercial timer if one is at hand;
+   - the speaker's curve, as the tone finder will see it;
+   - shots from this bay and the next as the microphone hears them, clipped or not, to see whether a level, a rise or a
+     clipped length tells them apart.
+
+   A StopWatch is at hand since 2026-12-21 ([progress.md](progress.md)). It is measured on its battery or while it
+   charges: on USB with its battery full it whines, whatever firmware runs.
+
+   The curve is measured (2026-12-22). The rest needs a range and is ADR-035's since 2026-12-23: the timer was built
+   without waiting for it, with what a range may call for set by hand on it.
+
+   Each gives a verdict. If the beep is too quiet, the fallback is a louder beeper on the HY2.0 port, or the vibration
+   for the officer. That is drawn only if needed.
+4. **Where the code goes, and the screens on a PC first** (proposed 2026-12-21; started at the owner's asking the
+   same day, [progress.md](progress.md)). As the
+   station began (ADR-035): its screens built from its own sources and drawn on a PC before its hardware is at hand.
+   - **`devices/timer/`,** an ESP-IDF project for the ESP32-S3 with the shape of every device: `main/app`,
+     `main/board` (the panel, the touch, the buttons, the codec), `main/services`, `main/ui`, `main/skins`,
+     `main/tools`. Its line in CI's list once it builds.
+   - **The timer's state in plain C** (`main/services/tm_run.c`): the states of 36.8 and the run's record,
+     moved on by events (a button, a touch, a shot heard and its sample, the beep heard, a tick), as the
+     one task that owns them (ADR-024). No ESP-IDF call in it, so the same file runs the timer on a PC.
+   - **What the timer reads from its hardware through one header** (`tm_platform.h`, as the station's
+     `st_platform.h`): the sample clock, the battery, a beep played, the record's storage. On the device in
+     `*_esp.c`, on a PC in `tools/sim/timer/`.
+   - **The timer on a PC:** `tools/sim` builds it too (`sim.py --device timer`): a 466 x 466 window cut round, the
+     buttons as keys (yellow and blue, held for a hold), and the world's sounds as keys (a shot here, a shot in the
+     next bay, the officer's beep, a far beep), so a whole run is played by hand. `--snap` draws a screen after a
+     script of those events, in each skin, to `logs/sim/`, and names a dead touch, as the station's does.
+   - **Shared once the timer uses it** (ADR-035's table): IBM Plex Sans Condensed and its generator are in
+     `components/plex_fonts`, with the timer's sizes (64 and 96 for its words, its figures at 140); the same LVGL as
+     the others.
+   - **Her face's engine copied from XiaomanHID** (its `face_pack.c`, `face_layers.c`, the clock in its
+     `face_view.c`, and its bake tools; both projects are the owner's, under GPLv3). The owner, 2026-12-22: copied, not
+     shared, as the timer changes much of it. It is in `devices/timer/main/her`, and `tools/her_face` bakes her round
+     pack from XiaomanHID's layer sets, which stay there. Her nose is at the round's middle (the owner, 2026-12-22).
+     `idf.py flash` writes both, each to a partition of her own (`devices/timer/main/skins`). Measured on the StopWatch:
+     see progress.md (2026-12-22).
+   - **Her pack's size, measured:** 2.2 MB for Claude and 2.1 MB for DeepSeek, with her touch map, each in a partition of
+     3.9 MB beside the two app slots.
+   - **On the PC,** the sim draws her from the same pack through the same engine, so her screens are judged there
+     first.
+
+   Proven on the PC before the device: each screen beside its board in the three skins, and every row of 36.8's
+   table played through by keys.
+
+   Then, when a StopWatch is at hand, its first firmware is **the measuring one for step 3:** the codec, the amplifier
+   and the microphone brought up, and remote control commands over its USB console (`components/rc_core`): a beep at
+   a tone and a length, the sweep of 1 to 5 kHz, and listening for a time with each sound's peak and rise logged. The
+   panel and the touch follow (the unit's QSPI flush if the CO5300 takes it), and the screens from the PC run on the
+   device.
+5. **Built in order, each proven on the device:**
+   - the IPSC timer: the beep and the shots on one codec clock, each string kept across a restart;
+   - the PRS timer;
+   - Sound and Microphone, with the tone finder; the line set by gun and by hand, not yet from the range (below).
+
+## How the device shows it works
+
+- [x] Its times, against its own clicks played at known moments: 35 shots, each 1 ms from its click, and Time called
+      10 ms early (`timer_drill`, 2026-12-23).
+- [x] A press of its own buttons is never a shot; claps and hits of a hand are counted (`timer_hands`, 2026-12-22).
+- [x] A restart in the middle of a string keeps the shots heard so far (`timer_keep`).
+- [x] No sound is lost, with Wi-Fi joining and a PC on its cable included (progress.md, The sound lost now and then).
+- [x] An update over Wi-Fi is found, installed and kept.
+
+## Left to ADR-035
+
+The owner, 2026-12-23: "I'm happy to close, and handle the rest in the ADR-035." Listed there, each with what passes: at a
+range, its times against a commercial timer's, a known number of shots counted for each gun, the next bay's not, the
+beep through earmuffs; in the owner's hands, its network from a phone, and off by itself on its battery.
+
+**From the range** (board 36.4) is not built. The line is set by hand since 2026-12-23, beside the bar that shows each
+sound, which does its job with one shot more. Whether it is still wanted is decided after the range, there.
+
+Its files are in every release from the next one on, both girls' faces in the package for a first flash (the owner,
+2026-12-22). Until that release is published its updates come from the local host only.
