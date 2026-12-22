@@ -288,7 +288,7 @@ THEMES = {
                    pressed=layer(popped_heart("#ff7aa8"))),
     ),
     "deepseek": dict(
-        title="DeepSeek whale girl edition", canvas="DeepSeek", icon="✦",
+        title="DeepSeek orca girl edition", canvas="DeepSeek", icon="✦",
         art={"00_buttons": "deepseek_explain_2.png", "0.1_at_a_glance": "deepseek_wink_2.png",
              "1.1_setting_up": "deepseek_wink_2.png",
              "2.1_compass": "deepseek_focus.png", "2.2_compass_start": "deepseek_focus.png",
@@ -821,8 +821,8 @@ STATION_SAY = {
             "A match comes as a match file, on my card or over Wi-Fi ♪ Open one and I tell you what it holds and "
             "what it lacks.",
         "35.2_station_stage":
-            "The holds, big enough for arm's length ♪ <b>Send</b>, then Pull on the rifle. Once it's there, the "
-            "squad's timer or your calls take How to shoot's place.",
+            "The holds, big enough for arm's length ♪ <b>Send</b>, then Pull on the rifle. Once it's there, "
+            "your calls take How to shoot's place.",
         "35.10_station_plan":
             "How to shoot is your call: dial each, dial once and hold, or hold them all ♪ I keep your plan and do "
             "the sums; I never choose.",
@@ -833,14 +833,14 @@ STATION_SAY = {
             "The match director changed a stage? Change it here as they say ♪ Pull a target, move its shots, say "
             "why, then send it again.",
         "35.15_station_timer":
-            "Pair the StopWatch and it times the squad, stage by stage ♪ Each run's shots as it heard them, then "
-            "the hits.",
+            "I time your whole squad, stage by stage ♪ Three seconds, a beep, and my clock runs. Got the official "
+            "time? Just type it in.",
         "35.16_station_truing":
             "Where your shots went tells me how fast the rifle really is ♪ I always offer the correction, and "
             "never use it until you say <b>Keep</b>.",
         "35.14_station_ipsc":
-            "IPSC has no dope, so the stage is its plan ♪ The agent writes plans from the brief; pick one, then "
-            "walk it a place at a time.",
+            "IPSC has no dope, so the stage is its plan ♪ Pick one of the agent's or tap out your own, then walk "
+            "it a place at a time.",
         "35.13_station_practice":
             "No match today? Practise on a target or a few typed by hand, or make a dope card to send or print ♪",
         "35.4_station_weather":
@@ -914,14 +914,14 @@ STATION_SAY = {
             "Stage changed on the day? Change it as the director says~ Pull a target, move its shots, say why, "
             "then send it again ♡",
         "35.15_station_timer":
-            "Pair the StopWatch with me~ It times the squad stage by stage: each run's shots as heard, then its "
-            "hits ♡",
+            "Your whole squad on my clock~ Three seconds, a beep, off you go. Got the official time? Type it in "
+            "instead ♡",
         "35.16_station_truing":
             "Where your shots went tells me the rifle's real speed~ I always offer the correction, and never apply "
             "it until you say <b>Keep</b> ♡",
         "35.14_station_ipsc":
-            "No dope in IPSC, so the stage is its plan~ The agent writes plans from the brief; pick one, then walk "
-            "it place by place ♡",
+            "No dope in IPSC, so the stage is its plan~ Pick one of the agent's or tap out your own, then walk it "
+            "place by place ♡",
         "35.13_station_practice":
             "No match today? Type a target or a few to practise, or make a dope card to send to the rifle or "
             "print~ ♡",

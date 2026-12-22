@@ -10,7 +10,7 @@
 #include "st_platform.h"
 
 #define STACK_MAX 12
-#define PAGES_MAX 32
+#define PAGES_MAX 48
 #define FOCUS_MAX 64
 
 typedef struct {
@@ -483,6 +483,8 @@ void st_nav_register(const st_page_t *page) {
     }
     if (s_n_pages < PAGES_MAX) {
         s_pages[s_n_pages++] = page;
+    } else {
+        LV_LOG_ERROR("no room for the page %s: it opens by a tap, not by its name", page->name);
     }
 }
 

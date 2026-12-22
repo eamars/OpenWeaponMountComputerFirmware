@@ -482,7 +482,7 @@ static void build(lv_obj_t *scr, int stage) {
     /* the actions, in the order a stage is worked: Change, Targets, How to shoot, then the step to the rifle. Once it is
      * on the rifle, where the shots went takes How to shoot's place, and once it is shot the squad's times too */
     main_t main = main_of(step);
-    const bool on = st.state == ST_STATE_ON, shot = st.state == ST_STATE_SENT;
+    const bool on = st.state == ST_STATE_ON || st.state == ST_STATE_AGAIN, shot = st.state == ST_STATE_SENT;
     bool plan = !on && !shot && st_holds_present() && st_holds_air() && st.state != ST_STATE_TARGETS && st.state != ST_STATE_CANT &&
                 st.state != ST_STATE_BEYOND && st.state != ST_STATE_FIND && st.state != ST_STATE_CHECK;
     bool change = main != MAIN_CHANGE, how = plan && main != MAIN_PLAN;

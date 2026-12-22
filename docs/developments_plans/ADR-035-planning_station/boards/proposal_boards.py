@@ -16,6 +16,13 @@ def proposal(text, sub):
     return title(text + mark, sub)
 
 
+def built(text, sub):
+    """A board's title, marked as built: on the station for the owner to try without being shown, then to approve."""
+    mark = ('<span style="display:inline-block;margin-left:16px;padding:2px 12px;border-radius:8px;background:#cfe8cf;'
+            'color:#161616;font-size:18px;font-weight:600;vertical-align:4px">Built, to be tried</span>')
+    return title(text + mark, sub)
+
+
 def say(x, y, w, h, words):
     """A line or two of caption words on a page, wrapped: information, so no fill."""
     return box(x, y, w, h, f'<div style="height:100%;display:flex;align-items:center;font-size:{CAP}px;'
@@ -40,7 +47,7 @@ def shots(tid):
     return 1 if tid.startswith("PL") else 2
 
 
-def bay(w, h, route=ROUTE, here=None, numbers=True):
+def bay(w, h, route=ROUTE, here=None, numbers=True, ringed=()):
     """The bay from above, the start at the bottom: walls, the fault line, the targets, and the shooter's positions in
     order joined by the way between them. Black and grey only: orange in a picture is the wind."""
     s = min((w - 40) / BAY_W, (h - 60) / BAY_D)
@@ -76,12 +83,15 @@ def bay(w, h, route=ROUTE, here=None, numbers=True):
         x, y = pt(p_)
         out.append(f'<rect x="{x - 10:.0f}" y="{y - 14:.0f}" width="20" height="28" rx="5" fill="none" stroke="#fff" '
                    f'stroke-width="3"></rect>')
+    for tid in ringed:
+        x, y = pt(TARGETS[tid])
+        out.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="24" fill="none" stroke="{ORANGE}" stroke-width="5"></circle>')
     for n, p_, _ in route or []:
         x, y = pt(p_)
-        fill = kit.CURRENT if n == here else "#fff"
+        fill = ORANGE if n == here else "#fff"
         out.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="20" fill="{fill}" stroke="#fff" stroke-width="3"></circle>'
                    f'<text x="{x:.0f}" y="{y + 9:.0f}" text-anchor="middle" font-size="26" font-weight="600" '
-                   f'fill="{"#fff" if n == here else "#121214"}">{n}</text>')
+                   f'fill="{"#fffffe" if n == here else "#121214"}">{n}</text>')
     return f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" style="display:block">{"".join(out)}</svg>'
 
 
@@ -148,7 +158,7 @@ def calls_chart(w, h, calls=MATCH_CALLS):
     for r, v in calls:
         out.append(f'<circle cx="{X(r):.0f}" cy="{y0 - v * sy:.0f}" r="9" fill="#fff"></circle>')
     out.append(f'<path d="M{X(50):.0f} {y0:.0f} Q{X(140):.0f} {y0:.0f} {X(215):.0f} {y0 + 0.36 * sy:.0f}" fill="none" '
-               f'stroke="#fff" stroke-width="4" stroke-dasharray="10 8"></path>')
+               f'stroke="{ORANGE}" stroke-width="4"></path>')
     return f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" style="display:block">{"".join(out)}</svg>'
 
 
@@ -665,7 +675,8 @@ def match_framed(stages=kit.STAGES, name="Rimfire PRS, round two", first=0, nxt=
     rows = -(-len(stages) // 5)
     bar = (scroll_bar(CONTENT_X + CONTENT_W - SCROLL_W, BODY_Y, BODY_ACT_H, at=first // 5 / rows, part=2 / rows)
            if rows > 2 else "")
-    acts = [(nxt[0], nxt[1], True), ("Load a match", load_sub, False)]
+    on = next((f"stage {st[0]}" for st in stages if st[3] in ("on", "again")), nxt[0].removeprefix("Next: "))
+    acts = [(nxt[0], nxt[1], True), ("Load a match", load_sub, False), ("Squad", on, False)]     # on the stage being shot
     return screen(rail_actions(acts) + (status or status_lines()) + title_of(name) + grid + bar)
 
 
@@ -746,12 +757,12 @@ RING = f"outline:4px solid {ORANGE};outline-offset:4px;border-radius:22px"
 
 
 def stage_framed(state="send", targets=kit.PORT, name="Stage 4 • Port holes", ring=False, rifle="quiet", battery=82,
-                 extra="", table=True, timer=False, pulled=()):
+                 extra="", table=True, pulled=()):
     """The stage's page: the dope across the width; its actions at the foot in the order a stage is worked (put
     right, ranged, planned, sent), the step to the rifle last. Once the stage is on the rifle, the plan is made: the
-    run takes How to shoot's place, the squad's timing with a timer paired, the shooter's calls without one."""
+    shooter's calls take How to shoot's place."""
     sent = state in ("on", "again")
-    run = (("Time", "the squad") if timer else ("The calls", "after the run")) if sent else ("How to shoot", "no plan yet")
+    run = ("The calls", "where it hit") if sent else ("How to shoot", "no plan yet")
     others = [("Change", "the stage"), ("Targets", "range, aim"), run]
     others = [o for o in others if not (state == "change" and o[0] == "Change")]
     n = len(others) + 1
@@ -761,7 +772,7 @@ def stage_framed(state="send", targets=kit.PORT, name="Stage 4 • Port holes", 
     return screen("".join(card(act_x(i, n), ACT_Y, ACT_W, ACT_H, centred(w, BODY, sub=sub, sub_colour=CAPTION))
                           for i, (w, sub) in enumerate(others)) +
                   send_card(sx, ACT_Y, state) + focus +
-                  status_lines3(rifle=rifle, battery=battery, extra=(("Timer", "quiet"),) if timer else ()) +
+                  status_lines3(rifle=rifle, battery=battery) +
                   title_of(fit(name, BODY, TITLE_W - 24)) + (dope_table(targets, pulled, rows=rows) if table else "") + extra)
 
 
@@ -786,12 +797,10 @@ def send_states():
 B2_TITLE = "35.2 A stage"
 def B2():
     return (title(B2_TITLE, "In 35.18's frame: the stage's dope across the width; its actions at the foot in the "
-                               "order a stage is worked, Send last; How to shoot until it is sent, then the run: the "
-                               "squad's timing or the calls.") +
+                               "order a stage is worked, Send last; How to shoot until it is on the rifle, then the calls, and "
+                               "the squad's times once it is shot.") +
             row(stage_framed(), top=28) +
-            row(col(1280, frame_label("ON THE RIFLE, A TIMER PAIRED: THE SQUAD'S TIMING TAKES HOW TO SHOOT'S PLACE"),
-                    stage_framed("on", timer=True)), top=48) +
-            row(col(1280, frame_label("ON THE RIFLE, NO TIMER: THE SHOOTER'S CALLS TAKE IT"), stage_framed("on")),
+            row(col(1280, frame_label("ON THE RIFLE: WHERE THE SHOTS WENT TAKES HOW TO SHOOT'S PLACE"), stage_framed("on")),
                 top=48) +
             row(col(1280, frame_label("SEND, IN EACH OF ITS STATES"), send_states()), top=40))
 
@@ -1444,7 +1453,7 @@ def dope_card_framed():
 
 B13_TITLE = "35.13 Practice and the dope card"
 def B13():
-    return (title(B13_TITLE, "In 35.18's frame: practice a stage typed by hand, sent as a stage is; the dope card "
+    return (built(B13_TITLE, "In 35.18's frame: practice a stage typed by hand, sent as a stage is; the dope card "
                                 "its range and step above a table that scrolls. The first page without a match is 35.0.") +
             row(col(1280, frame_label("PRACTICE: A STAGE MADE BY HAND"), practice_framed()), top=28) +
             row(col(1280, frame_label("THE DOPE CARD"), dope_card_framed()), top=48))
@@ -1460,20 +1469,37 @@ def bay_panel(route=ROUTE, here=None):
     return kit.panel(DX, BODY_Y, DW, BODY_ACT_H, lambda w, h: bay(w, h, route, here))
 
 
+def mag_row(route, typing=False):
+    """The list's last row: the magazine's rounds, and what the plan asks of it."""
+    total = sum(shots(t) for _, _, ts in route for t in ts)
+    return (f"Magazine {MAG}", f"{total} rounds • {len(reloads(route))} reload", "", typing, "")
+
+
 def ipsc_framed():
     acts = [("Walk it", "step by step", True), ("Plans", "A of 2", False)]
-    total = sum(shots(t) for _, _, ts in ROUTE for t in ts)
-    sums = label(CONTENT_X, ACT_Y, LIST_ROW_W, f"{total} rounds • 1 reload", CAP, "about 16.2 s")
     return screen(rail_actions(acts) + status_lines3() + title_of("Stage 2 • Medium course") +
-                  list_rows_(route_rows(ROUTE)) + sums + bay_panel())
+                  list_rows_(route_rows(ROUTE) + [mag_row(ROUTE)]) + bay_panel())
 
 
 def plans_framed():
-    rows = [(f"{k}  {n}", f"1 reload • {t.replace('about ', '')}", TICK if k == "A" else "", k == "B", "")
-            for k, n, _, t, _ in PLANS]
-    acts = [("Use plan B", "", True), ("Make my own", "from B", False)]
-    return screen(rail_actions(acts) + status_lines3() + title_of("Plans • Stage 2") + list_rows_(rows) +
+    rows = [(f"{k}  {n}", f"4 places • 1 reload • {t}", TICK if k == "A" else "", k == "B", "") for k, n, _, t, _ in PLANS]
+    acts = [("Use this plan", "", True), ("Make my own", "from B", False)]
+    why = box(CONTENT_X, BODY_Y + 3 * 112 + 8, LIST_ROW_W, 120,
+              f'<div style="font-size:{CAP}px;line-height:30px;color:{CAPTION}">{PLANS[1][4]}</div>')
+    return screen(rail_actions(acts) + status_lines3() + title_of("Plans • Stage 2") + list_rows_(rows) + why +
                   bay_panel(ROUTE_B))
+
+
+def own_framed():
+    """The shooter's own, half made: the open place in the drawing's colour, what no place takes yet ringed."""
+    route = [ROUTE[0], (ROUTE[1][0], ROUTE[1][1], ROUTE[1][2][:2])]
+    rows = [(f"Place {n}", "  ".join(ts) + f" • {sum(shots(t) for t in ts)} rounds", disc(n), n == "2", "") for n, _, ts in route]
+    left = [t for t in TARGETS if not any(t in ts for _, _, ts in route)]
+    acts = [("Done", f"{len(left)} targets left", True), ("Remove", "place 2", False), ("Reload", "before place 2", False)]
+    return screen(rail_actions(acts) + status_lines3() + title_of("My plan • Stage 2") +
+                  label(CONTENT_X, BODY_Y, LIST_ROW_W, "Tap its targets", BODY, "or the ground, for the next place") +
+                  list_rows_(rows, top=BODY_Y + 88) +
+                  kit.panel(DX, BODY_Y, DW, BODY_ACT_H, lambda w, h: bay(w, h, route, "2", ringed=left)))
 
 
 def walk_framed(step=1):
@@ -1493,48 +1519,56 @@ def walk_framed(step=1):
 
 B14_TITLE = "35.14 An IPSC stage: the plan, with the agent's help"
 def B14():
-    return (proposal(B14_TITLE, "In 35.18's frame: the stage's places a list beside its drawing; the agent's plans, "
-                                "one picked; the walk a place at a time.") +
+    return (built(B14_TITLE, "A stage with a drawing and no ranges: its places a list beside its drawing, the magazine the "
+                             "last row; the plans, one picked; the walk a place at a time; and the shooter's own, made by "
+                             "touch on the drawing.") +
             row(ipsc_framed(), top=28) +
             row(col(1280, frame_label("THE AGENT'S PLANS"), plans_framed()), top=48) +
+            row(col(1280, frame_label("MY OWN: A TOUCH ON THE GROUND IS A PLACE, ON A TARGET SHOOTS IT FROM THERE"), own_framed()), top=48) +
             row(col(1280, frame_label("WALK IT: A PLACE AT A TIME"), walk_framed()), top=48))
 
 
 def squad_framed():
-    rows = [(n, line, disc(i + 1), n == "Alex", "") for i, (n, line, _) in enumerate(SQUAD)]
-    detail = (value_box(DX, BODY_Y, HALF, "Time", "88.15 s") + value_box(DX + HALF + 16, BODY_Y, HALF, "Hits", "7 of 10") +
-              box(DX, BODY_Y + 112, DW, 200, shot_strip(DW, 200, ALEX), kit.INFO_RING))
-    acts = [("Next: Sam", "then start the timer", True), ("Its hits", "7 of 10", False), ("Time again", "asks first", False)]
-    return screen(rail_actions(acts) + status_lines3(extra=(("Timer", "quiet"),)) + title_of("Squad • Stage 4") +
-                  list_rows_(rows) + detail)
+    rows = [(n, line, "", n == "Alex", "") for n, line, _ in SQUAD[:2]] + [("Jo", "", "", False, ""), ("Me", "", "", False, "")]
+    sw = 2 * STEP_KEY + 32 + 240
+    detail = (kit.field_row(DX, BODY_Y, DW, 96, "Time", "88.15 s") + caption_at(DX, BODY_Y + 112, DW - sw, "Hits") +
+              stepper(DX + DW - sw, BODY_Y + 112, "7 of 10"))
+    acts = [("Next: Sam", "to shoot", True), ("Add", "a shooter", False), ("Time again", "asks first", False)]
+    return screen(rail_actions(acts) + status_lines3() + title_of("Squad • Stage 4") + list_rows_(rows) + detail)
 
 
 def running_framed():
-    shown = [t for t in ALEX if t <= 47.5]
-    big = box(CONTENT_X, BODY_Y, CONTENT_W, 280, stacked([(f"shot {len(shown)}", BODY, CAPTION),
-                                                          ("47.5 s", 120, "#fff")], align="center", pad=0))
-    strip = box(CONTENT_X, BODY_Y + 296, CONTENT_W, 200, shot_strip(CONTENT_W, 200, shown), kit.INFO_RING)
-    return screen(status_lines3(extra=(("Timer", "live"),)) + title_of("Sam • Stage 4") + big + strip)
+    big = box(CONTENT_X, BODY_Y, CONTENT_W, 220, stacked([("Sam", BODY, CAPTION), ("47.5", 140, "#fff")], align="center", pad=0))
+    part = CONTENT_W * 47.5 / 120
+    bar = (box(CONTENT_X, BODY_Y + 236, CONTENT_W, 12, "", f"background:{kit.GREY};border-radius:6px;") +
+           box(CONTENT_X, BODY_Y + 236, part, 12, "", "background:#fff;border-radius:6px;") +
+           box(CONTENT_X, BODY_Y + 256, CONTENT_W, 32,
+               f'<div style="text-align:right;font-size:{CAP}px;color:{CAPTION}">120 s</div>'))
+    stop = action(CONTENT_X, BODY_Y + 312, CONTENT_W, BODY_H - 312, "Stop")
+    return screen(status_lines3() + title_of("Sam • Stage 4") + big + bar + stop)
 
 
 def score_framed():
-    sw = 2 * STEP_KEY + 32 + 240
-    zones = "".join(stepper(CONTENT_X + (i // 3) * (sw + 48), BODY_Y + (i % 3) * 112,
-                            f'<span style="font-size:{BODY}px">{z}</span>&nbsp;&nbsp;{n}')
+    vw_, step = 220, 2 * STEP_KEY + 220
+    zones = "".join(stepper(CONTENT_X + (i // 3) * (step + 72), BODY_Y + (i % 3) * 112,
+                            f'<span style="font-size:{BODY}px">{z}</span>&nbsp;&nbsp;{n}', vw_)
                     for i, (z, n) in enumerate(ZONES))
+    px = CONTENT_X + 2 * (step + 72)
+    power = (choice(px, BODY_Y, CONTENT_X + CONTENT_W - px, 96, "Minor", True) +
+             choice(px, BODY_Y + 112, CONTENT_X + CONTENT_W - px, 96, "Major"))
     vw = (CONTENT_W - 48) // 4
-    vals = "".join(value_box(CONTENT_X + i * (vw + 16), BODY_Y + 352, vw, c, v) for i, (c, v) in
-                   enumerate([("Points", "95"), ("Time", "16.82 s"), ("Hit factor", "5.6480"), ("Hits", "24 of 24")]))
-    return screen(rail_actions([("Keep", "next is Jo", True)]) + status_lines3(extra=(("Timer", "quiet"),)) +
-                  title_of("Sam • Stage 2") + zones + vals)
+    vals = "".join(value_box(CONTENT_X + i * (vw + 16), BODY_Y + 344, vw, c, v) for i, (c, v) in
+                   enumerate([("Points", "95"), ("Time", "16.82 s"), ("Hit factor", "5.6480"), ("Hits and misses", "24 of 24")]))
+    return screen(rail_actions([("Done", "next is Jo", True)]) + status_lines3() + title_of("Sam • Stage 2") + zones + power + vals)
 
 
-B15_TITLE = "35.15 The timer and the squad"
+B15_TITLE = "35.15 The squad: times, hits and scores"
 def B15():
-    return (proposal(B15_TITLE, "In 35.18's frame: the squad a list beside the open shooter's run; the run as the "
-                                "timer hears it; an IPSC run scored with steppers.") +
+    return (built(B15_TITLE, "The squad a list beside the open shooter's run; the run by the station's own clock, or its "
+                             "time typed; an IPSC run scored by zones. The shot timer's link, with each shot as it hears it, "
+                             "comes with a later ADR.") +
             row(squad_framed(), top=28) +
-            row(col(1280, frame_label("A RUN: THE TIMER TIMES, THE STATION LISTENS"), running_framed()), top=48) +
+            row(col(1280, frame_label("A RUN: THREE SECONDS, A BEEP, THE CLOCK; A BEEP AGAIN AT THE STAGE'S TIME"), running_framed()), top=48) +
             row(col(1280, frame_label("AN IPSC RUN SCORED"), score_framed()), top=48))
 
 
@@ -1544,33 +1578,37 @@ def calls_framed():
     detail = ("".join(choice(DX + i * (cw_ + 16), BODY_Y, cw_, 96, c, c == "Low") for i, c in
                       enumerate(("Hit", "Low", "High"))) +
               kit.field_row(DX, BODY_Y + 112, DW, 96, "By", "0.1 mil", typing=True))
-    return screen(rail_actions([("Keep", "then the next stage", True)]) + status_lines3() +
-                  title_of("Stage 4 • the calls") + list_rows_(rows) + detail)
+    return screen(rail_actions([("Done", "", True), ("Truing", "15 calls", False)]) + status_lines3() +
+                  title_of("The calls • Stage 4") + list_rows_(rows) + detail)
 
 
 def trued_framed():
     vals = (value_box(CONTENT_X, BODY_Y, LIST_ROW_W, "The calls fit", "312 m/s  −7") +
-            value_box(CONTENT_X, BODY_Y + 112, LIST_ROW_W, "Calls", "15 on 4 stages"))
-    acts = [("Keep 312 m/s", "was 319 m/s", True), ("Not now", "after the next stage", False)]
+            value_box(CONTENT_X, BODY_Y + 112, LIST_ROW_W, "Calls", "15 on 4 stages") +
+            label(CONTENT_X + 16, BODY_Y + 224, LIST_ROW_W - 16, "Enough to go by", BODY, "sure to about 2 m/s"))
+    acts = [("Keep 312 m/s", "was 319 m/s", True), ("Not now", "", False)]
     return screen(rail_actions(acts) + status_lines3() + title_of(f"Truing • {kit.RIFLE}") + vals +
                   kit.panel(DX, BODY_Y, DW, BODY_ACT_H, lambda w, h: calls_chart(w, h)))
 
 
 def guided_framed():
     steps = "".join(label(CONTENT_X, BODY_Y + i * 112, LIST_ROW_W, w, BODY, sub) for i, (w, sub) in
-                    enumerate([("1  Shoot at 760 m", "near the speed of sound"), ("2  Hold 7.4", "the drop it gives"),
-                               ("3  Say where it went", "the group, high or low")]))
-    detail = (kit.field_row(DX, BODY_Y, DW, 96, "Range", "762 m") +
-              kit.field_row(DX, BODY_Y + 112, DW, 96, "The group", "0.3 low", typing=True) +
-              value_box(DX, BODY_Y + 224, DW, "The velocity it fits • 12 slower", "851 m/s"))
+                    enumerate([("1  Shoot at 760 m", "far enough to tell"), ("2  Hold 7.4 mil up", "no wind, or a hold for it"),
+                               ("3  Say where the group went", "low or high, and by how much")]))
+    q = (HALF - 16) // 2
+    detail = (kit.field_row(DX, BODY_Y, DW, 96, "Range", "760 m") + choice(DX, BODY_Y + 112, q, 96, "Low", True) +
+              choice(DX + q + 16, BODY_Y + 112, q, 96, "High") +
+              kit.field_row(DX + HALF + 16, BODY_Y + 112, HALF, 96, "By", "0.3 mil", typing=True) +
+              value_box(DX, BODY_Y + 224, DW, "The velocity it fits", "851 m/s  −12"))
     acts = [("Keep 851 m/s", "was 863 m/s", True), ("Not now", "", False)]
     return screen(rail_actions(acts) + status_lines3() + title_of("True the velocity • 6.5cm-140-24") + steps + detail)
 
 
 B16_TITLE = "35.16 Truing from hits"
 def B16():
-    return (proposal(B16_TITLE, "In 35.18's frame: the calls a list, the open one's call beside it; over a match, "
-                                "what the calls fit; at one range, guided. Never applied without Keep.") +
+    return (built(B16_TITLE, "The calls a list, the open one's call beside it; over a match, what the calls fit; at one "
+                             "range, guided, from the rifle's page. Never used without Keep, and kept beside the Kestrel's "
+                             "record, which stays as it is.") +
             row(calls_framed(), top=28) +
             row(col(1280, frame_label("OVER THE MATCH: WHAT THE CALLS SAY"), trued_framed()), top=48) +
             row(col(1280, frame_label("AT ONE RANGE, GUIDED"), guided_framed()), top=48))
@@ -1626,7 +1664,7 @@ tn, ttree = kit.tn, kit.ttree
 
 FIRST_TREE = ttree(
     "The first page • Planning station",
-    tn("Match", rail_of("Next: stage n", "Load a match", "As shot", main="Next: stage n"),
+    tn("Match", rail_of("Next: stage n", "Load a match", "Squad", main="Next: stage n"),
        tn("Load a match", rail_of("Use this match", main="Use this match") +
           kit.tch(note="the files a list, the open one's checks beside it"), k="page", board="35.6"),
        tn("A stage", rail_of("Change", "Targets", "How to shoot", "Send", main="Send") +
@@ -1639,17 +1677,19 @@ FIRST_TREE = ttree(
              tn("North", rail_of("Set", main="Set") + kit.tch(note="Rifle · Bearing"), k="page"),
              k="page", board="35.3"),
           tn("Change the stage", rail_of("Done", "Add a shot", "As printed", main="Done"), k="page", board="35.7"),
-          tn("Time the squad", rail_of("Next: a name", "Its hits", "Time again", main="Next: a name") +
-             kit.tch(note="on the rifle, a timer paired"),
-             tn("Its hits • Its score", kit.tch(note="the calls, or IPSC's zones"), k="page"),
-             k="todo", cond=True, board="35.15 proposal"),
-          tn("The calls", rail_of("Keep", main="Keep") + kit.tch(note="on the rifle, no timer"),
-             k="todo", cond=True, board="35.16 proposal"),
+          tn("The calls", rail_of("Done", "Truing", main="Done") + kit.tch(note="once it is on the rifle"),
+             tn("Truing", rail_of("Keep", "Not now", main="Keep"), k="page"),
+             k="page", cond=True, board="35.16"),
           k="page", board="35.2"),
        tn("An IPSC stage", rail_of("Walk it", "Plans", main="Walk it"),
           tn("Walk it", rail_of("Next", "Previous", main="Next"), k="page"),
-          tn("Plans", rail_of("Use plan", "Make my own", main="Use plan"), k="page"),
-          k="todo", cond=True, board="35.14 proposal"),
+          tn("Plans", rail_of("Use this plan", "Make my own", main="Use this plan"),
+             tn("My plan", rail_of("Done", "Remove", "Reload", main="Done") + kit.tch(note="made on the drawing"), k="page"), k="page"),
+          k="page", cond=True, board="35.14"),
+       tn("Squad", rail_of("Start", "Add a shooter", "Time again", main="Start") + kit.tch(note="on the stage being shot"),
+          tn("The clock", rail_of("Stop", main="Stop"), k="page"),
+          tn("The score", rail_of("Done", main="Done") + kit.tch(note="IPSC's zones"), k="page", cond=True),
+          k="page", board="35.15"),
        tn("The match, as shot", rail_of("Save") + kit.tch(note="the stages a list, the open one's wind and hits"),
           k="todo", board="35.17 proposal"),
        k="root", board="35.1"),
@@ -1665,8 +1705,8 @@ FIRST_TREE = ttree(
           tn("Kestrel 5700", rail_of("Keep", main="Keep") + kit.tch(note="its guns as they arrive; tap to tick"), k="page"),
           tn("Kestrel LiNK", rail_of("Stop") + kit.tch(note="waits as a Kestrel 5700 for the phone"), k="page"),
           k="page"),
-       tn("Truing", rail_of("Keep", "Not now", main="Keep") + kit.tch(note="from a match's calls, or guided"),
-          k="todo", board="35.16 proposal"),
+       tn("True it", rail_of("Keep", "Not now", main="Keep") + kit.tch(note="from one range, guided"),
+          k="page", board="35.16"),
        tn("The log", kit.tch(note="matches, practice, truing, by date"), k="todo", board="35.17 proposal"),
        tn("Removed", rail_of("Put back", "Remove for good", main="Put back"), k="page", cond=True),
        k="root", board="35.5"),

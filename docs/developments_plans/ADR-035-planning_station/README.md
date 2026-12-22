@@ -1455,14 +1455,21 @@ and not approved, and for a look at other ballistic calculators first. Drawn on 
   magazine runs out. The agent, which already writes the match file from the match book, also writes the bay as a
   drawing and one to three plans with their reasons and a time (the owner asked for the agent's help, 2026-12-18).
   **Walk it** shows the plan a place at a time for the walkthrough; the plan has no Aim, as the rules allow no sighting
-  aid but the hands (IPSC 8.7.2), and nothing is read during the run (8.6).
-- **35.15 The timer and the squad.** From a stage, Time the squad: the shooters in order, Next sends a name to the
+  aid but the hands (IPSC 8.7.2), and nothing is read during the run (8.6). Built 2026-12-23. Decided in the building:
+  which stage has a plan follows from the stage (a drawing, no ranges, and paper, a popper or an area to shoot from), not
+  from the rifle in use; the magazine's rounds are typed once, and nothing is said of reloads until then; the shooter's own
+  plan is made on the drawing, a touch on the ground a place, on a target what is shot from there.
+- **35.15 The timer and the squad** (now The squad). From a stage, Time the squad: the shooters in order, Next sends a name to the
   timer, the timer times and keeps each run, the station shows the shots as they come; hits for PRS, the zones and
-  the hit factor for IPSC. The timer is the rail's third link.
+  the hit factor for IPSC. The timer is the rail's third link. Built 2026-12-23 without the timer, whose link is a later
+  ADR's: the station's own clock times a run, or the official time is typed. It opens from the match, on the stage being
+  shot.
 - **35.16 Truing from hits.** After a stage, each target's call (Hit, Low, High, by how much). Over a match, the
   velocity the calls fit is offered with its change, Keep or Not now; at one range, guided as the Kestrel does it.
-  Since 2026-12-21 a rifle is the Kestrel's record, changed only on the Kestrel: where a velocity trued here goes
-  is open.
+  Built 2026-12-23. A velocity kept here goes beside the rifle's record on the card and is used in its place; the record
+  stays the Kestrel's, and True it takes the station back to it. A call keeps the drop, the range and the air it was shot
+  in. A miss counts as read to 0.1 mil, a hit only as somewhere on its plate, so many hits do not hide a few low misses;
+  a change smaller than the calls can tell is not offered.
 - **35.17 Ideas:** each rifle's rounds and barrel life, from what was sent; the match as shot (each stage's time,
   wind and hits); the station updating the squad's older units where there is no internet.
 

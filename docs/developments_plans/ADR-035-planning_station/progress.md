@@ -40,8 +40,9 @@ to have.
 | 33 | **The shot timer at a range**, from ADR-036 (below) | 2 | A range, with the owner (parked by the owner, 2026-12-23) |
 | 34 | **The shot timer in the owner's hands**, from ADR-036 (below): its network from a phone, off by itself on its battery | 2 | The owner |
 
-**Being built for the owner to try blind (2026-12-23):** Practice and the dope card (35.13) are;
-next an IPSC stage's plan (35.14), the squad (35.15) and truing from hits (35.16).
+**For the owner to try blind, without being shown (built 2026-12-23):** Practice and the dope card (35.13), an IPSC
+stage's plan (35.14), the squad (35.15) and truing from hits (35.16). Their boards are approved, changed or taken back by
+what that shows. A made-up IPSC match, "Club IPSC, level one", is on the owner's card for it.
 
 **Waiting for the owner's decision, not built:** the ideas (35.17). Settings (35.12) is built on the owner's word, its
 board not yet approved.
@@ -116,6 +117,10 @@ reach, how far apart two shots are, the beep's tone and loudness are all set on 
 | Applications: the loader's list with each app's details, the station's row in Settings that opens it, the app in use saved to the card before another takes its place | | On the Tab5, in Standard; the other skins, no card and nothing to start on a PC |
 | **A corrected match file on a stage changed at the match:** the stage's card asks Keep change?, the stage shows both orders with what each changed, one is kept; an agent at work named in the status | 35.22 | On a PC, a corrected file put on through the station's own interface; its look on the Tab5 not yet seen |
 | **Practice and the dope card:** targets typed by hand, held and sent as a stage is; the rifle's holds for many ranges, sent for one wind or saved as a page to print. Each a stage of the station's own beside the matches (`services/st_own.c`), the match in use as it was after them | 35.13 | On a PC, with the keyboard and without, in Standard and Claude; on the Tab5 to owmc-3861330: two targets and an 11-row card pulled, the numbers the same |
+| **An IPSC stage's plan:** its places in order, the rounds and where to reload for the magazine typed, the walk a place at a time; an agent's plans (`added.runs`), the matchbook's course, or the shooter's own made by touch on the drawing | 35.14 | On a PC, a plan given through the station's own interface and one made by touch; on the Tab5 an agent's two plans taken, its pages not yet tried by hand |
+| **The squad:** who shoots, each one's time by the station's own clock (a beep, and one at the stage's time) or typed, the hits, or IPSC's zones and hit factor. The shot timer's link, with each shot, is a later ADR's | 35.15 | On the Tab5: the clock started, stopped and stopped by Back; the score on a PC |
+| **The calls and the velocity they fit:** a hit, or how far low or high, on each target; the velocity from a match's calls or one range, and how sure it is; kept only on Keep, beside the Kestrel's record, which stays | 35.16 | On the Tab5 with the resolver, 60 ms for two calls, kept over a restart; not against real shots |
+| **Internal memory:** the station's large tables are in the PSRAM (`ST_LARGE`), Load a match's alone 109 KB | | On the Tab5, Wi-Fi and both links up: 290 KB free, 59 KB before |
 | **A stage that went, and what was typed since:** a range, a direction or a size changed after Send is offered to the rifle as it is now, and asks Send again once pulled; the wind kept is the one the holds were sent for; a stage of another match on the rifle takes the mark off this one's | | On the Tab5: a range changed after the Pull asks Send again |
 | **Wi-Fi on the battery:** off by itself after ten minutes with no network, as the unit; with one that nothing has used for ten minutes the station asks, once; on again when plugged in | | On the Tab5, the battery and the ten minutes pretended (`power pretend`, `wifi unused`) |
 | **The card after a crash:** told to stop sending before it is started (`services/st_sd_esp.c`, the loader's too) | | On the Tab5, crashed 9 times while it read: 3 times the card was left sending, and it started at the first try each time, in 46 ms. Without it: refused for 3 s, or for good |
