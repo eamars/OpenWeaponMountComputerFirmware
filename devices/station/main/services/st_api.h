@@ -34,5 +34,10 @@ st_api_reply_t st_api_handle(const char *method, const char *target, const char 
 void st_api_serve(void);
 void st_api_stop(void);
 
+/* The agent that said hello ("" for none), and how many requests came since the start: for the screen to say one is at
+ * work */
+const char *st_api_agent(void);
+unsigned st_api_requests(void);
+
 /* Something that happened, for /api/v1/events: by "screen", "api" or "station"; match and stage may be NULL */
 void st_api_event(const char *kind, const char *by, const char *match, const char *stage);

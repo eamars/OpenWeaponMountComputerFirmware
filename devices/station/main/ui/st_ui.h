@@ -13,3 +13,6 @@ void st_ui_start(void);
 
 /* The screen dark now, as when it was left untouched for Sleep after. In the LVGL task */
 void st_ui_sleep(void);
+
+/* For the remote control: as if Wi-Fi had been unused on the battery for so many seconds. In the LVGL task */
+void st_ui_wifi_unused(int seconds);

@@ -866,10 +866,10 @@ const char *const st_reasons[ST_REASONS] = {"Target damaged", "Shortened for tim
                                             "Other"};
 
 int st_data_printed_shots(int stage, st_shot_t *out, int max) {
-    if (!s_match || stage < 0 || stage >= s_match->n_stages) {
-        return 0;
-    }
-    const match_stage_t *s = &s_match->stages[stage];
+    return s_match && stage >= 0 && stage < s_match->n_stages ? st_data_shots_of(&s_match->stages[stage], out, max) : 0;
+}
+
+int st_data_shots_of(const match_stage_t *s, st_shot_t *out, int max) {
     int n = 0;
     for (int i = 0; i < s->n_steps; i++) {
         const match_step_t *step = &s->steps[i];
@@ -1001,6 +1001,61 @@ bool st_data_to_decide(int stage) {
     }
     const cJSON *change = cJSON_GetObjectItemCaseSensitive(plan_stage(s_match->stages[stage].id), "changed");
     return cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(change, "to_decide"));
+}
+
+/* "a • b", or the one there is */
+static void joined(char *out, size_t len, const char *a, const char *b) {
+    snprintf(out, len, "%s%s%s", a, a[0] && b[0] ? " \xe2\x80\xa2 " : "", b);
+}
+
+static const char *words_of(const cJSON *o, const char *key) {
+    const cJSON *v = cJSON_GetObjectItemCaseSensitive(o, key);
+    return cJSON_IsString(v) ? v->valuestring : "";
+}
+
+void st_data_decide_words(int stage, char *mine, size_t mine_len, char *new_file, size_t new_len) {
+    const cJSON *c = cJSON_GetObjectItemCaseSensitive(plan_stage(s_match->stages[stage].id), "changed");
+    const cJSON *e = cJSON_GetObjectItemCaseSensitive(c, "edition");       /* st_api.c's, as the new file came */
+    char at[8], by[64] = "", what[176];
+    time_of(cJSON_GetObjectItemCaseSensitive(c, "at"), at, sizeof at);
+    joined(mine, mine_len, at, words_of(c, "note"));
+    time_of(cJSON_GetObjectItemCaseSensitive(e, "at"), at, sizeof at);
+    if (words_of(e, "by")[0]) {
+        snprintf(by, sizeof by, "put on by %s", words_of(e, "by"));
+    }
+    joined(what, sizeof what, by, words_of(e, "note"));
+    joined(new_file, new_len, at, what);
+}
+
+int st_data_new_shots(int stage, st_shot_t *out, int max) {
+    int n = st_data_printed_shots(stage, out, max);
+    const cJSON *first = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(
+        cJSON_GetObjectItemCaseSensitive(plan_stage(s_match->stages[stage].id), "changed"), "edition"), "first");
+    for (int k = 0; k < n; k++) {
+        const char *was = words_of(cJSON_GetArrayItem(first, k), "target");
+        if (was[0] && strcmp(was, out[k].target) != 0) {
+            st_copy(out[k].was, sizeof out[k].was, was);
+        }
+    }
+    return n;
+}
+
+bool st_data_decide(int stage, bool keep) {
+    if (!st_data_to_decide(stage)) {
+        return false;
+    }
+    const char *id = s_match->stages[stage].id;
+    cJSON *ps = child(child(s_plan, "stages"), id);
+    if (keep) {
+        cJSON *c = cJSON_GetObjectItemCaseSensitive(ps, "changed");
+        cJSON_DeleteItemFromObjectCaseSensitive(c, "to_decide");
+        cJSON_DeleteItemFromObjectCaseSensitive(c, "edition");
+    } else {
+        cJSON_DeleteItemFromObjectCaseSensitive(ps, "changed");
+    }
+    bool ok = save();
+    st_api_event(keep ? "change_kept" : "change_dropped", "screen", s_name, id);
+    return ok;
 }
 
 /* ---- how to shoot (35.10) ----------------------------------------------------------------------------------------- */

@@ -1,6 +1,7 @@
 /* The station's pages, one file each, as the boards draw them (ADR-035). */
 #pragma once
 
+#include "st_data.h"
 #include "st_nav.h"
 
 extern const st_page_t st_page_home;       /* 35.0 the first page: the places */
@@ -12,6 +13,7 @@ void st_targets_wind(int stage);              /* 35.3 the targets, the wind's ro
 extern const st_page_t st_page_north;      /* 35.3 north, given to the station */
 extern const st_page_t st_page_plan;       /* 35.10 how to shoot a stage (arg: the stage) */
 extern const st_page_t st_page_change;     /* 35.7 changing a stage at the match (arg: the stage) */
+void st_decide(lv_obj_t *scr, int stage);     /* 35.22 a change and a corrected match file: in the stage page's place */
 extern const st_page_t st_page_weather;    /* 35.4 */
 extern const st_page_t st_page_rifles;     /* 35.5 the rifles, and the open one's page */
 extern const st_page_t st_page_removed;    /* 35.5 the rifles removed, until removed for good */
@@ -39,8 +41,8 @@ void st_links_group(lv_obj_t *scr);
 uint32_t st_links_now(void);
 void st_links_line(char *out, size_t len);
 
-/* A number that changes when words do, taken on from another's (0 for the first) */
-uint32_t st_words_hash(uint32_t from, const char *words);
+/* A shot of a stage's order (35.7): where it is taken from, or what it was; its target and rounds */
+lv_obj_t *st_shot_chip(lv_obj_t *parent, int x, int w, const st_shot_t *shot, bool picked, bool tap);
 
 /* "Stage 4 • Port holes": the stage's word, its id and its name */
 void st_stage_title(int stage, char *out, int len);

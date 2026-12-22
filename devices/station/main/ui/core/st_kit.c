@@ -284,6 +284,14 @@ lv_obj_t *st_back(lv_obj_t *parent, int x, int y) {
     return b;
 }
 
+uint32_t st_words_hash(uint32_t from, const char *words) {
+    uint32_t h = from ? from : 2166136261u;     /* FNV-1a */
+    for (; *words; words++) {
+        h = (h ^ (uint8_t)*words) * 16777619u;
+    }
+    return (h ^ 0xFF) * 16777619u;              /* where one ends and the next begins */
+}
+
 void st_page_title(lv_obj_t *parent, int x, int y, int w, const char *words, const char *sub, int size) {
     lv_obj_t *b = st_box(parent, x, y, w, ST_BUTTON);
     lv_obj_t *c = column(b, LV_FLEX_ALIGN_START, 0);

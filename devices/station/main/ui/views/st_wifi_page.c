@@ -41,14 +41,6 @@ static st_join_t joining(const char *name) {
     return strcmp(of, name) == 0 ? j : ST_JOIN_NONE;
 }
 
-uint32_t st_words_hash(uint32_t from, const char *words) {
-    uint32_t h = from ? from : 2166136261u;     /* FNV-1a */
-    for (; *words; words++) {
-        h = (h ^ (uint8_t)*words) * 16777619u;
-    }
-    return (h ^ 0xFF) * 16777619u;              /* where one ends and the next begins */
-}
-
 static uint32_t wifi_shown(void) {
     const st_wifi_t w = st_platform_wifi();
     char line[24], of[33];
@@ -63,7 +55,7 @@ static uint32_t wifi_shown(void) {
         h = st_words_hash(st_words_hash(h, n->name), line);
     }
     const st_join_t j = st_platform_network_joining(of);
-    snprintf(line, sizeof line, "%d%d", (int)j, w.on);
+    snprintf(line, sizeof line, "%d%d%d", (int)j, w.on, w.rests);
     return st_words_hash(st_words_hash(h, of), line);
 }
 
@@ -580,7 +572,10 @@ static void network_row(lv_obj_t *list, int i, const st_network_t *n) {
 void st_wifi_group(lv_obj_t *scr) {
     const st_wifi_t w = st_platform_wifi();
     const bool radio = strcmp(w.state, "no radio") != 0;
-    lv_obj_t *on = st_switch_row(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, "Wi-Fi", NULL, w.on && radio);
+    lv_obj_t *on = st_switch_row(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, "Wi-Fi",
+                                 !radio || !w.rests ? NULL : st_platform_power().on_battery ?
+                                 "Off to save the battery, until plugged in" : "Off: no network found for 10 minutes",
+                                 w.on && radio);
     st_focus_add(on, false);
     if (radio) {
         st_on_tap(on, wifi_tap, NULL);

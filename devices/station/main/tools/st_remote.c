@@ -554,8 +554,8 @@ static void wifi_reply(void *arg) {
         heard += nets[i].strength > 0;
         known += nets[i].known;
     }
-    reply("@ok wifi=%s on=%d set_up=%d host=%s.local address=%s setup=%s heard=%d known=%d strength=%d join=%d", w.state,
-          w.on, w.set_up, w.host[0] ? w.host : "-", w.address[0] ? w.address : "-", w.setup_name[0] ? w.setup_name : "-",
+    reply("@ok wifi=%s on=%d rests=%d set_up=%d host=%s.local address=%s setup=%s heard=%d known=%d strength=%d join=%d", w.state,
+          w.on, w.rests, w.set_up, w.host[0] ? w.host : "-", w.address[0] ? w.address : "-", w.setup_name[0] ? w.setup_name : "-",
           heard, known, n > 0 ? nets[0].strength : 0, (int)st_platform_network_joining(of));
 }
 
@@ -594,11 +594,17 @@ static void cmd_holds(int argc, char **argv) {
     }
 }
 
+static void unused_job(void *arg) {
+    st_ui_wifi_unused((int)(intptr_t)arg);
+}
+
 static void cmd_wifi(int argc, char **argv) {
     if (argc == 2 && (strcmp(argv[1], "on") == 0 || strcmp(argv[1], "off") == 0)) {
         st_platform_wifi_on(strcmp(argv[1], "on") == 0);
+    } else if (argc == 3 && strcmp(argv[1], "unused") == 0) {
+        in_lvgl(unused_job, (void *)(intptr_t)atoi(argv[2]));
     } else if (argc != 1) {
-        reply("@err wifi [on | off]");
+        reply("@err wifi [on | off | unused <seconds>]");
         return;
     }
     if (!in_lvgl(wifi_reply, NULL)) {

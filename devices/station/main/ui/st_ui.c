@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "st_api.h"
 #include "st_backdrop.h"
 #include "st_data.h"
 #include "st_frame.h"
@@ -126,6 +127,43 @@ static void supply_watch(lv_timer_t *t) {
     }
 }
 
+/* Wi-Fi on the battery, as the rifle's unit has it: without a network it goes off by itself after ten minutes (the
+ * shared service's); with one, and nothing using it that long, the station asks, once until it is plugged in again.
+ * Plugged in, a Wi-Fi that went off comes back */
+#define WIFI_UNUSED_S 600
+
+static int s_wifi_unused_s;
+
+void st_ui_wifi_unused(int seconds) {
+    s_wifi_unused_s = seconds;
+}
+
+static void wifi_rest(void *arg) {
+    (void)arg;
+    st_platform_wifi_rest(true);
+}
+
+static void wifi_watch(lv_timer_t *t) {
+    (void)t;
+    static bool asked, was_battery;
+    static unsigned requests;
+    const st_power_t p = st_platform_power();
+    const bool battery = p.known && p.on_battery;
+    if (was_battery && !battery) {
+        st_platform_wifi_rest(false);
+        asked = false;
+    }
+    was_battery = battery;
+    const bool used = st_api_requests() != requests || strcmp(st_platform_update().state, "installing") == 0;
+    requests = st_api_requests();
+    s_wifi_unused_s = battery && !used && strcmp(st_platform_wifi().state, "connected") == 0 ? s_wifi_unused_s + 1 : 0;
+    if (s_wifi_unused_s >= WIFI_UNUSED_S && !asked && !s_sleep_cover && !st_dialog_open()) {
+        asked = true;
+        st_offer("Switch Wi-Fi off?", "Nothing has used it for ten minutes, and it takes from the battery. It comes on "
+                 "again when the station is plugged in.", "Keep it on", "Switch off", wifi_rest, NULL);
+    }
+}
+
 static void sleep_watch(lv_timer_t *t) {
     (void)t;
     char v[8];
@@ -223,6 +261,7 @@ void st_ui_start(void) {
     lv_timer_create(wind_watch, 1000, NULL);
     lv_timer_create(sleep_watch, 1000, NULL);
     lv_timer_create(supply_watch, 1000, NULL);
+    lv_timer_create(wifi_watch, 1000, NULL);
     lv_timer_create(key_watch, 15, NULL);
     lv_timer_create(rifle_watch, 250, NULL);
     /* the first page, and the match over it when one is loaded (35.0) */

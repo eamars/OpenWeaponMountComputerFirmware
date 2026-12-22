@@ -81,6 +81,12 @@ void st_keyboard_typed(const char *words);
  * and Esc leave everything as it was. The keys stay in the dialog until it closes; its focus starts on Cancel. */
 void st_ask(const char *title, const char *lost, const char *confirm, void (*yes)(void *arg), void *arg);
 
+/* An offer, in the same dialog: nothing is lost either way. `no` (and Esc) leaves everything as it was */
+void st_offer(const char *title, const char *words, const char *no, const char *action, void (*yes)(void *arg), void *arg);
+
+/* Whether a dialog is open */
+bool st_dialog_open(void);
+
 /* Something said over the page, in the same dialog (35.26): it stays until its one button is pressed or st_tell_end();
  * its words may change meanwhile, as a count of seconds does */
 void st_tell(const char *title, const char *words, const char *action, void (*act)(void *arg));

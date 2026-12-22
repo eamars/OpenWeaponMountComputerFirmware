@@ -412,6 +412,10 @@ static void build(lv_obj_t *scr, int stage) {
         st_frame(scr, "", ST_FRAME_BACK);
         return;
     }
+    if (st_data_to_decide(stage)) {             /* its one question first: which order is the stage's */
+        st_decide(scr, stage);
+        return;
+    }
     st_stage_t st;
     st_data_stage(stage, &st);
     st_row_t holds[ST_TARGETS_MAX];

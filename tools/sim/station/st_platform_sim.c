@@ -576,7 +576,8 @@ st_wifi_t st_platform_wifi(void) {
     st_wifi_t w = {0};
     wifi_kept(w.state);
     const bool none = strcmp(w.state, "new") == 0;
-    w.on = strcmp(w.state, "off") != 0;
+    w.rests = strcmp(w.state, "rests") == 0;
+    w.on = !w.rests && strcmp(w.state, "off") != 0;
     w.set_up = !none;
     if (s_phone) {
         st_copy(w.state, sizeof w.state, "setting up");
@@ -584,6 +585,8 @@ st_wifi_t st_platform_wifi(void) {
         st_copy(w.pop, sizeof w.pop, "48213907");
     } else if (none) {
         st_copy(w.state, sizeof w.state, "not connected");
+    } else if (w.rests) {
+        st_copy(w.state, sizeof w.state, "off");
     }
     st_copy(w.host, sizeof w.host, "owmc-station-1234567");
     for (int i = 0; i < NETS; i++) {
@@ -593,6 +596,10 @@ st_wifi_t st_platform_wifi(void) {
         }
     }
     return w;
+}
+
+void st_platform_wifi_rest(bool rest) {
+    st_platform_set_setting("sim_wifi", rest ? "rests" : "connected");
 }
 
 void st_platform_wifi_on(bool on) {

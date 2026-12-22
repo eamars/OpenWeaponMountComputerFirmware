@@ -1837,7 +1837,7 @@ def agent_status(name):
 
 B22_TITLE = "35.22 An agent at work: its name, and a corrected match file"
 def B22():
-    return (proposal(B22_TITLE, "What the station shows when an agent puts a corrected match file on it after the "
+    return (title(B22_TITLE, "What the station shows when an agent puts a corrected match file on it after the "
                                 "stage was changed at the match, and while an agent is connected.") +
             row(col(1280, frame_label("A STAGE BOTH CHANGED: ITS CARD SAYS SO"), decide_match_framed()), top=28) +
             row(col(1280, frame_label("OPENED: BOTH ORDERS, WITH WHAT EACH CHANGED; UNTIL ONE IS PICKED, YOUR CHANGE IS USED"),

@@ -26,8 +26,8 @@ The index of this API is `GET /api/v1`. Every field, the match file's format and
 2. `GET /api/v1/station`: its version, whether it works out holds, the card, the match in use.
 3. `GET /api/v1/matches`: the matches on its card.
 
-The station has Wi-Fi at home only: always while it is on USB power, and on battery while its Load a match page is
-open. If it does not answer, ask the shooter to plug it in or open Load a match.
+The station has Wi-Fi at home only. On USB power it stays on; on battery the station offers to switch it off once nothing
+has used it for ten minutes. If it does not answer, ask the shooter to plug it in, or to switch Wi-Fi on in Settings.
 
 ## What the station is
 

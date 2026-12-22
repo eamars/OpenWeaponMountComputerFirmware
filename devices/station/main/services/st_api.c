@@ -38,6 +38,7 @@ static cJSON *s_table;          /* st_api_paths.json */
 static cJSON *s_events;         /* the last EVENTS */
 static int s_seq, s_boot;
 static char s_agent[33];
+static unsigned s_requests;
 static bool s_borrowed;
 
 /* ---- small helpers ---------------------------------------------------------------------------------------------- */
@@ -1355,19 +1356,89 @@ static st_api_reply_t hello(const cJSON *body) {
     return json(200, o);
 }
 
+static const match_stage_t *stage_named(const match_t *m, const char *sid) {
+    for (int i = 0; m && i < m->n_stages; i++) {
+        if (strcmp(m->stages[i].id, sid) == 0) {
+            return &m->stages[i];
+        }
+    }
+    return NULL;
+}
+
+/* What a corrected edition changed in a stage but its shot order, in words: "T3 120 m, was 113 m; T6 added" */
+static void edition_note(const match_stage_t *a, const match_stage_t *b, char *out, size_t len) {
+    out[0] = 0;
+    for (int i = 0; i < b->n_targets; i++) {
+        const match_target_t *t = &b->targets[i], *was = match_find_target(a, t->id);
+        size_t at = strlen(out);
+        const char *sep = at ? "; " : "";
+        if (!was) {
+            fmt(out + at, len - at, "%s%s added", sep, t->id);
+        } else if (t->range.set != was->range.set || match_range_m(t->range) != match_range_m(was->range)) {
+            char now_r[24], was_r[24];
+            st_data_range_words(t->range, false, now_r, sizeof now_r);
+            st_data_range_words(was->range, false, was_r, sizeof was_r);
+            fmt(out + at, len - at, "%s%s %s, was %s", sep, t->id, now_r, was_r);
+        }
+    }
+    for (int i = 0; i < a->n_targets; i++) {
+        if (!match_find_target(b, a->targets[i].id)) {
+            size_t at = strlen(out);
+            fmt(out + at, len - at, "%s%s gone", at ? "; " : "", a->targets[i].id);
+        }
+    }
+    if (a->time.has_s && b->time.has_s && a->time.s != b->time.s) {
+        size_t at = strlen(out);
+        fmt(out + at, len - at, "%s%g s, was %g s", at ? "; " : "", b->time.s, a->time.s);
+    }
+}
+
+/* Kept with a stage's change for the screen's question (35.22): when the corrected edition came, who put it on, what it
+ * changed, and the shot order the change was made on, which stays the first's when a second edition follows */
+static void add_edition(cJSON *change, const match_stage_t *old, const match_stage_t *new) {
+    cJSON *before = cJSON_DetachItemFromObjectCaseSensitive(change, "edition");
+    cJSON *first = cJSON_DetachItemFromObjectCaseSensitive(before, "first");
+    cJSON *e = cJSON_AddObjectToObject(change, "edition");
+    cJSON_Delete(before);
+    add_now(e, "at");
+    cJSON_AddStringToObject(e, "by", s_agent[0] ? s_agent : "an agent");
+    if (old && new) {
+        char note[128];
+        edition_note(old, new, note, sizeof note);
+        cJSON_AddStringToObject(e, "note", note);
+    }
+    if (!first && old) {
+        st_shot_t *shots = malloc(ST_SHOTS_MAX * sizeof *shots);
+        int n = shots ? st_data_shots_of(old, shots, ST_SHOTS_MAX) : 0;
+        first = cJSON_CreateArray();
+        for (int k = 0; k < n; k++) {
+            cJSON *sh = cJSON_CreateObject();
+            cJSON_AddStringToObject(sh, "target", shots[k].target);
+            cJSON_AddItemToArray(first, sh);
+        }
+        free(shots);
+    }
+    if (first) {
+        cJSON_AddItemToObject(e, "first", first);
+    }
+}
+
 static st_api_reply_t put_match(const char *name, const char *body, size_t len) {
     char problem[MATCH_PROBLEM_LEN];
     match_t *check = match_read(body, len, problem);
     if (!check) {
         return json(400, st_reading_refusal(problem));
     }
-    match_free(check);
     char folder[PATH_LEN], file[PATH_LEN], replaced[NAME_SIZE] = "";
     card_path(folder, sizeof folder, "matches/%s", name);
     match_file(file, sizeof file, name);
     cJSON *to_decide = cJSON_CreateArray();
     if (st_card_exists(file)) {
-        cJSON *old = read_json(file), *new = cJSON_ParseWithLength(body, len);
+        size_t old_len = 0;
+        char *old_text = st_card_read(file, &old_len);
+        cJSON *old = old_text ? cJSON_ParseWithLength(old_text, old_len) : NULL, *new = cJSON_ParseWithLength(body, len);
+        match_t *old_match = old_text ? match_read(old_text, old_len, problem) : NULL;
+        free(old_text);
         cJSON *plan = plan_of(name);
         bool marked = false;
         cJSON *ps;
@@ -1376,6 +1447,7 @@ static st_api_reply_t put_match(const char *name, const char *body, size_t len) 
             if (cJSON_IsObject(ch) && !cJSON_Compare(find_stage(old, ps->string), find_stage(new, ps->string), true)) {
                 cJSON_DeleteItemFromObjectCaseSensitive(ch, "to_decide");
                 cJSON_AddTrueToObject(ch, "to_decide");          /* the screen's one question, until answered */
+                add_edition(ch, stage_named(old_match, ps->string), stage_named(check, ps->string));
                 cJSON *d = cJSON_CreateObject();
                 char decide[PATH_LEN];
                 cJSON_AddStringToObject(d, "stage", ps->string);
@@ -1393,12 +1465,15 @@ static st_api_reply_t put_match(const char *name, const char *body, size_t len) 
         cJSON_Delete(plan);
         cJSON_Delete(old);
         cJSON_Delete(new);
+        match_free(old_match);
         static const char *const ONE[] = {"match.json"};
         if (!put_aside(name, "replaced by a corrected edition", folder, ONE, 1, replaced)) {
             cJSON_Delete(to_decide);
+            match_free(check);
             return error(500, "card_error", "the file there now could not be moved to removed", NULL, NULL);
         }
     }
+    match_free(check);
     char matches[PATH_LEN];
     card_path(matches, sizeof matches, "matches");
     st_card_mkdir(matches);
@@ -1751,6 +1826,7 @@ static st_api_reply_t match_paths(const char *method, const route_t *r, const ch
                 bool kept = cJSON_IsTrue(keep);
                 if (kept) {
                     cJSON_DeleteItemFromObjectCaseSensitive(ch, "to_decide");
+                    cJSON_DeleteItemFromObjectCaseSensitive(ch, "edition");
                 } else {
                     cJSON_DeleteItemFromObjectCaseSensitive(ps, "changed");
                 }
@@ -1874,12 +1950,21 @@ static st_api_reply_t dispatch(const char *method, const route_t *r, const char 
     return errorf(404, "not_found", NULL, NULL, "no path %s", tpl);
 }
 
+const char *st_api_agent(void) {
+    return s_agent;
+}
+
+unsigned st_api_requests(void) {
+    return s_requests;
+}
+
 st_api_reply_t st_api_handle(const char *method, const char *target, const char *host, const char *body, size_t len) {
     if (!st_platform_agents()) {        /* its owner's switch: said, as an agent that finds no answer at all looks elsewhere */
         return errorf(403, "agents_off", "/", NULL,
                       "agents are switched off on this station: its owner switches them on there, in Settings, This station, "
                       "Agents on the network");
     }
+    s_requests++;
     char path[PATH_LEN], query[PATH_LEN] = "";
     st_copy(path, sizeof path, target);
     char *q = strchr(path, '?');

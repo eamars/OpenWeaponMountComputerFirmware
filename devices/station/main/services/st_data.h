@@ -178,6 +178,16 @@ bool st_data_clear_change(int stage);
  * drops it (plan.json's changed.to_decide) */
 bool st_data_to_decide(int stage);
 
+/* For that question (35.22): when and why each side changed the stage ("10:40 • T5 pulled", "11:05 • put on by Claude •
+ * T3 120 m, was 113 m"); the new file's order, each shot that differs from the order the change was made on with what
+ * it was; and the answer, kept: the change, or the new file as it is */
+void st_data_decide_words(int stage, char *mine, size_t mine_len, char *new_file, size_t new_len);
+int st_data_new_shots(int stage, st_shot_t *out, int max);
+bool st_data_decide(int stage, bool keep);
+
+/* A stage's shots as its match file has them, whether or not its match is the one in use */
+int st_data_shots_of(const match_stage_t *s, st_shot_t *out, int max);
+
 /* How to shoot a stage (35.10): the way chosen, and for each shot of its order whether it is dialled (else held) */
 typedef enum { ST_WAY_NONE = -1, ST_WAY_EACH, ST_WAY_ONCE, ST_WAY_HOLD, ST_WAYS } st_way_t;
 extern const char *const st_way_names[ST_WAYS];

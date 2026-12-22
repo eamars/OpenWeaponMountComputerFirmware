@@ -124,15 +124,16 @@ preparation).
 ## Where the station is reachable
 
 The station has Wi-Fi at home only (the owner, 2026-12-19: power). Board 35.12 left open whether Wi-Fi is off unless a
-match file or an update is fetched. The agent needs a plain answer to "is the station there?". Recommended:
+match file or an update is fetched. The agent needs a plain answer to "is the station there?". The owner's (2026-12-22), as the rifle's unit has it:
 - **On USB power** (charging at home), the station keeps its Wi-Fi joined, and the interface is always there.
-- **On battery,** Wi-Fi is joined while Load a match is open (35.6 already shows the station "Waiting over Wi-Fi at"
-  its name), and while a page in Settings, Wi-Fi is open.
+- **On battery,** Wi-Fi goes off by itself after ten minutes with no network. With one that nothing has used for ten
+  minutes, the station asks, once, whether to switch it off. Off either way, it is on again when plugged in, at the next
+  start, or by its switch in Settings.
 - **At the match,** there is no Wi-Fi. A change told by the match director is made on the screen (35.7); the agent
   reads it from the record at home.
 
-The cost: an agent can't reach a station on battery that is not on Load a match. The guide says so, and tells the
-agent to ask the shooter to plug the station in or open Load a match.
+The cost: an agent can't reach a station whose Wi-Fi went off. The guide says so, and tells the agent to ask the shooter
+to plug the station in or switch Wi-Fi on.
 
 **No PIN.** The unit's remote control over Wi-Fi has none (ADR-013: the same trust as the USB console), and every
 write here can be undone. Should the owner want proof that someone is at the station, OpenTrickler's way fits: four

@@ -26,18 +26,12 @@ to have.
 | 10 | ~~End to end~~ 2026-12-22, between the owner's Tab5 and owmc-3861330 (below) | | |
 | 11 | ~~The clock sets itself~~ built 2026-12-22 (below) | | |
 | 12 | ~~The log and the weather's record on the card~~ built 2026-12-22 (below) | | |
-| 13 | **A corrected match file against a change made at the match:** kept for the shooter to decide, but no page asks | 2 | The owner's approval: board 35.22 is drawn |
-| 14 | **Wi-Fi on battery:** the agent's guide says only while Load a match is open; the station keeps it on | 2 | The owner's decision |
 | 15 | **The first release with the station's files:** until then a station updates only from the local host | 2 | The ADR closed and merged |
 | 16 | **Proofs with hands** (below) | 2 | The owner |
 | 17 | A stage that can't be planned has no How to shoot (Next passes it since 2026-12-22) | 3 | Nothing |
-| 18 | The agent's name on the screen when it says hello | 3 | The owner's approval: board 35.22 |
 | 19 | ~~North opens on Rifle~~: it opens on Bearing since 2026-12-22, and Rifle says it is not connected; lining up with the rifle is the ADR after this one | | |
 | 20 | Every error in a matchbook reaching the shooter, rehearsed with agents | 3 | Nothing |
 | 21 | The boards drawn from match format 2 | 3 | Nothing |
-| 23 | **The loader finished:** in the release and in CI; a full card, or one taken out while the app in use is saved, tried | 2 | Nothing |
-| 25 | The station's card tried again when it refuses its first start, after a crash in the middle of a read | 2 | Nothing |
-| 26 | The radio put on the C6 only when it changed: today one built again counts as another, unchanged or not, so an update may take 14 s more and a second restart | 2 | Nothing |
 | 27 | The screen's two fixed waits at a start (1.3 s), in M5Stack's board support | 3 | Nothing |
 | 29 | ~~The unit's settings against the station's~~ checked 2026-12-22: [settings.md](settings.md) | | |
 | 30 | ~~What the check found missing~~ built 2026-12-22, board 35.26 (below) | | |
@@ -99,6 +93,12 @@ its board not yet approved.
 | **What the settings check found:** off by itself after an hour untouched, the empty battery's warning and its count, agents let in by a switch, the date and time by hand, upside down | 35.26 | On the Tab5: the hour waited out; the battery pretended (`power pretend`), so the last step, the power going off, is Settings' Switch off, not yet tried by hand. An update that did not start: on a PC only |
 | The loader: apps from the card, the station and M5Stack's demo; a copy cut short recovered; each app's settings kept | | On the Tab5 |
 | Applications: the loader's list with each app's details, the station's row in Settings that opens it, the app in use saved to the card before another takes its place | | On the Tab5, in Standard; the other skins, no card and nothing to start on a PC |
+| **A corrected match file on a stage changed at the match:** the stage's card asks Keep change?, the stage shows both orders with what each changed, one is kept; an agent at work named in the status | 35.22 | On a PC, a corrected file put on through the station's own interface; its look on the Tab5 not yet seen |
+| **Wi-Fi on the battery:** off by itself after ten minutes with no network, as the unit; with one that nothing has used for ten minutes the station asks, once; on again when plugged in | | On the Tab5, the battery and the ten minutes pretended (`power pretend`, `wifi unused`) |
+| **The card after a crash:** told to stop sending before it is started (`services/st_sd_esp.c`, the loader's too) | | On the Tab5, crashed 9 times while it read: 3 times the card was left sending, and it started at the first try each time, in 46 ms. Without it: refused for 3 s, or for good |
+| **The loader's saves:** a full card and a card gone in the middle leave the app in use as it was, and nothing half written after the next save | | On the Tab5, its card filled to 2 MB free; the card's clock cut for one taken out |
+| **The release has the loader,** built in CI and in the file for a first flash (`scripts/station_flash_zip.py`) | | The file made on this PC; CI's own run waits for the push |
+| **The C6's radio put on only when it changed:** its identity is its code's alone (`components/radio_image/radio_id.py`) | | Built twice, in two folders: the same; the Tab5 flashed five times since with no radio put on |
 | The match file, format 2, read and drawn | | On a PC, the owner's 48 files; one on the Tab5 |
 | A drawn page in 80 to 115 ms, a scroll frame in 22 ms, a tap drawing only what it changes | | On the Tab5 |
 | Shared with the unit: the Kestrel service, Wi-Fi, the update, the settings' storage, the remote control's core | | Both devices; the remote control's core not yet on a unit |

@@ -256,6 +256,22 @@ static void make_targets(lv_obj_t *scr, int arg) {
     }
 }
 
+lv_obj_t *st_shot_chip(lv_obj_t *parent, int x, int w, const st_shot_t *shot, bool picked, bool tap) {
+    lv_obj_t *chip = st_card(parent, x, 0, w, 96, picked ? st_c->current : st_c->card, tap);
+    lv_obj_t *col = st_stacked(chip, 16);
+    if (shot->was[0]) {
+        char was[24];
+        snprintf(was, sizeof was, "was %s", shot->was);
+        st_tag(col, was, ST_CAP);
+    } else {
+        st_line(col, shot->label, ST_CAP, st_c->caption, w - 32);
+    }
+    char what[24];
+    snprintf(what, sizeof what, "%s \xc3\x97%d", shot->target, shot->rounds);
+    st_line(col, what, ST_BODY, st_c->ink, 0);
+    return chip;
+}
+
 /* the shot order, one shot picked */
 static void make_order(lv_obj_t *scr, int arg) {
     (void)arg;
@@ -267,19 +283,7 @@ static void make_order(lv_obj_t *scr, int arg) {
     lv_obj_set_scrollbar_mode(order, LV_SCROLLBAR_MODE_OFF);
     lv_obj_t *picked = NULL;
     for (int k = 0; k < s_c.n; k++) {
-        const st_shot_t *sh = &s_c.shots[k];
-        lv_obj_t *chip = st_card(order, k * (TW + ST_GAP), 0, TW, 96, k == s_c.picked ? st_c->current : st_c->card, true);
-        lv_obj_t *col = st_stacked(chip, 16);
-        if (sh->was[0]) {
-            char was[24];
-            snprintf(was, sizeof was, "was %s", sh->was);
-            st_tag(col, was, ST_CAP);
-        } else {
-            st_line(col, sh->label, ST_CAP, st_c->caption, TW - 32);
-        }
-        char what[24];
-        snprintf(what, sizeof what, "%s \xc3\x97%d", sh->target, sh->rounds);
-        st_line(col, what, ST_BODY, st_c->ink, 0);
+        lv_obj_t *chip = st_shot_chip(order, k * (TW + ST_GAP), TW, &s_c.shots[k], k == s_c.picked, true);
         st_on_tap(chip, shot_tap, (void *)(intptr_t)k);
         picked = k == s_c.picked ? chip : picked;
     }

@@ -99,6 +99,8 @@ void st_tap_clear(lv_obj_t *obj);
 lv_obj_t *st_spans(lv_obj_t *parent, int w, int size, int max_lines);
 void st_span(lv_obj_t *group, const char *words, lv_color_t colour, int size);
 
+/* A number that changes when words do, taken on from another's (0 for the first) */
+uint32_t st_words_hash(uint32_t from, const char *words);
 /* How wide words are at a size, in pixels */
 int st_text_width(const char *words, int size);
 

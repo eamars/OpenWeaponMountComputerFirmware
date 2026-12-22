@@ -19,7 +19,8 @@
 st_wifi_t st_platform_wifi(void) {
     st_wifi_t w = {0};
     wifi_status_t s = wifi_get_status();
-    w.on = s.enabled;
+    w.on = s.enabled && !s.expired;
+    w.rests = s.enabled && s.expired;
     w.set_up = s.provisioned;
     const char *state = "not connected";
     if (!st_c6_up()) {
@@ -51,6 +52,17 @@ void st_platform_wifi_on(bool on) {
     if (st_c6_up()) {
         wifi_request_enable(on);
         save_wifi_user_config();
+    }
+}
+
+void st_platform_wifi_rest(bool rest) {
+    const wifi_status_t s = wifi_get_status();
+    if (st_c6_up() && s.enabled && s.expired != rest) {
+        if (rest) {
+            wifi_expire_now();
+        } else {
+            wifi_request_enable(true);          /* a new window, as the switch gives */
+        }
     }
 }
 

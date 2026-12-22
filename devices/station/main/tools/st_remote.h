@@ -12,7 +12,8 @@
  * source and the Kestrel's stream: weather [kestrel | hand];
  * holds <range> [inclination [wind [gust [from]]]] (one shot's holds, as the unit's solve);
  * the rifle's link: link [look 0|1 | ask HUD-<n> | forget];
- * Wi-Fi, agents let in, and the update: wifi [on | off], agents [on | off], ota [check | install].
+ * Wi-Fi, agents let in, and the update: wifi [on | off | unused <s> (as if nothing
+ * had used it on the battery that long: 595, and it asks 5 s later)], agents [on | off], ota [check | install].
  */
 #pragma once
 

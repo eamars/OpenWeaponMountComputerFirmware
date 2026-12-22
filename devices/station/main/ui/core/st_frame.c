@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "st_api.h"
 #include "st_backdrop.h"
 #include "st_icons.h"
 #include "st_kit.h"
@@ -80,7 +81,7 @@ static lv_obj_t *plain_line(lv_obj_t *scr, int x, int y, const lv_image_dsc_t *i
     lv_obj_t *row = status_row(scr, x, y);
     st_icon(row, icon, ic);
     gap(row);
-    words(row, st_line(row, name, ST_CAP, wc, 0));
+    words(row, st_line(row, name, ST_CAP, wc, LINE_W - 52));      /* an agent's own name may be long */
     return row;
 }
 
@@ -98,9 +99,25 @@ static lv_obj_t *battery_line(lv_obj_t *scr, int x, int y, int battery) {
  * gives the wind, Wi-Fi while in use, and the keyboard only when it stops answering */
 enum { BATTERY, KESTREL, RIFLE, METER, WIFI, KEYS, LINES };
 
+#define AGENT_MS 10000                          /* an agent's name stands so long after its last request (35.22) */
+
+/* The agent at work over Wi-Fi, by the name it gave; NULL while there is none */
+static const char *agent_here(void) {
+    static unsigned requests;
+    static uint32_t last;
+    static bool here;
+    if (st_api_requests() != requests) {
+        requests = st_api_requests();
+        last = lv_tick_get();
+        here = true;
+    }
+    here = here && lv_tick_elaps(last) < AGENT_MS;
+    return here ? (st_api_agent()[0] ? st_api_agent() : "Agent") : NULL;
+}
+
 static void lines_shown(unsigned flags, bool shown[LINES]) {
     shown[KEYS] = !st_platform_keyboard();
-    shown[WIFI] = (flags & ST_FRAME_WIFI) != 0;
+    shown[WIFI] = (flags & ST_FRAME_WIFI) != 0 || agent_here() != NULL;
     shown[METER] = st_platform_weather().meter;          /* a wind meter is a link of its own, while it gives the wind */
     shown[RIFLE] = shown[KESTREL] = true;
     shown[BATTERY] = st_platform_battery() >= 0;
@@ -130,6 +147,8 @@ static int line_value(int which) {
         return (int)st_platform_link(ST_LINK_KESTREL);
     case BATTERY:
         return st_platform_battery();
+    case WIFI:
+        return (int)st_words_hash(0, agent_here() ? agent_here() : "");
     default:
         return 0;
     }
@@ -140,7 +159,7 @@ static lv_obj_t *line_make(lv_obj_t *parent, int which, int x, int y, int value)
     case KEYS:
         return plain_line(parent, x, y, &st_icon_keys_off, st_c->caption, "Keyboard", st_c->caption);
     case WIFI:
-        return plain_line(parent, x, y, &st_icon_wifi, st_c->accent, "Wi-Fi", st_c->ink);
+        return plain_line(parent, x, y, &st_icon_wifi, st_c->accent, agent_here() ? agent_here() : "Wi-Fi", st_c->ink);
     case METER:
         return link_line(parent, x, y, "Wind meter", ST_LINK_LIVE);
     case RIFLE:
@@ -804,6 +823,14 @@ static void dialog(const char *title, const char *words, const char *cancel, con
 
 void st_ask(const char *title, const char *lost, const char *confirm, void (*yes)(void *arg), void *arg) {
     dialog(title, lost, "Cancel", confirm, true, yes, arg);
+}
+
+void st_offer(const char *title, const char *words, const char *no, const char *action, void (*yes)(void *arg), void *arg) {
+    dialog(title, words, no, action, false, yes, arg);
+}
+
+bool st_dialog_open(void) {
+    return s_ask.veil != NULL;
 }
 
 void st_tell(const char *title, const char *words, const char *action, void (*act)(void *arg)) {

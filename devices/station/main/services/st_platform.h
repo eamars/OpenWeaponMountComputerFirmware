@@ -272,7 +272,9 @@ void st_platform_open_apps(void);
  * "connected", "not connected", "no radio" */
 typedef struct {
     char state[16];
-    bool on;                /* the user's switch */
+    bool on;                /* the user's switch; off too while it rests */
+    bool rests;             /* off by itself: no network for 10 minutes, or unused on the battery. On again with the
+                             * switch, when the station is plugged in, and at the next start */
     bool set_up;            /* a network is known */
     char name[33];          /* the network joined, or being joined */
     char host[32];          /* owmc-station-<n>, its name on the network (.local) */
@@ -282,6 +284,9 @@ typedef struct {
 } st_wifi_t;
 
 st_wifi_t st_platform_wifi(void);
+
+/* Wi-Fi off until it is needed, the user's switch left as it is (rests), or on again from it */
+void st_platform_wifi_rest(bool rest);
 void st_platform_wifi_on(bool on);
 
 /* The networks: those the station hears, and those it joined before. The one joined first, then the strongest; the ones

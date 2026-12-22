@@ -110,9 +110,16 @@ static void range_strip(lv_obj_t *parent, int w, const st_stage_t *st, int far, 
     lv_obj_add_event_cb(o, strip_free, LV_EVENT_DELETE, s);
 }
 
-/* Where a stage stands, the strongest words on its card after its name */
-static void state_words(lv_obj_t *parent, const st_stage_t *st) {
+/* Where a stage stands, the strongest words on its card after its name; a question it waits on comes before the rest */
+static void state_words(lv_obj_t *parent, const st_stage_t *st, bool to_decide) {
     char t[24];
+    if (to_decide && st->state != ST_STATE_SENT) {
+        if (st->state == ST_STATE_ON || st->state == ST_STATE_AGAIN) {
+            st_line(parent, "On the rifle", ST_BODY, st_c->ink, 0);
+        }
+        st_tag_tight(parent, "Keep change?", ST_BODY);
+        return;
+    }
     switch (st->state) {
     case ST_STATE_ON:
         st_line(parent, "On the rifle", ST_BODY, st_c->ink, 0);
@@ -204,7 +211,7 @@ static lv_obj_t *stage_card(lv_obj_t *grid, int x, int y, int i, const st_stage_
     lv_obj_set_flex_align(bottom, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_overflow_visible(bottom, true);
     lv_obj_set_style_pad_bottom(bottom, 6, 0);              /* the board's line of 40 around words of 34 */
-    state_words(bottom, st);
+    state_words(bottom, st, st_data_to_decide(i));
     st_on_tap(c, open_stage, (void *)(intptr_t)i);
     st_focus_add(c, false);
     return c;

@@ -430,7 +430,7 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
 - **35.12 Settings**, **35.13 Practice and the dope card**, **35.14 An IPSC stage: the plan, with the agent's help**,
   **35.15 The timer and the squad**, **35.16 Truing from hits**, **35.17 Ideas: the rifle's rounds, the match as
   shot, the squad's updates**.
-- **35.22 An agent at work** (drawn 2026-12-22): a stage changed at the match and in a corrected match file, both
+- **35.22 An agent at work** (approved and built 2026-12-23): a stage changed at the match and in a corrected match file, both
   orders side by side and one kept (agent.md's one question on the screen); and a connected agent's name in the status.
 - **35.23 Starting up, and loading an application** (approved and built 2026-12-22, `ui/core/st_start.c`): the unit's boot
   screen (ADR-032) at the station's size. A ring while the station can't say how long; a bar and its percent when it can:
@@ -1572,13 +1572,13 @@ back is started again by Try again and by Applications.
 - LVGL's rotation was set from the start-up task without LVGL's lock, its own task already running: the loader crashed
   once at its next page, after LVGL was left with an event on a stack given back. The station did the same. Both set it
   under the lock now; the loader came up again by itself with the app offered.
-- The card refuses its first start after a reset in the middle of a read: the loader tries again. The station's start
-  does not yet.
+- The card refuses its start after a crash in the middle of a read: it still sends, one data line low, and the driver
+  waits a second for that line at each command. Trying again did not help by itself: the board support keeps the card's
+  supply from the try that failed, so each next one stopped there. Both now tell the card to stop (CMD0, by hand) first.
 - Wi-Fi's network is kept on the C6, not in the flash, and is one for every app. An app built on ESP-Hosted 2.x has no
   Wi-Fi on our radio (3.x; ESP-Hosted's migration guide).
 
-**Still to do:** the owner's hands (below); the loader in the release and in CI; the station's card tried again; a card
-that is full or taken out while the app in use is saved, not tried yet.
+**Still to do:** the owner's hands (below).
 
 ## How the unit shows it works
 
