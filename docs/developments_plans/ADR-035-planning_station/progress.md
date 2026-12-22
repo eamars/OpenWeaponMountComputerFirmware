@@ -39,6 +39,7 @@ to have.
 | 25 | The station's card tried again when it refuses its first start, after a crash in the middle of a read | 2 | Nothing |
 | 26 | The radio put on the C6 only when it changed: today one built again counts as another, unchanged or not, so an update may take 14 s more and a second restart | 2 | Nothing |
 | 27 | The screen's two fixed waits at a start (1.3 s), in M5Stack's board support | 3 | Nothing |
+| 29 | **The unit's settings against the station's** (the owner, 2026-12-22): every setting on the unit's pages (`devices/rifle/main/ui/settings`) listed, each marked in the station, missing though it belongs there, or the unit's alone and why; the missing ones drawn in Settings (35.12) for the owner | 2 | The piece of work under way, then nothing |
 
 **Waiting for the owner's decision, not built:** Practice and the dope card (35.13), an IPSC stage's plan (35.14), the
 timer and the squad (35.15), truing from hits (35.16), the ideas (35.17). Settings (35.12) is built on the owner's word,
