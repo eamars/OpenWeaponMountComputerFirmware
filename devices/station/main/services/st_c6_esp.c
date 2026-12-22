@@ -119,6 +119,7 @@ static void radio_put(const uint8_t *image, size_t len, const char *id, const es
 
 /* Once the C6 answers: Wi-Fi, the update's tasks, and the firmware's check, which needs an update source to answer */
 static void network_start(void) {
+    st_api_start();                         /* the agent's interface: served once Wi-Fi has a network (wifi_port_esp.c) */
     esp_err_t err = wifi_init();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Wi-Fi did not start: %s", esp_err_to_name(err));
@@ -126,7 +127,6 @@ static void network_start(void) {
     }
     st_board_clock_sync();
     ota_update_start();
-    st_api_serve();                         /* the agent's interface, on the network Wi-Fi joins */
 }
 
 static void c6_task(void *arg) {

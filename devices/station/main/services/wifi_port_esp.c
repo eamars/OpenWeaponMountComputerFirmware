@@ -5,6 +5,7 @@
 #include "esp_heap_caps.h"
 #include "esp_wifi.h"
 #include "esp_log.h"
+#include "st_api.h"
 #include "st_platform.h"
 #include "wifi_port.h"
 
@@ -19,6 +20,15 @@ const char *wifi_port_host_prefix(void) {
 void wifi_port_checkpoint(const char *where) {
     ESP_LOGI("mem", "%s: internal %u, PSRAM %u free", where, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+}
+
+/* The agent's interface has the port but while the phone sets Wi-Fi up */
+void wifi_port_setup_http(bool taken) {
+    if (taken) {
+        st_api_stop();
+    } else {
+        st_api_serve();
+    }
 }
 
 /* The C6 keeps Wi-Fi's network in its own flash: on a C6 new to this station it is someone else's (a Tab5's C6 comes

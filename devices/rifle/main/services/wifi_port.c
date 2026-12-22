@@ -22,3 +22,8 @@ void wifi_port_checkpoint(const char * where) {
 
 void wifi_port_radio_up(void) {
 }
+
+
+void wifi_port_setup_http(bool taken) {
+    (void) taken;
+}

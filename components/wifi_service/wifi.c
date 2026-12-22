@@ -325,6 +325,7 @@ static void wifi_bring_up() {
 
     if (!is_provisioned) {
         wifi_set_state(WIRELESS_STATE_NOT_PROVISIONED);
+        wifi_port_setup_http(true);
         ESP_ERROR_CHECK(wifi_provision_init());  // starts the radio for SoftAP provisioning
         wifi_provisioning_started = true;
         wifi_radio_on = true;
@@ -336,6 +337,7 @@ static void wifi_bring_up() {
 
         // Already provisioned, we can start the WiFi directly
         wifi_prov_mgr_stop(); // Deinitialize the manager as we don't need it anymore
+        wifi_port_setup_http(false);
 
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
         ESP_ERROR_CHECK(esp_wifi_start());
@@ -430,6 +432,7 @@ static esp_err_t wifi_reprovision() {
 
     ret = wifi_prov_mgr_start();
     if (ret == ESP_OK) {
+        wifi_port_setup_http(true);
         ret = wifi_provision_init();  // starts the radio for SoftAP provisioning
     }
     if (ret != ESP_OK) {
@@ -541,6 +544,7 @@ static void wifi_handle_sys_event(const wifi_req_t *req) {
             case NETWORK_PROV_END:
                 ESP_LOGI(TAG, "Provisioning ended");
                 wifi_provisioning_started = false;
+                wifi_port_setup_http(false);
                 // Provisioned is a flag (set at the credentials' success); the state is the link's, and the station
                 // is usually connected by now
                 if (!wifi_is_sta_connected()) {

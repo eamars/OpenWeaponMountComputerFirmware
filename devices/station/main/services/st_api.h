@@ -29,8 +29,10 @@ void st_api_start(void);
  * body. Not reentrant: one request at a time, in step with the screens (the LVGL lock held on the Tab5) */
 st_api_reply_t st_api_handle(const char *method, const char *target, const char *host, const char *body, size_t len);
 
-/* Served over HTTP on the Tab5 (st_api_esp.c), from once Wi-Fi has started: calls st_api_start() */
+/* Served over HTTP on the Tab5 (st_api_esp.c), after st_api_start(): while Wi-Fi has a network. Stopped, its port is
+ * free on return: Wi-Fi's set-up from the phone needs the same. Each may be called again */
 void st_api_serve(void);
+void st_api_stop(void);
 
 /* Something that happened, for /api/v1/events: by "screen", "api" or "station"; match and stage may be NULL */
 void st_api_event(const char *kind, const char *by, const char *match, const char *stage);

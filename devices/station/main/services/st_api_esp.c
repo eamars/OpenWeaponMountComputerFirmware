@@ -101,6 +101,8 @@ typedef struct {
 
 static QueueHandle_t s_waits;           /* waiting_t, from the server's task */
 static atomic_int s_waiting;            /* in the queue or held */
+static httpd_handle_t s_server;         /* NULL while not served */
+static atomic_bool s_stopping;          /* the requests held are answered now */
 
 static void wait_task(void *arg) {
     (void)arg;
@@ -116,7 +118,7 @@ static void wait_task(void *arg) {
             st_api_reply_t r = {0};
             if (!ask(held[i].req, held[i].host, "", 0, &r)) {
                 send_busy(held[i].req, "the station is busy: ask again");
-            } else if (r.wait_s && esp_timer_get_time() / 1000 < held[i].deadline_ms) {
+            } else if (r.wait_s && !atomic_load(&s_stopping) && esp_timer_get_time() / 1000 < held[i].deadline_ms) {
                 free(r.body);           /* no new event yet: asked again shortly */
                 i++;
                 continue;
@@ -132,8 +134,9 @@ static void wait_task(void *arg) {
 
 /* Hands an events request to the wait task; false when it can hold no more, and the empty reply is sent at once */
 static bool hold(httpd_req_t *req, const char *host, int wait_s) {
-    if (!s_waits || atomic_fetch_add(&s_waiting, 1) >= WAITS_MAX) {
-        atomic_fetch_sub(&s_waiting, s_waits ? 1 : 0);
+    const bool off = !s_waits || atomic_load(&s_stopping);
+    if (off || atomic_fetch_add(&s_waiting, 1) >= WAITS_MAX) {
+        atomic_fetch_sub(&s_waiting, off ? 0 : 1);
         return false;
     }
     waiting_t w = {.deadline_ms = esp_timer_get_time() / 1000 + wait_s * 1000LL};
@@ -184,8 +187,24 @@ static esp_err_t serve(httpd_req_t *req) {
     return answer(req, &r);
 }
 
+void st_api_stop(void) {
+    if (!s_server) {
+        return;
+    }
+    atomic_store(&s_stopping, true);
+    while (atomic_load(&s_waiting) > 0) {
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+    httpd_stop(s_server);
+    s_server = NULL;
+    atomic_store(&s_stopping, false);
+    ESP_LOGI(TAG, "the agent's interface stopped");
+}
+
 void st_api_serve(void) {
-    st_api_start();
+    if (s_server) {
+        return;
+    }
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.stack_size = 24 * 1024;         /* as the LVGL task's, which reads matches too: a match file parsed (cJSON is
                                          * recursive) and its reading worked out. In the PSRAM: the code runs from
@@ -193,22 +212,23 @@ void st_api_serve(void) {
     cfg.task_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
     cfg.uri_match_fn = httpd_uri_match_wildcard;
     cfg.lru_purge_enable = true;
-    s_waits = xQueueCreate(WAITS_MAX, sizeof(waiting_t));
-    if (s_waits && xTaskCreateWithCaps(wait_task, "api_wait", 8192, NULL, 4, NULL,
+    const bool first = !s_waits;
+    s_waits = first ? xQueueCreate(WAITS_MAX, sizeof(waiting_t)) : s_waits;
+    if (first && s_waits && xTaskCreateWithCaps(wait_task, "api_wait", 8192, NULL, 4, NULL,
                                        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
         vQueueDelete(s_waits);
         s_waits = NULL;                 /* events are then answered at once, empty */
     }
-    httpd_handle_t server = NULL;
-    esp_err_t err = httpd_start(&server, &cfg);
+    esp_err_t err = httpd_start(&s_server, &cfg);
     if (err != ESP_OK) {
+        s_server = NULL;
         ESP_LOGE(TAG, "not served: %s", esp_err_to_name(err));
         return;
     }
     static const httpd_method_t METHODS[] = {HTTP_GET, HTTP_PUT, HTTP_POST, HTTP_DELETE};
     for (size_t i = 0; i < sizeof METHODS / sizeof METHODS[0]; i++) {
         httpd_uri_t u = {.uri = "/*", .method = METHODS[i], .handler = serve};
-        httpd_register_uri_handler(server, &u);
+        httpd_register_uri_handler(s_server, &u);
     }
     ESP_LOGI(TAG, "the agent's interface on port %d", cfg.server_port);
 }
