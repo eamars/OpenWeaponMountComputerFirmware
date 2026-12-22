@@ -4,7 +4,7 @@ as the agreed boards (station_boards.py) and marked as proposals until the owner
 Drawn by station_boards.py, which lists these boards after its own; not run by itself."""
 import pathlib
 import station_boards as kit
-from layout import col, head, note, row, title
+from layout import col, head, note, row, table, title
 from station_boards import (BODY, CAP, CAPTION, CURRENT, CW, EDGE, GAP, ORANGE, VALUE, X0, action, back, box, card,
                             centred, choice, key_strip, page_title, rail, screen, stacked, tag)
 
@@ -1812,6 +1812,110 @@ def B22():
                     agent_status("Claude")), top=48))
 
 
+# ---- 35.23 starting up, and an application loading: what the screen shows before the first page -----------------------
+
+BOOT_ART_H = 448                         # her world in the girls' skins, from the top: her band is its top 128 px
+BOOT_ART_FADE = 144                      # its foot fades into the page, as her band's does
+BOOT_BAR_W, BOOT_BAR_H = 560, 16
+BOOT_TRACK = "#c4c4c0"                   # the ring's and the bar's track: darker than a button, to show on the page
+_BOOT_ART = {}
+
+
+def boot_art():
+    """Her world whole (make_girls.py --boot): the picture her band is cut from, with its lower part."""
+    import base64
+    import io
+    from PIL import Image
+    if kit.SKIN not in _BOOT_ART:
+        img = Image.open(kit.EDITIONS / "art" / f"{kit.SKIN}_boot.jpg").convert("RGB")
+        img = img.resize((kit.W, kit.W * img.height // img.width), Image.LANCZOS).crop((0, 0, kit.W, BOOT_ART_H))
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=86)
+        _BOOT_ART[kit.SKIN] = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+    return _BOOT_ART[kit.SKIN]
+
+
+def boot_ring(cx, cy, r=36, width=10):
+    """The unit's ring (32.1), at the station's size: it turns while how long is not known."""
+    side = 2 * (r + width)
+    c = 2 * 3.14159 * r
+    return box(cx - side // 2, cy - side // 2, side, side,
+               f'<svg width="{side}" height="{side}" viewBox="{-side / 2} {-side / 2} {side} {side}" '
+               f'style="display:block" aria-hidden="true">'
+               f'<circle r="{r}" fill="none" stroke="{BOOT_TRACK}" stroke-width="{width}"></circle>'
+               f'<circle r="{r}" fill="none" stroke="{ORANGE}" stroke-width="{width}" stroke-linecap="round" '
+               f'stroke-dasharray="{c / 4:.1f} {c:.1f}" transform="rotate(-30)"></circle></svg>')
+
+
+def boot_bar(y, percent):
+    """How far, while it is known: the bar and its percent, in the middle of the screen."""
+    x = (kit.W - BOOT_BAR_W) // 2
+    return (box(x, y, BOOT_BAR_W, BOOT_BAR_H, "", f"background:{BOOT_TRACK};border-radius:{BOOT_BAR_H // 2}px") +
+            box(x, y, BOOT_BAR_W * percent // 100, BOOT_BAR_H, "",
+                f"background:{ORANGE};border-radius:{BOOT_BAR_H // 2}px") +
+            middle(y + 24, f"{percent}%", BODY))
+
+
+def middle(y, words, size, colour="#fff"):
+    return box(0, y, kit.W, round(size * 1.25), f'<div style="text-align:center;font-size:{size}px;'
+               f'line-height:{round(size * 1.25)}px;color:{colour};white-space:nowrap">{words}</div>')
+
+
+def boot_screen(caption, value="", percent=None, version="v1.6.0"):
+    """The station's boot screen: the page's material, nothing of a page on it. In the middle of the screen; in a
+    girl's skin, under her world."""
+    hers = kit.SKIN != "standard"
+    top = BOOT_ART_H if hers else 216                      # where the block starts
+    art = (box(0, 0, kit.W, BOOT_ART_H, "", f"background:url({boot_art()}) 0 0/100% 100%;border-radius:6px 6px 0 0;"
+               f"-webkit-mask:linear-gradient(#000 {BOOT_ART_H - BOOT_ART_FADE}px,transparent)") if hers else "")
+    if percent is None:
+        body = boot_ring(kit.W // 2, top + 56) + middle(top + 120, caption, BODY)
+    else:
+        top += 12 if hers else 0
+        body = middle(top, caption, BODY, CAPTION) + middle(top + 44, value, 40) + boot_bar(top + 112, percent)
+    return screen(art + body + middle(672, version, CAP, CAPTION))
+
+
+def not_loaded_screen():
+    """An application not loaded: nothing else is in the flash now, so the station stays here until one is."""
+    top = BODY_Y if kit.SKIN == "standard" else BODY_Y + 16
+    return screen(box(CONTENT_X + 16, CONTENT_Y, CONTENT_W, TITLE_H,
+                      f'<div style="height:100%;display:flex;align-items:center;font-size:{BODY}px">'
+                      f'{tag("M5Stack demo was not loaded")}</div>') +
+                  box(CONTENT_X + 16, top, CONTENT_W - 32, 2 * LABEL_H,
+                      stacked([("The card stopped answering at 45%", BODY, "#fff"),
+                               ("Put the card back in, then try again, or pick another application", CAP, CAPTION)],
+                              pad=0, gap=8)) +
+                  rail_actions([("Applications", "", False), ("Try again", "", True)]))
+
+
+START_WAITS = [
+    ["Switched on", "About 4 s", "Dark for the first 3: the screen itself takes them. Then the ring, until the first page"],
+    ["An application from the card", "16 s", "Its name, a bar and its percent; its version at the foot"],
+    ["The first start after an update<br>with a new radio", "14 s", "The same bar; then the station starts again by itself"],
+]
+
+B23_TITLE = "35.23 Starting up, and loading an application"
+def B23():
+    return (proposal(B23_TITLE, "What the screen shows before the first page. A ring turns while the station can't say "
+                                "how long; a bar fills when it can.") +
+            row(col(1280, frame_label("STARTING: FROM THE MOMENT THE SCREEN CAN LIGHT UNTIL THE FIRST PAGE"),
+                    boot_screen("Starting")), top=28) +
+            (row(col(1280, frame_label("THE SAME IN CLAUDE'S SKIN: HER WORLD, WHOSE TOP IS THE BAND ON EVERY PAGE"),
+                     in_skin("claude", lambda: boot_screen("Starting"))), top=48) +
+             row(col(1280, frame_label("AND IN DEEPSEEK'S"), in_skin("deepseek", lambda: boot_screen("Starting"))),
+                 top=48) if kit.SKIN == "standard" else "") +
+            row(col(1280, frame_label("AN APPLICATION LOADING FROM THE CARD"),
+                    boot_screen("Loading", "Planning station", 45)), top=48) +
+            row(col(1280, frame_label("THE FIRST START AFTER AN UPDATE THAT BRINGS A NEW RADIO"),
+                    boot_screen("Finishing the update", "The radio", 64)), top=48) +
+            row(col(1280, frame_label("AN APPLICATION NOT LOADED: WHY, AND WHAT TO DO"), not_loaded_screen()), top=48) +
+            row(col(1264, table(["The wait", "How long", "What it shows"],
+                                [[f'<span style="color:#1c1c1e">{w}</span>', *rest] for w, *rest in START_WAITS],
+                                widths=[400, 160, None])),
+                top=32))
+
+
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
@@ -1833,4 +1937,5 @@ BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.9_station_extremes", "StationExtremes", B9_TITLE, B9),
           ("35.11_station_motion", "StationMotion", B11_TITLE, B11),
           ("35.20_station_rail_moods", "StationRailMoods", B20_TITLE, B20),
-          ("35.22_station_agent", "StationAgent", B22_TITLE, B22)]
+          ("35.22_station_agent", "StationAgent", B22_TITLE, B22),
+          ("35.23_station_start", "StationStart", B23_TITLE, B23)]

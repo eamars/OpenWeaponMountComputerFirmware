@@ -5,6 +5,7 @@
     venv/Scripts/python docs/user_manual/editions/make_girls.py --extend art/<name>.png [left top right]
     venv/Scripts/python docs/user_manual/editions/make_girls.py --faces <XiaomanHID checkout>
     venv/Scripts/python docs/user_manual/editions/make_girls.py claude|deepseek --rail [sky|glasses|cut <png>]
+    venv/Scripts/python docs/user_manual/editions/make_girls.py claude|deepseek --boot <png>
 
 A pose is drawn new by her character route (Anima Turbo with her LoRA): art/<girl>_<pose>_<n>.png. A mood is her
 explaining picture (art/<girl>_explain_2.png) edited by Qwen-Image's edit route, so her face, outfit and style stay
@@ -24,7 +25,11 @@ shows her happy and her eyes closed (ADR-036).
 --rail is her picture for the station's rail (ADR-035), a tall window into her world: three scenes drawn by her
 character route (art/<girl>_scene_<n>.png); `sky` grows the pick's sky upwards by Qwen's extend, so her face can sit
 low; `glasses` puts proper eye protection on her (a tinted wraparound shield, never reading glasses); `cut` cuts the pick to the rail's shape (RAIL_CUT: her face between the fourth action and the status lines) as
-art/<girl>_rail.jpg."""
+art/<girl>_rail.jpg.
+
+--boot is her picture for the station's boot screen (ADR-035, 35.23): the wide scene her band was cut from, given as
+<png>, grown downwards by Qwen's extend, so her head stays where the band shows it. The pick is cut to 2240 x 784 from
+the band's own top edge, as art/<girl>_boot.jpg."""
 import json
 import pathlib
 import sys
@@ -161,6 +166,26 @@ RAIL_MOODS = {
 RAIL_CUT = {"claude": (245, 71, 400), "deepseek": (255, 255, 420)}   # her eyes just under the fourth action      # left, top, width in the grown pick; 224:704
 
 
+# The station's boot screen (ADR-035, 35.23): how far her band's scene is grown downwards, and what is there
+BOOT_BELOW = {
+    "claude": (376, "the rest of the picture below: the skirt of her white dress and her long orange hair to her "
+                    "thighs, the wooden shelter's railing and plank floor, orange flowers and grass along the range, no "
+                    "other people, no weapons, the same warm evening light, the same art style and colours"),
+    "deepseek": (336, "the rest of the picture below: the skirt of her navy maid dress with its white apron and her "
+                      "long blue hair to her thighs, the wooden railing's posts, grassy cliff top, the turquoise sea "
+                      "and beach below, no other people, no weapons, the same bright light, the same art style and "
+                      "colours"),
+}
+
+
+def boot(name, png):
+    down, prompt = BOOT_BELOW[name]
+    source = upload(png)
+    for i, seed in enumerate(SEEDS[:2]):        # some 4 minutes each at this size
+        run("qwen-image-2.1-edit", {"prompt": prompt, "extend": {"left": 0, "top": 0, "right": 0, "bottom": down},
+                                    "seed": seed, "input_image": source}, png.with_name(f"{name}_boot{i}"))
+
+
 def rail(name, args):
     girl = GIRLS[name]
     if not args:
@@ -263,6 +288,8 @@ def main():
     ART.mkdir(exist_ok=True)
     if args[1:2] == ["--rail"]:
         return rail(name, args[2:])
+    if args[1:2] == ["--boot"]:
+        return boot(name, pathlib.Path(args[2]))
     if args[1:2] == ["--mood"]:
         mood = args[2]
         source = upload(ART / f"{name}_explain_2.png")

@@ -432,6 +432,11 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   shot, the squad's updates**.
 - **35.22 An agent at work** (drawn 2026-12-22): a stage changed at the match and in a corrected match file, both
   orders side by side and one kept (agent.md's one question on the screen); and a connected agent's name in the status.
+- **35.23 Starting up, and loading an application** (drawn 2026-12-22, a proposal): the unit's boot screen (ADR-032) at
+  the station's size. A ring while the station can't say how long; a bar and its percent when it can: an app from the
+  card, and the first start after an update that brings a new radio, which ends in a restart nothing announces today.
+  An app not loaded: why, and Try again or Applications. In the girls' skins her world whole, the scene her band is cut
+  from grown downwards, so her head is where the band shows it once the page arrives.
 
 **The frame (35.18, 2026-12-20).** Every page has two parts. **The rail** on the right, 208 px wide: up to four actions,
 the first the page's main action in orange (one or none), built from the page, so it replaces the parts' fixed
@@ -1479,13 +1484,24 @@ rest of it and other makers' firmware can be loaded too.
 
 **Proven on the Tab5** (2026-12-22):
 - The loader starts from the flash's end; with no loader there the station starts all the same.
-- It takes 0.9 of its 1.6 MB, its remote control in it. It adds 0.5 s to a start (the station's own is 5.1 s).
-- The station loaded from the card in 19.5 s (the flash's erasing 8.6, its writing 9.5, the card 0.8), the flash then
-  the file byte for byte. Cut at 0.3, 2, 6 and 11 s, the loader came up each time with the app offered again.
+- It takes 0.9 of its 1.6 MB, its remote control in it. It adds 0.4 s to a start.
+- The station loaded from the card in 16 s (the flash's erasing 7.7, its writing 7.4, the card 0.5), the flash then the
+  file byte for byte. Cut at 0.3, 2, 6 and 11 s, the loader came up each time with the app offered again.
 - M5Stack's demo V1.0 (ESP-IDF 5.5.7) loaded and started, and ran for the 25 s watched; ESP-IDF does not promise that a
   bootloader starts an app of an older ESP-IDF. Then the station again, its settings and its match as they were.
 
+**A start in 4.3 s, not 5.6** (switched on to the first page, the loader in it; the same day):
+- The flash ran as the oldest chips need it, 40 MHz on two lines. A Tab5's chip is v1.0 or later (M5Stack's own firmware
+  asks for that), so it runs at 80 MHz on four; and the PSRAM is no longer tested at each start. The bootloader has
+  848 bytes left of its 24 KB.
+- Of the station's own 3.9 s, the firmware's loading and checking take 1.4 and the screen 1.7, most of it two fixed waits:
+  0.5 s before the board is asked which panel it has, 0.8 s after the panel is switched on (M5Stack's board support).
+  So the screen can't light in the first 3 s, and a boot screen covers only the last.
+
 **Found on the way:**
+- LVGL's rotation was set from the start-up task without LVGL's lock, its own task already running: the loader crashed
+  once at its next page, after LVGL was left with an event on a stack given back. The station did the same. Both set it
+  under the lock now; the loader came up again by itself with the app offered.
 - The card refuses its first start after a reset in the middle of a read: the loader tries again. The station's start
   does not yet.
 - Wi-Fi's network is kept on the C6, not in the flash, and is one for every app. An app built on ESP-Hosted 2.x has no

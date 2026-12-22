@@ -37,8 +37,10 @@ to have.
 | 21 | The boards drawn from match format 2 | 3 | Nothing |
 | 22 | **The loader's page, and the station's way to it** (README, step 9): the loader works; its page is plain, and the station has no Applications yet | 2 | A board, then the owner's approval |
 | 23 | **The loader finished:** the card made sure to hold the app about to be replaced; the loader in the release and in CI | 2 | 22 |
-| 24 | **The station's boot screen:** 5 s dark at a start now, as the unit's was before ADR-032 | 2 | A board, then the owner's approval |
+| 24 | **The boot screen and the loading bar:** drawn in the three skins (35.23) | 2 | The owner's approval: board 35.23 |
 | 25 | The station's card tried again when it refuses its first start, after a crash in the middle of a read | 2 | Nothing |
+| 26 | The radio put on the C6 only when it changed: today one built again counts as another, unchanged or not, so an update may take 14 s more and a second restart | 2 | Nothing |
+| 27 | The screen's two fixed waits at a start (1.3 s), used to build the pages | 3 | 24 |
 
 **Waiting for the owner's decision, not built:** Practice and the dope card (35.13), an IPSC stage's plan (35.14), the
 timer and the squad (35.15), truing from hits (35.16), the ideas (35.17). Settings (35.12) is built on the owner's word,
