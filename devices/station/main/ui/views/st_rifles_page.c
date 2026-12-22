@@ -283,16 +283,10 @@ static void build_list(lv_obj_t *scr, int arg) {
     }
 
     /* found by typing, then the list */
-    lv_obj_t *find = st_card(scr, ST_CONTENT_X, ST_BODY_Y, ST_LIST_ROW_W, 96, st_c->card, true);
-    st_on_tap(find, find_tap, NULL);
-    if (s_r.find[0]) {
-        lv_obj_align(st_typed(find, s_r.find, NULL, ST_BODY, true), LV_ALIGN_LEFT_MID, 20, 0);
-        if (none) {
-            lv_obj_align(st_line(find, "none", ST_CAP, st_c->caption, 0), LV_ALIGN_RIGHT_MID, -20, 0);
-        }
-    } else {
-        lv_obj_align(st_line(find, "Type to find a rifle", ST_BODY, st_c->caption, 0), LV_ALIGN_LEFT_MID, 20, 0);
-    }
+    /* with the keyboard on, every letter typed on this page goes into it: it is open */
+    st_on_tap(st_input(scr, ST_CONTENT_X, ST_BODY_Y, ST_LIST_ROW_W, 96, &(st_input_t){
+        .value = s_r.find, .hint = "Find a rifle", .sub = none ? "none" : NULL,
+        .open = s_r.keyboard || st_platform_keyboard(), .held = true}), find_tap, NULL);
     lv_obj_t *list = st_list(scr, ST_BODY_Y + 96 + ST_GAP, st_list_foot(n_acts));
     lv_obj_t *open_row = NULL;
     for (int k = 0; k < n_shown; k++) {

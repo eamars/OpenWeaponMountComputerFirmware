@@ -60,7 +60,7 @@ void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *u
 
 /* The numpad's value as it now stands, after a key typed, and its unit where that changes (else NULL): only its top
  * is drawn again */
-void st_numpad_typed(const char *value, const char *unit);
+void st_numpad_typed(const char *value, const char *unit, bool kept);
 
 /* The screen's keyboard (35.18), for words: over the page, most of the screen, so its top names what is typed and
  * shows its words so far; then the keys, each sent to key() as the keyboard's would be: the digits and letters (Aa

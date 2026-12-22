@@ -36,6 +36,7 @@ static struct {
 } s_w = {.field = -1};
 
 static lv_obj_t *s_spans[3];
+static lv_obj_t *s_values[ST_W_N];             /* the values' input boxes; NULL for one only read */
 
 static const char *const NAMES[ST_W_N] = {"Temperature", "Pressure", "Humidity", "Latitude"};
 
@@ -183,30 +184,22 @@ static void value(lv_obj_t *scr, const st_weather_t *wx, int i, int x, int y, in
     open_number(wx, i, number, sizeof number);
     value_words(i, number, num, sizeof num, unit, sizeof unit);
     snprintf(name, sizeof name, "%s%s", NAMES[i], wx->kestrel && wx->by_hand[i] ? " \xe2\x80\xa2 by hand" : "");
-    bool typing = s_w.field == i;
-    if (!num[0] && !typing) {
-        st_copy(num, sizeof num, "\xe2\x80\x93");
-        unit[0] = 0;
-    }
+    bool typing = s_w.field == i && (s_w.pad_up || st_platform_keyboard());
     if (!typable(wx, i)) {
         char v[32];
-        snprintf(v, sizeof v, "%s%s", num, unit);
+        snprintf(v, sizeof v, "%s%s", num[0] ? num : "\xe2\x80\x93", num[0] ? unit : "");
         st_value_box(scr, x, y, w, name, v);
         return;
     }
-    lv_obj_t *card = st_card(scr, x, y, w, 96, typing ? st_c->current : st_c->card, true);
-    lv_obj_t *col = st_stacked(card, 20);
-    lv_obj_set_style_pad_row(col, 2, 0);
-    if (typing && s_w.refused) {
-        char limits[32];
-        limits_words(i, limits, sizeof limits);
-        st_tag_tight(col, limits, ST_CAP);
-    } else {
-        st_line(col, name, ST_CAP, st_c->caption, w - 40);
-    }
-    st_typed(col, num, unit, ST_VALUE, typing);
-    st_on_tap(card, value_tap, (void *)(intptr_t)i);
-    st_focus_add(card, first);
+    char limits[32];
+    limits_words(i, limits, sizeof limits);
+    lv_obj_t *box = st_input(scr, x, y, w, 96, &(st_input_t){
+        .caption = name, .over = true, .value = num, .unit = num[0] || typing ? unit : NULL,
+        .hint = typing ? NULL : "\xe2\x80\x93", .refused = typing && s_w.refused ? limits : NULL, .open = typing,
+        .kept = !typing || !s_w.typed[0], .held = typing});
+    st_on_tap(box, value_tap, (void *)(intptr_t)i);
+    st_focus_add(box, first);
+    s_values[i] = box;
 }
 
 /* All but the numpad; a number typed makes it again (a part) */
@@ -227,6 +220,7 @@ static void make_body(lv_obj_t *scr, int arg) {
     for (int i = 0; i < ST_W_N && at < 0 && !s_w.on_span; i++) {
         at = typable(&wx, i) && !wx.known[i] ? i : -1;
     }
+    memset(s_values, 0, sizeof s_values);
     int hw = (ST_CONTENT_W - 448 - ST_GAP) / 2;
     const int xs[ST_W_N] = {ST_CONTENT_X + 448, ST_CONTENT_X + 448 + hw + ST_GAP, ST_CONTENT_X,
                             ST_CONTENT_X + THIRD + ST_GAP};
@@ -280,7 +274,7 @@ static void make_body(lv_obj_t *scr, int arg) {
         char number[16], num[16], unit[12];
         open_number(&wx, s_w.field, number, sizeof number);
         value_words(s_w.field, number, num, sizeof num, unit, sizeof unit);
-        st_numpad_typed(num, unit);
+        st_numpad_typed(num, unit, !s_w.typed[0]);
     }
 }
 
@@ -289,6 +283,10 @@ static void build(lv_obj_t *scr, int arg) {
         s_w.field = -1;
         s_w.typed[0] = 0;
         s_w.emptied = s_w.refused = s_w.pad = s_w.on_span = false;
+        st_weather_t wx = st_platform_weather();        /* the keyboard on: the first one missing open to type into */
+        for (int i = 0; i < ST_W_N && s_w.field < 0 && st_platform_keyboard(); i++) {
+            s_w.field = typable(&wx, i) && !wx.known[i] ? i : -1;
+        }
     }
     st_frame(scr, "Weather", ST_FRAME_BACK);
     s_w.pad_up = pad_wanted();
@@ -305,9 +303,35 @@ static void build(lv_obj_t *scr, int arg) {
     }
 }
 
+/* The value the keys are on, or -1 */
+static int value_under_keys(void) {
+    for (int i = 0; i < ST_W_N; i++) {
+        if (s_values[i] && st_focus_on() == s_values[i]) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 static bool key(uint32_t k, int arg) {
     (void)arg;
     static const int SPANS[3] = {2, 5, 10};
+    /* a value the keys are on is typed into at once; the arrows and Tab leave the open one, what is typed kept */
+    int under = value_under_keys();
+    if (s_w.field < 0 && under >= 0 && ((k >= '0' && k <= '9') || k == '.' || k == '-' || k == LV_KEY_BACKSPACE ||
+                                        k == LV_KEY_ENTER || (under == ST_W_LATITUDE && k < 0x80 && strchr("nNsS", (int)k)))) {
+        s_w.field = under;
+        st_nav_refresh();                               /* open, and by its page now */
+    } else if (s_w.field >= 0 && (k == LV_KEY_UP || k == LV_KEY_DOWN || k == LV_KEY_LEFT || k == LV_KEY_RIGHT ||
+                                  k == LV_KEY_NEXT)) {
+        if (!keep_typed()) {
+            st_nav_refresh();                           /* outside its limits: it stays, and says so */
+            return true;
+        }
+        s_w.field = -1;
+        st_nav_refresh();
+        return false;
+    }
     if (s_w.field >= 0) {
         bool side = s_w.field == ST_W_LATITUDE && (k == 'n' || k == 'N' || k == 's' || k == 'S');
         if (side) {                                     /* the latitude's side by its letter */

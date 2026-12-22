@@ -198,7 +198,7 @@ static void group_line(int g, char *out, size_t len) {
 
 static void field(lv_obj_t *scr, int i, const char *caption, const char *value, const char *sub,
                   void (*tap)(void *arg), bool first) {
-    lv_obj_t *r = st_field_row(scr, ST_DETAIL_X, ROW_Y(i), ST_DETAIL_W, 96, caption, value, sub, false, false);
+    lv_obj_t *r = st_field_row(scr, ST_DETAIL_X, ROW_Y(i), ST_DETAIL_W, 96, caption, value, sub);
     st_on_tap(r, tap, NULL);
     st_focus_add(r, first);
 }

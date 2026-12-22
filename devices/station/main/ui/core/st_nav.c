@@ -70,6 +70,14 @@ static void ring(bool on) {
     if (!s_ring) {
         return;
     }
+    if (s_at >= 0 && s_at < s_n_focus && st_input_is(s_focus[s_at])) {
+        lv_obj_set_hidden(s_ring, true);            /* an input box shows the keys are on it by opening */
+        if (on) {
+            lv_obj_scroll_to_view(s_focus[s_at], LV_ANIM_OFF);
+        }
+        st_input_keys(s_focus[s_at], on);
+        return;
+    }
     if (!on || s_at < 0 || s_at >= s_n_focus) {
         lv_obj_set_hidden(s_ring, true);
         return;

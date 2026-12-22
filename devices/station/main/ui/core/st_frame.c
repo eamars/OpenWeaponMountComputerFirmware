@@ -448,6 +448,7 @@ void st_raised(lv_obj_t *obj) {
 
 static void (*s_pad_key)(uint32_t key);
 static char s_pad_what[48], s_pad_unit[8], s_pad_value[16];
+static bool s_pad_kept;                         /* the value as the field held it, nothing typed yet */
 static int s_pad_head = -1;                     /* its part: what is typed (st_nav_part) */
 
 static void part_again(int part);
@@ -461,14 +462,9 @@ static void pad_tap(void *arg) {
 /* Its head: the field's name, what is typed */
 static void pad_head(lv_obj_t *pad, int arg) {
     (void)arg;
-    lv_obj_t *head = st_box(pad, 16, 16, PAD_W - 32, PAD_HEAD);
-    lv_obj_set_style_bg_color(head, st_c->current, 0);
-    lv_obj_set_style_bg_opa(head, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(head, ST_RADIUS, 0);
-    lv_obj_t *col = st_stacked(head, 20);
-    lv_obj_set_style_pad_row(col, 2, 0);
-    st_line(col, s_pad_what, ST_CAP, st_c->caption, 0);
-    st_typed(col, s_pad_value, s_pad_unit, ST_VALUE, true);
+    lv_obj_t *head = st_input(pad, 16, 16, PAD_W - 32, PAD_HEAD, &(st_input_t){
+        .caption = s_pad_what, .over = true, .value = s_pad_value, .unit = s_pad_unit, .open = true, .kept = s_pad_kept, .held = true});
+    lv_obj_set_clickable(head, false);
 }
 
 void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *unit, const char *sign,
@@ -513,7 +509,8 @@ void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *u
     }
 }
 
-void st_numpad_typed(const char *value, const char *unit) {
+void st_numpad_typed(const char *value, const char *unit, bool kept) {
+    s_pad_kept = kept;
     st_copy(s_pad_value, sizeof s_pad_value, value);
     if (unit) {
         st_copy(s_pad_unit, sizeof s_pad_unit, unit);
@@ -579,19 +576,18 @@ static void kb_tap(void *arg) {
 static void kb_head(lv_obj_t *kb, int arg) {
     (void)arg;
     lv_obj_t *head = st_box(kb, 16, 16, KB_W - 32, KB_HEAD);
-    lv_obj_set_style_bg_color(head, st_c->current, 0);
-    lv_obj_set_style_bg_opa(head, LV_OPA_COVER, 0);
+    st_input_look(head, true);
     lv_obj_set_style_radius(head, ST_RADIUS, 0);
     lv_obj_t *line = lv_obj_create(head);          /* its name, then its words so far, on one line */
     lv_obj_remove_style_all(line);
     lv_obj_set_clickable(line, false);
     lv_obj_set_size(line, KB_W - 72, LV_SIZE_CONTENT);
-    lv_obj_align(line, LV_ALIGN_LEFT_MID, 20, 0);
+    lv_obj_align(line, LV_ALIGN_LEFT_MID, 16, 0);
     lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(line, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(line, 20, 0);
-    st_line(line, s_kb_what, ST_CAP, st_c->caption, 0);
-    st_typed(line, s_kb_words, NULL, ST_BODY, true);
+    st_line(line, s_kb_what, ST_CAP, st_c->accent, 0);
+    st_typed(line, s_kb_words, NULL, NULL, ST_BODY, ST_TYPED_OPEN);
 }
 
 /* Its keys: the letters small or capitals, as Aa stands */

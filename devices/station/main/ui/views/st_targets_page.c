@@ -147,6 +147,11 @@ static bool wind_open(const st_stage_t *st) {
     return s_t.open >= st->n;
 }
 
+/* A number is typed into this field: it is the open one, and there is something to type with */
+static bool typed_into(int field) {
+    return s_t.field == field && (s_t.pad_up || st_platform_keyboard());
+}
+
 /* What is typed into a field, or its value as kept: the digits alone, the unit apart */
 static void shown(char *out, int len, bool typing, double kept, bool has, const char *fmt) {
     if (typing && s_t.typed[0]) {
@@ -188,11 +193,9 @@ static void target_row(lv_obj_t *list, const st_stage_t *st, int i, double ref, 
         }
     }
     const char *unit = t->range.set && t->range.yards ? " yd" : " m";
-    if (open && s_t.field == F_RANGE) {                 /* the range typed in place: what so far, the cursor */
+    if (open && typed_into(F_RANGE)) {                  /* the range typed in place */
         shown(v, sizeof v, true, t->range.value, t->range.set, "%g");
-        char after[32];
-        snprintf(after, sizeof after, "%s%s", unit, where);
-        st_typed(col, v, after, ST_BODY, true);
+        st_input_within(col, v, unit, where, ST_BODY, !s_t.typed[0]);
     } else if (t->range.set) {
         char first[48], range[24];
         st_data_range_words(t->range, false, range, sizeof range);
@@ -368,13 +371,14 @@ static void target_detail(lv_obj_t *scr, const st_stage_t *st, double ref, bool 
     const st_target_t *t = &st->t[s_t.open];
     st_north_t north = st_platform_north();
     st_wind_t w = st_platform_wind();
-    bool typing = s_t.field == F_DIRECTION;
+    bool typing = typed_into(F_DIRECTION);
     double kept = t->has_bearing ? (north.set || !has_ref ? t->bearing_deg : wrap360(t->bearing_deg - ref)) : 0;
-    char v[16], dv[20];
+    char v[16];
     shown(v, sizeof v, typing, kept, t->has_bearing, "%.0f");
-    snprintf(dv, sizeof dv, "%s\xc2\xb0", v);
-    lv_obj_t *dir = st_field_row(scr, ST_DETAIL_X, ST_BODY_Y, HALF, 96, "Direction", v[0] || typing ? dv : "",
-                                 t->has_bearing && !typing ? (t->aimed ? "aimed" : "typed") : NULL, typing, typing);
+    lv_obj_t *dir = st_input(scr, ST_DETAIL_X, ST_BODY_Y, HALF, 96, &(st_input_t){
+        .caption = "Direction", .value = v, .unit = v[0] || typing ? "\xc2\xb0" : NULL,
+        .sub = t->has_bearing && !typing ? (t->aimed ? "aimed" : "typed") : NULL, .open = typing,
+        .kept = !s_t.typed[0], .held = true});
     st_on_tap(dir, field_tap, (void *)(intptr_t)F_DIRECTION);
     /* its holds, on its own line (on T1's when not aimed); a range being typed shows them as it is typed */
     match_range_t range = t->range;
@@ -423,12 +427,12 @@ static void wind_detail(lv_obj_t *scr, double ref, const char *ref_id) {
     static const char *const NAMES[2] = {"Wind", "Gust"};
     double vals[2] = {w.speed_ms, w.gust_ms};
     for (int i = 0; i < 2; i++) {
-        bool typing = s_t.field == i;
-        char v[16], vu[24];
+        bool typing = typed_into(i);
+        char v[16];
         shown(v, sizeof v, typing, vals[i], w.known, "%.1f");
-        snprintf(vu, sizeof vu, "%s m/s", v);
-        lv_obj_t *f = st_field_row(scr, ST_DETAIL_X + i * (HALF + ST_GAP), ST_BODY_Y, HALF, 96, NAMES[i],
-                                   v[0] || typing ? vu : "", NULL, typing, typing);
+        lv_obj_t *f = st_input(scr, ST_DETAIL_X + i * (HALF + ST_GAP), ST_BODY_Y, HALF, 96, &(st_input_t){
+            .caption = NAMES[i], .value = v, .unit = v[0] || typing ? " m/s" : NULL, .open = typing,
+            .kept = !s_t.typed[0], .held = true});
         st_on_tap(f, field_tap, (void *)(intptr_t)i);
     }
     lv_obj_t *panel = st_panel(scr, ST_DETAIL_X, PIC_Y, ST_DETAIL_W, ST_BODY_Y + ST_BODY_ACT_H - PIC_Y);
@@ -440,10 +444,14 @@ static void wind_detail(lv_obj_t *scr, double ref, const char *ref_id) {
     char clock[8], at[24], v[16];
     st_clock_words(w.from_deg - ref, clock, sizeof clock);
     snprintf(at, sizeof at, "%s at %s", clock, ref_id);
-    bool typing = s_t.field == F_FROM;
+    bool typing = typed_into(F_FROM);
     if (north.set || typing) {
         shown(v, sizeof v, typing, w.from_deg, w.known, "%.0f");
-        st_typed(col, v, "\xc2\xb0", ST_VALUE, typing);
+        if (typing) {
+            st_input_within(col, v, "\xc2\xb0", NULL, ST_VALUE, !s_t.typed[0]);
+        } else {
+            st_typed(col, v, "\xc2\xb0", NULL, ST_VALUE, ST_TYPED_CLOSED);
+        }
         st_line(col, at, ST_CAP, st_c->caption, 0);
     } else {
         st_line(col, clock, ST_VALUE, st_c->ink, 0);
@@ -513,7 +521,7 @@ static void make_body(lv_obj_t *scr, int stage) {
         target_detail(scr, &st, ref, has_ref);
     }
     if (s_t.pad_up) {
-        st_numpad_typed(s_t.shown, NULL);                     /* drawn after this, as a part of its own */
+        st_numpad_typed(s_t.shown, NULL, !s_t.typed[0]);                     /* drawn after this, as a part of its own */
     }
 }
 
@@ -773,10 +781,9 @@ static void make_north(lv_obj_t *scr, int stage) {
     st_on_tap(st_choice(scr, ST_CONTENT_X + 224, ST_BODY_Y, 208, 96, "Bearing", s_n.bearing, ST_BODY), north_pick,
               (void *)(intptr_t)true);
     if (s_n.bearing) {                                  /* the bearing of the way the station points, typed in place */
-        char v[16];
-        snprintf(v, sizeof v, "%s\xc2\xb0", s_n.typed);
-        st_on_tap(st_field_row(scr, ST_CONTENT_X, ST_BODY_Y + 112, 432, 96, "This way is", v, NULL, true, true),
-                  north_pick, (void *)(intptr_t)true);
+        st_on_tap(st_input(scr, ST_CONTENT_X, ST_BODY_Y + 112, 432, 96, &(st_input_t){
+            .caption = "This way is", .value = s_n.typed, .unit = "\xc2\xb0",
+            .open = s_n.pad_up || st_platform_keyboard(), .held = true}), north_pick, (void *)(intptr_t)true);
     }
     st_stage_t st;
     st_data_stage(stage, &st);
@@ -784,7 +791,7 @@ static void make_north(lv_obj_t *scr, int stage) {
     above_from(&st, &above, false);
     st_from_above(st_panel(scr, ST_CONTENT_X + 448, ST_BODY_Y, ST_CONTENT_W - 448, ST_BODY_ACT_H), &above);
     if (s_n.pad_up) {
-        st_numpad_typed(s_n.typed, NULL);                     /* drawn after this, as a part of its own */
+        st_numpad_typed(s_n.typed, NULL, false);                     /* drawn after this, as a part of its own */
     }
 }
 

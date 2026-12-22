@@ -91,13 +91,44 @@ void st_span(lv_obj_t *group, const char *words, lv_color_t colour, int size);
 /* How wide words are at a size, in pixels */
 int st_text_width(const char *words, int size);
 
-/* A row with a caption on the left and a value on the right, its source under it (the boards' field_row); the
- * value's words may carry an orange cursor where typing goes ("135|") */
+/* A row with a caption on the left and a value on the right, its source under it (the boards' field_row): a tap changes
+ * it or opens it. One that is typed into is st_input */
 lv_obj_t *st_field_row(lv_obj_t *parent, int x, int y, int w, int h, const char *caption, const char *value,
-                       const char *sub, bool current, bool typing);
+                       const char *sub);
 
-/* A value with an orange cursor after it, at a size, in a column */
-lv_obj_t *st_typed(lv_obj_t *parent, const char *value, const char *after, int size, bool cursor);
+/* The one input box, for every word and number typed on the station. Open, what is typed goes into it: it has a box round
+ * it, its name in the box's colour, and a cursor that blinks after what is typed. Not open, it is a button like any other,
+ * and nothing typed goes there. Open it only while there is something to type with */
+typedef struct {
+    const char *caption;        /* its name; NULL: words alone, from the left (Find) */
+    bool over;                  /* its name over the value; else at the left, and the value at the right */
+    const char *value;          /* what it holds, or what is typed so far; its end is shown when it is long */
+    const char *unit;           /* after it, or NULL */
+    const char *hint;           /* in its place while it is empty, or NULL */
+    const char *sub;            /* under the value, its source, or at the right end of words alone; or NULL */
+    const char *refused;        /* why what was typed is not taken, in its name's place (over); or NULL */
+    bool open;                  /* what is typed goes into it */
+    bool kept;                  /* the value is the one it held, nothing typed yet: marked whole, as the first key typed
+                                 * replaces it */
+    bool held;                  /* its page opened it: it stays open wherever the keys go (st_nav) */
+} st_input_t;
+lv_obj_t *st_input(lv_obj_t *parent, int x, int y, int w, int h, const st_input_t *in);
+
+/* What marks an object as one: LVGL's user flag 1 */
+#define ST_INPUT_FLAG 1
+bool st_input_is(lv_obj_t *obj);
+
+/* The keyboard's place come to it, or gone: it opens and closes with it (st_nav, in place of the ring) */
+void st_input_keys(lv_obj_t *input, bool here);
+
+/* Its parts, where it stands within something else (a list's row, the numpad's top): the box's look, and what is typed
+ * with its cursor */
+void st_input_look(lv_obj_t *obj, bool open);
+typedef enum { ST_TYPED_CLOSED, ST_TYPED_OPEN, ST_TYPED_KEPT } st_typed_t;   /* read; typed into; and its value as kept */
+lv_obj_t *st_typed(lv_obj_t *parent, const char *value, const char *after, const char *hint, int size, st_typed_t how);
+
+/* A value typed where it stands in a line of words (a target's range in its row): boxed, open, and the words after it */
+lv_obj_t *st_input_within(lv_obj_t *parent, const char *value, const char *unit, const char *after, int size, bool kept);
 
 /* One of a set (the boards' choice): the chosen one has a tick, a shape and not only a colour; the fill stays grey */
 lv_obj_t *st_choice(lv_obj_t *parent, int x, int y, int w, int h, const char *label, bool picked, int size);

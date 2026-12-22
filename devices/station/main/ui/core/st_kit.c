@@ -332,27 +332,195 @@ int st_text_width(const char *words, int size) {
     return p.x;
 }
 
-lv_obj_t *st_typed(lv_obj_t *parent, const char *value, const char *after, int size, bool cursor) {
-    lv_obj_t *g = lv_spangroup_create(parent);
+/* ---- where words and numbers are typed ---------------------------------------------------------------------------- */
+
+#define CURSOR_W 4
+#define CURSOR_BLINK_MS 500
+#define INPUT_BORDER 4
+
+static void blink(lv_timer_t *t) {
+    lv_obj_t *c = lv_timer_get_user_data(t);
+    lv_obj_set_style_bg_opa(c, lv_obj_get_style_bg_opa(c, 0) == LV_OPA_COVER ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+}
+
+static void timer_gone(lv_event_t *e) {
+    lv_timer_delete(lv_event_get_user_data(e));
+}
+
+/* It starts lit, and a key typed makes it again: it never blinks out under the typing */
+static lv_obj_t *cursor(lv_obj_t *parent, int size) {
+    lv_obj_t *c = st_box(parent, 0, 0, CURSOR_W, size * 6 / 5);
+    lv_obj_set_style_bg_color(c, st_c->accent, 0);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(c, CURSOR_W / 2, 0);
+    lv_obj_add_event_cb(c, timer_gone, LV_EVENT_DELETE, lv_timer_create(blink, CURSOR_BLINK_MS, c));
+    return c;
+}
+
+lv_obj_t *st_typed(lv_obj_t *parent, const char *value, const char *after, const char *hint, int size, st_typed_t how) {
+    lv_obj_t *g = lv_obj_create(parent);
     lv_obj_remove_style_all(g);
     lv_obj_set_clickable(g, false);                 /* words: a touch on them is the button's under them */
+    lv_obj_set_scrollable(g, false);
     lv_obj_set_size(g, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_text_font(g, st_font(size), 0);
-    st_span(g, value, st_c->ink, size);
-    if (cursor) {
-        st_span(g, "|", st_c->accent, size);
+    lv_obj_set_flex_flow(g, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(g, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(g, 3, 0);
+    if (value[0]) {
+        lv_obj_t *l = st_line(g, value, size, st_c->ink, 0);
+        if (how == ST_TYPED_KEPT) {
+            lv_obj_set_style_bg_color(l, st_c->current, 0);
+            lv_obj_set_style_bg_opa(l, LV_OPA_COVER, 0);
+        }
     }
-    if (after && after[0]) {
-        st_span(g, after, st_c->ink, size);
+    if (how != ST_TYPED_CLOSED) {
+        cursor(g, size);
+    }
+    if (!value[0] && hint) {
+        st_line(g, hint, size, st_c->caption, 0);
+    } else if (after && after[0]) {
+        st_line(g, after, size, st_c->ink, 0);
     }
     return g;
 }
 
+void st_input_look(lv_obj_t *obj, bool open) {
+    lv_obj_set_style_bg_color(obj, open ? st_c->panel : st_c->card, 0);
+    lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(obj, open ? INPUT_BORDER : 0, 0);
+    lv_obj_set_style_border_color(obj, st_c->accent, 0);
+    lv_obj_set_style_border_opa(obj, LV_OPA_COVER, 0);
+}
+
+/* Words longer than their room show their end, where the cursor is */
+static const char *tail(const char *words, int size, int room, char *out, size_t len) {
+    if (st_text_width(words, size) <= room) {
+        return words;
+    }
+    const char *from = words;
+    do {
+        from++;
+        while ((*from & 0xC0) == 0x80) {
+            from++;                                 /* not from within a letter */
+        }
+        snprintf(out, len, "\xe2\x80\xa6%s", from);
+    } while (*from && st_text_width(out, size) > room);
+    return out;
+}
+
+lv_obj_t *st_input_within(lv_obj_t *parent, const char *value, const char *unit, const char *after, int size, bool kept) {
+    lv_obj_t *line = lv_obj_create(parent);
+    lv_obj_remove_style_all(line);
+    lv_obj_set_clickable(line, false);
+    lv_obj_set_scrollable(line, false);
+    lv_obj_set_size(line, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(line, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(line, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_t *box = lv_obj_create(line);
+    lv_obj_remove_style_all(box);
+    lv_obj_set_clickable(box, false);
+    lv_obj_set_scrollable(box, false);
+    lv_obj_set_size(box, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    st_input_look(box, true);
+    lv_obj_set_style_radius(box, 10, 0);
+    lv_obj_set_style_pad_hor(box, 8, 0);
+    st_typed(box, value, unit, NULL, size, kept ? ST_TYPED_KEPT : ST_TYPED_OPEN);
+    if (after && after[0]) {
+        st_line(line, after, size, st_c->ink, 0);
+    }
+    return line;
+}
+
+/* An input box and what it was made with: the keys reaching it open it, leaving it close it (st_nav) */
+typedef struct {
+    st_input_t in;
+    char words[6][72];
+    int w;
+} input_t;
+
+static void input_fill(lv_obj_t *box) {
+    const input_t *s = lv_obj_get_user_data(box);
+    const st_input_t *in = &s->in;
+    const int room = s->w - 2 * 20;
+    char cut[96];
+    const st_typed_t how = !in->open ? ST_TYPED_CLOSED : in->kept ? ST_TYPED_KEPT : ST_TYPED_OPEN;
+    st_empty(box);
+    st_input_look(box, in->open);
+    const lv_color_t name = in->open ? st_c->accent : in->over ? st_c->caption : st_c->ink;
+    if (in->over) {
+        lv_obj_t *col = st_stacked(box, 20 - (in->open ? INPUT_BORDER : 0));
+        lv_obj_set_style_pad_row(col, 2, 0);
+        if (in->refused) {
+            st_tag_tight(col, in->refused, ST_CAP);
+        } else {
+            st_line(col, in->caption, ST_CAP, name, room);
+        }
+        st_typed(col, tail(in->value, ST_VALUE, room, cut, sizeof cut), in->unit, in->hint, ST_VALUE, how);
+        return;
+    }
+    const int edge = 20 - (in->open ? INPUT_BORDER : 0);
+    if (!in->caption) {                                 /* words alone, from the left */
+        const char *v = tail(in->value, ST_BODY, room - (in->sub ? 100 : 0), cut, sizeof cut);
+        lv_obj_align(st_typed(box, v, in->unit, in->hint, ST_BODY, how), LV_ALIGN_LEFT_MID, edge, 0);
+        if (in->sub) {
+            lv_obj_align(st_line(box, in->sub, ST_CAP, st_c->caption, 0), LV_ALIGN_RIGHT_MID, -edge, 0);
+        }
+        return;
+    }
+    lv_obj_align(st_line(box, in->caption, ST_BODY, name, 0), LV_ALIGN_LEFT_MID, edge, 0);
+    lv_obj_t *right = lv_obj_create(box);
+    lv_obj_remove_style_all(right);
+    lv_obj_set_size(right, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_clickable(right, false);
+    lv_obj_set_event_bubble(right, true);
+    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(right, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
+    lv_obj_set_style_pad_row(right, 2, 0);
+    st_typed(right, tail(in->value, ST_VALUE, room - st_text_width(in->caption, ST_BODY) - 40, cut, sizeof cut), in->unit,
+             in->hint, ST_VALUE, how);
+    if (in->sub && in->sub[0]) {
+        st_line(right, in->sub, ST_CAP, st_c->caption, 0);
+    }
+    lv_obj_align(right, LV_ALIGN_RIGHT_MID, -edge, 0);
+}
+
+static void input_gone(lv_event_t *e) {
+    lv_free(lv_event_get_user_data(e));
+}
+
+lv_obj_t *st_input(lv_obj_t *parent, int x, int y, int w, int h, const st_input_t *in) {
+    lv_obj_t *box = st_card(parent, x, y, w, h, st_c->card, true);
+    input_t *s = lv_malloc(sizeof *s);
+    s->in = *in;
+    s->w = w;
+    const char **words[6] = {&s->in.caption, &s->in.value, &s->in.unit, &s->in.hint, &s->in.sub, &s->in.refused};
+    for (int i = 0; i < 6; i++) {                       /* its own: the page's are gone once it is made */
+        st_copy(s->words[i], sizeof s->words[i], *words[i] ? *words[i] : "");
+        *words[i] = *words[i] || i == 1 ? s->words[i] : NULL;
+    }
+    lv_obj_set_user_data(box, s);
+    lv_obj_set_user_flag(box, ST_INPUT_FLAG, true);
+    lv_obj_add_event_cb(box, input_gone, LV_EVENT_DELETE, s);
+    input_fill(box);
+    return box;
+}
+
+bool st_input_is(lv_obj_t *obj) {
+    return lv_obj_get_user_flag(obj, ST_INPUT_FLAG);
+}
+
+void st_input_keys(lv_obj_t *input, bool here) {
+    input_t *s = lv_obj_get_user_data(input);
+    if (s->in.open != here && !(s->in.open && s->in.held)) {
+        s->in.open = here;
+        input_fill(input);
+    }
+}
+
 lv_obj_t *st_field_row(lv_obj_t *parent, int x, int y, int w, int h, const char *caption, const char *value,
-                       const char *sub, bool current, bool typing) {
-    lv_obj_t *r = st_card(parent, x, y, w, h, current ? st_c->current : st_c->card, true);
-    lv_obj_t *c = st_line(r, caption, ST_BODY, st_c->ink, 0);
-    lv_obj_align(c, LV_ALIGN_LEFT_MID, 20, 0);
+                       const char *sub) {
+    lv_obj_t *r = st_card(parent, x, y, w, h, st_c->card, true);
+    lv_obj_align(st_line(r, caption, ST_BODY, st_c->ink, 0), LV_ALIGN_LEFT_MID, 20, 0);
     lv_obj_t *right = lv_obj_create(r);
     lv_obj_remove_style_all(right);
     lv_obj_set_size(right, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
@@ -361,18 +529,7 @@ lv_obj_t *st_field_row(lv_obj_t *parent, int x, int y, int w, int h, const char 
     lv_obj_set_flex_flow(right, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(right, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
     lv_obj_set_style_pad_row(right, 2, 0);
-    /* the value's unit after the cursor: "290|°" */
-    const char *unit = value;
-    while (*unit && ((*unit >= '0' && *unit <= '9') || *unit == '.' || *unit == '-')) {
-        unit++;
-    }
-    char num[24];
-    snprintf(num, sizeof num, "%.*s", (int)(unit - value), value);
-    if (typing) {
-        st_typed(right, num, unit, ST_VALUE, true);
-    } else {
-        st_line(right, value, ST_VALUE, st_c->ink, 0);
-    }
+    st_line(right, value, ST_VALUE, st_c->ink, 0);
     if (sub && sub[0]) {
         st_line(right, sub, ST_CAP, st_c->caption, 0);
     }
@@ -417,10 +574,6 @@ static void dots_step(lv_timer_t *t) {
     }
 }
 
-static void dots_gone(lv_event_t *e) {
-    lv_timer_delete(lv_event_get_user_data(e));
-}
-
 lv_obj_t *st_dots(lv_obj_t *parent, int size, lv_color_t colour) {
     lv_obj_t *row = lv_obj_create(parent);
     lv_obj_remove_style_all(row);
@@ -435,7 +588,7 @@ lv_obj_t *st_dots(lv_obj_t *parent, int size, lv_color_t colour) {
     }
     lv_obj_set_user_data(row, (void *)(intptr_t)0);
     lv_timer_t *t = lv_timer_create(dots_step, 400, row);
-    lv_obj_add_event_cb(row, dots_gone, LV_EVENT_DELETE, t);
+    lv_obj_add_event_cb(row, timer_gone, LV_EVENT_DELETE, t);
     return row;
 }
 
