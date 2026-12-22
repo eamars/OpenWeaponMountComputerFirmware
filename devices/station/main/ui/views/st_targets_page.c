@@ -389,7 +389,8 @@ static void target_detail(lv_obj_t *scr, const st_stage_t *st, double ref, bool 
     st_hold_t h;
     char hw[32] = "\xe2\x80\x93";
     if (range.set && range.value > 0 && w.known &&
-        st_holds_for(match_range_m(range), w.speed_ms, w.gust_ms, w.from_deg - st_data_line(st, s_t.open, NULL), &h)) {
+        st_holds_for(match_range_m(range), t->inclination_deg, w.speed_ms, w.gust_ms,
+                     w.from_deg - st_data_line(st, s_t.open, NULL), &h)) {
         char wind[16];
         st_data_hold_words(h.right, h.wind, wind, sizeof wind);
         snprintf(hw, sizeof hw, "%.1f\xc2\xa0\xc2\xa0%s", h.drop, wind);

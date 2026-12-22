@@ -104,6 +104,7 @@ REPLY_PREFIXES = {
     "tile": "@ok tile=",
     "rot": "@ok rot=",
     "wifi": "@ok wifi=",
+    "holds": "@ok holds",
     "save": "@ok save",
     "idle": "@ok idle",
     "wake": "@ok wake",

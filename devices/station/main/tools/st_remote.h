@@ -9,6 +9,7 @@
  * time [set YYYY-MM-DD HH:MM], beep [hz ms], keyboard, touch [burst <x> <y> <n> <ms>] (its counts; n quick taps queued
  * as a finger's); the Kestrel: kestrel [find | pick <i> | guns | receive | stop]; the weather and the wind in use, their
  * source and the Kestrel's stream: weather [kestrel | hand];
+ * holds <range> [inclination [wind [gust [from]]]] (one shot's holds, as the unit's solve);
  * Wi-Fi and the update: wifi [on | off], ota [check | install].
  */
 #pragma once

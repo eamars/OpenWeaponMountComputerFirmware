@@ -684,7 +684,7 @@ def B1():
 def send_card(x, y, state="send", time="08:42", moved="0.2", w=ACT_W):
     """The stage's step to the rifle, the last of its actions, in each of its states: a plain card (35.21: no main
     action), its words the state."""
-    words = {"wind": ("Wind", "then Send"), "send": ("Send", "to the rifle"),
+    words = {"weather": ("Weather", "then Send"), "wind": ("Wind", "then Send"), "send": ("Send", "to the rifle"),
              "waiting": ("Waiting" + kit.WORKING, "Pull on the rifle"),
              "on": (f"{kit.CHECK_INLINE} On the rifle", f"since {time}"), "again": ("Send again", f"holds moved {moved}"),
              "ranges": ("Ranges", "then Send"), "change": ("Change", "to put it right"),
@@ -767,13 +767,14 @@ def stage_framed(state="send", targets=kit.PORT, name="Stage 4 • Port holes", 
 
 def send_states():
     """Send in each of its states, at an action's size."""
-    cells = [("ranges", "A range missing"), ("wind", "No wind at all yet"), ("send", "Whole, not on the rifle"),
+    cells = [("ranges", "A range missing"), ("weather", "No temperature, or no pressure"),
+             ("wind", "No wind at all yet"), ("send", "Whole, not on the rifle"),
              ("waiting", "Sent: taken on Pull"), ("on", "On the rifle"), ("again", "On the rifle, wind moved"),
              ("change", "Can't be planned"), ("rows", "More rows than the rifle's card"),
              ("nolink", "The rifle's link down")]
     out = ""
     for i, (st, cap) in enumerate(cells):
-        x, y = (i % 3) * (ACT_W + 40), (i // 3) * 148
+        x, y = (i % 4) * (ACT_W + 20), (i // 4) * 148
         out += (f'<div style="position:absolute;left:{x}px;top:{y}px;width:{ACT_W}px;font:600 14px Inter,sans-serif;'
                 f'color:#55555a">{cap}</div>')
         out += (f'<div style="position:absolute;left:{x}px;top:{y + 24}px">' +

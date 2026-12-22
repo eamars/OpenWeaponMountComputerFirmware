@@ -16,10 +16,10 @@ to have.
 |---|---|---|---|
 | 1 | ~~Weather by hand~~ built 2026-12-22 (below) | | |
 | 2 | ~~Weather and wind from the Kestrel~~ built 2026-12-22 (below); the real Kestrel is in 16 | | |
-| 3 | **The resolver's care, shared:** moved out of the unit's `ballistics.c` into `components/`, the same holds before and after | 1 | A rifle unit on a USB cable, to prove it |
-| 4 | **The station's holds:** drop and wind on the stage, the targets, the plan and Send, equal to the unit's to 0.1 mil | 1 | 3 |
-| 5 | **The unit's memory with Bluetooth on** while it is awake: decides whether its link stays open or opens for each job | 1 | A rifle unit on a USB cable |
-| 6 | **The link's protocol approved** ([link.md](link.md)) | 1 | The owner, best after 5 |
+| 3 | ~~The resolver's care, shared~~ built 2026-12-22 (below) | | |
+| 4 | ~~The station's holds~~ built 2026-12-22 (below); Send waits for the link (9) | | |
+| 5 | ~~The unit's memory with Bluetooth on~~ measured 2026-12-22 ([link.md](link.md), Measured first): there is room for the link to stay open while the unit is awake | | |
+| 6 | **The link's protocol approved** ([link.md](link.md)), its link open while the unit is awake | 1 | The owner |
 | 7 | **The unit's screens for the link:** the question before it links, its Station row, Pull from a station, the stage's time | 1 | 5, then drawn, then the owner's approval |
 | 8 | **The link's shared part and the unit's side,** proven with a PC as the station | 1 | 5, 6, 7 and a rifle unit |
 | 9 | **The station's side of the link:** Send reaches the rifle, Waiting for Pull, On the rifle | 1 | 8 |
@@ -88,6 +88,8 @@ its board not yet approved.
 | A page that changes by itself waits for the finger to lift: the button under it was made again and its tap lost | | On the Tab5: 7 of 14 finger-long taps were taken on the Power page, now 14 of 14 |
 | The page behind a dialog blurred whole, once, as it opens; the remote control's snap is what the panel shows | | On the Tab5, read from the panel's memory: no edges; it opens in 0.30 s |
 | The shared Wi-Fi service on the unit: its own network kept, joined, lost and found again, the switch, the window running out; idle, wake, rotation | | On owmc-3861330 over USB (v1.5.0-206), no restart; `state_change` passes but for the 70 KB mark for the largest DMA block, which reads 63 KB on the build before too. Not tried: the phone's set-up, and on battery |
+| The resolver's care, one for every device (`components/resolver`, `resolver_rifle`): one caller at a time, the rifle in use kept through a gun only looked at | | On owmc-3861330: 64 shots over its four rifles, level and 15 degrees up, 50 to 1200 m, and its stage with each: every digit as before |
+| **The station's holds:** drop, wind and gust on the stage, the targets, the plan and the match's cards, for the rifle and the weather in use, a target's angle up or down included; none without a temperature and a pressure (the stage then leads to Weather) | 35.1, 35.2, 35.3, 35.10 | On the Tab5, against the unit with the same rifle and weather: 27 shots, 50 to 1200 m, level, 15 up and 10 down: within 0.01 mil to 500 m, 0.03 at 1200. A build without the resolver shows none, as before |
 | The loader: apps from the card, the station and M5Stack's demo; a copy cut short recovered; each app's settings kept | | On the Tab5 |
 | Applications: the loader's list with each app's details, the station's row in Settings that opens it, the app in use saved to the card before another takes its place | | On the Tab5, in Standard; the other skins, no card and nothing to start on a PC |
 | The match file, format 2, read and drawn | | On a PC, the owner's 48 files; one on the Tab5 |

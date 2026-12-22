@@ -109,13 +109,14 @@ static void holds_key(const st_stage_t *st, int i, double wind, double gust, dou
     st_hold_t h;
     double line = st_data_line(st, i, NULL);
     if (!st->t[i].range.set || st->t[i].bad_range ||
-        !st_holds_for(match_range_m(st->t[i].range), wind, gust, from - line, &h)) {
+        !st_holds_for(match_range_m(st->t[i].range), st->t[i].inclination_deg, wind, gust, from - line, &h)) {
         snprintf(out, n, "-");
         return;
     }
-    char side[16];
+    char side[8], second[8];
     st_data_hold_words(h.right, h.wind, side, sizeof side);
-    snprintf(out, n, "%.1f %s %.1f", h.drop, side, h.gust);
+    st_data_gust_words(&h, second, sizeof second);
+    snprintf(out, n, "%.1f %s %s", h.drop, side, second);
 }
 
 bool st_data_has_stage(int i) {
@@ -153,6 +154,7 @@ void st_data_stage(int i, st_stage_t *out) {
                 o->has_bearing = true;
                 o->bearing_deg = b;
                 o->aimed = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(a, "aimed"));
+                o->inclination_deg = o->aimed ? num(a, "inclination_deg", 0) : 0;
             }
         }
         if (o->range.set) {
@@ -211,12 +213,12 @@ void st_data_stage(int i, st_stage_t *out) {
     out->change_unsent = change_unsent && out->sent;
 
     bool bad = false, reach = false;
-    st_wind_t wnow = st_platform_wind();
+    const bool air = st_holds_air();                    /* without it nothing says what is out of reach */
     for (int k = 0; k < out->n; k++) {
         bad |= out->t[k].bad_range;
         st_hold_t h;
-        reach |= out->t[k].range.set && !out->t[k].bad_range &&
-                 st_holds_for(match_range_m(out->t[k].range), wnow.speed_ms, wnow.gust_ms, 90, &h);
+        reach |= !air || (out->t[k].range.set && !out->t[k].bad_range &&
+                          st_holds_for(match_range_m(out->t[k].range), out->t[k].inclination_deg, 0, 0, 0, &h));
     }
     if (out->cant[0]) {
         out->state = ST_STATE_CANT;
@@ -247,6 +249,8 @@ void st_data_stage(int i, st_stage_t *out) {
         out->state = ST_STATE_FIND;
     } else if (!reach) {
         out->state = ST_STATE_BEYOND;
+    } else if (!air) {
+        out->state = ST_STATE_PLAN;                     /* no drops until there is a temperature and a pressure */
     } else {
         bool aimed = true;
         for (int k = 0; k < out->n; k++) {
@@ -1001,13 +1005,15 @@ int st_data_rows(const st_stage_t *st, st_row_t *rows) {
         const st_target_t *t = &st->t[i];
         double line = st_data_line(st, i, NULL);
         if (!w.known || !t->range.set || t->pulled || t->bad_range ||
-            !st_holds_for(match_range_m(t->range), w.speed_ms, w.gust_ms, w.from_deg - line, &r->h)) {
+            !st_holds_for(match_range_m(t->range), t->inclination_deg, w.speed_ms, w.gust_ms, w.from_deg - line,
+                          &r->h)) {
             continue;
         }
         r->has = true;
-        char wind[16];
+        char wind[8], gust[8];
         st_data_hold_words(r->h.right, r->h.wind, wind, sizeof wind);
-        snprintf(r->key, sizeof r->key, "%.1f %s %.1f", r->h.drop, wind, r->h.gust);
+        st_data_gust_words(&r->h, gust, sizeof gust);
+        snprintf(r->key, sizeof r->key, "%.1f %s %s", r->h.drop, wind, gust);
         for (int k = 0; k < i && !r->letter; k++) {
             if (rows[k].has && strcmp(rows[k].key, r->key) == 0) {
                 r->letter = rows[k].letter;
@@ -1022,6 +1028,14 @@ int st_data_rows(const st_stage_t *st, st_row_t *rows) {
 
 void st_data_hold_words(bool right, double mil, char *out, size_t len) {
     snprintf(out, len, "%c%.1f", right ? 'R' : 'L', mil);
+}
+
+void st_data_gust_words(const st_hold_t *h, char *out, size_t len) {
+    if (h->gust_right != h->right) {
+        st_data_hold_words(h->gust_right, h->gust, out, len);
+    } else {
+        snprintf(out, len, "%.1f", h->gust);
+    }
 }
 
 void st_data_range_words(match_range_t r, bool plain, char *out, size_t len) {

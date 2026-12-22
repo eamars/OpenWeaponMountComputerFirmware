@@ -392,6 +392,24 @@ the rifle's `countdown` is what both show.
   largest DMA block against the build before, with `state_change` and `layer_tour --min-largest-dma 70000`. With the
   Kestrel's Stream up, `layer_tour`'s mark fails today (ADR-026). If it fails here too, the unit opens its link only
   for a job (Pull, an armed timer, a linking page). The protocol allows that: nothing in it needs a standing link.
+
+  **Measured 2026-12-22** on `owmc-3861330` (v1.5.0-206 with room for three connections; this service, open while awake
+  and closed at idle; a PC connected, sending 1 KB every 2 s and taking a line a second; Wi-Fi on):
+
+  | Internal RAM | Bluetooth off | On, a device connected |
+  |---|---|---|
+  | Free, steady | 147 KB | 113 KB |
+  | Free, the lowest | 136 KB | 110 KB |
+  | Largest DMA block, steady | 70 KB | 39 KB |
+  | Largest DMA block, the lowest (after a wake) | 57 KB | 32 KB |
+  | The largest piece anything asked for | 8.8 KB (idle's task) | 9.4 KB (Bluetooth's own start) |
+
+  `layer_tour`, `state_change` with its three idles and wakes, a snap over Wi-Fi and a check for an update all did their
+  work: no request for memory failed, no restart; the PC was connected again 9 to 10 s after each wake. The 70 KB mark
+  fails with Bluetooth on, and with it off in this build: it was set when that much was free, and nothing asks for a
+  piece a seventh of it. **Proposed: the link stays open while the unit is awake,** and the mark becomes 20 KB, twice
+  the largest piece asked for. Not measured: two devices connected at once (one cost nothing over none, as the stack
+  takes its room for three at its start), and what the open link costs the battery.
 - **The Kestrel beside the link on the unit.** Whether the owner's Kestrel still takes the unit as its HUD with the
   link's service in the same table. If not, the link closes while a Kestrel job runs. A rifle with a station needs no
   Kestrel job; the case that needs both is the Kestrel's Stream with the Companion.

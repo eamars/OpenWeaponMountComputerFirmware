@@ -21,7 +21,7 @@ typedef enum {
     ST_STATE_ON,        /* the one stage the rifle holds */
     ST_STATE_AGAIN,     /* on the rifle, and the wind moved its holds since: Send again */
     ST_STATE_SENT,      /* sent before, shot and done */
-    ST_STATE_PLAN,      /* no holds to work out (no rifle, or no resolver): the stage as printed */
+    ST_STATE_PLAN,      /* no holds to work out (no rifle, no weather, or no resolver): the stage as printed */
     ST_STATE_CANT,      /* the file makes it impossible to plan (no number, a shot at a target it lacks): Can't plan */
     ST_STATE_CHECK,     /* a range nobody can shoot: Check range */
     ST_STATE_BEYOND,    /* every target past the rifle's reach: Beyond reach */
@@ -34,6 +34,7 @@ typedef struct {
     bool has_bearing;
     double bearing_deg;         /* from north, as the unit's compass gives it */
     bool aimed;                 /* aimed with the station; else typed */
+    double inclination_deg;     /* above the shooter, below negative, as it was aimed; 0 until then */
     bool pulled;                /* taken out at the match (35.7): kept in the table, struck through, not on the rifle */
     bool bad_range;             /* a range nobody can shoot (not 1 to 3000 m): kept as written, no holds */
 } st_target_t;
@@ -193,6 +194,9 @@ int st_data_rows(const st_stage_t *st, st_row_t *rows);
 
 /* A wind hold as the screens and the reading write it: "R0.6", "L1.2" (its side, mil to a tenth) */
 void st_data_hold_words(bool right, double mil, char *out, size_t len);
+
+/* The gust's hold after it, as the unit writes it: "0.9", its side only where it is not the wind's, "R0.8" */
+void st_data_gust_words(const st_hold_t *h, char *out, size_t len);
 
 /* A range as printed, to check against the paper: "113 m", "412 yd", "≈488 m" when approximate (`plain`:
  * "~488 m", for an agent); "?" when there is none */

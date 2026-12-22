@@ -50,8 +50,8 @@ static int rows_of(int stage, plan_row_t *rows) {
             }
             rows[i].range_m = match_range_m(t->range);
             double line = st_data_line(&st, k, NULL);
-            rows[i].known = w.known && st_holds_for(rows[i].range_m, w.speed_ms, w.gust_ms, w.from_deg - line,
-                                                    &rows[i].dope);
+            rows[i].known = w.known && st_holds_for(rows[i].range_m, t->inclination_deg, w.speed_ms, w.gust_ms,
+                                                    w.from_deg - line, &rows[i].dope);
         }
     }
     return n;

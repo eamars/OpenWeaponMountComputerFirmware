@@ -27,6 +27,7 @@
 #include "rc_snap.h"
 #include "firmware_check.h"
 #include "st_board.h"
+#include "st_holds.h"
 #include "st_c6.h"
 #include "st_kestrel.h"
 #include "st_keyboard.h"
@@ -565,6 +566,41 @@ static void wifi_reply(void *arg) {
           heard, known, n > 0 ? nets[0].strength : 0, (int)st_platform_network_joining(of));
 }
 
+/* One shot's holds with the rifle and the weather in use, signed as the unit's `solve` says them (up and right negative),
+ * to a thousandth: the two devices compared. How long it took, the resolver alone (us=), when it was not already kept */
+static struct {
+    double range_m, inclination_deg, wind_ms, gust_ms, from_deg;
+} s_shot;
+
+static void holds_reply(void *arg) {
+    (void)arg;
+    st_hold_t h = {0};
+    const int64_t t = esp_timer_get_time();
+    const bool has = st_holds_for(s_shot.range_m, s_shot.inclination_deg, s_shot.wind_ms, s_shot.gust_ms, s_shot.from_deg, &h);
+    const int us = (int)(esp_timer_get_time() - t);
+    if (!has) {
+        reply("@ok holds none rifle=%d air=%d", st_holds_present(), st_holds_air());
+        return;
+    }
+    reply("@ok holds elevation=%.3f wind=%.3f gust=%.3f us=%d", -h.drop, h.right ? -h.wind : h.wind,
+          h.gust_right ? -h.gust : h.gust, us);
+}
+
+static void cmd_holds(int argc, char **argv) {
+    if (argc < 2 || argc > 6) {
+        reply("@err holds <range m> [inclination deg [wind m/s [gust m/s [from deg]]]]");
+        return;
+    }
+    memset(&s_shot, 0, sizeof s_shot);
+    double *to[] = {&s_shot.range_m, &s_shot.inclination_deg, &s_shot.wind_ms, &s_shot.gust_ms, &s_shot.from_deg};
+    for (int i = 1; i < argc; i++) {
+        *to[i - 1] = atof(argv[i]);
+    }
+    if (!in_lvgl(holds_reply, NULL)) {
+        reply("@err busy");
+    }
+}
+
 static void cmd_wifi(int argc, char **argv) {
     if (argc == 2 && (strcmp(argv[1], "on") == 0 || strcmp(argv[1], "off") == 0)) {
         st_platform_wifi_on(strcmp(argv[1], "on") == 0);
@@ -656,6 +692,8 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         cmd_weather(argc, argv);
     } else if (strcmp(argv[0], "wifi") == 0) {
         cmd_wifi(argc, argv);
+    } else if (strcmp(argv[0], "holds") == 0) {
+        cmd_holds(argc, argv);
     } else if (strcmp(argv[0], "ota") == 0) {
         cmd_ota(argc, argv);
     } else if (strcmp(argv[0], "keyboard") == 0) {

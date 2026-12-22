@@ -1310,8 +1310,10 @@ static st_api_reply_t station(const char *host) {
     cJSON_AddBoolToObject(o, "resolver", resolver);
     cJSON_AddStringToObject(o, "holds", !resolver ? "none: this station is built without the ballistic resolver; it "
                                                     "plans everything but the holds"
-                                      : st_holds_present() ? "worked out for the rifle in use"
-                                                           : "none until a rifle is in use: Rifles, on the station");
+                                      : !st_holds_present() ? "none until a rifle is in use: Rifles, on the station"
+                                      : !st_holds_air() ? "none until there is a temperature and a pressure: Weather, on "
+                                                          "the station"
+                                                        : "worked out for the rifle in use");
     double free_gb, total_gb;
     cJSON *card = cJSON_AddObjectToObject(o, "card");
     if (st_platform_card_space(&free_gb, &total_gb)) {

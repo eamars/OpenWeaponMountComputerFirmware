@@ -122,6 +122,16 @@ st_rifle_t *st_rifles_list(bool removed, int *n) {
     return l->at;
 }
 
+static volatile uint32_t s_changes;             /* counted by whichever task keeps a rifle; read by the one that shows it */
+
+uint32_t st_rifles_changes(void) {
+    return s_changes;
+}
+
+static void changed(void) {
+    s_changes = s_changes + 1;
+}
+
 bool st_rifles_in_use(st_rifle_t *out) {
     char name[48];
     return st_platform_setting("rifle", name, sizeof name) && load(name, false, out);
@@ -165,6 +175,7 @@ bool st_rifles_use(const char *name) {
         set_field(name, false, "used", today);
     }
     st_platform_set_setting("rifle", name);
+    changed();
     return true;
 }
 
@@ -249,6 +260,7 @@ bool st_rifles_keep(const uint8_t *record, size_t len, const char *source, char 
     cJSON_Delete(j);
     if (ok) {
         st_platform_set_setting("rifle", file);
+        changed();
         st_copy(name, name_len, file);
     }
     return ok;
@@ -294,6 +306,7 @@ bool st_rifles_remove_all(void) {
     }
     free(names);
     st_platform_set_setting("rifle", "");
+    changed();
     return ok;
 }
 

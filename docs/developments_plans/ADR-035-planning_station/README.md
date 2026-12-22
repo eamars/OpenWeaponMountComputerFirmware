@@ -453,6 +453,13 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   list's end, so it can still be forgotten. The firmware's update moved from Wi-Fi to This station, and the station's name
   on the network with it. The unit keeps its one network as before: a device says whether it keeps its own
   (`wifi_port_keeps_networks`), and none of this runs on one that does not.
+- **The station's holds** (built 2026-12-22). Both devices reach the resolver through the same care (`resolver_rifle`),
+  with the same inputs, so they agree. Three things came out of it. A target aimed at had its angle up or down kept and
+  never used: it is now, as on the unit. Without a temperature or a pressure there are no holds: an air only assumed would
+  give drops that look like any others, so the stage's next step is Weather, then Send, as it is Wind, then Send without a
+  wind; a card then says nothing, not "Drops ready". And the gust took the wind's side: with no wind and a gust from the
+  right the bullet's drift made both read left ("L0.0 /0.8"). It has its own now, written as the unit writes it, the
+  letter only where it differs ("L0.0 /R0.8").
 - **One look, one part** (the owner, 2026-12-22: "I don't want you to have different symbol for different view. The same
   code should be reused everywhere"). Each of these is one part of `st_kit` now, drawn the same on every page: on or off is
   the switch, no longer a word (USB-A power had one); work under way is the three dots, no longer an ellipsis on some
@@ -1255,10 +1262,8 @@ The unit's code does it already, and is shared rather than copied: the parts the
 3. **Its holds:** the rifle in use given to the resolver, the dope worked out on the station and sent to the rifle.
    Its first change (the owner, 2026-12-21): the unit's care of the resolver moves out of `ballistics.c` into the
    shared part, and both devices use it. The resolver holds one rifle for every solve, so one task talks to it at a
-   time, and a gun only looked at (a Kestrel's guns listed) leaves the rifle in use in it. The station's own reading
-   of a gun (`st_holds_decode`) keeps neither yet: after a Kestrel's guns are listed the resolver holds the last one
-   listed, which shows nowhere while the station works out no holds. Proven on a unit, the same holds before and
-   after, before the station's holds are built on it.
+   time, and a gun only looked at (a Kestrel's guns listed) leaves the rifle in use in it. Built and proven 2026-12-22:
+   on a unit every hold as before, then the station's holds on it, equal to the unit's (progress.md).
 
 Built before the Tab5 came (2026-12-21), proven on a PC and, for the shared code, on a unit:
 - **The card:** every file the station keeps is written whole under a new name and then takes the old one's place, and
