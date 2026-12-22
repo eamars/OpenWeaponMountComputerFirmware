@@ -44,7 +44,7 @@ static bool keep_typed(const st_stage_t *st) {
             st_own_size(s_open, v);
         }
     }
-    s_n.typed[0] = s_n.refused[0] = 0;
+    st_number_clear(&s_n);
     return true;
 }
 
@@ -101,7 +101,7 @@ static void calls_tap(void *arg) {
 static void remove_tap(void *arg) {
     (void)arg;
     st_stage_t st;
-    s_n.typed[0] = s_n.refused[0] = 0;
+    st_number_clear(&s_n);
     st_own_remove(s_open);
     st_data_stage(0, &st);
     s_open = s_open < st.n ? s_open : st.n - 1;
@@ -156,7 +156,7 @@ static void target_row(lv_obj_t *list, const st_stage_t *st, int i) {
     char v[16], words[40];
     kept_words(t, F_RANGE, v, sizeof v);
     if (typing) {
-        st_input_within(col, st_number_shown(&s_n, F_RANGE, v), " m", "", ST_BODY, !s_n.typed[0]);
+        st_input_within(col, st_number_shown(&s_n, F_RANGE, v), " m", "", ST_BODY, st_number_kept(&s_n));
     } else if (t->range.set) {
         st_data_range_words(t->range, false, words, sizeof words);
         st_line(col, words, ST_BODY, st_c->ink, 0);
@@ -236,7 +236,7 @@ static void make_body(lv_obj_t *scr, int arg) {
     lv_obj_t *size = st_input(scr, ST_DETAIL_X, ST_BODY_Y + STEP, ST_DETAIL_W, 96, &(st_input_t){
         .caption = "Plate's width", .value = st_number_shown(&s_n, F_SIZE, v), .unit = v[0] || typing ? " mm" : NULL,
         .hint = typing ? NULL : "not given", .sub = mm > 0 && m > 0 && !typing ? sub : NULL, .open = typing,
-        .kept = !s_n.typed[0], .held = typing});
+        .kept = st_number_kept(&s_n), .held = typing});
     st_on_tap(size, size_tap, NULL);
     kept_words(t, s_n.field == F_SIZE ? F_SIZE : F_RANGE, v, sizeof v);
     st_number_pad_typed(&s_n, v);
@@ -305,14 +305,14 @@ static bool page_key(uint32_t k, int arg) {
     if (!st_data_own()) {
         return false;
     }
-    const bool digit = (k >= '0' && k <= '9') || k == '.' || k == LV_KEY_BACKSPACE;
-    if (digit && s_n.field < 0) {
+    const bool digit = st_number_types(k);
+    if (digit && !st_key_deletes(k) && s_n.field < 0) {
         st_number_open(&s_n, F_RANGE);          /* a number typed with nothing open: the open target's range */
         st_nav_refresh();
         key(k);
         return true;
     }
-    if (digit || (s_n.field >= 0 && (k == LV_KEY_ENTER || (k == LV_KEY_ESC && (s_n.typed[0] || !st_platform_keyboard()))))) {
+    if (s_n.field >= 0 && (digit || k == LV_KEY_ENTER || (k == LV_KEY_ESC && (!st_number_kept(&s_n) || !st_platform_keyboard())))) {
         key(k);
         return true;
     }

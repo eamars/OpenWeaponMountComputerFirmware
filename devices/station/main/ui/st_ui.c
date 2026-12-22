@@ -174,6 +174,12 @@ static void sleep_watch(lv_timer_t *t) {
     }
 }
 
+/* The keyboard's first light in the skin's colour, dark with the screen */
+static void light_watch(lv_timer_t *t) {
+    (void)t;
+    st_platform_keyboard_light(s_sleep_cover ? 0 : st_c->led);
+}
+
 /* The keyboard's keys, taken in the LVGL task. The key that wakes the screen does nothing else, as the touch that
  * does; the keyboard plugged in or taken off redraws the page, the screen's keypad going or coming */
 static void key_watch(lv_timer_t *t) {
@@ -271,13 +277,14 @@ void st_ui_start(void) {
     st_nav_register(&st_page_load);
     st_nav_register(&st_page_change);
     st_nav_register(&st_page_plan);
+    st_frame_on_corner(st_corner_open);
     st_data_on_change(data_changed);
     lv_timer_create(wind_watch, 1000, NULL);
     lv_timer_create(sleep_watch, 1000, NULL);
     lv_timer_create(supply_watch, 1000, NULL);
     lv_timer_create(wifi_watch, 1000, NULL);
     lv_timer_create(key_watch, 15, NULL);
+    lv_timer_create(light_watch, 250, NULL);
     lv_timer_create(rifle_watch, 250, NULL);
-    /* the first page, and the match over it when one is loaded (35.0) */
-    st_nav_start(&st_page_home, st_data_match() ? &st_page_match : NULL, 0);
+    st_nav_start(&st_page_home, NULL, 0);
 }

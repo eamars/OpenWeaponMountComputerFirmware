@@ -33,20 +33,6 @@ void mem_diag_log_checkpoint(const char *checkpoint) {
     );
 }
 
-// Runs in any context, including ISRs and critical sections: no allocation, ROM printing only
-static void IRAM_ATTR mem_diag_alloc_failed_hook(size_t size, uint32_t caps, const char *function_name) {
-    esp_rom_printf(DRAM_STR("alloc_failed: size=%u caps=0x%08x func=%s\n"),
-                   (unsigned) size, (unsigned) caps, function_name);
-    esp_backtrace_print(8);
-}
-
-void mem_diag_install_alloc_failure_hook(void) {
-    esp_err_t ret = heap_caps_register_failed_alloc_callback(mem_diag_alloc_failed_hook);
-    if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to register alloc failure hook: %s", esp_err_to_name(ret));
-    }
-}
-
 #if CONFIG_FREERTOS_USE_TRACE_FACILITY
 static void mem_diag_stack_report_task(void *pvParameters) {
     while (1) {

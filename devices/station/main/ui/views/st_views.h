@@ -60,6 +60,12 @@ extern const st_page_t st_page_calls;       /* 35.16 where the shots went (arg: 
 extern const st_page_t st_page_truing;      /* 35.16 what the match's calls say of the velocity */
 extern const st_page_t st_page_true;        /* 35.16 the velocity from one range, guided */
 
+/* What the status corner opens (st_corner.c) */
+void st_corner_open(void);
+
+/* A note on a stage, two lines of it, in the middle of a box h high */
+void st_notes_words(lv_obj_t *box, int x, int w, const char *words);
+
 /* Whether there are holds to show: a number that changes when a rifle or the weather comes or goes, for st_nav_watch */
 uint32_t st_holds_ready(void);
 

@@ -213,6 +213,11 @@ bool st_data_decide(int stage, bool keep);
 /* A stage's shots as its match file has them, whether or not its match is the one in use */
 int st_data_shots_of(const match_stage_t *s, st_shot_t *out, int max);
 
+/* The shooter's own notes on a stage, typed with how to shoot it; "" for none */
+#define ST_NOTES_MAX 201
+const char *st_data_notes(int stage);
+bool st_data_set_notes(int stage, const char *words);
+
 /* How to shoot a stage (35.10): the way chosen, and for each shot of its order whether it is dialled (else held) */
 typedef enum { ST_WAY_NONE = -1, ST_WAY_EACH, ST_WAY_ONCE, ST_WAY_HOLD, ST_WAYS } st_way_t;
 extern const char *const st_way_names[ST_WAYS];

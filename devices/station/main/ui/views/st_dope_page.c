@@ -47,7 +47,7 @@ static bool keep_typed(void) {
             return false;
         }
     }
-    s_n.typed[0] = s_n.refused[0] = 0;
+    st_number_clear(&s_n);
     return true;
 }
 
@@ -137,7 +137,7 @@ static void make_body(lv_obj_t *scr, int arg) {
         snprintf(v, sizeof v, "%g", *value_of(&c, i));
         lv_obj_t *f = st_input(scr, ST_CONTENT_X + i * (FIELD_W + ST_GAP), ST_BODY_Y, FIELD_W, 96, &(st_input_t){
             .caption = NAMES[i], .over = true, .value = st_number_shown(&s_n, i, v), .unit = i == F_WIND ? " m/s" : " m",
-            .refused = typing && s_n.refused[0] ? s_n.refused : NULL, .open = typing, .kept = !s_n.typed[0], .held = typing});
+            .refused = typing && s_n.refused[0] ? s_n.refused : NULL, .open = typing, .kept = st_number_kept(&s_n), .held = typing});
         st_on_tap(f, field_tap, (void *)(intptr_t)i);
         st_focus_add(f, false);
     }
@@ -201,7 +201,7 @@ static bool page_key(uint32_t k, int arg) {
     if (s_n.field < 0 || !st_data_own()) {
         return false;
     }
-    if ((k >= '0' && k <= '9') || k == '.' || k == LV_KEY_BACKSPACE || k == LV_KEY_ENTER || k == LV_KEY_ESC) {
+    if (st_number_types(k) || k == LV_KEY_ENTER || k == LV_KEY_ESC) {
         key(k);
         return true;
     }

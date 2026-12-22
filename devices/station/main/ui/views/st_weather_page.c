@@ -10,6 +10,7 @@
 
 #include "st_frame.h"
 #include "st_kit.h"
+#include "st_number.h"
 #include "st_pictures.h"
 #include "st_platform.h"
 #include "st_views.h"
@@ -146,11 +147,8 @@ static void type_key(uint32_t key) {
         } else if (strlen(now) + 1 < sizeof s_w.typed) {
             snprintf(s_w.typed, sizeof s_w.typed, "-%.6s", now);
         }
-    } else if (key == LV_KEY_BACKSPACE) {
-        if (n > 0) {
-            s_w.typed[n - 1] = 0;
-        }
-        s_w.emptied = true;
+    } else if (st_key_deletes(key)) {
+        st_typed_delete(s_w.typed, &s_w.emptied, key);
     } else if (key == LV_KEY_ESC) {                     /* the value as it was */
         s_w.typed[0] = 0;
         s_w.emptied = false;
@@ -318,7 +316,7 @@ static bool key(uint32_t k, int arg) {
     static const int SPANS[3] = {2, 5, 10};
     /* a value the keys are on is typed into at once; the arrows and Tab leave the open one, what is typed kept */
     int under = value_under_keys();
-    if (s_w.field < 0 && under >= 0 && ((k >= '0' && k <= '9') || k == '.' || k == '-' || k == LV_KEY_BACKSPACE ||
+    if (s_w.field < 0 && under >= 0 && ((k >= '0' && k <= '9') || k == '.' || k == '-' || k == LV_KEY_DEL ||
                                         k == LV_KEY_ENTER || (under == ST_W_LATITUDE && k < 0x80 && strchr("nNsS", (int)k)))) {
         s_w.field = under;
         st_nav_refresh();                               /* open, and by its page now */
@@ -343,7 +341,7 @@ static bool key(uint32_t k, int arg) {
             }
             return true;
         }
-        if ((k >= '0' && k <= '9') || k == '.' || k == '-' || k == LV_KEY_BACKSPACE || k == LV_KEY_ENTER ||
+        if (st_number_types(k) || k == '-' || k == LV_KEY_ENTER ||
             k == LV_KEY_ESC) {
             type_key(k);
             return true;

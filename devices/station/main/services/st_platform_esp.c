@@ -15,6 +15,7 @@
 #include "esp_heap_caps.h"
 #include "esp_image_format.h"
 #include "nvs.h"
+#include "rc_net.h"
 #include "sys/stat.h"
 #include "st_boot.h"
 #include "st_platform.h"
@@ -57,6 +58,16 @@ bool st_platform_setting(const char *name, char *out, size_t len) {
 bool st_platform_agents(void) {
     char v[4];
     return st_platform_setting("agents", v, sizeof v) && strcmp(v, "1") == 0;
+}
+
+bool st_platform_remote(void) {
+    char v[4];
+    return st_platform_setting("remote_net", v, sizeof v) && strcmp(v, "1") == 0;
+}
+
+void st_platform_set_remote(bool on) {
+    st_platform_set_setting("remote_net", on ? "1" : "0");
+    rc_net_set_enabled(on);
 }
 
 void st_platform_set_agents(bool on) {

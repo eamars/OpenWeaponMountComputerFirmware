@@ -7,6 +7,7 @@
 #include "st_keyboard.h"
 
 #include <inttypes.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -136,9 +137,10 @@ static bool shifted(void) {
     return s_held[3][0] || s_held[3][1];
 }
 
-static void send(uint32_t key) {
+static void send(uint32_t key, uint32_t held) {
     if (key != MOD && !s_stopped) {
         s_last_key = key;
+        key |= held;
         xQueueSend(s_keys, &key, 0);
     }
 }
@@ -182,7 +184,7 @@ static void event(uint8_t e, int64_t now) {
         return;
     }
     uint32_t key = KEYS[shifted()][r][c];
-    send(key);
+    send(key, 0);
     if (repeats(key)) {
         s_repeat_r = r;
         s_repeat_c = c;
@@ -203,7 +205,7 @@ static void keys_tick(int64_t now) {
         ESP_LOGI(TAG, "read again: every key let go");
     }
     if (s_repeat_r >= 0 && now >= s_repeat_next) {
-        send(KEYS[shifted()][s_repeat_r][s_repeat_c]);
+        send(KEYS[shifted()][s_repeat_r][s_repeat_c], ST_KEY_HELD);
         s_repeat_next = now + ST_KEY_REPEAT_MS * 1000;
     }
 }
@@ -236,11 +238,19 @@ static bool blink(int64_t now, int period_ms) {
     return (now / 1000 / (period_ms / 2)) % 2 == 0;
 }
 
-/* Power: green while charging; off on the battery; a slow red blink when it runs low, fast when nearly empty */
+static atomic_uint_fast32_t s_theme;        /* the skin's colour */
+
+void st_platform_keyboard_light(uint32_t rgb) {
+    atomic_store(&s_theme, rgb);
+}
+
+/* Power: green while charging; a slow red blink when the battery runs low, fast when nearly empty; else the skin's
+ * colour, dark while the screen is */
 static uint32_t power_light(int64_t now) {
+    const uint32_t quiet = (uint32_t)atomic_load(&s_theme);
     st_power_t p = st_platform_power();
     if (!p.known) {
-        return 0;
+        return quiet;
     }
     if (p.charging) {
         return GREEN;
@@ -251,7 +261,7 @@ static uint32_t power_light(int64_t now) {
     if (p.current_ma < 0 && p.percent <= 15) {
         return blink(now, 1000) ? RED : 0;
     }
-    return 0;
+    return quiet;
 }
 
 /* The radios: blue blinking while Bluetooth works (a search, a read, waiting for Kestrel LiNK); cyan while Wi-Fi is

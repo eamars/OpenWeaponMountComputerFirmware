@@ -39,7 +39,8 @@
   "places": "{ID: words}: the place the shooter chose, where the matchbook leaves the choice",
   "runs": "for a stage shot on the move, with no ranges and a drawing (IPSC): at most 3 plans for the shooter to pick from on the station, [{name (\"Left first\"), why: one or two sentences, time_s: your guess or leave it out, places: [{name (\"Left port\"), at: {x, y} in the stage's own frame, as its targets have, targets: [target ids in the order shot from there], reload: true to reload on the way to it}]}]. The station numbers the places on the drawing, counts the rounds (two on paper, one on steel, unless the course of fire says) and says where the shooter's magazine runs out: leave reload out unless you want one earlier",
   "change": "null, or a change made at the match (35.7): {pulled: [target ids], shots: [{target, rounds}] the whole shot order as changed (rounds where known; leave shots out to keep the printed order), why: damaged | time | match_director | other, note: words}",
-  "how_to_shoot": "null, or the shooter's plan (35.10): {way: each | once | hold, steps: [\"dial\" or \"hold\" for each shot of the order]}; `way` alone sets the steps (each: dial every shot; once: dial the first, hold the rest; hold: hold every shot)"
+  "how_to_shoot": "null, or the shooter's plan (35.10): {way: each | once | hold, steps: [\"dial\" or \"hold\" for each shot of the order]}; `way` alone sets the steps (each: dial every shot; once: dial the first, hold the rest; hold: hold every shot)",
+  "notes": "the shooter's own words on the stage, typed on the station and shown under its table: at most 200 bytes, \"\" for none; left out, they stay as they are. Theirs: add to them only when asked, and keep what is there"
  },
  "stage": {
   "printed": "the stage as the match file has it, only read",

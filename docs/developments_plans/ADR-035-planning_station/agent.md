@@ -264,7 +264,7 @@ are any, and where to read.
 {"id": "4", "name": "Port holes", "state": "send_again",
  "printed":    {"...": "the stage as the match file has it"},
  "added":      {"targets": {"T3": {"range": {"m": 152}, "from": "lasered by a squad mate"}},
-                "places": {}, "runs": [], "change": null, "how_to_shoot": null},
+                "places": {}, "runs": [], "change": null, "how_to_shoot": null, "notes": ""},
  "worked_out": {"rifle": "TAC22-16", "wind_now": "from 3:00 at T1, 2.5 m/s", "weather_age_s": 120,
                 "targets": [{"id": "T1", "range": {"m": 113}, "range_from": "printed", "row": "A", "size_mil": 1.3,
                              "drop": 1.3, "wind": "R0.6", "gust": "R0.9"}]},
@@ -289,6 +289,8 @@ are any, and where to read.
     counts the rounds and the reloads. Which one the shooter uses, or that they made their own, is theirs and not here.
   - `how_to_shoot`: 35.10's plan, `{way, steps}`: `way` one of `each`, `once`, `hold`, and `steps` `dial` or `hold`
     for each shot of the order (`way` alone sets them), or `null`.
+  - `notes`: the shooter's own words, typed under How to shoot, at most 200 bytes. The one field that stays as it is
+    when left out: an agent that forgets it must not lose them.
 - **`worked_out`** is the station's, now: the ranges in use and where each came from, the rows on the rifle's card,
   the dope, and `wind_now`, the wind it uses now (named so, since an agent took a bare `wind` for the match's). It is
   empty of holds in a build without the resolver, and says so once.

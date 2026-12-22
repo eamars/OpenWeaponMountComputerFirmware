@@ -147,7 +147,11 @@ bool st_platform_keyboard(void);
 
 /* The next key typed on the keyboard (LV_KEY_* or a character, as st_nav_key takes it), a held arrow's repeats
  * included; false when none waits */
+#define ST_KEY_HELD 0x80000000u     /* with a key: it is held, and this is a repeat of it */
 bool st_platform_key(uint32_t *key);
+
+/* The colour of the keyboard's first light while it has nothing to say of the power: the skin's, 0xRRGGBB; 0: dark */
+void st_platform_keyboard_light(uint32_t rgb);
 
 /* The weather in use (35.4): from a Kestrel set up as a weather station, or typed by hand */
 typedef enum { ST_W_TEMPERATURE, ST_W_PRESSURE, ST_W_HUMIDITY, ST_W_LATITUDE, ST_W_N } st_weather_value_t;
@@ -227,7 +231,7 @@ st_power_t st_platform_power(void);
 void st_platform_set_fast_charge(bool on);
 void st_platform_set_usb_out(bool on);
 /* Why the station is switched off, for its log at the next start */
-typedef enum { ST_OFF_SETTINGS, ST_OFF_UNUSED, ST_OFF_BATTERY, ST_OFF_REMOTE } st_off_t;
+typedef enum { ST_OFF_SETTINGS, ST_OFF_UNUSED, ST_OFF_BATTERY, ST_OFF_MENU, ST_OFF_REMOTE } st_off_t;
 void st_platform_switch_off(st_off_t why);
 /* For a test, until -1: the supply reads as a battery at this charge with nothing plugged in, and switching off only
  * says so in the log */
@@ -275,6 +279,15 @@ int st_platform_apps(char *names, size_t len);
 
 /* The station closed, the loader's list opened in its place */
 void st_platform_open_apps(void);
+
+/* The Bluetooth switch, for what uses it by itself: the rifle's link and the Kestrel's weather. On at first, kept. A
+ * search or a read asked for on a page has the radio all the same */
+bool st_platform_bluetooth(void);
+void st_platform_set_bluetooth(bool on);
+
+/* The Kestrel let go, for the phone's app or to save its battery: the weather stays as last read. On at first, kept */
+bool st_platform_kestrel_wanted(void);
+void st_platform_set_kestrel_wanted(bool on);
 
 /* ---- Wi-Fi and the update (the unit's, shared: components/wifi_service, components/ota_update) ------------------ */
 
@@ -351,6 +364,11 @@ typedef struct {
 st_update_t st_platform_update(void);
 void st_platform_update_check(void);
 void st_platform_update_install(void);
+
+/* The remote control over Wi-Fi (components/rc_net), for tests: anyone on the network may then press its buttons and
+ * read its log, which is kept across a restart. Off at first */
+bool st_platform_remote(void);
+void st_platform_set_remote(bool on);
 
 /* Restarted as asked: a firmware still proving itself is kept first when it may be (ADR-030) */
 void st_platform_restart(void);

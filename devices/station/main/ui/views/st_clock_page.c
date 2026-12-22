@@ -9,6 +9,7 @@
 #include "st_frame.h"
 #include "st_kit.h"
 #include "st_nav.h"
+#include "st_number.h"
 #include "st_platform.h"
 #include "st_views.h"
 
@@ -22,6 +23,7 @@ static struct {
     int value[FIELDS];
     int field;                  /* the one typed into; -1 none */
     char typed[5];              /* "" for nothing yet: the value as it is */
+    bool emptied;               /* and the value taken away, by Backspace or Del */
     bool pad;                   /* the numpad wanted while the keyboard is missing */
     bool refused;               /* Set, and there is no such date */
 } s;
@@ -50,6 +52,7 @@ static bool keep_typed(void) {
         s.value[s.field] = value_of(s.field);
     }
     s.typed[0] = 0;
+    s.emptied = false;
     return true;
 }
 
@@ -82,10 +85,11 @@ static void type_key(uint32_t key) {
     if (key >= '0' && key <= '9' && n < (s.field == YEAR ? 4u : 2u)) {
         s.typed[n] = (char)key;
         s.typed[n + 1] = 0;
-    } else if (key == LV_KEY_BACKSPACE && n > 0) {
-        s.typed[n - 1] = 0;
+    } else if (st_key_deletes(key)) {
+        st_typed_delete(s.typed, &s.emptied, key);
     } else if (key == LV_KEY_ESC) {
         s.typed[0] = 0;
+        s.emptied = false;
         s.field = -1;
     } else if (key == LV_KEY_ENTER && keep_typed()) {
         s.field = s.field + 1 < FIELDS ? s.field + 1 : -1;
@@ -121,10 +125,10 @@ static void build(lv_obj_t *scr, int arg) {
         snprintf(v, sizeof v, i == HOUR || i == MINUTE ? "%02d" : "%d", s.value[i]);
         snprintf(limits, sizeof limits, "%d to %d", FIELD[i].min, FIELD[i].max);
         s_boxes[i] = st_input(scr, ST_CONTENT_X + i * (w + ST_GAP), ST_BODY_Y, w, 96, &(st_input_t){
-            .caption = FIELD[i].name, .over = true, .value = open && s.typed[0] ? s.typed : v,
+            .caption = FIELD[i].name, .over = true, .value = open && (s.typed[0] || s.emptied) ? s.typed : v,
             .refused = i == DAY && s.refused ? "no such day" : open && s.typed[0] && !fits(i) &&
                        (i != YEAR || strlen(s.typed) == 4) ? limits : NULL,
-            .open = open, .kept = !s.typed[0], .held = open});
+            .open = open, .kept = !s.typed[0] && !s.emptied, .held = open});
         st_on_tap(s_boxes[i], field_tap, (void *)(intptr_t)i);
         st_focus_add(s_boxes[i], i == s.field);
     }
@@ -134,14 +138,14 @@ static void build(lv_obj_t *scr, int arg) {
     if (pad) {
         char v[12];
         snprintf(v, sizeof v, "%d", s.value[s.field]);
-        st_numpad(scr, FIELD[s.field].name, s.typed[0] ? s.typed : v, NULL, NULL, pad_key);
+        st_numpad(scr, FIELD[s.field].name, s.typed[0] || s.emptied ? s.typed : v, NULL, NULL, pad_key);
     }
 }
 
 static bool key(uint32_t k, int arg) {
     (void)arg;
-    const bool typing = (k >= '0' && k <= '9') || k == LV_KEY_BACKSPACE || k == LV_KEY_ENTER;
-    for (int i = 0; i < FIELDS && s.field < 0 && typing; i++) {
+    const bool typing = (k >= '0' && k <= '9') || st_key_deletes(k) || k == LV_KEY_ENTER;
+    for (int i = 0; i < FIELDS && s.field < 0 && typing && k != LV_KEY_BACKSPACE; i++) {
         s.field = st_focus_on() == s_boxes[i] ? i : s.field;        /* the keys on a closed one open it */
     }
     if (s.field >= 0 && (typing || k == LV_KEY_ESC)) {

@@ -59,10 +59,6 @@ ICONS = {
     "waves": (14, 26, "0 0 14 26",
               f'<path d="M2 8 Q6 13 2 18 M7 5 Q13 13 7 21" fill="none" stroke="{C}" stroke-width="2.4" '
               f'stroke-linecap="round"/>'),
-    "battery": (26, 26, "0 0 24 24",
-                f'<rect x="2" y="7" width="18" height="10" rx="2" fill="none" stroke="{C}" stroke-width="2"/>'
-                f'<rect x="4.5" y="9.5" width="11" height="5" fill="{C}"/><rect x="21" y="10" width="2" height="4" '
-                f'fill="{C}"/>'),
     "chevron": (30, 36, "0 0 30 36",
                 f'<path d="M22 4 L8 18 L22 32" fill="none" stroke="{C}" stroke-width="5" stroke-linecap="round" '
                 f'stroke-linejoin="round"/>'),

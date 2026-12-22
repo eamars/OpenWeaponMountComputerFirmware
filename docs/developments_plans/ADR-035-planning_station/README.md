@@ -589,6 +589,27 @@ How the screens are made for it:
   or presses faster than a thumb make the station stop reading the keyboard; it says so and the keypad opens. It reads
   the keyboard again once every key is let go.
 - **No light in the keys:** nothing needs a key's label read; the field's keys are found by feel.
+- **Every key, by what the page is doing** (2026-12-23; the owner found Backspace doing nothing: `Del` was read and no
+  page took it, and on a value not typed over yet Backspace changed nothing):
+
+  | Key | Nothing typed into | A number | Words (notes, a name, a password, Find) | A question or the corner's sheet |
+  |---|---|---|---|---|
+  | Digits, `.` | the open row's number, where the page has one | typed; the first replaces the value held | typed | nothing |
+  | `-` `+` | nothing | `-`: the other side of zero, where there is one | typed | nothing |
+  | Letters | M W R S: the first page's places; P: the status corner; N, S on a latitude: its side | nothing | typed | nothing |
+  | The symbols' row, Space | nothing; Space: the squad's clock | nothing | typed | nothing |
+  | Aa or Sym, held | nothing | nothing | capitals, and the second symbol of a key | nothing |
+  | Backspace | Back, a page a press | the last digit; on the value held, all of it | the last character | Cancel, Close |
+  | Del | nothing | all of it | all of it | nothing |
+  | Enter | presses what is ringed | keeps it, and on to the next | keeps it | presses what is ringed |
+  | Esc | Back | puts the value back | puts the words back | Cancel, Close |
+  | Arrows | the ring; on a list its rows | keeps it, and moves | keeps it, and moves | the ring |
+  | Tab | between the page and its actions | keeps it, and moves | keeps it, and moves | the ring |
+  | Ctrl, Alt | nothing | nothing | nothing | nothing |
+
+  Held, the arrows, `+`, `-`, Backspace and Del repeat; Backspace held never walks back through pages. A field left
+  empty gets its value back: no key loses anything. While the screen is dark any key lights it and does nothing else.
+  One part takes what is typed for every page (`ui/core/st_number`).
 
 **Light, not dark** (the owner, 2026-12-17: the Tab5's panel is IPS, not AMOLED). The unit is dark because its
 AMOLED lights only what it draws: black costs nothing and reads well in the sun. An IPS panel is lit from behind
@@ -615,6 +636,17 @@ The editions draw every board in each girl's skin (`docs/user_manual/editions/gi
 --station`), on her own page with her words, as the unit's editions do; they are checked as the station's boards are.
 Her face and her picture are the boards' own, made by `station_boards.face` and `station_boards.picture` and written
 for the firmware by `tools/skins/make_station_skins.py`, so the station shows what the editions draw.
+
+**The first page, the status corner and the notes** (the owner, 2026-12-23):
+- The station starts on the first page, not on the match. Match opens the match in use, or the matches on the card with
+  none; Load a match is on the match's page alone.
+- **The status corner is a button,** on every page: Wi-Fi, Bluetooth and the Kestrel each switched, then Close, Restart
+  and Switch off, what the unit's power button opens. The Tab5's own button goes to its power chip and nowhere else
+  (its schematic: S1 to the PMS150G), so a press never reaches the station. Bluetooth off lets both the rifle and the
+  Kestrel go, and is kept over a restart. The Kestrel let go keeps the weather as last read.
+- The battery's picture fills with its charge, and is as large as the lines beside it.
+- **Notes** beside Done on How to shoot: the shooter's own words, at most 200 characters, by either keyboard, kept as
+  they are typed. The stage's page shows them under its table; an agent reads them, and adds to them only when asked.
 
 ### The screens are made from the match file
 
@@ -1241,7 +1273,9 @@ aimed, as the unit does; before, the wind keeps the line the Kestrel read it aga
   key held 10 s or more than 20 presses in a second stops the reading until every key is let go, as above.
 - Its two lights are the station's (the owner, 2026-12-21: charging and the radios): one the power, green while
   charging, a slow red blink at 15% or less on the battery, fast at 5%; the other the radios, blue blinking while
-  Bluetooth works, cyan while Wi-Fi is connected, blinking while it connects or waits to be set up.
+  Bluetooth works, cyan while Wi-Fi is connected, blinking while it connects or waits to be set up. From 2026-12-23 the
+  first wears the skin's colour while it has nothing to say of the power (the owner: one to match the theme), dark with
+  the screen.
 - Wi-Fi set up from the phone (ESP SoftAP Prov): connected, and found as `owmc-station-4884066.local`.
 - The update over the air from `scripts/ota_host.py --device station` (`--force`: a build between releases is offered
   only so, the station comparing the release's number alone): 6.1 MB in 13 s, installed, restarted. The first try

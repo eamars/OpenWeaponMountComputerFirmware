@@ -258,6 +258,10 @@ bool st_platform_keyboard(void) {
     return !cJSON_IsFalse(k);
 }
 
+void st_platform_keyboard_light(uint32_t rgb) {
+    (void)rgb;
+}
+
 bool st_platform_key(uint32_t *key) {
     (void)key;
     return false;                       /* the PC's own keys go to st_nav_key directly */
@@ -479,6 +483,32 @@ void st_platform_set_agents(bool on) {
 
 void st_platform_set_usb_out(bool on) {
     st_platform_set_setting("usb_out", on ? "1" : "0");
+}
+
+static bool s_bluetooth = true, s_kestrel = true;
+
+bool st_platform_bluetooth(void) {
+    return s_bluetooth;
+}
+
+void st_platform_set_bluetooth(bool on) {
+    s_bluetooth = on;
+}
+
+bool st_platform_kestrel_wanted(void) {
+    return s_kestrel;
+}
+
+void st_platform_set_kestrel_wanted(bool on) {
+    s_kestrel = on;
+}
+
+bool st_platform_remote(void) {
+    return false;
+}
+
+void st_platform_set_remote(bool on) {
+    (void)on;
 }
 
 void st_platform_switch_off(st_off_t why) {

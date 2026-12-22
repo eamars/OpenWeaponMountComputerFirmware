@@ -8,7 +8,7 @@
 #include <stddef.h>
 
 /* Powers the C6 and brings ESP-Hosted up, in the background */
-void st_c6_start(void);
+void st_c6_start(void (*network_up)(void));         /* called once, when Wi-Fi has started */
 
 /* Where it stands, in a few words for the log and the remote control: "off", "starting", "up 2.12.12", or what
  * failed ("no answer -5") */

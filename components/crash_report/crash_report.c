@@ -7,8 +7,11 @@
 
 #include "esp_attr.h"
 #include "esp_core_dump.h"
+#include "esp_debug_helpers.h"
 #include "esp_err.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_rom_sys.h"
 #include "esp_system.h"
 #include "esp_task_wdt.h"
 
@@ -183,6 +186,22 @@ static void log_core_dump_summary(void) {
     }
 
     free(summary);
+}
+
+// Runs in any context, including ISRs and critical sections: no allocation, ROM printing only
+static void IRAM_ATTR alloc_failed(size_t size, uint32_t caps, const char *function_name) {
+    esp_rom_printf(DRAM_STR("alloc_failed: size=%u caps=0x%08x func=%s\n"),
+                   (unsigned) size, (unsigned) caps, function_name);
+#if __XTENSA__
+    esp_backtrace_print(8);
+#endif
+}
+
+void crash_report_watch_memory(void) {
+    esp_err_t ret = heap_caps_register_failed_alloc_callback(alloc_failed);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to register alloc failure hook: %s", esp_err_to_name(ret));
+    }
 }
 
 void crash_report_log_last_reset(void) {

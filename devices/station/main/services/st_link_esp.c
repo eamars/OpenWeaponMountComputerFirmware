@@ -14,6 +14,7 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "freertos/task.h"
 #include "link_port.h"
 #include "link_service.h"
 #include "ota_update.h"
@@ -91,7 +92,37 @@ void st_link_start(void) {
     const esp_err_t err = link_service_start();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "not started: %s", esp_err_to_name(err));
+    } else if (!st_platform_bluetooth()) {
+        link_service_awake(false);
     }
+}
+
+/* ---- the Bluetooth switch ---------------------------------------------------------------------------------------- */
+
+bool st_platform_bluetooth(void) {
+    char v[4];
+    return !st_platform_setting("bluetooth", v, sizeof v) || strcmp(v, "0") != 0;
+}
+
+/* On a task of its own: letting the radio go waits for it. Taps meanwhile are followed until it stands as asked */
+static void bluetooth_task(void *arg) {
+    (void)arg;
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        st_air_follow();
+        link_service_awake(st_platform_bluetooth());
+    }
+}
+
+void st_platform_set_bluetooth(bool on) {
+    static TaskHandle_t task;
+    st_platform_set_setting("bluetooth", on ? "1" : "0");
+    if (!task && xTaskCreate(bluetooth_task, "bt_switch", 4096, NULL, 3, &task) != pdPASS) {
+        ESP_LOGE(TAG, "Bluetooth stays as it was: no memory");
+        task = NULL;
+        return;
+    }
+    xTaskNotifyGive(task);
 }
 
 /* ---- what the pages ask ------------------------------------------------------------------------------------------ */

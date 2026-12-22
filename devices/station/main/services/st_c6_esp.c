@@ -124,6 +124,8 @@ static void radio_put(const uint8_t *image, size_t len, const esp_hosted_coproce
     esp_restart();
 }
 
+static void (*s_network_up)(void);
+
 /* Once the C6 answers: Wi-Fi, the update's tasks, and the firmware's check, which needs an update source to answer */
 static void network_start(void) {
     st_api_start();                         /* the agent's interface: served once Wi-Fi has a network (wifi_port_esp.c) */
@@ -134,6 +136,7 @@ static void network_start(void) {
     }
     st_board_clock_sync();
     ota_update_start();
+    s_network_up();
 }
 
 /* The C6 up, with this firmware's radio; false when it does not answer */
@@ -189,7 +192,8 @@ static void c6_task(void *arg) {
     vTaskDelete(NULL);
 }
 
-void st_c6_start(void) {
+void st_c6_start(void (*network_up)(void)) {
+    s_network_up = network_up;
     if (xTaskCreate(c6_task, "c6", 8192, NULL, 3, NULL) != pdPASS) {
         set_status("no task", 0);
     }

@@ -5,6 +5,9 @@
 extern "C" {
 #endif
 
+// From now on, memory that could not be given is said on the console: how much, of which kind, asked by whom
+void crash_report_watch_memory(void);
+
 void crash_report_log_last_reset(void);
 
 // This boot's reset as crash_report_log_last_reset() found it, as reason=<name>, then for a crash wdt="<tasks>"

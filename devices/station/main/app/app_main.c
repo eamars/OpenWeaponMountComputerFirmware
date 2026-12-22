@@ -10,6 +10,7 @@
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
 #include "cJSON.h"
+#include "crash_report.h"
 #include "esp_app_desc.h"
 #include "esp_chip_info.h"
 #include "esp_event.h"
@@ -90,6 +91,7 @@ void app_main(void) {
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&console));
     usb_serial_jtag_vfs_use_driver();
 
+    crash_report_watch_memory();
     cJSON_Hooks json = {.malloc_fn = json_malloc, .free_fn = heap_caps_free};
     cJSON_InitHooks(&json);
 
@@ -143,7 +145,7 @@ void app_main(void) {
     st_board_start();               /* the supply, the clock, the motion sensor, the sound */
     st_keyboard_start();            /* after the supply: its 5 V is the USB-A port's */
     st_remote_start();
-    st_c6_start();
+    st_c6_start(st_remote_start_net);
     st_record_start();              /* after the card and the clock */
     st_kestrel_start();             /* its radio waits for the C6: a job before then says so */
     st_link_start();                /* the rifle's link, on the same Bluetooth host */

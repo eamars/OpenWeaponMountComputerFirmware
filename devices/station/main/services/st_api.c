@@ -842,6 +842,7 @@ static cJSON *added_of(const cJSON *ps) {
     } else {
         cJSON_AddNullToObject(out, "how_to_shoot");
     }
+    cJSON_AddStringToObject(out, "notes", str(ps, "notes") ? str(ps, "notes") : "");
     return out;
 }
 
@@ -1123,6 +1124,15 @@ static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t 
             return false;
         }
     }
+    const cJSON *notes = cJSON_GetObjectItemCaseSensitive(body, "notes");
+    if (notes && (!cJSON_IsString(notes) || strlen(notes->valuestring) >= ST_NOTES_MAX)) {
+        cJSON *more = cJSON_CreateObject();
+        cJSON_AddNumberToObject(more, "max", ST_NOTES_MAX - 1);
+        *bad = cJSON_IsString(notes) ? errorf(400, "out_of_range", NULL, more, "notes is %d bytes long: at most %d",
+                                              (int)strlen(notes->valuestring), ST_NOTES_MAX - 1)
+                                     : error(400, "bad_value", "notes must be words; \"\" for none", NULL, more);
+        return false;
+    }
     const cJSON *h = cJSON_GetObjectItemCaseSensitive(body, "how_to_shoot");
     if (h && !cJSON_IsNull(h)) {
         const char *way = cJSON_IsObject(h) ? str(h, "way") : NULL;
@@ -1269,6 +1279,13 @@ static cJSON *write_added(const char *name, const char *sid, const cJSON *body, 
         cJSON_AddStringToObject(ch, "note", str(c, "note") ? str(c, "note") : "");
         cJSON_DeleteItemFromObjectCaseSensitive(ps, "changed");
         cJSON_AddItemToObject(ps, "changed", ch);
+    }
+    const char *notes = str(body, "notes");
+    if (notes) {                                /* left out: the shooter's stay */
+        cJSON_DeleteItemFromObjectCaseSensitive(ps, "notes");
+        if (notes[0]) {
+            cJSON_AddStringToObject(ps, "notes", notes);
+        }
     }
     const cJSON *h = cJSON_GetObjectItemCaseSensitive(body, "how_to_shoot");
     cJSON_DeleteItemFromObjectCaseSensitive(ps, "plan");

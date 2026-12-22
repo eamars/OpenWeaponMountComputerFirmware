@@ -22,6 +22,7 @@ static const struct {
     [ST_OFF_SETTINGS] = {"settings", " after Switch off in Settings"},
     [ST_OFF_UNUSED] = {"unused", " after it switched itself off, left untouched"},
     [ST_OFF_BATTERY] = {"battery", " after it switched itself off, its battery empty"},
+    [ST_OFF_MENU] = {"menu", " after Switch off in the status corner"},
     [ST_OFF_REMOTE] = {"remote", " after the remote control's off"},
 };
 

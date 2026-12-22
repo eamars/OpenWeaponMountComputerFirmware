@@ -136,11 +136,8 @@ static void name_key(uint32_t k) {
         st_nav_refresh();
         return;
     }
-    if (k == LV_KEY_BACKSPACE && n > 0) {
-        s_name.words[n - 1] = 0;
-    } else if (k >= ' ' && k < 0x7f && n + 1 < sizeof s_name.words && (n > 0 || k != ' ')) {
-        s_name.words[n] = n == 0 && k >= 'a' && k <= 'z' ? (char)(k - 'a' + 'A') : (char)k;     /* a name starts large */
-        s_name.words[n + 1] = 0;
+    if (n > 0 || k != ' ') {
+        st_words_key(s_name.words, sizeof s_name.words, n == 0 && k >= 'a' && k <= 'z' ? k - 'a' + 'A' : k);    /* a name starts large */
     }
     if (st_platform_keyboard()) {
         st_nav_refresh();
@@ -276,7 +273,7 @@ static void make_squad(lv_obj_t *scr, int stage) {
         const char *shown = st_number_shown(&s_time, 0, v);
         lv_obj_t *time = st_input(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, 96, &(st_input_t){
             .caption = "Time", .value = shown, .unit = shown[0] || typing ? " s" : NULL, .hint = typing ? NULL : "not timed yet",
-            .refused = typing && s_time.refused[0] ? s_time.refused : NULL, .open = typing, .kept = !s_time.typed[0], .held = typing});
+            .refused = typing && s_time.refused[0] ? s_time.refused : NULL, .open = typing, .kept = st_number_kept(&s_time), .held = typing});
         st_on_tap(time, time_tap, NULL);
         if (moves) {
             if (s->scored) {
@@ -350,7 +347,7 @@ static bool key_squad(uint32_t k, int stage) {
         st_number_open(&s_time, 0);
         st_nav_refresh();
     }
-    if (s_time.field >= 0 && ((k >= '0' && k <= '9') || k == '.' || k == LV_KEY_BACKSPACE || k == LV_KEY_ENTER || k == LV_KEY_ESC)) {
+    if (s_time.field >= 0 && (st_number_types(k) || k == LV_KEY_ENTER || k == LV_KEY_ESC)) {
         time_key(k);
         return true;
     }

@@ -53,7 +53,7 @@ void st_nav_watch(lv_obj_t *scr, uint32_t (*now)(void), uint32_t ms);
 /* How long the last page took to build, before it was drawn (the remote control's `perf`) */
 uint32_t st_nav_build_ms(void);
 
-/* A key from the keyboard (LV_KEY_* or a character) */
+/* A key from the keyboard (LV_KEY_* or a character, ST_KEY_HELD with a repeat) */
 void st_nav_key(uint32_t key);
 
 /* While something is open over the page (a dialog), every key goes to it and none to the page; NULL when it closes */

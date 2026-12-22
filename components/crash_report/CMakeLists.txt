@@ -3,4 +3,4 @@
 idf_component_register(
     SRCS "crash_report.c"
     INCLUDE_DIRS "include"
-    PRIV_REQUIRES espcoredump esp_system esp_app_format heap log)
+    PRIV_REQUIRES espcoredump esp_system esp_app_format esp_rom heap log)

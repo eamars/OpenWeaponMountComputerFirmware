@@ -1,7 +1,8 @@
 /*
  * 35.10 How to shoot, in 35.18's frame: the dope says where each target is for this rifle in this weather; how to
  * shoot it is the shooter's call. The three ways a list with what each costs, what to dial before the start under
- * them; beside it each shot, its row on the rifle, its dial or its hold, each switched by a tap. Done keeps it.
+ * them; beside it each shot, its row on the rifle, its dial or its hold, each switched by a tap. Done keeps it. Beside
+ * Done the shooter's own notes, kept as they are typed; the stage shows them.
  */
 #include <math.h>
 #include <stdio.h>
@@ -12,6 +13,8 @@
 #include "st_holds.h"
 #include "st_icons.h"
 #include "st_kit.h"
+#include "st_nav.h"
+#include "st_number.h"
 #include "st_platform.h"
 #include "st_views.h"
 
@@ -26,6 +29,63 @@ static struct {
     st_way_t way;
     bool dial[ST_SHOTS_MAX];
 } s_p = {.stage = -1};
+
+/* ---- the notes: one line while typed, two as they stand --------------------------------------------------------------- */
+
+#define NOTES_W (ST_CONTENT_W - ST_ACT_W - ST_GAP)
+
+static struct {
+    bool open;
+    int stage;
+    char words[ST_NOTES_MAX];
+    int part;                   /* its box (st_nav_part): made again as they are typed */
+} s_n;
+static lv_obj_t *s_notes_box;
+
+static void notes_open(void *arg) {
+    (void)arg;
+    s_n.open = true;
+    st_copy(s_n.words, sizeof s_n.words, st_data_notes(s_n.stage));
+    st_nav_refresh();
+}
+
+static void notes_close(bool keep) {
+    if (s_n.open) {
+        s_n.open = false;
+        if (keep) {
+            st_data_set_notes(s_n.stage, s_n.words);
+        }
+    }
+}
+
+static void notes_key(uint32_t k) {
+    if (st_words_key(s_n.words, sizeof s_n.words, k)) {
+        if (st_platform_keyboard()) {
+            st_nav_part_again(s_n.part);
+        } else {
+            st_keyboard_typed(s_n.words);
+        }
+    } else if (k == LV_KEY_ENTER || k == LV_KEY_ESC) {
+        notes_close(k == LV_KEY_ENTER);
+        st_nav_refresh();
+    }
+}
+
+static void make_notes(lv_obj_t *box, int stage) {
+    const char *kept = st_data_notes(stage);
+    const bool typing = s_n.open && st_platform_keyboard();
+    if (typing || !kept[0]) {
+        s_notes_box = st_input(box, ST_CONTENT_X, ST_ACT_Y, NOTES_W, ST_ACT_H, &(st_input_t){
+            .value = typing ? s_n.words : "", .hint = "Notes", .open = typing, .held = typing});
+    } else {
+        s_notes_box = st_card(box, ST_CONTENT_X, ST_ACT_Y, NOTES_W, ST_ACT_H, st_c->card, true);
+        st_notes_words(s_notes_box, 20, NOTES_W - 40, kept);
+    }
+    st_on_tap(s_notes_box, notes_open, NULL);
+    st_focus_add(s_notes_box, false);
+}
+
+/* ---- the plan ----------------------------------------------------------------------------------------------------- */
 
 /* A way sets each shot to dial or hold */
 static void apply_way(st_way_t way) {
@@ -104,6 +164,8 @@ static void build(lv_obj_t *scr, int stage) {
     snprintf(title, sizeof title, "How to shoot stage %s", st.s->id);
     st_frame(scr, title, ST_FRAME_BACK);
     st_on_tap(st_action(scr, 0, 1, "Done", NULL, true), done_tap, NULL);
+    s_n.stage = stage;
+    s_n.part = st_nav_part(scr, make_notes, stage);
 
     /* the three ways, each with what it costs; the one picked ticked and open */
     lv_obj_t *ways = st_box(scr, ST_CONTENT_X, ST_BODY_Y, ST_LIST_ROW_W, ST_WAYS * WAY_STEP - ST_GAP);
@@ -179,14 +241,34 @@ static void build(lv_obj_t *scr, int stage) {
         }
     }
     st_nav_list(list, NULL);
+    if (s_n.open && !st_platform_keyboard()) {
+        st_keyboard(scr, "Notes", s_n.words, "Done", notes_key);
+    }
+}
+
+static void left(void) {
+    notes_close(true);                      /* gone by a tap elsewhere: what was typed is kept */
 }
 
 static bool key(uint32_t k, int stage) {
     (void)stage;
+    const bool types = k >= 0x20 && k < 0x7F;
+    if (!s_n.open && types && st_focus_on() == s_notes_box) {
+        notes_open(NULL);                   /* the keys are on the box: typed into at once */
+    }
+    if (s_n.open) {
+        if (types || st_key_deletes(k) || k == LV_KEY_ENTER || k == LV_KEY_ESC) {
+            notes_key(k);
+            return true;
+        }
+        notes_close(true);                  /* the arrows and Tab leave it */
+        st_nav_refresh();
+        return false;
+    }
     if (k == LV_KEY_ESC) {
         s_p.stage = -1;
     }
     return false;
 }
 
-const st_page_t st_page_plan = {.name = "plan", .build = build, .key = key};
+const st_page_t st_page_plan = {.name = "plan", .build = build, .key = key, .left = left};

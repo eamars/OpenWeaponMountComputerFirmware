@@ -36,6 +36,8 @@ station opens it.
 | Power off | Power, Switch off |
 | Version, Check for update, Update available | This station, Firmware |
 | Kestrel: Find Kestrels nearby | Rifles, Add a rifle |
+| Wi-Fi remote control | This station, Remote control (2026-12-23) |
+| Reboot | The status corner, Restart (2026-12-23) |
 
 ## The unit's alone
 
@@ -47,7 +49,24 @@ station opens it.
 | Level zero, Compass, Factory calibration | Sensors the station does not have. Its own motion sensor has Calibrate |
 | Kestrel: HUD or Phone mode, How to pair | The station is always the phone's side: nothing to choose, no pairing on the Kestrel |
 | USB current limit, Charge voltage | The Tab5's charger sets both itself |
-| Reboot | Switch off, and on again |
 | Log level, Game rotation, Linear accel, Rotation vector, USB remote control | A developer's. The station's console needs the cable in it |
 | Build, the other slot | A developer's; the remote control's `state` and `ota` say them |
 | Reset Screen, Stage, Kestrel, Power, Developer | The station has few settings, each a tap from what it was |
+
+## Beyond the settings
+
+What else the unit does, against the station (2026-12-23, the owner: "check if there are good features ... still not ported").
+
+| On the unit | On the station |
+|---|---|
+| Its power button: held, a menu | The status corner, on every page; the Tab5's button can't be read |
+| Why it started, a crash's task and path, the tasks a watchdog waited for (ADR-005, ADR-024) | The same part, shared |
+| A frozen screen restarts it | The same, after 10 s; not while an update clears the flash |
+| Its log kept over a restart, read over Wi-Fi | The same part, shared, while Remote control is on |
+| Why it was switched off (ADR-033) | In its log on the card and in `lastreset` |
+| Memory it could not get, said | The same part, shared |
+| A new firmware offered when it finds one | A tag on the first page's Settings |
+| Falls back to the firmware before when a new one does not start (ADR-029) | The same part, shared, since the station's first update |
+| A press on a flat battery says so and goes off (ADR-034) | At 5% it says so for a minute, then goes off, also just after it is switched on |
+| Charging that does not charge, said (ADR-034, ADR-016) | Not: the Tab5's charger tells only whether it charges. Its Power page shows the current |
+| Waking by movement | Not: it is carried latched to its keyboard, and would wake at every step |

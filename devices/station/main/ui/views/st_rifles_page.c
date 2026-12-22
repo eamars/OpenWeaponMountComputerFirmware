@@ -14,6 +14,7 @@
 #include "st_icons.h"
 #include "st_kestrel.h"
 #include "st_kit.h"
+#include "st_number.h"
 #include "st_platform.h"
 #include "st_rifles.h"
 #include "st_views.h"
@@ -336,15 +337,11 @@ static void build_list(lv_obj_t *scr, int arg) {
 
 static bool key(uint32_t k, int arg) {
     (void)arg;
-    size_t n = strlen(s_r.find);
     if (k >= 0x20 && k < 0x7f && (isalnum((int)k) || k == '.' || k == '-' || k == ' ')) {
-        if (n + 1 < sizeof s_r.find) {
-            s_r.find[n] = (char)k;
-            s_r.find[n + 1] = 0;
-            s_r.open[0] = 0;                        /* the first found opens */
-        }
-    } else if (k == LV_KEY_BACKSPACE && n > 0) {
-        s_r.find[n - 1] = 0;
+        st_words_key(s_r.find, sizeof s_r.find, k);
+        s_r.open[0] = 0;                            /* the first found opens */
+    } else if (st_key_deletes(k) && s_r.find[0]) {
+        st_words_key(s_r.find, sizeof s_r.find, k);
         s_r.open[0] = 0;
     } else if (k == LV_KEY_UP || k == LV_KEY_DOWN) {
         int list, at = -1, n_shown = 0;

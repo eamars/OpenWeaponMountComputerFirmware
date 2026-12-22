@@ -30,6 +30,7 @@ static const st_colours_t LIGHT_STANDARD = {
     .frame = LV_COLOR_MAKE(0xc4, 0xc4, 0xc0),
     .danger = LV_COLOR_MAKE(0xc6, 0x28, 0x28),
     .amber = LV_COLOR_MAKE(0x8f, 0x56, 0x00),
+    .led = 0xff5000,
 };
 
 /* Her colours, each the light theme's by its role (station_boards.py, SKINS); the tag, green and amber stay */
@@ -39,12 +40,14 @@ static const st_colours_t LIGHT_CLAUDE = {
     .accent = HEX(0xc8611e), .ink = HEX(0x2a2024), .caption = HEX(0x6e5a52), .soft = HEX(0x3d2f2c),
     .on = HEX(0xfffdf8), .on_soft = HEX(0xffe9d9), .tag = HEX(0xffcf4d), .live = HEX(0x2e7d32), .line = HEX(0xa8907e),
     .panel = HEX(0xfffdf8), .frame = HEX(0xe0c9a8), .danger = HEX(0xd9465f), .amber = HEX(0x8f5600),
+    .led = 0xff4818,
 };
 static const st_colours_t LIGHT_DEEPSEEK = {
     .screen = HEX(0xf5f9ff), .card = HEX(0xe3eaf7), .current = HEX(0xc9d8ff), .main = HEX(0x4361f0),
     .accent = HEX(0x3651d6), .ink = HEX(0x1b2550), .caption = HEX(0x4f5d86), .soft = HEX(0x24305e),
     .on = HEX(0xffffff), .on_soft = HEX(0xdfe8ff), .tag = HEX(0xffcf4d), .live = HEX(0x2e7d32), .line = HEX(0x8fa2d8),
     .panel = HEX(0xffffff), .frame = HEX(0xb9c8f5), .danger = HEX(0xd9435f), .amber = HEX(0x8f5600),
+    .led = 0x1838ff,
 };
 
 const st_colours_t *st_c = &LIGHT_STANDARD;

@@ -10,6 +10,7 @@
 #include "st_frame.h"
 #include "st_kit.h"
 #include "st_platform.h"
+#include "st_own.h"
 #include "st_views.h"
 
 #define MAX 32
@@ -59,6 +60,7 @@ static void summary(lv_obj_t *scr, const st_summary_t *f) {
 
 static void build(lv_obj_t *scr, int arg) {
     (void)arg;
+    st_own_leave();                             /* from the first page, after Practice or the dope card */
     s_n = st_data_matches(s_files, MAX);
     const char *in_use = st_data_in_use();
     if (s_open < 0 || s_open >= s_n) {

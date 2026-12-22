@@ -85,10 +85,33 @@ static lv_obj_t *plain_line(lv_obj_t *scr, int x, int y, const lv_image_dsc_t *i
     return row;
 }
 
+/* The battery as full as it is: its case, what is in it, its pole */
+#define CELL_W 38
+#define CELL_H 22
+#define CELL_LINE 3
+#define CELL_POLE 4
+#define CELL_ROOM (CELL_W - CELL_POLE - 4 * CELL_LINE)
+
+static void battery_icon(lv_obj_t *row, int percent) {
+    lv_obj_t *icon = st_box(row, 0, 0, CELL_W + 6, CELL_H);      /* as wide as a link's icon and its waves */
+    lv_obj_t *cell = st_box(icon, 0, 0, CELL_W - CELL_POLE, CELL_H);
+    lv_obj_set_style_border_width(cell, CELL_LINE, 0);
+    lv_obj_set_style_border_color(cell, st_c->ink, 0);
+    lv_obj_set_style_border_opa(cell, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(cell, 6, 0);
+    lv_obj_t *in[2] = {st_box(icon, 2 * CELL_LINE, 2 * CELL_LINE, LV_MAX(2, CELL_ROOM * LV_CLAMP(0, percent, 100) / 100),
+                              CELL_H - 4 * CELL_LINE),
+                       st_box(icon, CELL_W - CELL_POLE + 1, (CELL_H - 8) / 2, CELL_POLE - 1, 8)};
+    for (int i = 0; i < 2; i++) {
+        lv_obj_set_style_bg_color(in[i], st_c->ink, 0);
+        lv_obj_set_style_bg_opa(in[i], LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(in[i], 1, 0);
+    }
+}
+
 static lv_obj_t *battery_line(lv_obj_t *scr, int x, int y, int battery) {
     lv_obj_t *row = status_row(scr, x, y);
-    st_icon(row, &st_icon_battery, st_c->ink);
-    gap(row);
+    battery_icon(row, battery);
     char t[16];
     snprintf(t, sizeof t, "%d%%", battery);
     words(row, battery <= 15 ? st_tag(row, t, ST_CAP) : st_line(row, t, ST_CAP, st_c->ink, 0));
@@ -177,8 +200,24 @@ typedef struct {
 } line_key_t;
 static line_key_t s_line_keys[LINES];
 static lv_obj_t *s_line_objs[LINES];
-static lv_obj_t *s_status_veil;
+static lv_obj_t *s_status_veil;                 /* or, where a tap on the corner does something, its button */
+static void (*s_on_corner)(void);
 static int s_veil_key[2] = {-1, -1};            /* its columns, its skin */
+
+void st_frame_on_corner(void (*tap)(void)) {
+    s_on_corner = tap;
+}
+
+void st_frame_corner(void) {
+    if (s_on_corner) {
+        s_on_corner();
+    }
+}
+
+static void corner_tap(void *arg) {
+    (void)arg;
+    st_frame_corner();
+}
 
 static void status_lines(unsigned flags) {
     bool shown[LINES];
@@ -189,8 +228,13 @@ static void status_lines(unsigned flags) {
             lv_obj_delete(s_status_veil);
             s_status_veil = NULL;
         }
-        if (skin != ST_SKIN_STANDARD) {
-            int x0 = status_x0(flags);
+        const int x0 = status_x0(flags);
+        if (s_on_corner) {
+            s_status_veil = st_card(s_layers[L_STATUS], x0 + 4, ST_CONTENT_Y, cols * ST_STATUS_COL - 4, ST_TITLE_H,
+                                    st_c->card, true);
+            st_on_tap(s_status_veil, corner_tap, NULL);
+            lv_obj_move_to_index(s_status_veil, 0);             /* under the lines, which take no touch */
+        } else if (skin != ST_SKIN_STANDARD) {
             s_status_veil = st_box(s_layers[L_STATUS], 0, 0, ST_W, ST_BAND_H);
             veil(s_status_veil, x0 + 4, ST_CONTENT_Y, cols * ST_STATUS_COL - 4, ST_TITLE_H);
             lv_obj_move_to_index(s_status_veil, 0);             /* under the lines */
@@ -705,14 +749,15 @@ void st_keyboard_typed(const char *words) {
 
 /* ---- the dialog ------------------------------------------------------------------------------------------------- */
 
-#define DIALOG_W 640
+#define DIALOG_W ST_SHEET_W
 #define DIALOG_H 400
 #define D_PAD 16
 #define D_TITLE_H 80
 #define D_BUTTON_W ((DIALOG_W - 3 * D_PAD) / 2)
 #define D_BUTTON_H 96
 
-/* One dialog at a time: a question (Cancel, Confirm), or something said, with one button (st_tell) */
+/* One dialog at a time: a question (Cancel, Confirm), something said, with one button (st_tell), or a sheet whose
+ * content is a page's own (st_sheet) */
 static struct {
     lv_obj_t *veil;
     lv_obj_t *said;                             /* its words */
@@ -759,7 +804,7 @@ static void ask_key(uint32_t key) {
             s_ask.at = 0;
             ask_ring();
         }
-    } else if (key == LV_KEY_ESC) {
+    } else if (key == LV_KEY_ESC || key == LV_KEY_BACKSPACE) {
         ask_cancel(NULL);
     } else if (key == LV_KEY_ENTER) {
         if (s_ask.at == 1) {
@@ -774,14 +819,12 @@ static void ask_key(uint32_t key) {
     }
 }
 
-/* cancel NULL: one button, the whole width. danger: what it does can't be undone */
-static void dialog(const char *title, const char *words, const char *cancel, const char *confirm, bool danger,
-                   void (*yes)(void *arg), void *arg) {
+/* Its sheet, h high, over the page */
+static lv_obj_t *dialog_open(int buttons, int h) {
     ask_close();
-    s_ask.yes = yes;
-    s_ask.arg = arg;
     s_ask.at = -1;
-    s_ask.buttons = cancel ? 2 : 1;
+    s_ask.buttons = buttons;
+    s_ask.said = NULL;
     /* the page behind, a picture of it blurred and dimmed, over the page on its own screen, so what it covers is not
      * drawn; it takes every touch, so nothing on the page reacts */
     const lv_image_dsc_t *behind = st_backdrop_behind();
@@ -796,8 +839,28 @@ static void dialog(const char *title, const char *words, const char *cancel, con
         lv_obj_set_style_bg_opa(veil, LV_OPA_50, 0);
     }
     s_ask.veil = veil;
-    lv_obj_t *d = st_glass(veil, (ST_W - DIALOG_W) / 2, (ST_H - DIALOG_H) / 2, DIALOG_W, DIALOG_H);
+    lv_obj_t *d = st_glass(veil, (ST_W - DIALOG_W) / 2, (ST_H - h) / 2, DIALOG_W, h);
     lv_obj_set_scrollable(d, false);
+    st_nav_modal(ask_key);
+    return d;
+}
+
+static void dialog_button(lv_obj_t *d, int i, int x, int y, int w, const char *words, bool red, void (*tap)(void *arg)) {
+    lv_obj_t *b = st_card(d, x, y, w, D_BUTTON_H, red ? st_c->danger : st_c->card, true);
+    st_centred(b, words, ST_BODY, red ? st_c->on : st_c->ink, NULL, st_c->ink, ST_CAP);
+    lv_obj_set_style_outline_pad(b, 4, 0);
+    lv_obj_set_style_outline_color(b, st_c->accent, 0);
+    lv_obj_set_style_outline_opa(b, LV_OPA_COVER, 0);
+    st_on_tap(b, tap, (void *)(intptr_t)i);
+    s_ask.button[i] = b;
+}
+
+/* cancel NULL: one button, the whole width. danger: what it does can't be undone */
+static void dialog(const char *title, const char *words, const char *cancel, const char *confirm, bool danger,
+                   void (*yes)(void *arg), void *arg) {
+    lv_obj_t *d = dialog_open(cancel ? 2 : 1, DIALOG_H);
+    s_ask.yes = yes;
+    s_ask.arg = arg;
     int w = DIALOG_W - 2 * D_PAD;
     lv_obj_t *t = st_text(d, D_PAD, D_PAD, w, title, ST_BODY, st_c->ink, LV_TEXT_ALIGN_LEFT, 40);
     lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
@@ -808,17 +871,20 @@ static void dialog(const char *title, const char *words, const char *cancel, con
     }
     int by = DIALOG_H - D_PAD - D_BUTTON_H;
     for (int i = 0; i < s_ask.buttons; i++) {
-        const bool last = i == s_ask.buttons - 1, red = last && danger;
-        lv_obj_t *b = st_card(d, D_PAD + i * (D_BUTTON_W + D_PAD), by, cancel ? D_BUTTON_W : w, D_BUTTON_H,
-                              red ? st_c->danger : st_c->card, true);
-        st_centred(b, last ? confirm : cancel, ST_BODY, red ? st_c->on : st_c->ink, NULL, st_c->ink, ST_CAP);
-        lv_obj_set_style_outline_pad(b, 4, 0);
-        lv_obj_set_style_outline_color(b, st_c->accent, 0);
-        lv_obj_set_style_outline_opa(b, LV_OPA_COVER, 0);
-        st_on_tap(b, last ? ask_confirm : ask_cancel, NULL);
-        s_ask.button[i] = b;
+        const bool last = i == s_ask.buttons - 1;
+        dialog_button(d, i, D_PAD + i * (D_BUTTON_W + D_PAD), by, cancel ? D_BUTTON_W : w, last ? confirm : cancel,
+                      last && danger, last ? ask_confirm : ask_cancel);
     }
-    st_nav_modal(ask_key);
+}
+
+lv_obj_t *st_sheet(int h, void (*key)(uint32_t key)) {
+    lv_obj_t *d = dialog_open(0, h);
+    st_nav_modal(key);
+    return d;
+}
+
+void st_sheet_close(void) {
+    ask_close();
 }
 
 void st_ask(const char *title, const char *lost, const char *confirm, void (*yes)(void *arg), void *arg) {

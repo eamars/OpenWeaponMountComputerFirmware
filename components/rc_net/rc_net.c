@@ -120,12 +120,13 @@ static void log_ring_write_back(size_t at, size_t len) {
 static void log_ring_restore(void) {
     if (log_state.magic == RC_NET_LOG_MAGIC && log_start < RC_NET_LOG_BYTES && log_used <= RC_NET_LOG_BYTES &&
         log_state.check == (RC_NET_LOG_MAGIC ^ log_start ^ ~log_used)) {
-        char line[160];
-        int n = snprintf(line, sizeof(line), "---- restart (%s); the lines above are from before it ----\n",
+        // A crash's reason is long: cut, the line still ends
+        int n = snprintf(log_line, sizeof(log_line), "---- restart, the lines above are from before it (%s)\n",
                          rc_net_config->last_reset ? rc_net_config->last_reset() : "?");
         if (n > 0) {
-            const size_t len = (size_t) n < sizeof(line) ? (size_t) n : sizeof(line) - 1;
-            log_ring_write_back(log_ring_put_locked(line, len), len);
+            const size_t len = (size_t) n < sizeof(log_line) ? (size_t) n : sizeof(log_line) - 1;
+            log_line[len - 1] = '\n';
+            log_ring_write_back(log_ring_put_locked(log_line, len), len);
             return;
         }
     }
@@ -144,9 +145,11 @@ static size_t log_ring_take(char *out, size_t max) {
     for (size_t i = 0; i < n; i++) {
         out[i] = log_ring[(log_start + i) % RC_NET_LOG_BYTES];
     }
-    while (n > 0 && out[n - 1] != '\n') {
-        n--;
+    size_t whole = n;
+    while (whole > 0 && out[whole - 1] != '\n') {
+        whole--;
     }
+    n = whole > 0 || n < max ? whole : n;       // no line ends in all of it: as it is, or nothing after it ever goes
     log_start = (log_start + n) % RC_NET_LOG_BYTES;
     log_used -= n;
     log_state.check = RC_NET_LOG_MAGIC ^ log_start ^ ~log_used;

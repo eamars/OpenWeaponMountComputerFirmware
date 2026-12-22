@@ -1,6 +1,6 @@
 /*
  * The station's remote control over its USB-C console (ADR-035 step 5), in the unit's protocol, so
- * tools/remote_control/rc_run.py drives both: one command a line, one "@ok ..." or "@err ..." reply; a snap's copy of
+ * tools/remote_control/rc_run.py drives both, and over Wi-Fi while Settings lets it (components/rc_net): one command a line, one "@ok ..." or "@err ..." reply; a snap's copy of
  * the screen comes first as "@snap <w> <h> rgb565rle" and numbered base64 "@sd <i>" lines. Commands: help, state,
  * snap, snap line <i> (one data line of the last snap again), tap <x> <y> [ms], swipe <x0> <y0> <x1> <y1> <ms>,
  * perf start then perf (the frames drawn since, their mean and longest time), key <name>, open <page>, rot <1|3>,
@@ -21,3 +21,6 @@
 
 /* Starts reading commands from the console; the console's driver is installed first (app_main) */
 void st_remote_start(void);
+
+/* And from the network, where Settings lets it; once Wi-Fi has started */
+void st_remote_start_net(void);

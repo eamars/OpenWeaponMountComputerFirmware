@@ -6,7 +6,6 @@
 extern const lv_image_dsc_t st_icon_bluetooth;
 extern const lv_image_dsc_t st_icon_bluetooth_off;
 extern const lv_image_dsc_t st_icon_waves;
-extern const lv_image_dsc_t st_icon_battery;
 extern const lv_image_dsc_t st_icon_chevron;
 extern const lv_image_dsc_t st_icon_check;
 extern const lv_image_dsc_t st_icon_wifi;

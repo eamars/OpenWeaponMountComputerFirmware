@@ -81,6 +81,15 @@ void st_keyboard_typed(const char *words);
  * and Esc leave everything as it was. The keys stay in the dialog until it closes; its focus starts on Cancel. */
 void st_ask(const char *title, const char *lost, const char *confirm, void (*yes)(void *arg), void *arg);
 
+/* What a tap on the status corner, at the top right of every page, does; and the same from a key. NULL: nothing */
+void st_frame_on_corner(void (*tap)(void));
+void st_frame_corner(void);
+
+/* A sheet in the dialog's place, h high and ST_SHEET_W wide, its content the caller's, and its keys */
+#define ST_SHEET_W 640
+lv_obj_t *st_sheet(int h, void (*key)(uint32_t key));
+void st_sheet_close(void);
+
 /* An offer, in the same dialog: nothing is lost either way. `no` (and Esc) leaves everything as it was */
 void st_offer(const char *title, const char *words, const char *no, const char *action, void (*yes)(void *arg), void *arg);
 

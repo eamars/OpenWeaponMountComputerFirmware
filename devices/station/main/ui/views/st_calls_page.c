@@ -93,7 +93,7 @@ static void call_tap(void *arg) {
         return;
     }
     const st_call_t now = st_call(s_stage, id);
-    s_by.typed[0] = 0;
+    st_number_clear(&s_by);
     if (now.call == c && s_pending == ST_CALL_NONE) {       /* tapped again: taken back */
         st_call_set(s_stage, id, (st_call_t){ST_CALL_NONE, 0});
         st_number_open(&s_by, -1);
@@ -198,7 +198,7 @@ static void make_calls(lv_obj_t *scr, int stage) {
         const char *by = st_number_shown(&s_by, 0, v);
         lv_obj_t *box = st_input(scr, ST_DETAIL_X, ST_BODY_Y + STEP, ST_DETAIL_W, 96, &(st_input_t){
             .caption = "By", .value = by, .unit = by[0] || typing ? " mil" : NULL, .hint = typing ? NULL : "how far",
-            .refused = typing && s_by.refused[0] ? s_by.refused : NULL, .open = typing, .kept = !s_by.typed[0], .held = typing});
+            .refused = typing && s_by.refused[0] ? s_by.refused : NULL, .open = typing, .kept = st_number_kept(&s_by), .held = typing});
         st_on_tap(box, call_tap, (void *)(intptr_t)shown);
     } else if (shown == ST_CALL_NONE) {
         st_label(scr, ST_DETAIL_X + 20, ST_BODY_Y + STEP, ST_DETAIL_W - 40, "Where did it hit?", ST_BODY,
@@ -239,7 +239,7 @@ static void build_calls(lv_obj_t *scr, int stage) {
 
 static bool key_calls(uint32_t k, int stage) {
     (void)stage;
-    if (s_by.field >= 0 && ((k >= '0' && k <= '9') || k == '.' || k == LV_KEY_BACKSPACE || k == LV_KEY_ENTER || k == LV_KEY_ESC)) {
+    if (s_by.field >= 0 && (st_number_types(k) || k == LV_KEY_ENTER || k == LV_KEY_ESC)) {
         by_key(k);
         return true;
     }
@@ -524,7 +524,7 @@ static void make_guided(lv_obj_t *scr, int arg) {
     snprintf(v, sizeof v, "%g", s_range);
     st_on_tap(st_input(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, 96, &(st_input_t){
         .caption = "Range", .value = st_number_shown(&s_g, G_RANGE, v), .unit = " m",
-        .refused = typing && s_g.refused[0] ? s_g.refused : NULL, .open = typing, .kept = !s_g.typed[0], .held = typing}),
+        .refused = typing && s_g.refused[0] ? s_g.refused : NULL, .open = typing, .kept = st_number_kept(&s_g), .held = typing}),
               guided_tap, (void *)G_RANGE);
     const int hw = (ST_DETAIL_W - ST_GAP) / 2;
     st_on_tap(st_choice(scr, ST_DETAIL_X, ST_BODY_Y + STEP, hw / 2 - ST_GAP / 2, 96, "Low", s_low, ST_BODY), side_tap, (void *)1);
@@ -537,7 +537,7 @@ static void make_guided(lv_obj_t *scr, int arg) {
     const char *by = st_number_shown(&s_g, G_BY, v);
     st_on_tap(st_input(scr, ST_DETAIL_X + hw + ST_GAP, ST_BODY_Y + STEP, hw, 96, &(st_input_t){
         .caption = "By", .value = by, .unit = by[0] || typing ? " mil" : NULL, .hint = typing ? NULL : "how far",
-        .refused = typing && s_g.refused[0] ? s_g.refused : NULL, .open = typing, .kept = !s_g.typed[0], .held = typing}),
+        .refused = typing && s_g.refused[0] ? s_g.refused : NULL, .open = typing, .kept = st_number_kept(&s_g), .held = typing}),
               guided_tap, (void *)G_BY);
     const bool said = s_off_said || (s_g.field == G_BY && s_g.typed[0]);
     const bool trued = r.trued_ms > 0;
@@ -575,7 +575,7 @@ static void build_guided(lv_obj_t *scr, int arg) {
 
 static bool key_guided(uint32_t k, int arg) {
     (void)arg;
-    if (s_g.field >= 0 && ((k >= '0' && k <= '9') || k == '.' || k == LV_KEY_BACKSPACE || k == LV_KEY_ENTER || k == LV_KEY_ESC)) {
+    if (s_g.field >= 0 && (st_number_types(k) || k == LV_KEY_ENTER || k == LV_KEY_ESC)) {
         guided_key(k);
         return true;
     }

@@ -621,6 +621,8 @@ lv_obj_t *st_focus_on(void) {
 }
 
 void st_nav_key(uint32_t key) {
+    const bool held = key & ST_KEY_HELD;
+    key &= ~ST_KEY_HELD;
     if (s_modal) {
         s_modal(key);
         return;
@@ -640,10 +642,14 @@ void st_nav_key(uint32_t key) {
         s_page_moved = true;
         return;                                 /* a page's own keys (digits typed, its rows) act at once */
     }
-    if (!s_keys_in_use) {
+    if (key == LV_KEY_BACKSPACE && !held) {     /* nothing is typed into: Back, as Esc, a page a press */
+        st_nav_key(LV_KEY_ESC);
+        return;
+    }
+    if (!s_keys_in_use && (arrow || key == LV_KEY_NEXT || key == LV_KEY_ENTER)) {
         s_keys_in_use = true;
         ring(true);
-        return;                                 /* the first key shows where the focus is */
+        return;                                 /* the first of the ring's keys shows where it is */
     }
     switch (key) {
     case LV_KEY_UP:
@@ -680,6 +686,9 @@ void st_nav_key(uint32_t key) {
         break;
     case 's': case 'S':
         st_nav_place(by_name("settings"));
+        break;
+    case 'p': case 'P':                         /* the status corner's */
+        st_frame_corner();
         break;
     default:
         break;

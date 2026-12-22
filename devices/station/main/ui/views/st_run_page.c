@@ -126,7 +126,7 @@ static void mag_key(uint32_t k) {
 }
 
 static bool mag_taken(uint32_t k) {
-    if (s_mag.field == 0 && ((k >= '0' && k <= '9') || k == LV_KEY_BACKSPACE || k == LV_KEY_ENTER || k == LV_KEY_ESC)) {
+    if (s_mag.field == 0 && (st_number_types(k) || k == LV_KEY_ENTER || k == LV_KEY_ESC)) {
         mag_key(k);
         return true;
     }
@@ -151,7 +151,7 @@ static void mag_row(lv_obj_t *list, int i, const st_run_load_t *load) {
     if (typing) {
         lv_obj_t *line = st_run(col, 12);
         st_line(line, "Magazine", ST_BODY, st_c->ink, 0);
-        st_input_within(line, st_number_shown(&s_mag, 0, v), NULL, NULL, ST_BODY, !s_mag.typed[0]);
+        st_input_within(line, st_number_shown(&s_mag, 0, v), NULL, NULL, ST_BODY, st_number_kept(&s_mag));
         st_line(col, s_mag.refused[0] ? s_mag.refused : "rounds it takes", ST_CAP, st_c->caption, 0);
     } else if (v[0]) {
         snprintf(words, sizeof words, "Magazine %s", v);

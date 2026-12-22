@@ -133,13 +133,22 @@ static void light(lv_obj_t *row, int x, int w) {
     lv_anim_start(&a);
 }
 
-static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds) {
+#define NOTES_H 80                              /* two lines of them */
+
+void st_notes_words(lv_obj_t *box, int x, int w, const char *words) {
+    lv_obj_t *t = st_text(box, x, 0, w, words, ST_CAP, st_c->ink, LV_TEXT_ALIGN_LEFT, 32);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_max_height(t, 64, 0);
+    lv_obj_align(t, LV_ALIGN_LEFT_MID, x, 0);
+}
+
+static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds, int h) {
     lv_obj_t *head = st_box(scr, ST_CONTENT_X, ST_BODY_Y, TABLE_W, HEAD_H);
     for (int c = 0; c < N_COLS; c++) {
         lv_obj_t *h = st_line(head, HEAD[c], ST_CAP, st_c->caption, COL_W[c] - 16);
         lv_obj_align(h, LV_ALIGN_LEFT_MID, col_x(c) + 16, 0);
     }
-    lv_obj_t *list = st_scroller(scr, ST_CONTENT_X, ROWS_Y, TABLE_W, ST_BODY_Y + ST_BODY_ACT_H - ROWS_Y,
+    lv_obj_t *list = st_scroller(scr, ST_CONTENT_X, ROWS_Y, TABLE_W, ST_BODY_Y + h - ROWS_Y,
                                  ST_CONTENT_X + ST_CONTENT_W - ST_SCROLL_W);
     char rifle[40] = "", line[64];
     st_holds_rifle(rifle, sizeof rifle, line, sizeof line);
@@ -399,7 +408,7 @@ static void send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int us
     }
     if (step == STEP_NOLINK) {
         lv_obj_t *b = st_standing(scr, n - 1, n);
-        st_centred(b, "Try again", ST_BODY, st_c->ink, "rifle not connected", st_c->caption, ST_CAP);
+        st_centred(b, "Try again", ST_BODY, st_c->ink, st_platform_bluetooth() ? "rifle not connected" : "Bluetooth is off", st_c->caption, ST_CAP);
         st_on_tap(b, send_tap, (void *)(intptr_t)stage);
         st_focus_add(b, true);
         return;
@@ -515,15 +524,22 @@ static void build(lv_obj_t *scr, int stage) {
         st_line(col, st.cant, ST_BODY, st_c->ink, ST_CONTENT_W);
         return;
     }
+    int h = ST_BODY_ACT_H;
+    const char *notes = st_data_notes(stage);
+    if (notes[0]) {                             /* the shooter's own words, above the actions: read at the line */
+        h -= NOTES_H + ST_GAP;
+        lv_obj_t *b = st_panel(scr, ST_CONTENT_X, ST_BODY_Y + h + ST_GAP, ST_CONTENT_W, NOTES_H);
+        st_notes_words(b, 16, ST_CONTENT_W - 32, notes);
+    }
     bool any_range = false;
     for (int k = 0; k < st.n; k++) {
         any_range |= st.t[k].range.set;
     }
     if (!any_range && match_view_picture_kind(st.s) != MATCH_PICTURE_NONE) {
         const match_view_opts_t opts = {.fonts = {st_font(24), st_font(32), st_font(40), st_font(48)}};
-        match_view_picture(st_panel(scr, ST_CONTENT_X, ST_BODY_Y, ST_CONTENT_W, ST_BODY_ACT_H), st.s, &opts);
+        match_view_picture(st_panel(scr, ST_CONTENT_X, ST_BODY_Y, ST_CONTENT_W, h), st.s, &opts);
     } else if (st.n > 0) {
-        table(scr, &st, holds);
+        table(scr, &st, holds, h);
     }
 }
 

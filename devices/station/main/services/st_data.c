@@ -1165,6 +1165,29 @@ bool st_data_decide(int stage, bool keep) {
 const char *const st_way_names[ST_WAYS] = {"Dial each target", "Dial once, then hold", "Hold everything"};
 static const char *const WAY_KEYS[ST_WAYS] = {"each", "once", "hold"};
 
+const char *st_data_notes(int stage) {
+    if (!s_match || stage < 0 || stage >= s_match->n_stages) {
+        return "";
+    }
+    const cJSON *notes = cJSON_GetObjectItemCaseSensitive(plan_stage(s_match->stages[stage].id), "notes");
+    return cJSON_IsString(notes) ? notes->valuestring : "";
+}
+
+bool st_data_set_notes(int stage, const char *words) {
+    if (!s_match || stage < 0 || stage >= s_match->n_stages) {
+        return false;
+    }
+    if (strcmp(words, st_data_notes(stage)) == 0) {
+        return true;
+    }
+    cJSON *ps = child(child(s_plan, "stages"), s_match->stages[stage].id);
+    cJSON_DeleteItemFromObjectCaseSensitive(ps, "notes");
+    if (words[0]) {
+        cJSON_AddStringToObject(ps, "notes", words);
+    }
+    return save();
+}
+
 st_way_t st_data_plan(int stage, bool *dial, int max) {
     if (!s_match || stage < 0 || stage >= s_match->n_stages) {
         return ST_WAY_NONE;

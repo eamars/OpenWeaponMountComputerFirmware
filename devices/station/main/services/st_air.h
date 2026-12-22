@@ -18,3 +18,6 @@ bool st_air_told(st_air_told_t *out);
 
 /* The Kestrel, as the top row shows it */
 st_link_t st_air_link(void);
+
+/* The Kestrel connected or let go, as the source, the Bluetooth switch and its own say */
+void st_air_follow(void);

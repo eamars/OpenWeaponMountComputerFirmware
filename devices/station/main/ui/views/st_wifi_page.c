@@ -10,6 +10,7 @@
 #include "st_icons.h"
 #include "st_kit.h"
 #include "st_nav.h"
+#include "st_number.h"
 #include "st_platform.h"
 #include "st_views.h"
 
@@ -166,15 +167,7 @@ static void forget_tap(void *arg) {
 static void type_key(uint32_t k) {
     size_t room;
     char *t = typed_of(s_net.field, &room);
-    const size_t n = strlen(t);
-    if (k == LV_KEY_BACKSPACE) {
-        if (n > 0) {
-            t[n - 1] = 0;
-        }
-    } else if (k >= 0x20 && k < 0x7F && n + 1 < room) {
-        t[n] = (char)k;
-        t[n + 1] = 0;
-    }
+    st_words_key(t, room, k);
     s_net.asked = s_net.short_password = false;
     st_nav_part_again(s_body);
     if (s_net.keyboard) {
@@ -208,8 +201,8 @@ static void screen_key(uint32_t k) {
 
 static bool network_key(uint32_t k, int arg) {
     (void)arg;
-    const bool types = (k >= 0x20 && k < 0x7F) || k == LV_KEY_BACKSPACE;
-    if (s_net.field == F_NONE && types) {       /* a box the keys are on is typed into at once */
+    const bool types = (k >= 0x20 && k < 0x7F) || st_key_deletes(k);
+    if (s_net.field == F_NONE && types && !st_key_deletes(k)) {       /* a box the keys are on is typed into at once */
         for (field_t f = F_NAME; f <= F_PASSWORD; f++) {
             if (s_boxes[f] && st_focus_on() == s_boxes[f]) {
                 type_into(f);

@@ -7,9 +7,49 @@
 #include "st_nav.h"
 #include "st_platform.h"
 
+void st_typed_delete(char *typed, bool *emptied, uint32_t key) {
+    const size_t len = strlen(typed);
+    if (len > 0 && key == LV_KEY_BACKSPACE) {
+        typed[len - 1] = 0;
+    } else {
+        typed[0] = 0;
+    }
+    *emptied = !typed[0];
+}
+
+bool st_words_key(char *words, size_t size, uint32_t key) {
+    const size_t len = strlen(words);
+    if (st_key_deletes(key)) {
+        bool emptied;
+        st_typed_delete(words, &emptied, key);
+        return true;
+    }
+    if (key < 0x20 || key >= 0x7F) {
+        return false;
+    }
+    if (len + 1 < size) {
+        words[len] = (char)key;
+        words[len + 1] = 0;
+    }
+    return true;
+}
+
+void st_number_clear(st_number_t *n) {
+    n->typed[0] = n->refused[0] = 0;
+    n->emptied = false;
+}
+
+bool st_number_kept(const st_number_t *n) {
+    return !n->typed[0] && !n->emptied;
+}
+
+bool st_number_types(uint32_t key) {
+    return (key >= '0' && key <= '9') || key == '.' || st_key_deletes(key);
+}
+
 void st_number_open(st_number_t *n, int field) {
     n->field = field;
-    n->typed[0] = n->refused[0] = 0;
+    st_number_clear(n);
     n->pad = field >= 0;
 }
 
@@ -22,7 +62,7 @@ bool st_number_typing(const st_number_t *n, int field) {
 }
 
 const char *st_number_shown(const st_number_t *n, int field, const char *kept) {
-    return n->field == field && n->typed[0] ? n->typed : kept;
+    return n->field == field && !st_number_kept(n) ? n->typed : kept;
 }
 
 bool st_number_key(st_number_t *n, uint32_t key, bool point) {
@@ -41,10 +81,8 @@ bool st_number_key(st_number_t *n, uint32_t key, bool point) {
             n->typed[len] = '.';
             n->typed[len + 1] = 0;
         }
-    } else if (key == LV_KEY_BACKSPACE) {
-        if (len > 0) {
-            n->typed[len - 1] = 0;
-        }
+    } else if (st_key_deletes(key)) {
+        st_typed_delete(n->typed, &n->emptied, key);
     } else {
         return false;
     }
@@ -75,6 +113,6 @@ void st_number_pad(lv_obj_t *scr, st_number_t *n, const char *what, const char *
 
 void st_number_pad_typed(const st_number_t *n, const char *kept) {
     if (n->pad_up) {
-        st_numpad_typed(st_number_shown(n, n->field, kept), NULL, !n->typed[0]);
+        st_numpad_typed(st_number_shown(n, n->field, kept), NULL, st_number_kept(n));
     }
 }

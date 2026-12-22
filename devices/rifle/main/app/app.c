@@ -117,7 +117,7 @@ void app_main(void)
     esp_err_t ret;
 
     // Report failed allocations and the previous reset before anything else runs
-    mem_diag_install_alloc_failure_hook();
+    crash_report_watch_memory();
 
     // Buffer the USB Serial/JTAG console. Without the driver a host pause of over 50 ms drops output.
     usb_serial_jtag_driver_config_t console_cfg = {

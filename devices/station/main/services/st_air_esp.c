@@ -92,8 +92,24 @@ static void on_live(const kl_live_t *live, kestrel_live_source_t source) {
 void st_air_start(void) {
     kestrel_set_live_listener(on_live);
     kestrel_stream_as_phone(true);
-    kestrel_stream_set(from_kestrel());
     s_started = true;
+    st_air_follow();
+}
+
+void st_air_follow(void) {
+    if (s_started) {
+        kestrel_stream_set(from_kestrel() && st_platform_bluetooth() && st_platform_kestrel_wanted());
+    }
+}
+
+bool st_platform_kestrel_wanted(void) {
+    char v[4];
+    return !st_platform_setting("kestrel_on", v, sizeof v) || strcmp(v, "0") != 0;
+}
+
+void st_platform_set_kestrel_wanted(bool on) {
+    st_platform_set_setting("kestrel_on", on ? "1" : "0");
+    st_air_follow();
 }
 
 static kestrel_stream_state_t stream_state(void) {
@@ -122,7 +138,8 @@ st_weather_t st_platform_weather(void) {
         case KESTREL_STREAM_NO_SOLUTION: st_copy(w.state, sizeof w.state, "the Kestrel has no solution"); break;
         case KESTREL_STREAM_BUSY: st_copy(w.state, sizeof w.state, "the Kestrel does not answer"); break;
         default:
-            st_copy(w.state, sizeof w.state, kestrel_settings.peer_name[0] ? "not connected" : "no Kestrel picked");
+            st_copy(w.state, sizeof w.state, !kestrel_settings.peer_name[0] ? "no Kestrel picked" :
+                    !st_platform_bluetooth() ? "Bluetooth is off" : "not connected");
             break;
         }
     }
@@ -137,9 +154,7 @@ st_weather_t st_platform_weather(void) {
 void st_platform_set_weather_source(bool kestrel) {
     s_from_kestrel = kestrel;
     st_platform_set_setting("wx_from", kestrel ? "kestrel" : "hand");
-    if (s_started) {
-        kestrel_stream_set(kestrel);
-    }
+    st_air_follow();
 }
 
 st_wind_t st_platform_wind(void) {

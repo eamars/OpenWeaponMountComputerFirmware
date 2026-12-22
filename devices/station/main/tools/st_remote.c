@@ -19,9 +19,11 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "lvgl.h"
 #include "rc_lvgl.h"
+#include "rc_net.h"
 #include "rc_pointer.h"
 #include "rc_serial.h"
 #include "rc_snap.h"
@@ -52,6 +54,8 @@ static void *s_write_ctx;
 static bool in_lvgl(void (*job)(void *arg), void *arg) {
     return rc_lvgl_run(job, arg, LVGL_WAIT_MS) == RC_LVGL_RAN;
 }
+
+#define TAG "remote"
 
 /* ---- the reply ---------------------------------------------------------------------------------------------------- */
 
@@ -296,7 +300,7 @@ static void cmd_key(const char *name) {
         const char *name;
         uint32_t key;
     } NAMED[] = {{"up", LV_KEY_UP}, {"down", LV_KEY_DOWN}, {"left", LV_KEY_LEFT}, {"right", LV_KEY_RIGHT},
-                 {"enter", LV_KEY_ENTER}, {"esc", LV_KEY_ESC}, {"tab", LV_KEY_NEXT}, {"back", LV_KEY_BACKSPACE},
+                 {"enter", LV_KEY_ENTER}, {"esc", LV_KEY_ESC}, {"tab", LV_KEY_NEXT}, {"back", LV_KEY_BACKSPACE}, {"del", LV_KEY_DEL},
                  {"space", ' '}};
     uint32_t key = 0;
     for (size_t i = 0; i < sizeof NAMED / sizeof NAMED[0]; i++) {
@@ -614,7 +618,7 @@ static void off_task(void *arg) {
     (void)arg;
     vTaskDelay(pdMS_TO_TICKS(200));
     if (!st_board_off_and_on()) {
-        ESP_LOGE("remote", "not switched off: the clock, which would switch it on again, does not answer");
+        ESP_LOGE(TAG, "not switched off: the clock, which would switch it on again, does not answer");
     }
     vTaskDelete(NULL);
 }
@@ -732,8 +736,25 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     return strncmp(out, "@ok", 3) == 0;
 }
 
+/* The two readers, the console's and the network's, one at a time: they share the reply */
+static SemaphoreHandle_t s_one;
+
+static bool execute_one(const char *command, char *out, size_t out_size, rc_line_fn write, void *write_ctx) {
+    xSemaphoreTake(s_one, portMAX_DELAY);
+    const bool ok = execute(command, out, out_size, write, write_ctx);
+    xSemaphoreGive(s_one);
+    return ok;
+}
+
+static const rc_net_config_t NET = {
+    .execute = execute_one,
+    .stack_size = 8192,
+    .stack_caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT,
+    .last_reset = st_started_line,
+};
+
 static const rc_serial_config_t READER = {
-    .execute = execute,
+    .execute = execute_one,
     .stack_size = 8192,
     .stack_caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT,
     .priority = 2,
@@ -741,7 +762,14 @@ static const rc_serial_config_t READER = {
 };
 
 void st_remote_start(void) {
-    if (rc_serial_start(&READER) != ESP_OK) {
-        printf("remote control: no memory\n");
+    s_one = xSemaphoreCreateMutex();
+    if (!s_one || rc_serial_start(&READER) != ESP_OK) {
+        ESP_LOGE(TAG, "no remote control: no memory");
+    }
+}
+
+void st_remote_start_net(void) {
+    if (s_one && rc_net_init(&NET) == ESP_OK) {
+        rc_net_set_enabled(st_platform_remote());
     }
 }

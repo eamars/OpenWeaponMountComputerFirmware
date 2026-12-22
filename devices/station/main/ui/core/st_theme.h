@@ -63,6 +63,7 @@ typedef struct {
     lv_color_t frame;       /* a picture's edge */
     lv_color_t danger;      /* can't be undone */
     lv_color_t amber;
+    uint32_t led;           /* the accent as an LED shows it, 0xRRGGBB: the keyboard's first light */
 } st_colours_t;
 
 extern const st_colours_t *st_c;    /* the colours in use */

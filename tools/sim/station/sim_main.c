@@ -264,7 +264,7 @@ static void press(const char *keys) {
         uint32_t key;
     } NAMED[] = {{"{up}", LV_KEY_UP}, {"{down}", LV_KEY_DOWN}, {"{left}", LV_KEY_LEFT}, {"{right}", LV_KEY_RIGHT},
                  {"{enter}", LV_KEY_ENTER}, {"{esc}", LV_KEY_ESC}, {"{tab}", LV_KEY_NEXT},
-                 {"{back}", LV_KEY_BACKSPACE}};
+                 {"{back}", LV_KEY_BACKSPACE}, {"{del}", LV_KEY_DEL}};
     while (*keys) {
         if (strncmp(keys, "{wind}", 6) == 0) {         /* the wind rises by 1 m/s, as a reading would bring */
             sim_wind_rise(1);

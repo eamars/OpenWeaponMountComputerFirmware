@@ -15,7 +15,7 @@ void st_started_read(void);
 const char *st_started_words(void);
 
 /* As `lastreset` gives it: reason=..., resets=... (the chip's reasons, hex, oldest first: 1 is its power, c a restart
- * asked for), then for a switching on off=...: settings, unused, battery, remote, or cut when the station did not;
+ * asked for), then for a switching on off=...: settings, menu, unused, battery, remote, or cut when the station did not;
  * after a crash the tasks waited for and the stored dump, as the unit's (crash_report.h);
  * and after a pass through the loader how long it took and until the touch answered it (0: it did not) */
 const char *st_started_line(void);

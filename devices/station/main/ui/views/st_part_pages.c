@@ -94,6 +94,23 @@ static void agents_tap(void *arg) {
     st_nav_refresh();
 }
 
+static void remote_on(void *arg) {
+    (void)arg;
+    st_platform_set_remote(true);
+    st_nav_refresh();
+}
+
+static void remote_tap(void *arg) {
+    (void)arg;
+    if (st_platform_remote()) {
+        st_platform_set_remote(false);
+        st_nav_refresh();
+    } else {
+        st_offer("Turn the remote control on?", "Anyone on this Wi-Fi can then press the station's buttons and see its "
+                 "screen. It is for tests: turn it off after.", "Cancel", "Turn on", remote_on, NULL);
+    }
+}
+
 static void clock_tap(void *arg) {
     (void)arg;
     st_nav_go(&st_page_clock, 0);
@@ -342,6 +359,7 @@ static void build_station(lv_obj_t *scr) {
     snprintf(host, sizeof host, "%s.local", st_platform_wifi().host);
     value(scr, 2, "Its name on the network", host, NULL);
     on_off(scr, 3, "Agents on the network", "may read and change matches at that name", st_platform_agents(), agents_tap);
+    on_off(scr, 4, "Remote control", "for tests, over Wi-Fi", st_platform_remote(), remote_tap);
 }
 
 static void build_card(lv_obj_t *scr) {
