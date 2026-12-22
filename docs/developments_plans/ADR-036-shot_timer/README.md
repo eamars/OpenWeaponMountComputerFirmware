@@ -1,6 +1,6 @@
 # ADR-036: a shot timer on the M5Stack StopWatch
 
-Status: **Draft**, not approved. Its screens are drawn as proposals on boards 36.0 to 36.10; 36.8 draws every state, what each button does in it, and what the timer keeps (36.6, 36.7 and 36.9 are ADR-037's). Step 4 is under way at the owner's asking (2026-12-21): what is built is in [progress.md](progress.md).
+Status: **Open**, approved 2026-12-22. Boards 36.0 to 36.5, 36.8 and 36.10 are its spec (36.6, 36.7 and 36.9 are ADR-037's proposals); 36.8 draws every state, what each button does in it, and what the timer keeps. What is built is in [progress.md](progress.md), what is left at the end of this page.
 
 ## What we want
 
@@ -171,7 +171,7 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
 
 ## What we do
 
-1. **The boards, approved.** These are drawn as proposals:
+1. **The boards, approved** (2026-12-22):
 
    | Board | What it shows |
    |---|---|
