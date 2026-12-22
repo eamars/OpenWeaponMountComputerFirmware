@@ -553,14 +553,15 @@ static void pad_head(lv_obj_t *pad, int arg) {
     st_typed(col, s_pad_value, s_pad_unit, ST_VALUE, true);
 }
 
-void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *unit, void (*key)(uint32_t key)) {
-    static const struct {
+void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *unit, const char *sign,
+               void (*key)(uint32_t key)) {
+    const struct {
         const char *label;
         uint32_t key;
     } KEYS[4][4] = {{{"1", '1'}, {"2", '2'}, {"3", '3'}, {"Delete", LV_KEY_BACKSPACE}},
                     {{"4", '4'}, {"5", '5'}, {"6", '6'}, {"Cancel", LV_KEY_ESC}},
                     {{"7", '7'}, {"8", '8'}, {"9", '9'}, {"OK", LV_KEY_ENTER}},
-                    {{"\xe2\x88\x92", '-'}, {"0", '0'}, {".", '.'}, {NULL, 0}}};
+                    {{sign ? sign : "\xe2\x88\x92", '-'}, {"0", '0'}, {".", '.'}, {NULL, 0}}};
     s_pad_key = key;
     st_copy(s_pad_what, sizeof s_pad_what, what);
     st_copy(s_pad_unit, sizeof s_pad_unit, unit);
@@ -594,8 +595,11 @@ void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *u
     }
 }
 
-void st_numpad_typed(const char *value) {
+void st_numpad_typed(const char *value, const char *unit) {
     st_copy(s_pad_value, sizeof s_pad_value, value);
+    if (unit) {
+        st_copy(s_pad_unit, sizeof s_pad_unit, unit);
+    }
     part_again(s_pad_head);
 }
 

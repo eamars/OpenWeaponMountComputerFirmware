@@ -4,7 +4,8 @@ Checked in the code and on a Tab5 on 2026-12-22. This page says what the station
 decisions, and the proof each part needs before the ADR closes, are in the [README](README.md).
 
 **The goal of this ADR:** one stage of a real match, with its holds, from the station to the dope card on the rifle.
-Today the station plans the whole match, but it has no weather, works out no holds and does not reach the rifle.
+Today the station plans the whole match and takes the weather by hand, but it works out no holds and does not reach the
+rifle.
 
 ## Next
 
@@ -13,10 +14,10 @@ to have.
 
 | # | What is missing | Priority | What it waits for |
 |---|---|---|---|
-| 1 | **Weather by hand:** typed on the Weather page, kept over a restart. On the Tab5 every value is a dash and By hand does nothing | 1 | Nothing |
+| 1 | ~~Weather by hand~~ built 2026-12-22 (below) | | |
 | 2 | **Weather and wind from the Kestrel:** its readings, the wind of the last ten minutes, Read on the targets page, the Kestrel's state in the top row | 1 | Nothing to build it; a Kestrel, or its emulator, to prove it |
 | 3 | **The resolver's care, shared:** moved out of the unit's `ballistics.c` into `components/`, the same holds before and after | 1 | A rifle unit on a USB cable, to prove it |
-| 4 | **The station's holds:** drop and wind on the stage, the targets, the plan and Send, equal to the unit's to 0.1 mil | 1 | 1 and 3 |
+| 4 | **The station's holds:** drop and wind on the stage, the targets, the plan and Send, equal to the unit's to 0.1 mil | 1 | 3 |
 | 5 | **The unit's memory with Bluetooth on** while it is awake: decides whether its link stays open or opens for each job | 1 | A rifle unit on a USB cable |
 | 6 | **The link's protocol approved** ([link.md](link.md)) | 1 | The owner, best after 5 |
 | 7 | **The unit's screens for the link:** the question before it links, its Station row, Pull from a station, the stage's time | 1 | 5, then drawn, then the owner's approval |
@@ -57,7 +58,8 @@ its board not yet approved.
 | The first page, the match's page, a stage as its matchbook page (holds missing) | 35.0, 35.1, 35.2 | On the Tab5, with the rimfire match |
 | Targets: a range typed, a direction, From above; aim with the station; north | 35.3 | On the Tab5; aiming and north not yet tried against the real world |
 | How to shoot, and a stage changed at the match, As printed asking first | 35.10, 35.7 | On the Tab5, the holds missing |
-| Weather and wind | 35.4 | The page only; its values on a PC with made-up readings |
+| Weather by hand: each value typed by the keys or on the numpad, refused outside the unit's limits, deleted, kept over a restart | 35.4 | On the Tab5 |
+| Weather and wind from the Kestrel | 35.4 | The page only; its values on a PC with made-up readings |
 | Rifles: found by typing, Remove and Put back, Remove for good asking first | 35.5 | On the Tab5 |
 | A rifle from a Kestrel 5700 | 35.5 | On the Tab5, with the Kestrel emulator through the C6 |
 | A rifle from the Kestrel LiNK app | 35.5 | Built; not yet tried on the Tab5 |

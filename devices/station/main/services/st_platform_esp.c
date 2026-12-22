@@ -16,6 +16,7 @@
 #include "nvs.h"
 #include "sys/stat.h"
 #include "st_platform.h"
+#include "st_weather.h"
 
 #define NVS_SPACE "station"
 
@@ -83,12 +84,26 @@ void st_platform_set_setting(const char *name, const char *value) {
 
 /* ---- the weather, the date, the card's folders ------------------------------------------------------------------ */
 
+static int s_from_kestrel = -1;      /* the weather's source: 1 the Kestrel, 0 by hand, -1 not read yet */
+
+/* A Kestrel's values come with its link (step 6); until then only the latitude, which stays as typed, is known from it */
 st_weather_t st_platform_weather(void) {
-    return (st_weather_t){.age_s = -1};
+    if (s_from_kestrel < 0) {
+        char v[12];
+        s_from_kestrel = st_platform_setting("wx_from", v, sizeof v) && strcmp(v, "kestrel") == 0;
+    }
+    st_weather_t w = {.age_s = -1, .kestrel = s_from_kestrel == 1};
+    for (int i = 0; i < ST_W_N; i++) {
+        if (!w.kestrel || i == ST_W_LATITUDE) {
+            w.known[i] = w.by_hand[i] = st_weather_by_hand(i, &w.value[i]);
+        }
+    }
+    return w;
 }
 
 void st_platform_set_weather_source(bool kestrel) {
-    (void)kestrel;
+    s_from_kestrel = kestrel;
+    st_platform_set_setting("wx_from", kestrel ? "kestrel" : "hand");
 }
 
 int st_platform_wind_readings(st_reading_t *out, int max) {

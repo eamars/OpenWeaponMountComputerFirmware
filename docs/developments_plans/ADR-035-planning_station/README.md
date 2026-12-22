@@ -1058,7 +1058,8 @@ The Tab5 build is clean (GCC warned on four calls the PC's compiler let pass). W
   waits for the rifle's link.
 - Rifles: no Add a rifle and no Edit (its page is not drawn), so nothing to remove or duplicate from there.
 - The match's Next does not skip a stage that cannot be planned, and such a stage has no How to shoot.
-- Weather typed by hand is not typed yet (as in step 4c).
+- Weather typed by hand is not typed yet (as in step 4c). Built 2026-12-22: a value by hand is a card, typed in place
+  or on the numpad, whose minus reads N / S for the latitude; its limits are the unit's.
 
 ### 5. On a Tab5: the first hour
 
@@ -1479,8 +1480,8 @@ What the station does today, what it still lacks, what each open part waits for 
 - [ ] The rail's content refined, now it stands on the right (the owner, 2026-12-20): drawn, approved, built.
 - [ ] What 35.4, 35.5 and 35.7 name but do not draw (step 4c: a value typed in place, words typed, Add a rifle, the
       question before what can't be undone): drawn, approved, built and measured as the rest. The question and typing
-      in place are drawn in 35.18 and built (typing on the targets page), and Add a rifle is built (step 6); the
-      weather typed by hand is not.
+      in place are drawn in 35.18 and built (typing on the targets page), and Add a rifle and the
+      weather typed by hand are built (step 6).
 - [ ] The rifles as the Kestrel's records (the owner, 2026-12-21): 35.5 redrawn and approved; a rifle read from a
       Kestrel 5700, then from Kestrel LiNK, through the unit's code moved into `components/`; its holds from the
       resolver on a Tab5.

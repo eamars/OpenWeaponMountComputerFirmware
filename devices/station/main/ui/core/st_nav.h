@@ -82,3 +82,6 @@ int st_nav_making(void);
 /* While a page is built: a thing the keys can reach, in reading order; `first` is where the focus starts */
 void st_focus_add(lv_obj_t *obj, bool first);
 
+/* The thing the keys are on, ringed or not yet; NULL for none */
+lv_obj_t *st_focus_on(void);
+

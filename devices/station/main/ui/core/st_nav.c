@@ -553,6 +553,10 @@ void st_nav_modal(void (*key)(uint32_t key)) {
     s_modal = key;
 }
 
+lv_obj_t *st_focus_on(void) {
+    return s_at >= 0 && s_at < s_n_focus ? s_focus[s_at] : NULL;
+}
+
 void st_nav_key(uint32_t key) {
     if (s_modal) {
         s_modal(key);

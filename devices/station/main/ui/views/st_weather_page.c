@@ -1,6 +1,8 @@
 /*
  * 35.4 Weather and wind, in 35.18's frame: where the weather comes from, its values, and the wind of the last ten
- * minutes, from which the wind in use is taken over the window picked.
+ * minutes, from which the wind in use is taken over the window picked. By hand, a value is typed where it stands, or on
+ * the numpad when it is touched or the keyboard is missing; Enter keeps it and goes to the next. Deleted whole, the
+ * value is not known again.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,6 +22,22 @@
 #define RX (ST_CONTENT_X + DIAL + ST_GAP)
 #define RW (ST_CONTENT_W - DIAL - ST_GAP)
 
+/* What the page is doing; a page opened anew starts with nothing open */
+static struct {
+    int field;                  /* the value typed into (st_weather_value_t); -1 none */
+    char typed[8];              /* what is typed, "" for nothing yet */
+    bool emptied;               /* Delete pressed: nothing typed is then no value, not the value as it was */
+    bool refused;               /* what is typed is outside its limits: they are said in its name's place */
+    bool pad;                   /* the numpad up: the value was touched (35.18) */
+    bool pad_up;                /* the numpad as the page was made */
+    bool on_span;               /* the wind's window was stepped last: the keys stay on it */
+    int body;                   /* the page but the numpad: made again as a number is typed (st_nav_part) */
+} s_w = {.field = -1};
+
+static lv_obj_t *s_spans[3];
+
+static const char *const NAMES[ST_W_N] = {"Temperature", "Pressure", "Humidity", "Latitude"};
+
 static int window_min(void) {
     char v[8];
     int m = st_platform_setting("wind_window", v, sizeof v) ? atoi(v) : 2;
@@ -30,6 +48,7 @@ static void set_window(int m) {
     char v[8];
     snprintf(v, sizeof v, "%d", m);
     st_platform_set_setting("wind_window", v);
+    s_w.on_span = true;
     st_nav_refresh();
 }
 
@@ -38,38 +57,189 @@ static void window_tap(void *arg) {
 }
 
 static void source_tap(void *arg) {
+    s_w.field = -1;
+    s_w.on_span = false;
     st_platform_set_weather_source(arg != NULL);
     st_nav_refresh();
 }
 
-/* A value read, not touched: its name over it, no fill (35.18) */
-static void build(lv_obj_t *scr, int arg) {
+/* By hand every value is typed; with the Kestrel only the latitude, when the Kestrel gives none */
+static bool typable(const st_weather_t *wx, int i) {
+    return !wx->kestrel || (i == ST_W_LATITUDE && (wx->by_hand[i] || !wx->known[i]));
+}
+
+static bool signed_value(int i) {
+    return i == ST_W_TEMPERATURE || i == ST_W_LATITUDE;
+}
+
+/* A value's words, its number as kept or as typed so far; the latitude's sign is its side */
+static void value_words(int i, const char *number, char *num, size_t num_len, char *unit, size_t unit_len) {
+    static const char *const UNITS[ST_W_N] = {" \xc2\xb0" "C", " hPa", " %", "\xc2\xb0 N"};
+    bool south = i == ST_W_LATITUDE && number[0] == '-';
+    st_copy(num, num_len, south ? number + 1 : number);
+    st_copy(unit, unit_len, south ? "\xc2\xb0 S" : UNITS[i]);
+}
+
+/* What the open value shows: what is typed, else the value as it is */
+static void open_number(const st_weather_t *wx, int i, char *out, size_t len) {
+    if (s_w.field == i && (s_w.typed[0] || s_w.emptied)) {
+        st_copy(out, len, s_w.typed);
+    } else if (wx->known[i]) {
+        snprintf(out, len, i == ST_W_HUMIDITY ? "%.0f" : "%.1f", wx->value[i]);
+    } else {
+        out[0] = 0;
+    }
+}
+
+static void limits_words(int i, char *out, size_t len) {
+    double min, max;
+    st_weather_limits(i, &min, &max);
+    if (i == ST_W_LATITUDE) {
+        snprintf(out, len, "at most %.0f\xc2\xb0", max);
+    } else {
+        snprintf(out, len, "%.0f to %.0f", min, max);
+    }
+}
+
+/* Keeps what is typed; false when it is outside its limits: it stays open and says so */
+static bool keep_typed(void) {
+    if (s_w.field >= 0 && strpbrk(s_w.typed, "0123456789") && !st_weather_set(s_w.field, atof(s_w.typed))) {
+        s_w.refused = true;
+        return false;
+    }
+    if (s_w.field >= 0 && !s_w.typed[0] && s_w.emptied) {
+        st_weather_clear(s_w.field);
+    }
+    s_w.typed[0] = 0;
+    s_w.refused = s_w.emptied = false;
+    return true;
+}
+
+static void value_tap(void *arg) {
+    bool touched = st_tap_by_touch();
+    if (keep_typed()) {
+        s_w.field = (int)(intptr_t)arg;
+        s_w.pad = touched;
+        s_w.on_span = false;
+    }
+    st_nav_refresh();
+}
+
+static bool pad_wanted(void) {
+    return s_w.field >= 0 && (s_w.pad || !st_platform_keyboard());
+}
+
+static void type_key(uint32_t key) {
+    st_weather_t wx = st_platform_weather();
+    size_t n = strlen(s_w.typed);
+    const char *point = strchr(s_w.typed, '.');
+    bool same = true;                                   /* only what is typed changed */
+    s_w.refused = false;
+    if (key >= '0' && key <= '9') {
+        if (n + 1 < sizeof s_w.typed && !(point && point[1])) {     /* to a tenth */
+            s_w.typed[n] = (char)key;
+            s_w.typed[n + 1] = 0;
+        }
+    } else if (key == '.') {
+        if (s_w.field != ST_W_HUMIDITY && !point && n + 1 < sizeof s_w.typed) {
+            s_w.typed[n] = '.';
+            s_w.typed[n + 1] = 0;
+        }
+    } else if (key == '-' && signed_value(s_w.field)) {             /* the other side of zero, typed or as it is */
+        char now[8];
+        open_number(&wx, s_w.field, now, sizeof now);
+        if (now[0] == '-') {
+            st_copy(s_w.typed, sizeof s_w.typed, now + 1);
+        } else if (strlen(now) + 1 < sizeof s_w.typed) {
+            snprintf(s_w.typed, sizeof s_w.typed, "-%.6s", now);
+        }
+    } else if (key == LV_KEY_BACKSPACE) {
+        if (n > 0) {
+            s_w.typed[n - 1] = 0;
+        }
+        s_w.emptied = true;
+    } else if (key == LV_KEY_ESC) {                     /* the value as it was */
+        s_w.typed[0] = 0;
+        s_w.emptied = false;
+        s_w.field = -1;
+        same = false;
+    } else if (key == LV_KEY_ENTER) {                   /* kept, then the next one, and after the last none */
+        if (keep_typed()) {
+            do {
+                s_w.field++;
+            } while (s_w.field < ST_W_N && !typable(&wx, s_w.field));
+            s_w.field = s_w.field < ST_W_N ? s_w.field : -1;
+        }
+        same = false;
+    }
+    if (same && pad_wanted() == s_w.pad_up) {
+        st_nav_part_again(s_w.body);
+    } else {
+        st_nav_refresh();
+    }
+}
+
+/* The numpad's keys: as the keyboard's, but Cancel also closes it */
+static void pad_key(uint32_t key) {
+    s_w.pad = key != LV_KEY_ESC;
+    type_key(key);
+}
+
+/* A value read is not touched: its name over it, no fill (35.18). One typed by hand is a card, the same words in it */
+static void value(lv_obj_t *scr, const st_weather_t *wx, int i, int x, int y, int w, bool first) {
+    char number[16], num[16], unit[12], name[40];
+    open_number(wx, i, number, sizeof number);
+    value_words(i, number, num, sizeof num, unit, sizeof unit);
+    snprintf(name, sizeof name, "%s%s", NAMES[i], wx->kestrel && wx->by_hand[i] ? " \xe2\x80\xa2 by hand" : "");
+    bool typing = s_w.field == i;
+    if (!num[0] && !typing) {
+        st_copy(num, sizeof num, "\xe2\x80\x93");
+        unit[0] = 0;
+    }
+    if (!typable(wx, i)) {
+        char v[32];
+        snprintf(v, sizeof v, "%s%s", num, unit);
+        st_value_box(scr, x, y, w, name, v);
+        return;
+    }
+    lv_obj_t *card = st_card(scr, x, y, w, 96, typing ? st_c->current : st_c->card, true);
+    lv_obj_t *col = st_stacked(card, 20);
+    lv_obj_set_style_pad_row(col, 2, 0);
+    if (typing && s_w.refused) {
+        char limits[32];
+        limits_words(i, limits, sizeof limits);
+        st_tag_tight(col, limits, ST_CAP);
+    } else {
+        st_line(col, name, ST_CAP, st_c->caption, w - 40);
+    }
+    st_typed(col, num, unit, ST_VALUE, typing);
+    st_on_tap(card, value_tap, (void *)(intptr_t)i);
+    st_focus_add(card, first);
+}
+
+/* All but the numpad; a number typed makes it again (a part) */
+static void make_body(lv_obj_t *scr, int arg) {
     (void)arg;
-    st_frame(scr, "Weather", ST_FRAME_BACK);
     st_weather_t wx = st_platform_weather();
     int window = window_min();
 
     /* where it comes from, and the values, each marked where it is typed while the Kestrel gives the rest */
-    st_on_tap(st_choice(scr, ST_CONTENT_X, ST_BODY_Y, 208, 96, "Kestrel", wx.kestrel, ST_BODY), source_tap, (void *)1);
-    st_on_tap(st_choice(scr, ST_CONTENT_X + 224, ST_BODY_Y, 208, 96, "By hand", !wx.kestrel, ST_BODY), source_tap,
-              NULL);
-    static const char *const NAMES[ST_W_N] = {"Temperature", "Pressure", "Humidity", "Latitude"};
+    lv_obj_t *source = st_choice(scr, ST_CONTENT_X, ST_BODY_Y, 208, 96, "Kestrel", wx.kestrel, ST_BODY);
+    st_on_tap(source, source_tap, (void *)1);
+    st_focus_add(source, false);
+    source = st_choice(scr, ST_CONTENT_X + 224, ST_BODY_Y, 208, 96, "By hand", !wx.kestrel, ST_BODY);
+    st_on_tap(source, source_tap, NULL);
+    st_focus_add(source, false);
+    /* the keys start on the open value, else the first one missing, else the wind's window */
+    int at = s_w.field;
+    for (int i = 0; i < ST_W_N && at < 0 && !s_w.on_span; i++) {
+        at = typable(&wx, i) && !wx.known[i] ? i : -1;
+    }
     int hw = (ST_CONTENT_W - 448 - ST_GAP) / 2;
     const int xs[ST_W_N] = {ST_CONTENT_X + 448, ST_CONTENT_X + 448 + hw + ST_GAP, ST_CONTENT_X,
                             ST_CONTENT_X + THIRD + ST_GAP};
     for (int i = 0; i < ST_W_N; i++) {
-        char v[24] = "\xe2\x80\x93", name[40];
-        if (wx.known[i]) {
-            double x = wx.value[i];
-            switch (i) {
-            case ST_W_TEMPERATURE: snprintf(v, sizeof v, "%.1f \xc2\xb0" "C", x); break;
-            case ST_W_PRESSURE: snprintf(v, sizeof v, "%.1f hPa", x); break;
-            case ST_W_HUMIDITY: snprintf(v, sizeof v, "%.0f %%", x); break;
-            default: snprintf(v, sizeof v, "%.1f\xc2\xb0 %s", x < 0 ? -x : x, x < 0 ? "S" : "N"); break;
-            }
-        }
-        snprintf(name, sizeof name, "%s%s", NAMES[i], wx.kestrel && wx.by_hand[i] ? " \xe2\x80\xa2 by hand" : "");
-        st_value_box(scr, xs[i], i < 2 ? ST_BODY_Y : ROW2, i < 2 ? hw : THIRD, name, v);
+        value(scr, &wx, i, xs[i], i < 2 ? ST_BODY_Y : ROW2, i < 2 ? hw : THIRD, i == at);
     }
     char dav[24] = "\xe2\x80\x93";
     if (wx.known[ST_W_TEMPERATURE] && wx.known[ST_W_PRESSURE] && wx.known[ST_W_HUMIDITY]) {
@@ -101,14 +271,69 @@ static void build(lv_obj_t *scr, int arg) {
         snprintf(t, sizeof t, "%d min", SPANS[i]);
         lv_obj_t *c = st_choice(scr, RX + i * (sw + ST_GAP), ROW3 + DIAL - 96, sw, 96, t, SPANS[i] == window, ST_BODY);
         st_on_tap(c, window_tap, (void *)(intptr_t)SPANS[i]);
-        st_focus_add(c, SPANS[i] == window);
+        st_focus_add(c, at < 0 && SPANS[i] == window);
+        s_spans[i] = c;
+    }
+    if (s_w.pad_up && s_w.field >= 0) {                 /* the numpad's head, drawn after this as a part of its own */
+        char number[16], num[16], unit[12];
+        open_number(&wx, s_w.field, number, sizeof number);
+        value_words(s_w.field, number, num, sizeof num, unit, sizeof unit);
+        st_numpad_typed(num, unit);
+    }
+}
+
+static void build(lv_obj_t *scr, int arg) {
+    if (!st_nav_again()) {
+        s_w.field = -1;
+        s_w.typed[0] = 0;
+        s_w.emptied = s_w.refused = s_w.pad = s_w.on_span = false;
+    }
+    st_frame(scr, "Weather", ST_FRAME_BACK);
+    s_w.pad_up = pad_wanted();
+    s_w.body = st_nav_part(scr, make_body, arg);
+    if (s_w.pad_up) {
+        st_weather_t wx = st_platform_weather();
+        char number[16], num[16], unit[12], what[64], limits[32];
+        open_number(&wx, s_w.field, number, sizeof number);
+        value_words(s_w.field, number, num, sizeof num, unit, sizeof unit);
+        limits_words(s_w.field, limits, sizeof limits);
+        snprintf(what, sizeof what, "%s%s%s", NAMES[s_w.field], s_w.refused ? " \xe2\x80\xa2 " : "",
+                 s_w.refused ? limits : "");
+        st_numpad(scr, what, num, unit, s_w.field == ST_W_LATITUDE ? "N / S" : NULL, pad_key);
     }
 }
 
 static bool key(uint32_t k, int arg) {
     (void)arg;
     static const int SPANS[3] = {2, 5, 10};
-    if (k != LV_KEY_LEFT && k != LV_KEY_RIGHT) {
+    if (s_w.field >= 0) {                               /* a key closes the numpad: the typing goes on in place */
+        bool pad = s_w.pad;
+        bool side = s_w.field == ST_W_LATITUDE && (k == 'n' || k == 'N' || k == 's' || k == 'S');
+        s_w.pad = false;
+        if (side) {                                     /* the latitude's side by its letter */
+            st_weather_t wx = st_platform_weather();
+            char now[8];
+            open_number(&wx, s_w.field, now, sizeof now);
+            if ((now[0] == '-') != (k == 's' || k == 'S')) {
+                type_key('-');
+            }
+            return true;
+        }
+        if ((k >= '0' && k <= '9') || k == '.' || k == '-' || k == LV_KEY_BACKSPACE || k == LV_KEY_ENTER ||
+            k == LV_KEY_ESC) {
+            type_key(k);
+            return true;
+        }
+        if (pad) {
+            st_nav_refresh();
+            return true;
+        }
+    }
+    bool on_span = false;
+    for (int i = 0; i < 3; i++) {
+        on_span |= st_focus_on() == s_spans[i];
+    }
+    if (!on_span || (k != LV_KEY_LEFT && k != LV_KEY_RIGHT)) {
         return false;
     }
     int at = window_min() == 2 ? 0 : window_min() == 5 ? 1 : 2;

@@ -69,11 +69,13 @@ lv_obj_t *st_label(lv_obj_t *parent, int x, int y, int w, const char *words, int
 
 /* The numpad (35.18), over the content at the right while the keyboard is missing: at its top what is typed, its
  * name and its value so far; then the keys, each sent to key() as the keyboard's would be: the digits, '-', '.',
- * Backspace for Delete, Esc for Cancel, Enter for OK */
-void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *unit, void (*key)(uint32_t key));
+ * Backspace for Delete, Esc for Cancel, Enter for OK. `sign`: what '-' is called for this value; NULL for a minus */
+void st_numpad(lv_obj_t *scr, const char *what, const char *value, const char *unit, const char *sign,
+               void (*key)(uint32_t key));
 
-/* The numpad's value as it now stands, after a key typed: only its top is drawn again */
-void st_numpad_typed(const char *value);
+/* The numpad's value as it now stands, after a key typed, and its unit where that changes (else NULL): only its top
+ * is drawn again */
+void st_numpad_typed(const char *value, const char *unit);
 
 /* The screen's keyboard (35.18), for words: over the page, most of the screen, so its top names what is typed and
  * shows its words so far; then the keys, each sent to key() as the keyboard's would be: the digits and letters (Aa

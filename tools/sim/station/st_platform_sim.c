@@ -16,6 +16,7 @@
 #include "cJSON.h"
 #include "sim_station.h"
 #include "st_platform.h"
+#include "st_weather.h"
 
 static char s_card[512] = "card";
 static cJSON *s_world;
@@ -216,6 +217,11 @@ st_weather_t st_platform_weather(void) {
             if (cJSON_IsString(h) && strcmp(h->valuestring, WEATHER_KEYS[i]) == 0) {
                 w.by_hand[i] = true;
             }
+        }
+        double typed;
+        if ((!w.kestrel || i == ST_W_LATITUDE) && st_weather_by_hand(i, &typed)) {
+            w.known[i] = w.by_hand[i] = true;           /* typed on the page: over the world's */
+            w.value[i] = typed;
         }
     }
     return w;

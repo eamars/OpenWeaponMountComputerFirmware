@@ -481,7 +481,7 @@ static void make_body(lv_obj_t *scr, int stage) {
         target_detail(scr, &st, ref, has_ref);
     }
     if (s_t.pad_up) {
-        st_numpad_typed(s_t.shown);                     /* drawn after this, as a part of its own */
+        st_numpad_typed(s_t.shown, NULL);                     /* drawn after this, as a part of its own */
     }
 }
 
@@ -522,7 +522,7 @@ static void build_targets(lv_obj_t *scr, int stage) {
                  w_ ? WIND[s_t.field] : TARGET[s_t.field]);
         st_copy(v, sizeof v, s_t.shown);
         const char *unit = w_ ? (s_t.field == F_FROM ? "\xc2\xb0" : " m/s") : (s_t.field == F_DIRECTION ? "\xc2\xb0" : " m");
-        st_numpad(scr, what, v, unit, pad_key);
+        st_numpad(scr, what, v, unit, NULL, pad_key);
     }
 }
 
@@ -749,7 +749,7 @@ static void make_north(lv_obj_t *scr, int stage) {
     above_from(&st, &above, false);
     st_from_above(st_panel(scr, ST_CONTENT_X + 448, ST_BODY_Y, ST_CONTENT_W - 448, ST_BODY_ACT_H), &above);
     if (s_n.pad_up) {
-        st_numpad_typed(s_n.typed);                     /* drawn after this, as a part of its own */
+        st_numpad_typed(s_n.typed, NULL);                     /* drawn after this, as a part of its own */
     }
 }
 
@@ -760,7 +760,7 @@ static void build_north(lv_obj_t *scr, int stage) {
     if (s_n.pad_up) {
         char v[8];
         st_copy(v, sizeof v, s_n.typed);
-        st_numpad(scr, "This way is", v, "\xc2\xb0", north_pad_key);
+        st_numpad(scr, "This way is", v, "\xc2\xb0", NULL, north_pad_key);
     }
 }
 
