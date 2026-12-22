@@ -31,22 +31,6 @@ static uint32_t ms_since(uint64_t from, uint64_t now) {
     return now > from ? (uint32_t)((now - from) * 1000 / TM_SAMPLE_RATE) : 0;
 }
 
-/* A hand on the timer is heard as a click: a sound this close to a press or a let-go is not a shot. Before: the click
- * is at the microphone when the finger lands, and a touch is read up to 10 ms after; after: the press is seen at
- * once, the click heard a block or two later */
-#define HANDLED_BEFORE_MS   30
-#define HANDLED_AFTER_MS    60
-
-static uint64_t s_handled_at;           /* the last press or let-go, on the sample clock (0: none) */
-
-static bool near_handling(uint64_t at_sample) {
-    if (!s_handled_at) {
-        return false;
-    }
-    return at_sample < s_handled_at ? ms_since(at_sample, s_handled_at) <= HANDLED_BEFORE_MS
-                                    : ms_since(s_handled_at, at_sample) <= HANDLED_AFTER_MS;
-}
-
 /* The wait before the beep, by the timer's Start setting */
 static void start_window(void) {
     const tm_settings_t *st = tm_settings();
@@ -196,7 +180,6 @@ static void to_standby(void) {
     s_run.kept = false;
     s_run.cut_short = false;
     s_run.late_until = 0;
-    s_run.handled = 0;
     s_run.stage_ms = tm_settings()->prs_stage_ms;
     changed();
 }
@@ -283,10 +266,6 @@ void tm_run_sound(uint64_t at_sample) {
     if ((!running && !after_time) || at_sample < s_run.beep_sample || s_run.shots >= TM_RUN_MAX_SHOTS) {
         return;
     }
-    if (near_handling(at_sample)) {
-        s_run.handled++;
-        return;
-    }
     uint32_t at = ms_since(s_run.beep_sample, at_sample);
     tm_shot_t *s = &s_run.shot[s_run.shots++];
     memset(s, 0, sizeof *s);
@@ -294,27 +273,6 @@ void tm_run_sound(uint64_t at_sample) {
     s->late = s_run.timer == TM_TIMER_PRS && at > s_run.stage_ms + PRS_GRACE_MS;
     keep(running ? TM_KEPT_RUNNING : TM_KEPT_ENDED);
     changed();
-}
-
-void tm_run_handled(uint64_t at_sample) {
-    s_handled_at = at_sample;
-    if (s_run.state != TM_STATE_RUNNING && !(s_run.state == TM_STATE_READY && s_run.has_result)) {
-        return;
-    }
-    uint32_t kept = 0;
-    for (uint32_t i = 0; i < s_run.shots; i++) {        /* a click heard before its press was seen: not a shot */
-        uint64_t at = s_run.beep_sample + (uint64_t)s_run.shot[i].at_ms * TM_SAMPLE_RATE / 1000;
-        if (near_handling(at) && !s_run.shot[i].hit) {
-            s_run.handled++;
-        } else {
-            s_run.shot[kept++] = s_run.shot[i];
-        }
-    }
-    if (kept != s_run.shots) {
-        s_run.shots = kept;
-        keep(s_run.state == TM_STATE_RUNNING ? TM_KEPT_RUNNING : TM_KEPT_ENDED);
-        changed();
-    }
 }
 
 /* PRS's warnings, by its setting, and Time: the stage ends there, its late shots still heard 5 s */

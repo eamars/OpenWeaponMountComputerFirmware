@@ -34,9 +34,6 @@ tm_display_state_t tm_display_state(void);
 /* For s seconds, every point the touch reads goes to the log as raw and as LVGL sees it */
 void tm_display_touch_trace(uint32_t seconds);
 
-/* Called, on the LVGL task, when a finger lands on the screen or leaves it (NULL: none) */
-void tm_display_set_touch_cb(void (*cb)(bool pressed));
-
 /* How the screen is drawn: each LVGL refresh, from its start to its last strip sent to the panel */
 typedef struct {
     uint32_t frames;

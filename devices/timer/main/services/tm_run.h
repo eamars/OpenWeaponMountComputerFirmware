@@ -58,7 +58,6 @@ typedef struct {
     uint32_t warned;                /* PRS: the warnings given, bit 0 at 30 s left, bit 1 at 10 s, bit 2 Time */
     bool kept;                      /* the result came back after a restart */
     bool cut_short;                 /* kept: the run had not ended when the timer restarted */
-    uint16_t handled;               /* sounds of the timer being handled this run, not counted (tm_run_handled) */
 } tm_run_t;
 
 /* What the timer keeps of a run across a restart, saved shot by shot (board 36.8): its stored format, saved only as
@@ -98,9 +97,6 @@ const tm_shot_t *tm_run_last(const tm_run_t *r);
 /* A press, as it goes down; held: the same press still down 1 s later (it matters only for PRS's Stop) */
 void tm_run_button(tm_button_t button, bool held);
 void tm_run_sound(uint64_t at_sample);                 /* a sound heard, never the timer's own beep */
-/* The timer pressed, touched or let go (a button or the screen, by a hand): a sound near it is that click at the
- * microphone, never a shot. A shot heard just before it is taken back */
-void tm_run_handled(uint64_t at_sample);
 void tm_run_beep_started(uint64_t at_sample);          /* the beep's first sample, as the microphone heard it */
 void tm_run_tick(void);                                /* the clock: call every 10 to 50 ms */
 

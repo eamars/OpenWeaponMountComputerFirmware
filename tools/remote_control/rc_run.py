@@ -140,6 +140,7 @@ REPLY_PREFIXES = {
     "drill": "@ok drill",
     "timer": "@ok timer ",
     "perf": "@ok perf",
+    "analog": "@ok analog",
     "her": "@ok her",
 }
 FAILURE_MARKERS = (
@@ -1118,6 +1119,7 @@ def scenario_timer_bringup(session: Session):
     session.pump(1.0)
     session.snap(TIMER_SNAPS / "face_ready.png")
     session.command("button blue")
+    session.command("button blue")          # Ready, then Start
     session.pump(5.0)                       # the random start, 1 to 4 s, then the beep
     for _ in range(3):
         session.command("shot")
@@ -1204,32 +1206,52 @@ def timer_restart(session: Session) -> dict:
 
 
 def scenario_timer_hands(session: Session):
-    """How a hand on the timer is heard (ADR-036): for 30 s, tap the screen and press Yellow and Blue (Blue's presses
-    make ready and back, nothing starts). Each press or let-go the timer saw (`handled t=`) is paired with the nearest
-    sound heard (its `at=`, the same sample clock): the offsets, sound minus press, say where the window round a press
-    must reach. Needs a hand; a measurement, so no verdict."""
+    """The timer told apart from its shooter's hands (ADR-036), on a StopWatch with a person beside it, under a minute:
+    in an IPSC string, presses of Yellow (which do nothing there) and claps: the claps count, no press does; then in a
+    PRS stage, each press of Yellow is one hit and nothing more. The person checks the claps against `counted`."""
+    clean = lambda line: re.sub(r"\x1b\[[0-9;]*m", "", line)
+    presses = lambda start: [int(m.group(1)) for line in session.lines[start:]
+                             if (m := re.search(r"press yellow at=(\d+)", clean(line)))]
     session.command("face")
+    timer_before = timer_run(session).get("timer", "ipsc")
     session.command("timer ipsc")
-    session.pump(1.0)
     start = len(session.lines)
-    print("TAP NOW: for 30 s, tap the screen, press Yellow, press Blue twice now and then", flush=True)
-    session.pump(30.0)
-    session.command("button yellow")            # back to Ready if Blue left it made ready
-    clean = lambda l: re.sub(r"\x1b\[[0-9;]*m", "", l)
-    edges = [int(m.group(1)) for l in session.lines[start:] if (m := re.search(r"handled t=(\d+)", clean(l)))]
-    sounds = [int(m.group(1)) for l in session.lines[start:] if (m := re.search(r"sound t=\d+ at=(\d+)", clean(l)))]
-    offsets = []
-    for e in edges:
-        near = min(sounds, key=lambda t: abs(t - e), default=None)
-        if near is not None and abs(near - e) <= 300:
-            offsets.append(near - e)
-    unpaired = len(edges) - len(offsets)
-    print(f"READING hands presses={len(edges)} sounds={len(sounds)} paired={len(offsets)} unpaired={unpaired} "
-          f"offsets_ms={sorted(offsets)}")
-    if offsets:
-        print(f"READING hands offset_min_ms={min(offsets)} offset_max_ms={max(offsets)}")
-    if not edges:
-        session.failures.append("no press or touch seen: nobody touched the timer?")
+    session.command("button blue")
+    session.command("button blue")
+    print("HANDS 1: 10 presses of YELLOW, then 5 loud claps", flush=True)
+    session.pump(27.0)
+    session.command("button blue")
+    session.pump(0.5)
+    counted = len(timer_run(session)["at_ms"])
+    pressed = presses(start)
+    sounds = [(int(m.group(1)), float(m.group(2))) for line in session.lines[start:]
+              if (m := re.search(r"sound t=\d+ at=(\d+) peak=(-?[\d.]+)", clean(line)))]
+    at_press = [s for s in sounds if any(-30 <= s[0] - p <= 300 for p in pressed)]
+    print(f"READING hands_string presses={len(pressed)} counted={counted} sounds_dbfs={[p for _, p in sounds]} "
+          f"at_a_press={at_press}")
+    if len(pressed) < 5:
+        session.failures.append(f"too few presses seen ({len(pressed)})")
+    if at_press:
+        session.failures.append(f"a press heard as a shot: {at_press}")
+    if counted == 0:
+        session.failures.append("no clap counted")
+
+    session.command("timer prs")
+    start = len(session.lines)              # before the start: a quick hand presses as soon as it beeps
+    session.command("button blue")
+    session.command("button blue")
+    print("HANDS 2: after the beep, 5 presses of YELLOW, then hands off", flush=True)
+    session.pump(14.0)
+    session.command("button blue hold")
+    session.pump(1.0)
+    flags = [f for _, f in timer_run(session)["at_ms"]]
+    pressed = presses(start)
+    print(f"READING hands_hits presses={len(pressed)} shots={len(flags)} hits={sum('hit' in f for f in flags)}")
+    if not pressed:
+        session.failures.append("no press of Yellow in the stage")
+    elif len(flags) != len(pressed) or not all("hit" in f for f in flags):
+        session.failures.append(f"{len(pressed)} presses of Hit gave {len(flags)} shots: each is one hit, nothing more")
+    session.command(f"timer {timer_before}")
 
 
 def scenario_timer_keep(session: Session):

@@ -418,9 +418,9 @@ static void cmd_run(void) {
     const tm_run_t *r = &s_run_copy.run;
     size_t len = (size_t)snprintf(s_reply, s_reply_size,
                                   "@ok run face=%d timer=%s state=%s string=%" PRIu32 " result=%d kept=%d cut_short=%d"
-                                  " shots=%" PRIu32 " handled=%u elapsed_ms=%" PRIu32 " stage_ms=%" PRIu32 " at_ms=",
+                                  " shots=%" PRIu32 " elapsed_ms=%" PRIu32 " stage_ms=%" PRIu32 " at_ms=",
                                   s_run_copy.shown, r->timer == TM_TIMER_PRS ? "prs" : "ipsc", STATES[r->state],
-                                  r->string_no, r->has_result, r->kept, r->cut_short, r->shots, (unsigned)r->handled, r->elapsed_ms,
+                                  r->string_no, r->has_result, r->kept, r->cut_short, r->shots, r->elapsed_ms,
                                   tm_settings()->prs_stage_ms);
     for (uint32_t i = 0; i < r->shots && len + 24 < s_reply_size; i++) {
         len += (size_t)snprintf(s_reply + len, s_reply_size - len, "%s%" PRIu32 "%s%s%s", i ? "," : "",
@@ -531,7 +531,7 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
         reply("@err empty");
     } else if (strcmp(c, "help") == 0) {
         reply("@ok help state snap tap lastreset reboot power off i2c reg pin bright vib touch beep sweep listen vol "
-              "gain audio face check button shot run drill timer swipe perf her wifi");
+              "gain analog audio face check button shot run drill timer swipe perf her wifi");
     } else if (strcmp(c, "wifi") == 0) {
         cmd_wifi(argc, argv);
     } else if (strcmp(c, "pin") == 0 && argc == 3) {
@@ -615,7 +615,7 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
             reply("@err sweep %s", esp_err_to_name(err));
         }
     } else if (strcmp(c, "listen") == 0 && argc >= 2) {
-        float line_db = argc >= 3 ? strtof(argv[2], NULL) : -12.0f;
+        float line_db = argc >= 3 ? strtof(argv[2], NULL) : TM_SHOT_LINE_DB;
         tm_audio_listen((uint32_t)atoi(argv[1]), line_db);
         reply("@ok listen %d s line=%.1f dBFS (sounds in the log)", atoi(argv[1]), line_db);
     } else if (strcmp(c, "vol") == 0 && argc == 2) {
@@ -624,6 +624,9 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
     } else if (strcmp(c, "gain") == 0 && argc == 2) {
         tm_audio_set_in_gain(strtof(argv[1], NULL));
         reply("@ok gain %.1f dB", tm_audio_state().in_gain_db);
+    } else if (strcmp(c, "analog") == 0 && argc == 2) {
+        reply(tm_audio_set_analog_gain(atoi(argv[1])) == ESP_OK ? "@ok analog %s dB"
+                                                               : "@err analog <0-30, steps of 3> (%s)", argv[1]);
     } else if (strcmp(c, "audio") == 0) {
         cmd_audio();
     } else if (strcmp(c, "face") == 0) {

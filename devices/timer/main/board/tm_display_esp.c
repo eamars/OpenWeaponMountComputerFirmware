@@ -141,21 +141,12 @@ static bool touch_start(void) {
     return true;
 }
 
-static void (*s_touch_cb)(bool pressed);
-
-void tm_display_set_touch_cb(void (*cb)(bool pressed)) {
-    s_touch_cb = cb;
-}
-
 static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data) {
     (void)indev;
     static bool pressed;
     uint8_t reg = 0x02, d[5] = {0};
     if (i2c_master_transmit_receive(s_touch, &reg, 1, d, sizeof d, 20) != ESP_OK || (d[0] & 0x0F) == 0) {
         data->state = LV_INDEV_STATE_RELEASED;
-        if (pressed && s_touch_cb) {
-            s_touch_cb(false);
-        }
         pressed = false;
         return;
     }
@@ -168,9 +159,6 @@ static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data) {
     y = y < 0 ? 0 : y >= TM_SCREEN_H ? TM_SCREEN_H - 1 : y;
     if (!pressed) {
         s_state.touches++;
-        if (s_touch_cb) {
-            s_touch_cb(true);
-        }
     }
     pressed = true;
     s_state.last_x = (int16_t)x;

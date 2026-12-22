@@ -260,16 +260,19 @@ on the remote control counts LVGL's refreshes and how long each takes (`full`: t
   then Start". The remote's `drill` presses twice. `timer_drill` and `timer_keep` PASS on this build.
 - Not yet as the boards draw it: boards 36.2, 36.3, 36.8 and 36.9 draw one press.
 
-**A hand on the timer heard as shots** (found: the owner's taps during a drill counted 18 shots more than 20)
-- A tap on the screen or a press of a button is a click at the microphone, as loud as the drill's clicks (-8 to
-  -9.5 dBFS); in PRS each press of Hit marked the shot and then counted its own click as a shot.
-- Built (the owner chose it over a loudness line): a sound 30 ms before to 60 ms after a press or a let-go of either
-  button or of the screen is not a shot, and a shot heard just before one is taken back (`handled=` in `run`).
-- **Not proven:** with the owner tapping during a drill, 17 sounds were taken out, yet some taps still counted and the
-  first clicks were lost (the times off by whole clicks). The press is stamped with the samples the audio task has
-  taken in, which may lag the click by more than the window, and a touch may be seen late. The log now gives each
-  press as `handled t=<ms>`, and each sound its `at=<ms>`, on the codec's clock from its start; `rc_run.py scenario
-  timer_hands` (30 s of taps and presses by hand) pairs them and gives the offsets, and the window follows them.
-  Known: the press is stamped early by 5 to 25 ms (a sample is counted when its 10 ms block is read, up to 20 ms more
-  queued), inside the window; what a touch adds is what the hand gives.
-
+**A hand on the timer heard as shots** (found: in a PRS stage each press of Hit counted a shot of its own)
+- First tried, and taken out the same day: a sound close to a press was not a shot. It cost real shots, since a click
+  and a shot under 50 ms apart are one sound, and it hid the cause below.
+- **The cause: the microphone's gain.** The codec's driver sets 30 dB of analog gain when it opens, and the converter
+  overloaded: the beep at full and at half volume read the same (-9.6 and -9.8 dBFS), and a press of a button read as
+  loud as anything could. With the analog gain at 0 a beep's reading follows its volume (`analog <db>` on the remote
+  control, `gain <db>` only scales what the converter gave).
+- **One line, -12 dBFS** (`TM_SHOT_LINE_DB`), with the analog gain at 0. Measured by hand, the timer on a table: 11 firm
+  presses -15.7 to -17.7 dBFS, let-gos -21 to -31, 5 loud claps at 30 cm -10.1 to -11.6. Taps on the screen are silent.
+- A drill's own clicks (about -21 dBFS) are under that line, so while a drill plays its line is -27 dBFS.
+- Shown in the hand (`scenario timer_hands`): 10 presses of Yellow in a string, none counted; 5 claps (-9.8 to -11.0
+  dBFS), all counted; in a stage 5 presses of Hit, 5 hits and nothing more. `timer_drill` (35 shots, each -1 ms) and
+  `timer_bringup` PASS. A clap still counts, as on other timers.
+- Not known until a range: how the quiet guns read. A suppressed .22 behind the shooter (100 to 105 dB SPL) is likely
+  under the line, and may be under a button's click: the Microphone page (36.4) needs a preset for quiet guns. No line
+  keeps out an open next bay, whose shots fill this microphone too.

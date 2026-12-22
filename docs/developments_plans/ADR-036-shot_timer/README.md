@@ -74,6 +74,10 @@ speaker and microphone classes) gives what the product page does not. Not yet ch
   register while the I2S clock runs.
 - **The battery** is read from the power manager in millivolts; its G2 is low while charging. Power-off is its command
   0xA1. Download mode: the power button held about 2 s, until the green LED lights.
+- **The red button and the green LED are the power manager's,** not the ESP32's (its datasheet). Two quick presses
+  switch off; the LED flashes once at a reset and every 0.5 s in download mode. A single press restarts the timer only
+  while the manager's bit 0 of register 0x49 is 0. Read on the StopWatch it is 1 (0x2F: one press does nothing); the
+  chip's default is 0 and this firmware does not set it.
 
 ### The rules
 
@@ -156,6 +160,13 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
 - MEMS microphones overload at about 110 to 120 dB SPL. A shot peaks at 148 to 174 dB at the shooter's ear and 149 to
   167 dB a metre to the side (Meinke 2017). So every shot near the timer clips its microphone. A level alone may not tell
   this bay's shot from the next bay's: the next bay's shot may clip it too.
+- Where an RO holds the timer a shot is quieter. Peaks in dB SPL, 0.6 m beside the muzzle / at the shooter's ear / 1 m
+  behind the shooter's head (NIOSH, [Murphy and others 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC8588962/)): .308
+  176 / 161 / 150, suppressed 150 / 137 / 123; a .22 rifle 152 to 157 / 140 / 125 to 127, suppressed 131 / 120 to 122 /
+  100 to 105. No measurement at 2 m was found; a doubling of the distance takes about 6 dB.
+- The StopWatch's microphone (LinkMems LMA3729T381, on its schematic): -38 dBV at 94 dB SPL, overloaded at 125 dB SPL.
+- No maker gives its sensitivity in dB. The CED7000 starts at 4 or 5 of 8. The Kestrel KST1000 has a preset each for
+  Rifle, Pistol, 22LR, Suppressed, Suppressed 22 and Dry Fire (Pistol: 15000; raise it for louder shots).
 - The ear is most sensitive at 2 to 5 kHz. Passive earmuffs cut high tones most: a Peltor Bull's Eye cuts 28 dB at 1 kHz
   and 38 dB at 4 kHz.
 - Speakers of this size are rated 96 to 100 dB at 10 cm, which works out to about 87 to 90 dB at 30 cm (a calculation,

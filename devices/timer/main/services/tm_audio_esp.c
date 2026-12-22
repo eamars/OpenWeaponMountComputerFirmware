@@ -38,6 +38,7 @@ static const char *TAG = "tm_audio";
 #define ONSET_WINDOW        (TM_AUDIO_RATE / 10)    /* a beep is looked for in the 100 ms after its write */
 #define ONSET_MIN           1036                    /* -30 dBFS: a beep quieter at the microphone was not heard */
 #define OWN_TAIL            (TM_AUDIO_RATE / 20)    /* the speaker's ring and the room's echo after a beep */
+#define DRILL_LINE          1464                    /* -27 dBFS: a drill's clicks are far quieter than a shot */
 #define CLICK_SAMPLES       (TM_AUDIO_RATE / 100)   /* a drill's click: 10 ms of the beep's tone */
 #define TASK_STACK          6144
 #define TASK_PRIO           18
@@ -45,7 +46,7 @@ static const char *TAG = "tm_audio";
 static i2s_chan_handle_t s_tx;
 static i2s_chan_handle_t s_rx;
 static esp_codec_dev_handle_t s_codec;
-static tm_audio_state_t s_state = {.out_volume = 85, .in_gain_db = 12.0f, .line_db = -12.0f, .floor_db = -120.0f,
+static tm_audio_state_t s_state = {.out_volume = 85, .in_gain_db = 24.0f, .line_db = TM_SHOT_LINE_DB, .floor_db = -120.0f,
                                    .peak_db = -120.0f};
 static tm_sound_cb_t s_sound_cb;
 static void *s_sound_ctx;
@@ -139,6 +140,9 @@ static esp_err_t codec_start(void) {
     }
     esp_codec_dev_set_out_vol(s_codec, s_state.out_volume);
     esp_codec_dev_set_in_gain(s_codec, s_state.in_gain_db);
+    if (tm_audio_set_analog_gain(0) != ESP_OK) {    /* after the open, which sets 30 dB */
+        return ESP_FAIL;
+    }
     for (int i = 0; i < 3; i++) {               /* the capture armed while the clock runs */
         vTaskDelay(pdMS_TO_TICKS(30));
         esp_codec_dev_write_reg(s_codec, 0x0D, 0x01);
@@ -217,6 +221,7 @@ typedef struct {
     int32_t line;
     uint64_t own_until;     /* the timer's own beep, heard until this sample: a sound must be louder than own_line */
     int32_t own_line;
+    uint64_t drill_until;   /* a drill's clicks, until this sample: they need only DRILL_LINE */
     /* the sound being heard */
     bool in_sound;
     uint64_t s0;
@@ -250,7 +255,8 @@ static void listen_block(listen_t *l, const int16_t *in, int n, uint64_t first) 
         uint64_t at = first + (uint64_t)i;
         l->sum_sq += (uint64_t)((uint32_t)a * (uint32_t)a);
         l->sec_peak = a > l->sec_peak ? a : l->sec_peak;
-        int32_t line = at < l->own_until && l->own_line > l->line ? l->own_line : l->line;
+        int32_t line = at < l->drill_until && DRILL_LINE < l->line ? DRILL_LINE : l->line;
+        line = at < l->own_until && l->own_line > line ? l->own_line : line;
         if (a >= line) {
             if (!l->in_sound) {
                 l->in_sound = true;
@@ -397,6 +403,9 @@ static void audio_task(void *arg) {
                 if (o.beep) {
                     l.own_until = o.from + ONSET_WINDOW + tone.req.samples + OWN_TAIL;
                     l.own_line = s_own_line;
+                    if (tone.req.clicks) {
+                        l.drill_until = o.from + (uint64_t)(tone.req.clicks + 1) * tone.req.click_every;
+                    }
                 }
             }
         } else if (tone.active) {
@@ -487,6 +496,13 @@ void tm_audio_set_in_gain(float gain_db) {
     if (s_codec) {
         esp_codec_dev_set_in_gain(s_codec, gain_db);
     }
+}
+
+esp_err_t tm_audio_set_analog_gain(int db) {
+    if (!s_codec || db < 0 || db > 30 || db % 3) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    return esp_codec_dev_write_reg(s_codec, 0x14, 0x10 | (db / 3)) == ESP_CODEC_DEV_OK ? ESP_OK : ESP_FAIL;
 }
 
 void tm_audio_set_sound_cb(tm_sound_cb_t cb, void *ctx) {
