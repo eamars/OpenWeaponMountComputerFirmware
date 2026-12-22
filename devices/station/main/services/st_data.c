@@ -568,6 +568,19 @@ void st_data_on_rifle(bool on) {
     }
 }
 
+struct cJSON *st_data_beside(int stage, const char *key, bool make) {
+    if (!st_data_has_stage(stage)) {
+        return NULL;
+    }
+    const char *id = s_match->stages[stage].id;
+    return make ? child(child(child(s_plan, "stages"), id), key)
+                : cJSON_GetObjectItemCaseSensitive(plan_stage(id), key);
+}
+
+bool st_data_keep(void) {
+    return s_match && save();
+}
+
 static bool save(void) {
     char path[256];
     file_of(path, sizeof path, s_name, "plan.json");

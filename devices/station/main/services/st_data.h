@@ -158,6 +158,12 @@ int st_data_landed(void);
  * again; `replaced` when the match in use is another, or another edition, or none: the UI starts again from it */
 void st_data_on_change(void (*cb)(bool replaced));
 
+/* What a page keeps with a stage beside its match file, in plan.json under the stage: the object of that name, made when
+ * there is none (`make`; else NULL), to read or write; then kept on the card by st_data_keep. For the stage's run (st_run.h)
+ * and its squad (st_squad.h) */
+struct cJSON *st_data_beside(int stage, const char *key, bool make);
+bool st_data_keep(void);
+
 /* Tell the UI the data changed outside a page (st_data_on_change) */
 void st_data_tell(bool replaced);
 

@@ -13,6 +13,7 @@
 #include "st_holds.h"
 #include "st_icons.h"
 #include "st_kit.h"
+#include "st_run.h"
 #include "st_pictures.h"
 #include "st_platform.h"
 #include "st_views.h"
@@ -453,6 +454,10 @@ static void build(lv_obj_t *scr, int stage) {
         st_decide(scr, stage);
         return;
     }
+    if (st_run_stage(stage)) {
+        st_run_view(scr, stage);
+        return;
+    }
     st_stage_t st;
     st_data_stage(stage, &st);
     st_row_t holds[ST_TARGETS_MAX];
@@ -504,4 +509,8 @@ static void build(lv_obj_t *scr, int stage) {
     }
 }
 
-const st_page_t st_page_stage = {.name = "stage", .build = build};
+static bool key(uint32_t k, int stage) {
+    return st_run_stage(stage) && st_run_view_key(k);
+}
+
+const st_page_t st_page_stage = {.name = "stage", .build = build, .key = key};

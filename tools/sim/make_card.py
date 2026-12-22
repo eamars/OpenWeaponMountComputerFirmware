@@ -106,7 +106,36 @@ def write_matches(folder, main_match):
         (folder / slug / "match.json").write_text(json.dumps(m, indent=1), encoding="utf-8")
 
 
+def write_ipsc():
+    """35.14's card: the board's medium course as a match file, its two plans as an agent adds them, and a short course
+    with none yet."""
+    import proposal_boards as pb
+    at = lambda p: {"x": p[0], "y": p[1]}
+    looks = lambda tid: "popper" if tid.startswith("PL") else "figure"
+    props = ([{"id": f"W{i + 1}", "look": "wall", "line": [at(a), at(b)]} for i, (a, b) in enumerate(pb.WALLS)] +
+             [{"id": f"F{i + 1}", "look": "fault_line", "line": [at(a), at(b)]} for i, (a, b) in enumerate(pb.FAULT)])
+    targets = ([{"id": t, "look": looks(t), "at": at(p)} for t, p in pb.TARGETS.items()] +
+               [{"id": t, "look": "figure", "role": "no_shoot", "at": at(p)} for t, p in pb.NO_SHOOT.items()])
+    medium = {"id": "2", "name": "Medium course", "rounds": 24, "frame": {"unit": "m"}, "props": props, "targets": targets,
+              "brief": "Start standing in the box, hands relaxed at the sides. Engage targets as they become visible."}
+    short = {"id": "1", "name": "Short course", "rounds": 9, "frame": {"unit": "m"},
+             "props": [{"id": "F1", "look": "fault_line", "line": [at((-3, 0)), at((3, 0))]}],
+             "targets": [{"id": f"T{i + 1}", "look": "figure", "at": at((-4.5 + 3 * i, 8 + i % 2))} for i in range(4)] +
+                        [{"id": "PP1", "look": "popper", "at": at((0, 11))}]}
+    match = {"format": "owmc-match/2", "match": {"name": "Club IPSC, level one", "date": "2027-03-13"},
+             "stages": [short, medium]}
+    runs = [{"name": name, "why": why, "time_s": float(time.split()[1]),
+             "places": [{"name": pb.PLACES[n], "at": at(p), "targets": ts} for n, p, ts in route]}
+            for _, name, route, time, why in pb.PLANS]
+    folder = HERE / "card_ipsc" / "matches" / "2027-03-13_club-ipsc"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "match.json").write_text(json.dumps(match, indent=1), encoding="utf-8")
+    (folder / "plan.json").write_text(json.dumps({"stages": {"2": {"added": {"runs": runs}}}}, indent=1), encoding="utf-8")
+    write_rifles(HERE / "card_ipsc" / "rifles")
+
+
 def main():
+    write_ipsc()
     folder = HERE / "card" / "matches" / MATCH
     folder.mkdir(parents=True, exist_ok=True)
     match = {"format": "owmc-match/2", "match": {"name": "Rimfire PRS, round two", "date": "2027-03-06"},

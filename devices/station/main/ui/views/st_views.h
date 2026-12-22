@@ -46,6 +46,13 @@ void st_links_line(char *out, size_t len);
 /* A shot of a stage's order (35.7): where it is taken from, or what it was; its target and rounds */
 lv_obj_t *st_shot_chip(lv_obj_t *parent, int x, int w, const st_shot_t *shot, bool picked, bool tap);
 
+/* 35.14 A stage shot on the move, in the stage page's place, and the keys it takes; its plans, its walk, the shooter's own */
+void st_run_view(lv_obj_t *scr, int stage);
+bool st_run_view_key(uint32_t k);
+extern const st_page_t st_page_run_plans;
+extern const st_page_t st_page_run_walk;
+extern const st_page_t st_page_run_own;
+
 /* A stage's step to the rifle, the last of a page's n actions: Send, what it waits for, or what became of it (35.2);
  * and her band's mood with it (35.20) */
 void st_send_action(lv_obj_t *scr, int stage, int n);

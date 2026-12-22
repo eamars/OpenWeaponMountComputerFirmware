@@ -69,7 +69,7 @@ def main():
             sys.exit(subprocess.run([str(exe), "--snap", str(out)] + args.snap).returncode)
         subprocess.Popen([str(exe)])
         return
-    cards = ("card", "card_targets", "card_changed", "card_extremes")
+    cards = ("card", "card_targets", "card_changed", "card_extremes", "card_ipsc")
     if args.snap:           # snaps start from the same cards each run: a snap's keys may write to them ({pull})
         for c in cards:
             shutil.rmtree(HERE / c, ignore_errors=True)

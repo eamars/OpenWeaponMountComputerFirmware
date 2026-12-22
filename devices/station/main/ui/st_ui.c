@@ -250,6 +250,9 @@ void st_ui_start(void) {
     st_nav_register(&st_page_network);
     st_nav_register(&st_page_phone);
     st_nav_register(&st_page_stage);
+    st_nav_register(&st_page_run_plans);
+    st_nav_register(&st_page_run_walk);
+    st_nav_register(&st_page_run_own);
     st_nav_register(&st_page_practice);
     st_nav_register(&st_page_dope);
     st_nav_register(&st_page_targets);

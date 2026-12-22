@@ -29,6 +29,13 @@ The index of this API is `GET /api/v1`. Every field, the match file's format and
 The station has Wi-Fi at home only. On USB power it stays on; on battery the station offers to switch it off once nothing
 has used it for ten minutes. If it does not answer, ask the shooter to plug it in, or to switch Wi-Fi on in Settings.
 
+## A stage shot on the move (IPSC)
+
+A stage with a drawing and no ranges gets a plan, not holds: where to stand, what to shoot from each place, where to
+reload. Offer to work one out. Read the stage (`GET …/stages/ID`: its targets, walls and fault lines, each `at` a place in
+metres), then give one to three plans in `added.runs` (`PUT …/stages/ID/added`), each with its reason. The shooter picks
+one on the station, changes it or makes their own. Every target to be shot belongs to one place; a no-shoot to none.
+
 ## What the station is
 
 - It draws any match from its parts. What it shows follows from what each stage holds, and from the rifle the

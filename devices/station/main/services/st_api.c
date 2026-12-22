@@ -19,6 +19,7 @@
 #include "st_platform.h"
 #include "st_record.h"
 #include "st_reading.h"
+#include "st_run.h"
 
 /* Compiled in by devices/station/cmake/st_texts.cmake */
 extern const char st_text_guide[], st_text_schema[], st_text_paths[];
@@ -803,6 +804,8 @@ static cJSON *added_of(const cJSON *ps) {
     }
     const cJSON *places = cJSON_GetObjectItemCaseSensitive(a, "places");
     cJSON_AddItemToObject(out, "places", places ? cJSON_Duplicate(places, true) : cJSON_CreateObject());
+    const cJSON *runs = cJSON_GetObjectItemCaseSensitive(a, "runs");
+    cJSON_AddItemToObject(out, "runs", runs ? cJSON_Duplicate(runs, true) : cJSON_CreateArray());
     const cJSON *c = cJSON_GetObjectItemCaseSensitive(ps, "changed");
     if (cJSON_IsObject(c)) {
         cJSON *change = cJSON_AddObjectToObject(out, "change");
@@ -913,6 +916,51 @@ static cJSON *stage_view(const char *name, const char *sid, const cJSON *printed
 #define SEE_ADDED "/api/v1/schema?path=/api/v1/matches/NAME/stages/ID/added"
 
 /* The station's rules for a stage's additions, as its screens keep them: false with the error */
+/* The plans for a stage shot on the move (35.14): at most three, each its places in order, each place where it is and
+ * what is shot from it */
+static bool check_runs(const cJSON *runs, const char *const *ids, int n_ids, const char *sid, st_api_reply_t *bad) {
+    if (!runs || cJSON_IsNull(runs)) {
+        return true;
+    }
+    if (!cJSON_IsArray(runs) || cJSON_GetArraySize(runs) > 3) {
+        *bad = error(400, "bad_value", "runs is a list of at most 3 plans", SEE_ADDED, NULL);
+        return false;
+    }
+    const cJSON *run, *p, *t;
+    cJSON_ArrayForEach(run, runs) {
+        const cJSON *places = cJSON_GetObjectItemCaseSensitive(run, "places");
+        const char *name = cJSON_IsObject(run) ? str(run, "name") : NULL;
+        const int n = cJSON_GetArraySize(places);
+        if (!name || !name[0] || !cJSON_IsArray(places) || n < 1 || n > ST_RUN_PLACES) {
+            *bad = errorf(400, "bad_value", SEE_ADDED, NULL, "each plan in runs has a name and 1 to %d places", ST_RUN_PLACES);
+            return false;
+        }
+        cJSON_ArrayForEach(p, places) {
+            const cJSON *at = cJSON_GetObjectItemCaseSensitive(p, "at");
+            if (!cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(at, "x")) ||
+                !cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(at, "y"))) {
+                cJSON *more = cJSON_CreateObject();
+                cJSON *ex = cJSON_AddObjectToObject(more, "example");
+                cJSON_AddNumberToObject(ex, "x", -6.5);
+                cJSON_AddNumberToObject(ex, "y", 5.5);
+                *bad = errorf(400, "missing_field", SEE_ADDED, more, "plan %s: each place has at: {x, y} in the stage's own "
+                              "frame, as its targets have", name);
+                return false;
+            }
+            cJSON_ArrayForEach(t, cJSON_GetObjectItemCaseSensitive(p, "targets")) {
+                if (!cJSON_IsString(t) || !known(t->valuestring, ids, n_ids)) {
+                    cJSON *more = cJSON_CreateObject();
+                    cJSON_AddItemToObject(more, "choices", strings(ids, n_ids));
+                    *bad = errorf(400, "unknown_target", NULL, more, "plan %s: stage %s has no target %s", name, sid,
+                                  cJSON_IsString(t) ? t->valuestring : "?");
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
 static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t *bad) {
     const cJSON *fields = cJSON_GetObjectItemCaseSensitive(table(), "added_fields");
     for (const cJSON *f = body->child; f; f = f->next) {
@@ -979,6 +1027,9 @@ static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t 
                 return false;
             }
         }
+    }
+    if (!check_runs(cJSON_GetObjectItemCaseSensitive(body, "runs"), ids, n_ids, sid, bad)) {
+        return false;
     }
     shot_t printed_list[SHOTS], *shots = printed_list;
     int n_shots = printed_shots(printed, printed_list, SHOTS);
@@ -1135,6 +1186,11 @@ static cJSON *write_added(const char *name, const char *sid, const cJSON *body, 
     const cJSON *places = cJSON_GetObjectItemCaseSensitive(body, "places");
     cJSON_DeleteItemFromObjectCaseSensitive(a, "places");
     cJSON_AddItemToObject(a, "places", cJSON_IsObject(places) ? cJSON_Duplicate(places, true) : cJSON_CreateObject());
+    const cJSON *runs = cJSON_GetObjectItemCaseSensitive(body, "runs");
+    cJSON_DeleteItemFromObjectCaseSensitive(a, "runs");
+    if (cJSON_GetArraySize(runs) > 0) {
+        cJSON_AddItemToObject(a, "runs", cJSON_Duplicate(runs, true));
+    }
 
     shot_t po[SHOTS];
     int n_po = printed_shots(printed, po, SHOTS);
@@ -1234,7 +1290,8 @@ static cJSON *write_added(const char *name, const char *sid, const cJSON *body, 
             }
         }
     }
-    if (!cJSON_GetObjectItemCaseSensitive(a, "targets")->child && !cJSON_GetObjectItemCaseSensitive(a, "places")->child) {
+    if (!cJSON_GetObjectItemCaseSensitive(a, "targets")->child && !cJSON_GetObjectItemCaseSensitive(a, "places")->child &&
+        !cJSON_GetObjectItemCaseSensitive(a, "runs")) {
         cJSON_DeleteItemFromObjectCaseSensitive(ps, "added");
     }
     if (!ps->child) {

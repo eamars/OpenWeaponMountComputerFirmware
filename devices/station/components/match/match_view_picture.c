@@ -14,10 +14,11 @@
 typedef struct {
     const match_stage_t *s;
     match_view_opts_t o;        /* a copy: the caller's options may be gone when the picture is drawn */
+    match_route_t route;        /* and its route */
 } picture_t;
 
 /* What is already drawn, so a name goes where it covers nothing: beside its mark, else above, left or below. */
-#define TAKEN_MAX 96
+#define TAKEN_MAX 320
 typedef struct {
     lv_area_t a[TAKEN_MAX];
     int n;
@@ -231,7 +232,16 @@ static void draw_target(lv_layer_t *layer, const match_target_t *t, float x, flo
     (void)font;
 }
 
-static void draw_prop(lv_layer_t *layer, const fit_t *f, const match_prop_t *p) {
+/* A line's own room, so no name crosses it: small squares along it */
+static void take_line(taken_t *t, float x1, float y1, float x2, float y2) {
+    const float dx = x2 - x1, dy = y2 - y1, len = sqrtf(dx * dx + dy * dy);
+    for (float d = 0; d <= len; d += 14) {
+        const int x = (int)(x1 + (len > 0 ? dx * d / len : 0)), y = (int)(y1 + (len > 0 ? dy * d / len : 0));
+        take(t, x - 5, y - 7, x + 5, y + 7);
+    }
+}
+
+static void draw_prop(lv_layer_t *layer, const fit_t *f, const match_prop_t *p, taken_t *t) {
     float x1, y1, x2, y2;
     const match_point_t *pts = p->n_line ? p->line : p->outline;
     int n = p->n_line ? p->n_line : p->n_outline;
@@ -241,6 +251,7 @@ static void draw_prop(lv_layer_t *layer, const fit_t *f, const match_prop_t *p) 
             to_screen(f, pts[i], &x1, &y1);
             to_screen(f, pts[(i + 1) % n], &x2, &y2);
             line(layer, x1, y1, x2, y2, fault ? MV_INK : MV_PROP, fault ? 4 : 8, fault ? 10 : 0);
+            take_line(t, x1, y1, x2, y2);
         }
         return;
     }
@@ -318,8 +329,8 @@ static void draw_moves(lv_layer_t *layer, const fit_t *f, const match_stage_t *s
     }
 }
 
-static void draw_positions(lv_layer_t *layer, const lv_area_t *area, const picture_t *pic) {
-    const match_stage_t *s = pic->s;
+/* How the stage's frame lies in the picture's area */
+static fit_t fit_of(const lv_area_t *area, const match_stage_t *s) {
     fit_t f = {.min_x = 1e9, .max_x = -1e9, .min_y = 1e9, .max_y = -1e9};
     for (int i = 0; i < s->n_targets; i++) {
         grow(&f, s->targets[i].at);
@@ -345,20 +356,112 @@ static void draw_positions(lv_layer_t *layer, const lv_area_t *area, const pictu
     f.scale = fminf(w / (float)dx, h / (float)dy);
     f.ox = area->x1 + pad_x + (w - (float)dx * f.scale) / 2;
     f.oy = area->y1 + pad_top + h - (h - (float)dy * f.scale) / 2;
+    return f;
+}
 
+#define ROUTE_R 20                      /* a numbered place */
+
+/* The way from place to place under the marks */
+static void draw_way(lv_layer_t *layer, const fit_t *f, const match_route_t *r) {
+    const match_point_t *last = NULL;
+    for (int i = 0; i < r->n; i++) {
+        if (!r->at[i].set) {
+            continue;
+        }
+        if (last) {
+            float x1, y1, x2, y2;
+            to_screen(f, *last, &x1, &y1);
+            to_screen(f, r->at[i], &x2, &y2);
+            const float dx = x2 - x1, dy = y2 - y1, len = sqrtf(dx * dx + dy * dy);
+            for (float d = 0; d < len; d += 13) {       /* dotted: a dashed line is drawn whole when it slants */
+                circle(layer, (int)(x1 + dx * d / len), (int)(y1 + dy * d / len), 3, MV_INK, true, MV_INK, 0);
+            }
+        }
+        last = &r->at[i];
+    }
+}
+
+static void draw_places_numbered(lv_layer_t *layer, const fit_t *f, const picture_t *pic) {
+    const match_route_t *r = &pic->route;
+    const lv_font_t *font = pic->o.number ? pic->o.number : pic->o.fonts.caption;
+    for (int i = 0; i < r->n; i++) {
+        if (!r->at[i].set) {
+            continue;
+        }
+        float x, y;
+        char t[4];
+        const bool here = i == r->here;
+        to_screen(f, r->at[i], &x, &y);
+        circle(layer, (int)x, (int)y, ROUTE_R, here ? pic->o.mark : MV_INK, true, MV_INK, 3);
+        snprintf(t, sizeof t, "%d", (i + 1) % 100);
+        words(layer, (int)x - 24, (int)y - lv_font_get_line_height(font) / 2, 48, t, font, MV_PANEL,
+              LV_TEXT_ALIGN_CENTER);
+    }
+}
+
+void match_view_touched(lv_obj_t *panel, const match_stage_t *s, const match_route_t *route, int x, int y, int *target,
+                        int *place, match_point_t *at) {
+    lv_area_t area;
+    lv_obj_get_coords(panel, &area);
+    const fit_t f = fit_of(&area, s);
+    float best = 34 * 34, px, py;               /* a finger's reach: the nearest within it */
+    *target = *place = -1;
+    for (int i = 0; route && i < route->n; i++) {
+        if (route->at[i].set) {
+            to_screen(&f, route->at[i], &px, &py);
+            const float d = (px - (float)x) * (px - (float)x) + (py - (float)y) * (py - (float)y);
+            if (d < best) {
+                best = d;
+                *place = i;
+            }
+        }
+    }
+    for (int i = 0; i < s->n_targets; i++) {
+        if (s->targets[i].at.set && s->targets[i].role != MATCH_ROLE_NO_SHOOT) {
+            to_screen(&f, s->targets[i].at, &px, &py);
+            const float d = (px - (float)x) * (px - (float)x) + (py - (float)y) * (py - (float)y);
+            if (d < best) {
+                best = d;
+                *place = -1;
+                *target = i;
+            }
+        }
+    }
+    *at = (match_point_t){.set = true, .x = f.min_x + ((float)x - f.ox) / f.scale, .y = f.min_y + (f.oy - (float)y) / f.scale};
+}
+
+static void draw_positions(lv_layer_t *layer, const lv_area_t *area, const picture_t *pic) {
+    const match_stage_t *s = pic->s;
+    const bool routed = pic->o.route != NULL;
+    fit_t f = fit_of(area, s);
+    const float w = (float)(lv_area_get_width(area) - 2 * 56);
     static taken_t taken;               /* the LVGL task draws one picture at a time */
     taken.n = 0;
     taken.bounds = (lv_area_t){area->x1 + 4, area->y1 + 44, area->x2 - 4, area->y2 - 4};
     for (int i = 0; i < s->n_props; i++) {
-        draw_prop(layer, &f, &s->props[i]);
+        draw_prop(layer, &f, &s->props[i], &taken);
     }
-    draw_moves(layer, &f, s);
+    if (routed) {
+        draw_way(layer, &f, &pic->route);
+        for (int i = 0; i < pic->route.n; i++) {
+            if (pic->route.at[i].set) {
+                float x, y;
+                to_screen(&f, pic->route.at[i], &x, &y);
+                take(&taken, (int)x - ROUTE_R, (int)y - ROUTE_R, (int)x + ROUTE_R, (int)y + ROUTE_R);
+            }
+        }
+    } else {
+        draw_moves(layer, &f, s);
+    }
     /* every mark first, so no name is drawn over a mark */
     for (int i = 0; i < s->n_targets; i++) {
         if (s->targets[i].at.set) {
             float x, y;
             to_screen(&f, s->targets[i].at, &x, &y);
             draw_target(layer, &s->targets[i], x, y, pic->o.fonts.caption);
+            if (routed && i < 64 && (pic->route.missing >> i & 1)) {
+                circle(layer, (int)x, (int)y, 24, MV_PANEL, false, pic->o.mark, 5);
+            }
             take(&taken, (int)x - 17, (int)y - 18, (int)x + 17, (int)y + 18);
         }
     }
@@ -373,11 +476,17 @@ static void draw_positions(lv_layer_t *layer, const lv_area_t *area, const pictu
         if (s->targets[i].at.set) {
             float x, y;
             to_screen(&f, s->targets[i].at, &x, &y);
-            name_beside(layer, &taken, (int)x, (int)y, 18, s->targets[i].id, pic->o.fonts.caption, MV_INK);
+            const bool ringed = routed && i < 64 && (pic->route.missing >> i & 1);
+            if (!routed || s->targets[i].role != MATCH_ROLE_NO_SHOOT) {     /* on a route only what is shot is named */
+                name_beside(layer, &taken, (int)x, (int)y, ringed ? 26 : 18, s->targets[i].id, pic->o.fonts.caption, MV_INK);
+            }
         }
     }
     for (int i = 0; i < s->n_places; i++) {
         draw_place(layer, &f, &s->places[i], pic->o.fonts.caption, &taken);
+    }
+    if (routed) {
+        draw_places_numbered(layer, &f, pic);
     }
     if (s->frame != MATCH_FRAME_DRAWING) {
         /* a scale bar: the largest round length that fits a quarter of the width */
@@ -464,6 +573,9 @@ void mv_picture(lv_obj_t *panel, const match_stage_t *s, const match_view_opts_t
     picture_t *pic = lv_malloc(sizeof *pic);
     pic->s = s;
     pic->o = *o;
+    if (o->route) {
+        pic->route = *o->route;
+    }
     lv_obj_add_event_cb(panel, picture_draw_cb, LV_EVENT_DRAW_MAIN_END, pic);
     lv_obj_add_event_cb(panel, picture_delete_cb, LV_EVENT_DELETE, pic);
 }

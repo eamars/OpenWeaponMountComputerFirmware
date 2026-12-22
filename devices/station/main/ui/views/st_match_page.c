@@ -11,6 +11,7 @@
 #include "st_frame.h"
 #include "st_kit.h"
 #include "st_own.h"
+#include "st_run.h"
 #include "st_views.h"
 
 #define GRID_W (ST_CONTENT_W - ST_GAP - ST_SCROLL_W)
@@ -112,8 +113,24 @@ static void range_strip(lv_obj_t *parent, int w, const st_stage_t *st, int far, 
 }
 
 /* Where a stage stands, the strongest words on its card after its name; a question it waits on comes before the rest */
-static void state_words(lv_obj_t *parent, const st_stage_t *st, bool to_decide) {
+static void state_words(lv_obj_t *parent, const st_stage_t *st, int stage) {
     char t[24];
+    const bool to_decide = st_data_to_decide(stage);
+    if (!to_decide && st_run_stage(stage)) {                /* shot on the move: its plan, never a range */
+        static st_run_t runs[ST_RUNS_MAX];                  /* the LVGL task's */
+        int used;
+        if (st_run_list(stage, runs, ST_RUNS_MAX, &used) == 0) {
+            st_tag_tight(parent, "Plan?", ST_BODY);
+            return;
+        }
+        if (runs[used].from == ST_RUN_AGENT) {
+            snprintf(t, sizeof t, "Plan %c", runs[used].title[0]);
+        } else {
+            snprintf(t, sizeof t, "%s", runs[used].from == ST_RUN_OWN ? "My plan" : "Ready");
+        }
+        st_line(parent, t, ST_BODY, st_c->ink, 0);
+        return;
+    }
     if (to_decide && st->state != ST_STATE_SENT) {
         if (st->state == ST_STATE_ON || st->state == ST_STATE_AGAIN) {
             st_line(parent, "On the rifle", ST_BODY, st_c->ink, 0);
@@ -212,7 +229,7 @@ static lv_obj_t *stage_card(lv_obj_t *grid, int x, int y, int i, const st_stage_
     lv_obj_set_flex_align(bottom, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_overflow_visible(bottom, true);
     lv_obj_set_style_pad_bottom(bottom, 6, 0);              /* the board's line of 40 around words of 34 */
-    state_words(bottom, st, st_data_to_decide(i));
+    state_words(bottom, st, i);
     st_on_tap(c, open_stage, (void *)(intptr_t)i);
     st_focus_add(c, false);
     return c;

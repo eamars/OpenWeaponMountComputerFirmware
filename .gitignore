@@ -27,6 +27,7 @@ tools/sim/card/
 tools/sim/card_targets/
 tools/sim/card_changed/
 tools/sim/card_extremes/
+tools/sim/card_ipsc/
 
 # The link's check on a PC (tools/link)
 build_link/
