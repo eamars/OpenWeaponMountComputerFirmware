@@ -20,10 +20,10 @@ to have.
 | 4 | ~~The station's holds~~ built 2026-12-22 (below); Send waits for the link (9) | | |
 | 5 | ~~The unit's memory with Bluetooth on~~ measured 2026-12-22 ([link.md](link.md), Measured first): there is room for the link to stay open while the unit is awake | | |
 | 6 | ~~The link's protocol approved~~ by the owner 2026-12-22 ([link.md](link.md)): linked once with a question on the rifle, open while the unit is awake, a stage taken only on Pull, Bluetooth only | | |
-| 7 | **The screens for the link,** the unit's and the station's: drawn 2026-12-22, board 35.27 | 1 | The owner's approval |
-| 8 | **The unit's side of the link,** proven with a PC as the station. The messages are built and hold to [link.md](link.md)'s own examples (`components/owmc_link`, `tools/link/link_check.py`) | 1 | 7 and a rifle unit |
-| 9 | **The station's side of the link:** Send reaches the rifle, Waiting for Pull, On the rifle | 1 | 8 |
-| 10 | **End to end:** a stage sent, pulled on the unit, its holds the same on both and its time on the timer | 1 | 4 and 9 |
+| 7 | ~~The screens for the link~~ approved 2026-12-22, board 35.27 | | |
+| 8 | ~~The unit's side of the link~~ built 2026-12-22 (below) | | |
+| 9 | ~~The station's side of the link~~ built 2026-12-22 (below) | | |
+| 10 | ~~End to end~~ 2026-12-22, between the owner's Tab5 and owmc-3861330 (below) | | |
 | 11 | ~~The clock sets itself~~ built 2026-12-22 (below) | | |
 | 12 | ~~The log and the weather's record on the card~~ built 2026-12-22 (below) | | |
 | 13 | **A corrected match file against a change made at the match:** kept for the shooter to decide, but no page asks | 2 | The owner's approval: board 35.22 is drawn |
@@ -40,7 +40,9 @@ to have.
 | 26 | The radio put on the C6 only when it changed: today one built again counts as another, unchanged or not, so an update may take 14 s more and a second restart | 2 | Nothing |
 | 27 | The screen's two fixed waits at a start (1.3 s), in M5Stack's board support | 3 | Nothing |
 | 29 | ~~The unit's settings against the station's~~ checked 2026-12-22: [settings.md](settings.md) | | |
-| 30 | **What the check found missing:** off by itself on an empty battery and after hours untouched, a switch for agents on the network, a failed update said, the screen turned over, the Kestrel in Links, the clock by hand | 2 | The owner's approval: board 35.26 |
+| 30 | ~~What the check found missing~~ built 2026-12-22, board 35.26 (below) | | |
+| 31 | **Line up with the rifle** (the unit's `heading`): North offers it and says the rifle can't say yet | 2 | The next ADR, as [link.md](link.md) has it |
+| 32 | **The link and the battery:** what the open link costs the unit; two hours on battery, linked and not | 1 | The unit on battery, with the owner |
 
 **Waiting for the owner's decision, not built:** Practice and the dope card (35.13), an IPSC stage's plan (35.14), the
 timer and the squad (35.15), truing from hits (35.16), the ideas (35.17). Settings (35.12) is built on the owner's word,
@@ -91,6 +93,10 @@ its board not yet approved.
 | The shared Wi-Fi service on the unit: its own network kept, joined, lost and found again, the switch, the window running out; idle, wake, rotation | | On owmc-3861330 over USB (v1.5.0-206), no restart; `state_change` passes but for the 70 KB mark for the largest DMA block, which reads 63 KB on the build before too. Not tried: the phone's set-up, and on battery |
 | The resolver's care, one for every device (`components/resolver`, `resolver_rifle`): one caller at a time, the rifle in use kept through a gun only looked at | | On owmc-3861330: 64 shots over its four rifles, level and 15 degrees up, 50 to 1200 m, and its stage with each: every digit as before |
 | **The station's holds:** drop, wind and gust on the stage, the targets, the plan and the match's cards, for the rifle and the weather in use, a target's angle up or down included; none without a temperature and a pressure (the stage then leads to Weather) | 35.1, 35.2, 35.3, 35.10 | On the Tab5, against the unit with the same rifle and weather: 27 shots, 50 to 1200 m, level, 15 up and 10 down: within 0.01 mil to 500 m, 0.03 at 1200. A build without the resolver shows none, as before |
+| **The link:** linked once with the question on the rifle; connected again by itself after a sleep (3 s), a restart of either; Send, Waiting for Pull, On the rifle and when; a stage with a plan sends the plan's numbers, the letters the same on both pages; a card changed on the rifle seen on the station; forgotten from either end, together or apart, and linked again; Not now | 35.27, 35.2, 35.10 | On the Tab5 and owmc-3861330, on their own screens; the holds the same on both. The unit's side also with a PC as the station |
+| **The unit with a station:** its Station page, one Pull for the station and the Kestrel, the stage's time first on the timer | 35.27 | On owmc-3861330, both ways up; `state_change` passes with the link open |
+| **One owner for Bluetooth** (`components/bt_host`) | | A pull, the Kestrel's stream and receiving from the phone app beside the link, on both devices, with the emulator |
+| **What the settings check found:** off by itself after an hour untouched, the empty battery's warning and its count, agents let in by a switch, the date and time by hand, upside down | 35.26 | On the Tab5: the hour waited out; the battery pretended (`power pretend`), so the last step, the power going off, is Settings' Switch off, not yet tried by hand. An update that did not start: on a PC only |
 | The loader: apps from the card, the station and M5Stack's demo; a copy cut short recovered; each app's settings kept | | On the Tab5 |
 | Applications: the loader's list with each app's details, the station's row in Settings that opens it, the app in use saved to the card before another takes its place | | On the Tab5, in Standard; the other skins, no card and nothing to start on a PC |
 | The match file, format 2, read and drawn | | On a PC, the owner's 48 files; one on the Tab5 |

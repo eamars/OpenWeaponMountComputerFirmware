@@ -453,10 +453,10 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   list's end, so it can still be forgotten. The firmware's update moved from Wi-Fi to This station, and the station's name
   on the network with it. The unit keeps its one network as before: a device says whether it keeps its own
   (`wifi_port_keeps_networks`), and none of this runs on one that does not.
-- **35.26 Settings the station did not have** (a proposal, 2026-12-22), from the check of every setting on the unit
+- **35.26 Settings the station did not have** (approved and built 2026-12-22), from the check of every setting on the unit
   ([settings.md](settings.md)): off by itself when untouched for hours and on an empty battery, a switch that lets agents on
   the network in, an update that did not start said, the date and time by hand, the screen upside down.
-- **35.27 A station and a rifle, linked** (a proposal, 2026-12-22): linking from both ends, Pull from a station, the stage's
+- **35.27 A station and a rifle, linked** (approved and built 2026-12-22): linking from both ends, Pull from a station, the stage's
   time on the unit's timer. Three things it settles beyond the plan. The unit's Station row is always in Settings, not only
   while a station is linked: it is the way in the first time, and the unit can be found only while its page is open. One
   Pull serves the station and a Kestrel, and the line over it says what it would take: a stage sent and not taken yet comes
@@ -1018,8 +1018,10 @@ link still to be made between the station and the timer (step 8). What is decide
 - **The unit does change:** its Pull gains the station as a source, and it asks before it links.
 
 **On the unit** (settled in step 6, measured first):
-- **Bluetooth gets one owner.** Today `kestrel_service` starts and stops the stack for each job, with one connection.
-  The Kestrel's jobs and the link become two users of one stack, with room for a station, a timer and a Kestrel.
+- **Bluetooth has one owner,** `components/bt_host`. The Kestrel's jobs and the link are two users of one stack, on the unit
+  and on the station, with room for a station (or a rifle), a timer and a Kestrel. What there is one of is shared there:
+  advertising, turn about, and seeking. A job that needs a table of services of its own (a Kestrel to the phone app) has
+  the stack alone, and the link comes back after it.
 - **The link is open while the unit is awake and has a device linked,** and closed while it idles, as its radios are
   today: a dark rifle is not expected to answer (the owner, 2026-12-19). Should that change, it is a change to the
   unit's firmware, not to the protocol, which needs no standing link. A unit with nothing linked never starts
@@ -1027,11 +1029,10 @@ link still to be made between the station and the timer (step 8). What is decide
 - **Its memory comes first.** With Stream's Bluetooth up, `layer_tour`'s mark fails today. Free internal RAM and the
   largest DMA block are measured with the link open before anything is built on it. If the mark fails, the unit
   opens the link only for a job (Pull, an armed timer, a linking page), which the protocol allows.
-- **The link advertises from the unit's second address,** as the receive from the Kestrel app does, so a Kestrel
+- **The link advertises from an address of its own,** as the receive from the Kestrel app does, so a Kestrel
   paired with the unit as its HUD does not take it.
-- **Its screens are drawn first** (a board, 35.18): the question before a station links, the Station row under
-  Settings (shown only while one is linked, as 36.7's StopWatch row), what Pull says when a station is linked, and
-  how the stage's time shows on the timer.
+- **Its screens** are board 35.27: the question before a station links, the Station row in Settings, what Pull says while
+  a station is linked, and the stage's time on the timer.
 
 **Shared code:** `components/owmc_link`, with no Bluetooth, no task and no allocation in it, as `kestrel_link`: lines
 in and out, messages built and read. The unit, the station and later the timer each add a service that owns the

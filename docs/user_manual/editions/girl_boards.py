@@ -243,11 +243,11 @@ THEMES = {
                                      "whole card, <b>Stream</b> from the Kestrel, or <b>Off</b>, just me ♪",
              "3.3_kestrel_stream": "I read the Kestrel about once a second ♪ When my numbers <b>fade</b>, it has "
                                   "stopped answering, so don't shoot on them!",
-             "3.4_dope_card": "Pull the whole stage from the Kestrel, or tap a cell and nudge it by 0.1 ♪ <b>Rose</b> "
+             "3.4_dope_card": "Pull the whole stage from the Kestrel or your station, or tap a cell and nudge it by 0.1 ♪ <b>Rose</b> "
                              "means I'll ask before anything is cleared!",
              "3.5_timer": "Tap a preset and I'm armed; tap the bar and the clock runs! I count you down with "
                          "beeps, and turn <b>rose</b> for the last 10 s ♪",
-             "3.6_settings": "Five rows, and every setting lives in just one of them! A <b>⚠</b> means I'll ask "
+             "3.6_settings": "Six rows, and every setting lives in just one of them! A <b>⚠</b> means I'll ask "
                             "before a change that could hurt ♪",
              "4.1_when_something_goes_wrong": "Something's not right? Find the words on my screen here: what "
                                              "they mean, and what to do.",

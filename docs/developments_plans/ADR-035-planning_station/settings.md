@@ -5,11 +5,13 @@ modules add), and what the station has for it. The owner asked, "to see if any s
 out". **On the station:** it has it. **Missing:** it belongs there; proposed on board 35.26. **The unit's alone:** nothing on
 the station for it to set.
 
-## Missing on the station
+**Built 2026-12-22,** all six and the clock, as board 35.26 has them.
+
+## Was missing on the station
 
 In the order they matter.
 
-| # | On the unit | On the station today | Proposed |
+| # | On the unit | On the station before | Now |
 |---|---|---|---|
 | 1 | Switches itself off cleanly on a nearly empty battery (no setting; ADR-034) | Runs until the battery cuts out. The keyboard's light blinks at 15% and at 5% | The same: at 5% and falling it says so for a minute, then switches off, its files closed. No setting |
 | 2 | **Sleep timeout:** off by itself after 1, 2 or 5 hours untouched, or never | Only the screen goes dark (Sleep after); forgotten in a bag it runs flat | **Switch off after** in Power: 1 h, 2 h, 5 h, never. 2 h to start with; never while charging |

@@ -1672,14 +1672,22 @@ FIRST_TREE = ttree(
        tn("Removed", rail_of("Put back", "Remove for good", main="Put back"), k="page", cond=True),
        k="root", board="35.5"),
     tn("Settings", kit.tch(note="the groups a list, the open one beside it"),
-       tn("Links", rail_of("Pair", "Forget")),
+       tn("Links", kit.tch(note="the rifle; the Kestrel"),
+          tn("Link a rifle", kit.tch(note="those ready, a tap asks; also from a stage, before Send"), k="page", cond=True),
+          tn("The rifle", rail_of("Forget") + kit.tch(note="its card, the stage on it"), k="page", cond=True),
+          tn("The Kestrel", rail_of("Forget", "Another") + kit.tch(note="or those near, to pick from"), k="page"),
+          board="35.27"),
        tn("Wi-Fi", rail_of("Set up with a phone", "Add a network") +
           kit.tch(note="a switch; the networks heard: a tap joins one, its i opens its page"),
           tn("A network", rail_of("Join", "Forget", main="Join") + kit.tch(note="its password, Join by itself; a hidden "
                                                                                "one's name too"), k="page"),
           tn("Set up with a phone", kit.tch(note="its code, while the page is open"), k="page"), board="35.25"),
-       tn("Screen", kit.tch("Light", "Dark", note="Skin; Brightness; Sleep after")),
-       tn("This station", kit.tch("Firmware", note="the time; its name on the network")),
+       tn("Screen", kit.tch("Light", "Dark", note="Skin; Brightness; Sleep after; Upside down")),
+       tn("Sound", kit.tch(note="Volume")),
+       tn("Power", rail_of("Switch off") + kit.tch(note="Charge at; USB-A power; Switch off after"), board="35.26"),
+       tn("Motion sensor", rail_of("Calibrate")),
+       tn("This station", kit.tch("Firmware", note="its name on the network; Agents on the network"),
+          tn("Date and time", rail_of("Set", main="Set"), k="page"), board="35.26"),
        tn("The card"),
        tn("Applications", rail_of("Open the list") + kit.tch(note="the station closes, the loader's list opens"),
           board="35.24"),
@@ -2274,7 +2282,7 @@ def B26():
                kit.field_row(DX, BODY_Y + 112, DW, 96, "Firmware", "v1.6.0", sub="v1.7.0 did not start") +
                value_box(DX, BODY_Y + 224, DW, "Its name on the network", "owmc-station-1234567.local") +
                switch_row(DX, BODY_Y + 336, DW, "Agents on the network", False, "may read and change matches at that name"))
-    return (proposal(B26_TITLE, "From the check of every setting on the rifle's unit. Each is a row on a page the "
+    return (title(B26_TITLE, "From the check of every setting on the rifle's unit. Each is a row on a page the "
                                 "station already has.") +
             row(col(1280, frame_label("POWER: OFF BY ITSELF WHEN UNTOUCHED FOR 1, 2 OR 5 HOURS, OR NEVER. NEVER WHILE CHARGING"),
                     settings_framed(detail=power, acts=[("Switch off", "", False)], **groups("Power", 1))), top=28) +
@@ -2301,38 +2309,6 @@ def unit_snap(html_, words):
 
 def unit_row(*snaps):
     return f'<style>.sb .unit .scr{{font-family:Montserrat,sans-serif;font-weight:400}}</style><div style="display:flex;gap:40px;align-items:flex-start;width:1280px">{"".join(snaps)}</div>'
-
-
-def unit_dope(first, second, pull, kind="P"):
-    """The dope tile's top: what Pull would take, over Pull (dope_view.c's Kestrel row)."""
-    import screens as unit
-    look = ("#f57c00", "Pull") if pull else (unit.GREY, f'<span style="margin-right:10px">{unit.CHECK}</span>On the card') \
-        if pull is None else (unit.GREY, '<span style="color:#9e9e9e">Pull</span>')
-    words = f'{first}<br><span style="color:#bdbdbd">{second}</span>' if second else first
-    size = 34 if pull else 28
-    if kind == "P":
-        return unit.screen("P", unit.text(20, 28 if second else 40, 244, words, 19, "#fff", lh=25) +
-                           unit.button(8, 96, 264, 122, look[1], look[0], size) +
-                           unit.dope_target(238, "A", "113 m", "1.3", "R0.6", "0.9"))
-    return unit.screen("L", unit.text(20, 44, 270, words, 19, "#fff", lh=25) +
-                       unit.button(298, 8, 150, 122, look[1], look[0], size) +
-                       unit.box(8, 176, 90, 90, f'<div style="text-align:center"><div style="color:{unit.ORANGE};'
-                                                f'font-size:32px">A</div><div style="font-size:18px">113 m</div></div>') +
-                       unit.cell(104, 148, 166, 124, "Elevation", "1.3") + unit.cell(282, 148, 166, 124, "Wind / 0.9", "R0.6"))
-
-
-def unit_timer(armed=False, kind="P"):
-    """The timer tile with a pulled stage's time first, then the shooter's three."""
-    import screens as unit
-    tick = f'<span style="margin-right:12px">{unit.CHECK}</span>'
-    first = (f'<div style="text-align:center"><div style="font-size:20px;line-height:22px;'
-             f'color:{"#fff" if armed else unit.ORANGE}">Stage 4</div><div style="font-size:40px;line-height:44px;'
-             f'white-space:nowrap;display:flex;align-items:center;justify-content:center">{tick if armed else ""}2:00</div></div>')
-    faces = [first, "1:30", "2:00", "1:00"]
-    w, h = (264, 95) if kind == "P" else (210, 122)
-    return unit.screen(kind, "".join(
-        unit.button(*((8, 8 + i * 115) if kind == "P" else (8 + i % 2 * 230, 8 + i // 2 * 142)), w, h, f,
-                    "#f57c00" if armed and i == 0 else unit.GREY, 40) for i, f in enumerate(faces)))
 
 
 def rifle_page(title_, body, acts=(), link="quiet"):
@@ -2370,53 +2346,48 @@ def B27():
     import screens as unit
     hub = [dict(label="Kestrel", value="Off", icon="bluetooth"), dict(label="Station", value="Not linked", icon="list"),
            dict(label="Calibrate", value="Compass not done", icon="compass")]
-    opened = unit.page_body("Station", f'<div style="font-size:21px;line-height:28px;padding:6px 12px 0"><span style="color:'
-                            f'{unit.ORANGE}">Ready to link</span><br><br>On the station: Settings, Links, Rifle, then pick<br>'
-                            f'{UNIT_N}.<br><br>Keep this page open.</div>')
-    linked = unit.page_p("Station", [dict(info=f'<div style="white-space:nowrap;line-height:28px">{STATION_N}<br><span style="color:{unit.ORANGE}">'
-                                               f'Connected</span></div>'),
-                                     dict(label="Forget", reset=True)])
     halves = [("A TAP ON IT ASKS THE RIFLE", rifles_in_reach("asked")),
               ("NOT NOW: ANOTHER TAP ASKS AGAIN", rifles_in_reach("refused")),
               ("LINKED: SETTINGS, LINKS", settings_framed(detail=links_groups((UNIT_N, "connected")), **groups("Links"))),
               ("ITS PAGE: WHAT THE RIFLE SAYS OF ITSELF", rifle_linked())]
     grid = (f'<div style="display:flex;flex-wrap:wrap;gap:28px 40px;width:1280px">'
             f'{"".join(kit._half(t, scr) for t, scr in halves)}</div>')
-    return (proposal(B27_TITLE, "Linked once, with a yes on the rifle; from then on they connect by themselves whenever "
+    return (title(B27_TITLE, "Linked once, with a yes on the rifle; from then on they connect by themselves whenever "
                                 "both are awake. A stage waits until Pull on the rifle.") +
             row(col(1280, frame_label("ON THE STATION: SETTINGS, LINKS, RIFLE. THE RIFLES THAT ARE READY"),
                     rifles_in_reach()), top=28) +
             row(col(1280, frame_label("ON THE RIFLE'S UNIT: LINKING"), unit_row(
                 unit_snap(unit.page_p("Settings", hub, back=False, scroll=0.3),
                           "<b>A new row, Station.</b> Always there: it is the way in the first time."),
-                unit_snap(opened, "<b>Its page, nothing linked.</b> The unit can be found only while this is open."),
-                unit_snap(unit.confirm("P", f"Link to<br>{STATION_N}?<br>Pull puts its stages on your card.",
-                                       "Link", "Not now", "#f57c00"),
+                unit_snap(unit.station_page(False), "<b>Its page, nothing linked.</b> The unit can be found only while this is open."),
+                unit_snap(unit.station_asks(),
                           "<b>The question.</b> Link or Not now; no answer in 30 s is Not now."),
-                unit_snap(linked, "<b>Its page once linked.</b> Connected, or Not in reach. Forget asks first."))), top=48) +
+                unit_snap(unit.station_page(True), "<b>Its page once linked.</b> Connected, or Not in reach. Forget asks first."))), top=48) +
             row(grid, top=48) +
             row(col(1280, frame_label("ON THE UNIT: PULL. THE LINE OVER IT SAYS WHAT IT WOULD TAKE"), unit_row(
-                unit_snap(unit_dope("Stage 4, Port holes", "2 targets, 2:00", True),
+                unit_snap(unit.dope_station("Stage 4, Port holes", "2 targets, 2:00", True),
                           "<b>A stage waits.</b> Pull puts it on the card at once: it is already here, even if the station "
                           "is out of reach by now."),
-                unit_snap(unit_dope("Stage 4, Port holes", "from the station", None),
+                unit_snap(unit.dope_station("Stage 4, Port holes", "from the station", None),
                           "<b>Taken.</b> The station says On the rifle, and when."),
-                unit_snap(unit_dope("Stage 4, sent again", "2 targets, 2:00", True),
+                unit_snap(unit.dope_station("Stage 4, sent again", "2 targets, 2:00", True),
                           "<b>Sent again,</b> with new holds: the card keeps the old ones until Pull."),
-                unit_snap(unit_dope("Nothing sent yet", "Station connected", False),
+                unit_snap(unit.dope_station("Nothing sent yet", "Station connected", False),
                           "<b>Nothing to take.</b> The second line is Station not in reach when it is not."))), top=48) +
             row(unit_row(
-                unit_snap(unit_dope("Stage 4, Port holes", "2 targets, 2:00", True, "L"), "<b>On its side.</b>"),
+                unit_snap(unit.dope_station("Stage 4, Port holes", "2 targets, 2:00", True, "L"), "<b>On its side.</b>"),
                 f'<div style="width:700px;font:400 16px/24px Inter,sans-serif;color:#2a2a2e"><b>With a Kestrel on as well:</b> '
-                f'one Pull, and the line says from where. A stage sent from the station and not taken yet comes first; once '
-                f'it is taken, the line and Pull are the Kestrel\'s again, as today. Unsending the stage on the station does '
-                f'the same.<br><br><b>With no station linked</b> the tile is as it is today.</div>'), top=36) +
+                f'one Pull, and the line says from where. A stage sent from the station and not taken yet comes first. Once '
+                f'it is taken the line says "Stage 4 is on the card", and under it "Pull takes the Kestrel\'s": Pull is the '
+                f'Kestrel\'s again, as today.<br><br><b>With no station linked</b> the tile is as it is today.<br><br>'
+                f'<b>On the station</b> a stage\'s last action is <b>Link a rifle</b>, then Send, until one is linked.</div>'),
+                top=36) +
             row(col(1280, frame_label("ON THE UNIT: THE STAGE'S TIME ON THE TIMER"), unit_row(
-                unit_snap(unit_timer(), "<b>After Pull</b> the stage's time is the first of the timer's times. The shooter's "
+                unit_snap(unit.timer_stage(), "<b>After Pull</b> the stage's time is the first of the timer's times. The shooter's "
                                         "own three stay as they are."),
-                unit_snap(unit_timer(True), "<b>Tapped, it is armed,</b> as any other. Pull never arms the timer: a shot "
+                unit_snap(unit.timer_stage(True), "<b>Tapped, it is armed,</b> as any other. Pull never arms the timer: a shot "
                                             "at the zero range would start it."),
-                unit_snap(unit_timer(kind="L"), "<b>On its side,</b> two by two. The stage's time goes when its stage leaves "
+                unit_snap(unit.timer_stage(kind="L"), "<b>On its side,</b> two by two. The stage's time goes when its stage leaves "
                                                 "the card. A stage with no one time adds nothing."))), top=48))
 
 
