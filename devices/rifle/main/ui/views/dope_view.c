@@ -617,8 +617,14 @@ void dope_card_replace(const dope_target_t * targets) {
 // are this card's own
 static void pull_stage(void) {
     static EXT_RAM_BSS_ATTR ol_stage_t stage;
-    if (station_stage_sent(&stage) == STATION_SENT_NONE || stage.n_rows > dope_target_count()) {
+    station_stage_t held;
+    const station_sent_t is = station_stage_sent(&stage);
+    if (is == STATION_SENT_NONE || stage.n_rows > dope_target_count()) {
         return;
+    }
+    // The stage on the card, sent again, stays at the target the shooter is on; another starts at its first
+    if (is != STATION_SENT_AGAIN || !station_stage_on_card(&held)) {
+        current_target = -1;
     }
     for (int i = 0; i < dope_target_count(); i++) {
         dope_target_t * target = &dope_card.target[i];

@@ -551,6 +551,8 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
     tap on it, or the swipe up, opens the dope card at its top, where Pull is as today. It goes once pulled, comes back when
     something is sent again, and keeps away while the timer is armed, running or paused, until its time is up. No sound.
     While it waits, the swipe up works on every foreground, those with no way to the dope card of their own included.
+  - **Another stage pulled starts at its first target.** It opened at the letter the stage before was left on, so the first
+    shot could have been dialled for the wrong target. The stage on the card, sent again, stays at the target in use.
   - **Not the stage's number:** drawn first as "Stage 4", a reader who had never seen the unit took the old holds under it
     for stage 4's; with "New holds" two others did not.
   - **Not Pull on the level itself:** it would hide the holds, and a stray touch while shooting would replace the card.
