@@ -188,8 +188,7 @@ static void touched(lv_event_t *e) {
 
 /* ---- pages -------------------------------------------------------------------------------------------------------- */
 
-/* A list's row in view, scrolled as little as it takes: a row already in view stays, and the list never scrolls past
- * its end (a list that snaps its rows to the top would put the row there, past the end) */
+/* A list's row in view, scrolled as little as it takes: a row already in view stays */
 static void shown_in(lv_obj_t *list, lv_obj_t *row) {
     lv_area_t l, r;
     lv_obj_get_coords(list, &l);
@@ -198,10 +197,6 @@ static void shown_in(lv_obj_t *list, lv_obj_t *row) {
         return;
     }
     lv_obj_scroll_to_view(row, LV_ANIM_OFF);
-    int32_t past = lv_obj_get_scroll_bottom(list);
-    if (past < 0) {
-        lv_obj_scroll_by(list, 0, -past, LV_ANIM_OFF);
-    }
 }
 
 static void build_page(void) {

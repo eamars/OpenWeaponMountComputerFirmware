@@ -438,8 +438,7 @@ keyboard only when it stops answering). **The content:** a title line (Back and 
 page), then a body of 1024 × 576. The first page is the root: its places (Match, Weather, Rifles, Settings), and the
 station starts on the match when one is loaded, Back leading to the first page. A question puts its answers on the
 rail; what can't be undone asks in a dialog over the blurred page, Cancel and a red Confirm of one size. A value is
-typed the way its field was opened: where it stands when reached by the keys, on a numpad or keyboard floating over
-the page when touched, and always on those while the keyboard does not answer. A
+typed where it stands, and on a numpad or keyboard floating over the page while the keyboard does not answer. A
 drop-down opens to whichever side has room. Long lists and tables scroll; their words are capped, never wrapped into
 paragraphs. One picture lies under the whole screen behind a thick wash, and the rail is glass on it (Apple's
 sidebar, Android Auto's shades of one background); in a girl's skin the rail is her own picture, her face where the
@@ -511,11 +510,11 @@ How the screens are made for it:
 - **The screen's keypad** (LVGL's button matrix, keys at least 120 px):
   - opens by itself when the keyboard does not answer or is taken off, and the station says so ("Keyboard not
     answering: the screen's keypad is on");
-  - opens when a number's field is touched, keyboard or not, so the station flat on a bag, a key that has died or a
-    glove too thick for 9 mm keys all type by touch (the owner, 2026-12-20: in place of a **Keypad** button beside
-    every number, and of a "keypad always" setting); a key pressed while it is open closes it, and the typing goes on
-    in place (built the same day for the targets' fields and north's bearing, the fields the
-    station has; checked on the PC by a touch and by the keys);
+  - stays away while the keyboard answers: a field touched is typed into where it stands. From 2026-12-20 it opened at
+    every touch of a field, keyboard or not, for a dead key or a thick glove; used on the Tab5 it covered the page and
+    went at the first key, so the owner took it for a fault (2026-12-22). For a dead key or a thick glove the keyboard
+    is taken off, and the keypad opens;
+  - put away by Cancel, it comes back at the next field touched;
   - and the screen's text keyboard likewise for words (built 2026-12-20 for Rifles' find box, the one place the
     station takes words yet).
 - **Gloves on the screen:** what the field uses is at least 96 px high (about 8 mm, the unit's own rows), the keys a

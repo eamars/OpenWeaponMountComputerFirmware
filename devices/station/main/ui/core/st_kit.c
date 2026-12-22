@@ -184,16 +184,12 @@ typedef struct {
     void *arg;
 } tap_t;
 
-static bool s_by_touch;
-
 static void tap_event(lv_event_t *e) {
     tap_t *t = lv_event_get_user_data(e);
     if (lv_event_get_code(e) == LV_EVENT_DELETE) {
         lv_free(t);
         return;
     }
-    lv_indev_t *in = lv_indev_active();                 /* none for Enter, which the keys send as a click */
-    s_by_touch = in && lv_indev_get_type(in) == LV_INDEV_TYPE_POINTER;
     t->cb(t->arg);
 }
 
@@ -212,7 +208,6 @@ static void held_stop(void) {
 static void held_step(lv_timer_t *timer) {
     tap_t *t = lv_timer_get_user_data(timer);
     s_held_stepped = true;
-    s_by_touch = true;
     lv_timer_set_period(timer, ST_KEY_REPEAT_MS);
     t->cb(t->arg);
 }
@@ -261,10 +256,6 @@ void st_on_tap_held(lv_obj_t *obj, void (*cb)(void *arg), void *arg) {
     t->arg = arg;
     lv_obj_set_clickable(obj, true);
     lv_obj_add_event_cb(obj, held_event, LV_EVENT_ALL, t);
-}
-
-bool st_tap_by_touch(void) {
-    return s_by_touch;
 }
 
 uint32_t st_quiet_begin(lv_obj_t *parent) {

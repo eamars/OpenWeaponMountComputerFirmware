@@ -22,7 +22,7 @@
 static struct {
     char find[24];              /* typed to find a rifle */
     char before[24];            /* what it was as the screen's keyboard opened: Cancel puts it back */
-    bool keyboard;              /* the screen's keyboard up: the find box touched (35.18) */
+    bool keyboard;              /* the screen's keyboard up: the find box touched while the keyboard is missing */
     char open[48];              /* the rifle open beside the list */
     char removed_open[48];      /* the removed rifle open */
 } s_r;
@@ -171,7 +171,7 @@ static void values(lv_obj_t *scr, const st_rifle_t *r, bool all) {
 
 static void find_tap(void *arg) {
     (void)arg;
-    if (st_tap_by_touch()) {                    /* reached by the keys, it is typed into as it stands */
+    if (!st_platform_keyboard()) {              /* else it is typed into as it stands */
         st_copy(s_r.before, sizeof s_r.before, s_r.find);
         s_r.keyboard = true;
         st_nav_refresh();
@@ -191,7 +191,7 @@ static void keyboard_key(uint32_t k) {
         st_nav_refresh();
         return;
     }
-    key(k, -1);
+    key(k, 0);
 }
 
 static void show_all_tap(void *arg) {
@@ -224,6 +224,7 @@ static void typed(void) {
 
 static void build(lv_obj_t *scr, int arg) {
     s_list_part = st_nav_part(scr, build_list, arg);
+    s_r.keyboard = s_r.keyboard && !st_platform_keyboard();
     if (s_r.keyboard) {
         st_keyboard(scr, "Find a rifle", s_r.find, keyboard_key);
     }
@@ -326,14 +327,7 @@ static void build_list(lv_obj_t *scr, int arg) {
 }
 
 static bool key(uint32_t k, int arg) {
-    bool closed = s_r.keyboard && arg >= 0;     /* a key on the keyboard closes the screen's: typing goes on in place */
-    if (closed) {
-        s_r.keyboard = false;
-        if (k == LV_KEY_ESC) {
-            st_nav_refresh();
-            return true;
-        }
-    }
+    (void)arg;
     size_t n = strlen(s_r.find);
     if (k >= 0x20 && k < 0x7f && (isalnum((int)k) || k == '.' || k == '-' || k == ' ')) {
         if (n + 1 < sizeof s_r.find) {
@@ -360,16 +354,9 @@ static bool key(uint32_t k, int arg) {
         at = at < 0 ? 0 : (at + (k == LV_KEY_UP ? n_shown - 1 : 1)) % n_shown;
         st_copy(s_r.open, sizeof s_r.open, s_list[shown[at]].name);
     } else {
-        if (closed) {
-            st_nav_refresh();
-        }
-        return closed;
+        return false;
     }
-    if (closed) {
-        st_nav_refresh();                       /* the screen's keyboard goes: the page as a whole */
-    } else {
-        typed();
-    }
+    typed();
     return true;
 }
 

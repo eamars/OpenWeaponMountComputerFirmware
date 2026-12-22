@@ -84,9 +84,6 @@ void st_on_tap_held(lv_obj_t *obj, void (*cb)(void *arg), void *arg);
 /* What a tap on obj does, taken away: obj kept for another use (the frame's action on the next page) */
 void st_tap_clear(lv_obj_t *obj);
 
-/* Whether the tap being answered is a touch, not Enter on the keys: a field touched types on the numpad (35.18) */
-bool st_tap_by_touch(void);
-
 /* Words in several colours on one run of lines (a spangroup): made empty, then filled span by span */
 lv_obj_t *st_spans(lv_obj_t *parent, int w, int size, int max_lines);
 void st_span(lv_obj_t *group, const char *words, lv_color_t colour, int size);

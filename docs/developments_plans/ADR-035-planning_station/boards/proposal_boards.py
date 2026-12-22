@@ -1138,16 +1138,15 @@ KEY_PARTS = [("Enter", "what is ringed", "Presses it; a page opens with its next
              ("Esc", "the top row", "Back; in a field, puts the value back; in a dialog, Cancel."),
              ("Tab", "content, actions", "From the content to its actions and back."),
              ("↑ ↓ ← →", "the content", "Rows, cards and choices; ← → step a choice, or the wind's clock."),
-             ("0–9 − . +", "a field", "Type into the open field, where it stands; − and + step a stepper. A key "
-                                      "closes the numpad a touch opened."),
+             ("0–9 − . +", "a field", "Type into the open field, where it stands; − and + step a stepper."),
              ("a–z", "a list", "Find in the list."),
              ("M W R S", "anywhere", "The match, Weather, Rifles, Settings: the first page's places.")]
 
 B8_TITLE = "35.8 The keys"
 def B8():
     return (title(B8_TITLE, "The keyboard, its keys by what they do in 35.18's frame; while keys are pressed, the "
-                               "ring shows where they act. A field reached by the keys is typed in place; one touched "
-                               "opens the screen's numpad.") +
+                               "ring shows where they act. A field is typed in place; the screen's numpad "
+                               "opens only while the keyboard is missing.") +
             row(col(1290, kit.keyboard_drawing()), top=28) +
             row(col(1280, frame_label("WHILE KEYS ARE PRESSED: THE RING ON THE PAGE'S NEXT STEP"), stage_framed(ring=True)),
                 top=40) +

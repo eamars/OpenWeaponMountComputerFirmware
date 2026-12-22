@@ -1,7 +1,7 @@
 /*
  * 35.4 Weather and wind, in 35.18's frame: where the weather comes from, its values, and the wind of the last ten
  * minutes, from which the wind in use is taken over the window picked. By hand, a value is typed where it stands, or on
- * the numpad when it is touched or the keyboard is missing; Enter keeps it and goes to the next. Deleted whole, the
+ * the numpad while the keyboard is missing; Enter keeps it and goes to the next. Deleted whole, the
  * value is not known again.
  */
 #include <stdio.h>
@@ -28,7 +28,7 @@ static struct {
     char typed[8];              /* what is typed, "" for nothing yet */
     bool emptied;               /* Delete pressed: nothing typed is then no value, not the value as it was */
     bool refused;               /* what is typed is outside its limits: they are said in its name's place */
-    bool pad;                   /* the numpad up: the value was touched (35.18) */
+    bool pad;                   /* the numpad wanted while the keyboard is missing: until Cancel, and at the next value */
     bool pad_up;                /* the numpad as the page was made */
     bool on_span;               /* the wind's window was stepped last: the keys stay on it */
     int body;                   /* the page but the numpad: made again as a number is typed (st_nav_part) */
@@ -116,17 +116,16 @@ static bool keep_typed(void) {
 }
 
 static void value_tap(void *arg) {
-    bool touched = st_tap_by_touch();
     if (keep_typed()) {
         s_w.field = (int)(intptr_t)arg;
-        s_w.pad = touched;
+        s_w.pad = true;
         s_w.on_span = false;
     }
     st_nav_refresh();
 }
 
 static bool pad_wanted(void) {
-    return s_w.field >= 0 && (s_w.pad || !st_platform_keyboard());
+    return s_w.field >= 0 && s_w.pad && !st_platform_keyboard();
 }
 
 static void type_key(uint32_t key) {
@@ -306,10 +305,8 @@ static void build(lv_obj_t *scr, int arg) {
 static bool key(uint32_t k, int arg) {
     (void)arg;
     static const int SPANS[3] = {2, 5, 10};
-    if (s_w.field >= 0) {                               /* a key closes the numpad: the typing goes on in place */
-        bool pad = s_w.pad;
+    if (s_w.field >= 0) {
         bool side = s_w.field == ST_W_LATITUDE && (k == 'n' || k == 'N' || k == 's' || k == 'S');
-        s_w.pad = false;
         if (side) {                                     /* the latitude's side by its letter */
             st_weather_t wx = st_platform_weather();
             char now[8];
@@ -322,10 +319,6 @@ static bool key(uint32_t k, int arg) {
         if ((k >= '0' && k <= '9') || k == '.' || k == '-' || k == LV_KEY_BACKSPACE || k == LV_KEY_ENTER ||
             k == LV_KEY_ESC) {
             type_key(k);
-            return true;
-        }
-        if (pad) {
-            st_nav_refresh();
             return true;
         }
     }

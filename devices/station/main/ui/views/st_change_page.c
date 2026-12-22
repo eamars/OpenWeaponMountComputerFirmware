@@ -262,6 +262,7 @@ static void make_order(lv_obj_t *scr, int arg) {
     caption(scr, ORDER_Y, "Shot order");
     lv_obj_t *order = st_box(scr, X0, ORDER_Y, ROW_W, 96);
     lv_obj_set_scrollable(order, s_c.n > 5);
+    lv_obj_set_clickable(order, s_c.n > 5);             /* scrolled by a touch between its shots too */
     lv_obj_set_scroll_dir(order, LV_DIR_HOR);
     lv_obj_set_scrollbar_mode(order, LV_SCROLLBAR_MODE_OFF);
     lv_obj_t *picked = NULL;

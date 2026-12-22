@@ -472,11 +472,12 @@ static void list_scrolled(lv_event_t *e) {
 }
 
 lv_obj_t *st_scroller(lv_obj_t *parent, int x, int y, int w, int h, int bar_x) {
-    lv_obj_t *list = st_box(parent, x, y, w, h);
+    /* it takes a touch anywhere, as far as its bar: between its rows, under them, and where its rows take none */
+    lv_obj_t *list = st_box(parent, x, y, LV_MAX(w, bar_x + ST_SCROLL_W - x), h);
+    lv_obj_set_clickable(list, true);
     lv_obj_set_scrollable(list, true);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_set_scroll_snap_y(list, LV_SCROLL_SNAP_START);
     lv_obj_t *bar = st_box(parent, bar_x, y, ST_SCROLL_W, h);
     lv_obj_add_event_cb(bar, bar_draw, LV_EVENT_DRAW_MAIN, list);
     lv_obj_add_event_cb(list, list_scrolled, LV_EVENT_SCROLL, bar);

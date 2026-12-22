@@ -141,7 +141,6 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds) {
     }
     lv_obj_t *list = st_scroller(scr, ST_CONTENT_X, ROWS_Y, TABLE_W, ST_BODY_Y + ST_BODY_ACT_H - ROWS_Y,
                                  ST_CONTENT_X + ST_CONTENT_W - ST_SCROLL_W);
-    lv_obj_set_scroll_snap_y(list, LV_SCROLL_SNAP_NONE);
     char rifle[40] = "", line[64];
     st_holds_rifle(rifle, sizeof rifle, line, sizeof line);
     /* the holds shown last time on this stage, to light the ones the wind moved since */

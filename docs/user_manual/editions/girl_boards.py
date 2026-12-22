@@ -857,7 +857,7 @@ STATION_SAY = {
             "when something needs you.",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page ♪ Press keys and the ring shows where they "
-            "act; touch a number and my numpad opens.",
+            "act; take my keys off and my numpad opens.",
         "35.9_station_extremes":
             "Too many stages, words too long, a file written badly, or no match file at all? I have a rule for "
             "each, drawn here ♪",
@@ -922,7 +922,7 @@ STATION_SAY = {
             "I'll fret with you when something's wrong ♡",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page~ Press a key and the ring shows where it "
-            "acts, touch a number and my numpad pops up ♡",
+            "acts, take my keys off and my numpad pops up ♡",
         "35.9_station_extremes":
             "More than a page holds, words too long, a broken file~ I have a rule for each, drawn here from files "
             "made to break me ♡",
