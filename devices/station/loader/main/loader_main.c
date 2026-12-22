@@ -127,7 +127,9 @@ void app_main(void) {
     };
     lv_display_t *disp = bsp_display_start_with_config(&cfg);
     if (disp) {
+        bsp_display_lock(0);                /* LVGL's task runs already */
         bsp_display_rotate(disp, LV_DISPLAY_ROTATION_90);
+        bsp_display_unlock();
     }
     const int n = loader_apps(s_apps, APPS_MAX);
     ESP_LOGI(TAG, "started by %d, card: %s, %d apps", why, esp_err_to_name(card), n);

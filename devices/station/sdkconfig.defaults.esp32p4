@@ -1,11 +1,18 @@
 # The Tab5's ESP32-P4 (ADR-035). The target is in sdkconfig.defaults; everything else is here.
 # The chip's revision is checked on the owner's Tab5 at its first start (step 5)
 CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+# A Tab5's chip is v1.0 or later (M5Stack's own firmware asks for that too), so its flash runs at 80 MHz on four
+# lines; on the oldest chips' 40 MHz and two, the station started a second later
+CONFIG_ESP32P4_REV_MIN_100=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_SPEED_200M=y
+# Not tested at every start: half a second, dark
+CONFIG_SPIRAM_MEMTEST=n
 # The code and its constants run from the PSRAM, as the unit's do: a flash write then keeps the cache on, so the
 # settings can be saved from a task whose stack is in the PSRAM (the Kestrel service's); without it that asserts
 CONFIG_SPIRAM_XIP_FROM_PSRAM=y

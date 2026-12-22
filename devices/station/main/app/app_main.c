@@ -110,10 +110,10 @@ void app_main(void) {
     if (disp) {
         char rot[4];
         bool r270 = st_platform_setting("rot", rot, sizeof rot) && atoi(rot) == 3;
-        bsp_display_rotate(disp, r270 ? LV_DISPLAY_ROTATION_270 : LV_DISPLAY_ROTATION_90);
         bsp_display_backlight_on();
         bsp_display_brightness_set(st_board_brightness());
-        bsp_display_lock(0);
+        bsp_display_lock(0);            /* LVGL's task runs already: the rotation too is set under its lock */
+        bsp_display_rotate(disp, r270 ? LV_DISPLAY_ROTATION_270 : LV_DISPLAY_ROTATION_90);
         st_display_flush_start(disp, BSP_LCD_H_RES, BSP_LCD_V_RES);
         st_touch_start();
         lv_async_call(ui_start, NULL);
