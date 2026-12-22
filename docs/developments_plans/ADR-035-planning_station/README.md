@@ -880,14 +880,16 @@ rifles/removed/<name>.json          a rifle removed, until Put back or Remove fo
 matches/removed/<name>.<time>/     a match removed or replaced by a corrected edition, with its pictures and
                                     record, until Put back
 agent.md  match.schema.json         the agent's guide and the match file's format, as the firmware has them
-weather/<date>.csv                  every reading of the day: time, temperature, pressure, humidity, wind, direction
-log/<date>.txt                      the station's own log
+weather/<date>.csv                  the Kestrel's readings of the day, each new wind and once a minute: time, temperature,
+                                    pressure, humidity, wind, gust, direction
+log/<date>.txt                      the station's own log: its starts, what was done to the matches and by whom, the
+                                    Kestrel and Wi-Fi coming and going
 ```
 
 - **Readable by anyone:** JSON and CSV, named by date, so a day's match, its winds and what was sent can be read and
   checked on a PC after the match, or given back to an agent.
 - **Written so a power cut loses nothing kept:** each file is written whole under a new name and then renamed over the
-  old (the NP-F550 battery is removable, and comes out). A weather file is appended a line at a time.
+  old (the NP-F550 battery is removable, and comes out). A weather file and the log are appended a line at a time.
 - **No card:** the station says so on its first page and on Load a match, and runs with the weather and the rifles in
   use from its flash; nothing is lost when the card comes back. It does not format a card by itself.
 - **Room:** a day's weather at a reading every 2 s is about 2 MB; a match file a few tens of kilobytes. Any card holds
@@ -1055,7 +1057,7 @@ The Tab5 build is clean (GCC warned on four calls the PC's compiler let pass). W
 - The plan's shot rows keep a fill: each is tapped to switch between dialling and holding.
 - North from the rifle waits for the rifle's link. (The wind row's Read did nothing either until 2026-12-22.)
 - Rifles: no Add a rifle and no Edit (its page is not drawn), so nothing to remove or duplicate from there.
-- The match's Next does not skip a stage that cannot be planned, and such a stage has no How to shoot.
+- A stage that cannot be planned has no How to shoot. (The match's Next skips it since 2026-12-22.)
 - Weather typed by hand is not typed yet (as in step 4c). Built 2026-12-22: a value by hand is a card, typed in place
   or on the numpad, whose minus reads N / S for the latitude; its limits are the unit's.
 
@@ -1241,8 +1243,8 @@ proposal form (35.12) ahead of its board, so the owner can try it on the Tab5; t
 - **Motion sensor:** the back's inclination from gravity, the turn since start from the gyroscope, and the gyroscope's
   zero held still. It is one source behind one interface, so the GNSS module's BMI270 and compass take the Tab5's place
   when it is fitted; the module, its GNSS and its barometer come with a later ADR.
-- **This station:** the date and time (kept by the clock chip in UTC, shown in New Zealand time; set over the remote
-  control until a source sets it), the version. **The card:** its free room.
+- **This station:** the date and time (kept by the clock chip in UTC, shown in New Zealand time; set from the
+  internet, `pool.ntp.org`, once Wi-Fi is up and every hour after, since 2026-12-22), the version. **The card:** its free room.
 - **The camera** has no job on the station yet, so it is left unpowered.
 - To check on the first Tab5: the sign of the battery's current, the BMI270's axes against the station's, the clock
   keeping its time over a power-off.

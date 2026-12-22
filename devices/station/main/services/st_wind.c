@@ -47,22 +47,23 @@ static double apart(double a, double b) {
     return fabs(remainder(a - b, 360));
 }
 
-void st_wind_told(int64_t now, double speed_ms, double gust_ms, double from_deg, double line_deg) {
+bool st_wind_told(int64_t now, double speed_ms, double gust_ms, double from_deg, double line_deg) {
     if (!s_told) {
         s_told = st_platform_big(READINGS_MAX * sizeof *s_told);
         if (!s_told) {
-            return;
+            return false;
         }
     }
     if (s_n) {
         const told_t *t = told(0);
         if (fabs(t->speed - speed_ms) < 0.05 && fabs(t->gust - gust_ms) < 0.05 && apart(t->from, from_deg) < 0.5) {
-            return;
+            return false;
         }
     }
     s_newest = (s_newest + 1) % READINGS_MAX;
     s_n += s_n < READINGS_MAX;
     s_told[s_newest] = (told_t){now, (float)speed_ms, (float)gust_ms, (float)from_deg, (float)line_deg};
+    return true;
 }
 
 void st_wind_typed(int64_t now, double speed_ms, double gust_ms, double from_deg, bool has_line, double line_deg) {

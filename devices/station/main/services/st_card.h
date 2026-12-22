@@ -15,6 +15,10 @@ char *st_card_read(const char *path, size_t *len);
 /* A file written whole; false when it was not, the old one then still in place */
 bool st_card_write(const char *path, const void *data, size_t len);
 
+/* Added to the end of a file, begun when there is none: for what is written down a line at a time. A power cut may lose
+ * the line being written, never those before it */
+bool st_card_append(const char *path, const void *data, size_t len);
+
 /* A file deleted; true when it is gone, also when there was none */
 bool st_card_remove(const char *path);
 

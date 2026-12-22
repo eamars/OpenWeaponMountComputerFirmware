@@ -14,7 +14,8 @@ int st_wind_window(void);
 void st_wind_set_window(int minutes);
 
 /* What the Kestrel tells: its average and maximum wind, where it comes from and its direction of fire (bearings) */
-void st_wind_told(int64_t now, double speed_ms, double gust_ms, double from_deg, double line_deg);
+/* ... true when it is a new reading */
+bool st_wind_told(int64_t now, double speed_ms, double gust_ms, double from_deg, double line_deg);
 
 /* The wind by hand, or taken from the Kestrel: in use until a newer reading. has_line: its bearing was read against
  * the Kestrel's own line (line_deg), so a stage with no target aimed has it on the same side of T1's */

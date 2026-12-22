@@ -24,15 +24,15 @@ to have.
 | 8 | **The link's shared part and the unit's side,** proven with a PC as the station | 1 | 5, 6, 7 and a rifle unit |
 | 9 | **The station's side of the link:** Send reaches the rifle, Waiting for Pull, On the rifle | 1 | 8 |
 | 10 | **End to end:** a stage sent, pulled on the unit, its holds the same on both and its time on the timer | 1 | 4 and 9 |
-| 11 | **The clock sets itself** from the internet when on Wi-Fi. Only the USB console can set it now | 2 | Nothing |
-| 12 | **The log and the weather's record on the card:** the agent can ask for both, and nothing writes them | 2 | Nothing |
+| 11 | ~~The clock sets itself~~ built 2026-12-22 (below) | | |
+| 12 | ~~The log and the weather's record on the card~~ built 2026-12-22 (below) | | |
 | 13 | **A corrected match file against a change made at the match:** kept for the shooter to decide, but no page asks | 2 | A board, then the owner's approval |
 | 14 | **Wi-Fi on battery:** the agent's guide says only while Load a match is open; the station keeps it on | 2 | The owner's decision |
 | 15 | **The first release with the station's files:** until then a station updates only from the local host | 2 | The ADR closed and merged |
 | 16 | **Proofs with hands** (below) | 2 | The owner |
-| 17 | Next on the match page passes a stage that can't be planned; such a stage has no How to shoot | 3 | Nothing |
+| 17 | A stage that can't be planned has no How to shoot (Next passes it since 2026-12-22) | 3 | 4 |
 | 18 | The agent's name on the screen when it says hello | 3 | A board |
-| 19 | North opens on Rifle, which needs the unit's heading: the ADR after this one | 3 | Nothing, to open on Bearing until then |
+| 19 | ~~North opens on Rifle~~: it opens on Bearing since 2026-12-22, and Rifle says it is not connected; lining up with the rifle is the ADR after this one | | |
 | 20 | Every error in a matchbook reaching the shooter, rehearsed with agents | 3 | Nothing |
 | 21 | The boards drawn from match format 2 | 3 | Nothing |
 
@@ -71,6 +71,8 @@ its board not yet approved.
 | Settings: skin, brightness, sleep, Wi-Fi, sound, power, motion sensor, version, the card | 35.12 | On the Tab5 |
 | Wi-Fi set up from the phone; the update over the air, the C6's radio with it | | On the Tab5, from the local host |
 | The agent's interface over Wi-Fi: a match stored, read, changed, removed and put back | | On the Tab5, an agent given only the station's name |
+| The clock, set from the internet once Wi-Fi is up and every hour after, kept by its own chip | | On the Tab5; over a power-off not yet tried |
+| Written on the card, a file a day: the log (its starts, what is done to the matches and by whom, the Kestrel and Wi-Fi coming and going) and the Kestrel's weather (each new wind, and once a minute) | | On the Tab5, read back over the agent's interface |
 | The match file, format 2, read and drawn | | On a PC, the owner's 48 files; one on the Tab5 |
 | A drawn page in 80 to 115 ms, a scroll frame in 22 ms, a tap drawing only what it changes | | On the Tab5 |
 | Shared with the unit: the Kestrel service, Wi-Fi, the update, the settings' storage, the remote control's core | | Both devices; the remote control's core not yet on a unit |

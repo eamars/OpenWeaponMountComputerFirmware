@@ -16,6 +16,7 @@
 #include "cJSON.h"
 #include "sim_station.h"
 #include "st_platform.h"
+#include "st_record.h"
 #include "st_weather.h"
 
 static char s_card[512] = "card";
@@ -241,6 +242,11 @@ void st_platform_read_wind(bool has_line, double line_deg) {
 
 st_read_t st_platform_read_wind_state(void) {
     return ST_READ_IDLE;
+}
+
+/* A PC writes nothing down: a card rehearsed on is compared whole afterwards */
+void st_record_log(const char *line) {
+    (void)line;
 }
 
 void st_platform_set_weather_source(bool kestrel) {

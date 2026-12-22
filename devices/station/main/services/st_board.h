@@ -8,6 +8,9 @@
 
 void st_board_start(void);
 
+/* The time asked of the internet from now on (once Wi-Fi has started), and every hour, and kept by the clock chip */
+void st_board_clock_sync(void);
+
 /* The motion sensor's newest readings, for the remote control's `motion` */
 void st_board_motion_raw(char *out, size_t len);
 

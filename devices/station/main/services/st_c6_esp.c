@@ -24,6 +24,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "st_api.h"
+#include "st_board.h"
 #include "st_c6.h"
 
 static const char *TAG = "c6";
@@ -123,6 +124,7 @@ static void network_start(void) {
         ESP_LOGE(TAG, "Wi-Fi did not start: %s", esp_err_to_name(err));
         return;
     }
+    st_board_clock_sync();
     ota_update_start();
     st_api_serve();                         /* the agent's interface, on the network Wi-Fi joins */
 }

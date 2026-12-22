@@ -17,6 +17,7 @@
 #include "st_data.h"
 #include "st_holds.h"
 #include "st_platform.h"
+#include "st_record.h"
 #include "st_reading.h"
 
 /* Compiled in by devices/station/cmake/st_texts.cmake */
@@ -381,7 +382,25 @@ static bool route(const char *path, route_t *out) {
 
 /* ---- the station's events --------------------------------------------------------------------------------------- */
 
+/* The event in the station's log: "record changed on the screen, 2027-03-06_club-day, stage 3" */
+static void log_event(const char *kind, const char *by, const char *match, const char *stage) {
+    char words[24], line[200], who[48] = "";
+    st_copy(words, sizeof words, kind);
+    for (char *c = words; *c; c++) {
+        *c = *c == '_' ? ' ' : *c;
+    }
+    if (strcmp(by, "api") == 0) {
+        fmt(who, sizeof who, "by %s", s_agent[0] ? s_agent : "an agent");
+    } else {
+        fmt(who, sizeof who, "%s", strcmp(by, "screen") == 0 ? "on the screen" : "by the rifle's Pull");
+    }
+    fmt(line, sizeof line, "%s %s%s%s%s%s", words, who, match ? ", " : "", match ? match : "", stage ? ", stage " : "",
+        stage ? stage : "");
+    st_record_log(line);
+}
+
 static void event(const char *kind, const char *by, const char *match, const char *stage, cJSON *more) {
+    log_event(kind, by, match, stage);
     if (!s_events) {
         s_events = cJSON_CreateArray();
     }

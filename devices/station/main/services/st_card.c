@@ -86,6 +86,15 @@ bool st_card_write(const char *path, const void *data, size_t len) {
     return rename(whole, path) == 0;
 }
 
+bool st_card_append(const char *path, const void *data, size_t len) {
+    FILE *f = fopen(path, "ab");
+    if (!f) {
+        return false;
+    }
+    bool ok = fwrite(data, 1, len, f) == len;
+    return fclose(f) == 0 && ok;
+}
+
 bool st_card_remove(const char *path) {
     char half[300];
     if (with(half, sizeof half, path, NEW)) {

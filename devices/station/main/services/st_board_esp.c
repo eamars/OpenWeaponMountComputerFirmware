@@ -23,6 +23,7 @@
 #include "esp_io_expander.h"
 #include "esp_io_expander_pi4ioe5v6408.h"
 #include "esp_log.h"
+#include "esp_netif_sntp.h"
 #include "esp_vfs_fat.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -291,6 +292,50 @@ void st_platform_date(char out[11]) {
     }
 }
 
+/* The time as it now is, kept by the clock chip, and where it is from */
+static bool clock_keep(time_t t, const char *how) {
+    char from[16];
+    s_clock_set = true;
+    if (!st_platform_setting("time_from", from, sizeof from) || strcmp(from, how) != 0) {
+        st_platform_set_setting("time_from", how);
+    }
+    struct tm u;
+    gmtime_r(&t, &u);
+    uint8_t r[7] = {bcd(u.tm_sec), bcd(u.tm_min), bcd(u.tm_hour), (uint8_t)(1u << u.tm_wday), bcd(u.tm_mday),
+                    bcd(u.tm_mon + 1), bcd(u.tm_year - 100)};
+    bool ok = write_regs(s_rtc, 0x10, r, 7);
+    uint8_t clear = 0x7F;                                   /* the low-voltage flag cleared: the time is good */
+    return write_regs(s_rtc, 0x1D, &clear, 1) && ok;
+}
+
+/* From the internet, once Wi-Fi is up and then every hour. Told on the network's task; kept by the board's */
+static volatile bool s_synced;
+
+static void on_sync(struct timeval *tv) {
+    (void)tv;
+    s_synced = true;
+}
+
+void st_board_clock_sync(void) {
+    esp_sntp_config_t cfg = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+    cfg.sync_cb = on_sync;
+    esp_err_t err = esp_netif_sntp_init(&cfg);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "the time is not asked for: %s", esp_err_to_name(err));
+    }
+}
+
+static void clock_step(void) {
+    if (!s_synced) {
+        return;
+    }
+    s_synced = false;
+    time_t now = time(NULL);
+    bool ok = clock_keep(now, "Wi-Fi");
+    ESP_LOGI(TAG, "time set (Wi-Fi)%s, stack left %u", ok ? "" : ", the clock chip not written",
+             (unsigned)uxTaskGetStackHighWaterMark(NULL));
+}
+
 bool st_platform_set_time(int year, int month, int day, int hour, int minute, const char *how) {
     struct tm tm = {.tm_year = year - 1900, .tm_mon = month - 1, .tm_mday = day, .tm_hour = hour, .tm_min = minute,
                     .tm_isdst = -1};
@@ -300,15 +345,7 @@ bool st_platform_set_time(int year, int month, int day, int hour, int minute, co
     }
     struct timeval tv = {.tv_sec = t};
     settimeofday(&tv, NULL);
-    s_clock_set = true;
-    st_platform_set_setting("time_from", how);
-    struct tm u;
-    gmtime_r(&t, &u);
-    uint8_t r[7] = {bcd(u.tm_sec), bcd(u.tm_min), bcd(u.tm_hour), (uint8_t)(1u << u.tm_wday), bcd(u.tm_mday),
-                    bcd(u.tm_mon + 1), bcd(u.tm_year - 100)};
-    bool ok = write_regs(s_rtc, 0x10, r, 7);
-    uint8_t clear = 0x7F;                                   /* the low-voltage flag cleared: the time is good */
-    ok &= write_regs(s_rtc, 0x1D, &clear, 1);
+    bool ok = clock_keep(t, how);
     ESP_LOGI(TAG, "time set (%s): %04d-%02d-%02d %02d:%02d local%s", how, year, month, day, hour, minute,
              ok ? "" : ", the clock chip not written");
     return true;
@@ -570,6 +607,7 @@ static void board_task(void *arg) {
         motion_step(0.02f);
         if (n++ % 50 == 0) {
             power_read();
+            clock_step();
         }
     }
 }
