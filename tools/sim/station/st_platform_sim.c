@@ -132,12 +132,15 @@ void sim_wind_rise(double by) {
     put(w, "gust_ms", cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(w, "gust_ms")) + by);
 }
 
-void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg) {
+void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg, bool has_line, double line_deg) {
     cJSON *w = obj("wind");
     put(w, "speed_ms", speed_ms);
     put(w, "gust_ms", gust_ms);
     put(w, "from_deg", from_deg);
-    cJSON_DeleteItemFromObjectCaseSensitive(w, "line_deg");     /* typed as a bearing: read against no line */
+    cJSON_DeleteItemFromObjectCaseSensitive(w, "line_deg");
+    if (has_line) {
+        cJSON_AddNumberToObject(w, "line_deg", line_deg);
+    }
 }
 
 st_attitude_t st_platform_attitude(void) {
@@ -225,6 +228,19 @@ st_weather_t st_platform_weather(void) {
         }
     }
     return w;
+}
+
+/* The world's wind, put on the stage's line; nothing to wait for */
+void st_platform_read_wind(bool has_line, double line_deg) {
+    st_wind_t w = st_platform_wind();
+    if (w.known) {
+        double from = has_line && w.has_line ? w.from_deg - w.line_deg + line_deg : w.from_deg;
+        st_platform_set_wind(w.speed_ms, w.gust_ms, fmod(from + 720, 360), !has_line && w.has_line, w.line_deg);
+    }
+}
+
+st_read_t st_platform_read_wind_state(void) {
+    return ST_READ_IDLE;
 }
 
 void st_platform_set_weather_source(bool kestrel) {

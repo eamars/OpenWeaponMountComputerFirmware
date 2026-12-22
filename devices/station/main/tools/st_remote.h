@@ -6,7 +6,8 @@
  * perf start then perf (the frames drawn since, their mean and longest time), key <name>, open <page>, rot <1|3>,
  * ls [path], lastreset, reboot; the hardware: power [fast 0|1 | usb 0|1 | regs], motion [cal],
  * time [set YYYY-MM-DD HH:MM], beep [hz ms], keyboard, touch [burst <x> <y> <n> <ms>] (its counts; n quick taps queued
- * as a finger's); the Kestrel: kestrel [find | pick <i> | guns | receive | stop];
+ * as a finger's); the Kestrel: kestrel [find | pick <i> | guns | receive | stop]; the weather and the wind in use, their
+ * source and the Kestrel's stream: weather [kestrel | hand];
  * Wi-Fi and the update: wifi [on | off | forget], ota [check | install].
  */
 #pragma once

@@ -10,6 +10,7 @@
 #include "freertos/FreeRTOS.h"
 #include "esp_log.h"
 #include "kestrel_service.h"
+#include "st_air.h"
 #include "st_card.h"
 #include "st_holds.h"
 #include "st_kestrel.h"
@@ -104,7 +105,9 @@ void st_kestrel_start(void) {
     esp_err_t err = kestrel_service_init();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "the Kestrel service did not start: %s", esp_err_to_name(err));
+        return;
     }
+    st_air_start();
 }
 
 static int bits(uint32_t v) {

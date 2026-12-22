@@ -53,6 +53,18 @@ static bool reference(const st_stage_t *st, double *ref) {
     return false;
 }
 
+/* The line the wind's clock is counted from: the reference, else the one the Kestrel read the wind against, which the
+ * first target is then taken to be on; false with neither, and then north */
+static bool wind_line(const st_stage_t *st, double *line) {
+    if (reference(st, line)) {
+        return true;
+    }
+    st_wind_t w = st_platform_wind();
+    bool has = w.known && w.has_line;
+    *line = has ? w.line_deg : 0;
+    return has;
+}
+
 /* ... and its name, as the matchbook prints it ("T1", "Near", "KYL1"); the first target's before any has a direction */
 static const char *ref_name(const st_stage_t *st) {
     for (int i = 0; i < st->n; i++) {
@@ -82,7 +94,7 @@ static void above_from(const st_stage_t *st, st_above_t *a, bool only_aimed) {
     memset(a, 0, sizeof *a);
     st_north_t n = st_platform_north();
     st_wind_t w = st_platform_wind();
-    reference(st, &a->ref_deg);
+    wind_line(st, &a->ref_deg);
     a->north = n.set;
     a->wind_known = w.known;
     a->wind_from_deg = w.from_deg;
@@ -199,7 +211,9 @@ static void target_row(lv_obj_t *list, const st_stage_t *st, int i, double ref, 
     st_line(col, second, ST_CAP, st_c->caption, ST_LIST_ROW_W - 140);
 }
 
-static void wind_row(lv_obj_t *list, const st_stage_t *st, double ref, bool has_ref) {
+static void wind_row(lv_obj_t *list, const st_stage_t *st) {
+    double line = 0;
+    bool has_line = wind_line(st, &line);
     st_wind_t w = st_platform_wind();
     st_north_t north = st_platform_north();
     lv_obj_t *r = st_card(list, 0, st->n * STEP, ST_LIST_ROW_W, ST_LIST_ROW_H,
@@ -214,11 +228,11 @@ static void wind_row(lv_obj_t *list, const st_stage_t *st, double ref, bool has_
     }
     char a[32], b[32];
     snprintf(a, sizeof a, "Wind %.1f / %.1f m/s", w.speed_ms, w.gust_ms);
-    if (north.set || !has_ref) {
+    if (north.set || !has_line) {
         snprintf(b, sizeof b, "from %.0f\xc2\xb0", w.from_deg);
     } else {
         char clock[8];
-        st_clock_words(w.from_deg - ref, clock, sizeof clock);
+        st_clock_words(w.from_deg - line, clock, sizeof clock);
         snprintf(b, sizeof b, "from %s at %s", clock, ref_name(st));
     }
     st_line(col, a, ST_BODY, st_c->ink, 0);
@@ -241,7 +255,7 @@ static void keep_typed(void) {
         speed = s_t.field == F_WIND ? v : speed;
         gust = s_t.field == F_GUST ? v : gust;
         from = s_t.field == F_FROM ? wrap360(v) : from;
-        st_platform_set_wind(speed, gust, from);
+        st_platform_set_wind(speed, gust, from, w.has_line && s_t.field != F_FROM, w.line_deg);
         return;
     }
     if (s_t.open < 0 || s_t.open >= st.n) {
@@ -335,11 +349,12 @@ static void type_key(uint32_t key) {
 static void wind_picked(double clock_deg) {
     st_stage_t st;
     st_data_stage(s_t.stage, &st);
-    double ref = 0;
-    reference(&st, &ref);
+    double line = 0;
+    wind_line(&st, &line);
     st_wind_t w = st_platform_wind();
     s_t.typed[0] = 0;
-    st_platform_set_wind(w.known ? w.speed_ms : 0, w.known ? w.gust_ms : 0, wrap360(ref + clock_deg));
+    st_platform_set_wind(w.known ? w.speed_ms : 0, w.known ? w.gust_ms : 0, wrap360(line + clock_deg),
+                         w.has_line, w.line_deg);
     st_nav_refresh();
 }
 
@@ -439,6 +454,19 @@ static void wind_detail(lv_obj_t *scr, double ref, const char *ref_id) {
     st_on_tap(corner, field_tap, (void *)(intptr_t)F_FROM);
 }
 
+static void read_wind(void *arg) {
+    (void)arg;
+    if (st_platform_read_wind_state() != ST_READ_WORKING) {
+        st_stage_t st;
+        st_data_stage(s_t.stage, &st);
+        double ref = 0;
+        bool has_ref = reference(&st, &ref);
+        s_t.typed[0] = 0;
+        st_platform_read_wind(has_ref, ref);
+        st_nav_refresh();
+    }
+}
+
 /* All but the numpad: the actions, the targets and the wind, the open one's detail; typed, it is made again (a
  * part) */
 static void make_body(lv_obj_t *scr, int stage) {
@@ -456,7 +484,9 @@ static void make_body(lv_obj_t *scr, int stage) {
         st_copy(sub, sizeof sub, "not set");
     }
     if (wind_open(&st)) {
-        st_action(scr, 0, 3, "Read", "the Kestrel", false);         /* takes the Kestrel's wind with its link */
+        st_read_t r = st_platform_read_wind_state();
+        st_on_tap(st_action(scr, 0, 3, "Read", r == ST_READ_WORKING ? "reading\xe2\x80\xa6" : r == ST_READ_FAILED ?
+                            "no answer" : "the Kestrel", false), read_wind, NULL);
         st_on_tap(st_action(scr, 1, 3, "Aim", "into the wind", false), open_aim, (void *)(intptr_t)-1);
         st_on_tap(st_action(scr, 2, 3, "North", sub, false), open_north, NULL);
     } else {
@@ -472,11 +502,13 @@ static void make_body(lv_obj_t *scr, int stage) {
     for (int i = 0; i < st.n; i++) {
         target_row(list, &st, i, ref, has_ref, id_w);
     }
-    wind_row(list, &st, ref, has_ref);
+    wind_row(list, &st);
     st_nav_list(list, lv_obj_get_child(list, s_t.open));
 
     if (wind_open(&st)) {
-        wind_detail(scr, ref, ref_name(&st));
+        double line = 0;
+        wind_line(&st, &line);
+        wind_detail(scr, line, ref_name(&st));
     } else {
         target_detail(scr, &st, ref, has_ref);
     }
@@ -545,7 +577,8 @@ static bool key_targets(uint32_t key, int stage) {
         st_wind_t w = st_platform_wind();
         s_t.typed[0] = 0;
         st_platform_set_wind(w.known ? w.speed_ms : 0, w.known ? w.gust_ms : 0,
-                             wrap360((w.known ? w.from_deg : 0) + (key == LV_KEY_RIGHT ? 15 : -15)));
+                             wrap360((w.known ? w.from_deg : 0) + (key == LV_KEY_RIGHT ? 15 : -15)),
+                             w.has_line, w.line_deg);
         st_nav_refresh();
         return true;
     }
@@ -588,7 +621,7 @@ static void set_aim(void *arg) {
     double bearing = wrap360(a.yaw_deg + (n.set ? n.offset_deg : 0));
     if (s_t.aim_wind) {
         st_wind_t w = st_platform_wind();
-        st_platform_set_wind(w.known ? w.speed_ms : 0, w.known ? w.gust_ms : 0, bearing);
+        st_platform_set_wind(w.known ? w.speed_ms : 0, w.known ? w.gust_ms : 0, bearing, false, 0);
     } else if (s_t.open < st.n) {
         st_data_set_bearing(stage, st.t[s_t.open].t->id, bearing, true, a.inclination_deg);
     }

@@ -1,6 +1,8 @@
 #include "st_ui.h"
 
+#include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "st_data.h"
 #include "st_platform.h"
@@ -21,6 +23,26 @@ static void wind_watch(lv_timer_t *t) {
     const st_page_t *p = st_nav_current(NULL);
     if (moved && (p == &st_page_stage || p == &st_page_match || p == &st_page_plan)) {
         st_nav_refresh();
+    }
+    /* the targets page while Read asks the Kestrel, and as its answer comes */
+    static st_read_t read;
+    st_read_t r = st_platform_read_wind_state();
+    if (r != read && p == &st_page_targets) {
+        st_nav_refresh();
+    }
+    read = r;
+    /* the weather page as its values, its wind or the Kestrel's state change, and as time moves its readings along */
+    static st_weather_t shown;
+    static int seconds;
+    st_weather_t wx = st_platform_weather();
+    bool other = wx.kestrel != shown.kestrel || strcmp(wx.state, shown.state) != 0;
+    for (int i = 0; i < ST_W_N; i++) {
+        other |= wx.known[i] != shown.known[i] || fabs(wx.value[i] - shown.value[i]) >= 0.05;
+    }
+    if (p == &st_page_weather && (moved || other || (wx.kestrel && ++seconds >= 10))) {
+        st_nav_refresh();
+        shown = wx;
+        seconds = 0;
     }
 }
 

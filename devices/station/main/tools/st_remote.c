@@ -502,6 +502,32 @@ static void cmd_kestrel(int argc, char **argv) {
     }
 }
 
+static void cmd_weather(int argc, char **argv) {
+    if (argc == 2 && (strcmp(argv[1], "kestrel") == 0 || strcmp(argv[1], "hand") == 0)) {
+        st_platform_set_weather_source(strcmp(argv[1], "kestrel") == 0);
+    } else if (argc != 1) {
+        reply("@err weather [kestrel | hand]");
+        return;
+    }
+    static const char *const NAMES[ST_W_N] = {"temp", "hpa", "humidity", "lat"};
+    st_weather_t x = st_platform_weather();
+    st_wind_t w = st_platform_wind();
+    int n = snprintf(s_reply, s_reply_size, "@ok weather from=%s age_s=%d link=%d", x.kestrel ? "kestrel" : "hand",
+                     x.age_s, (int)st_platform_link(ST_LINK_KESTREL));
+    for (int i = 0; i < ST_W_N && n < (int)s_reply_size - 32; i++) {
+        char v[24] = "-";
+        if (x.known[i]) {
+            snprintf(v, sizeof v, "%.1f%s", x.value[i], x.by_hand[i] ? "(hand)" : "");
+        }
+        n += snprintf(s_reply + n, s_reply_size - n, " %s=%s", NAMES[i], v);
+    }
+    if (n < (int)s_reply_size - 120) {
+        snprintf(s_reply + n, s_reply_size - n, " wind=%s%.1f/%.1f from=%.0f readings=%d line=%.0f state=%s",
+                 w.known ? "" : "none ", w.speed_ms, w.gust_ms, w.from_deg, w.readings, w.has_line ? w.line_deg : -1,
+                 x.state[0] ? x.state : "-");
+    }
+}
+
 /* ---- Wi-Fi and the update, in the unit's words (rc_run.py reads both) -------------------------------------------- */
 
 static void cmd_wifi(int argc, char **argv) {
@@ -558,7 +584,7 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     if (argc == 0) {
         reply("@err empty");
     } else if (strcmp(argv[0], "help") == 0) {
-        reply("@ok help state snap tap swipe perf key open rot ls lastreset reboot power motion time beep kestrel "
+        reply("@ok help state snap tap swipe perf key open rot ls lastreset reboot power motion time beep kestrel weather "
               "keyboard touch wifi ota");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
@@ -591,6 +617,8 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         reply("@ok beep");
     } else if (strcmp(argv[0], "kestrel") == 0) {
         cmd_kestrel(argc, argv);
+    } else if (strcmp(argv[0], "weather") == 0) {
+        cmd_weather(argc, argv);
     } else if (strcmp(argv[0], "wifi") == 0) {
         cmd_wifi(argc, argv);
     } else if (strcmp(argv[0], "ota") == 0) {

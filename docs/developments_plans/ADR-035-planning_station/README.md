@@ -1053,8 +1053,7 @@ empty Match page went with the old frame: in her skins the rail is her picture. 
 The Tab5 build is clean (GCC warned on four calls the PC's compiler let pass). Where the firmware is not the board yet:
 - How to shoot stays on the rail after a stage is sent: the run's own pages (35.15, 35.16) are proposals.
 - The plan's shot rows keep a fill: each is tapped to switch between dialling and holding.
-- The wind row's Read the Kestrel does nothing yet: the platform reads no wind from the Kestrel. North from the rifle
-  waits for the rifle's link.
+- North from the rifle waits for the rifle's link. (The wind row's Read did nothing either until 2026-12-22.)
 - Rifles: no Add a rifle and no Edit (its page is not drawn), so nothing to remove or duplicate from there.
 - The match's Next does not skip a stage that cannot be planned, and such a stage has no How to shoot.
 - Weather typed by hand is not typed yet (as in step 4c). Built 2026-12-22: a value by hand is a card, typed in place
@@ -1159,6 +1158,14 @@ the keyboard does (`st_on_tap_held`; after 400 ms, then every 80 ms, one setting
 Tab5 it took 8 letters, and a tap after it one. So does the numpad's Delete: a number typed makes again the page
 under the numpad and the numpad's top (both parts), and its keys stay, held. On the Tab5, North's bearing typed 123,
 then Delete held 500 ms left 1; each step drew in 91 ms.
+
+**The Kestrel's weather and wind** (2026-12-22). With the Kestrel picked as the source, the station stays connected to it
+as the phone app does and reads its live solution once a second: the unit's Stream (ADR-020), which a device may now
+ask to run in phone mode (`kestrel_stream_as_phone`); the unit does not. A search or a read of its guns has the radio
+first. The phone app can't connect to that Kestrel meanwhile: By hand lets it go. A Kestrel tells the wind set on it,
+so the same wind told again is no reading; the wind in use is the average of the window's readings, their strongest
+gust, and with none in the window the last one stands. Read on a stage puts the Kestrel's wind on T1's line when T1 is
+aimed, as the unit does; before, the wind keeps the line the Kestrel read it against, and T1 is taken to be on it.
 
 **The keyboard, the sound and Wi-Fi on the first Tab5** (2026-12-21):
 - The beep sounds, both tones heard.
@@ -1505,8 +1512,10 @@ What the station does today, what it still lacks, what each open part waits for 
 - [ ] The remote control's core, shared (`components/rc_core`, 2026-12-21), on a unit over its USB cable: flashed,
       `scenario state_change` passes, and `tap`, `swipe` and `snap` answer as before. Both devices build with it with
       no warning; no unit was connected when it was moved. On a Tab5, the station's `state`, `snap` and `tap`.
-- [ ] On a Tab5: the station starts on the ESP-IDF in use, draws its Match page, finds the Kestrel through the C6 and
-      reads its weather, and is found by its name on the network.
+- [x] On a Tab5: the station starts on the ESP-IDF in use, draws its Match page, finds the Kestrel through the C6 and
+      reads its weather, and is found by its name on the network (2026-12-22, the Kestrel the emulator, running the
+      real meter's firmware: its values and its wind on the station as on its own screen; the link cut, found again
+      by itself; its guns read meanwhile, the weather back after; 5 KB of internal RAM while connected).
 - [x] The rimfire match, sent to the station as a match file over Wi-Fi by an agent given only the station's name,
       lands on the card and on its first page; the firmware answers step 4b's requests as the stand-in did
       (2026-12-22: a Sonnet 5.5 agent at low effort, told only the station's name and where the file was, read the

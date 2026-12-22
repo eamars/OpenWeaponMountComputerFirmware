@@ -14,6 +14,7 @@
 #include "st_platform.h"
 #include "st_views.h"
 #include "st_weather.h"
+#include "st_wind.h"
 
 #define THIRD ((ST_CONTENT_W - 2 * ST_GAP) / 3)
 #define ROW2 (ST_BODY_Y + 96 + ST_GAP)
@@ -38,16 +39,8 @@ static lv_obj_t *s_spans[3];
 
 static const char *const NAMES[ST_W_N] = {"Temperature", "Pressure", "Humidity", "Latitude"};
 
-static int window_min(void) {
-    char v[8];
-    int m = st_platform_setting("wind_window", v, sizeof v) ? atoi(v) : 2;
-    return m == 5 || m == 10 ? m : 2;
-}
-
 static void set_window(int m) {
-    char v[8];
-    snprintf(v, sizeof v, "%d", m);
-    st_platform_set_setting("wind_window", v);
+    st_wind_set_window(m);
     s_w.on_span = true;
     st_nav_refresh();
 }
@@ -220,7 +213,7 @@ static void value(lv_obj_t *scr, const st_weather_t *wx, int i, int x, int y, in
 static void make_body(lv_obj_t *scr, int arg) {
     (void)arg;
     st_weather_t wx = st_platform_weather();
-    int window = window_min();
+    int window = st_wind_window();
 
     /* where it comes from, and the values, each marked where it is typed while the Kestrel gives the rest */
     lv_obj_t *source = st_choice(scr, ST_CONTENT_X, ST_BODY_Y, 208, 96, "Kestrel", wx.kestrel, ST_BODY);
@@ -256,8 +249,18 @@ static void make_body(lv_obj_t *scr, int arg) {
     for (int i = 0; i < n; i++) {
         in_window += readings[i].ago_min < window;
     }
-    char name[40], v[40] = "none yet";
-    snprintf(name, sizeof name, "Wind in use \xe2\x80\xa2 %d reading%s", in_window, in_window == 1 ? "" : "s");
+    char name[72], v[40] = "none yet";
+    if (wx.kestrel && wx.state[0]) {                    /* why no reading comes; an old one's age */
+        char old[24] = "";
+        if (wx.age_s >= 60) {
+            snprintf(old, sizeof old, ", last read %d min ago", wx.age_s / 60 > 999 ? 999 : wx.age_s / 60);
+        }
+        snprintf(name, sizeof name, "Wind in use \xe2\x80\xa2 %s%s", wx.state, old);
+    } else if (in_window == 0 && w.known) {
+        snprintf(name, sizeof name, "Wind in use \xe2\x80\xa2 as set");     /* typed, or the Kestrel's of before */
+    } else {
+        snprintf(name, sizeof name, "Wind in use \xe2\x80\xa2 %d reading%s", in_window, in_window == 1 ? "" : "s");
+    }
     if (w.known) {
         snprintf(v, sizeof v, "%.1f / %.1f m/s from %.0f\xc2\xb0", w.speed_ms, w.gust_ms, w.from_deg);
     }
@@ -329,7 +332,7 @@ static bool key(uint32_t k, int arg) {
     if (!on_span || (k != LV_KEY_LEFT && k != LV_KEY_RIGHT)) {
         return false;
     }
-    int at = window_min() == 2 ? 0 : window_min() == 5 ? 1 : 2;
+    int at = st_wind_window() == 2 ? 0 : st_wind_window() == 5 ? 1 : 2;
     at = k == LV_KEY_LEFT ? (at > 0 ? at - 1 : 0) : (at < 2 ? at + 1 : 2);
     set_window(SPANS[at]);
     return true;

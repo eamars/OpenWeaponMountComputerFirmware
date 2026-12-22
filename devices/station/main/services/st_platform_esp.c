@@ -15,8 +15,8 @@
 #include "esp_heap_caps.h"
 #include "nvs.h"
 #include "sys/stat.h"
+#include "st_air.h"
 #include "st_platform.h"
-#include "st_weather.h"
 
 #define NVS_SPACE "station"
 
@@ -25,23 +25,12 @@ const char *st_platform_card(void) {
 }
 
 st_link_t st_platform_link(st_link_which_t which) {
-    (void)which;
-    return ST_LINK_OFF;
+    return which == ST_LINK_KESTREL ? st_air_link() : ST_LINK_OFF;      /* no rifle link yet */
 }
 
 bool st_platform_rifle_offer(int stage) {
     (void)stage;
     return false;                       /* no rifle link yet */
-}
-
-static st_wind_t s_wind;            /* the wind typed by hand, until the links bring one */
-
-st_wind_t st_platform_wind(void) {
-    return s_wind;
-}
-
-void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg) {
-    s_wind = (st_wind_t){.known = true, .speed_ms = speed_ms, .gust_ms = gust_ms, .from_deg = from_deg};
 }
 
 static st_north_t s_north;
@@ -82,36 +71,7 @@ void st_platform_set_setting(const char *name, const char *value) {
     nvs_close(h);
 }
 
-/* ---- the weather, the date, the card's folders ------------------------------------------------------------------ */
-
-static int s_from_kestrel = -1;      /* the weather's source: 1 the Kestrel, 0 by hand, -1 not read yet */
-
-/* A Kestrel's values come with its link (step 6); until then only the latitude, which stays as typed, is known from it */
-st_weather_t st_platform_weather(void) {
-    if (s_from_kestrel < 0) {
-        char v[12];
-        s_from_kestrel = st_platform_setting("wx_from", v, sizeof v) && strcmp(v, "kestrel") == 0;
-    }
-    st_weather_t w = {.age_s = -1, .kestrel = s_from_kestrel == 1};
-    for (int i = 0; i < ST_W_N; i++) {
-        if (!w.kestrel || i == ST_W_LATITUDE) {
-            w.known[i] = w.by_hand[i] = st_weather_by_hand(i, &w.value[i]);
-        }
-    }
-    return w;
-}
-
-void st_platform_set_weather_source(bool kestrel) {
-    s_from_kestrel = kestrel;
-    st_platform_set_setting("wx_from", kestrel ? "kestrel" : "hand");
-}
-
-int st_platform_wind_readings(st_reading_t *out, int max) {
-    (void)out;
-    (void)max;
-    return 0;
-}
-
+/* ---- the card's folders ------------------------------------------------------------------ */
 
 void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx) {
     DIR *d = opendir(folder);

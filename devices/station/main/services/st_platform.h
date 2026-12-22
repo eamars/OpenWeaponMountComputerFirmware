@@ -60,8 +60,8 @@ int st_platform_battery(void);
 st_wind_t st_platform_wind(void);
 
 /* The wind typed by hand (the weather By hand, 35.4; the stage's Wind, 35.3): it is the wind in use until the source
- * gives another */
-void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg);
+ * gives another. has_line: from_deg is still counted from the line the Kestrel read it against (line_deg) */
+void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg, bool has_line, double line_deg);
 
 /* Where the station points, from its own motion sensor: yaw in its own frame (degrees clockwise, its zero wherever it
  * started) and the inclination of its back (up positive). North turns the yaw into a bearing. */
@@ -93,7 +93,8 @@ bool st_platform_key(uint32_t *key);
 typedef enum { ST_W_TEMPERATURE, ST_W_PRESSURE, ST_W_HUMIDITY, ST_W_LATITUDE, ST_W_N } st_weather_value_t;
 typedef struct {
     bool kestrel;               /* the source: the Kestrel; else by hand */
-    char device[24];            /* the Kestrel's model, "Kestrel 5700" */
+    char device[24];            /* the Kestrel's name */
+    char state[32];             /* from the Kestrel: why no reading comes now ("connecting"), "" while they do */
     int age_s;                  /* since its last reading; -1 never */
     bool meter;                 /* the wind from a wind meter, a reading each second */
     bool known[ST_W_N];
@@ -102,6 +103,13 @@ typedef struct {
 } st_weather_t;
 st_weather_t st_platform_weather(void);
 void st_platform_set_weather_source(bool kestrel);
+
+/* The wind read from the Kestrel for a stage (Read, 35.3): its side of the Kestrel's own line put on the stage's, as the
+ * unit does, or as the Kestrel has it without one. At once while readings come, else the Kestrel is asked once; it is
+ * then the wind in use, as one typed */
+typedef enum { ST_READ_IDLE, ST_READ_WORKING, ST_READ_FAILED } st_read_t;
+void st_platform_read_wind(bool has_line, double line_deg);
+st_read_t st_platform_read_wind_state(void);
 
 /* The wind's readings of the last ten minutes, oldest first: how long ago, its speed, where it came from (a Kestrel's
  * reading may have no bearing) */
