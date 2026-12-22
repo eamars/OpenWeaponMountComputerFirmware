@@ -228,7 +228,9 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
      itself, in Settings › Screen; it does not follow the unit's or the station's. A skin changes the screen's
      colours by their role, as on the unit's dark screens (`TIMER_SKINS` in `boards/timer_boards.py`), with one rule
      of the timer's own: no yellow or blue is drawn but a button's arc, so Claude's gold and DeepSeek's blue stay off
-     the screen (her orange line is Claude's orange, DeepSeek's mint). The buttons' arcs, the look-here tag, the green
+     the screen (her orange line is Claude's orange, DeepSeek's mint). What a tap does has the unit's looks (its
+     board 00): orange for a screen's one main action, red for what asks first, grey for the rest, darker under a
+     finger; in her skins the main action is her line's colour with dark words. The buttons' arcs, the look-here tag, the green
      of a live link and the case are the same in every skin. **Her timer** (36.10; the owner, 2026-12-21: her
      screens are arranged around her, not Standard's with a face added; and alive, the owner the same day: her
      face moved as XiaomanHID moves it, and the time told in new ways). Her face is XiaomanHID's (the owner's desktop

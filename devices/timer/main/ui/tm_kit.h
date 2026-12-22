@@ -109,6 +109,9 @@ void tk_list_end(void);
 lv_obj_t *tk_row(int i, lv_event_cb_t cb, intptr_t user);
 /* A setting: what it is, its value under it (NULL: the label alone, at 32) */
 lv_obj_t *tk_list_row(int i, const char *label, const char *value, lv_event_cb_t cb, intptr_t user);
+/* The screen's one main action (orange in Standard), and what cannot be undone or can do harm (red): the unit's looks */
+lv_obj_t *tk_action_row(int i, const char *label, const char *value, lv_event_cb_t cb, intptr_t user);
+lv_obj_t *tk_danger_row(int i, const char *label, lv_event_cb_t cb, intptr_t user);
 /* An option: its name, ticked when in use, a line under it */
 lv_obj_t *tk_choice_row(int i, const char *words, const char *sub, bool tick, lv_event_cb_t cb, intptr_t user);
 /* A target anywhere: x, y, w, h */

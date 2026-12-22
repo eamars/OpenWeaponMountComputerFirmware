@@ -34,6 +34,10 @@ CAP, BODY, VALUE, NUM = 24, 32, 48, 140
 FONT = sb.FONT
 CAPTION, SOFT, TAG_BG, LIVE, AMBER = sb.CAPTION, sb.SOFT, sb.TAG_BG, sb.LIVE, sb.AMBER
 ORANGE = "#ff9800"
+# The looks of a target, by what a tap does (the unit's board 00): orange for the screen's one main action, red for what
+# asks first, grey for the rest; under a finger any of them is PRESSED. ACTION_INK is written one step off white, so a
+# skin gives it its own.
+ACTION, ACTION_INK, PRESSED, SWITCH_OFF = "#f57c00", "#fffffe", "#212121", "#616161"
 # The buttons as the case has them: yellow at 10:30, blue at 1:30, the red power button at 8 o'clock (degrees
 # clockwise from 12). On the screen a button's job is written on the rim beside it, in an arc of its own colour.
 YELLOW, BLUE, POWER = "#ffc21a", "#2f80ed", "#e53935"
@@ -55,12 +59,14 @@ WORKING = sb.WORKING
 # green of a live link and the case are the same in every skin. In her skin the screens are arranged around her
 # ("her timer", board 36.10).
 TIMER_ROLES = ["#000", "#000000", "#fff", "#ffffff", CAPTION, GREY, "#3a3a3e", "#2c2c30", "#9a9a96", DANGER, ORANGE,
-               "#8a8a8e", "#5c5c60", "#55555a", SOFT, LIVE]
+               "#8a8a8e", "#5c5c60", "#55555a", SOFT, LIVE, ACTION, ACTION_INK, PRESSED, SWITCH_OFF]
 TIMER_SKINS = {
     "claude": ["#120e10", "#120e10", "#fffaf2", "#fffaf2", "#dccab0", "#463b40", "#3a2f33", "#2c2529", "#8f7f74",
-               "#f2627d", "#ffb36b", "#b39a7a", "#6a5a5e", "#6a5a5e", "#f0e2cc", "#8cc34a"],
+               "#e04d66", "#ffb36b", "#b39a7a", "#6a5a5e", "#6a5a5e", "#f0e2cc", "#8cc34a", "#ffb36b", "#2a2024",
+               "#1b1518", "#6e5c64"],
     "deepseek": ["#060a18", "#060a18", "#f5f9ff", "#f5f9ff", "#c4cde6", "#2b3150", "#262c48", "#1e2340", "#7a86a8",
-                 "#ff7f92", "#6fe8b4", "#8a94b8", "#4a5278", "#4a5278", "#e2e8f6", "#8cc34a"],
+                 "#e2506a", "#6fe8b4", "#8a94b8", "#4a5278", "#4a5278", "#e2e8f6", "#8cc34a", "#6fe8b4", "#060a18",
+                 "#0c1230", "#5a648c"],
 }
 # The live link's green is the same in every skin; written one step off (#8cc34a) so the editions' map of the unit's
 # colours, where it is the level's green, leaves it alone
@@ -199,6 +205,31 @@ def list_row(i, label, value="", colour="#fff", y0=ROW_Y0, bg=GREY):
     else:
         inner = sb.stacked([(label, BODY, colour)], pad=24)
     return tap(x, y, w, ROW_H, inner, bg)
+
+
+def action_row(i, label, value="", y0=ROW_Y0, bg=ACTION):
+    """The screen's one main action, in orange, its words in one ink."""
+    y, x, w = row_at(i, y0)
+    lines = [(label, CAP, ACTION_INK), (value, BODY, ACTION_INK)] if value else [(label, BODY, ACTION_INK)]
+    return tap(x, y, w, ROW_H, sb.stacked(lines, pad=24), bg)
+
+
+# The unit's mark of a setting that can do harm; white, for a yellow mark on the timer is a button's
+CAREFUL = ('<svg width="26" height="24" viewBox="0 0 26 24" style="display:inline-block;margin-left:10px;'
+           'vertical-align:-3px"><path d="M13 2.5 L24 21.5 H2 Z M13 9.5 V14.5 M13 18 V18.2" fill="none" stroke="#fff" '
+           'stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+
+
+def switch_row(i, label, on, value="", careful=False, y0=ROW_Y0):
+    """On or off, the whole row the target: the unit's switch, orange when on. value: how it stands, never on or off. A name
+    too long to stand beside the switch and the mark takes two lines, as on the unit."""
+    y, x, w = row_at(i, y0)
+    names = [(name, BODY, "#fff") for name in (label + (CAREFUL if careful else "")).split("\n")]
+    words = [(label, CAP, CAPTION), (value, BODY, "#fff")] if value else names
+    knob = f"left:{4 if not on else 28}px;background:{ACTION_INK if on else '#fff'}"
+    switch = box(w - 24 - 58, (ROW_H - 34) // 2, 58, 34, f'<div style="position:absolute;top:4px;width:26px;height:26px;'
+                 f'border-radius:13px;{knob}"></div>', f"background:{ACTION if on else SWITCH_OFF};border-radius:17px;")
+    return tap(x, y, w, ROW_H, sb.stacked(words, pad=24, gap=2 if value else -4) + switch)
 
 
 def choice_row(i, words, sub="", tick=False, y0=ROW_Y0):
@@ -753,7 +784,7 @@ def off_after():
 
 def version_page():
     inner = (menu_title("Version") + tc(104, "owmc-timer-7654321", CAP, CAPTION) + tc(142, "v1.5.0", BODY) +
-             list_row(1, "Install", "v1.6.0") + tc(320, "about a minute, then a restart", CAP, CAPTION))
+             action_row(1, "Install", "v1.6.0") + tc(320, "about a minute, then a restart", CAP, CAPTION))
     return device(inner, yellow="Back", status="")
 
 
@@ -793,7 +824,7 @@ def kept():
 
 def power_menu():
     """The red button held 1 s, over any screen: the rifle unit's menu, its Cancel here the yellow button's Back."""
-    inner = menu_title("Power") + list_row(0, "Reboot") + list_row(1, "Power off", bg=DANGER)
+    inner = menu_title("Power") + action_row(0, "Reboot") + list_row(1, "Power off", bg=DANGER)
     return device(inner, yellow="Back", status="")
 
 
@@ -893,7 +924,9 @@ def B1():
                     '<div style="height:18px"></div>', head("THE LOOK"),
                     note("Black, light words, as the unit's AMOLED. One look for each state, as the unit and the "
                          "station: a tick for what is chosen, the filled tag for look here (the station's, on black), "
-                         "red for what asks first, dots for work under way. The buttons' own colours are only in the "
+                         "orange for a screen's one main action (Install, Restart, Reboot) and a switch that is on, red "
+                         "for what asks first, dots for work under way, dark grey for whatever a finger is on. Her skins "
+                         "have a colour of their own for each. The buttons' own colours are only in the "
                          "arcs beside the buttons; no other yellow or blue line is drawn, so an arc is always a "
                          "button's."),
                     note("The type is the station's IBM Plex Sans Condensed: its figures are tabular, so a time "
@@ -1604,17 +1637,17 @@ def qr():
 
 
 def settings_offered():
-    inner = (menu_title("Settings") + list_row(0, "Update available", "v1.6.0") + list_row(1, "Sound") +
+    inner = (menu_title("Settings") + action_row(0, "Update available", "v1.6.0") + list_row(1, "Sound") +
              list_row(2, "Microphone"))
     return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 7))
 
 
 def wifi_page(known=True):
-    inner = menu_title("Wi-Fi") + list_row(0, "Wi-Fi", "On, connected" if known else "On, not set up")
+    inner = menu_title("Wi-Fi") + switch_row(0, "Wi-Fi", True, "Connected" if known else "Not set up")
     if known:
-        inner += list_row(1, "Remote control", "Off") + list_row(2, "Forget network", bg=DANGER)
+        inner += switch_row(1, "Remote\ncontrol", False, careful=True) + list_row(2, "Forget network", bg=DANGER)
     else:
-        inner += list_row(1, "Set-up code") + list_row(2, "Remote control", "Off")
+        inner += list_row(1, "Set-up code")
     return device(inner, yellow="Back", status="")
 
 
@@ -1664,15 +1697,16 @@ def B11():
                                 "on the timer too, in the unit's words. Settings becomes: Update available (when there is "
                                 "one), Sound, Microphone, Screen, Wi-Fi, Power, Version.") +
             row(cell(wifi_page(known=False), "Wi-Fi, not set up yet",
-                     "A new timer. The first row switches Wi-Fi and says how it stands; Set-up code is there only while it "
-                     "has no network. On the Version page, Check for update reads Set up Wi-Fi until then, and leads here."),
+                     "A new timer. The first row is the switch, orange when on, and says how Wi-Fi stands; Set-up code is "
+                     "there only while it has no network. On the Version page, Check for update reads Set up Wi-Fi until then, and leads here."),
                 cell(wifi_code(), "The set-up code",
                      "Scanned with the phone, which gives the timer its network, as the unit's. Black on white in every "
                      "skin, so any phone reads it. Open for 10 minutes after Wi-Fi is switched on; then it says so."),
                 gap=80) +
             row(cell(wifi_page(), "Wi-Fi, once it has a network",
                      "Connected, connecting or no network. Switched off, the radio takes nothing from the battery for a "
-                     "day at a range. Forget network asks first."),
+                     "day at a range. Remote control has the unit's mark of a setting that can do harm. Forget network, in "
+                     "red, asks first."),
                 cell(asks_remote(), "Remote control asks first",
                      "Off at first. On, anyone on the same Wi-Fi can press the timer's buttons from a PC, so it asks, as "
                      "the unit does; Back leaves it off. Turning it off asks nothing."), gap=80) +
@@ -1685,8 +1719,8 @@ def B11():
                      "A bolt beside the battery, while a run can start. The green light stays off, and nothing said it "
                      "before."),
                 cell(settings_offered(), "An update, first",
-                     "The first row of Settings, and only when there is one, as on the unit. Now it is on Version, the last "
-                     "row, out of sight."), gap=80) +
+                     "The first row of Settings, in orange, and only when there is one, as on the unit. Now it is on "
+                     "Version, the last row, out of sight."), gap=80) +
             row(cell(version_fell_back(), "A firmware that did not start",
                      "The timer went back to the one before by itself (ADR-029), and says which one failed; it is not "
                      "offered again.", ), gap=80))

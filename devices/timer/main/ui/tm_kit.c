@@ -407,19 +407,35 @@ static lv_obj_t *line(lv_obj_t *parent, const char *words, const lv_font_t *font
     return l;
 }
 
-lv_obj_t *tk_list_row(int i, const char *label, const char *value, lv_event_cb_t cb, intptr_t user) {
+/* A row in one look: its ground, the label's colour over a value, and its words' */
+static lv_obj_t *look_row(int i, const char *label, const char *value, uint32_t ground, uint32_t caption, uint32_t ink,
+                          lv_event_cb_t cb, intptr_t user) {
     lv_obj_t *row = tk_row(i, cb, user);
+    lv_obj_set_style_bg_color(row, lv_color_hex(ground), 0);
     lv_obj_t *c = stacked(row);
     if (value) {
-        line(c, label, &plex_24, TK_CAPTION);
-        lv_obj_t *v = line(c, value, &plex_32, TK_WHITE);
+        line(c, label, &plex_24, caption);
+        lv_obj_t *v = line(c, value, &plex_32, ink);
         lv_obj_set_width(v, lv_pct(100));               /* longer than the row (a build's version): dots */
         lv_obj_set_height(v, lv_font_get_line_height(&plex_32));
         lv_label_set_long_mode(v, LV_LABEL_LONG_MODE_DOTS);
     } else {
-        line(c, label, &plex_32, TK_WHITE);
+        line(c, label, &plex_32, ink);
     }
     return row;
+}
+
+lv_obj_t *tk_list_row(int i, const char *label, const char *value, lv_event_cb_t cb, intptr_t user) {
+    return look_row(i, label, value, TK_GREY, TK_CAPTION, TK_WHITE, cb, user);
+}
+
+lv_obj_t *tk_action_row(int i, const char *label, const char *value, lv_event_cb_t cb, intptr_t user) {
+    const uint32_t ink = tk_colour(TK_ROLE_ACTION_INK);
+    return look_row(i, label, value, tk_colour(TK_ROLE_ACTION), ink, ink, cb, user);
+}
+
+lv_obj_t *tk_danger_row(int i, const char *label, lv_event_cb_t cb, intptr_t user) {
+    return look_row(i, label, NULL, TK_DANGER, TK_WHITE, TK_WHITE, cb, user);
 }
 
 lv_obj_t *tk_choice_row(int i, const char *words, const char *sub, bool tick, lv_event_cb_t cb, intptr_t user) {

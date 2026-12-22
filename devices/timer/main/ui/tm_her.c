@@ -127,7 +127,7 @@ static const lv_image_dsc_t *petal_image(float size, float deg, bool red) {
         return NULL;
     }
     uint8_t *px = (uint8_t *)(im + 1);
-    const lv_color_t body = lv_color_hex(tk_colour(red ? TK_ROLE_DANGER : TK_ROLE_PETAL));
+    const lv_color_t body = lv_color_hex(tk_colour(red ? TK_ROLE_ALERT : TK_ROLE_PETAL));
     const lv_color_t inner = lv_color_hex(tk_colour(TK_ROLE_PETAL_IN));
     const float a = (float)(ai * PETAL_STEP) * PI_F / 180.f, ux = sinf(a), uy = -cosf(a);
     for (int y = 0; y < w; y++) {

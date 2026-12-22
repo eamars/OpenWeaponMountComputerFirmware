@@ -417,3 +417,18 @@ beep as heard. Each beep is now asked for 112 ms ahead, and `timer_drill` fails 
 - The build workflow packages the timer as the station: its firmware, an update package, `timer_manifest.json`, and one
   zip for a first flash (`scripts/flash_package.py`) with both faces and their terms. An update over Wi-Fi carries only the
   firmware: the faces have partitions of their own and stay.
+
+## The colours held to the unit's guide (2026-12-22)
+
+The owner asked that the colours follow the styling guide (the unit's board 00). Held against it, on the boards and in
+what was built:
+
+- **Install, Restart and Reboot** were grey; the guide names all three as the main action. Now orange, in her skins her
+  line's colour with dark words (9.0 and 13.0 to 1).
+- **Red in her skins** was the unit's warning-text red used as a button's ground: white words on it measured 3.0
+  (Claude) and 2.3 to 1 (DeepSeek). Now the unit's own red for buttons, 3.7 and 3.6. Her last petals keep the bright one.
+- **A target under a finger** went lighter; now darker, as the unit's. Seen on the StopWatch, a row held.
+- **On board 36.11:** Update available in orange, on and off as the unit's switch, Remote control with the unit's mark of
+  a setting that can do harm. The mark is white, since a yellow mark on the timer is a button's.
+
+White on Standard's orange measures 2.7 to 1: the unit's own button, kept the same.

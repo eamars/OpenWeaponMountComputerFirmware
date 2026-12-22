@@ -166,6 +166,8 @@ static void cmd_snap_line(uint32_t index) {
 }
 
 /* The point is on the frame as LVGL draws it (tm_screen.h) */
+#define TAP_WAIT_MAX_MS 1500
+
 static void cmd_tap(int x, int y, int ms) {
     if (x < 0 || y < 0 || x >= TM_SCREEN_W || y >= TM_SCREEN_H || ms < 20 || ms > 3000) {
         reply("@err args");
@@ -184,6 +186,11 @@ static void cmd_tap(int x, int y, int ms) {
         rc_pointer_start(points, 2);
     }
     lvgl_port_unlock();
+    if (finger && ms > TAP_WAIT_MAX_MS) {               /* as the unit's: a snap can then see the button held */
+        lvgl_port_task_wake(LVGL_PORT_EVENT_USER, NULL);
+        reply("@ok tap held");
+        return;
+    }
     if (!finger) {
         reply("@err nomem");
     } else if (!rc_pointer_wait((uint32_t)ms)) {

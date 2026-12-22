@@ -12,8 +12,8 @@ In the order they matter.
 | # | On the unit | On the timer today | Proposed |
 |---|---|---|---|
 | 1 | **Wi-Fi:** on or off, Set-up QR code, its state, Forget network | None of it on a screen. The set-up code is only on the bring-up check, which the remote control opens from a PC. So a timer can't be given a network by its owner, and its updates need one; nor can its radio be switched off for a day at a range | **Wi-Fi** in Settings: on or off with its state, Set-up code while it has no network, Forget network once it has one (asks first) |
-| 2 | **Wi-Fi remote control:** a switch, off at first, that asks before it is turned on | Off at first, but switched only from a PC, and no screen says it is on | **Remote control** on the Wi-Fi page: a switch, asked before it is turned on |
-| 3 | **Update available:** the first row of Settings, only when there is one | On the Version row, the last of five: below the edge until the list is scrolled | The same first row |
+| 2 | **Wi-Fi remote control:** a switch, off at first, that asks before it is turned on | Off at first, but switched only from a PC, and no screen says it is on | **Remote control** on the Wi-Fi page, once there is a network: a switch with the unit's mark of a setting that can do harm, asked before it is turned on |
+| 3 | **Update available:** the first row of Settings, only when there is one | On the Version row, the last of five: below the edge until the list is scrolled | The same first row, in the same orange |
 | 4 | Power says the battery, USB and the charge | A percent; nothing says whether it charges, and its green light is off by the owner's choice | A bolt beside the percent in Ready, and "Battery 82%, charging" on the Power page |
 | 5 | **Idle timeout:** 1, 5 or 10 minutes, or never | Dark after 5 minutes, fixed | **Dark after** in Power, the same choices. Never is for a timer on a barricade, its stage time to be read |
 | 6 | The remote control's `lastreset` and `ota` say which version did not start (ADR-029) | The same; its screens say nothing | A line on the Version page: "v1.6.0 did not start" |

@@ -11,12 +11,16 @@ typedef enum {
     TK_ROLE_GROUND,             /* behind everything */
     TK_ROLE_INK,                /* what is read first */
     TK_ROLE_CAPTION,
-    TK_ROLE_TARGET,             /* a target's ground, and pressed */
-    TK_ROLE_PRESSED,
+    TK_ROLE_TARGET,             /* a target's ground */
+    TK_ROLE_PRESSED,            /* any target while a finger is on it */
+    TK_ROLE_ACTION,             /* the screen's one main action, and its words */
+    TK_ROLE_ACTION_INK,
     TK_ROLE_TRACK,              /* a bar's or a ring's empty part */
     TK_ROLE_MARK_BACK,          /* the scroll mark's */
     TK_ROLE_STRUCK,
-    TK_ROLE_DANGER,             /* a target that ends what is going on */
+    TK_ROLE_DANGER,             /* a target that cannot be undone or can do harm */
+    TK_ROLE_ALERT,              /* time running out: her last petals */
+    TK_ROLE_AXIS,               /* a plot's base line */
     TK_ROLE_LEVEL,              /* what the microphone hears now */
     TK_ROLE_LINE,               /* the level a shot must reach; her own colour */
     TK_ROLE_PETAL,              /* her wreath's, and its light */

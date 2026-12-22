@@ -547,7 +547,7 @@ static void tone(tk_page_t *page) {
         tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
         return;
     }
-    plot_line(BASE, 2, 2, tk_colour(TK_ROLE_PRESSED));
+    plot_line(BASE, 2, 2, tk_colour(TK_ROLE_AXIS));
     axis_words(PLOT_X0, "1 kHz");
     axis_words(PLOT_X1, "5 kHz");
     s_plot.curve = plot_line(NULL, 0, 5, TK_WHITE);
@@ -691,7 +691,7 @@ static void version(void) {
         tk_working(240, "Looking for an update");
         break;
     case TM_UPDATE_OFFERED:
-        tk_list_row(UPDATE_ROW, "Install", u.version, install_cb, 0);
+        tk_action_row(UPDATE_ROW, "Install", u.version, install_cb, 0);
         tk_caption(UPDATE_WORDS_Y, "about a minute, then a restart");
         break;
     case TM_UPDATE_INSTALLING:              /* no way out: nothing is timed while the flash is written */
@@ -706,7 +706,7 @@ static void version(void) {
         return;
     case TM_UPDATE_INSTALLED:
         snprintf(a, sizeof a, "to run %s", u.version);
-        tk_list_row(UPDATE_ROW, "Restart", a, restart_cb, 0);
+        tk_action_row(UPDATE_ROW, "Restart", a, restart_cb, 0);
         break;
     default:
         tk_list_row(UPDATE_ROW, "Check for update", NULL, check_cb, 0);
@@ -886,9 +886,8 @@ static void power_off_cb(lv_event_t *e) {
 
 static void power(void) {
     tk_title("Power");
-    tk_list_row(0, "Reboot", NULL, reboot_cb, 0);
-    lv_obj_t *off = tk_list_row(1, "Power off", NULL, power_off_cb, 0);
-    lv_obj_set_style_bg_color(off, lv_color_hex(TK_DANGER), 0);
+    tk_action_row(0, "Reboot", NULL, reboot_cb, 0);
+    tk_danger_row(1, "Power off", power_off_cb, 0);
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
 }
 
