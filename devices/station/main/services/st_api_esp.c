@@ -226,7 +226,8 @@ void st_api_serve(void) {
         ESP_LOGE(TAG, "not served: %s", esp_err_to_name(err));
         return;
     }
-    static const httpd_method_t METHODS[] = {HTTP_GET, HTTP_PUT, HTTP_POST, HTTP_DELETE};
+    static const httpd_method_t METHODS[] = {HTTP_GET, HTTP_PUT, HTTP_POST, HTTP_DELETE,
+                                             HTTP_PATCH, HTTP_OPTIONS};     /* these two told what a path takes */
     for (size_t i = 0; i < sizeof METHODS / sizeof METHODS[0]; i++) {
         httpd_uri_t u = {.uri = "/*", .method = METHODS[i], .handler = serve};
         httpd_register_uri_handler(s_server, &u);

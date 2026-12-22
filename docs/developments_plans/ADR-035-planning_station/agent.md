@@ -161,7 +161,7 @@ nothing printed has braces a shell would read.
 
 | Path | What it is |
 |---|---|
-| `GET /api/v1/agent` | The guide: Markdown, compiled into the firmware, at most 8 KB |
+| `GET /api/v1/agent` | The guide: Markdown, compiled into the firmware, at most 8.5 KB |
 | `POST /api/v1/agent/hello` | `{"name": "Claude"}`: the station's screen shows who is connected, for 2 s |
 | `GET /api/v1` | The index: every path, its methods, one line each |
 | `GET /api/v1/schema` | Every resource's fields, the match file's format and the record's; `?path=` gives one path's part |
@@ -264,13 +264,14 @@ are any, and where to read.
 {"id": "4", "name": "Port holes", "state": "send_again",
  "printed":    {"...": "the stage as the match file has it"},
  "added":      {"targets": {"T3": {"range": {"m": 152}, "from": "lasered by a squad mate"}},
-                "places": {}, "runs": [], "change": null, "how_to_shoot": null, "notes": ""},
+                "places": {}, "runs": [], "change": null, "how_to_shoot": null, "shooter_notes": ""},
  "worked_out": {"rifle": "TAC22-16", "wind_now": "from 3:00 at T1, 2.5 m/s", "weather_age_s": 120,
                 "targets": [{"id": "T1", "range": {"m": 113}, "range_from": "printed", "row": "A", "size_mil": 1.3,
                              "drop": 1.3, "wind": "R0.6", "gust": "R0.9"}]},
  "record":     {"sent": [{"at": "2027-03-06T08:42", "rows": [{"row": "A", "drop": 1.3, "wind": "R0.6"}],
                           "wind": "from 3:00 at T1, 2.5 m/s"}],
-                "on_rifle": "2027-03-06T08:43", "changed_at_match": null}}
+                "on_rifle": "2027-03-06T08:43", "changed_at_match": null,
+                "squad": {"Me": {"time_s": 74.2, "hits": 7}}, "calls": {"T3": {"call": "low", "by": 0.2}}}}
 ```
 
 - **`printed`** is the match file's, and only read.
@@ -289,13 +290,13 @@ are any, and where to read.
     counts the rounds and the reloads. Which one the shooter uses, or that they made their own, is theirs and not here.
   - `how_to_shoot`: 35.10's plan, `{way, steps}`: `way` one of `each`, `once`, `hold`, and `steps` `dial` or `hold`
     for each shot of the order (`way` alone sets them), or `null`.
-  - `notes`: the shooter's own words, typed under How to shoot, at most 200 bytes. The one field that stays as it is
+  - `shooter_notes`: the shooter's own words, typed under How to shoot, at most 200 bytes. The one field that stays as it is
     when left out: an agent that forgets it must not lose them.
 - **`worked_out`** is the station's, now: the ranges in use and where each came from, the rows on the rifle's card,
   the dope, and `wind_now`, the wind it uses now (named so, since an agent took a bare `wind` for the match's). It is
   empty of holds in a build without the resolver, and says so once.
 - **`record`** is what happened, never changed after: what was sent, when and in what wind, when it went on the rifle,
-  the change at the match. With the clock not set, times are left out (as the screens do).
+  the change at the match, the squad's times and hits, and where the shots went on each target. With the clock not set, times are left out (as the screens do).
 
 The reply to `PUT …/added` opens with what it did to the rifle's side (`"rifle": "send_again: the holds on the rifle
 no longer match"`), then `before`, the `added` it replaced, then the stage as it now stands. It is refused, and nothing
@@ -509,3 +510,26 @@ score sheet (nine serials, saved as CSV). Each file was drawn by `tools/station_
 - The station decoding a matchbook itself (already under Not in this ADR).
 - Wi-Fi at the match, a phone's hotspot included, until a use needs it.
 - Removing anything for good over Wi-Fi.
+
+### Held to the principles (2026-12-23)
+
+Asked by the owner: the interface against the owner's article on agent-facing interfaces (OpenTrickler, 2026-12-19), its
+review checklist put to the station itself, every door and a wrong turn at each.
+
+- **Held already:** every door leads to the guide, the index or the schema; a wrong path, method, parameter, field or
+  value is answered with the choices and where to read; a write is whole or nothing and gives `before`; events say who.
+- **Found, and changed:**
+  - The guide said "the station keeps no shots, hits or scores", which stopped being true with the squad and the calls,
+    and an agent could not read them. `record` has both now, and says a stage without them was not written down.
+  - The guide had grown to 9.9 KB past its own 8. It is 8.4, the fields left to the schema, its limit 8.5.
+  - PATCH and OPTIONS were answered by the web server itself, in one bare line. They say what the path takes now.
+  - A refused `added` pointed to the index; it points to its own part of the schema.
+  - The shooter's words are `shooter_notes`: `notes` is the match file's, the agent's own.
+- **Not built, no one has asked for it yet:** Practice, the dope card and the rifles over this interface.
+
+Two blind agents (Sonnet, low effort, an empty folder, `curl` alone, a copy of the card on a PC), one sentence each:
+- "How did our squad do on stage 3 of my match, and what should I remember for stage 4?" All read right: the scores, the
+  call on T5, the shooter's note, the course of fire.
+- "Add to my notes for stage 5 and stage 4 that I should breathe between shots, and Sam lasered T3 on stage 4: it is really
+  152 metres." Both stages written, the note that was there kept, and the shooter told that 152 m is odd beside five
+  plates printed at 113 m, and that stage 5's T3 is printed at 148.

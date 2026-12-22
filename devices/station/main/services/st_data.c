@@ -1169,7 +1169,7 @@ const char *st_data_notes(int stage) {
     if (!s_match || stage < 0 || stage >= s_match->n_stages) {
         return "";
     }
-    const cJSON *notes = cJSON_GetObjectItemCaseSensitive(plan_stage(s_match->stages[stage].id), "notes");
+    const cJSON *notes = cJSON_GetObjectItemCaseSensitive(plan_stage(s_match->stages[stage].id), "shooter_notes");
     return cJSON_IsString(notes) ? notes->valuestring : "";
 }
 
@@ -1181,9 +1181,9 @@ bool st_data_set_notes(int stage, const char *words) {
         return true;
     }
     cJSON *ps = child(child(s_plan, "stages"), s_match->stages[stage].id);
-    cJSON_DeleteItemFromObjectCaseSensitive(ps, "notes");
+    cJSON_DeleteItemFromObjectCaseSensitive(ps, "shooter_notes");
     if (words[0]) {
-        cJSON_AddStringToObject(ps, "notes", words);
+        cJSON_AddStringToObject(ps, "shooter_notes", words);
     }
     return save();
 }

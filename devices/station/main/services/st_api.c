@@ -842,7 +842,7 @@ static cJSON *added_of(const cJSON *ps) {
     } else {
         cJSON_AddNullToObject(out, "how_to_shoot");
     }
-    cJSON_AddStringToObject(out, "notes", str(ps, "notes") ? str(ps, "notes") : "");
+    cJSON_AddStringToObject(out, "shooter_notes", str(ps, "shooter_notes") ? str(ps, "shooter_notes") : "");
     return out;
 }
 
@@ -863,6 +863,12 @@ static cJSON *record_of(const cJSON *ps) {
         cJSON_AddBoolToObject(ch, "to_decide", cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(c, "to_decide")));
     } else {
         cJSON_AddNullToObject(out, "changed_at_match");
+    }
+    /* what was shot there, as the shooter typed it: the squad's (st_squad.h) and where the shots went (st_calls.h) */
+    static const char *const SHOT[] = {"squad", "calls"};
+    for (int k = 0; k < 2; k++) {
+        const cJSON *v = cJSON_GetObjectItemCaseSensitive(ps, SHOT[k]);
+        cJSON_AddItemToObject(out, SHOT[k], cJSON_IsObject(v) ? cJSON_Duplicate(v, true) : cJSON_CreateObject());
     }
     return out;
 }
@@ -984,7 +990,7 @@ static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t 
         if (!known(t->string, ids, n_ids)) {
             cJSON *more = cJSON_CreateObject();
             cJSON_AddItemToObject(more, "choices", strings(ids, n_ids));
-            *bad = errorf(400, "unknown_target", NULL, more, "stage %s has no target %s", sid, t->string);
+            *bad = errorf(400, "unknown_target", SEE_ADDED, more, "stage %s has no target %s", sid, t->string);
             return false;
         }
         if (!cJSON_IsObject(t)) {
@@ -1002,7 +1008,7 @@ static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t 
                 cJSON *ex = cJSON_AddObjectToObject(more, "example");
                 cJSON_AddNumberToObject(cJSON_AddObjectToObject(ex, "range"), "m", 412);
                 cJSON_AddStringToObject(ex, "from", "lasered by a squad mate");
-                *bad = errorf(400, "unknown_field", NULL, more, "targets.%s has no field %s", t->string, k->string);
+                *bad = errorf(400, "unknown_field", SEE_ADDED, more, "targets.%s has no field %s", t->string, k->string);
                 return false;
             }
         }
@@ -1012,7 +1018,7 @@ static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t 
             if (!u || u->next || (strcmp(u->string, "m") != 0 && strcmp(u->string, "yd") != 0)) {
                 cJSON *more = cJSON_CreateObject();
                 cJSON_AddNumberToObject(cJSON_AddObjectToObject(more, "example"), "m", 412);
-                *bad = errorf(400, "bad_value", NULL, more, "targets.%s.range is {\"m\": n} or {\"yd\": n}, as in the "
+                *bad = errorf(400, "bad_value", SEE_ADDED, more, "targets.%s.range is {\"m\": n} or {\"yd\": n}, as in the "
                               "match file", t->string);
                 return false;
             }
@@ -1022,7 +1028,7 @@ static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t 
                 cJSON_AddNumberToObject(more, "min_m", 1);
                 cJSON_AddNumberToObject(more, "max_m", 3000);
                 char *v = cJSON_PrintUnformatted(u);
-                *bad = errorf(400, "out_of_range", NULL, more, "targets.%s.range %s %s is not 1 to 3000 m", t->string,
+                *bad = errorf(400, "out_of_range", SEE_ADDED, more, "targets.%s.range %s %s is not 1 to 3000 m", t->string,
                               v ? v : "?", u->string);
                 cJSON_free(v);
                 return false;
@@ -1038,7 +1044,7 @@ static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t 
     const cJSON *c = cJSON_GetObjectItemCaseSensitive(body, "change");
     if (c && !cJSON_IsNull(c)) {
         if (!cJSON_IsObject(c)) {
-            *bad = error(400, "bad_value", "change must be null or an object", NULL, NULL);
+            *bad = error(400, "bad_value", "change must be null or an object", SEE_ADDED, NULL);
             return false;
         }
         const cJSON *pulled = cJSON_GetObjectItemCaseSensitive(c, "pulled"), *p;
@@ -1046,7 +1052,7 @@ static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t 
             if (!cJSON_IsString(p) || !known(p->valuestring, ids, n_ids)) {
                 cJSON *more = cJSON_CreateObject();
                 cJSON_AddItemToObject(more, "choices", strings(ids, n_ids));
-                *bad = errorf(400, "unknown_target", NULL, more, "stage %s has no target %s to pull", sid,
+                *bad = errorf(400, "unknown_target", SEE_ADDED, more, "stage %s has no target %s to pull", sid,
                               cJSON_IsString(p) ? p->valuestring : "?");
                 return false;
             }
@@ -1054,7 +1060,7 @@ static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t 
         if (reason_of(str(c, "why")) < 0) {
             cJSON *more = cJSON_CreateObject();
             cJSON_AddItemToObject(more, "choices", strings(REASON_KEYS, ST_REASONS));
-            *bad = errorf(400, "bad_value", NULL, more, "change.why '%s' is not one of the choices",
+            *bad = errorf(400, "bad_value", SEE_ADDED, more, "change.why '%s' is not one of the choices",
                           str(c, "why") ? str(c, "why") : "None");
             return false;
         }
@@ -1069,7 +1075,7 @@ static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t 
                     cJSON *more = cJSON_CreateObject();
                     cJSON_AddItemToObject(more, "choices", strings(ids, n_ids));
                     char *v = cJSON_PrintUnformatted(s);
-                    *bad = errorf(400, "unknown_target", NULL, more, "a shot names %s", tid ? tid : (v ? v : "?"));
+                    *bad = errorf(400, "unknown_target", SEE_ADDED, more, "a shot names %s", tid ? tid : (v ? v : "?"));
                     cJSON_free(v);
                     return false;
                 }
@@ -1081,7 +1087,7 @@ static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t 
                     cJSON_AddNumberToObject(more, "min", 1);
                     cJSON_AddNumberToObject(more, "max", 99);
                     char *v = cJSON_PrintUnformatted(r);
-                    *bad = errorf(400, "out_of_range", NULL, more, "a shot's rounds %s is not 1 to 99", v ? v : "?");
+                    *bad = errorf(400, "out_of_range", SEE_ADDED, more, "a shot's rounds %s is not 1 to 99", v ? v : "?");
                     cJSON_free(v);
                     return false;
                 }
@@ -1117,20 +1123,20 @@ static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t 
             shot_t po[SHOTS];
             int n_po = printed_shots(printed, po, SHOTS);
             cJSON_AddItemToObject(more, "printed_order", shots_json(po, n_po));
-            *bad = errorf(400, "shots_on_pulled_target", NULL, more, "shots are still on pulled targets: %s; %s", list,
+            *bad = errorf(400, "shots_on_pulled_target", SEE_ADDED, more, "shots are still on pulled targets: %s; %s", list,
                           given ? "move them to another target or leave them out"
                                 : "change.shots: the shot order with these moved to another target or left out; "
                                   "the printed order is in printed_order");
             return false;
         }
     }
-    const cJSON *notes = cJSON_GetObjectItemCaseSensitive(body, "notes");
+    const cJSON *notes = cJSON_GetObjectItemCaseSensitive(body, "shooter_notes");
     if (notes && (!cJSON_IsString(notes) || strlen(notes->valuestring) >= ST_NOTES_MAX)) {
         cJSON *more = cJSON_CreateObject();
         cJSON_AddNumberToObject(more, "max", ST_NOTES_MAX - 1);
-        *bad = cJSON_IsString(notes) ? errorf(400, "out_of_range", NULL, more, "notes is %d bytes long: at most %d",
+        *bad = cJSON_IsString(notes) ? errorf(400, "out_of_range", SEE_ADDED, more, "shooter_notes is %d bytes long: at most %d",
                                               (int)strlen(notes->valuestring), ST_NOTES_MAX - 1)
-                                     : error(400, "bad_value", "notes must be words; \"\" for none", NULL, more);
+                                     : error(400, "bad_value", "shooter_notes must be words; \"\" for none", SEE_ADDED, more);
         return false;
     }
     const cJSON *h = cJSON_GetObjectItemCaseSensitive(body, "how_to_shoot");
@@ -1140,7 +1146,7 @@ static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t 
             static const char *const WAYS[] = {"each", "once", "hold"};
             cJSON *more = cJSON_CreateObject();
             cJSON_AddItemToObject(more, "choices", strings(WAYS, 3));
-            *bad = error(400, "bad_value", "how_to_shoot.way must be each, once or hold", NULL, more);
+            *bad = error(400, "bad_value", "how_to_shoot.way must be each, once or hold", SEE_ADDED, more);
             return false;
         }
         const cJSON *steps = cJSON_GetObjectItemCaseSensitive(h, "steps"), *s;
@@ -1161,7 +1167,7 @@ static bool check_added(const cJSON *body, const cJSON *printed, st_api_reply_t 
                     }
                     cJSON_AddItemToArray(words, cJSON_CreateString(w));
                 }
-                *bad = errorf(400, "bad_value", NULL, more, "how_to_shoot.steps must say dial or hold for each of the "
+                *bad = errorf(400, "bad_value", SEE_ADDED, more, "how_to_shoot.steps must say dial or hold for each of the "
                               "stage's %d shots", n_shots);
                 return false;
             }
@@ -1280,11 +1286,11 @@ static cJSON *write_added(const char *name, const char *sid, const cJSON *body, 
         cJSON_DeleteItemFromObjectCaseSensitive(ps, "changed");
         cJSON_AddItemToObject(ps, "changed", ch);
     }
-    const char *notes = str(body, "notes");
+    const char *notes = str(body, "shooter_notes");
     if (notes) {                                /* left out: the shooter's stay */
-        cJSON_DeleteItemFromObjectCaseSensitive(ps, "notes");
+        cJSON_DeleteItemFromObjectCaseSensitive(ps, "shooter_notes");
         if (notes[0]) {
-            cJSON_AddStringToObject(ps, "notes", notes);
+            cJSON_AddStringToObject(ps, "shooter_notes", notes);
         }
     }
     const cJSON *h = cJSON_GetObjectItemCaseSensitive(body, "how_to_shoot");
