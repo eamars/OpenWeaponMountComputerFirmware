@@ -336,6 +336,9 @@ Built and proven on the StopWatch ([progress.md](progress.md)): everything on bo
 [settings.md](settings.md) holds every row of the unit's against the timer's. Six belonged on it and are built. Left: a
 phone giving the timer its network from the new Set-up code page, which only the owner's hands can do.
 
+**On its battery:** left alone unplugged, the timer goes off by itself after 30 minutes, and on an empty battery; both seen
+on the PC only.
+
 **At a range, the owner holding it** (step 3)
 - The beep: its level at 1 m and at the shooter's ear, at 2.7 kHz and at the 1.9 kHz the finder picks, and heard through
   passive and electronic earmuffs.
