@@ -64,7 +64,7 @@ file(GLOB SIM_TIMER_SRCS ${CMAKE_CURRENT_LIST_DIR}/timer/*.c)
 add_executable(timer_sim ${TIMER_SRCS} ${SIM_TIMER_SRCS} ${TIMER}/main/her/her_view.c ${TIMER}/main/her/face_layers.c)
 target_include_directories(timer_sim PRIVATE ${TIMER}/main/ui ${TIMER}/main/services ${TIMER}/main/her
                            ${CMAKE_CURRENT_LIST_DIR}/timer ${CMAKE_CURRENT_LIST_DIR}/timer/esp)
-target_compile_definitions(timer_sim PRIVATE HER_PACKS_DIR="${REPO}/tools/her_face/packs" $<$<C_COMPILER_ID:MSVC>:strtok_r=strtok_s>)
+target_compile_definitions(timer_sim PRIVATE HER_PACKS_DIR="${TIMER}/main/skins" $<$<C_COMPILER_ID:MSVC>:strtok_r=strtok_s>)
 target_link_libraries(timer_sim PRIVATE lvgl plex_fonts)
 add_custom_command(TARGET timer_sim POST_BUILD
                    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL2_DIR}/lib/x64/SDL2.dll $<TARGET_FILE_DIR:timer_sim>)

@@ -1,5 +1,5 @@
-"""Bake her face for the shot timer (ADR-036, 36.10): her layer set at the round's pixels into one file, written to the
-timer's `her` partition by idf.py flash when it is there (devices/timer/main/CMakeLists.txt). The timer composes her
+"""Bake her face for the shot timer (ADR-036, 36.10): her layer set at the round's pixels into one file, written to
+her partition by idf.py flash (devices/timer/main/skins, whose README has her terms). The timer composes her
 layers (devices/timer/main/her/face_layers.c). Copied from XiaomanHID's tools/face_bake/bake_board.py (GPLv3, the
 owner's), whose layer sets it reads: her pictures stay there.
 
@@ -7,7 +7,7 @@ One layout, the round (466 x 466): her portrait layout's placement, cut to her h
 (boards/her_motion.py's HEAD) and scaled to the round.
 
 usage (repo venv):  venv/Scripts/python.exe tools/her_face/bake_her.py claude|deepseek [--xiaoman DIR] [--preview]
-Writes tools/her_face/packs/<name>.bin (not tracked); --preview also draws her calm face into packs/<name>_round.png
+Writes devices/timer/main/skins/<name>.bin; --preview also draws her calm face into packs/<name>_round.png
 and her touch map (touch_map.py, copied from XiaomanHID too) beside it.
 """
 
@@ -22,8 +22,9 @@ from PIL import Image, ImageDraw, ImageFilter
 import animation
 import touch_map
 
-HERE = pathlib.Path(__file__).parent
-OUT = HERE / "packs"
+HERE = pathlib.Path(__file__).resolve().parent
+OUT = HERE / "packs"                        # the previews, not tracked
+SKINS = HERE.parents[1] / "devices" / "timer" / "main" / "skins"
 XIAOMAN = pathlib.Path(next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--xiaoman=")), r"C:\workspace\XiaomanHID"))
 CHARACTERS = XIAOMAN / "tools" / "face_bake" / "characters"
 animation.CHARACTERS = CHARACTERS
@@ -525,7 +526,7 @@ def bake_layers(name, preview):
     out[len(head):len(head) + entry.size * len(images)] = b"".join(entries)
     for at, data in blobs:
         out[at:at + len(data)] = data
-    path = OUT / f"{name}.bin"
+    path = SKINS / f"{name}.bin"
     path.write_bytes(out)
     for layout in LAYOUTS:
         n = [i for i in images if i[0].startswith(layout + "/")]

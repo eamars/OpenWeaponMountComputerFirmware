@@ -1,5 +1,5 @@
 # Builds every device's firmware on every push to main and every pull request: each folder of devices/ is one device,
-# its own ESP-IDF project (ADR-035). The unit's and the planning station's release files are kept as downloads.
+# its own ESP-IDF project (ADR-035). Each device's release files are kept as downloads.
 # A version tag (v*) also creates a draft release from docs/releases/<tag>.md; it is published by hand after the
 # update has been tried on a unit (docs/releases/README.md).
 name: Firmware
@@ -21,7 +21,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The devices that have a project; the shot timer (ADR-036) is built, not yet released
         device: [rifle, station, timer]
     defaults:
       run:
@@ -138,6 +137,33 @@ jobs:
           sha256sum "$name.bin" "$name-ota.zip" "$name-flash.zip" station_manifest.json > SHA256SUMS-station
           cat SHA256SUMS-station
 
+      # The shot timer's (ADR-036), as the station's. The girls' faces are in partitions of their own, so they are in
+      # its first flash's zip, with their terms (devices/timer/main/skins), and not in its firmware
+      - name: Package the shot timer
+        if: matrix.device == 'timer'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          . "$IDF_PATH/export.sh"
+          pip install --quiet zeroconf  # scripts/ota_host.py imports it
+          mkdir dist
+          name="OWMCTimer-$VERSION"
+          build=devices/timer/build
+          cp "$build/OWMCTimer.bin" "dist/$name.bin"
+          python scripts/flash_package.py "$build" "dist/$name-flash.zip" \
+            --with devices/timer/main/skins/README.md skins/README.md
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$VERSION/$name.bin"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            note=(--note-file "docs/releases/${VERSION}_note.txt")
+          else
+            note=(--note "Build $VERSION.")
+          fi
+          python scripts/ota_host.py --device timer "${note[@]}" --write-package "dist/$name-ota.zip" \
+            --write-manifest dist/timer_manifest.json --url "$url"
+          cd dist
+          sha256sum "$name.bin" "$name-ota.zip" "$name-flash.zip" timer_manifest.json > SHA256SUMS-timer
+          cat SHA256SUMS-timer
+
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.device }}-firmware-${{ steps.version.outputs.version }}
@@ -166,6 +192,6 @@ jobs:
           # The notes without their title (the release has its own), with links into the repo pinned to the tag
           tail -n +2 "docs/releases/$TAG.md" | sed -e '1{/^$/d}' \
             -e "s#](\.\./#](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/#g" > body.md
-          printf '\nSHA-256:\n\n```\n%s\n```\n' "$(cat dist/SHA256SUMS dist/SHA256SUMS-station)" >> body.md
+          printf '\nSHA-256:\n\n```\n%s\n```\n' "$(cat dist/SHA256SUMS dist/SHA256SUMS-station dist/SHA256SUMS-timer)" >> body.md
           gh release create "$TAG" --draft --verify-tag --title "Firmware $TAG" --notes-file body.md \
-            dist/*.bin dist/*.zip dist/manifest.json dist/station_manifest.json
+            dist/*.bin dist/*.zip dist/manifest.json dist/station_manifest.json dist/timer_manifest.json

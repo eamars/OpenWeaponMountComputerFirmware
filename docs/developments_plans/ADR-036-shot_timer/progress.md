@@ -410,3 +410,10 @@ Power and Version pages; the measured curve.
 beep, and the blocks and the air take the rest. So PRS's warnings and Time were called 110 to 120 ms late since the first
 build (every drill's log has it), and a random start could pass its 4 s. Shots were never touched: they count from the
 beep as heard. Each beep is now asked for 112 ms ahead, and `timer_drill` fails when Time is called more than 30 ms off.
+
+**The girls in the repository and in the timer's package** (the owner, 2026-12-22)
+- Both faces are in `devices/timer/main/skins`, 4.3 MB, with their terms, which are the unit's pictures' (CC BY-NC-SA 4.0
+  and non-commercial fan art, not the firmware's licence). A build from a clone has them; no XiaomanHID is needed.
+- The build workflow packages the timer as the station: its firmware, an update package, `timer_manifest.json`, and one
+  zip for a first flash (`scripts/flash_package.py`) with both faces and their terms. An update over Wi-Fi carries only the
+  firmware: the faces have partitions of their own and stay.

@@ -296,10 +296,10 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
      `face_view.c`, and its bake tools; both projects are the owner's, under GPLv3). The owner, 2026-12-22: copied, not
      shared, as the timer changes much of it. It is in `devices/timer/main/her`, and `tools/her_face` bakes her round
      pack from XiaomanHID's layer sets, which stay there. Her nose is at the round's middle (the owner, 2026-12-22).
-     `idf.py flash` writes the girl's pack (`HER_GIRL`) to the `her` partition. Measured on the StopWatch: see
-     progress.md (2026-12-22).
-   - **Her pack's size, measured:** 2.1 MB for Claude and 2.0 MB for DeepSeek, with her touch map, in the `her`
-     partition of 7.75 MB: both girls fit beside the two app slots.
+     `idf.py flash` writes both, each to a partition of her own (`devices/timer/main/skins`). Measured on the StopWatch:
+     see progress.md (2026-12-22).
+   - **Her pack's size, measured:** 2.2 MB for Claude and 2.1 MB for DeepSeek, with her touch map, each in a partition of
+     3.9 MB beside the two app slots.
    - **On the PC,** the sim draws her from the same pack through the same engine, so her screens are judged there
      first.
 
@@ -335,4 +335,5 @@ the range.
 - The shots: the lines for a suppressed rifle, a .22 rifle and a suppressed .22; the next bay's shots; the times against
   a commercial timer. Then From the range (36.4), or the reason it is not worth building.
 
-**The owner's to decide:** when a release carries the timer's files. Until then its updates come from the local host only.
+Its files are in every release from the next one on, both girls' faces in the package for a first flash (the owner,
+2026-12-22). Until that release is published its updates come from the local host only.

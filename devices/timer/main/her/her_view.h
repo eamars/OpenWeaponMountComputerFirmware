@@ -1,7 +1,7 @@
 #ifndef HER_VIEW_H
 #define HER_VIEW_H
 
-/* Her face alive behind the timer's screens (ADR-036, 36.10): composed from her pack in the `her` partition
+/* Her face alive behind the timer's screens (ADR-036, 36.10): composed from her pack in her partition
  * (face_pack, face_layers, copied from XiaomanHID) and moved by XiaomanHID's clock: she blinks, glances about, and
  * eases from one expression to the next. On the LVGL task only, but her_pack_start. */
 

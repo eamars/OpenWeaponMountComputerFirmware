@@ -1,7 +1,7 @@
 /* The PC's stand-in for the timer's face_pack.c (ADR-036, 36.10): her pack read whole from its file, claude.bin or
- * deepseek.bin of tools/her_face/packs, baked by tools/her_face/bake_her.py.
+ * deepseek.bin of devices/timer/main/skins, baked by tools/her_face/bake_her.py.
  * The skin is the environment variable OWMC_HER's (claude or deepseek), Standard without it (sim_main.c). The images are the same entries the StopWatch reads from
- * its `her` partition, so her engine (her_view.c, face_layers.c) composes her here as it does there. */
+ * her partition, so her engine (her_view.c, face_layers.c) composes her here as it does there. */
 
 #include "face_pack.h"
 
