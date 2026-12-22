@@ -77,7 +77,7 @@ bool st_data_has_stage(int i);
 /* Each stage of it, as the station uses it */
 void st_data_stage(int i, st_stage_t *out);
 
-/* The stage Enter opens: the first not yet sent */
+/* The stage Enter opens: the first not yet sent, one that can't be planned only when no other is left */
 int st_data_next(void);
 
 /* A target's range, found at the stage (typed), kept beside the match file; false when it can't be saved */

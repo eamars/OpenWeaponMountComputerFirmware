@@ -694,14 +694,18 @@ static struct {
     bool pad;                   /* the numpad wanted while the keyboard is missing: until Cancel, or Bearing again */
     bool pad_up;                /* the numpad as the page was made */
     int body;                   /* the page but the numpad (st_nav_part) */
-} s_n;
+} s_n = {.bearing = true};
 
 /* Set: lined up with the rifle, the station takes the unit's heading, which comes with the rifle's link (step 5):
- * until then north stays as it was. A bearing typed for the way the station points sets it now. */
+ * until then north stays as it was. A bearing typed for the way the station points sets it now. With nothing to set
+ * it by, the page stays: its action says what is missing. */
 static void north_set(void *arg) {
     (void)arg;
     st_attitude_t a = st_platform_attitude();
-    if (s_n.bearing && s_n.typed[0] && a.known) {
+    if (s_n.bearing ? !s_n.typed[0] || !a.known : st_platform_link(ST_LINK_RIFLE) == ST_LINK_OFF) {
+        return;
+    }
+    if (s_n.bearing) {
         st_platform_set_north(wrap360(atof(s_n.typed) - a.yaw_deg), "typed");
     }
     st_nav_back();
@@ -717,7 +721,7 @@ static void open_north(void *arg) {
     (void)arg;
     keep_typed();
     st_north_t n = st_platform_north();
-    s_n.bearing = n.set && strcmp(n.how, "typed") == 0;
+    s_n.bearing = !(n.set && strcmp(n.how, "rifle") == 0);     /* lined up with the rifle needs its link */
     s_n.typed[0] = 0;
     s_n.pad = true;
     st_nav_go(&st_page_north, s_t.stage);
@@ -756,8 +760,12 @@ static void north_pad_key(uint32_t key) {
 /* All but the numpad; typed, it is made again (a part) */
 static void make_north(lv_obj_t *scr, int stage) {
     char sub[24] = "lined up";
-    if (s_n.bearing) {
-        snprintf(sub, sizeof sub, "%s\xc2\xb0 this way", s_n.typed[0] ? s_n.typed : "0");
+    if (s_n.bearing && s_n.typed[0]) {
+        snprintf(sub, sizeof sub, "%s\xc2\xb0 this way", s_n.typed);
+    } else if (s_n.bearing) {
+        st_copy(sub, sizeof sub, "type a bearing");
+    } else if (st_platform_link(ST_LINK_RIFLE) == ST_LINK_OFF) {
+        st_copy(sub, sizeof sub, "rifle not connected");
     }
     st_on_tap(st_action(scr, 0, 1, "Set", sub, true), north_set, NULL);
     st_on_tap(st_choice(scr, ST_CONTENT_X, ST_BODY_Y, 208, 96, "Rifle", !s_n.bearing, ST_BODY), north_pick,

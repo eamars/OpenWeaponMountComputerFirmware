@@ -292,16 +292,18 @@ int st_data_next(void) {
     if (!s_match) {
         return -1;
     }
-    int order[256], n = order_of(s_match, order, 256);
+    int order[256], n = order_of(s_match, order, 256), cant = -1;
     for (int k = 0; k < n; k++) {
         int i = order[k];
         st_stage_t st;
         st_data_stage(i, &st);
-        if (st.state != ST_STATE_SENT && st.state != ST_STATE_ON && st.state != ST_STATE_AGAIN) {
+        if (st.state == ST_STATE_CANT) {
+            cant = cant < 0 ? i : cant;
+        } else if (st.state != ST_STATE_SENT && st.state != ST_STATE_ON && st.state != ST_STATE_AGAIN) {
             return i;
         }
     }
-    return n > 0 ? order[0] : 0;
+    return cant >= 0 ? cant : n > 0 ? order[0] : 0;
 }
 
 /* ---- what the shooter adds, kept beside the match file ----------------------------------------------------------- */
