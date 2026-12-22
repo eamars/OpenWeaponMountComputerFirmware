@@ -7,10 +7,12 @@
 
 #include "esp_attr.h"
 #include "esp_core_dump.h"
+#include "esp_cpu.h"
 #include "esp_debug_helpers.h"
 #include "esp_err.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_private/panic_internal.h"
 #include "esp_rom_sys.h"
 #include "esp_system.h"
 #include "esp_task_wdt.h"
@@ -63,6 +65,16 @@ void esp_task_wdt_isr_user_handler(void) {
     wdt_users_record.names[0] = '\0';
     esp_task_wdt_print_triggered_tasks(wdt_users_append, &calls, NULL);
     wdt_users_record.magic = WDT_USERS_MAGIC;
+}
+
+
+// Before the dump is written, by the panic handler: no interrupt on this core any more (the other is stopped). While the
+// flash is erased the cache is off, and an interrupt whose code runs from the flash, as the ESP32-S3's Bluetooth's does,
+// would crash the crash's own record. The restart after it needs none
+void __real_esp_core_dump_write(panic_info_t *info);
+void IRAM_ATTR __wrap_esp_core_dump_write(panic_info_t *info) {
+    esp_cpu_intr_disable(UINT32_MAX);
+    __real_esp_core_dump_write(info);
 }
 
 

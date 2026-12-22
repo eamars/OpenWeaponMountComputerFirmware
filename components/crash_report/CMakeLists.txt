@@ -4,3 +4,4 @@ idf_component_register(
     SRCS "crash_report.c"
     INCLUDE_DIRS "include"
     PRIV_REQUIRES espcoredump esp_system esp_app_format esp_rom heap log)
+target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_core_dump_write")
