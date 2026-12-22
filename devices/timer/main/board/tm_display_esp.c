@@ -16,6 +16,7 @@
 #include "esp_lcd_sh8601.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -244,6 +245,12 @@ tm_display_timing_t tm_display_take_timing(bool full) {
 
 /* ---- start ---------------------------------------------------------------------------------------------------------- */
 
+/* At every restart asked for: the LVGL task, which reads the touch and the red button over the internal bus, is stopped
+ * between two reads. A chip left in the middle of an answer crashed the next start */
+static void before_restart(void) {
+    lvgl_port_lock(500);
+}
+
 esp_err_t tm_display_start(uint32_t lvgl_task_stack) {
     esp_err_t err = panel_start();
     if (err != ESP_OK) {
@@ -253,6 +260,7 @@ esp_err_t tm_display_start(uint32_t lvgl_task_stack) {
     s_state.panel = true;
 
     lvgl_port_cfg_t port = ESP_LVGL_PORT_INIT_CONFIG();
+    esp_register_shutdown_handler(before_restart);
     port.task_stack = lvgl_task_stack;
     port.task_affinity = 1;                 /* the audio's task has the other core */
     err = lvgl_port_init(&port);

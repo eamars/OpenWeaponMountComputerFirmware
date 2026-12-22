@@ -22,7 +22,9 @@
 #include "tm_display.h"
 #include "tm_face.h"
 #include "tm_network.h"
+#include "tm_platform.h"
 #include "tm_remote.h"
+#include "tm_settings.h"
 
 static const char *TAG = "timer";
 
@@ -30,7 +32,6 @@ static const char *TAG = "timer";
 #define LVGL_TASK_STACK (16 * 1024)
 
 /* The panel is lit once its first frame is drawn: before that its memory shows noise */
-#define BRIGHTNESS      200
 
 /* The timer's face, which takes the buttons and listens; the check of the board is behind `check` */
 static void ui_start(void *unused) {
@@ -70,15 +71,16 @@ void app_main(void) {
     if (tm_board_start() == ESP_OK) {
         bool screen = tm_display_start(LVGL_TASK_STACK) == ESP_OK;
         tm_audio_start();                       /* before the face, which listens from its first frame */
+        tm_settings_load();
         if (screen) {
-            her_pack_start();                   /* reads flash: here, on this task's internal stack */
+            her_pack_start(tm_settings()->skin);    /* reads flash: here, on this task's internal stack */
         }
         if (screen) {
             lvgl_port_lock(0);
             lv_async_call(ui_start, NULL);
             lvgl_port_unlock();
             vTaskDelay(pdMS_TO_TICKS(150));
-            tm_display_brightness(BRIGHTNESS);
+            tm_platform_brightness(tm_settings()->brightness);
         } else {
             tm_board_buttons_start(button_log_cb, NULL);    /* no face to take them: the log shows them */
         }

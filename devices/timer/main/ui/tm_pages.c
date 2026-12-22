@@ -145,22 +145,37 @@ static void timer_choice(void) {
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
 }
 
-/* ---- the stage time's editor: Done keeps it, Back leaves it ---------------------------------------------------------- */
+/* ---- a number's editor: Done keeps it, Back leaves it ----------------------------------------------------------------- */
 
-static void show_value(int ms) {
+static const struct {
+    int min, max, step;
+} EDITOR_STAGE = {TM_STAGE_MIN_MS, TM_STAGE_MAX_MS, TM_STAGE_STEP_MS},
+  EDITOR_BRIGHT = {TM_BRIGHT_MIN, TM_BRIGHT_MAX, TM_BRIGHT_STEP};
+
+static void show_value(const tk_page_t *page) {
     char a[16];
-    tk_mmss(a, sizeof a, (uint32_t)ms, false);
+    if (page->id == TK_PAGE_BRIGHTNESS) {
+        snprintf(a, sizeof a, "%d", page->value);
+    } else {
+        tk_mmss(a, sizeof a, (uint32_t)page->value, false);
+    }
     lv_label_set_text(s_value, a);
 }
 
 static void step_cb(lv_event_t *e) {
     tk_page_t *page = tk_page();
-    if (!page || page->id != TK_PAGE_STAGE) {
+    if (!page || (page->id != TK_PAGE_STAGE && page->id != TK_PAGE_BRIGHTNESS)) {
         return;
     }
-    int v = page->value + (int)(intptr_t)lv_event_get_user_data(e) * TM_STAGE_STEP_MS;
-    page->value = v < TM_STAGE_MIN_MS ? TM_STAGE_MIN_MS : v > TM_STAGE_MAX_MS ? TM_STAGE_MAX_MS : v;
-    show_value(page->value);
+    bool bright = page->id == TK_PAGE_BRIGHTNESS;
+    int step = bright ? EDITOR_BRIGHT.step : EDITOR_STAGE.step;
+    int min = bright ? EDITOR_BRIGHT.min : EDITOR_STAGE.min, max = bright ? EDITOR_BRIGHT.max : EDITOR_STAGE.max;
+    int v = page->value + (int)(intptr_t)lv_event_get_user_data(e) * step;
+    page->value = v < min ? min : v > max ? max : v;
+    show_value(page);
+    if (bright) {
+        tm_platform_brightness((uint8_t)page->value);      /* seen as it is set */
+    }
 }
 
 static void sign(int x, const char *words, int dir) {
@@ -168,21 +183,21 @@ static void sign(int x, const char *words, int dir) {
     lv_obj_add_event_cb(t, step_cb, LV_EVENT_LONG_PRESSED_REPEAT, (void *)(intptr_t)dir);
     lv_obj_t *l = lv_label_create(t);
     lv_obj_set_style_text_font(l, &plex_56, 0);
-    lv_obj_set_style_text_color(l, lv_color_white(), 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(TK_WHITE), 0);
     lv_label_set_text(l, words);
     lv_obj_center(l);
 }
 
-static void stage_editor(tk_page_t *page) {
+static void editor(tk_page_t *page, const char *title, const char *unit, int now) {
     if (!page->value) {
-        page->value = (int)tm_settings()->prs_stage_ms;
+        page->value = now;
     }
-    tk_title("Stage time");
+    tk_title(title);
     s_value = tk_text(104, "", &plex_84, TK_WHITE, 100);
-    show_value(page->value);
+    show_value(page);
     sign(TM_ROUND_R - 130, "\xE2\x88\x92", -1);
     sign(TM_ROUND_R + 10, "+", 1);
-    tk_caption(334, "in steps of 5 s");
+    tk_caption(334, unit);
     tk_hints("Back", TK_JOB_BACK, "Done", TK_JOB_DONE);
 }
 
@@ -191,6 +206,16 @@ void tm_pages_done(tk_page_t *page) {
         tm_settings_t st = *tm_settings();
         st.prs_stage_ms = (uint32_t)page->value;
         tm_settings_set(&st);
+    } else if (page && page->id == TK_PAGE_BRIGHTNESS) {
+        tm_settings_t st = *tm_settings();
+        st.brightness = (uint8_t)page->value;
+        tm_settings_set(&st);
+    }
+}
+
+void tm_pages_left(tk_page_t *page) {
+    if (page && page->id == TK_PAGE_BRIGHTNESS) {
+        tm_platform_brightness(tm_settings()->brightness);
     }
 }
 
@@ -201,9 +226,50 @@ static void settings(tk_page_t *page) {
     const item_t items[] = {
         {"Sound", NULL, open_cb, TK_PAGE_SOUND},
         {"Microphone", NULL, open_cb, TK_PAGE_MICROPHONE},
+        {"Screen", NULL, open_cb, TK_PAGE_SCREEN},
         {"Version", NULL, open_cb, TK_PAGE_VERSION},
     };
     list(page, items, sizeof items / sizeof items[0]);
+    tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+}
+
+/* ---- the screen: the skin worn, the brightness ----------------------------------------------------------------------- */
+
+static const char *const SKINS[TM_SKINS] = {"Standard", "Claude", "DeepSeek"};
+
+static void screen(tk_page_t *page) {
+    static char bright[8];
+    snprintf(bright, sizeof bright, "%u%%", tm_settings()->brightness);
+    tk_title("Screen");
+    const item_t items[] = {
+        {"Skin", SKINS[tm_settings()->skin], open_cb, TK_PAGE_SKIN},
+        {"Brightness", bright, open_cb, TK_PAGE_BRIGHTNESS},
+    };
+    list(page, items, sizeof items / sizeof items[0]);
+    tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+}
+
+static void skin_cb(lv_event_t *e) {
+    uint8_t skin = (uint8_t)(intptr_t)lv_event_get_user_data(e);
+    if (skin == tm_settings()->skin) {
+        tk_back();
+        return;
+    }
+    tm_settings_t st = *tm_settings();
+    st.skin = skin;
+    tm_settings_set(&st);
+    tm_platform_reboot();                       /* her face is read at the start, as on the unit */
+}
+
+static void skin_choice(void) {
+    tk_title("Skin");
+    int row = 0;
+    for (int i = 0; i < TM_SKINS; i++) {
+        bool worn = tm_settings()->skin == i;
+        if (worn || tm_platform_has_skin((uint8_t)i)) {
+            tk_choice_row(row++, SKINS[i], worn ? NULL : "the timer restarts", worn, skin_cb, i);
+        }
+    }
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
 }
 
@@ -512,7 +578,7 @@ static void shot(tk_page_t *page) {
         lv_obj_set_flex_align(t, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_t *l = lv_label_create(t);
         lv_obj_set_style_text_font(l, &plex_32, 0);
-        lv_obj_set_style_text_color(l, lv_color_white(), 0);
+        lv_obj_set_style_text_color(l, lv_color_hex(TK_WHITE), 0);
         lv_label_set_text(l, s->out ? "Put back" : "Not a shot");
         if (!s->out) {
             l = lv_label_create(t);
@@ -551,7 +617,10 @@ void tm_pages_build(tk_page_t *page) {
     case TK_PAGE_MENU: menu(page); break;
     case TK_PAGE_START: start_choice(); break;
     case TK_PAGE_WARNINGS: warn_choice(); break;
-    case TK_PAGE_STAGE: stage_editor(page); break;
+    case TK_PAGE_STAGE: editor(page, "Stage time", "in steps of 5 s", (int)tm_settings()->prs_stage_ms); break;
+    case TK_PAGE_SCREEN: screen(page); break;
+    case TK_PAGE_SKIN: skin_choice(); break;
+    case TK_PAGE_BRIGHTNESS: editor(page, "Brightness", "percent", tm_settings()->brightness); break;
     case TK_PAGE_TIMER: timer_choice(); break;
     case TK_PAGE_SETTINGS: settings(page); break;
     case TK_PAGE_SOUND: sound(page); break;

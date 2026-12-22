@@ -19,3 +19,6 @@ void tm_pages_gone(void);
 
 /* Blue's Done on an editor: its number kept */
 void tm_pages_done(tk_page_t *page);
+
+/* Yellow's Back on a page: what it showed for trial put back */
+void tm_pages_left(tk_page_t *page);

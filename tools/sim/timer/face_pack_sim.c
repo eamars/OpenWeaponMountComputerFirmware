@@ -1,6 +1,6 @@
-/* The PC's stand-in for the timer's face_pack.c (ADR-036, 36.10): her pack read whole from its file, the girl named by
- * the environment variable OWMC_HER (claude or deepseek) from tools/her_face/packs, baked by tools/her_face/bake_her.py.
- * Without it there is no pack, and the sim draws Standard. The images are the same entries the StopWatch reads from
+/* The PC's stand-in for the timer's face_pack.c (ADR-036, 36.10): her pack read whole from its file, claude.bin or
+ * deepseek.bin of tools/her_face/packs, baked by tools/her_face/bake_her.py.
+ * The skin is the environment variable OWMC_HER's (claude or deepseek), Standard without it (sim_main.c). The images are the same entries the StopWatch reads from
  * its `her` partition, so her engine (her_view.c, face_layers.c) composes her here as it does there. */
 
 #include "face_pack.h"
@@ -35,11 +35,17 @@ static int by_name(const void *a, const void *b) {
     return strcmp(((const pack_image_t *)a)->name, ((const pack_image_t *)b)->name);
 }
 
-esp_err_t face_pack_init(void) {
-    const char *girl = getenv("OWMC_HER");
-    if (!girl || !*girl) {
-        return ESP_ERR_NOT_FOUND;
+bool face_pack_there(const char *girl) {
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s.bin", HER_PACKS_DIR, girl);
+    FILE *f = fopen(path, "rb");
+    if (f) {
+        fclose(f);
     }
+    return f != NULL;
+}
+
+esp_err_t face_pack_init(const char *girl) {
     char path[512];
     snprintf(path, sizeof path, "%s/%s.bin", HER_PACKS_DIR, girl);
     FILE *f = fopen(path, "rb");

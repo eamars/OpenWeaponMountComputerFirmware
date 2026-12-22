@@ -75,6 +75,19 @@ static int save_png(const char *path) {
     return 0;
 }
 
+/* The skin OWMC_HER names */
+static uint8_t skin(void) {
+    const char *girl = getenv("OWMC_HER");
+    return !girl ? TM_SKIN_STANDARD : strcmp(girl, "claude") == 0 ? TM_SKIN_CLAUDE
+                 : strcmp(girl, "deepseek") == 0 ? TM_SKIN_DEEPSEEK : TM_SKIN_STANDARD;
+}
+
+static void wear(void) {
+    tm_settings_t st = *tm_settings();
+    st.skin = skin();
+    tm_settings_set(&st);
+}
+
 /* Time passes in 10 ms steps, the run's clock ticking and LVGL drawing as on the device */
 static void pass(uint64_t ms) {
     uint64_t end = sim_timer_ms() + ms;
@@ -121,8 +134,18 @@ static int play(char *script) {
             sim_timer_sound(-5.0f);
         } else if (step[0] == '~') {                    /* a sound of that level, dBFS: ~-17 */
             sim_timer_sound((float)atof(step + 1));
-        } else if (strcmp(step, "mic") == 0 || strcmp(step, "gun") == 0) {      /* a page, straight to it */
-            tk_open(step[0] == 'm' ? TK_PAGE_MICROPHONE : TK_PAGE_GUN, 0);
+        } else if (strncmp(step, "page:", 5) == 0) {                    /* a page, straight to it */
+            static const struct {
+                const char *name;
+                tk_page_id_t id;
+            } PAGES[] = {{"menu", TK_PAGE_MENU}, {"settings", TK_PAGE_SETTINGS}, {"mic", TK_PAGE_MICROPHONE},
+                         {"gun", TK_PAGE_GUN}, {"screen", TK_PAGE_SCREEN}, {"skin", TK_PAGE_SKIN},
+                         {"bright", TK_PAGE_BRIGHTNESS}, {"power", TK_PAGE_POWER}, {"stage", TK_PAGE_STAGE}};
+            for (size_t i = 0; i < sizeof PAGES / sizeof PAGES[0]; i++) {
+                if (strcmp(step + 5, PAGES[i].name) == 0) {
+                    tk_open(PAGES[i].id, 0);
+                }
+            }
             pass(30);
         } else if (strncmp(step, "gun=", 4) == 0) {
             tm_settings_t st = *tm_settings();
@@ -151,7 +174,7 @@ static int snaps(const char *out, int n, char **items) {
     static uint8_t buf[TM_SCREEN_W * 60 * 4];
     lv_display_set_buffers(d, buf, NULL, sizeof buf, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(d, flush_none);
-    her_pack_start();                           /* her face when OWMC_HER names her pack */
+    her_pack_start(skin());
     int failed = 0;
     for (int i = 0; i < n; i++) {
         char item[2048];
@@ -162,6 +185,7 @@ static int snaps(const char *out, int n, char **items) {
         }
         sim_timer_set_ms(1000);
         tm_settings_load();
+        wear();
         tm_run_init();
         tm_ui_start();
         if (script && *script && play(script)) {
@@ -211,8 +235,9 @@ int main(int argc, char **argv) {
     lv_display_t *d = lv_sdl_window_create(TM_SCREEN_W, TM_SCREEN_H);
     lv_sdl_window_set_title(d, "OWMC timer: b blue (hold 1 s), y yellow, s a shot, t the timer");
     lv_sdl_mouse_create();
-    her_pack_start();
+    her_pack_start(skin());
     tm_settings_load();
+    wear();
     tm_run_init();
     tm_ui_start();
     SDL_AddEventWatch(key_watch, NULL);

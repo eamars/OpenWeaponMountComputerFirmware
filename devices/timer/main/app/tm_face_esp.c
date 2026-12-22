@@ -147,7 +147,6 @@ bool tm_face_shown(void) {
 void tm_face_show(bool face) {
     if (!s_queue) {
         s_queue = xQueueCreate(QUEUE_LEN, sizeof(ev_t));
-        tm_settings_load();
         tm_run_init();
     }
     if (face) {

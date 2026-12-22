@@ -463,6 +463,30 @@ static void gun_job(void *arg) {
     tm_platform_shot_line(tm_gun_line_db((tm_gun_t)st.gun));
 }
 
+static void skin_job(void *arg) {
+    tm_settings_t st = *tm_settings();
+    st.skin = *(uint8_t *)arg;
+    tm_settings_set(&st);
+}
+
+/* skin: the one worn, and which can be; skin <0-2> wears another (0 Standard, 1 Claude, 2 DeepSeek) and restarts */
+static void cmd_skin(int argc, char **argv) {
+    uint8_t skin = argc == 2 ? (uint8_t)atoi(argv[1]) : tm_settings()->skin;
+    if (skin >= TM_SKINS || !tm_platform_has_skin(skin)) {
+        reply("@err skin <0-2>, its face in the flash");
+        return;
+    }
+    if (argc == 2 && (!lv_display_get_default() || !in_lvgl(skin_job, &skin))) {
+        reply("@err busy");
+        return;
+    }
+    reply("@ok skin %u claude=%d deepseek=%d", skin, tm_platform_has_skin(TM_SKIN_CLAUDE),
+          tm_platform_has_skin(TM_SKIN_DEEPSEEK));
+    if (argc == 2) {
+        tm_platform_reboot();
+    }
+}
+
 /* gun: the Microphone page's choice, and its line; gun <0-2> changes it (0 unsuppressed, 1 suppressed, 2 suppressed .22) */
 static void cmd_gun(int argc, char **argv) {
     if (argc == 2) {
@@ -567,7 +591,7 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
         reply("@err empty");
     } else if (strcmp(c, "help") == 0) {
         reply("@ok help state snap tap lastreset reboot power off i2c reg pin bright vib touch beep sweep listen vol "
-              "red idle led gain analog gun audio face check button shot run drill timer swipe perf her wifi");
+              "red idle led skin gain analog gun audio face check button shot run drill timer swipe perf her wifi");
     } else if (strcmp(c, "wifi") == 0) {
         cmd_wifi(argc, argv);
     } else if (strcmp(c, "pin") == 0 && argc == 3) {
@@ -622,6 +646,8 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
             tm_board_vibrate((uint32_t)ms, argc >= 3 ? atoi(argv[2]) : 100);
             reply("@ok vib %d", ms);
         }
+    } else if (strcmp(c, "skin") == 0) {
+        cmd_skin(argc, argv);
     } else if (strcmp(c, "gun") == 0) {
         cmd_gun(argc, argv);
     } else if (strcmp(c, "her") == 0) {

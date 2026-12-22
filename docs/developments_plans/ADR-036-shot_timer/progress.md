@@ -327,3 +327,22 @@ can switch it (`led <0|1>`; the owner saw it follow, a second on and a second of
 chip's default, so it had been lit all the time the timer was on; it is now off from the start (the owner). What the manager flashes by
 itself, once at a restart and every 0.5 s in download mode, it cannot change: no firmware runs then. So a timer that
 looks off and flashes green is not off but in download mode: two quick presses of the red button, then one.
+
+## 2026-12-22: after the approval
+
+**The skin chosen on the timer** (Settings, Screen)
+- Skin: Standard, Claude, DeepSeek; a girl is offered only when her face is in the flash. Each colour of the screens by
+  its role, as the boards' skins have them (`ui/tm_skin.c`); her line is Claude's orange and DeepSeek's mint. A choice
+  restarts the timer, as on the unit: her face is read at the start. `skin [0-2]` on the remote control.
+- Both faces are in the flash, each in a partition of its own (`claude`, `deepseek`, 3.9 MB each, where the one `her` was).
+  The new table needs one flash over USB. In Standard none is read, and 6.1 MB of PSRAM are free (3.0 in DeepSeek).
+- Brightness, 10 to 100% by tens, seen as it is set; Back puts it back. It was fixed at 78%; it starts at 80%.
+- On the StopWatch: chosen by taps, worn after the restart, and kept.
+
+**Put right on the way**
+- **A restart could crash the next start.** The touch and the red button are read over the internal bus many times a
+  second; a restart in the middle of one left a chip in mid-answer, and the next start crashed in the bus's interrupt
+  (seen once, and it came back by itself). Now the LVGL task is stopped between two reads before any restart, and the bus
+  is cleared at the start. 14 restarts in a row, all clean.
+- At every start since the first, the expander refused the writes that switch the amplifier and the motor off: it answers
+  nothing for some ms after the panel's reset. It is waited for (20 ms).

@@ -15,7 +15,6 @@
 #define BLUE_AT         45
 #define C_YELLOW        0xFFC21A
 #define C_BLUE          0x2F80ED
-#define C_MARK_BACK     0x3A3A3E
 
 #define ROW_H           96
 #define ROW_GAP         8
@@ -94,13 +93,13 @@ void tk_pill(const char *name) {
     lv_obj_set_style_pad_column(p, 10, 0);
     lv_obj_t *l = lv_label_create(p);
     lv_obj_set_style_text_font(l, &plex_32, 0);
-    lv_obj_set_style_text_color(l, lv_color_white(), 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(TK_WHITE), 0);
     lv_label_set_text(l, name);
     static const lv_point_precise_t CHEVRON[] = {{2, 2}, {11, 11}, {20, 2}};
     lv_obj_t *down = lv_line_create(p);
     lv_line_set_points(down, CHEVRON, 3);
     lv_obj_set_style_line_width(down, 3, 0);
-    lv_obj_set_style_line_color(down, lv_color_white(), 0);
+    lv_obj_set_style_line_color(down, lv_color_hex(TK_WHITE), 0);
     lv_obj_set_style_line_rounded(down, true, 0);
     lv_obj_set_style_translate_y(down, 2, 0);
 }
@@ -133,7 +132,7 @@ static void hint(int at, uint32_t colour, const char *words) {
     lv_obj_set_size(l, TM_ROUND_D, TM_ROUND_D);
     lv_obj_set_pos(l, 0, 0);
     lv_obj_set_style_text_font(l, &plex_32, 0);
-    lv_obj_set_style_text_color(l, lv_color_white(), 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(TK_WHITE), 0);
     lv_arclabel_set_text(l, words);
     lv_arclabel_set_radius(l, HINT_R - HINT_SINK);
     lv_arclabel_set_angle_start(l, lv_deg(at - 42));
@@ -173,7 +172,7 @@ void tk_figures_tag(void) {
 lv_obj_t *tk_tag_words(int y, const char *words) {
     lv_obj_t *t = lv_label_create(tk_round);
     lv_obj_set_style_text_font(t, &plex_32, 0);
-    lv_obj_set_style_text_color(t, lv_color_white(), 0);
+    lv_obj_set_style_text_color(t, lv_color_hex(TK_WHITE), 0);
     lv_obj_set_style_bg_color(t, lv_color_hex(TK_TAG), 0);
     lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(t, 10, 0);
@@ -226,7 +225,7 @@ lv_obj_t *tk_target(int x, int y, int w, int h, int radius, lv_event_cb_t cb, in
     lv_obj_set_style_radius(t, radius, 0);
     lv_obj_set_style_bg_color(t, lv_color_hex(TK_GREY), 0);
     lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(t, lv_color_hex(0x5A5A5E), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(t, lv_color_hex(tk_colour(TK_ROLE_PRESSED)), LV_STATE_PRESSED);
     lv_obj_set_scrollable(t, false);
     if (cb) {
         lv_obj_add_event_cb(t, cb, LV_EVENT_CLICKED, (void *)user);
@@ -312,7 +311,7 @@ void tk_list_end(void) {
     s_mark = NULL;
     if (s_list_total > TK_ROWS) {           /* where the list is: an arc at 3 o'clock, the part shown brighter */
         const int span = 40, a0 = 90 - span / 2;
-        tk_arc(TM_ROUND_R - 12, 6, a0, a0 + span, C_MARK_BACK, true);
+        tk_arc(TM_ROUND_R - 12, 6, a0, a0 + span, tk_colour(TK_ROLE_MARK_BACK), true);
         s_mark = tk_arc(TM_ROUND_R - 12, 6, a0, a0 + span, TK_CAPTION, true);
     }
     int last_first = s_list_total > TK_ROWS ? s_list_total - TK_ROWS : 0;
@@ -388,7 +387,7 @@ lv_obj_t *tk_choice_row(int i, const char *words, const char *sub, bool tick, lv
         lv_obj_t *t = lv_line_create(top);
         lv_line_set_points(t, TICK, 3);
         lv_obj_set_style_line_width(t, 3, 0);
-        lv_obj_set_style_line_color(t, lv_color_white(), 0);
+        lv_obj_set_style_line_color(t, lv_color_hex(TK_WHITE), 0);
         lv_obj_set_style_line_rounded(t, true, 0);
     }
     if (sub) {

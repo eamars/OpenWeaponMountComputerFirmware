@@ -1,6 +1,7 @@
 #ifndef FACE_PACK_H
 #define FACE_PACK_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "esp_err.h"
@@ -17,7 +18,8 @@ typedef struct {
 } face_image_t;
 
 // Map the partition and check it. Fails (and every lookup returns NULL) when no face has been written
-esp_err_t face_pack_init(void);
+bool face_pack_there(const char *partition);            // the timer's: whether a pack is in it
+esp_err_t face_pack_init(const char *partition);     // the timer's: each girl has her own partition
 
 // Any entry by its name, e.g. "face/eyelash_calm_L" or "expressions"; NULL if it is not in the pack
 const face_image_t *face_pack_find(const char *name);

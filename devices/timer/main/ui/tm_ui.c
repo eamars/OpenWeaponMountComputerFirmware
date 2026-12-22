@@ -343,7 +343,10 @@ void tm_ui_button(tm_button_t button, bool held) {
     switch (job) {
     case TK_JOB_RUN: tm_run_button(button, false); break;
     case TK_JOB_REVIEW: tk_open(TK_PAGE_REVIEW, 0); break;
-    case TK_JOB_BACK: tk_back(); break;
+    case TK_JOB_BACK:
+        tm_pages_left(tk_page());
+        tk_back();
+        break;
     case TK_JOB_START: tk_close_all(); tm_run_button(TM_BUTTON_BLUE, false); break;
     case TK_JOB_DONE: tm_pages_done(tk_page()); tk_back(); break;
     case TK_JOB_MICROPHONE: tk_open(TK_PAGE_MICROPHONE, 0); break;
@@ -376,8 +379,7 @@ void tm_ui_stop(void) {
     tk_round = NULL;                        /* the screen's parts go with the screen's next owner */
 }
 
-/* Her face behind the timer's screens, when a pack of hers is in flash (RAM only until Settings, Screen is built);
- * dimmed so what is read over her reads (36.10: half) */
+/* Her face behind the timer's screens in her skin, dimmed so what is read over her reads (36.10: half) */
 static bool s_her = true;
 static uint8_t s_her_dim = 128;
 
@@ -414,9 +416,10 @@ static void her_tap_cb(lv_event_t *e) {
 void tm_ui_start(void) {
     tm_ui_wake();
     lv_obj_t *scr = lv_screen_active();
+    tk_skin_set(tm_settings()->skin);
     her_view_delete();
     lv_obj_clean(scr);
-    lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
+    lv_obj_set_style_bg_color(scr, lv_color_hex(tk_colour(TK_ROLE_GROUND)), 0);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_set_scrollable(scr, false);
     lv_obj_remove_event_cb(scr, her_tap_cb);

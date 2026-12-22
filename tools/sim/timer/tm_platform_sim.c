@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "her_view.h"
 #include "sim_timer.h"
 #include "tm_platform.h"
 #include "tm_run.h"
@@ -78,6 +79,14 @@ float tm_platform_level(void) {
     float l = s_level;
     s_level = -55.0f;                               /* a quiet room, but for the sound just made */
     return l;
+}
+
+void tm_platform_brightness(uint8_t percent) {
+    fprintf(stderr, "brightness %u%% at %.2f s\n", percent, (double)s_ms / 1000.0);
+}
+
+bool tm_platform_has_skin(uint8_t skin) {
+    return skin == TM_SKIN_STANDARD || her_pack_in_flash(skin);
 }
 
 void tm_platform_dark(bool dark) {

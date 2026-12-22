@@ -17,6 +17,7 @@
 #include "face_layers.h"
 #include "face_pack.h"
 #include "tm_screen.h"
+#include "tm_settings.h"
 
 #define TAG "her"
 
@@ -223,8 +224,21 @@ static void load_animation(void) {
     }
 }
 
-void her_pack_start(void) {
-    if (face_pack_init() != ESP_OK) {
+static const char *const GIRLS[TM_SKINS] = {[TM_SKIN_CLAUDE] = "claude", [TM_SKIN_DEEPSEEK] = "deepseek"};
+static bool s_in_flash[TM_SKINS];
+
+bool her_pack_in_flash(uint8_t skin) {
+    return skin < TM_SKINS && s_in_flash[skin];
+}
+
+void her_pack_start(uint8_t skin) {
+    for (int i = 0; i < TM_SKINS; i++) {
+        s_in_flash[i] = GIRLS[i] && face_pack_there(GIRLS[i]);
+    }
+    if (!her_pack_in_flash(skin)) {
+        return;
+    }
+    if (face_pack_init(GIRLS[skin]) != ESP_OK) {
         ESP_LOGI(TAG, "no pack of hers in flash");
         return;
     }

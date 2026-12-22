@@ -12,6 +12,7 @@
 #include "lvgl.h"
 #include "tm_run.h"
 #include "tm_screen.h"
+#include "tm_skin.h"
 
 /* The boards' type and places: captions 24, words acted on 32, a value 48, the number 140 */
 #define TK_CAP_Y        124
@@ -20,15 +21,16 @@
 #define TK_NUM          140
 #define TK_ROWS         3               /* a page's rows on the screen at once */
 
-#define TK_WHITE        0xFFFFFF
-#define TK_CAPTION      0xBDBDBD
-#define TK_GREY         0x424242        /* a target's ground */
-#define TK_DANGER       0xC62828        /* a target that ends what is going on */
-#define TK_STRUCK       0x9A9A96
-#define TK_TAG          0x6B5000        /* look here */
-#define TK_RING_BACK    0x2C2C30
-#define TK_LEVEL        0x8A8A8E        /* what the microphone hears now */
-#define TK_LINE         0xFF9800        /* the level a shot must reach */
+/* The skin's colours by role (tm_skin.h) */
+#define TK_WHITE        tk_colour(TK_ROLE_INK)
+#define TK_CAPTION      tk_colour(TK_ROLE_CAPTION)
+#define TK_GREY         tk_colour(TK_ROLE_TARGET)
+#define TK_DANGER       tk_colour(TK_ROLE_DANGER)
+#define TK_STRUCK       tk_colour(TK_ROLE_STRUCK)
+#define TK_RING_BACK    tk_colour(TK_ROLE_TRACK)
+#define TK_LEVEL        tk_colour(TK_ROLE_LEVEL)
+#define TK_LINE         tk_colour(TK_ROLE_LINE)
+#define TK_TAG          0x6B5000        /* look here: the same in every skin */
 
 /* What a button does where its word is written */
 typedef enum {
@@ -51,6 +53,9 @@ typedef enum {
     TK_PAGE_SETTINGS,
     TK_PAGE_SOUND,
     TK_PAGE_LOUDNESS,
+    TK_PAGE_SCREEN,
+    TK_PAGE_SKIN,
+    TK_PAGE_BRIGHTNESS,
     TK_PAGE_MICROPHONE,
     TK_PAGE_GUN,
     TK_PAGE_VERSION,

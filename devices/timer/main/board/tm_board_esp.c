@@ -128,6 +128,9 @@ esp_err_t tm_board_ioe_write(int pyg, bool high) {
     if (err == ESP_OK) {
         err = reg_bits(s_ioe, ioe_reg(IOE_MODE_L, pyg), bit, 0);      /* an output, the level already set */
     }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "expander: pin %d: %s", pyg, esp_err_to_name(err));
+    }
     return err;
 }
 
@@ -148,25 +151,29 @@ static void ioe_power_on(void) {
                          ioe_bit(TM_IOE_PANEL_POWER);
     const uint8_t on = ioe_bit(TM_IOE_TOUCH_RESET) | ioe_bit(TM_IOE_PANEL_RESET) | ioe_bit(TM_IOE_PANEL_POWER);
     const uint8_t resets = ioe_bit(TM_IOE_TOUCH_RESET) | ioe_bit(TM_IOE_PANEL_RESET);
-    esp_err_t err = reg_write(s_ioe, IOE_I2C_CFG, 0x00);       /* no sleep between transfers */
-    err |= reg_bits(s_ioe, IOE_DRV_L, 0, outs);
-    err |= reg_bits(s_ioe, IOE_MODE_L, outs, 0);
-    err |= reg_bits(s_ioe, IOE_OUT_L, on, 0);                   /* the audio stays off until it is used */
+    esp_err_t err = ESP_FAIL;
+    for (int i = 0; i < 3 && err != ESP_OK; i++) {              /* the first transfer may only wake it */
+        err = reg_write(s_ioe, IOE_I2C_CFG, 0x00);              /* no sleep between transfers */
+    }
+    int failed = 0;                     /* the first of the writes below that failed */
+    failed = reg_bits(s_ioe, IOE_DRV_L, 0, outs) == ESP_OK || failed ? failed : 1;
+    failed = reg_bits(s_ioe, IOE_MODE_L, outs, 0) == ESP_OK || failed ? failed : 2;
+    failed = reg_bits(s_ioe, IOE_OUT_L, on, 0) == ESP_OK || failed ? failed : 3;                   /* the audio stays off until it is used */
     vTaskDelay(pdMS_TO_TICKS(10));
-    err |= reg_bits(s_ioe, IOE_OUT_L, 0, resets);
+    failed = reg_bits(s_ioe, IOE_OUT_L, 0, resets) == ESP_OK || failed ? failed : 4;
     vTaskDelay(pdMS_TO_TICKS(8));
-    err |= reg_bits(s_ioe, IOE_OUT_L, resets, 0);
-    vTaskDelay(pdMS_TO_TICKS(2));
+    failed = reg_bits(s_ioe, IOE_OUT_L, resets, 0) == ESP_OK || failed ? failed : 5;
+    vTaskDelay(pdMS_TO_TICKS(20));                              /* it answers nothing for some ms after the resets */
     /* the amplifier an output, off */
-    err |= tm_board_ioe_write(TM_IOE_AMPLIFIER, false);
+    failed = tm_board_ioe_write(TM_IOE_AMPLIFIER, false) == ESP_OK || failed ? failed : 6;
     /* the motor: its PWM off, its pin an output */
     uint8_t duty[3] = {IOE_PWM1_DUTY_L, 0, 0};
-    err |= i2c_master_transmit(s_ioe, duty, sizeof duty, BUS_WAIT_MS);
+    failed = i2c_master_transmit(s_ioe, duty, sizeof duty, BUS_WAIT_MS) == ESP_OK || failed ? failed : 7;
     uint8_t freq[3] = {IOE_PWM_FREQ_L, MOTOR_PWM_HZ & 0xFF, MOTOR_PWM_HZ >> 8};
-    err |= i2c_master_transmit(s_ioe, freq, sizeof freq, BUS_WAIT_MS);
-    err |= tm_board_ioe_write(TM_IOE_MOTOR, false);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "expander: a write failed in the power-on");
+    failed = i2c_master_transmit(s_ioe, freq, sizeof freq, BUS_WAIT_MS) == ESP_OK || failed ? failed : 8;
+    failed = tm_board_ioe_write(TM_IOE_MOTOR, false) == ESP_OK || failed ? failed : 9;
+    if (err != ESP_OK || failed) {
+        ESP_LOGE(TAG, "expander: the power-on's write %d failed", failed);
     }
 }
 
@@ -343,6 +350,7 @@ esp_err_t tm_board_start(void) {
         ESP_LOGE(TAG, "the internal bus did not start: %s", esp_err_to_name(err));
         return err;
     }
+    i2c_master_bus_reset(s_bus);        /* a chip left in the middle of an answer, by a crash, lets go of the bus */
     s_pmic = add_device(PMIC_ADDR);
     s_pmic_ok = s_pmic && pmic_start();
     s_ioe_ok = ioe_wait() && (s_ioe = add_device(IOE_ADDR)) != NULL;

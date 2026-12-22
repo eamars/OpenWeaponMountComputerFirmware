@@ -49,6 +49,12 @@ void tm_platform_shot_line(float line_db);
 /* The loudest the microphone has heard since the last call, dBFS */
 float tm_platform_level(void);
 
+/* The screen's brightness, percent, from now on */
+void tm_platform_brightness(uint8_t percent);
+
+/* Whether a skin can be worn: a girl's needs her face in the flash */
+bool tm_platform_has_skin(uint8_t skin);
+
 /* The screen's light off to save the battery, or on again */
 void tm_platform_dark(bool dark);
 

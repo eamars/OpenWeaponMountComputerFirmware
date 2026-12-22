@@ -10,8 +10,12 @@
 
 #include "lvgl.h"
 
-/* Map her pack and copy it into PSRAM. Flash work: call on a task whose stack is in internal RAM (app_main) */
-void her_pack_start(void);
+/* Look which girls are in the flash, and copy the one a skin wears (tm_skin_t) into PSRAM; none for Standard. Flash
+ * work: call on a task whose stack is in internal RAM (app_main) */
+void her_pack_start(uint8_t skin);
+
+/* Whether that skin's girl is in the flash, as her_pack_start found it */
+bool her_pack_in_flash(uint8_t skin);
 
 /* Whether a pack of hers is in flash */
 bool her_present(void);

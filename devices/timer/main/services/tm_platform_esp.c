@@ -17,6 +17,7 @@
 #include "freertos/task.h"
 #include "tm_audio.h"
 #include "tm_board.h"
+#include "her_view.h"
 #include "tm_display.h"
 #include "tm_network.h"
 #include "tm_platform.h"
@@ -160,6 +161,14 @@ void tm_platform_shot_line(float line_db) {
 
 float tm_platform_level(void) {
     return tm_audio_level();
+}
+
+void tm_platform_brightness(uint8_t percent) {
+    tm_display_brightness((uint8_t)(percent * 255 / 100));
+}
+
+bool tm_platform_has_skin(uint8_t skin) {
+    return skin == TM_SKIN_STANDARD || her_pack_in_flash(skin);
 }
 
 void tm_platform_dark(bool dark) {

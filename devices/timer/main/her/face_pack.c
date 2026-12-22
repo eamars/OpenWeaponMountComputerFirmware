@@ -14,7 +14,7 @@
 
 #define TAG "FacePack"
 
-/* Copied from XiaomanHID (main/common/face_pack.c, GPLv3, the owner's) for the timer's `her` partition (ADR-036) */
+/* Copied from XiaomanHID (main/common/face_pack.c, GPLv3, the owner's) for the timer's `claude` and `deepseek` partitions (ADR-036) */
 #define FACE_PSRAM_LEFT (1024 * 1024)   /* PSRAM kept for the rest of the timer when her pack is copied in */
 #define FACE_PACK_MAGIC "XFAC"
 #define FACE_PACK_VERSION 4      // 4: her wardrobe (ADR-013); 3, without one, is read alike
@@ -111,8 +111,16 @@ static int by_name(const void *a, const void *b) {
 }
 
 
-esp_err_t face_pack_init(void) {
-    const esp_partition_t *part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "her");
+bool face_pack_there(const char *partition) {
+    const esp_partition_t *part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, partition);
+    char magic[4];
+    return part != NULL && esp_partition_read(part, 0, magic, sizeof magic) == ESP_OK &&
+           memcmp(magic, FACE_PACK_MAGIC, sizeof magic) == 0;
+}
+
+
+esp_err_t face_pack_init(const char *partition) {
+    const esp_partition_t *part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, partition);
     ESP_RETURN_ON_FALSE(part != NULL, ESP_ERR_NOT_FOUND, TAG, "no `face` partition");
 
     const void *map = NULL;

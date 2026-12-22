@@ -32,6 +32,17 @@ typedef enum {
     TM_GUNS,
 } tm_gun_t;
 
+typedef enum {
+    TM_SKIN_STANDARD = 0,
+    TM_SKIN_CLAUDE = 1,
+    TM_SKIN_DEEPSEEK = 2,
+    TM_SKINS,
+} tm_skin_t;
+
+#define TM_BRIGHT_MIN       10      /* percent */
+#define TM_BRIGHT_MAX       100
+#define TM_BRIGHT_STEP      10
+
 #define TM_STAGE_MIN_MS     10000
 #define TM_STAGE_MAX_MS     600000
 #define TM_STAGE_STEP_MS    5000
@@ -45,6 +56,8 @@ typedef struct {
     uint32_t prs_stage_ms;
     uint8_t loudness;           /* tm_loudness_t: every beep's */
     uint8_t gun;                /* tm_gun_t */
+    uint8_t skin;               /* tm_skin_t */
+    uint8_t brightness;         /* percent */
 } tm_settings_t;
 
 /* The settings in use: read in the run's task */
