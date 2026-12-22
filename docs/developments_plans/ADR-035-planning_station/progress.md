@@ -54,6 +54,7 @@ its board not yet approved.
 - the shared remote control on a rifle unit, over its USB cable, and a Kestrel pull and Stream on it: the Kestrel
   service they share gained the station's stream;
 - the loader: switched on, reset, and with a finger on the screen;
+- the light's fade to dark and back: how fast it should be;
 - the case on the real kit.
 
 ## Built
@@ -80,6 +81,7 @@ its board not yet approved.
 | The clock, set from the internet once Wi-Fi is up and every hour after, kept by its own chip | | On the Tab5; over a power-off not yet tried |
 | Written on the card, a file a day: the log (its starts, what is done to the matches and by whom, the Kestrel and Wi-Fi coming and going) and the Kestrel's weather (each new wind, and once a minute) | | On the Tab5, read back over the agent's interface |
 | The start: the first page lit in 3.9 s; the ring or a bar while there is something to wait for (a new radio, an app loading), in the three skins | | On the Tab5; the ring on a PC |
+| The screen's light fades: to dark after Sleep after, on waking, at the start, to a new brightness | | On the Tab5, its level read every 25 ms; the look is the owner's to judge |
 | The loader: apps from the card, the station and M5Stack's demo; a copy cut short recovered; each app's settings kept | | On the Tab5 |
 | The match file, format 2, read and drawn | | On a PC, the owner's 48 files; one on the Tab5 |
 | A drawn page in 80 to 115 ms, a scroll frame in 22 ms, a tap drawing only what it changes | | On the Tab5 |

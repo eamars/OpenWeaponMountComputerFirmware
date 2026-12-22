@@ -47,8 +47,8 @@ static void wind_watch(lv_timer_t *t) {
     }
 }
 
-/* Sleep after (Settings, Screen): untouched that long, the screen goes dark; the touch that wakes it does nothing
- * else, caught by a cover over everything until it lifts */
+/* Sleep after (Settings, Screen): untouched that long, the screen fades to dark; the touch that wakes it, or stops it
+ * fading, does nothing else, caught by a cover over everything until it lifts */
 static lv_obj_t *s_sleep_cover;
 
 static void wake(lv_event_t *e) {
@@ -59,19 +59,32 @@ static void wake(lv_event_t *e) {
     lv_display_trigger_activity(NULL);
 }
 
-static void sleep_watch(lv_timer_t *t) {
-    (void)t;
-    char v[8];
-    int minutes = st_platform_setting("sleep_min", v, sizeof v) ? atoi(v) : 5;
-    if (s_sleep_cover || minutes <= 0 || lv_display_get_inactive_time(NULL) < (uint32_t)minutes * 60000u) {
+/* Lit as the finger lands, not as it lifts */
+static void touched(lv_event_t *e) {
+    (void)e;
+    st_platform_screen_on(true);
+}
+
+void st_ui_sleep(void) {
+    if (s_sleep_cover) {
         return;
     }
     s_sleep_cover = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(s_sleep_cover);
     lv_obj_set_size(s_sleep_cover, LV_PCT(100), LV_PCT(100));
     lv_obj_set_clickable(s_sleep_cover, true);
+    lv_obj_add_event_cb(s_sleep_cover, touched, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(s_sleep_cover, wake, LV_EVENT_RELEASED, NULL);
     st_platform_screen_on(false);
+}
+
+static void sleep_watch(lv_timer_t *t) {
+    (void)t;
+    char v[8];
+    int minutes = st_platform_setting("sleep_min", v, sizeof v) ? atoi(v) : 5;
+    if (minutes > 0 && lv_display_get_inactive_time(NULL) >= (uint32_t)minutes * 60000u) {
+        st_ui_sleep();
+    }
 }
 
 /* The keyboard's keys, taken in the LVGL task. The key that wakes the screen does nothing else, as the touch that

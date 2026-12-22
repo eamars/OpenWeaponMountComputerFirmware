@@ -35,6 +35,7 @@
 #include "st_platform.h"
 #include "st_remote.h"
 #include "st_theme.h"
+#include "st_ui.h"
 
 #define LVGL_WAIT_MS 3000
 
@@ -378,6 +379,36 @@ static void cmd_open(const char *path) {
     reply(o.ok ? "@ok open %s" : "@err no_page %s", path);
 }
 
+static void sleep_job(void *arg) {
+    (void)arg;
+    if (st_nav_current(NULL)) {                 /* not while the station starts: its pages catch the touch */
+        st_ui_sleep();
+    }
+}
+
+/* The middle of the page is touched, on whatever is there: it must not be pressed */
+#define SLEEP_STEP_MS 25
+static void cmd_sleep(int touch_ms) {
+    if (!lv_display_get_default() || !in_lvgl(sleep_job, NULL)) {
+        reply("@err busy");
+        return;
+    }
+    size_t n = (size_t)snprintf(s_reply, s_reply_size, "@ok sleep light=");
+    const int end = touch_ms < 0 ? 800 : touch_ms + 500;
+    TickType_t last = xTaskGetTickCount();
+    for (int at = 0; at <= end; at += SLEEP_STEP_MS) {
+        if (n + 8 < s_reply_size) {
+            n += (size_t)snprintf(s_reply + n, s_reply_size - n, "%s%d", at ? "," : "", st_board_light());
+        }
+        if (touch_ms >= 0 && at / SLEEP_STEP_MS == touch_ms / SLEEP_STEP_MS) {
+            st_touch_inject(true, ST_W / 2, ST_H / 2);
+        } else if (touch_ms >= 0 && at / SLEEP_STEP_MS == touch_ms / SLEEP_STEP_MS + 4) {
+            st_touch_inject(false, ST_W / 2, ST_H / 2);
+        }
+        vTaskDelayUntil(&last, pdMS_TO_TICKS(SLEEP_STEP_MS));
+    }
+}
+
 static void rot_job(void *arg) {
     lv_display_t *d = lv_display_get_default();
     bsp_display_rotate(d, *(int *)arg == 3 ? LV_DISPLAY_ROTATION_270 : LV_DISPLAY_ROTATION_90);
@@ -584,7 +615,7 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     if (argc == 0) {
         reply("@err empty");
     } else if (strcmp(argv[0], "help") == 0) {
-        reply("@ok help state snap tap swipe perf key open rot ls lastreset reboot power motion time beep kestrel weather "
+        reply("@ok help state snap tap swipe perf key open rot sleep ls lastreset reboot power motion time beep kestrel weather "
               "keyboard touch wifi ota");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
@@ -604,6 +635,8 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         cmd_open(argv[1]);
     } else if (strcmp(argv[0], "rot") == 0 && argc == 2) {
         cmd_rot(atoi(argv[1]));
+    } else if (strcmp(argv[0], "sleep") == 0) {
+        cmd_sleep(argc >= 2 ? atoi(argv[1]) : -1);
     } else if (strcmp(argv[0], "ls") == 0) {
         cmd_ls(argc >= 2 ? argv[1] : "");
     } else if (strcmp(argv[0], "power") == 0) {

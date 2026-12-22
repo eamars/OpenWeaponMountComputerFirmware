@@ -2,15 +2,14 @@
 
 #include <stdatomic.h>
 
-#include "bsp/esp-bsp.h"
 #include "esp_app_desc.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
 #include "freertos/task.h"
-#include "st_board.h"
 #include "st_c6.h"
+#include "st_platform.h"
 #include "st_start.h"
 #include "st_ui.h"
 
@@ -47,7 +46,7 @@ void starting_begin(void) {
 
 /* The panel stays dark until there is a whole frame to show */
 static void light(lv_event_t *e) {
-    bsp_display_brightness_set(st_board_brightness());
+    st_platform_screen_on(true);
     lv_display_remove_event_cb_with_user_data(lv_event_get_target(e), light, NULL);
     ESP_LOGI(TAG, "screen lit");
 }

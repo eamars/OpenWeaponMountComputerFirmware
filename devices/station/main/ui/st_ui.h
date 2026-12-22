@@ -10,3 +10,6 @@ void st_ui_prepare(void);
 
 /* The first page, or the match over it. In the LVGL task */
 void st_ui_start(void);
+
+/* The screen dark now, as when it was left untouched for Sleep after. In the LVGL task */
+void st_ui_sleep(void);

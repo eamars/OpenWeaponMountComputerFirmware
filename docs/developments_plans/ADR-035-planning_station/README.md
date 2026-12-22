@@ -1245,7 +1245,11 @@ Built before the Tab5 came (2026-12-21), proven on a PC and, for the shared code
 I2C bus: the INA226 at 0x41 with a 5 mOhm shunt, the RX8130CE clock at 0x32, the second I/O expander at 0x44 (the
 charger's enable, its 1 A select, the USB-A port's 5 V, the power-off line) and the BMI270 at 0x68. Built to Settings'
 proposal form (35.12) ahead of its board, so the owner can try it on the Tab5; the board follows what the owner keeps:
-- **Screen:** the skin, the brightness, and sleep after a time untouched; the touch that wakes it does nothing else.
+- **Screen:** the skin, the brightness, and sleep after a time untouched; the touch that wakes it does nothing else. The
+  light fades as the unit's does (ADR-031; the owner, 2026-12-22): out in 0.6 s, in within 0.25 s from the moment the
+  finger lands, at the start and to a new brightness too, evenly to the eye; a touch while it fades out turns it round
+  and presses nothing. Stepped by the station every 5 ms: the P4's own curve fade ran past the top at its first use after
+  a start and began again from the bottom, over and over.
 - **Sound:** a beep on the speaker, its volume.
 - **Power:** the battery's charge from its voltage (3.3 to 4.15 V a cell), its voltage and current, the charger at
   0.5 A (the default: less heat in the case) or 1 A, the USB-A port's 5 V for the keyboard, Switch off (asks first).

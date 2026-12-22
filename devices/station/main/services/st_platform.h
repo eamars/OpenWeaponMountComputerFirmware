@@ -175,10 +175,11 @@ bool st_platform_motion_calibrate(void);
 void st_platform_beep(int hz, int ms);
 void st_platform_set_volume(int percent);
 
-/* The screen: its brightness in percent */
+/* The screen: its brightness in percent; it fades to it */
 void st_platform_set_brightness(int percent);
 
-/* The screen lit (as bright as set) or dark, for Settings' Sleep after */
+/* The screen lit (as bright as set) or dark, for the start and Settings' Sleep after: it fades there, from wherever a
+ * fade under way has got to, and the pages go on meanwhile */
 void st_platform_screen_on(bool on);
 
 /* The firmware's version, "v1.5.0-140-g68dfcb3" */
