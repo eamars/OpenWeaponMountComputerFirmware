@@ -90,9 +90,9 @@ void tm_board_motor(int duty);
  * since last asked */
 bool tm_board_power_button(bool *pressed);
 
-/* The green light's pin on the power manager, high or low. The manager flashes it itself at a restart and in download
- * mode, whatever is set here */
-esp_err_t tm_board_led(bool high);
+/* The green light, off from the start. The power manager flashes it itself at a restart and in download mode, whatever
+ * is set here */
+esp_err_t tm_board_led(bool on);
 
 /* Off, by the power manager: the power button starts it again */
 void tm_board_power_off(void);

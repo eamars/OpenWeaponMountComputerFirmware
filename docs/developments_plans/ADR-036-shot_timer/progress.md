@@ -323,6 +323,7 @@ on the remote control counts LVGL's refreshes and how long each takes (`full`: t
   power-off (board 36.5's Off after is not built).
 
 **The green light** is one LED on the power manager's own pin (its LED_EN, on the StopWatch's schematic). The firmware
-can switch that pin (`led <0|1>`; the owner saw it follow, a second on and a second off). What the manager flashes by
+can switch it (`led <0|1>`; the owner saw it follow, a second on and a second off). It is lit while the pin is high, the
+chip's default, so it had been lit all the time the timer was on; it is now off from the start (the owner). What the manager flashes by
 itself, once at a restart and every 0.5 s in download mode, it cannot change: no firmware runs then. So a timer that
 looks off and flashes green is not off but in download mode: two quick presses of the red button, then one.

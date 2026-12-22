@@ -39,7 +39,8 @@ static const char *TAG = "tm_board";
  * nothing while on (bit 0); the hold into download mode at its longest, 4 s, clear of the Power menu's 1 s */
 #define PM1_BTN_SETTING     0x3F
 #define PM1_BTN_CFG_2       0x4A        /* bit 0: the double press ignored */
-#define PM1_PWR_ON_BITS     0x17        /* charge, DC-DC, LDO and the LED, as M5Stack's power-on */
+#define PM1_PWR_ON_BITS     0x07        /* charge, DC-DC and LDO, as M5Stack's power-on */
+#define PM1_LED_BIT         0x10        /* the green light, lit while high (its default) */
 #define PM1_SHUTDOWN        0xA1
 #define PM1_CHARGE_PIN      2           /* the charger's status on the manager's G2, low while charging */
 
@@ -206,7 +207,7 @@ static bool pmic_start(void) {
     }
     esp_err_t err = reg_write(s_pmic, PM1_I2C_CFG, 0x00);      /* no sleep between transfers */
     err |= reg_write(s_pmic, PM1_WDT_CNT, 0x00);                /* its watchdog off */
-    err |= reg_bits(s_pmic, PM1_PWR_CFG, PM1_PWR_ON_BITS, 0);
+    err |= reg_bits(s_pmic, PM1_PWR_CFG, PM1_PWR_ON_BITS, PM1_LED_BIT);
     err |= reg_bits(s_pmic, PM1_GPIO_FUNC0, 0, 0x03 << (PM1_CHARGE_PIN * 2));   /* G2 a plain pin */
     err |= reg_bits(s_pmic, PM1_GPIO_MODE, 0, 1u << PM1_CHARGE_PIN);             /* an input */
     err |= reg_write(s_pmic, PM1_BTN_CFG, PM1_BTN_SETTING);
@@ -245,8 +246,8 @@ bool tm_board_power_button(bool *pressed) {
     return (v & 0x01) != 0;
 }
 
-esp_err_t tm_board_led(bool high) {
-    return s_pmic_ok ? reg_bits(s_pmic, PM1_PWR_CFG, high ? 0x10 : 0, high ? 0 : 0x10) : ESP_ERR_INVALID_STATE;
+esp_err_t tm_board_led(bool on) {
+    return s_pmic_ok ? reg_bits(s_pmic, PM1_PWR_CFG, on ? PM1_LED_BIT : 0, on ? 0 : PM1_LED_BIT) : ESP_ERR_INVALID_STATE;
 }
 
 void tm_board_power_off(void) {
