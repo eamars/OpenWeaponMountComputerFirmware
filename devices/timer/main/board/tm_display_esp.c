@@ -262,7 +262,7 @@ esp_err_t tm_display_start(uint32_t lvgl_task_stack) {
     lvgl_port_cfg_t port = ESP_LVGL_PORT_INIT_CONFIG();
     esp_register_shutdown_handler(before_restart);
     port.task_stack = lvgl_task_stack;
-    port.task_affinity = 1;                 /* the audio's task has the other core */
+    port.task_affinity = 1;                 /* Wi-Fi has the other core; the sound's task goes before this one */
     err = lvgl_port_init(&port);
     if (err != ESP_OK) {
         return err;

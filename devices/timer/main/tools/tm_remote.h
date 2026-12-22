@@ -5,7 +5,8 @@
  *
  * Commands: help, state, snap, tap <x> <y> [ms], swipe <up|down>, lastreset, reboot; the board: power, off, i2c, reg <pm|ioe> <hex>,
  * bright <0-255>, vib <ms> [duty], touch <s>; the sound (ADR-036 step 3): beep [hz ms [vol [sine]]],
- * sweep <from_hz> <to_hz> <ms> [vol], listen <s> [line_db] (0 s stops), vol <0-100>, gain <db>, audio; the timer:
+ * sweep <from_hz> <to_hz> <ms> [vol], listen <s> [line_db] (0 s stops), vol <0-100>, gain <db>, audio (lost_ms: samples
+ * lost since the start; fetch_max_ms: the longest wait for them since the last `audio`, of 15 allowed); the timer:
  * face (its face in place of the check), check, button <blue|yellow> [hold], shot (a shot heard now), run (the run's
  * state and each shot's time from the beep), drill [clicks [every_ms]] (Start, then the timer's own clicks as shots,
  * at every multiple of every_ms from the beep: their times prove the timer's), timer <ipsc|prs> (in Ready); the

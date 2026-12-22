@@ -375,8 +375,9 @@ static void cmd_reg(const char *chip, const char *hex) {
 static void cmd_audio(void) {
     tm_audio_state_t a = tm_audio_state();
     reply("@ok audio up=%d listening=%d left_ms=%" PRIu32 " line_db=%.1f sounds=%" PRIu32 " floor_db=%.1f peak_db=%.1f "
-          "vol=%d gain_db=%.1f samples=%" PRIu64, a.up, a.listening, a.listen_left_ms, a.line_db, a.sounds, a.floor_db,
-          a.peak_db, a.out_volume, a.in_gain_db, a.samples);
+          "vol=%d gain_db=%.1f samples=%" PRIu64 " lost_ms=%" PRIu32 " fetch_max_ms=%.1f", a.up, a.listening, a.listen_left_ms, a.line_db, a.sounds, a.floor_db,
+          a.peak_db, a.out_volume, a.in_gain_db, a.samples, a.lost_ms,
+          tm_audio_fetch_max_us() / 1000.0f);
 }
 
 /* ---- the face ------------------------------------------------------------------------------------------------------- */

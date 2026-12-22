@@ -23,6 +23,7 @@
 #include "tm_board.h"
 #include "tm_display.h"
 #include "tm_face.h"
+#include "tm_log.h"
 #include "tm_network.h"
 #include "tm_platform.h"
 #include "tm_remote.h"
@@ -69,6 +70,7 @@ void app_main(void) {
     ESP_ERROR_CHECK(err);
     ESP_ERROR_CHECK(esp_event_loop_create_default());
 
+    tm_log_start();
     firmware_check_init();          /* how this firmware was booted: one installed over the air proves itself (ADR-029) */
 
     /* the remote control first, so a timer whose screen or sound fails can still be asked what failed */

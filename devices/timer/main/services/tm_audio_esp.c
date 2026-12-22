@@ -24,10 +24,13 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "tm_board.h"
+#include "tm_log.h"
 
 static const char *TAG = "tm_audio";
 
 #define BLOCK               480                 /* 10 ms of samples */
+#define DMA_BUFFERS         4                   /* 5 ms each: a fetch later than 15 ms loses the oldest */
+#define DMA_SAMPLES         (BLOCK / 2)
 #define CLIP                32700
 #define HOLD_SAMPLES        (TM_AUDIO_RATE / 20)    /* a sound ends 50 ms after its last sample over the line */
 #define RAMP_SAMPLES        (TM_AUDIO_RATE / 400)   /* a beep's edges, 2.5 ms, so it starts and ends without a click */
@@ -42,6 +45,9 @@ static const char *TAG = "tm_audio";
 #define CLICK_SAMPLES       (TM_AUDIO_RATE / 100)   /* a drill's click: 10 ms of the beep's tone */
 #define TASK_STACK          6144
 #define TASK_PRIO           18
+/* Not Wi-Fi's core: its task goes before any other there, and joining a network held a fetch up for 40 ms. On this one
+ * the sound goes before the screen's drawing */
+#define TASK_CORE           1
 
 static i2s_chan_handle_t s_tx;
 static i2s_chan_handle_t s_rx;
@@ -77,17 +83,28 @@ static atomic_uint s_drill_every;
 static atomic_uint s_listen_ms;         /* asked: how long to listen, from the next block */
 static atomic_bool s_listen_new;
 
+static atomic_uint s_fetch_max_us;      /* the longest between two fetches since tm_audio_fetch_max_us */
+static atomic_uint s_overrun;           /* buffers the driver dropped, not fetched in time, since the last fetch */
+
 static float db(float v) {
     return v > 0.5f ? 20.0f * log10f(v / 32768.0f) : -120.0f;
 }
 
 /* ---- the codec ------------------------------------------------------------------------------------------------------ */
 
+static bool overrun_cb(i2s_chan_handle_t rx, i2s_event_data_t *event, void *ctx) {
+    (void)rx;
+    (void)event;
+    (void)ctx;
+    atomic_fetch_add(&s_overrun, 1);
+    return false;
+}
+
 static esp_err_t i2s_start(void) {
     i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
     chan.auto_clear = true;                     /* silence, not the last block again, when nothing is written */
-    chan.dma_desc_num = 4;
-    chan.dma_frame_num = BLOCK / 2;
+    chan.dma_desc_num = DMA_BUFFERS;
+    chan.dma_frame_num = DMA_SAMPLES;
     esp_err_t err = i2s_new_channel(&chan, &s_tx, &s_rx);
     if (err != ESP_OK) {
         return err;
@@ -107,6 +124,10 @@ static esp_err_t i2s_start(void) {
     err = i2s_channel_init_std_mode(s_tx, &std);
     if (err == ESP_OK) {
         err = i2s_channel_init_std_mode(s_rx, &std);
+    }
+    if (err == ESP_OK) {
+        const i2s_event_callbacks_t cbs = {.on_recv_q_ovf = overrun_cb};
+        err = i2s_channel_register_event_callback(s_rx, &cbs, NULL);
     }
     return err;
 }
@@ -242,7 +263,7 @@ typedef struct {
 static void sound_end(listen_t *l) {
     float peak_db = db((float)l->peak);
     uint32_t t_ms = (uint32_t)((l->s0 - l->start) * 1000 / TM_AUDIO_RATE);
-    ESP_LOGI(TAG, "sound t=%" PRIu32 " at=%" PRIu64 " peak=%.1f rise_us=%" PRIu32 " clip_ms=%.1f len_ms=%" PRIu32, t_ms,
+    tm_log(TAG, "sound t=%" PRIu32 " at=%" PRIu64 " peak=%.1f rise_us=%" PRIu32 " clip_ms=%.1f len_ms=%" PRIu32, t_ms,
              l->s0 * 1000 / TM_AUDIO_RATE, peak_db,
              (uint32_t)((l->peak_at - l->s0) * 1000000 / TM_AUDIO_RATE), l->clips * 1000.0f / TM_AUDIO_RATE,
              (uint32_t)((l->last_above - l->s0) * 1000 / TM_AUDIO_RATE));
@@ -291,7 +312,7 @@ static void listen_block(listen_t *l, const int16_t *in, int n, uint64_t first) 
         s_state.floor_db = db(sqrtf((float)(l->sum_sq / l->sec_n)));
         s_state.peak_db = db((float)l->sec_peak);
         if (l->on) {
-            ESP_LOGI(TAG, "floor rms=%.1f peak=%.1f", s_state.floor_db, s_state.peak_db);
+            tm_log(TAG, "floor rms=%.1f peak=%.1f", s_state.floor_db, s_state.peak_db);
         }
         l->sum_sq = 0;
         l->sec_peak = 0;
@@ -337,12 +358,41 @@ static void onset_found(const onset_t *o, listen_t *l) {
         s_beep_cb(at, s_beep_ctx);
     }
     uint32_t t_ms = l->on && at >= l->start ? (uint32_t)((at - l->start) * 1000 / TM_AUDIO_RATE) : 0;
-    ESP_LOGI(TAG, "beep t=%" PRIu32 " hz=%" PRIu32 " ms=%" PRIu32 " heard=%d late_ms=%.1f mic=%.1f", t_ms, o->hz,
+    tm_log(TAG, "beep t=%" PRIu32 " hz=%" PRIu32 " ms=%" PRIu32 " heard=%d late_ms=%.1f mic=%.1f", t_ms, o->hz,
              o->ms, heard, s_late * 1000.0f / TM_AUDIO_RATE, db((float)peak));
 }
 
 /* ---- the task ------------------------------------------------------------------------------------------------------- */
 
+/* What the microphone gave, in order: the clock goes on by it, and it is listened to */
+static void hear(listen_t *l, onset_t *o, const int16_t *in, uint32_t n) {
+    uint64_t first = s_state.samples;
+    s_state.samples += n;
+    listen_block(l, in, (int)n, first);
+    if (o->on) {
+        uint32_t take = ONSET_WINDOW - o->n < n ? ONSET_WINDOW - o->n : n;
+        memcpy(&s_onset[o->n], in, take * sizeof in[0]);
+        o->n += take;
+        if (o->n >= ONSET_WINDOW) {
+            o->on = false;
+            onset_found(o, l);
+        }
+    }
+}
+
+/* Samples dropped before they were fetched, as silence: a sound in them is not heard, but every time after them is right */
+static void hear_lost(listen_t *l, onset_t *o, uint32_t lost) {
+    static const int16_t SILENCE[BLOCK];
+    s_state.lost_ms += lost * 1000 / TM_AUDIO_RATE;
+    tm_log(TAG, "lost ms=%" PRIu32 " at=%" PRIu64, lost * 1000 / TM_AUDIO_RATE, s_state.samples * 1000 / TM_AUDIO_RATE);
+    while (lost) {
+        uint32_t n = lost < BLOCK ? lost : BLOCK;
+        hear(l, o, SILENCE, n);
+        lost -= n;
+    }
+}
+
+/* It waits for the microphone and for nothing else that can be slow: its lines go through tm_log, what it hears is posted */
 static void audio_task(void *arg) {
     (void)arg;
     static int16_t in[BLOCK];
@@ -350,42 +400,43 @@ static void audio_task(void *arg) {
     tone_t tone = {0};
     listen_t l = {0};
     onset_t o = {0};
+    int64_t fetched_us = 0;
     for (;;) {
         size_t got = 0;
         if (i2s_channel_read(s_rx, in, sizeof in, &got, 100) != ESP_OK || got == 0) {
             continue;
         }
-        int n = (int)(got / sizeof in[0]);
-        uint64_t first = s_state.samples;
-        s_state.samples += (uint64_t)n;
+        const uint32_t n = got / sizeof in[0], overrun = atomic_exchange(&s_overrun, 0);
+        const int64_t now = esp_timer_get_time();
+        if (fetched_us) {                       /* the first fetch: what was dropped before it is no loss */
+            const uint32_t late = (uint32_t)(now - fetched_us);
+            if (late > atomic_load(&s_fetch_max_us)) {
+                atomic_store(&s_fetch_max_us, late);
+            }
+            if (overrun) {
+                hear_lost(&l, &o, overrun * DMA_SAMPLES);
+            }
+        }
+        fetched_us = now;
 
         if (atomic_exchange(&s_listen_new, false)) {
             uint32_t ms = atomic_load(&s_listen_ms);
             l.on = ms > 0;
-            l.start = first;
-            l.end = first + (uint64_t)ms * TM_AUDIO_RATE / 1000;
+            l.start = s_state.samples;
+            l.end = l.start + (uint64_t)ms * TM_AUDIO_RATE / 1000;
             l.line = (int32_t)(32768.0f * powf(10.0f, s_state.line_db / 20.0f));
             l.in_sound = false;
             s_state.sounds = 0;
             s_state.listening = l.on;
         }
-        listen_block(&l, in, n, first);
-        if (o.on) {
-            uint32_t take = ONSET_WINDOW - o.n < (uint32_t)n ? ONSET_WINDOW - o.n : (uint32_t)n;
-            memcpy(&s_onset[o.n], in, take * sizeof in[0]);
-            o.n += take;
-            if (o.n >= ONSET_WINDOW) {
-                o.on = false;
-                onset_found(&o, &l);
-            }
-        }
+        hear(&l, &o, in, n);
         if (l.on && s_state.samples >= l.end) {
             if (l.in_sound) {
                 sound_end(&l);
             }
             l.on = false;
             s_state.listening = false;
-            ESP_LOGI(TAG, "listen done sounds=%" PRIu32, s_state.sounds);
+            tm_log(TAG, "listen done sounds=%" PRIu32, s_state.sounds);
         }
         s_state.listen_left_ms = l.on ? (uint32_t)((l.end - s_state.samples) * 1000 / TM_AUDIO_RATE) : 0;
 
@@ -422,19 +473,19 @@ static void audio_task(void *arg) {
                 tone.done = tone_total(&tone.req);
             }
             uint32_t hz = tone_hz(&tone);
-            tone_fill(&tone, out, n);
+            tone_fill(&tone, out, (int)n);
             size_t wrote = 0;
             i2s_channel_write(s_tx, out, (size_t)n * sizeof out[0], &wrote, 50);
             if (tone.req.sweep) {
                 int32_t p = 0;
-                for (int i = 0; i < n; i++) {
+                for (uint32_t i = 0; i < n; i++) {
                     int32_t a = in[i] < 0 ? -(int32_t)in[i] : in[i];
                     p = a > p ? a : p;
                 }
                 tone.sweep_acc_peak = (float)p > tone.sweep_acc_peak ? (float)p : tone.sweep_acc_peak;
-                tone.sweep_acc_n += (uint32_t)n;
+                tone.sweep_acc_n += n;
                 if (tone.sweep_acc_n >= SWEEP_REPORT) {
-                    ESP_LOGI(TAG, "sweep hz=%" PRIu32 " mic=%.1f", hz, db(tone.sweep_acc_peak));
+                    tm_log(TAG, "sweep hz=%" PRIu32 " mic=%.1f", hz, db(tone.sweep_acc_peak));
                     int k = atomic_load(&s_sweep_n);
                     if (k < TM_SWEEP_POINTS) {
                         s_sweep[k] = (tm_sweep_point_t){.hz = (uint16_t)hz, .db = db(tone.sweep_acc_peak)};
@@ -558,6 +609,10 @@ float tm_audio_level(void) {
     return db((float)atomic_exchange(&s_level, 0));
 }
 
+uint32_t tm_audio_fetch_max_us(void) {
+    return atomic_exchange(&s_fetch_max_us, 0);
+}
+
 uint64_t tm_audio_samples(void) {
     return s_state.samples;
 }
@@ -582,7 +637,7 @@ esp_err_t tm_audio_start(void) {
         return err;
     }
     s_state.up = true;
-    if (xTaskCreatePinnedToCore(audio_task, "tm_audio", TASK_STACK, NULL, TASK_PRIO, NULL, 0) != pdPASS) {
+    if (xTaskCreatePinnedToCore(audio_task, "tm_audio", TASK_STACK, NULL, TASK_PRIO, NULL, TASK_CORE) != pdPASS) {
         s_state.up = false;
         return ESP_ERR_NO_MEM;
     }

@@ -11,6 +11,7 @@
 #include "freertos/queue.h"
 #include "lvgl.h"
 #include "tm_audio.h"
+#include "tm_log.h"
 #include "tm_board.h"
 #include "tm_check.h"
 #include "tm_platform.h"
@@ -46,7 +47,7 @@ static int64_t s_blue_down_us;          /* while Blue is down: when it went down
 
 static void post(const ev_t *e) {
     if (s_queue && xQueueSend(s_queue, e, 0) != pdTRUE) {
-        ESP_LOGW(TAG, "the run's queue is full: an event dropped");
+        tm_log(TAG, "the run's queue is full: an event dropped");
     }
 }
 
@@ -58,7 +59,7 @@ static void button_cb(tm_button_id_t button, bool pressed, int64_t at_us, void *
     ev_t edge = {.kind = EV_EDGE, .sample = tm_audio_samples()};
     post(&edge);
     if (pressed) {                      /* its moment on the clock of the log's sounds */
-        ESP_LOGI(TAG, "press %s at=%llu", button == TM_BUTTON_ID_BLUE ? "blue" : "yellow",
+        tm_log(TAG, "press %s at=%llu", button == TM_BUTTON_ID_BLUE ? "blue" : "yellow",
                  (unsigned long long)(edge.sample * 1000 / TM_AUDIO_RATE));
         ev_t e = {.kind = EV_BUTTON, .button = button == TM_BUTTON_ID_BLUE ? TM_BUTTON_BLUE : TM_BUTTON_YELLOW};
         post(&e);

@@ -1180,6 +1180,9 @@ def timer_drill_string(session: Session, timer: str, clicks: int, every_ms: int,
         session.failures.append(f"{timer}: the string did not end with a result (state={run.get('state')})")
     if len(got) != clicks:
         session.failures.append(f"{timer}: {len(got)} shots for {clicks} clicks (the timer's own beeps are no shots)")
+    lost = [m.group(1) for line in session.lines[start:] if (m := re.search(r"tm_audio: lost ms=(\d+)", line))]
+    if lost:
+        session.failures.append(f"{timer}: the microphone's samples lost, {' + '.join(lost)} ms")
     if any(abs(e) > TIMER_DRILL_TOLERANCE_MS for e in errors):
         session.failures.append(f"{timer}: a shot's time off its click's by more than {TIMER_DRILL_TOLERANCE_MS} ms")
     if timer == "prs":                      # Time, called when it is: the long beep against the start's

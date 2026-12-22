@@ -441,7 +441,7 @@ after, the bolt while it charges, an update as Settings' first row, and the vers
 **On the StopWatch**, each page as the board draws it, in the owner's skin:
 - Remote control off and on again, on only after its question; Back from either question changes nothing. Wi-Fi off and on.
 - Dark after at 1 min: awake at 56 s, dark at 64 s; kept over a restart; put back to 5 min.
-- `timer_drill` did not pass: see the fault below. It is not from these pages.
+- `timer_drill` did not pass on them, by a fault older than these pages (below); it does since that was fixed.
 
 **On a PC only**, by touch through LVGL: Forget, the set-up code and its page closing once a network is given, the set-up
 time over, an update offered, a version that did not start, never dark, dark and off due together (it goes off). The code
@@ -456,17 +456,37 @@ as drawn reads right in all three skins (a decoder's reading of the picture).
 **Found on the way:** the scroll mark was bright along its whole length, so it never said where a list was. It set the part
 of LVGL's arc that is not drawn; now it moves.
 
-**A fault found by the drill, older than these pages, open: the timer loses 10 to 35 ms of sound now and then.** Every
-time of a run is counted in the microphone's samples, so from such a moment on a string's times are off by it.
-- Seen as five shots 9 ms late where every other string has them 1 ms early, and as shots 3 to 5 of another. The log's
-  line for each second of samples then came 1010 ms after the last one, not 1000.
-- By that line in every log kept: 3 times in 8 drills before these pages were built, twice in 4 after; the first at 19:19
-  the same day. About once in 7 minutes of listening.
-- The sound's buffers hold 20 ms (4 of 240 samples), so whatever keeps its task waiting longer loses samples. What
-  does is not known yet.
-- The fix to try: keep what the microphone gives in a longer buffer, filled as it arrives, and count what is lost, so a
-  loss is never silent. `timer_drill` then fails on any.
+**A fault found by the drill, older than these pages: the timer lost 10 to 35 ms of sound now and then.** Every time of a
+run is counted in the microphone's samples, so from such a moment on a string's times were off by it: five shots 9 ms
+late where every other string has them 1 ms early. Fixed the same day; see below.
 
 **Two drills also counted a shot too many:** one tick each at -25 dB. A drill lowers the line to -27 dB to hear its own
 clicks; seconds with nothing of the timer's in them had such ticks too, at random, and nothing follows its clicks (six
 seconds that held the same moment after a click read the room's floor, -57 dB). They are the room's.
+
+## The sound lost now and then (2026-12-22)
+
+The microphone's samples wait in 20 ms of buffers, so the sound's task must fetch them at least every 15; it does every 10.
+Two things made it wait longer. A probe in the driver's own overflow call, which noted who had each processor core, found
+them:
+
+1. **Its own lines in the log.** The task wrote them to the USB console itself, and a console whose PC is slow to read
+   makes its writer wait: 44 ms was seen, both cores idle. Only with a PC reading the log; with the port shut nothing was
+   lost in 38 s. Now it hands its lines to a task that writes them (`tm_log`), as the buttons' timer does.
+2. **Wi-Fi joining a network.** Its task goes before every other on its core, which was the sound's core too: 2 joins of 8
+   lost 15 ms each, with waits of 30 and 40 ms. No PC is needed for this one, and away from its network the timer tries to
+   join for its first ten minutes. The sound now has the other core, where it goes before the drawing.
+
+Should samples be lost all the same, the clock goes on over them as silence, so the times after them stay right; the log
+says `lost ms=`, `audio` counts them (`lost_ms=`, and `fetch_max_ms=`, the longest wait since it was last asked), and
+`timer_drill` fails.
+
+| The same 40 s of load: a drill, pages, Wi-Fi off and on, the console blocked, an update check | Before | After |
+|---|---|---|
+| Lost with the console blocked for 5 s | 1642 ms | 0 |
+| Lost in all the rest, and at start | up to 15 ms a time | 0 |
+| The longest wait for a fetch, of 15 ms allowed | 44 ms before the console was blocked, over a second after | 10.0 ms |
+| The longest while joining a network, 8 times | 40 ms | 10.2 ms |
+
+`timer_drill` PASS twice on this build (70 shots, each 1 ms from its click; Time 10 ms early), and `timer_bringup` PASS. A
+whole frame with her takes 39.3 ms, 38.6 before the sound shared the drawing's core.

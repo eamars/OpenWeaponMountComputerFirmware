@@ -8,6 +8,8 @@
  *   beep t=<ms> hz=<hz> ms=<ms> heard=<0|1> late_ms=<from its write> mic=<dBFS>
  *                                         100 ms after a beep's write: where the microphone heard it (its moment, as
  *                                         the run takes it), or, not heard, the last heard beep's lateness after the write
+ *   lost ms=<ms> at=<ms>                  samples dropped before they were fetched: the clock goes on over them, so the
+ *                                         times after them are right, but a sound in them is not heard
  *   sweep hz=<hz> mic=<dBFS>              every 50 ms of a sweep: what the microphone hears of the speaker
  */
 #pragma once
@@ -36,6 +38,7 @@ typedef struct {
     int out_volume;         /* 0 to 100 */
     float in_gain_db;
     uint64_t samples;       /* read since start: the sample clock */
+    uint32_t lost_ms;       /* of them, dropped before they were fetched, in all */
 } tm_audio_state_t;
 
 /* A sound heard, for the timer's own use (the run's task) */
@@ -79,5 +82,9 @@ uint64_t tm_audio_samples(void);
 
 /* The loudest sample heard since the last call, dBFS (one reader: the Microphone page) */
 float tm_audio_level(void);
+
+/* The longest between two fetches of samples since the last call, in microseconds (one reader: the remote control). It is
+ * 10 ms as a rule; more than 15 can lose some */
+uint32_t tm_audio_fetch_max_us(void);
 
 tm_audio_state_t tm_audio_state(void);
