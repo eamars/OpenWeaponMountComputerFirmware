@@ -80,6 +80,10 @@ void st_nav_list(lv_obj_t *list, lv_obj_t *shown);
  * touch changes changes in its place: a list keeps the order it opened with until the page is left. */
 bool st_nav_again(void);
 
+/* While a page is built: whether it is come back to from a page opened over it. It was never left, so what the shooter
+ * set on it is still set. */
+bool st_nav_returned(void);
+
 /* While a page is built: a part of it made by its own function, make(box, arg), into a box the page's size (so its
  * objects are placed as on the page), in parent. Returns its handle for st_nav_part_again, or -1 when it could not be
  * a part (within another, or too many): then it is made as the page's own. */

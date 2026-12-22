@@ -1,7 +1,8 @@
 /*
- * 35.29 The resolver: one target's holds, large, and what they stand on under them, each changed in its place. The wind is
- * the one in use until it is changed here; it is then a question (What if), which no other page takes and which is gone
- * when the page is left. Nothing of it goes to the rifle: what is sent is a stage or a list from Targets.
+ * 35.29 The resolver: one target's holds, large, and what they stand on under them, each changed in its place. The wind
+ * is the one in use until it is changed here; it is then a question (What if), which no other page takes and which is
+ * gone when the page is left. A page opened from it (the angle, Weather, Rifles) does not leave it. Nothing of it goes
+ * to the rifle: what is sent is a stage or a list from Targets.
  *
  * A step or the ring changes the numbers where they stand, so the button under the finger stays; a number typed makes the
  * page's body again, as on every page with a field.
@@ -435,10 +436,12 @@ static void key(uint32_t k) {
 
 static void build(lv_obj_t *scr, int arg) {
     char title[80] = "Resolver", rifle[40], line[64], v[16] = "";
-    if (!st_nav_again()) {                      /* opened: the wind in use, and the range typed at once */
-        s.what_if = false;
-        s.from_target = s.opened;
-        s.opened = false;
+    if (!st_nav_again()) {
+        if (!st_nav_returned()) {               /* opened: the wind in use, for the target it was opened from */
+            s.what_if = false;
+            s.from_target = s.opened;
+            s.opened = false;
+        }                                       /* either way the range is typed at once */
         st_number_open(&s.n, st_platform_keyboard() ? F_RANGE : -1);
     }
     st_nav_watch(scr, st_holds_ready, 500);

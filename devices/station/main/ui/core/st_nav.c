@@ -16,6 +16,7 @@
 typedef struct {
     const st_page_t *page;
     int arg;
+    bool built;                 /* it has been on the screen: built again, it is one come back to */
 } entry_t;
 
 static entry_t s_stack[STACK_MAX];
@@ -33,6 +34,7 @@ static bool s_keys_in_use;
 static void (*s_modal)(uint32_t key);         /* what is open over the page takes the keys */
 static bool s_on_row;                           /* Tab put the keys on the actions: the arrows move between them */
 static bool s_again;                         /* the page being built is made again in its place, not opened */
+static bool s_returned;                      /* the page being built is come back to, from one opened over it */
 static bool s_page_moved;                   /* the page's own key moved what is picked: the focus goes with it */
 
 /* A page's parts (st_nav_part): each made by its own function, and made again on its own */
@@ -255,6 +257,8 @@ static void build_page(void) {
     s_n_focus = 0;
     s_at = -1;
     s_again = again;
+    s_returned = top->built && !again;
+    top->built = true;
     st_frame_begin(s_base);
     uint32_t from = st_quiet_begin(s_scr);      /* its objects marked once each, where they are */
     top->page->build(s_scr, top->arg);
@@ -550,12 +554,17 @@ bool st_nav_again(void) {
     return s_again;
 }
 
+bool st_nav_returned(void) {
+    return s_returned;
+}
+
 void st_nav_refresh(void) {
     rebuild();
 }
 
 void st_nav_replace(int arg) {
     s_stack[s_depth - 1].arg = arg;
+    s_stack[s_depth - 1].built = false;
     rebuild();
 }
 

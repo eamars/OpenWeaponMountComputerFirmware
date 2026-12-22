@@ -123,6 +123,9 @@ together (the Tab5, its battery, the keyboard and the GNSS module), designed and
   station later, with Settings' board.
 - 2026-12-23, on the shot timer: "I'm happy to close, and handle the rest in the ADR-035." ADR-036 is closed with the
   timer built and proven at the desk; its checks at a range and in the owner's hands are this ADR's.
+- 2026-12-23, on the wind and the directions: "I will add the m5 stack GNSS module later, so the wind bearing and
+  directional measurement can be performed using the IMU and magnetometer later. The design should support both
+  manual, and automatic measurement."
 
 ## What we know
 
@@ -502,7 +505,9 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
     ring, as on a stage's ranges (35.3): the side picked is a disc under its hour, joined to the arrow that comes in
     (the owner, the same day: the arrow alone was too small).
   - **Now, or what if.** The wind in use on Weather until it is changed here; then it is a question that no other page
-    takes, says so by the answer, and is gone when the page is left. Now puts the wind in use back.
+    takes, says so by the answer, and is gone when the page is left. Now puts the wind in use back. A page opened from
+    it (the angle, Weather, Rifles) does not leave it: back from one, the question still stands (2026-12-23; until then
+    a wind set by hand was dropped without a word).
   - **No Send.** The rifle holds one stage at a time: a question sent in the middle of a match would replace the stage
     about to be shot.
   - **From a target:** its Holds, on a stage's ranges or a list by hand, opens the page with its range, angle and plate
@@ -824,6 +829,13 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   (the BMI270), as the unit's come from its gyro; the inclination from gravity. An aim replaces a typed direction, and
   each row says which it is. A target not aimed is taken on T1's line, as on the unit's reference. Paper and field
   are one page, with no mode to switch (the owner, 2026-12-17).
+- **Enter goes down the column typed into** (2026-12-23): from a range to the next target's range, from a direction to
+  the next direction; so do Next and the up and down arrows. A direction is typed after a tap on it. Until then Enter
+  went from a range to the same target's direction, and four ranges typed one after another left the second as the
+  first target's direction, which turned the wind on the whole stage.
+- **By hand or measured, one place each** (the owner, 2026-12-23): a target's direction, the wind and north are each
+  kept once, and either way of giving one replaces the other. Measured by the station, they come in where they do now:
+  Aim for a target and for the wind, and north, which the GNSS module's compass would give in place of the shooter.
 - **Directions are shown as on the unit** (the owner, 2026-12-17): magnetic bearings, no declination, an N on From
   above. The Tab5 has no magnetometer, so north is given, two ways: **Line up with the rifle**, the station laid
   beside the rifle pointing the same way as the bore, takes the unit's compass heading (the owner's idea, 2026-12-17);
@@ -1821,7 +1833,8 @@ What the station does today, what it still lacks, what each open part waits for 
 - The unit's link kept open while it is dark: a change to the unit's firmware, open to discussion (the owner,
   2026-12-19).
 - North from the M5Stack GNSS module's compass (its BMM150), once one is fitted: its own ADR, with its calibration
-  done as the unit's (ADR-025).
+  done as the unit's (ADR-025). It has to settle which holds, a wind's direction aimed into with the station or the
+  Kestrel's next reading: today the newest replaces the other, and the page does not say that a wind was aimed.
 - The station as its units' update host at a match (ADR-015's local host).
 - The camera.
 - Mounts beyond the hands and a bag: a tripod (the Tab5's own 1/4" nut, under the keyboard) and straps, with the

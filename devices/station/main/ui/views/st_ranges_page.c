@@ -270,22 +270,29 @@ static void keep_typed(void) {
     }
 }
 
-static void go_row(int row) {
+static void go_row(int row, int field) {
     keep_typed();
     st_stage_t st;
     st_data_stage(s_t.stage, &st);
     s_t.open = (row + st.n + 1) % (st.n + 1);           /* the targets, then the wind */
-    st_number_open(&s_t.n, wind_open(&st) ? -1 : F_RANGE);
+    st_number_open(&s_t.n, wind_open(&st) ? -1 : field);
     st_nav_refresh();
 }
 
+/* To the row before or after, in the column typed into: ranges are read out one after another, and so are directions */
+static void step_row(int by) {
+    st_stage_t st;
+    st_data_stage(s_t.stage, &st);
+    go_row(s_t.open + by, !wind_open(&st) && s_t.n.field == F_DIRECTION ? F_DIRECTION : F_RANGE);
+}
+
 static void open_row(void *arg) {
-    go_row((int)(intptr_t)arg);
+    go_row((int)(intptr_t)arg, F_RANGE);
 }
 
 static void next_tap(void *arg) {
     (void)arg;
-    go_row(s_t.open + 1);
+    step_row(1);
 }
 
 static void field_tap(void *arg) {
@@ -307,14 +314,11 @@ static void type_key(uint32_t key) {
     if (key == LV_KEY_ESC) {
         st_number_clear(&s_t.n);                        /* the value as it was */
     } else if (key == LV_KEY_ENTER) {
-        if (!wind && s_t.n.field != F_RANGE) {          /* the range, then its direction, then the next target */
-            go_row(s_t.open + 1);
+        if (!wind) {
+            step_row(1);
             return;
         }
         keep_typed();
-        if (!wind) {
-            st_number_open(&s_t.n, F_DIRECTION);
-        }
     }
     st_nav_refresh();
 }
@@ -565,7 +569,7 @@ static bool key_targets(uint32_t key, int stage) {
         return true;
     }
     if (key == LV_KEY_UP || key == LV_KEY_DOWN) {
-        go_row(s_t.open + (key == LV_KEY_UP ? -1 : 1));
+        step_row(key == LV_KEY_UP ? -1 : 1);
         return true;
     }
     if ((key == LV_KEY_LEFT || key == LV_KEY_RIGHT) && wind_open(&st)) {     /* 0:30 round the clock */
