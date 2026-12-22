@@ -96,7 +96,19 @@ const tm_shot_t *tm_run_last(const tm_run_t *r);
 /* What the run is told */
 /* A press, as it goes down; held: the same press still down 1 s later (it matters only for PRS's Stop) */
 void tm_run_button(tm_button_t button, bool held);
-void tm_run_sound(uint64_t at_sample);                 /* a sound heard, never the timer's own beep */
+/* A sound over the gun's line, its peak in dBFS; never the timer's own beep */
+void tm_run_sound(uint64_t at_sample, float peak_db);
+/* A button pressed or let go by a hand: its click is at the microphone. A sound at that moment is a shot only when it
+ * is louder than any click, as an unsuppressed gun's is */
+void tm_run_pressed(uint64_t at_sample);
+
+/* The last sound over the line, whatever the state: what the Microphone page shows */
+typedef struct {
+    uint32_t n;                     /* one more with each */
+    float peak_db;
+    bool counts;                    /* a shot, in a run */
+} tm_heard_t;
+const tm_heard_t *tm_run_heard(void);
 void tm_run_beep_started(uint64_t at_sample);          /* the beep's first sample, as the microphone heard it */
 void tm_run_tick(void);                                /* the clock: call every 10 to 50 ms */
 

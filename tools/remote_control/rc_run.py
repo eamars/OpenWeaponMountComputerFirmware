@@ -141,6 +141,7 @@ REPLY_PREFIXES = {
     "timer": "@ok timer ",
     "perf": "@ok perf",
     "analog": "@ok analog",
+    "gun": "@ok gun",
     "her": "@ok her",
 }
 FAILURE_MARKERS = (
@@ -1208,7 +1209,8 @@ def timer_restart(session: Session) -> dict:
 def scenario_timer_hands(session: Session):
     """The timer told apart from its shooter's hands (ADR-036), on a StopWatch with a person beside it, under a minute:
     in an IPSC string, presses of Yellow (which do nothing there) and claps: the claps count, no press does; then in a
-    PRS stage, each press of Yellow is one hit and nothing more. The person checks the claps against `counted`."""
+    PRS stage, each press of Yellow is one hit and nothing more. For the gun set (`gun`): on the quieter two a press is
+    heard and must not count. The person checks the claps against `counted`."""
     clean = lambda line: re.sub(r"\x1b\[[0-9;]*m", "", line)
     presses = lambda start: [int(m.group(1)) for line in session.lines[start:]
                              if (m := re.search(r"press yellow at=(\d+)", clean(line)))]
@@ -1231,8 +1233,8 @@ def scenario_timer_hands(session: Session):
           f"at_a_press={at_press}")
     if len(pressed) < 5:
         session.failures.append(f"too few presses seen ({len(pressed)})")
-    if at_press:
-        session.failures.append(f"a press heard as a shot: {at_press}")
+    if counted != len(sounds) - len(at_press):
+        session.failures.append(f"{counted} shots for {len(sounds)} sounds, {len(at_press)} of them presses")
     if counted == 0:
         session.failures.append("no clap counted")
 

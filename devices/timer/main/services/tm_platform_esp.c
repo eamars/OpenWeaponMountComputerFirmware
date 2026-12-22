@@ -152,6 +152,14 @@ bool tm_platform_settings_load(tm_settings_t *s, const tm_settings_t *defaults, 
     return load_config_grown(SETTINGS_NS, s, defaults, size, 8) == ESP_OK;
 }
 
+void tm_platform_shot_line(float line_db) {
+    tm_audio_listen(24 * 3600, line_db);
+}
+
+float tm_platform_level(void) {
+    return tm_audio_level();
+}
+
 /* ---- the buzz ------------------------------------------------------------------------------------------------------- */
 
 static esp_timer_handle_t s_buzz_off;

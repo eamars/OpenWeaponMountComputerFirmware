@@ -31,6 +31,35 @@ static uint32_t ms_since(uint64_t from, uint64_t now) {
     return now > from ? (uint32_t)((now - from) * 1000 / TM_SAMPLE_RATE) : 0;
 }
 
+/* A button's click comes 3 to 14 ms before the press or the let-go is read (measured, 61 of them) */
+#define PRESS_BEFORE_MS     25
+#define PRESS_AFTER_MS      10
+#define PRESSES_KEPT        8       /* a sound is told some 50 ms after it began: other presses may have come since */
+
+static uint64_t s_pressed[PRESSES_KEPT];    /* on the sample clock (0: none) */
+static unsigned s_pressed_next;
+static tm_heard_t s_heard;
+
+void tm_run_pressed(uint64_t at_sample) {
+    s_pressed[s_pressed_next] = at_sample;
+    s_pressed_next = (s_pressed_next + 1) % PRESSES_KEPT;
+}
+
+static bool at_a_press(uint64_t at_sample) {
+    for (unsigned i = 0; i < PRESSES_KEPT; i++) {
+        uint64_t p = s_pressed[i];
+        if (p && (at_sample < p ? ms_since(at_sample, p) <= PRESS_BEFORE_MS
+                                : ms_since(p, at_sample) <= PRESS_AFTER_MS)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+const tm_heard_t *tm_run_heard(void) {
+    return &s_heard;
+}
+
 /* The wait before the beep, by the timer's Start setting */
 static void start_window(void) {
     const tm_settings_t *st = tm_settings();
@@ -260,7 +289,12 @@ void tm_run_beep_started(uint64_t at_sample) {
     changed();
 }
 
-void tm_run_sound(uint64_t at_sample) {
+void tm_run_sound(uint64_t at_sample, float peak_db) {
+    bool counts = peak_db >= tm_gun_line_db(TM_GUN_UNSUPPRESSED) || !at_a_press(at_sample);
+    s_heard = (tm_heard_t){.n = s_heard.n + 1, .peak_db = peak_db, .counts = counts};
+    if (!counts) {
+        return;
+    }
     bool running = s_run.state == TM_STATE_RUNNING;
     bool after_time = s_run.state == TM_STATE_READY && s_run.has_result && at_sample < s_run.late_until;
     if ((!running && !after_time) || at_sample < s_run.beep_sample || s_run.shots >= TM_RUN_MAX_SHOTS) {

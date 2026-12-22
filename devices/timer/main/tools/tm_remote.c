@@ -34,6 +34,7 @@
 #include "tm_ui.h"
 #include "her_view.h"
 #include "tm_network.h"
+#include "tm_platform.h"
 #include "tm_settings.h"
 
 #define LVGL_WAIT_MS 3000
@@ -455,6 +456,30 @@ static void cmd_timer(int argc, char **argv) {
     reply("@ok timer %s", argv[1]);
 }
 
+static void gun_job(void *arg) {
+    tm_settings_t st = *tm_settings();
+    st.gun = *(uint8_t *)arg;
+    tm_settings_set(&st);
+    tm_platform_shot_line(tm_gun_line_db((tm_gun_t)st.gun));
+}
+
+/* gun: the Microphone page's choice, and its line; gun <0-2> changes it (0 unsuppressed, 1 suppressed, 2 suppressed .22) */
+static void cmd_gun(int argc, char **argv) {
+    if (argc == 2) {
+        int g = atoi(argv[1]);
+        uint8_t gun = (uint8_t)g;
+        if (g < 0 || g >= TM_GUNS) {
+            reply("@err gun [0-2]");
+            return;
+        }
+        if (!lv_display_get_default() || !in_lvgl(gun_job, &gun)) {
+            reply("@err busy");
+            return;
+        }
+    }
+    reply("@ok gun %u line=%.0f dBFS", tm_settings()->gun, tm_gun_line_db((tm_gun_t)tm_settings()->gun));
+}
+
 /* Start a string whose shots the timer plays itself: clicks at every multiple of every_ms from the beep */
 static void cmd_drill(int argc, char **argv) {
     uint32_t clicks = argc >= 2 ? (uint32_t)strtoul(argv[1], NULL, 10) : 5;
@@ -531,7 +556,7 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
         reply("@err empty");
     } else if (strcmp(c, "help") == 0) {
         reply("@ok help state snap tap lastreset reboot power off i2c reg pin bright vib touch beep sweep listen vol "
-              "gain analog audio face check button shot run drill timer swipe perf her wifi");
+              "gain analog gun audio face check button shot run drill timer swipe perf her wifi");
     } else if (strcmp(c, "wifi") == 0) {
         cmd_wifi(argc, argv);
     } else if (strcmp(c, "pin") == 0 && argc == 3) {
@@ -578,6 +603,8 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
             tm_board_vibrate((uint32_t)ms, argc >= 3 ? atoi(argv[2]) : 100);
             reply("@ok vib %d", ms);
         }
+    } else if (strcmp(c, "gun") == 0) {
+        cmd_gun(argc, argv);
     } else if (strcmp(c, "her") == 0) {
         cmd_her(argc, argv);
     } else if (strcmp(c, "perf") == 0 && argc == 2 && strcmp(argv[1], "parts") == 0) {
@@ -615,7 +642,7 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
             reply("@err sweep %s", esp_err_to_name(err));
         }
     } else if (strcmp(c, "listen") == 0 && argc >= 2) {
-        float line_db = argc >= 3 ? strtof(argv[2], NULL) : TM_SHOT_LINE_DB;
+        float line_db = argc >= 3 ? strtof(argv[2], NULL) : tm_gun_line_db((tm_gun_t)tm_settings()->gun);
         tm_audio_listen((uint32_t)atoi(argv[1]), line_db);
         reply("@ok listen %d s line=%.1f dBFS (sounds in the log)", atoi(argv[1]), line_db);
     } else if (strcmp(c, "vol") == 0 && argc == 2) {

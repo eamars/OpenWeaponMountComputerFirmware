@@ -26,6 +26,8 @@
 #define TK_STRUCK       0x9A9A96
 #define TK_TAG          0x6B5000        /* look here */
 #define TK_RING_BACK    0x2C2C30
+#define TK_LEVEL        0x8A8A8E        /* what the microphone hears now */
+#define TK_LINE         0xFF9800        /* the level a shot must reach */
 
 /* What a button does where its word is written */
 typedef enum {
@@ -35,6 +37,7 @@ typedef enum {
     TK_JOB_BACK,                /* the page before; an editor's number left as it was */
     TK_JOB_START,               /* the pages closed, and the next string started */
     TK_JOB_DONE,                /* an editor's number kept, and back */
+    TK_JOB_MICROPHONE,          /* no shot was heard: its page */
 } tk_job_t;
 
 /* The pages over the face; the face is no page */
@@ -47,6 +50,8 @@ typedef enum {
     TK_PAGE_SETTINGS,
     TK_PAGE_SOUND,
     TK_PAGE_LOUDNESS,
+    TK_PAGE_MICROPHONE,
+    TK_PAGE_GUN,
     TK_PAGE_VERSION,
     TK_PAGE_REVIEW,
     TK_PAGE_SHOT,               /* arg: the shot */

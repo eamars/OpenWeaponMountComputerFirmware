@@ -1,5 +1,5 @@
 /*
- * The pages over the timer's face (tm_pages.h), as boards 36.2, 36.3 and 36.5 draw them.
+ * The pages over the timer's face (tm_pages.h), as boards 36.2 to 36.5 draw them.
  */
 #include "tm_pages.h"
 
@@ -200,9 +200,147 @@ static void settings(tk_page_t *page) {
     tk_title("Settings");
     const item_t items[] = {
         {"Sound", NULL, open_cb, TK_PAGE_SOUND},
+        {"Microphone", NULL, open_cb, TK_PAGE_MICROPHONE},
         {"Version", NULL, open_cb, TK_PAGE_VERSION},
     };
     list(page, items, sizeof items / sizeof items[0]);
+    tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+}
+
+/* ---- the microphone: what it hears now, and the line a shot must reach (board 36.4) ---------------------------------- */
+
+#define MIC_X           103             /* the bar: -60 dBFS at its left end, 0 at its right */
+#define MIC_Y           108
+#define MIC_W           260
+#define MIC_H           40
+#define MIC_FLOOR_DB    (-60.0f)
+#define MIC_NOTICE_DB   (-40.0f)        /* a sound under the line is told of from here: a room is quieter */
+#define MIC_FALL_DB     2.0f            /* the level falls this much a tick, so a short sound is seen */
+#define MIC_SHOWN_MS    2000
+#define MIC_WAIT_MS     200             /* a sound under the line is told of only once no louder part of it came */
+
+static struct {
+    lv_obj_t *fill;                     /* NULL: the page is not on the screen */
+    lv_obj_t *mark;
+    lv_obj_t *words;
+    float level;
+    uint32_t heard;                     /* tm_heard_t.n, as last told */
+    uint32_t told_at;
+    bool told;
+    float quiet;                        /* a sound under the line, waiting to be told; 0: none */
+    uint32_t quiet_at;
+} s_mic;
+
+static int mic_x(float db) {
+    float d = db < MIC_FLOOR_DB ? MIC_FLOOR_DB : db > 0.0f ? 0.0f : db;
+    return (int)((float)MIC_W * (1.0f - d / MIC_FLOOR_DB));
+}
+
+static lv_obj_t *mic_part(int x, int y, int w, int h, int radius, uint32_t colour) {
+    lv_obj_t *o = lv_obj_create(tk_round);
+    lv_obj_remove_style_all(o);
+    lv_obj_set_pos(o, x, y);
+    lv_obj_set_size(o, w, h);
+    lv_obj_set_style_radius(o, radius, 0);
+    lv_obj_set_style_bg_color(o, lv_color_hex(colour), 0);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+    lv_obj_set_clickable(o, false);
+    lv_obj_set_scrollable(o, false);
+    return o;
+}
+
+static void mic_tell(float db, bool counts) {
+    int w = counts ? 6 : 4, over = counts ? 12 : 8;
+    lv_obj_set_size(s_mic.mark, w, MIC_H + 2 * over);
+    lv_obj_set_pos(s_mic.mark, MIC_X + mic_x(db) - w / 2, MIC_Y - over);
+    lv_obj_set_style_bg_color(s_mic.mark, lv_color_hex(counts ? TK_WHITE : TK_CAPTION), 0);
+    lv_obj_set_hidden(s_mic.mark, false);
+    lv_obj_set_style_text_color(s_mic.words, lv_color_hex(counts ? TK_WHITE : TK_CAPTION), 0);
+    lv_label_set_text(s_mic.words, counts ? "Counts as a shot" : "Too quiet");
+    s_mic.told = true;
+    s_mic.told_at = lv_tick_get();
+    s_mic.quiet = 0.0f;
+}
+
+void tm_pages_gone(void) {
+    s_mic.fill = NULL;
+}
+
+void tm_pages_tick(void) {
+    if (!s_mic.fill) {
+        return;
+    }
+    float now = tm_platform_level(), line = tm_gun_line_db((tm_gun_t)tm_settings()->gun);
+    s_mic.level = now > s_mic.level - MIC_FALL_DB ? now : s_mic.level - MIC_FALL_DB;
+    int w = mic_x(s_mic.level);
+    if (w != lv_obj_get_width(s_mic.fill)) {
+        lv_obj_set_width(s_mic.fill, w);
+    }
+    const tm_heard_t *h = tm_run_heard();
+    if (h->n != s_mic.heard) {          /* over the line: the run's own word on it */
+        s_mic.heard = h->n;
+        mic_tell(h->peak_db, h->counts);
+    } else if (now >= line) {
+        s_mic.quiet = 0.0f;             /* the run tells of it in a moment */
+        s_mic.quiet_at = lv_tick_get() + MIC_WAIT_MS;
+    } else if (now >= MIC_NOTICE_DB && (int32_t)(lv_tick_get() - s_mic.quiet_at) >= 0 &&
+               (s_mic.quiet == 0.0f || now > s_mic.quiet)) {
+        if (s_mic.quiet == 0.0f) {
+            s_mic.quiet_at = lv_tick_get();
+        }
+        s_mic.quiet = now;
+    }
+    if (s_mic.quiet != 0.0f && lv_tick_elaps(s_mic.quiet_at) >= MIC_WAIT_MS) {
+        mic_tell(s_mic.quiet, false);
+    }
+    if (s_mic.told && lv_tick_elaps(s_mic.told_at) >= MIC_SHOWN_MS) {
+        s_mic.told = false;
+        lv_obj_set_hidden(s_mic.mark, true);
+        lv_label_set_text(s_mic.words, "");
+    }
+}
+
+static const struct {
+    const char *name, *sub;
+} GUNS[TM_GUNS] = {
+    {"Unsuppressed", "but not a .22 rifle"},
+    {"Suppressed", "or a .22 rifle"},
+    {"Suppressed .22", "a quiet range only"},
+};
+
+static void microphone(void) {
+    uint8_t gun = tm_settings()->gun;
+    tk_title("Microphone");
+    mic_part(MIC_X, MIC_Y, MIC_W, MIC_H, 10, TK_RING_BACK);
+    lv_obj_t *fill = mic_part(MIC_X, MIC_Y, 0, MIC_H, 10, TK_LEVEL);
+    s_mic.mark = mic_part(MIC_X, MIC_Y, 6, MIC_H, 0, TK_WHITE);
+    lv_obj_set_hidden(s_mic.mark, true);
+    mic_part(MIC_X + mic_x(tm_gun_line_db((tm_gun_t)gun)) - 2, MIC_Y - 12, 5, MIC_H + 24, 0, TK_LINE);
+    s_mic.words = tk_caption(166, "");
+    s_mic.level = MIC_FLOOR_DB;
+    s_mic.heard = tm_run_heard()->n;    /* from now on */
+    s_mic.told = false;
+    s_mic.quiet = 0.0f;
+    s_mic.quiet_at = lv_tick_get();
+    tm_platform_level();
+    s_mic.fill = fill;
+    tk_list_row(1, "Gun", GUNS[gun].name, open_cb, TK_PAGE_GUN);
+    tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+}
+
+static void gun_cb(lv_event_t *e) {
+    tm_settings_t st = *tm_settings();
+    st.gun = (uint8_t)(intptr_t)lv_event_get_user_data(e);
+    tm_settings_set(&st);
+    tm_platform_shot_line(tm_gun_line_db((tm_gun_t)st.gun));
+    tk_back();
+}
+
+static void gun_choice(void) {
+    tk_title("Gun");
+    for (int i = 0; i < TM_GUNS; i++) {
+        tk_choice_row(i, GUNS[i].name, GUNS[i].sub, tm_settings()->gun == i, gun_cb, i);
+    }
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
 }
 
@@ -398,6 +536,8 @@ void tm_pages_build(tk_page_t *page) {
     case TK_PAGE_SETTINGS: settings(page); break;
     case TK_PAGE_SOUND: sound(page); break;
     case TK_PAGE_LOUDNESS: loudness(); break;
+    case TK_PAGE_MICROPHONE: microphone(); break;
+    case TK_PAGE_GUN: gun_choice(); break;
     case TK_PAGE_VERSION: version(); break;
     case TK_PAGE_REVIEW: review(page); break;
     case TK_PAGE_SHOT: shot(page); break;

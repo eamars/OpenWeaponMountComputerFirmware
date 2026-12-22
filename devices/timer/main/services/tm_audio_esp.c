@@ -46,8 +46,9 @@ static const char *TAG = "tm_audio";
 static i2s_chan_handle_t s_tx;
 static i2s_chan_handle_t s_rx;
 static esp_codec_dev_handle_t s_codec;
-static tm_audio_state_t s_state = {.out_volume = 85, .in_gain_db = 24.0f, .line_db = TM_SHOT_LINE_DB, .floor_db = -120.0f,
+static tm_audio_state_t s_state = {.out_volume = 85, .in_gain_db = 24.0f, .line_db = -12.0f, .floor_db = -120.0f,
                                    .peak_db = -120.0f};
+static atomic_int s_level;              /* the loudest sample since tm_audio_level */
 static tm_sound_cb_t s_sound_cb;
 static void *s_sound_ctx;
 static tm_beep_cb_t s_beep_cb;
@@ -250,11 +251,13 @@ static void sound_end(listen_t *l) {
 }
 
 static void listen_block(listen_t *l, const int16_t *in, int n, uint64_t first) {
+    int32_t loudest = 0;
     for (int i = 0; i < n; i++) {
         int32_t a = in[i] < 0 ? -(int32_t)in[i] : in[i];
         uint64_t at = first + (uint64_t)i;
         l->sum_sq += (uint64_t)((uint32_t)a * (uint32_t)a);
         l->sec_peak = a > l->sec_peak ? a : l->sec_peak;
+        loudest = a > loudest ? a : loudest;
         int32_t line = at < l->drill_until && DRILL_LINE < l->line ? DRILL_LINE : l->line;
         line = at < l->own_until && l->own_line > line ? l->own_line : line;
         if (a >= line) {
@@ -276,6 +279,9 @@ static void listen_block(listen_t *l, const int16_t *in, int n, uint64_t first) 
                 sound_end(l);
             }
         }
+    }
+    if (loudest > atomic_load(&s_level)) {      /* a read between the two loses at most this block */
+        atomic_store(&s_level, loudest);
     }
     l->sec_n += (uint32_t)n;
     if (l->sec_n >= TM_AUDIO_RATE) {
@@ -513,6 +519,10 @@ void tm_audio_set_sound_cb(tm_sound_cb_t cb, void *ctx) {
 void tm_audio_set_beep_cb(tm_beep_cb_t cb, void *ctx) {
     s_beep_cb = cb;
     s_beep_ctx = ctx;
+}
+
+float tm_audio_level(void) {
+    return db((float)atomic_exchange(&s_level, 0));
 }
 
 uint64_t tm_audio_samples(void) {

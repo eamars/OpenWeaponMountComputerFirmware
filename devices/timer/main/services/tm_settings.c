@@ -15,7 +15,16 @@ static const tm_settings_t DEFAULTS = {
     .prs_warnings = TM_WARN_30_10,
     .prs_stage_ms = 90000,                  /* the rules' example; the station's stage gives its own later */
     .loudness = TM_LOUD_FULL,
+    .gun = TM_GUN_UNSUPPRESSED,
 };
+
+/* The first is measured by hand (a loud clap at 30 cm reads -10 to -12); the others are estimates, not yet heard at a
+ * range: 8 dB under the first, and 12 more for a suppressed .22 */
+static const float LINE_DB[TM_GUNS] = {-12.0f, -20.0f, -32.0f};
+
+float tm_gun_line_db(tm_gun_t gun) {
+    return LINE_DB[gun < TM_GUNS ? gun : TM_GUN_UNSUPPRESSED];
+}
 
 static tm_settings_t s_settings;
 
@@ -43,6 +52,9 @@ void tm_settings_load(void) {
     }
     if (s_settings.loudness > TM_LOUD_HALF) {
         s_settings.loudness = TM_LOUD_FULL;
+    }
+    if (s_settings.gun >= TM_GUNS) {
+        s_settings.gun = TM_GUN_UNSUPPRESSED;
     }
     if (s_settings.prs_stage_ms < TM_STAGE_MIN_MS || s_settings.prs_stage_ms > TM_STAGE_MAX_MS) {
         s_settings.prs_stage_ms = DEFAULTS.prs_stage_ms;

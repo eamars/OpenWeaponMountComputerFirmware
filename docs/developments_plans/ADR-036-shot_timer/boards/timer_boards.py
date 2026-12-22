@@ -584,11 +584,31 @@ def meter(level, grey=(), white=(), mark=0.66, y=MY, names=()):
     return svg, words
 
 
-def microphone_page():
-    svg, _ = meter(0.18, grey=[0.40, 0.44], white=[0.83, 0.86])
-    inner = (menu_title("Microphone") + list_row(0, "Sensitivity", "6 of 10", y0=200) +
-             list_row(1, "From the range", y0=200))
-    return device(inner, yellow="Back", status="", svg=svg + scroll_mark(0, 2, 3))
+# The Microphone page's bar is to scale: -60 dBFS at its left end, 0 at its right. Measured on the StopWatch with its
+# microphone's gain put right (progress.md, 2026-12-22): a quiet room -55, a firm press of a button -16 to -18, a loud
+# clap at 30 cm -10 to -12. Each gun's line: the first is built and proven by hand, the other two are set at a range.
+GUNS = [("Unsuppressed", "but not a .22 rifle", -12), ("Suppressed", "or a .22 rifle", -20),
+        ("Suppressed .22", "a quiet range only", -32)]
+
+
+def on_bar(db):
+    return 1 + db / 60
+
+
+def microphone_page(gun=0, level=-55, heard=None, words=""):
+    """heard: the last sound's level; white and counted over the line, grey under it. words: what became of it."""
+    name, _, line = GUNS[gun]
+    counted = heard is not None and heard >= line
+    svg, _ = meter(on_bar(level), grey=[on_bar(heard)] if heard is not None and not counted else (),
+                   white=[on_bar(heard)] if counted else (), mark=on_bar(line), y=108)
+    inner = (menu_title("Microphone") + tc(166, words, CAP, "#fff" if counted else CAPTION) +
+             list_row(0, "Gun", name, y0=208) + list_row(1, "From the range", y0=208))
+    return device(inner, yellow="Back", status="", svg=svg)
+
+
+def gun_choice(gun=0):
+    inner = menu_title("Gun") + "".join(choice_row(i, n, d, tick=i == gun) for i, (n, d, _) in enumerate(GUNS))
+    return device(inner, yellow="Back", status="")
 
 
 def range_listen():
@@ -632,10 +652,24 @@ def B4():
                      "The peak through muffs, found on this unit. Blue uses it; Back keeps the tone there was. "
                      "Drawn here, not measured: the real curve is the first test."),
                 cell(microphone_page(), "Microphone",
-                     "What the microphone hears, live: the bar, the last shots counted (white) and the loudest sounds "
-                     "not counted (grey), and the line between. The sensitivity moves the line. The bar sits above "
-                     "the rows that change it, as the unit's Power page keeps its battery on top: the one page "
-                     "where something read comes before the settings."), gap=80) +
+                     "What the microphone hears, live, and the line a shot must reach. The one thing to set "
+                     "is the gun; a number would mean nothing to its shooter. The bar sits above the rows that change "
+                     "it, as the unit's Power page keeps its battery on top."), gap=80) +
+            row(cell(gun_choice(), "Which gun",
+                     "Three lines, by how loud the gun is where the timer is held. A .22 rifle and a suppressed "
+                     "centrefire rifle reach it about as loud (125 and 123 dB a metre behind the shooter), so they "
+                     "share one. A suppressed .22 is the quietest, 100 to 105 dB: at its line voices and knocks near "
+                     "the timer may count too."),
+                cell(microphone_page(level=-30, heard=-9, words="Counts as a shot"), "Loud enough",
+                     "Any sound over the line leaves a white mark and says so, for 2 s: one clap or one shot shows "
+                     "whether the timer hears this gun, before a string depends on it."), gap=80) +
+            row(cell(microphone_page(level=-34, heard=-17, words="Too quiet"), "Too quiet",
+                     "A sound under the line leaves a grey mark. Here a press of the timer's own button, drawn where "
+                     "it was measured: under the line for unsuppressed guns, over the other two."),
+                cell(microphone_page(gun=1, level=-34, heard=-17, words="Counts as a shot"), "The quieter lines",
+                     "On these two the same press would reach the line, drawn here as any sound that loud. So a sound "
+                     "at the very moment of a press counts only when it reaches the first line: a press of Hit is "
+                     "never a shot. The first line needs no such rule."), gap=80) +
             row(cell(range_listen(), "Set from the range: the bays",
                      "First the range around: 10 s of the other bays' shots, this bay quiet. The loudest is what the "
                      "timer must not count. The bar is the same everywhere: white counts, grey must not, orange is "
@@ -650,9 +684,9 @@ def B4():
                 col(600, head("THE BEEP AND THE SHOTS, ONE CLOCK"),
                     note("The beep is played and the microphone read through the same codec, on one sample clock: a "
                          "shot is timed in samples from the beep's first sample, so no task's delay enters a time. "
-                         "The microphone is not listened to while the timer beeps, so its own beep is never a shot."),
-                    note("Sensitivity sets the line; the echo gap (0.08 s, the makers' default) is the third row of "
-                         "Microphone: a sound that soon after a shot is its echo.")), gap=80))
+                         "While the timer beeps only a sound louder than the beep counts, so its own beep is never a shot."),
+                    note("The gun sets the line; From the range sets it for this place instead, and Gun then says so. "
+                         "An echo gap (0.08 s is a maker's default) is not shown until a range needs one.")), gap=80))
 
 
 # ---- settings and the edges -------------------------------------------------------------------------------------------
@@ -1387,10 +1421,10 @@ TIMER_SETTINGS_TREE = ttree(
        tn("Test the beep"), k="page", board="36.4"),
     tn("Microphone", "",
        tn("What it hears", tch(note="the bar: shots counted, sounds not, the line"), k="info"),
-       tn("Sensitivity", tch(note="1 to 10; moves the line")),
+       tn("Gun", tch("Unsuppressed", "Suppressed, or a .22 rifle", "Suppressed .22", d="Unsuppressed",
+                     note="moves the line")),
        tn("From the range", tch(note="the bays, 10 s; then one shot here; Keep, or Can't tell them apart"),
-          k="page"),
-       tn("Echo gap", tch(note="0.08 s")), k="page",
+          k="page"), k="page",
        board="36.4"),
     tn("Station", tch(note="the link's state"),
        tn("Forget the station", tch(note="asks first"), k="reset"), k="page", board="36.5"),

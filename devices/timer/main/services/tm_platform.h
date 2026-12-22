@@ -43,5 +43,11 @@ void tm_platform_test_beep(void);
 /* This timer's name, as the network knows it, and its firmware's version */
 void tm_platform_identity(char *name, size_t name_size, char *version, size_t version_size);
 
+/* The level a sound must reach to be told to the run (tm_run_sound), from now on */
+void tm_platform_shot_line(float line_db);
+
+/* The loudest the microphone has heard since the last call, dBFS */
+float tm_platform_level(void);
+
 /* A press felt: the vibration motor for ms; returns at once */
 void tm_platform_buzz(uint32_t ms);

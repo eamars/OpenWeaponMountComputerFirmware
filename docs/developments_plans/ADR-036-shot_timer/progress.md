@@ -273,6 +273,19 @@ on the remote control counts LVGL's refreshes and how long each takes (`full`: t
 - Shown in the hand (`scenario timer_hands`): 10 presses of Yellow in a string, none counted; 5 claps (-9.8 to -11.0
   dBFS), all counted; in a stage 5 presses of Hit, 5 hits and nothing more. `timer_drill` (35 shots, each -1 ms) and
   `timer_bringup` PASS. A clap still counts, as on other timers.
-- Not known until a range: how the quiet guns read. A suppressed .22 behind the shooter (100 to 105 dB SPL) is likely
-  under the line, and may be under a button's click: the Microphone page (36.4) needs a preset for quiet guns. No line
-  keeps out an open next bay, whose shots fill this microphone too.
+
+**The Microphone page** (board 36.4, drawn again first and agreed by the owner)
+- Settings, Microphone: the level now, the line a shot must reach, and for 2 s what became of a sound: "Counts as a
+  shot" (the run's own word on it) or "Too quiet". "No shots heard" opens it with Yellow.
+- Gun sets the line, not a number: **Unsuppressed** -12 dBFS; **Suppressed**, or a .22 rifle, -20; **Suppressed .22**
+  -32. The first is measured by hand; **the other two are estimates, not heard at a range.** Kept with the settings
+  (one byte appended); `gun [0-2]` on the remote control.
+- On the quieter two a press of a button is over the line. A sound within 25 ms before to 10 ms after a press or a
+  let-go counts only when it reaches the first gun's line; for the first gun that is every sound, so there the rule
+  does nothing. By hand, a stage on each: 5 presses of Hit, 5 hits, none of the 11 clicks a shot.
+- The timer's own noise at -32: its beeps, their echo in the room and the buzz of a Hit, none heard as a sound. A drill
+  at -32: 5 clicks of 5, each -1 ms.
+- Not built: From the range (board 36.4) and an echo gap.
+- To do at a range: a suppressed centrefire rifle, a .22 rifle and a suppressed .22, from where the officer stands,
+  each read on this page; then the two estimates are set. No line keeps out an open next bay, whose shots fill this
+  microphone too.

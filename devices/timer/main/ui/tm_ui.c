@@ -98,7 +98,7 @@ static void ipsc(const tm_run_t *r) {
     tk_caption(TK_CAP_Y, a);
     if (!last) {
         tk_tag_words(TM_ROUND_R - 22, "No shots heard");
-        tk_hints(NULL, TK_JOB_NONE, "Ready", TK_JOB_RUN);    /* Microphone (36.5) waits for its page (36.4) */
+        tk_hints("Microphone", TK_JOB_MICROPHONE, "Ready", TK_JOB_RUN);
         return;
     }
     tk_seconds(a, sizeof a, r->elapsed_ms);
@@ -221,6 +221,7 @@ void tk_rebuild(void) {
     if (!tk_round) {
         return;                             /* the face is not shown */
     }
+    tm_pages_gone();
     lv_obj_clean(tk_round);
     const tm_run_t *r = tm_run_get();
     if (tk_page() && r->state != TM_STATE_READY) {
@@ -237,6 +238,7 @@ void tk_rebuild(void) {
 
 static void clock_cb(lv_timer_t *t) {
     (void)t;
+    tm_pages_tick();
     const tm_run_t *r = tm_run_get();
     if (r->state == TM_STATE_RUNNING && r->timer == TM_TIMER_PRS && !tk_page() && countdown_key(r) != s_clock_shown) {
         tk_rebuild_soon();
@@ -262,6 +264,7 @@ void tm_ui_button(tm_button_t button, bool held) {
     case TK_JOB_BACK: tk_back(); break;
     case TK_JOB_START: tk_close_all(); tm_run_button(TM_BUTTON_BLUE, false); break;
     case TK_JOB_DONE: tm_pages_done(tk_page()); tk_back(); break;
+    case TK_JOB_MICROPHONE: tk_open(TK_PAGE_MICROPHONE, 0); break;
     case TK_JOB_NONE: break;
     }
 }
@@ -276,6 +279,7 @@ void tm_ui_stop(void) {
         s_clock = NULL;
     }
     tm_run_set_listener(NULL, NULL);
+    tm_pages_gone();
     tk_round = NULL;                        /* the screen's parts go with the screen's next owner */
 }
 

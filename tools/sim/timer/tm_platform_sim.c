@@ -61,6 +61,25 @@ bool tm_platform_settings_load(tm_settings_t *s, const tm_settings_t *defaults, 
     return false;
 }
 
+static float s_level = -55.0f, s_line = -12.0f;
+
+void sim_timer_sound(float peak_db) {
+    s_level = peak_db;
+    if (peak_db >= s_line) {
+        tm_run_sound(tm_platform_samples(), peak_db);
+    }
+}
+
+void tm_platform_shot_line(float line_db) {
+    s_line = line_db;
+}
+
+float tm_platform_level(void) {
+    float l = s_level;
+    s_level = -55.0f;                               /* a quiet room, but for the sound just made */
+    return l;
+}
+
 void tm_platform_buzz(uint32_t ms) {
     fprintf(stderr, "buzz %u ms at %.2f s\n", (unsigned)ms, (double)s_ms / 1000.0);
 }

@@ -11,5 +11,11 @@
 /* Draw the page (in the run's task) */
 void tm_pages_build(tk_page_t *page);
 
+/* The Microphone page's bar moved on, every 50 ms or so while it is open */
+void tm_pages_tick(void);
+
+/* The page's parts are about to be deleted */
+void tm_pages_gone(void);
+
 /* Blue's Done on an editor: its number kept */
 void tm_pages_done(tk_page_t *page);

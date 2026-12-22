@@ -18,9 +18,6 @@
 #include "esp_err.h"
 
 #define TM_AUDIO_RATE   48000
-/* What is loud enough to be a shot, at the microphone's gain (tm_audio_set_analog_gain at 0). Measured: a firm press of
- * a button reads -16 to -18 dBFS, a loud clap at 30 cm -10 to -12, and a shot is far louder than a clap */
-#define TM_SHOT_LINE_DB (-12.0f)
 
 typedef enum {
     TM_TONE_SQUARE = 0,     /* the loudest for its peak, as commercial timers' beeps */
@@ -74,5 +71,8 @@ void tm_audio_set_beep_cb(tm_beep_cb_t cb, void *ctx);
 
 /* The sample clock now */
 uint64_t tm_audio_samples(void);
+
+/* The loudest sample heard since the last call, dBFS (one reader: the Microphone page) */
+float tm_audio_level(void);
 
 tm_audio_state_t tm_audio_state(void);

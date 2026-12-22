@@ -23,6 +23,15 @@ typedef enum {
     TM_LOUD_HALF = 1,
 } tm_loudness_t;
 
+/* Which gun is timed: how loud a sound must be to be a shot. By how loud the gun is where the timer is held: a .22 rifle
+ * and a suppressed centrefire rifle are about the same there */
+typedef enum {
+    TM_GUN_UNSUPPRESSED = 0,
+    TM_GUN_SUPPRESSED = 1,      /* or a .22 rifle */
+    TM_GUN_SUPPRESSED_22 = 2,
+    TM_GUNS,
+} tm_gun_t;
+
 #define TM_STAGE_MIN_MS     10000
 #define TM_STAGE_MAX_MS     600000
 #define TM_STAGE_STEP_MS    5000
@@ -35,10 +44,15 @@ typedef struct {
     uint8_t prs_warnings;       /* tm_warn_t */
     uint32_t prs_stage_ms;
     uint8_t loudness;           /* tm_loudness_t: every beep's */
+    uint8_t gun;                /* tm_gun_t */
 } tm_settings_t;
 
 /* The settings in use: read in the run's task */
 const tm_settings_t *tm_settings(void);
+
+/* The level at the microphone, dBFS, that a gun's shots reach and other sounds should not. A press of the timer's own
+ * button (-16 to -18) is under the first gun's line and over the others' */
+float tm_gun_line_db(tm_gun_t gun);
 
 /* Read them as kept (or the defaults); call once, before tm_run_init */
 void tm_settings_load(void);

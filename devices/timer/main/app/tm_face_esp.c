@@ -13,6 +13,7 @@
 #include "tm_audio.h"
 #include "tm_board.h"
 #include "tm_check.h"
+#include "tm_platform.h"
 #include "tm_run.h"
 #include "tm_settings.h"
 #include "tm_ui.h"
@@ -26,6 +27,7 @@ static const char *TAG = "tm_face";
 typedef enum {
     EV_BUTTON,
     EV_SOUND,
+    EV_EDGE,                            /* a button pressed or let go, by a hand */
     EV_BEEP,
 } ev_kind_t;
 
@@ -33,6 +35,7 @@ typedef struct {
     ev_kind_t kind;
     tm_button_t button;
     uint64_t sample;
+    float peak_db;
 } ev_t;
 
 static QueueHandle_t s_queue;
@@ -50,19 +53,20 @@ static void button_cb(tm_button_id_t button, bool pressed, int64_t at_us, void *
     if (button == TM_BUTTON_ID_BLUE) {
         s_blue_down_us = pressed ? at_us : 0;
     }
+    ev_t edge = {.kind = EV_EDGE, .sample = tm_audio_samples()};
+    post(&edge);
     if (pressed) {                      /* its moment on the clock of the log's sounds */
         ESP_LOGI(TAG, "press %s at=%llu", button == TM_BUTTON_ID_BLUE ? "blue" : "yellow",
-                 (unsigned long long)(tm_audio_samples() * 1000 / TM_AUDIO_RATE));
+                 (unsigned long long)(edge.sample * 1000 / TM_AUDIO_RATE));
         ev_t e = {.kind = EV_BUTTON, .button = button == TM_BUTTON_ID_BLUE ? TM_BUTTON_BLUE : TM_BUTTON_YELLOW};
         post(&e);
     }
 }
 
 static void sound_cb(uint64_t at_sample, float peak_db, uint32_t clip_samples, void *ctx) {
-    (void)peak_db;
     (void)clip_samples;
     (void)ctx;
-    ev_t e = {.kind = EV_SOUND, .sample = at_sample};
+    ev_t e = {.kind = EV_SOUND, .sample = at_sample, .peak_db = peak_db};
     post(&e);
 }
 
@@ -78,7 +82,8 @@ static void run_timer_cb(lv_timer_t *t) {
     while (xQueueReceive(s_queue, &e, 0) == pdTRUE) {
         switch (e.kind) {
         case EV_BUTTON: tm_ui_button(e.button, false); break;
-        case EV_SOUND: tm_run_sound(e.sample); break;
+        case EV_SOUND: tm_run_sound(e.sample, e.peak_db); break;
+        case EV_EDGE: tm_run_pressed(e.sample); break;
         case EV_BEEP: tm_run_beep_started(e.sample); break;
         }
     }
@@ -119,7 +124,7 @@ void tm_face_show(bool face) {
         tm_board_buttons_start(button_cb, NULL);
         tm_audio_set_sound_cb(sound_cb, NULL);
         tm_audio_set_beep_cb(beep_cb, NULL);
-        tm_audio_listen(24 * 3600, TM_SHOT_LINE_DB);     /* the run listens all the time it is shown */
+        tm_platform_shot_line(tm_gun_line_db((tm_gun_t)tm_settings()->gun));     /* the run listens all the time it is shown */
         tm_ui_start();
         if (!s_timer) {
             s_timer = lv_timer_create(run_timer_cb, TICK_MS, NULL);
@@ -132,7 +137,7 @@ void tm_face_show(bool face) {
         tm_board_buttons_start(NULL, NULL);
         tm_audio_set_sound_cb(NULL, NULL);
         tm_audio_set_beep_cb(NULL, NULL);
-        tm_audio_listen(0, TM_SHOT_LINE_DB);
+        tm_audio_listen(0, 0.0f);
         tm_ui_stop();
         lv_obj_clean(lv_screen_active());
         tm_check_start();

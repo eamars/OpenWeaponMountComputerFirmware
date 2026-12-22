@@ -18,6 +18,7 @@
 #include <SDL.h>
 
 #include "her_view.h"
+#include "tm_kit.h"
 #include "libs/lodepng/lodepng.h"
 #include "lvgl.h"
 #include "sim_timer.h"
@@ -113,9 +114,19 @@ static int play(char *script) {
                 return 1;
             }
             pass(at - sim_timer_ms());
-            tm_run_sound(tm_platform_samples());
+            sim_timer_sound(-5.0f);
+        } else if (step[0] == '~') {                    /* a sound of that level, dBFS: ~-17 */
+            sim_timer_sound((float)atof(step + 1));
+        } else if (strcmp(step, "mic") == 0 || strcmp(step, "gun") == 0) {      /* a page, straight to it */
+            tk_open(step[0] == 'm' ? TK_PAGE_MICROPHONE : TK_PAGE_GUN, 0);
+            pass(30);
+        } else if (strncmp(step, "gun=", 4) == 0) {
+            tm_settings_t st = *tm_settings();
+            st.gun = (uint8_t)atoi(step + 4);
+            tm_settings_set(&st);
+            tm_platform_shot_line(tm_gun_line_db((tm_gun_t)st.gun));
         } else if (strcmp(step, "s") == 0) {
-            tm_run_sound(tm_platform_samples());
+            sim_timer_sound(-5.0f);
         } else {
             fprintf(stderr, "unknown step %s\n", step);
             return 1;
@@ -170,7 +181,7 @@ static int key_watch(void *ctx, SDL_Event *e) {
             tm_ui_button(TM_BUTTON_BLUE, false);
             break;
         case SDLK_y: tm_ui_button(TM_BUTTON_YELLOW, false); break;
-        case SDLK_s: tm_run_sound(tm_platform_samples()); break;
+        case SDLK_s: sim_timer_sound(-5.0f); break;
         case SDLK_t: tm_run_set_timer(tm_run_get()->timer == TM_TIMER_IPSC ? TM_TIMER_PRS : TM_TIMER_IPSC); break;
         default: break;
         }
