@@ -3,6 +3,7 @@
  * answered by st_api with the LVGL lock held, so it never meets the screens halfway through a change of the station's
  * data; what the screen must catch up with is posted to the LVGL task, which alone draws (ADR-024).
  */
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +15,8 @@
 #include "esp_lvgl_port.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
+#include "freertos/queue.h"
 #include "freertos/task.h"
 #include "lvgl.h"
 
@@ -24,6 +27,8 @@
 #define BODY_MAX (1024 * 1024 + 64 * 1024)      /* a picture of 1 MB, and room for a refusal to say so */
 #define LOCK_MS 5000                            /* the screens' longest redraw is well under this */
 #define WAIT_STEP_MS 250                        /* an events request waiting: asked again this often */
+#define WAITS_MAX 4                             /* of the server's 7 connections, so 3 are left for the rest */
+#define HOST_LEN 96
 
 static void tell_screen(void *arg) {
     st_data_tell((st_api_screen_t)(intptr_t)arg == ST_API_SCREEN_RESTART);
@@ -49,6 +54,98 @@ static esp_err_t send_text(httpd_req_t *req, int status, const char *text) {
     return httpd_resp_send(req, text, HTTPD_RESP_USE_STRLEN);
 }
 
+static esp_err_t send_busy(httpd_req_t *req, const char *message) {
+    char text[160];
+    snprintf(text, sizeof text, "{\"error\": {\"code\": \"busy\", \"message\": \"%s\", \"see\": \"/api/v1\"}}\n",
+             message);
+    return send_text(req, 503, text);
+}
+
+/* The request put to st_api in step with the screens; false when the screens did not let go in time */
+static bool ask(httpd_req_t *req, const char *host, const char *body, size_t len, st_api_reply_t *r) {
+    if (!lvgl_port_lock(LOCK_MS)) {
+        return false;
+    }
+    *r = st_api_handle(http_method_str(req->method), req->uri, host[0] ? host : NULL, body, len);
+    if (r->screen != ST_API_SCREEN_SAME) {
+        lv_async_call(tell_screen, (void *)(intptr_t)r->screen);
+    }
+    lvgl_port_unlock();
+    if (r->screen != ST_API_SCREEN_SAME) {
+        lvgl_port_task_wake(LVGL_PORT_EVENT_USER, NULL);
+    }
+    return true;
+}
+
+/* The reply sent, and its body freed */
+static esp_err_t answer(httpd_req_t *req, st_api_reply_t *r) {
+    char type[48];
+    bool text = strncmp(r->type, "text/", 5) == 0 || strcmp(r->type, "application/json") == 0;
+    snprintf(type, sizeof type, "%s%s", r->type, text ? "; charset=utf-8" : "");
+    httpd_resp_set_status(req, status_line(r->status));
+    httpd_resp_set_type(req, type);
+    esp_err_t err = httpd_resp_send(req, r->body ? r->body : "", r->body ? (ssize_t)r->len : 0);
+    free(r->body);
+    ESP_LOGI(TAG, "%s %s -> %d, stack left %u", http_method_str(req->method), req->uri, r->status,
+             (unsigned)uxTaskGetStackHighWaterMark(NULL));
+    return err;
+}
+
+/* An events request with nothing to tell yet. The server has one task for every request, so a wait is held on a task of
+ * its own, and the others are answered meanwhile */
+typedef struct {
+    httpd_req_t *req;                   /* the server's copy, ours until completed; NULL: free */
+    int64_t deadline_ms;
+    char host[HOST_LEN];
+} waiting_t;
+
+static QueueHandle_t s_waits;           /* waiting_t, from the server's task */
+static atomic_int s_waiting;            /* in the queue or held */
+
+static void wait_task(void *arg) {
+    (void)arg;
+    waiting_t held[WAITS_MAX] = {0};
+    int n = 0;
+    for (;;) {
+        waiting_t w;
+        while (n < WAITS_MAX && xQueueReceive(s_waits, &w, n ? 0 : portMAX_DELAY) == pdTRUE) {
+            held[n++] = w;
+        }
+        vTaskDelay(pdMS_TO_TICKS(WAIT_STEP_MS));
+        for (int i = 0; i < n;) {
+            st_api_reply_t r = {0};
+            if (!ask(held[i].req, held[i].host, "", 0, &r)) {
+                send_busy(held[i].req, "the station is busy: ask again");
+            } else if (r.wait_s && esp_timer_get_time() / 1000 < held[i].deadline_ms) {
+                free(r.body);           /* no new event yet: asked again shortly */
+                i++;
+                continue;
+            } else {
+                answer(held[i].req, &r);
+            }
+            httpd_req_async_handler_complete(held[i].req);
+            held[i] = held[--n];
+            atomic_fetch_sub(&s_waiting, 1);
+        }
+    }
+}
+
+/* Hands an events request to the wait task; false when it can hold no more, and the empty reply is sent at once */
+static bool hold(httpd_req_t *req, const char *host, int wait_s) {
+    if (!s_waits || atomic_fetch_add(&s_waiting, 1) >= WAITS_MAX) {
+        atomic_fetch_sub(&s_waiting, s_waits ? 1 : 0);
+        return false;
+    }
+    waiting_t w = {.deadline_ms = esp_timer_get_time() / 1000 + wait_s * 1000LL};
+    snprintf(w.host, sizeof w.host, "%s", host);
+    if (httpd_req_async_handler_begin(req, &w.req) != ESP_OK) {
+        atomic_fetch_sub(&s_waiting, 1);
+        return false;
+    }
+    xQueueSend(s_waits, &w, portMAX_DELAY);     /* room for every one counted */
+    return true;
+}
+
 static esp_err_t serve(httpd_req_t *req) {
     size_t len = req->content_len;
     if (len > BODY_MAX) {
@@ -57,8 +154,7 @@ static esp_err_t serve(httpd_req_t *req) {
     }
     char *body = heap_caps_malloc(len + 1, MALLOC_CAP_SPIRAM);
     if (!body) {
-        return send_text(req, 503, "{\"error\": {\"code\": \"busy\", \"message\": \"no memory for the body\", "
-                                   "\"see\": \"/api/v1\"}}\n");
+        return send_busy(req, "no memory for the body");
     }
     for (size_t got = 0; got < len;) {
         int n = httpd_req_recv(req, body + got, len - got);
@@ -72,48 +168,20 @@ static esp_err_t serve(httpd_req_t *req) {
         got += (size_t)n;
     }
     body[len] = 0;
-    char host[96] = "";
+    char host[HOST_LEN] = "";
     httpd_req_get_hdr_value_str(req, "Host", host, sizeof host);
-    const char *method = http_method_str(req->method);
 
-    st_api_reply_t r;
-    int64_t deadline = 0;
-    for (;;) {
-        if (!lvgl_port_lock(LOCK_MS)) {
-            free(body);
-            return send_text(req, 503, "{\"error\": {\"code\": \"busy\", \"message\": \"the station is busy: ask "
-                                       "again\", \"see\": \"/api/v1\"}}\n");
-        }
-        r = st_api_handle(method, req->uri, host[0] ? host : NULL, body, len);
-        if (r.screen != ST_API_SCREEN_SAME) {
-            lv_async_call(tell_screen, (void *)(intptr_t)r.screen);
-        }
-        lvgl_port_unlock();
-        if (r.screen != ST_API_SCREEN_SAME) {
-            lvgl_port_task_wake(LVGL_PORT_EVENT_USER, NULL);
-        }
-        if (!r.wait_s) {
-            break;
-        }
-        int64_t now = esp_timer_get_time() / 1000;
-        deadline = deadline ? deadline : now + r.wait_s * 1000LL;
-        if (now >= deadline) {
-            break;
-        }
-        free(r.body);                   /* no new event yet: asked again shortly */
-        vTaskDelay(pdMS_TO_TICKS(WAIT_STEP_MS));
-    }
+    st_api_reply_t r = {0};
+    bool asked = ask(req, host, body, len, &r);
     free(body);
-    char type[48];
-    bool text = strncmp(r.type, "text/", 5) == 0 || strcmp(r.type, "application/json") == 0;
-    snprintf(type, sizeof type, "%s%s", r.type, text ? "; charset=utf-8" : "");
-    httpd_resp_set_status(req, status_line(r.status));
-    httpd_resp_set_type(req, type);
-    esp_err_t err = httpd_resp_send(req, r.body ? r.body : "", r.body ? (ssize_t)r.len : 0);
-    free(r.body);
-    ESP_LOGI(TAG, "%s %s -> %d, stack left %u", method, req->uri, r.status,
-             (unsigned)uxTaskGetStackHighWaterMark(NULL));
-    return err;
+    if (!asked) {
+        return send_busy(req, "the station is busy: ask again");
+    }
+    if (r.wait_s && hold(req, host, r.wait_s)) {
+        free(r.body);
+        return ESP_OK;
+    }
+    return answer(req, &r);
 }
 
 void st_api_serve(void) {
@@ -125,6 +193,12 @@ void st_api_serve(void) {
     cfg.task_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
     cfg.uri_match_fn = httpd_uri_match_wildcard;
     cfg.lru_purge_enable = true;
+    s_waits = xQueueCreate(WAITS_MAX, sizeof(waiting_t));
+    if (s_waits && xTaskCreateWithCaps(wait_task, "api_wait", 8192, NULL, 4, NULL,
+                                       MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
+        vQueueDelete(s_waits);
+        s_waits = NULL;                 /* events are then answered at once, empty */
+    }
     httpd_handle_t server = NULL;
     esp_err_t err = httpd_start(&server, &cfg);
     if (err != ESP_OK) {
