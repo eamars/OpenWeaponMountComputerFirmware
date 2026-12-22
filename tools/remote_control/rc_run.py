@@ -75,7 +75,7 @@ CRASH_MARKERS = (RESET_MARKER, "Guru Meditation", ABORT_MARKER)  # expected in t
 # Every @ok reply starts with the command's own prefix, so a stale reply cannot answer the next command
 REPLY_PREFIXES = {
     "help": "@ok help",
-    "state": ("@ok tile=", "@ok station "),  # the unit's, the planning station's (ADR-035)
+    "state": ("@ok tile=", "@ok station ", "@ok loader "),  # the unit's, the planning station's, its loader's (ADR-035)
     "stats": "@ok free_int=",
     "sleep": "@ok sleep",
     "lastreset": "@ok lastreset",
@@ -88,6 +88,12 @@ REPLY_PREFIXES = {
     "perf": "@ok perf",         # the station's frame times
     "keyboard": "@ok keyboard", # the station's keyboard
     "touch": "@ok touch",       # the station's touch screen
+    "apps": "@ok apps",         # the station's loader: the card's apps, one loaded, the card's files
+    "load": "@ok load ",
+    "put": "@ok put",
+    "sum": "@ok sum",
+    "boot": "@ok boot",
+    "as_on": "@ok as_on",
     "time": "@ok time",
     "snap": "@ok snap",
     "outline": "@ok outline",
@@ -444,7 +450,7 @@ class Session:
             reply = self._exchange("state", READY_PROBE_PERIOD_S)
             if reply is not None and reply.startswith("@ok"):
                 self.booting = False
-                self.station = reply.startswith("@ok station")     # a square panel: no corners to mark
+                self.station = reply.startswith(("@ok station", "@ok loader"))     # a square panel: no corners to mark
                 print(f"ready: {reply}")
                 # Probes sent while the device booted may be answered in a burst; drop those answers
                 self.pump(READY_DRAIN_S)

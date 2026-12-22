@@ -1450,6 +1450,50 @@ Galileo, BeiDou, up to 25 Hz, about 1.5 m), a BMI270, a BMM150 magnetometer and 
 (I2C and the receiver's UART), with an external antenna. It would give the station a compass, its latitude, the time
 and station pressure. It is the owner's plan to fit one later; it shapes no screen today.
 
+### 9. Apps from the card: a loader in the flash
+
+The owner (2026-12-22): applications on the SD card, one picked, copied to the flash and started from there; the one in
+the flash started by default; another reached from an app; a loader always in the flash, at its end, so each app has the
+rest of it and other makers' firmware can be loaded too.
+
+```
+0x2000   the bootloader (ours, always)
+0x8000   the app: its own partition table, then all it holds       up to 14 MB
+0xE60000 the loader: its own partition table and app               1.6 MB, never written by a copy
+```
+
+- **Each app brings its own map.** The station keeps its two slots, its update over Wi-Fi and its fallback; its map
+  ended before 0xE60000 already. An app with one big slot has the whole of it. A file area that reaches into the
+  loader's place is made shorter; an app that does is refused.
+- **The bootloader is ESP-IDF's with one choice more** (`devices/station/bootloader_components`, 80 bytes). The chip
+  starts only from the flash's start, so that piece stays ours and a file's own bootloader is passed over. Switched on
+  or reset: the loader. Restarted by itself: the app, unless it asked for the loader (`st_boot.h`). Whichever does not
+  start, the other does.
+- **The loader** (`devices/station/loader`), an ESP-IDF project of its own as the radio is: the screen, the touch, the
+  card. Switched on, it starts the app at once unless a finger is on the screen; then it lists the apps.
+- **An app is a whole firmware file** in the card's `apps/`, as `esptool merge-bin` writes one and M5Stack publishes
+  its own. Its partition table is erased first and written last, so a copy cut short never looks whole.
+- **An app's settings** go to the card (`apps/settings/`) before another takes its place, and come back with it.
+- **Weighed and not taken:** the copy in the bootloader (no room for a card's driver, no screen, ESP-IDF's drivers do
+  not run there); two slots with the station always in one (7 MB an app, and no other maker's firmware).
+
+**Proven on the Tab5** (2026-12-22):
+- The loader starts from the flash's end; with no loader there the station starts all the same.
+- It takes 0.9 of its 1.6 MB, its remote control in it. It adds 0.5 s to a start (the station's own is 5.1 s).
+- The station loaded from the card in 19.5 s (the flash's erasing 8.6, its writing 9.5, the card 0.8), the flash then
+  the file byte for byte. Cut at 0.3, 2, 6 and 11 s, the loader came up each time with the app offered again.
+- M5Stack's demo V1.0 (ESP-IDF 5.5.7) loaded and started, and ran for the 25 s watched; ESP-IDF does not promise that a
+  bootloader starts an app of an older ESP-IDF. Then the station again, its settings and its match as they were.
+
+**Found on the way:**
+- The card refuses its first start after a reset in the middle of a read: the loader tries again. The station's start
+  does not yet.
+- Wi-Fi's network is kept on the C6, not in the flash, and is one for every app. An app built on ESP-Hosted 2.x has no
+  Wi-Fi on our radio (3.x; ESP-Hosted's migration guide).
+
+**Still to do:** the owner's hands (below); the loader's page and the station's way to it, drawn first; the card made
+sure to hold the app about to be replaced; the loader in the release and in CI; the station's card tried again.
+
 ## How the unit shows it works
 
 What the station does today, what it still lacks, what each open part waits for and which comes next:
@@ -1520,6 +1564,8 @@ What the station does today, what it still lacks, what each open part waits for 
       reads its weather, and is found by its name on the network (2026-12-22, the Kestrel the emulator, running the
       real meter's firmware: its values and its wind on the station as on its own screen; the link cut, found again
       by itself; its guns read meanwhile, the weather back after; 5 KB of internal RAM while connected).
+- [ ] The loader (step 9), in the owner's hands: switched on and reset, the station starts by itself; with a finger on
+      the screen, the list of apps; M5Stack's demo picked, on the screen, and the station after it.
 - [x] The rimfire match, sent to the station as a match file over Wi-Fi by an agent given only the station's name,
       lands on the card and on its first page; the firmware answers step 4b's requests as the stand-in did
       (2026-12-22: a Sonnet 5.5 agent at low effort, told only the station's name and where the file was, read the

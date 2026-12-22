@@ -1,0 +1,25 @@
+# The loader (ADR-035, step 9), on the same Tab5 as the station: what the two share is set as the station's
+# (devices/station/sdkconfig.defaults.esp32p4 says why)
+CONFIG_IDF_TARGET="esp32p4"
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_BSP_ERROR_CHECK=n
+CONFIG_LV_COLOR_DEPTH_16=y
+CONFIG_LV_USE_CLIB_MALLOC=y
+CONFIG_LV_USE_SNAPSHOT=y
+CONFIG_CACHE_L2_CACHE_LINE_128B=y
+# Its own partition table and app, at the flash's end: the app before it has the one at 0x8000
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_OFFSET=0xe60000
+# Small, and quick to start
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+CONFIG_SPIRAM_MEMTEST=n
+CONFIG_FATFS_LFN_HEAP=y
+# It writes the whole flash but the bootloader's and its own: app_image.c keeps to those limits
+CONFIG_SPI_FLASH_DANGEROUS_WRITE_ALLOWED=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
