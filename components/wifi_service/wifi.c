@@ -6,6 +6,7 @@
 #include "freertos/timers.h"
 
 #include "wifi.h"
+#include "wifi_networks.h"
 #include "wifi_provision.h"
 #include "common.h"
 #include "wifi_port.h"
@@ -41,6 +42,8 @@ typedef enum {
     WIFI_REQ_EXPIRE,                // the expiry timer fired (or `wifi expire`)
     WIFI_REQ_DROP,                  // debug: `wifi drop`
     WIFI_REQ_ANNOUNCE,              // the service announced on mDNS changed (wifi_announce_service)
+    WIFI_REQ_NETWORKS,              // about the networks this device keeps (wifi_networks.c)
+    WIFI_REQ_NETWORKS_TIMER,
     WIFI_REQ_SYS_EVENT,             // an ESP-IDF Wi-Fi, IP or provisioning event, forwarded
 } wifi_req_type_e;
 
@@ -55,6 +58,7 @@ typedef struct {
     const char *proto;
     const char *version;
     uint16_t port;
+    void *ask;                      // WIFI_REQ_NETWORKS
 } wifi_req_t;
 
 
@@ -62,6 +66,7 @@ EventGroupHandle_t wireless_event_group = NULL;
 static QueueHandle_t wifi_request_queue = NULL;
 static SemaphoreHandle_t wifi_suspend_done = NULL;
 static TimerHandle_t wifi_expiry_timeout_timer = NULL;
+static TimerHandle_t wifi_networks_wait_timer = NULL;   // only on a device that keeps its networks
 static TaskHandle_t wifi_service_task_handle = NULL;
 
 // Written by the service task only; read by others through wifi_get_status()
@@ -146,7 +151,7 @@ static void wifi_publish() {
     }
 }
 
-static void wifi_set_state(wireless_state_e state) {
+void wifi_set_state(wireless_state_e state) {
     portENTER_CRITICAL(&wifi_status_lock);
     wifi_status.state = state;
     portEXIT_CRITICAL(&wifi_status_lock);
@@ -166,6 +171,17 @@ static void wifi_set_flags(bool enabled, bool expired, bool provisioned) {
 }
 
 
+void wifi_set_provisioned(bool provisioned) {
+    wifi_set_flags(wifi_status.enabled, wifi_status.expired, provisioned);
+    if (provisioned) {
+        xEventGroupSetBits(wireless_event_group, WIRELESS_STATEFUL_IS_PROVISIONED);
+    }
+    else {
+        xEventGroupClearBits(wireless_event_group, WIRELESS_STATEFUL_IS_PROVISIONED);
+    }
+}
+
+
 // The Wi-Fi window runs only while the station is not connected. Provisioning's last events (credentials accepted,
 // provisioning ended) come after the IP address, and restarting the timer there let a connected unit expire 10
 // minutes after provisioning
@@ -182,6 +198,10 @@ static void wifi_expiry_watchdog_start() {
         xTimerReset(wifi_expiry_timeout_timer, 0);
         ESP_LOGW(TAG, "Start Wifi expiry timer as disconnected from WiFi hotspot");
     }
+}
+
+void wifi_window_runs() {
+    wifi_expiry_watchdog_start();
 }
 
 static void wifi_expiry_watchdog_stop() {
@@ -316,7 +336,24 @@ static void wifi_prov_mgr_stop() {
 }
 
 
+// A device that keeps its networks: it joins one it knows, or waits for the user to pick one
+static void wifi_bring_up_networks() {
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+    const bool known = wifi_networks_load();
+    wifi_set_flags(wifi_user_config.wifi_enable, false, known);
+    wifi_set_provisioned(known);
+    wifi_port_setup_http(false);
+    wifi_set_state(!wifi_user_config.wifi_enable ? WIRELESS_STATE_DISCONNECTED :
+                   known ? WIRELESS_STATE_NOT_CONNECTED : WIRELESS_STATE_NOT_PROVISIONED);
+    wifi_apply_radio();
+}
+
+
 static void wifi_bring_up() {
+    if (wifi_port_keeps_networks()) {
+        wifi_bring_up_networks();
+        return;
+    }
     ESP_ERROR_CHECK(wifi_prov_mgr_start());
 
     bool is_provisioned = false;
@@ -364,6 +401,9 @@ static void wifi_expire() {
 
     ESP_LOGW(TAG, "Wifi is not active in time. Stopping the radio until Wi-Fi is switched on again");
 
+    if (wifi_networks_on()) {
+        wifi_networks_expired();
+    }
     wifi_status_t status = wifi_get_status();
     wifi_set_flags(status.enabled, true, status.provisioned);
     xEventGroupClearBits(wireless_event_group, WIRELESS_STATEFUL_IS_STA_CONNECTED);
@@ -388,8 +428,41 @@ static void wifi_revive() {
     wifi_set_flags(status.enabled, false, status.provisioned);
     xEventGroupClearBits(wireless_event_group, WIRELESS_STATEFUL_IS_EXPIRED);
     wifi_expiry_watchdog_restart();
-    wifi_set_state(status.provisioned ? WIRELESS_STATE_CONNECTING : WIRELESS_STATE_PROVISIONING);
+    wifi_set_state(status.provisioned ? WIRELESS_STATE_CONNECTING :
+                   wifi_networks_on() ? WIRELESS_STATE_NOT_PROVISIONED : WIRELESS_STATE_PROVISIONING);
     wifi_apply_radio();
+}
+
+
+void wifi_new_window() {
+    if (wifi_status.expired) {
+        wifi_revive();
+    }
+    else {
+        wifi_expiry_watchdog_restart();
+    }
+}
+
+
+// The phone's set-up on a device that keeps its networks: only while it is asked for
+esp_err_t wifi_phone_start() {
+    esp_err_t ret = wifi_prov_mgr_start();
+    if (ret == ESP_OK) {
+        wifi_port_setup_http(true);
+        ret = wifi_provision_init();
+    }
+    wifi_provisioning_started = ret == ESP_OK;
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "The phone's set-up did not start: %s", esp_err_to_name(ret));
+    }
+    return ret;
+}
+
+void wifi_phone_stop() {
+    wifi_prov_mgr_stop();
+    wifi_port_setup_http(false);
+    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_wifi_set_mode(WIFI_MODE_STA));
+    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_wifi_set_storage(WIFI_STORAGE_RAM));  // the manager leaves it on the flash
 }
 
 
@@ -453,6 +526,10 @@ static void wifi_handle_sys_event(const wifi_req_t *req) {
     if (req->base == WIFI_EVENT) {
         switch (req->id) {
             case WIFI_EVENT_STA_START: {
+                if (wifi_networks_on()) {
+                    wifi_networks_started();
+                    break;
+                }
                 // Before credentials exist the provisioning manager drives the station (it connects once it
                 // receives them); connecting here then only failed with ESP_ERR_WIFI_SSID
                 if (!wifi_status.provisioned) {
@@ -478,6 +555,10 @@ static void wifi_handle_sys_event(const wifi_req_t *req) {
 
                 wifi_set_state(WIRELESS_STATE_DISCONNECTED);
                 xEventGroupClearBits(wireless_event_group, WIRELESS_STATEFUL_IS_STA_CONNECTED);
+                if (wifi_networks_on()) {
+                    wifi_networks_dropped(reason);
+                    break;
+                }
 
                 // The reason tells the unit's own stops (idle, the switch, a reboot: all "station left") from a
                 // lost connection or a failed connect attempt (ADR-005 B8)
@@ -500,11 +581,20 @@ static void wifi_handle_sys_event(const wifi_req_t *req) {
                 break;
             }
 
+            case WIFI_EVENT_SCAN_DONE:
+                if (wifi_networks_on()) {
+                    wifi_networks_heard();
+                }
+                break;
+
             default:
                 break;
         }
     }
     else if (req->base == IP_EVENT && req->id == IP_EVENT_STA_GOT_IP) {
+        if (wifi_networks_on()) {
+            wifi_networks_addressed();
+        }
         wifi_set_state(WIRELESS_STATE_CONNECTED);
 
         // Stop the timer
@@ -527,9 +617,20 @@ static void wifi_handle_sys_event(const wifi_req_t *req) {
 
             case NETWORK_PROV_WIFI_CRED_RECV:
                 wifi_expiry_watchdog_restart();
+                if (wifi_networks_on()) {
+                    wifi_networks_phone_gives();
+                }
                 break;
 
             case NETWORK_PROV_WIFI_CRED_FAIL:
+                if (wifi_networks_on()) {
+                    // The set-up stays open for another try from the phone; what was known stays known
+                    wifi_networks_phone_refused(req->flag);
+                    network_prov_mgr_reset_wifi_sm_state_on_failure();
+                    wifi_set_state(WIRELESS_STATE_PROVISIONING);
+                    wifi_expiry_watchdog_restart();
+                    break;
+                }
                 wifi_set_state(WIRELESS_STATE_PROVISION_FAILED);
                 xEventGroupClearBits(wireless_event_group, WIRELESS_STATEFUL_IS_PROVISIONED);
                 wifi_expiry_watchdog_restart();
@@ -539,6 +640,9 @@ static void wifi_handle_sys_event(const wifi_req_t *req) {
                 ESP_LOGI(TAG, "Provisioning successful");
                 wifi_expiry_watchdog_restart();
                 wifi_set_flags(status.enabled, status.expired, true);
+                if (wifi_networks_on()) {
+                    wifi_networks_phone_joined();
+                }
                 break;
 
             case NETWORK_PROV_END:
@@ -551,6 +655,10 @@ static void wifi_handle_sys_event(const wifi_req_t *req) {
                     wifi_set_state(WIRELESS_STATE_PROVISIONED);
                 }
                 wifi_expiry_watchdog_restart();
+                if (wifi_networks_on()) {
+                    wifi_networks_phone_ended();
+                    break;
+                }
                 xEventGroupSetBits(wireless_event_group, WIRELESS_STATEFUL_IS_PROVISIONED);
                 break;
 
@@ -620,6 +728,16 @@ static void wifi_service_task(void *p) {
                 add_announced_service();
                 break;
 
+            case WIFI_REQ_NETWORKS:
+                wifi_networks_asked(req.ask);
+                break;
+
+            case WIFI_REQ_NETWORKS_TIMER:
+                if (wifi_networks_on() && wifi_radio_on && !wifi_status.expired) {
+                    wifi_networks_timer();
+                }
+                break;
+
             case WIFI_REQ_SYS_EVENT:
                 // While expired the radio is off on purpose: its stopping events change nothing (ADR-005 B12)
                 if (!wifi_status.expired) {
@@ -646,6 +764,30 @@ static bool wifi_send_request(const wifi_req_t *req, TickType_t wait) {
 }
 
 
+bool wifi_send_ask(void *ask) {
+    wifi_req_t req = { .type = WIFI_REQ_NETWORKS, .ask = ask };
+    return wifi_send_request(&req, 0);
+}
+
+
+static void wifi_networks_wait_cb(TimerHandle_t timer) {
+    wifi_req_t req = { .type = WIFI_REQ_NETWORKS_TIMER };
+    wifi_send_request(&req, 0);
+}
+
+void wifi_networks_wait(uint32_t ms) {
+    if (wifi_networks_wait_timer == NULL) {
+        wifi_networks_wait_timer = xTimerCreate("wifi_networks", pdMS_TO_TICKS(1000), pdFALSE, NULL, wifi_networks_wait_cb);
+    }
+    if (ms > 0) {
+        xTimerChangePeriod(wifi_networks_wait_timer, pdMS_TO_TICKS(ms), portMAX_DELAY);     // and starts it
+    }
+    else {
+        xTimerStop(wifi_networks_wait_timer, portMAX_DELAY);
+    }
+}
+
+
 // System event task: log what needs the event data, forward the rest to the service task
 static void wifi_sys_event_handler(void* arg, esp_event_base_t event_base, int32_t event_id, void* event_data) {
     wifi_req_t req = {
@@ -657,6 +799,11 @@ static void wifi_sys_event_handler(void* arg, esp_event_base_t event_base, int32
     if (event_base == WIFI_EVENT) {
         switch (event_id) {
             case WIFI_EVENT_STA_START:
+                break;
+            case WIFI_EVENT_SCAN_DONE:
+                if (!wifi_networks_on()) {
+                    return;
+                }
                 break;
             case WIFI_EVENT_STA_DISCONNECTED:
                 req.reason = ((wifi_event_sta_disconnected_t *) event_data)->reason;
@@ -691,6 +838,7 @@ static void wifi_sys_event_handler(void* arg, esp_event_base_t event_base, int32
                 ESP_LOGE(TAG, "Provisioning failed! Reason: %s. Please reset to factory and retry provisioning",
                          (*reason == NETWORK_PROV_WIFI_STA_AUTH_ERROR) ?
                          "Wi-Fi station authentication failed" : "Wi-Fi access-point not found");
+                req.flag = *reason == NETWORK_PROV_WIFI_STA_AUTH_ERROR;
                 break;
             }
             case NETWORK_PROV_START:

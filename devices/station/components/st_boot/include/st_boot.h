@@ -11,6 +11,8 @@
 #include "soc/soc.h"
 
 #define ST_LOADER_MAP 0xE60000              /* the loader's own partition table, then its settings */
+#define ST_LOADER_SETTINGS 0xE61000         /* its table's nvs: kept whatever app is in the flash, and never on the card */
+#define ST_LOADER_SETTINGS_SIZE 0x6000
 #define ST_LOADER_APP 0xE70000
 #define ST_LOADER_APP_SIZE 0x190000         /* to the flash's end */
 

@@ -2,6 +2,7 @@
 #define WIFI_PORT_H_
 
 #include <stdbool.h>
+#include "nvs.h"
 
 // What the Wi-Fi service takes from the device it runs on (the unit, the planning station; ADR-035): each device
 // defines these in its own main/. Everything else in the service is the same on every device.
@@ -24,5 +25,15 @@ void wifi_port_radio_up(void);
  * this returns, or the set-up fails. On the Wi-Fi service's task; nothing on the unit, which has no server
  */
 void wifi_port_setup_http(bool taken);
+
+/**
+ * @brief True: this device lets the user pick a network on its own screen and keeps several, in the place
+ * wifi_port_networks_open() opens; the phone's set-up runs only when it is asked for (ADR-035, board 35.25). False, as
+ * on the unit: the phone gives it one network, which the radio keeps
+ */
+bool wifi_port_keeps_networks(void);
+
+/** @brief Where they are kept, passwords included, opened to read and write; the service closes it */
+esp_err_t wifi_port_networks_open(nvs_handle_t * h);
 
 #endif  // WIFI_PORT_H_
