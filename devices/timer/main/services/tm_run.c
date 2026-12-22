@@ -323,7 +323,12 @@ void tm_run_beep_started(uint64_t at_sample) {
 }
 
 void tm_run_sound(uint64_t at_sample, float peak_db) {
-    bool counts = peak_db >= tm_gun_line_db(TM_GUN_UNSUPPRESSED) || !at_a_press(at_sample);
+    static uint64_t shot_at;            /* the last sound that counted */
+    if (shot_at && at_sample >= shot_at && ms_since(shot_at, at_sample) < tm_apart_ms(tm_settings()->apart)) {
+        return;                         /* its echo */
+    }
+    bool counts = peak_db >= TM_PRESS_MAX_DB || !at_a_press(at_sample);
+    shot_at = counts ? at_sample : shot_at;
     s_heard = (tm_heard_t){.n = s_heard.n + 1, .peak_db = peak_db, .counts = counts};
     if (!counts) {
         return;

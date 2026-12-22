@@ -26,7 +26,7 @@ In the order they matter.
 | Skin | Screen, Skin; restarts, as the unit |
 | Sleep timeout | Power, Off after (10 or 30 min, or never) |
 | Off by itself on an empty battery | The same, between runs only |
-| Shot sensitivity | Microphone, Gun |
+| Shot sensitivity | Microphone, in each timer's menu: the gun, its line by hand, how far apart two shots are |
 | Version, Check for update | Version |
 | Reboot, Power off | The red button's menu |
 

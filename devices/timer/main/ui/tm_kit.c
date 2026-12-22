@@ -5,6 +5,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "plex_fonts.h"
 #include "tm_her.h"
@@ -26,6 +27,7 @@
 #define KEEP_TOP        (HINT_R - 8)    /* above the middle a row keeps clear of the button words */
 #define KEEP_ROUND      (TM_ROUND_R - 8)
 #define TITLE_Y         64
+#define LIST_X          (TM_ROUND_R - ROW_MAX / 2 - 2)
 #define PAGES_MAX       8
 
 lv_obj_t *tk_round;
@@ -184,12 +186,11 @@ lv_obj_t *tk_arc(int r, int width, int from, int to, uint32_t colour, bool round
     return a;
 }
 
-/* A button's job beside it: a short arc of its colour on the rim, its word along the rim inside */
-static void hint(int at, uint32_t colour, const char *words) {
-    tk_arc(TM_ROUND_R - 5, 7, at - 13, at + 13, colour, true);
-    lv_obj_t *l = lv_arclabel_create(tk_round);
+/* The word along the rim beside a button, in `parent`, whose corner is at x, y of the round */
+static lv_obj_t *rim_word(lv_obj_t *parent, int x, int y, int at, const char *words) {
+    lv_obj_t *l = lv_arclabel_create(parent);
     lv_obj_set_size(l, TM_ROUND_D, TM_ROUND_D);
-    lv_obj_set_pos(l, 0, 0);
+    lv_obj_set_pos(l, -x, -y);
     lv_obj_set_style_text_font(l, &plex_32, 0);
     lv_obj_set_style_text_color(l, lv_color_hex(TK_WHITE), 0);
     lv_arclabel_set_text(l, words);
@@ -198,6 +199,69 @@ static void hint(int at, uint32_t colour, const char *words) {
     lv_arclabel_set_angle_size(l, 84);
     lv_arclabel_set_dir(l, LV_ARCLABEL_DIR_CLOCKWISE);
     lv_arclabel_set_text_horizontal_align(l, LV_ARCLABEL_TEXT_ALIGN_CENTER);
+    lv_obj_set_clickable(l, false);
+    return l;
+}
+
+/* A word along the rim is slow to draw, each letter turned (5 ms of every frame a list moves in): it is drawn once, as a
+ * picture of where it is and is not, and again only when the word changes. One beside each button */
+#define WORD_SIDE       212             /* a quarter of the round holds it */
+
+typedef struct {
+    char words[24];
+    uint8_t *mask;
+    lv_image_dsc_t picture;
+} rim_t;
+
+static bool picture_take(rim_t *r, int x, int y, int at, const char *words) {
+    if (r->mask && strcmp(r->words, words) == 0) {
+        return true;
+    }
+    if (!r->mask) {
+        r->mask = lv_malloc(WORD_SIDE * WORD_SIDE);
+    }
+    lv_obj_t *box = lv_obj_create(tk_round);
+    lv_obj_remove_style_all(box);
+    lv_obj_set_size(box, WORD_SIDE, WORD_SIDE);
+    lv_obj_set_scrollable(box, false);
+    rim_word(box, x, y, at, words);
+    lv_draw_buf_t *drawn = r->mask ? lv_snapshot_take(box, LV_COLOR_FORMAT_ARGB8888) : NULL;
+    lv_obj_delete(box);
+    if (!drawn) {
+        r->words[0] = '\0';
+        return false;
+    }
+    for (int row = 0; row < WORD_SIDE; row++) {
+        const lv_color32_t *from = (const lv_color32_t *)(drawn->data + (uint32_t)row * drawn->header.stride);
+        for (int k = 0; k < WORD_SIDE; k++) {
+            r->mask[row * WORD_SIDE + k] = from[k].alpha;
+        }
+    }
+    lv_draw_buf_destroy(drawn);
+    snprintf(r->words, sizeof r->words, "%s", words);
+    r->picture = (lv_image_dsc_t){
+        .header = {.magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_A8, .w = WORD_SIDE, .h = WORD_SIDE,
+                   .stride = WORD_SIDE},
+        .data_size = WORD_SIDE * WORD_SIDE,
+        .data = r->mask,
+    };
+    return true;
+}
+
+/* A button's job beside it: a short arc of its colour on the rim, its word along the rim inside */
+static void hint(int at, uint32_t colour, const char *words) {
+    static rim_t rims[2];               /* yellow's, on the left, and blue's */
+    tk_arc(TM_ROUND_R - 5, 7, at - 13, at + 13, colour, true);
+    const int x = at < 0 ? TM_ROUND_R - WORD_SIDE : TM_ROUND_R, y = TM_ROUND_R - WORD_SIDE;
+    rim_t *r = &rims[at > 0];
+    if (!picture_take(r, x, y, at, words)) {
+        rim_word(tk_round, 0, 0, at, words);
+        return;
+    }
+    lv_obj_t *l = lv_image_create(tk_round);
+    lv_image_set_src(l, &r->picture);
+    lv_obj_set_pos(l, x, y);
+    lv_obj_set_style_image_recolor(l, lv_color_hex(TK_WHITE), 0);
     lv_obj_set_clickable(l, false);
 }
 
@@ -318,17 +382,48 @@ static tk_page_t *s_list_page;
 static int s_list_total;
 static lv_obj_t *s_mark;                /* the scroll mark's bright part */
 
-/* Each row as wide as the round allows where it is now, scrolled by scroll_y: the rows follow the round's edge as they
- * move (LVGL's "translate children while scrolling", in widths) */
+/* The rows move past their three places at rest, a little beyond the first and the last. Between two places a row's width goes from the one's to
+ * the other's; past the first or the last it narrows a little and fades, so it is gone where the list ends, and
+ * nothing cuts it. The list is no larger than what can be seen of it: a scroll draws all of it again, every frame */
+#define LEAVE_NARROW    0.12f           /* of its width, a whole place away */
+#define FADE            44              /* px of the way out in which it fades: no row is seen past it */
+
+static void place(int y, int *w, lv_opa_t *opa) {
+    static int rest[TK_ROWS];           /* each place's width */
+    if (!rest[0]) {
+        for (int k = 0; k < TK_ROWS; k++) {
+            int x;
+            tk_fit(ROW_Y0 + k * ROW_PITCH, ROW_H, &x, &rest[k]);
+        }
+    }
+    const float at = (float)(y - ROW_Y0) / ROW_PITCH, last = TK_ROWS - 1;
+    const float out = at < 0 ? -at : at > last ? at - last : 0;
+    float width;
+    if (out > 0) {
+        width = (float)rest[at < 0 ? 0 : TK_ROWS - 1] * (1.0f - LEAVE_NARROW * (out < 1.0f ? out : 1.0f));
+    } else {
+        const int k = at < last ? (int)at : TK_ROWS - 2;
+        width = (float)rest[k] + (float)(rest[k + 1] - rest[k]) * (at - (float)k);
+    }
+    const float faded = out * ROW_PITCH / FADE;
+    *w = 2 * (int)(width / 2.0f);
+    *opa = faded >= 1.0f ? LV_OPA_TRANSP : (lv_opa_t)(LV_OPA_COVER * (1.0f - faded));
+}
+
 static void list_fit(lv_obj_t *list, int scroll_y) {
     uint32_t n = lv_obj_get_child_count(list);
     for (uint32_t k = 0; k < n; k++) {
-        int x, w;
-        tk_fit(ROW_Y0 + (int)k * ROW_PITCH - scroll_y, ROW_H, &x, &w);
+        int w;
+        lv_opa_t opa;
+        place(ROW_Y0 + (int)k * ROW_PITCH - scroll_y, &w, &opa);
         lv_obj_t *row = lv_obj_get_child(list, (int32_t)k);
-        if (lv_obj_get_x(row) != x || lv_obj_get_width(row) != w) {
-            lv_obj_set_x(row, x);
+        if (lv_obj_get_width(row) != w || lv_obj_get_x(row) != TM_ROUND_R - w / 2 - LIST_X) {
+            lv_obj_set_x(row, TM_ROUND_R - w / 2 - LIST_X);
             lv_obj_set_width(row, w);
+        }
+        if (lv_obj_get_style_opa(row, LV_PART_MAIN) != opa) {
+            lv_obj_set_style_opa(row, opa, 0);
+            lv_obj_set_clickable(row, opa != LV_OPA_TRANSP);    /* what is not seen takes no finger */
         }
     }
 }
@@ -373,8 +468,12 @@ void tk_list_begin(tk_page_t *page, int total) {
     page->first = page->first < 0 ? 0 : page->first > last_first ? last_first : page->first;
     s_list = lv_obj_create(tk_round);
     lv_obj_remove_style_all(s_list);
-    lv_obj_set_pos(s_list, 0, ROW_Y0);
-    lv_obj_set_size(s_list, TM_ROUND_D, TK_ROWS * ROW_PITCH - ROW_GAP);
+    lv_obj_set_pos(s_list, LIST_X, ROW_Y0 - FADE);
+    lv_obj_set_size(s_list, 2 * (TM_ROUND_R - LIST_X), TK_ROWS * ROW_PITCH - ROW_GAP + 2 * FADE);
+    lv_obj_set_ext_click_area(s_list, LIST_X);              /* a finger beside the rows scrolls them too */
+    lv_obj_set_style_pad_ver(s_list, FADE, 0);              /* a row comes to rest in the first place */
+    lv_obj_move_background(s_list);                         /* the title stays over a row that leaves */
+    lv_obj_set_event_bubble(s_list, true);                  /* a tap beside the rows is hers */
     lv_obj_set_scroll_dir(s_list, LV_DIR_VER);
     lv_obj_set_scroll_snap_y(s_list, LV_SCROLL_SNAP_START);
     lv_obj_set_scrollbar_mode(s_list, LV_SCROLLBAR_MODE_OFF);

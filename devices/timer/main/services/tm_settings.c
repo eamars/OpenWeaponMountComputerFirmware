@@ -3,6 +3,7 @@
  */
 #include "tm_settings.h"
 
+#include <stdbool.h>
 #include <string.h>
 
 #include "tm_platform.h"
@@ -27,11 +28,22 @@ static const tm_settings_t DEFAULTS = {
  * range: 8 dB under the first, and 12 more for a suppressed .22 */
 static const float LINE_DB[TM_GUNS] = {-12.0f, -20.0f, -32.0f};
 
-float tm_gun_line_db(tm_gun_t gun) {
+static tm_settings_t s_settings;
+static bool s_tried;                    /* in use and not kept yet */
+
+float tm_gun_own_line_db(tm_gun_t gun) {
     return LINE_DB[gun < TM_GUNS ? gun : TM_GUN_UNSUPPRESSED];
 }
 
-static tm_settings_t s_settings;
+float tm_gun_line_db(tm_gun_t gun) {
+    const int8_t set = s_settings.line_db[gun < TM_GUNS ? gun : TM_GUN_UNSUPPRESSED];
+    return set ? (float)set : tm_gun_own_line_db(gun);
+}
+
+uint32_t tm_apart_ms(uint8_t apart) {
+    static const uint16_t MS[TM_APARTS] = {50, 80, 120, 250};
+    return MS[apart < TM_APARTS ? apart : TM_APART_50_MS];
+}
 
 const tm_settings_t *tm_settings(void) {
     return &s_settings;
@@ -77,6 +89,14 @@ void tm_settings_load(void) {
     if (s_settings.off_after > TM_OFF_NEVER) {
         s_settings.off_after = TM_OFF_30_MIN;
     }
+    for (int i = 0; i < TM_GUNS; i++) {
+        if (s_settings.line_db[i] < TM_LINE_MIN_DB || s_settings.line_db[i] > TM_LINE_MAX_DB) {
+            s_settings.line_db[i] = 0;
+        }
+    }
+    if (s_settings.apart >= TM_APARTS) {
+        s_settings.apart = TM_APART_50_MS;
+    }
     if (s_settings.dark_after > TM_DARK_NEVER) {
         s_settings.dark_after = TM_DARK_5_MIN;
     }
@@ -89,9 +109,17 @@ void tm_settings_load(void) {
 }
 
 void tm_settings_set(const tm_settings_t *s) {
-    if (memcmp(s, &s_settings, sizeof *s) == 0) {
+    if (memcmp(s, &s_settings, sizeof *s) == 0 && !s_tried) {
         return;
     }
     s_settings = *s;
+    s_tried = false;
     tm_platform_settings_save(&s_settings, sizeof s_settings);
+}
+
+void tm_settings_try(const tm_settings_t *s) {
+    if (memcmp(s, &s_settings, sizeof *s) != 0) {
+        s_settings = *s;
+        s_tried = true;
+    }
 }

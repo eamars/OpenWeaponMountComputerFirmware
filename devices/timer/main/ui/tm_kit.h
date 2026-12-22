@@ -60,6 +60,7 @@ typedef enum {
     TK_PAGE_BRIGHTNESS,
     TK_PAGE_MICROPHONE,
     TK_PAGE_GUN,
+    TK_PAGE_APART,              /* the least time between two shots */
     TK_PAGE_VERSION,
     TK_PAGE_REVIEW,
     TK_PAGE_SHOT,               /* arg: the shot */

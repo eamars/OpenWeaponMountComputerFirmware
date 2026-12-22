@@ -38,6 +38,14 @@ static void list(tk_page_t *page, const item_t *items, int n) {
     tk_list_end();
 }
 
+static const struct {
+    const char *name, *sub;
+} GUNS[TM_GUNS] = {
+    {"Unsuppressed", "but not a .22 rifle"},
+    {"Suppressed", "or a .22 rifle"},
+    {"Suppressed .22", "a quiet range only"},
+};
+
 /* ---- the menu ------------------------------------------------------------------------------------------------------- */
 
 static const char *start_value(const tm_run_t *r) {
@@ -82,6 +90,7 @@ static void menu(tk_page_t *page) {
     const item_t ipsc_items[] = {
         {"Start", start_value(r), open_cb, TK_PAGE_START},
         {"Par", par, open_cb, TK_PAGE_PAR},
+        {"Microphone", GUNS[tm_settings()->gun].name, open_cb, TK_PAGE_MICROPHONE},
         {"Timer", "IPSC", open_cb, TK_PAGE_TIMER},
         {"Settings", NULL, open_cb, TK_PAGE_SETTINGS},
     };
@@ -89,6 +98,7 @@ static void menu(tk_page_t *page) {
         {"Stage time", stage, open_cb, TK_PAGE_STAGE},
         {"Start", start_value(r), open_cb, TK_PAGE_START},
         {"Warnings", warn_value(), open_cb, TK_PAGE_WARNINGS},
+        {"Microphone", GUNS[tm_settings()->gun].name, open_cb, TK_PAGE_MICROPHONE},
         {"Timer", "PRS", open_cb, TK_PAGE_TIMER},
         {"Settings", NULL, open_cb, TK_PAGE_SETTINGS},
     };
@@ -97,6 +107,22 @@ static void menu(tk_page_t *page) {
     } else {
         list(page, ipsc_items, sizeof ipsc_items / sizeof ipsc_items[0]);
     }
+    tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+}
+
+/* A choice longer than the screen, opened with the one in use on it */
+static void long_choice(tk_page_t *page, const char *title, const char *const *names, const char *const *subs, int n,
+                        int now, lv_event_cb_t cb) {
+    if (!page->value) {
+        page->value = 1;
+        page->first = now - (TK_ROWS - 1);
+    }
+    tk_title(title);
+    tk_list_begin(page, n);
+    for (int i = 0; i < n; i++) {
+        tk_choice_row(i, names[i], subs ? subs[i] : NULL, now == i, cb, i);
+    }
+    tk_list_end();
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
 }
 
@@ -272,7 +298,6 @@ void tm_pages_left(tk_page_t *page) {
 static void settings(tk_page_t *page) {
     static const item_t ITEMS[] = {
         {"Sound", NULL, open_cb, TK_PAGE_SOUND},
-        {"Microphone", NULL, open_cb, TK_PAGE_MICROPHONE},
         {"Screen", NULL, open_cb, TK_PAGE_SCREEN},
         {"Wi-Fi", NULL, open_cb, TK_PAGE_WIFI},
         {"Power", NULL, open_cb, TK_PAGE_POWER_SETTINGS},
@@ -333,9 +358,10 @@ static void skin_choice(void) {
 
 /* ---- the microphone: what it hears now, and the line a shot must reach (board 36.4) ---------------------------------- */
 
-#define MIC_X           103             /* the bar: -60 dBFS at its left end, 0 at its right */
-#define MIC_Y           108
-#define MIC_W           260
+#define MIC_W           260             /* the bar: -60 dBFS at its left end, 0 at its right */
+#define MIC_X           4               /* its place in the page's first row, room for a mark at either end */
+#define MIC_Y           14
+#define MIC_WORDS_Y     64
 #define MIC_H           40
 #define MIC_FLOOR_DB    (-60.0f)
 #define MIC_NOTICE_DB   (-40.0f)        /* a sound under the line is told of from here: a room is quieter */
@@ -346,6 +372,8 @@ static void skin_choice(void) {
 static struct {
     lv_obj_t *fill;                     /* NULL: the page is not on the screen */
     lv_obj_t *mark;
+    lv_obj_t *line;                     /* what a shot must reach, and its number */
+    lv_obj_t *number;
     lv_obj_t *words;
     float level;
     uint32_t heard;                     /* tm_heard_t.n, as last told */
@@ -360,8 +388,8 @@ static int mic_x(float db) {
     return (int)((float)MIC_W * (1.0f - d / MIC_FLOOR_DB));
 }
 
-static lv_obj_t *mic_part(int x, int y, int w, int h, int radius, uint32_t colour) {
-    lv_obj_t *o = lv_obj_create(tk_round);
+static lv_obj_t *mic_part(lv_obj_t *parent, int x, int y, int w, int h, int radius, uint32_t colour) {
+    lv_obj_t *o = lv_obj_create(parent);
     lv_obj_remove_style_all(o);
     lv_obj_set_pos(o, x, y);
     lv_obj_set_size(o, w, h);
@@ -371,6 +399,25 @@ static lv_obj_t *mic_part(int x, int y, int w, int h, int radius, uint32_t colou
     lv_obj_set_clickable(o, false);
     lv_obj_set_scrollable(o, false);
     return o;
+}
+
+/* The line where it is now, and its number; with nothing heard, what it is for, or the gun's own when this is another */
+static void mic_line(void) {
+    const tm_gun_t gun = (tm_gun_t)tm_settings()->gun;
+    const float line = tm_gun_line_db(gun), own = tm_gun_own_line_db(gun);
+    char a[40];
+    lv_obj_set_x(s_mic.line, MIC_X + mic_x(line) - 2);
+    snprintf(a, sizeof a, "\xE2\x88\x92%d dB", (int)-line);
+    lv_label_set_text(s_mic.number, a);
+    if (!s_mic.told) {
+        if (line != own) {
+            snprintf(a, sizeof a, "the gun's own is \xE2\x88\x92%d dB", (int)-own);
+        } else {
+            snprintf(a, sizeof a, "a shot goes over the line");
+        }
+        lv_obj_set_style_text_color(s_mic.words, lv_color_hex(TK_CAPTION), 0);
+        lv_label_set_text(s_mic.words, a);
+    }
 }
 
 static void mic_tell(float db, bool counts) {
@@ -425,36 +472,102 @@ void tm_pages_tick(void) {
     if (s_mic.told && lv_tick_elaps(s_mic.told_at) >= MIC_SHOWN_MS) {
         s_mic.told = false;
         lv_obj_set_hidden(s_mic.mark, true);
-        lv_label_set_text(s_mic.words, "");
+        mic_line();
     }
 }
 
-static const struct {
-    const char *name, *sub;
-} GUNS[TM_GUNS] = {
-    {"Unsuppressed", "but not a .22 rifle"},
-    {"Suppressed", "or a .22 rifle"},
-    {"Suppressed .22", "a quiet range only"},
-};
+/* The line by hand: it moves at once, so the next shot shows whether it is right; kept when the finger lifts */
+static void line_cb(lv_event_t *e) {
+    const lv_event_code_t code = lv_event_get_code(e);
+    tm_settings_t st = *tm_settings();
+    if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+        tm_settings_set(&st);
+        return;
+    }
+    const tm_gun_t gun = (tm_gun_t)st.gun;
+    const int line = clamp((int)tm_gun_line_db(gun) + (int)(intptr_t)lv_event_get_user_data(e), TM_LINE_MIN_DB,
+                           TM_LINE_MAX_DB);
+    st.line_db[gun] = (int8_t)(line == (int)tm_gun_own_line_db(gun) ? 0 : line);
+    if (code == LV_EVENT_SHORT_CLICKED) {
+        tm_settings_set(&st);
+    } else {
+        tm_settings_try(&st);
+    }
+    tm_platform_shot_line(tm_gun_line_db(gun));
+    mic_line();
+}
 
-static void microphone(void) {
-    uint8_t gun = tm_settings()->gun;
+static void line_sign(lv_obj_t *row, const char *words, int dir) {
+    lv_obj_t *t = tk_target(0, 0, 96, 96, 22, NULL, 0);
+    lv_obj_set_parent(t, row);
+    lv_obj_align(t, dir < 0 ? LV_ALIGN_LEFT_MID : LV_ALIGN_RIGHT_MID, 0, 0);
+    static const lv_event_code_t CODES[] = {LV_EVENT_SHORT_CLICKED, LV_EVENT_LONG_PRESSED_REPEAT, LV_EVENT_RELEASED,
+                                            LV_EVENT_PRESS_LOST};
+    for (size_t i = 0; i < sizeof CODES / sizeof CODES[0]; i++) {
+        lv_obj_add_event_cb(t, line_cb, CODES[i], (void *)(intptr_t)dir);
+    }
+    lv_obj_t *l = lv_label_create(t);
+    lv_obj_set_style_text_font(l, &plex_56, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(TK_WHITE), 0);
+    lv_label_set_text(l, words);
+    lv_obj_center(l);
+}
+
+static lv_obj_t *row_words(lv_obj_t *parent, int y, const lv_font_t *font, uint32_t colour, const char *words) {
+    lv_obj_t *l = lv_label_create(parent);
+    lv_obj_set_style_text_font(l, font, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(colour), 0);
+    lv_label_set_text(l, words);
+    lv_obj_align(l, LV_ALIGN_TOP_MID, 0, y);
+    return l;
+}
+
+static const char *const APART[TM_APARTS] = {"0.05 s apart", "0.08 s apart", "0.12 s apart", "0.25 s apart"};
+
+static void microphone(tk_page_t *page) {
     tk_title("Microphone");
-    mic_part(MIC_X, MIC_Y, MIC_W, MIC_H, 10, TK_RING_BACK);
-    lv_obj_t *fill = mic_part(MIC_X, MIC_Y, 0, MIC_H, 10, TK_LEVEL);
-    s_mic.mark = mic_part(MIC_X, MIC_Y, 6, MIC_H, 0, TK_WHITE);
+    tk_list_begin(page, 4);
+    lv_obj_t *top = tk_row(0, NULL, 0);
+    lv_obj_set_style_bg_opa(top, LV_OPA_TRANSP, 0);
+    lv_obj_t *bar = mic_part(top, 0, 0, MIC_W + 2 * MIC_X, 96, 0, TK_RING_BACK);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_TRANSP, 0);
+    lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, 0);
+    mic_part(bar, MIC_X, MIC_Y, MIC_W, MIC_H, 10, TK_RING_BACK);
+    lv_obj_t *fill = mic_part(bar, MIC_X, MIC_Y, 0, MIC_H, 10, TK_LEVEL);
+    s_mic.mark = mic_part(bar, MIC_X, MIC_Y, 6, MIC_H, 0, TK_WHITE);
     lv_obj_set_hidden(s_mic.mark, true);
-    mic_part(MIC_X + mic_x(tm_gun_line_db((tm_gun_t)gun)) - 2, MIC_Y - 12, 5, MIC_H + 24, 0, TK_LINE);
-    s_mic.words = tk_caption(166, "");
+    s_mic.line = mic_part(bar, MIC_X, MIC_Y - 12, 5, MIC_H + 24, 0, TK_LINE);
+    s_mic.words = row_words(bar, MIC_WORDS_Y, tk_caption_font(), TK_CAPTION, "");
+    lv_obj_t *step = tk_row(1, NULL, 0);
+    lv_obj_set_style_bg_opa(step, LV_OPA_TRANSP, 0);
+    line_sign(step, "\xE2\x88\x92", -1);
+    line_sign(step, "+", 1);
+    row_words(step, 14, tk_caption_font(), TK_CAPTION, "line");
+    s_mic.number = row_words(step, 42, &plex_32, TK_WHITE, "");
     s_mic.level = MIC_FLOOR_DB;
     s_mic.heard = tm_run_heard()->n;    /* from now on */
     s_mic.told = false;
     s_mic.quiet = 0.0f;
     s_mic.quiet_at = lv_tick_get();
+    mic_line();
+    tk_list_row(2, "Gun", GUNS[tm_settings()->gun].name, open_cb, TK_PAGE_GUN);
+    tk_list_row(3, "Shots at least", APART[tm_settings()->apart], open_cb, TK_PAGE_APART);
+    tk_list_end();
     tm_platform_level();
     s_mic.fill = fill;
-    tk_list_row(1, "Gun", GUNS[gun].name, open_cb, TK_PAGE_GUN);
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+}
+
+static void apart_cb(lv_event_t *e) {
+    tm_settings_t st = *tm_settings();
+    st.apart = (uint8_t)(intptr_t)lv_event_get_user_data(e);
+    tm_settings_set(&st);
+    tk_back();
+}
+
+static void apart_choice(tk_page_t *page) {
+    static const char *const SUBS[TM_APARTS] = {"tells every pair apart", NULL, NULL, "for echoes off walls"};
+    long_choice(page, "Shots at least", APART, SUBS, TM_APARTS, tm_settings()->apart, apart_cb);
 }
 
 static void gun_cb(lv_event_t *e) {
@@ -577,7 +690,7 @@ static void tone(tk_page_t *page) {
     lv_obj_t *m = plot_line(mark, 2, 3, TK_LINE);
     lv_obj_set_style_line_dash_width(m, 6, 0);
     lv_obj_set_style_line_dash_gap(m, 6, 0);
-    mic_part(x - 9, y - 9, 18, 18, 9, TK_LINE);
+    mic_part(tk_round, x - 9, y - 9, 18, 18, 9, TK_LINE);
     tk_title("Found");
     snprintf(a, sizeof a, "%d.%d kHz", page->value / 1000, page->value % 1000 / 100);
     tk_body(344, a);
@@ -658,18 +771,7 @@ static const char *const DARK_AFTER[] = {"1 min", "5 min", "10 min", "Never"};
 #define DARK_AFTERS     4
 
 static void dark_after(tk_page_t *page) {
-    const int v = tm_settings()->dark_after;
-    if (!page->value) {                     /* opened: the one in use on the screen */
-        page->value = 1;
-        page->first = v - (TK_ROWS - 1);
-    }
-    tk_title("Dark after");
-    tk_list_begin(page, DARK_AFTERS);
-    for (int i = 0; i < DARK_AFTERS; i++) {
-        tk_choice_row(i, DARK_AFTER[i], NULL, v == i, dark_after_cb, i);
-    }
-    tk_list_end();
-    tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
+    long_choice(page, "Dark after", DARK_AFTER, NULL, DARK_AFTERS, tm_settings()->dark_after, dark_after_cb);
 }
 
 #define POWER_WORDS_Y   326
@@ -1092,7 +1194,8 @@ void tm_pages_build(tk_page_t *page) {
     case TK_PAGE_LOUDNESS: loudness(); break;
     case TK_PAGE_TONE: tone(page); break;
     case TK_PAGE_PAR: editor(page, "Par", "seconds, then one more beep", (int)tm_settings()->par_ms); break;
-    case TK_PAGE_MICROPHONE: microphone(); break;
+    case TK_PAGE_MICROPHONE: microphone(page); break;
+    case TK_PAGE_APART: apart_choice(page); break;
     case TK_PAGE_GUN: gun_choice(); break;
     case TK_PAGE_VERSION: version(); break;
     case TK_PAGE_REVIEW: review(page); break;

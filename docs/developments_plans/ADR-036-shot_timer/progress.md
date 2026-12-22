@@ -490,3 +490,30 @@ says `lost ms=`, `audio` counts them (`lost_ms=`, and `fetch_max_ms=`, the longe
 
 `timer_drill` PASS twice on this build (70 shots, each 1 ms from its click; Time 10 ms early), and `timer_bringup` PASS. A
 whole frame with her takes 39.3 ms, 38.6 before the sound shared the drawing's core.
+
+## 2026-12-23: sensitivity by hand, and a scroll nothing cuts
+
+The owner parked the range test and asked for what can be adjusted there on the fly, and for a gentler scroll without the
+line where rows disappeared.
+
+**Sensitivity**
+- The Microphone page has minus and plus under its bar: the line a shot must reach, 1 dB a tap, running while held, from
+  -50 to -3 dB. It moves at once, so the next shot shows whether it is right; each gun keeps its own, and the page says the
+  gun's first line while another is set.
+- Shots at least 0.05, 0.08, 0.12 or 0.25 s apart: a sound sooner after a shot is its echo. 0.05 s as before, the least the
+  timer tells apart. On the PC: shots at 1.00 and 1.10 s are two at 0.05 s; at 0.12 s the second is not counted and one
+  at 1.50 s is.
+- Microphone moved from Settings into each timer's menu: it goes with the gun of the day, and is two taps away. After "No
+  shots heard" yellow still opens it.
+- That no press of the timer's own buttons counts rests on its measured loudest (-12 dB), no longer on the first gun's line,
+  which can now be moved.
+- The remote control: `gun <0-2> <line>` (0: the gun's own), `gun apart <0-3>`.
+
+**The scroll**
+- The list was as high as its three rows, so a moving row was cut at a line 58 px from the round's edge; and to keep clear
+  of the word beside the button a row lost some 120 px of its width in its last 44 px. The list now reaches 44 px past
+  either end; a row past the first or the last place fades out over that, and narrows by an eighth at most.
+- A swipe over her: 30 ms a frame, 28 before. First it was 35: the list's top now lies under the word beside the button,
+  whose turned letters took 5 ms of every frame. Each such word is now drawn once, as a picture. A whole frame with her
+  is 35 ms, 39 before.
+- `timer_drill` PASS on this build: 35 shots, each 1 ms from its click.

@@ -596,6 +596,7 @@ void tm_ui_start(void) {
     /* no clip to the circle: the panel is round itself, and a clip draws every strip through a layer and a mask */
     lv_obj_set_scrollable(tk_round, false);
     lv_obj_set_clickable(tk_round, false);
+    lv_obj_set_event_bubble(tk_round, true);
     tk_close_all();
     if (!s_clock) {
         s_clock = lv_timer_create(clock_cb, CLOCK_MS, NULL);

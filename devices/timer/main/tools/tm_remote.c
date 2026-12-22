@@ -456,9 +456,25 @@ static void cmd_timer(int argc, char **argv) {
     reply("@ok timer %s", argv[1]);
 }
 
+typedef struct {
+    uint8_t gun;
+    int8_t line_db;             /* 0: the gun's own */
+    bool line, apart;           /* what is asked: the gun alone, its line too, or the least time apart */
+    uint8_t apart_no;
+} gun_ask_t;
+
 static void gun_job(void *arg) {
+    const gun_ask_t *a = arg;
     tm_settings_t st = *tm_settings();
-    st.gun = *(uint8_t *)arg;
+    if (a->apart) {
+        st.apart = a->apart_no;
+        tm_settings_set(&st);
+        return;
+    }
+    st.gun = a->gun;
+    if (a->line) {
+        st.line_db[a->gun] = a->line_db;
+    }
     tm_settings_set(&st);
     tm_platform_shot_line(tm_gun_line_db((tm_gun_t)st.gun));
 }
@@ -488,20 +504,30 @@ static void cmd_skin(int argc, char **argv) {
 }
 
 /* gun: the Microphone page's choice, and its line; gun <0-2> changes it (0 unsuppressed, 1 suppressed, 2 suppressed .22) */
+/* gun [0-2 [line dBFS]]: which gun, and its line (0: its own); gun apart <0-3>: the least time between two shots */
 static void cmd_gun(int argc, char **argv) {
-    if (argc == 2) {
-        int g = atoi(argv[1]);
-        uint8_t gun = (uint8_t)g;
-        if (g < 0 || g >= TM_GUNS) {
-            reply("@err gun [0-2]");
-            return;
-        }
-        if (!lv_display_get_default() || !in_lvgl(gun_job, &gun)) {
-            reply("@err busy");
-            return;
+    gun_ask_t a = {0};
+    if (argc == 3 && strcmp(argv[1], "apart") == 0) {
+        a.apart = true;
+        a.apart_no = (uint8_t)atoi(argv[2]);
+    } else if (argc >= 2) {
+        const int gun = atoi(argv[1]), line = argc >= 3 ? atoi(argv[2]) : 0;
+        a = (gun_ask_t){.gun = (uint8_t)gun, .line = argc >= 3, .line_db = (int8_t)line};
+        if (gun < 0 || gun >= TM_GUNS || (line && (line < TM_LINE_MIN_DB || line > TM_LINE_MAX_DB))) {
+            a.gun = TM_GUNS;
         }
     }
-    reply("@ok gun %u line=%.0f dBFS", tm_settings()->gun, tm_gun_line_db((tm_gun_t)tm_settings()->gun));
+    if (a.gun >= TM_GUNS || a.apart_no >= TM_APARTS) {
+        reply("@err gun [<0-2> [<line dBFS, 0 its own>]] | apart <0-3>");
+        return;
+    }
+    if (argc >= 2 && (!lv_display_get_default() || !in_lvgl(gun_job, &a))) {
+        reply("@err busy");
+        return;
+    }
+    const tm_settings_t *st = tm_settings();
+    reply("@ok gun %u line=%.0f dBFS own=%.0f apart_ms=%" PRIu32, st->gun, tm_gun_line_db((tm_gun_t)st->gun),
+          tm_gun_own_line_db((tm_gun_t)st->gun), tm_apart_ms(st->apart));
 }
 
 /* Start a string whose shots the timer plays itself: clicks at every multiple of every_ms from the beep */

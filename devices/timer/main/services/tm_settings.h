@@ -52,6 +52,17 @@ typedef enum {
     TM_DARK_NEVER = 3,
 } tm_dark_after_t;
 
+typedef enum {
+    TM_APART_50_MS = 0,         /* the least the timer tells apart */
+    TM_APART_80_MS = 1,
+    TM_APART_120_MS = 2,
+    TM_APART_250_MS = 3,
+    TM_APARTS,
+} tm_apart_t;
+
+#define TM_LINE_MIN_DB      (-50)   /* the line by hand: a quiet room is near -55, the loudest the microphone hears 0 */
+#define TM_LINE_MAX_DB      (-3)
+
 #define TM_BRIGHT_MIN       10      /* percent */
 #define TM_BRIGHT_MAX       100
 #define TM_BRIGHT_STEP      10
@@ -79,14 +90,23 @@ typedef struct {
     uint16_t tone_hz;           /* the beep's tone, as found (36.4); 0: TM_BEEP_HZ */
     uint32_t par_ms;            /* IPSC, for practice: a beep this long after the start's; 0: none */
     uint8_t dark_after;         /* tm_dark_after_t: the screen, in Ready, nothing done */
+    int8_t line_db[TM_GUNS];    /* the line set by hand for each gun, dBFS; 0: the gun's own */
+    uint8_t apart;              /* tm_apart_t: a sound sooner after a shot than this is its echo */
 } tm_settings_t;
 
 /* The settings in use: read in the run's task */
 const tm_settings_t *tm_settings(void);
 
-/* The level at the microphone, dBFS, that a gun's shots reach and other sounds should not. A press of the timer's own
- * button (-16 to -18) is under the first gun's line and over the others' */
+/* The level at the microphone, dBFS, that a gun's shots reach and other sounds should not: as set by hand, or the gun's
+ * own */
 float tm_gun_line_db(tm_gun_t gun);
+float tm_gun_own_line_db(tm_gun_t gun);
+
+/* No press of the timer's own buttons is this loud (they read -16 to -18) */
+#define TM_PRESS_MAX_DB     (-12.0f)
+
+/* The least time between two shots, ms */
+uint32_t tm_apart_ms(uint8_t apart);
 
 /* The tone every beep is sounded at */
 uint32_t tm_beep_hz(void);
@@ -94,5 +114,7 @@ uint32_t tm_beep_hz(void);
 /* Read them as kept (or the defaults); call once, before tm_run_init */
 void tm_settings_load(void);
 
-/* Change them: kept at once, only if they changed */
+/* Change them: kept at once, only if they changed. tm_settings_try: in use at once, kept by the next tm_settings_set (a
+ * sign held down changes a number many times) */
 void tm_settings_set(const tm_settings_t *s);
+void tm_settings_try(const tm_settings_t *s);

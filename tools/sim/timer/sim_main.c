@@ -123,6 +123,18 @@ static void tap(int x, int y) {
     pass(300);
 }
 
+/* Drawn from one height to another and held there: a list caught on its way */
+static void drag(int from, int to) {
+    tap(TM_ROUND_R, 20);                    /* the finger made, off the rows */
+    s_finger = (lv_point_t){TM_ROUND_R, from};
+    s_down = true;
+    pass(60);
+    for (int i = 1; i <= 20; i++) {
+        s_finger.y = from + (to - from) * i / 20;
+        pass(20);
+    }
+}
+
 static int play(char *script) {
     for (char *step = strtok(script, ","); step; step = strtok(NULL, ",")) {
         if (strcmp(step, "b") == 0) {
@@ -165,7 +177,7 @@ static int play(char *script) {
                 const char *name;
                 tk_page_id_t id;
             } PAGES[] = {{"menu", TK_PAGE_MENU}, {"settings", TK_PAGE_SETTINGS}, {"mic", TK_PAGE_MICROPHONE},
-                         {"gun", TK_PAGE_GUN}, {"screen", TK_PAGE_SCREEN}, {"skin", TK_PAGE_SKIN},
+                         {"gun", TK_PAGE_GUN}, {"apart", TK_PAGE_APART}, {"screen", TK_PAGE_SCREEN}, {"skin", TK_PAGE_SKIN},
                          {"bright", TK_PAGE_BRIGHTNESS}, {"power", TK_PAGE_POWER}, {"offafter", TK_PAGE_OFF_AFTER},
                          {"version", TK_PAGE_VERSION}, {"sound", TK_PAGE_SOUND},
                          {"tone", TK_PAGE_TONE}, {"par", TK_PAGE_PAR}, {"goingoff", TK_PAGE_GOING_OFF}, {"stage", TK_PAGE_STAGE},
@@ -203,9 +215,25 @@ static int play(char *script) {
         } else if (strncmp(step, "tap=", 4) == 0) {     /* a finger, on the round: tap=233.150 */
             const char *dot = strchr(step, '.');
             tap(atoi(step + 4), dot ? atoi(dot + 1) : 0);
+        } else if (strncmp(step, "drag=", 5) == 0) {    /* a finger drawn and held: drag=360.300 */
+            const char *dot = strchr(step, '.');
+            drag(atoi(step + 5), dot ? atoi(dot + 1) : 0);
+        } else if (strncmp(step, "press=", 6) == 0) {   /* a finger put down and kept there: press=120.256, until lift */
+            const char *dot = strchr(step, '.');
+            tap(TM_ROUND_R, 20);
+            s_finger = (lv_point_t){atoi(step + 6), dot ? atoi(dot + 1) : 0};
+            s_down = true;
+            pass(50);
+        } else if (strcmp(step, "lift") == 0) {
+            s_down = false;
+            pass(900);
         } else if (strncmp(step, "off=", 4) == 0) {     /* the setting, tm_off_after_t */
             tm_settings_t st = *tm_settings();
             st.off_after = (uint8_t)atoi(step + 4);
+            tm_settings_set(&st);
+        } else if (strncmp(step, "apart=", 6) == 0) {   /* the setting, tm_apart_t */
+            tm_settings_t st = *tm_settings();
+            st.apart = (uint8_t)atoi(step + 6);
             tm_settings_set(&st);
         } else if (strncmp(step, "dark=", 5) == 0) {    /* the setting, tm_dark_after_t */
             tm_settings_t st = *tm_settings();
@@ -246,6 +274,7 @@ static int snaps(const char *out, int n, char **items) {
             *script++ = '\0';
         }
         sim_timer_set_ms(1000);
+        s_down = false;
         sim_timer_battery(82);
         sim_timer_charging(false);
         sim_timer_update(TM_UPDATE_NONE, -1);

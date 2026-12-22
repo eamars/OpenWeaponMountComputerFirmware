@@ -344,8 +344,8 @@ def ipsc_shot():
 
 def ipsc_menu():
     inner = (menu_title("IPSC") + list_row(0, "Start", "Random, 1 to 4 s") + list_row(1, "Par", "Off") +
-             list_row(2, "Timer", "IPSC"))
-    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 4))
+             list_row(2, "Microphone", "Unsuppressed"))
+    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 5))
 
 
 def par_editor():
@@ -414,7 +414,8 @@ def B2():
                 cell(ipsc_menu(), "The menu",
                      "What this timer can change, and which timer this is (board 36.5). Three "
                      "rows a screen, whole rows, the list snaps to them (the unit's rules); the arc at 3 o'clock "
-                     "says there is more: Settings."), gap=80) +
+                     "says there is more: Timer and Settings. A row that leaves fades out past the first or the last "
+                     "place, so nothing cuts it."), gap=80) +
             row(cell(ipsc_start_choice(), "A choice",
                      "A full screen of whole rows, the one in use ticked; a tap picks and goes back. Fixed and On the "
                      "button are for practice: a match is random, 1 to 4 s (IPSC 8.3.3)."),
@@ -539,7 +540,7 @@ def prs_time_editor():
 def prs_menu():
     inner = (menu_title("PRS") + list_row(0, "Stage time", "1:30") + list_row(1, "Start", "Random, 1 to 3 s") +
              list_row(2, "Warnings", "30 s and 10 s left"))
-    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 5))
+    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 6))
 
 
 def B3():
@@ -574,7 +575,7 @@ def B3():
                      "The unit's number editor, round: big value, minus and plus of 100 px, a hold repeats; under "
                      "it, its step. Blue keeps it; Back leaves it as it was, as on the unit."), gap=80) +
             row(cell(prs_menu(), "The menu",
-                     "The same menu as IPSC's, with the PRS timer's own rows; then Timer and Settings. The "
+                     "The same menu as IPSC's, with the PRS timer's own rows; then Microphone, Timer and Settings. The "
                      "warnings: 30 s and 10 s, 10 s, or none."),
                 col(600, head("HIT, AND A SHOT NOT HEARD"),
                     note("Yellow marks the latest shot that is not yet a hit. With none waiting, it adds a shot the "
@@ -663,15 +664,40 @@ def on_bar(db):
     return 1 + db / 60
 
 
-def microphone_page(gun=0, level=-55, heard=None, words=""):
-    """heard: the last sound's level; white and counted over the line, grey under it. words: what became of it."""
-    name, _, line = GUNS[gun]
+def step_row(y, value):
+    """The line by hand: a sign either side of its number, each a target of its own."""
+    x, w = fit(y)
+    side = 96
+    sign = lambda left, words: tap(left, y, side, ROW_H, centred(words, 56))                              # noqa: E731
+    return (sign(x, "&minus;") + sign(x + w - side, "+") + tc(y + 14, "line", CAP, CAPTION) + tc(y + 42, value, BODY))
+
+
+def db_words(db):
+    return f"&minus;{-db} dB"
+
+
+def microphone_page(gun=0, level=-55, heard=None, words="", line=None, down=False):
+    """heard: the last sound's level; white and counted over the line, grey under it. words: what became of it. line: set by
+    hand, not the gun's own. down: the list drawn one row on."""
+    name, _, own = GUNS[gun]
+    line = own if line is None else line
     counted = heard is not None and heard >= line
     svg, _ = meter(on_bar(level), grey=[on_bar(heard)] if heard is not None and not counted else (),
-                   white=[on_bar(heard)] if counted else (), mark=on_bar(line), y=108)
-    inner = (menu_title("Microphone") + tc(166, words, CAP, "#fff" if counted else CAPTION) +
-             list_row(0, "Gun", name, y0=208) + list_row(1, "From the range", y0=208))
-    return device(inner, yellow="Back", status="", svg=svg)
+                   white=[on_bar(heard)] if counted else (), mark=on_bar(line), y=118)
+    if down:
+        inner = (menu_title("Microphone") + step_row(ROW_Y0, db_words(line)) + list_row(1, "Gun", name) +
+                 list_row(2, "Shots at least", "0.05 s apart"))
+        return device(inner, yellow="Back", status="", svg=scroll_mark(1, 3, 4))
+    words = words or (f"the gun's own is {db_words(own)}" if line != own else "a shot goes over the line")
+    inner = (menu_title("Microphone") + tc(168, words, CAP, "#fff" if counted else CAPTION) +
+             step_row(208, db_words(line)) + list_row(2, "Gun", name))
+    return device(inner, yellow="Back", status="", svg=svg + scroll_mark(0, 3, 4))
+
+
+def apart_choice():
+    inner = (menu_title("Shots at least") + choice_row(0, "0.05 s apart", "tells every pair apart", tick=True) +
+             choice_row(1, "0.08 s apart") + choice_row(2, "0.12 s apart"))
+    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 4))
 
 
 def gun_choice(gun=0):
@@ -721,9 +747,9 @@ def B4():
                      "The curve is one StopWatch's, measured (2026-12-22): 1.9 kHz, some 6 dB louder at a covered ear than "
                      "the 2.7 kHz it starts with. When the sweep is hardly heard, it says so and keeps the tone."),
                 cell(microphone_page(), "Microphone",
-                     "What the microphone hears, live, and the line a shot must reach. The one thing to set "
-                     "is the gun; a number would mean nothing to its shooter. The bar sits above the rows that change "
-                     "it, as the unit's Power page keeps its battery on top."), gap=80) +
+                     "In each timer's menu, for it goes with the gun of the day. What the microphone hears, live, and "
+                     "the line a shot must reach. The gun sets the line; minus and plus move it by 1 dB, held they run, "
+                     "and it moves on the bar at once: the next shot says whether it is right. Each gun keeps its own."), gap=80) +
             row(cell(gun_choice(), "Which gun",
                      "Three lines, by how loud the gun is where the timer is held. A .22 rifle and a suppressed "
                      "centrefire rifle reach it about as loud (125 and 123 dB a metre behind the shooter), so they "
@@ -736,9 +762,18 @@ def B4():
                      "A sound under the line leaves a grey mark. Here a press of the timer's own button, drawn where "
                      "it was measured: under the line for unsuppressed guns, over the other two."),
                 cell(microphone_page(gun=1, level=-34, heard=-17, words="Counts as a shot"), "The quieter lines",
-                     "On these two the same press would reach the line, drawn here as any sound that loud. So a sound "
+                     "On these two, or on a line set lower by hand, the same press would reach the line, drawn here as any sound that loud. So a sound "
                      "at the very moment of a press counts only when it reaches the first line: a press of Hit is "
                      "never a shot. The first line needs no such rule."), gap=80) +
+            row(cell(microphone_page(line=-15), "Set by hand",
+                     "Three taps on minus: quieter sounds count now. While the line is not the gun's own, the page says "
+                     "what that was, so it can be found again."),
+                cell(microphone_page(down=True), "Two shots, or a shot and its echo",
+                     "The last row, one scroll down: a sound sooner after a shot than this is its echo and is not "
+                     "counted. 0.05 s, the least the timer can tell apart, until a wall or a berm answers."), gap=80) +
+            row(cell(apart_choice(), "How far apart",
+                     "0.05, 0.08, 0.12 or 0.25 s. The longest is for echoes off walls, where nobody shoots pairs."),
+                gap=80) +
             row(cell(range_listen(), "Set from the range: the bays",
                      "First the range around: 10 s of the other bays' shots, this bay quiet. The loudest is what the "
                      "timer must not count. The bar is the same everywhere: white counts, grey must not, orange is "
@@ -755,15 +790,15 @@ def B4():
                          "shot is timed in samples from the beep's first sample, so no task's delay enters a time. "
                          "While the timer beeps only a sound louder than the beep counts, so its own beep is never a shot."),
                     note("The gun sets the line; From the range sets it for this place instead, and Gun then says so. "
-                         "An echo gap (0.08 s is a maker's default) is not shown until a range needs one.")), gap=80))
+                         "By hand it is set on the Microphone page.")), gap=80))
 
 
 # ---- settings and the edges -------------------------------------------------------------------------------------------
 
 def settings_page():
-    inner = (menu_title("Settings") + list_row(0, "Sound") + list_row(1, "Microphone") +
-             list_row(2, "Screen"))
-    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 6))
+    inner = (menu_title("Settings") + list_row(0, "Sound") + list_row(1, "Screen") +
+             list_row(2, "Wi-Fi"))
+    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 5))
 
 
 def screen_page():
@@ -842,7 +877,7 @@ def B5():
     return (approved(B5_TITLE, "Settings are few: the timer is a timer. And the times it would be wrong to trust "
                                "it, drawn so they are seen.") +
             row(cell(settings_page(), "Settings",
-                     "Sound, Microphone, Screen, Wi-Fi, Power and Version: the timer's own, under the menu of every timer. A "
+                     "Sound, Screen, Wi-Fi, Power and Version: the timer's own, under the menu of every timer. A "
                      "newer firmware is a first row of its own (36.11); nothing pops up."),
                 cell(timer_choice(), "Timer",
                      "Which timer this is, the one in use ticked, from the Timer row of every timer's menu. A tap "
@@ -1491,6 +1526,13 @@ IPSC_TREE = ttree(
     tn("The menu (the name at the foot)", "",
        tn("Start", tch("Random 1 to 4 s", "Fixed, 3 s", "On the button", d="Random 1 to 4 s"), k="page"),
        tn("Par", tch("Off", "0.5 to 60 s", d="Off", note="one more beep, for practice"), k="page", board="36.2"),
+       tn("Microphone", tch(note="the bar: shots counted, sounds not, the line"),
+          tn("The line", tch(note="by hand, 1 dB a tap, kept for each gun")),
+          tn("Gun", tch("Unsuppressed", "Suppressed, or a .22 rifle", "Suppressed .22", d="Unsuppressed",
+                        note="each its own line")),
+          tn("Shots at least", tch("0.05 s", "0.08 s", "0.12 s", "0.25 s apart", d="0.05 s", note="an echo is no shot")),
+          tn("From the range", tch(note="not built yet: the bays, 10 s; then one shot here"), k="page"), k="page",
+          board="36.4"),
        tn("Timer", tch("IPSC", "PRS"), k="page", board="36.5"),
        tn("Settings", tch(note="the timer's own; below")), k="page"))
 
@@ -1508,6 +1550,7 @@ PRS_TREE = ttree(
        tn("Stage time", tch(note="the number editor"), k="page"),
        tn("Start", tch("Random 1 to 3 s", "On the button", d="Random 1 to 3 s")),
        tn("Warnings", tch("30 s and 10 s", "10 s", "None", d="30 s and 10 s")),
+       tn("Microphone", tch(note="as IPSC's"), k="page"),
        tn("Timer", tch("IPSC", "PRS"), k="page"),
        tn("Settings"), k="page"))
 
@@ -1546,13 +1589,6 @@ TIMER_SETTINGS_TREE = ttree(
                            "for earmuffs; Use it · Back"), k="page"),
        tn("Loudness", tch("Full", "Half", d="Full")),
        tn("Test the beep"), k="page", board="36.4"),
-    tn("Microphone", "",
-       tn("What it hears", tch(note="the bar: shots counted, sounds not, the line"), k="info"),
-       tn("Gun", tch("Unsuppressed", "Suppressed, or a .22 rifle", "Suppressed .22", d="Unsuppressed",
-                     note="moves the line")),
-       tn("From the range", tch(note="the bays, 10 s; then one shot here; Keep, or Can't tell them apart"),
-          k="page"), k="page",
-       board="36.4"),
     tn("Screen", "",
        tn("Skin", tch("Standard", "Claude", "DeepSeek", d="Standard", note="restarts"), k="page"),
        tn("Brightness", tch("10 to 100%", d="80%"), k="page"), k="page"),
@@ -1646,8 +1682,8 @@ def qr():
 
 def settings_offered():
     inner = (menu_title("Settings") + action_row(0, "Update available", "v1.6.0") + list_row(1, "Sound") +
-             list_row(2, "Microphone"))
-    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 7))
+             list_row(2, "Screen"))
+    return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 6))
 
 
 def wifi_page(known=True):
@@ -1708,7 +1744,7 @@ def version_fell_back():
 def B11():
     return (approved(B11_TITLE, "What the unit's menu had and the timer's lacked (settings.md), in the unit's words. "
                                 "Settings is: Update available (when there is "
-                                "one), Sound, Microphone, Screen, Wi-Fi, Power, Version.") +
+                                "one), Sound, Screen, Wi-Fi, Power, Version.") +
             row(cell(wifi_page(known=False), "Wi-Fi, not set up yet",
                      "A new timer. The first row is the switch, orange when on, and says how Wi-Fi stands; Set-up code is "
                      "there only while it has no network. On the Version page, Check for update reads Set up Wi-Fi until then, and leads here."),
