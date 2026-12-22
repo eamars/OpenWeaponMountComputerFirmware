@@ -401,7 +401,9 @@ static void build_now(void) {
 
 static void build_later(void *unused) {
     (void)unused;
-    build_now();
+    if (s_depth) {                              /* not before the first page (st_start) */
+        build_now();
+    }
 }
 
 uint32_t st_nav_build_ms(void) {
@@ -487,6 +489,9 @@ void st_nav_replace(int arg) {
 }
 
 const st_page_t *st_nav_current(int *arg) {
+    if (!s_depth) {
+        return NULL;
+    }
     if (arg) {
         *arg = s_stack[s_depth - 1].arg;
     }
@@ -555,6 +560,9 @@ lv_obj_t *st_focus_on(void) {
 void st_nav_key(uint32_t key) {
     if (s_modal) {
         s_modal(key);
+        return;
+    }
+    if (!s_depth) {
         return;
     }
     entry_t *top = &s_stack[s_depth - 1];

@@ -11,6 +11,7 @@
 
 typedef struct {
     char path[128];
+    char title[64];                 /* as its file is called, without .bin: what the pages say */
     char name[32], version[32];     /* as its build named it */
     uint32_t base;                  /* where in the flash the file's first byte belongs */
     uint32_t size;                  /* the file's */
@@ -29,6 +30,13 @@ bool app_file_read(const char *path, app_file_t *out);
 /* The app the flash holds now: false when there is none whole enough to have a name */
 bool app_flash_read(char name[32], char version[32]);
 
+/* Where the app in the flash keeps its settings (its NVS); false when it has none */
+bool app_flash_settings(uint32_t *at, uint32_t *size);
+
+/* What stopped a copy: the card not answering, a file that holds no app, the flash, the card not taking the settings of
+ * the app in the flash (that app is then still whole), memory */
+typedef enum { APP_DONE, APP_CARD, APP_FILE, APP_FLASH, APP_SETTINGS, APP_MEMORY } app_result_t;
+
 /* The file into the flash: its table first erased and last written, so a copy cut short holds no app. `step` is told
- * how far it is after each block. NULL when done, else what failed */
-const char *app_copy(const app_file_t *app, void (*step)(const app_copy_t *at));
+ * how far it is after each block. `stop_at`: tried as if the card stopped answering at that percent; -1: not */
+app_result_t app_copy(const app_file_t *app, void (*step)(const app_copy_t *at), int stop_at);

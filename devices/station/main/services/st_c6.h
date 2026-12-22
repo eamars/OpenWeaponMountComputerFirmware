@@ -14,5 +14,10 @@ void st_c6_start(void);
  * failed ("no answer -5") */
 void st_c6_status(char *out, size_t len);
 
+/* A radio this firmware brings and the C6 does not have yet: how far it is, 0 to 100, from the station's start until it
+ * is on (the station then restarts) or is given up; -1 when there is none to put on. Known once st_c6_look has run */
+int st_c6_radio_at(void);
+void st_c6_look(void);
+
 /* True once the C6 answers: its radio can be used */
 bool st_c6_up(void);

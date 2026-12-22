@@ -28,7 +28,7 @@
 #include "st_platform.h"
 #include "st_record.h"
 #include "st_remote.h"
-#include "st_ui.h"
+#include "starting.h"
 
 static const char *TAG = "station";
 
@@ -62,13 +62,6 @@ static void *json_malloc(size_t size) {
     return heap_caps_malloc(size, IN_PSRAM);
 }
 
-/* The pages start in the LVGL task, on its stack, as all LVGL work does (AGENTS.md), never on app_main's 3.5 KB */
-static void ui_start(void *unused) {
-    (void)unused;
-    st_ui_start();
-    ESP_LOGI(TAG, "pages up");
-}
-
 void app_main(void) {
     /* the console on the USB-C port, buffered, so a pause of the PC's never drops the log or a reply (as the unit's) */
     usb_serial_jtag_driver_config_t console = {.tx_buffer_size = 4096, .rx_buffer_size = 1024};
@@ -92,10 +85,12 @@ void app_main(void) {
     firmware_check_init();          /* how this firmware was booted: one installed over the air proves itself (ADR-029) */
     err = esp_event_loop_create_default();
     ESP_ERROR_CHECK(err == ESP_ERR_INVALID_STATE ? ESP_OK : err);
+    st_c6_look();                   /* a new radio for the C6: said from the start's first frame */
 
     /* the card holds the user's files; the station starts without one and says so on its pages */
     err = bsp_sdcard_mount();
     ESP_LOGI(TAG, "card: %s", err == ESP_OK ? "mounted" : esp_err_to_name(err));
+    starting_begin();
 
     /* the panel is 720 x 1280 upright; the station is held landscape, turned 90 degrees, or 270 once the remote
      * control's `rot 3` has said so (its setting, kept across restarts) */
@@ -110,13 +105,11 @@ void app_main(void) {
     if (disp) {
         char rot[4];
         bool r270 = st_platform_setting("rot", rot, sizeof rot) && atoi(rot) == 3;
-        bsp_display_backlight_on();
-        bsp_display_brightness_set(st_board_brightness());
         bsp_display_lock(0);            /* LVGL's task runs already: the rotation too is set under its lock */
         bsp_display_rotate(disp, r270 ? LV_DISPLAY_ROTATION_270 : LV_DISPLAY_ROTATION_90);
         st_display_flush_start(disp, BSP_LCD_H_RES, BSP_LCD_V_RES);
         st_touch_start();
-        lv_async_call(ui_start, NULL);
+        starting_show();
         bsp_display_unlock();
         ESP_LOGI(TAG, "screen up, turned %d degrees", r270 ? 270 : 90);
     } else {

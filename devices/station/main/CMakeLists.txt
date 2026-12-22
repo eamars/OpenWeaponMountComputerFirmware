@@ -4,7 +4,7 @@
 file(GLOB_RECURSE SRC_FILES "*.c")  # a new file needs `idf.py reconfigure`
 set(DEPS lvgl match cjson m5stack_tab5 nvs_flash esp_lvgl_port esp_hosted esp_driver_usb_serial_jtag espcoredump
          esp_psram esp_timer esp_app_format rc_snap rc_core kestrel_service kestrel_link bt bmi270 esp_codec_dev
-         esp_io_expander esp_driver_i2c fatfs esp_driver_ppa esp_lcd esp_lcd_touch
+         esp_io_expander esp_driver_i2c esp_driver_jpeg fatfs esp_driver_ppa esp_lcd esp_lcd_touch
          # Wi-Fi and the update, as the unit's (ADR-035); the C6's radio, carried to put on it
          wifi_service ota_update radio_image
          # the agent's interface over Wi-Fi (st_api_esp.c)
@@ -22,4 +22,6 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
 endif()
 idf_component_register(SRCS ${SRC_FILES}
                        INCLUDE_DIRS app board services ui ui/core ui/views fonts skins tools
+                       EMBED_FILES skins/standard_start.jpg skins/claude_start.jpg skins/claude_page.jpg
+                                   skins/deepseek_start.jpg skins/deepseek_page.jpg
                        REQUIRES ${DEPS})

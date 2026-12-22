@@ -8,6 +8,7 @@
  * A firmware still to prove itself (ADR-029) does not: the restart would undo it. It proves itself on the radio the C6
  * runs, and puts its own on at the next start, once it is kept.
  */
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,6 +32,7 @@ static const char *TAG = "c6";
 
 static char s_status[48] = "off";
 static volatile bool s_up;          /* answering: its Wi-Fi and Bluetooth can be used */
+static atomic_int s_radio_at = -1;  /* a radio going on the C6: how far, 0 to 100; -1: none */
 
 #define RADIO_CHUNK 1024                /* bytes a write: within one SDIO frame with its headers, for the Tab5's 1.4.1 */
 #define RADIO_TRIES 2                   /* an image put on the C6 at most this many times */
@@ -58,27 +60,48 @@ static void radio_id(const uint8_t *image, size_t len, char out[17]) {
     }
 }
 
-/* Whether this image is to go on the C6: not when it already went, nor after it failed RADIO_TRIES times */
-static bool radio_wanted(const char *id) {
-    char kept[24], tries[32];
+/* Whether this image is to go on the C6: not when it already went, nor after it failed RADIO_TRIES times. How many
+ * times it was tried in `tries` */
+static bool radio_wanted(const char *id, int *tries) {
+    char kept[24], tried[32];
+    *tries = 0;
     if (!id[0] || (st_platform_setting("c6_radio", kept, sizeof kept) && strcmp(kept, id) == 0)) {
         return false;
     }
-    int n = 0;
-    if (st_platform_setting("c6_tries", tries, sizeof tries) && strncmp(tries, id, 16) == 0) {
-        n = atoi(tries + 16);
+    if (st_platform_setting("c6_tries", tried, sizeof tried) && strncmp(tried, id, 16) == 0) {
+        *tries = atoi(tried + 16);
     }
-    if (n >= RADIO_TRIES) {
-        set_status("radio not updated", n);
-        return false;
+    return *tries < RADIO_TRIES;
+}
+
+/* This firmware's radio when the C6 is to get it, its identity in `id`; NULL when not */
+static const uint8_t *radio_due(size_t *len, char id[17]) {
+    const uint8_t *image = radio_image(len);
+    int tries;
+    radio_id(image, *len, id);
+    if (firmware_check_pending() || !radio_wanted(id, &tries)) {
+        return NULL;
     }
-    snprintf(tries, sizeof tries, "%s%d", id, n + 1);       /* counted before: a crash mid-way counts too */
-    st_platform_set_setting("c6_tries", tries);
-    return true;
+    return image;
+}
+
+void st_c6_look(void) {
+    size_t len;
+    char id[17];
+    atomic_store(&s_radio_at, radio_due(&len, id) ? 0 : -1);
+}
+
+int st_c6_radio_at(void) {
+    return atomic_load(&s_radio_at);
 }
 
 /* The station's radio onto the C6 over ESP-Hosted, then the C6 and the station restarted; returns only on a failure */
 static void radio_put(const uint8_t *image, size_t len, const char *id, const esp_hosted_coprocessor_fwver_t *v) {
+    char tried[32];
+    int tries;
+    radio_wanted(id, &tries);
+    snprintf(tried, sizeof tried, "%s%d", id, tries + 1);    /* counted before: a crash mid-way counts too */
+    st_platform_set_setting("c6_tries", tried);
     ESP_LOGW(TAG, "the C6 runs another radio: putting this firmware's on it (%u bytes)", (unsigned)len);
     esp_err_t err = esp_hosted_cp_ota_begin();
     if (err != ESP_OK) {
@@ -92,6 +115,7 @@ static void radio_put(const uint8_t *image, size_t len, const char *id, const es
         }
         if (at % (64 * RADIO_CHUNK) == 0) {
             char s[24];
+            atomic_store(&s_radio_at, (int)(at * 100 / len));
             snprintf(s, sizeof s, "updating %u%%", (unsigned)(at * 100 / len));
             set_status(s, 0);
         }
@@ -111,6 +135,7 @@ static void radio_put(const uint8_t *image, size_t len, const char *id, const es
         return;
     }
     st_platform_set_setting("c6_radio", id);
+    atomic_store(&s_radio_at, 100);
     set_status("radio updated: restarting", 0);
     esp_hosted_deinit();
     vTaskDelay(pdMS_TO_TICKS(2000));        /* the C6's own restart into its new radio, as ESP-Hosted's example waits */
@@ -129,39 +154,35 @@ static void network_start(void) {
     ota_update_start();
 }
 
-static void c6_task(void *arg) {
-    (void)arg;
+/* The C6 up, with this firmware's radio; false when it does not answer */
+static bool c6_up(void) {
     set_status("starting", 0);
     esp_err_t err = bsp_feature_enable(BSP_FEATURE_WIFI, true);
     if (err != ESP_OK) {
         set_status("no power", err);
-        firmware_check_start();
-        vTaskDelete(NULL);
-        return;
+        return false;
     }
     vTaskDelay(pdMS_TO_TICKS(100));             /* the C6's own start, before its reset pin is driven */
     int r = esp_hosted_init();
     if (r != 0) {
         set_status("hosted init failed", r);
-        firmware_check_start();
-        vTaskDelete(NULL);
-        return;
+        return false;
     }
     r = esp_hosted_connect_to_slave();
     if (r != 0) {
         set_status("no answer", r);
-        firmware_check_start();
-        vTaskDelete(NULL);
-        return;
+        return false;
     }
     esp_hosted_coprocessor_fwver_t v = {0};
     bool versioned = esp_hosted_get_coprocessor_fwversion(&v) == 0;
     size_t len;
-    const uint8_t *image = radio_image(&len);
     char id[17];
-    radio_id(image, len, id);
-    if (!firmware_check_pending() && radio_wanted(id)) {
+    int tries;
+    const uint8_t *image = radio_due(&len, id);
+    if (image) {
         radio_put(image, len, id, &v);      /* restarts when it went on */
+    } else if (!radio_wanted(id, &tries) && tries >= RADIO_TRIES) {
+        set_status("radio not updated", tries);
     }
     s_up = true;
     char s[sizeof s_status];
@@ -173,7 +194,16 @@ static void c6_task(void *arg) {
     if (strncmp(s_status, "radio", 5) != 0) {       /* a radio's failure stays said */
         set_status(s, 0);
     }
-    network_start();
+    return true;
+}
+
+static void c6_task(void *arg) {
+    (void)arg;
+    const bool up = c6_up();
+    atomic_store(&s_radio_at, -1);              /* on already, given up, or no C6 to put it on: the pages open */
+    if (up) {
+        network_start();
+    }
     firmware_check_start();
     vTaskDelete(NULL);
 }

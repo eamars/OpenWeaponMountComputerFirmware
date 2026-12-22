@@ -1890,16 +1890,17 @@ def not_loaded_screen():
 
 
 START_WAITS = [
-    ["Switched on", "About 4 s", "Dark for the first 3: the screen itself takes them. Then the ring, until the first page"],
-    ["An application from the card", "16 s", "Its name, a bar and its percent; its version at the foot"],
+    ["Switched on", "About 4 s", "Dark until the screen can light, then the first page at once. The ring only while the pages "
+     "are still being made: a very large match"],
+    ["An application from the card", "16 to 20 s", "Its name, a bar and its percent; its version at the foot"],
     ["The first start after an update<br>with a new radio", "14 s", "The same bar; then the station starts again by itself"],
 ]
 
 B23_TITLE = "35.23 Starting up, and loading an application"
 def B23():
-    return (proposal(B23_TITLE, "What the screen shows before the first page. A ring turns while the station can't say "
+    return (title(B23_TITLE, "What the screen shows before the first page. A ring turns while the station can't say "
                                 "how long; a bar fills when it can.") +
-            row(col(1280, frame_label("STARTING: FROM THE MOMENT THE SCREEN CAN LIGHT UNTIL THE FIRST PAGE"),
+            row(col(1280, frame_label("STARTING: WHILE THE FIRST PAGE IS NOT READY WHEN THE SCREEN LIGHTS"),
                     boot_screen("Starting")), top=28) +
             (row(col(1280, frame_label("THE SAME IN CLAUDE'S SKIN: HER WORLD, WHOSE TOP IS THE BAND ON EVERY PAGE"),
                      in_skin("claude", lambda: boot_screen("Starting"))), top=48) +

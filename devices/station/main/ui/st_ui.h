@@ -1,5 +1,12 @@
 /* The station's screens (ADR-035): started once LVGL and the card are up, on the Tab5 or a PC. */
 #pragma once
 
-/* Loads the match in use and shows the match's page */
+/* The skin worn, from the settings: before anything is drawn */
+void st_ui_look(void);
+
+/* What the pages need and takes time: the match in use read, the picture under every page made. On any task with a
+ * stack for a match's file (24 KB), once the card is up, before st_ui_start */
+void st_ui_prepare(void);
+
+/* The first page, or the match over it. In the LVGL task */
 void st_ui_start(void);

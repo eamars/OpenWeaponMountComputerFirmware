@@ -2,10 +2,10 @@
 
 #include <string.h>
 
+#include "st_dither.h"
 #include "st_platform.h"
 
 static lv_image_dsc_t s_page;
-static const uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
 static uint16_t *s_page_px;
 
 /* A picture stretched as the boards' browser does it: each pixel from the four nearest, by their distance, the edges
@@ -30,13 +30,7 @@ static void stretch(const uint8_t *src, int sw, int sh, uint16_t *dst, int dw, i
                 g += w[k] * p[k][1];
                 b += w[k] * p[k][2];
             }
-            /* to the panel's 16 bits through a 4 x 4 pattern: a gradient this soft would otherwise show its steps */
-            float d = (BAYER[y & 3][x & 3] + 0.5f) / 16.0f;
-            int r5 = (int)(r * 31 / 255.0f + d), g6 = (int)(g * 63 / 255.0f + d), b5 = (int)(b * 31 / 255.0f + d);
-            r5 = r5 > 31 ? 31 : r5;
-            g6 = g6 > 63 ? 63 : g6;
-            b5 = b5 > 31 ? 31 : b5;
-            dst[y * dw + x] = (uint16_t)((r5 << 11) | (g6 << 5) | b5);
+            dst[y * dw + x] = st_dither565(r, g, b, x, y);
         }
     }
 }

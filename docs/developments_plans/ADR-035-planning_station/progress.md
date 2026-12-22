@@ -35,12 +35,11 @@ to have.
 | 19 | ~~North opens on Rifle~~: it opens on Bearing since 2026-12-22, and Rifle says it is not connected; lining up with the rifle is the ADR after this one | | |
 | 20 | Every error in a matchbook reaching the shooter, rehearsed with agents | 3 | Nothing |
 | 21 | The boards drawn from match format 2 | 3 | Nothing |
-| 22 | **The loader's page, and the station's way to it** (README, step 9): the loader works; its page is plain, and the station has no Applications yet | 2 | A board, then the owner's approval |
+| 22 | **The loader's list, and the station's way to it** (README, step 9): the loader works; its list is plain, and the station has no Applications yet | 2 | A board, then the owner's approval |
 | 23 | **The loader finished:** the card made sure to hold the app about to be replaced; the loader in the release and in CI | 2 | 22 |
-| 24 | **The boot screen and the loading bar:** drawn in the three skins (35.23) | 2 | The owner's approval: board 35.23 |
 | 25 | The station's card tried again when it refuses its first start, after a crash in the middle of a read | 2 | Nothing |
 | 26 | The radio put on the C6 only when it changed: today one built again counts as another, unchanged or not, so an update may take 14 s more and a second restart | 2 | Nothing |
-| 27 | The screen's two fixed waits at a start (1.3 s), used to build the pages | 3 | 24 |
+| 27 | The screen's two fixed waits at a start (1.3 s), in M5Stack's board support | 3 | Nothing |
 
 **Waiting for the owner's decision, not built:** Practice and the dope card (35.13), an IPSC stage's plan (35.14), the
 timer and the squad (35.15), truing from hits (35.16), the ideas (35.17). Settings (35.12) is built on the owner's word,
@@ -80,6 +79,7 @@ its board not yet approved.
 | The agent's interface over Wi-Fi: a match stored, read, changed, removed and put back | | On the Tab5, an agent given only the station's name |
 | The clock, set from the internet once Wi-Fi is up and every hour after, kept by its own chip | | On the Tab5; over a power-off not yet tried |
 | Written on the card, a file a day: the log (its starts, what is done to the matches and by whom, the Kestrel and Wi-Fi coming and going) and the Kestrel's weather (each new wind, and once a minute) | | On the Tab5, read back over the agent's interface |
+| The start: the first page lit in 3.9 s; the ring or a bar while there is something to wait for (a new radio, an app loading), in the three skins | | On the Tab5; the ring on a PC |
 | The loader: apps from the card, the station and M5Stack's demo; a copy cut short recovered; each app's settings kept | | On the Tab5 |
 | The match file, format 2, read and drawn | | On a PC, the owner's 48 files; one on the Tab5 |
 | A drawn page in 80 to 115 ms, a scroll frame in 22 ms, a tap drawing only what it changes | | On the Tab5 |

@@ -24,7 +24,7 @@ typedef struct {
 
 extern const st_backdrop_art_t st_backdrop_art[ST_SKINS];
 
-/* Made for the skin worn (st_theme_use calls it) */
+/* Made for the skin worn, some tenths of a second: on any task, before a page draws it */
 void st_backdrop_make(void);
 
 /* Her band as the stage stands (35.20): ready, the stage on the rifle, something that needs the shooter */

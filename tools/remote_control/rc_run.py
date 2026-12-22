@@ -91,6 +91,7 @@ REPLY_PREFIXES = {
     "apps": "@ok apps",         # the station's loader: the card's apps, one loaded, the card's files
     "load": "@ok load ",
     "put": "@ok put",
+    "rm": "@ok rm",
     "sum": "@ok sum",
     "boot": "@ok boot",
     "as_on": "@ok as_on",

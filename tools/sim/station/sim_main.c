@@ -15,6 +15,8 @@
  *   --skin NAME before --snap: wear that skin (standard, claude, deepseek) in place of the world's
  *   --match NAME before --snap: that match folder in use in place of the world's (the world file is not changed)
  *
+ * "start" is the screen before the first page (35.23), "start/45" an application loading, at 45 percent.
+ *
  * A page may be followed by keys pressed once it is open, after a '+': "targets/8+{down}135" opens stage 9's
  * targets, presses the down arrow, then types 135. Keys by name: {up} {down} {left} {right} {enter} {esc} {tab}
  * {back}. Its picture is named by the page in view once the keys are pressed: OUT/<name>_<arg>.png.
@@ -40,6 +42,7 @@
 #include "st_api.h"
 #include "st_platform.h"
 #include "st_nav.h"
+#include "st_start.h"
 #include "st_ui.h"
 
 /* In snaps, what LVGL's redraws of changed parts leave on the screen, as a panel would keep it */
@@ -315,6 +318,22 @@ static void settle(void) {
     }
 }
 
+/* The screen before the first page, over the pages: turning, or loading at a percent */
+static int start_snap(const char *dir, int percent) {
+    lv_obj_t *s = st_start_make(lv_screen_active(), st_start_read(ST_START_PICTURE), percent < 0 ? "Starting" : "Loading",
+                                percent < 0 ? NULL : "Planning station", "v1.6.0");
+    if (percent >= 0) {
+        st_start_percent(s, percent);
+    }
+    settle();
+    char path[600];
+    snprintf(path, sizeof path, percent < 0 ? "%s/start.png" : "%s/start_%d.png", dir, percent);
+    int failed = save_png(path);
+    lv_obj_delete(s);
+    printf("%s\n", path);
+    return failed;
+}
+
 /* ---- the agent's interface, for its stand-in (tools/station_api) ------------------------------------------------ */
 
 /* --api: requests on stdin, each a line "METHOD TARGET HOST LENGTH" and its body; each answered on stdout by a line
@@ -404,6 +423,8 @@ int main(int argc, char **argv) {
         lv_display_set_flush_cb(d, flush_fb);
         s_snap_dir = snap;
         lv_display_add_event_cb(d, refr_ready, LV_EVENT_REFR_READY, NULL);
+        st_ui_look();
+        st_ui_prepare();
         st_ui_start();
         int failed = 0;
         for (int i = first_page; i < argc; i++) {
@@ -412,6 +433,10 @@ int main(int argc, char **argv) {
             char *keys = strchr(page, '+');
             if (keys) {
                 *keys++ = 0;
+            }
+            if (strncmp(page, "start", 5) == 0) {
+                failed += start_snap(snap, page[5] ? atoi(page + 6) : -1);
+                continue;
             }
             if (!st_nav_open(page)) {
                 fprintf(stderr, "no page %s\n", page);
@@ -447,6 +472,8 @@ int main(int argc, char **argv) {
     lv_sdl_window_set_title(d, "OWMC station");
     lv_sdl_mouse_create();
     keys_start();
+    st_ui_look();
+    st_ui_prepare();
     st_ui_start();
     for (;;) {
         uint32_t wait = lv_timer_handler();

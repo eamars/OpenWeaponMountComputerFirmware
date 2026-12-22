@@ -1,8 +1,10 @@
 /*
  * The loader's remote control over the USB console, as the station's (rc_run.py): state, snap, snap line <i>,
- * tap <x> <y> [ms], ls [folder], apps, load <i>, boot, reboot, as_on (pass as when switched on, and to the app);
+ * tap <x> <y> [ms], ls [folder], apps, load <i> [percent] (the card tried as if it stopped answering there), boot,
+ * reboot, as_on (pass as when switched on, and to the app);
  * put <flash offset> <bytes> <name>: a file on the card from the flash (esptool writes it there first), and
- * sum <name>: its size and SHA-256.
+ * sum <name>: its size and SHA-256; rm <name>. A name is the rest of the line, spaces and all.
+ * skin <name>: the list in that skin, and the pages after it, until the loader starts again.
  */
 #include <dirent.h>
 #include <inttypes.h>
@@ -27,6 +29,7 @@
 #include "rc_serial.h"
 #include "rc_snap.h"
 #include "st_boot.h"
+#include "st_theme.h"
 
 #define PIECE (32 * 1024)
 
@@ -147,7 +150,7 @@ static bool cmd_apps(void) {
         at += snprintf(s_reply + at, s_size - (size_t)at, " flash=%s/%s", name, version);
     }
     for (int i = 0; i < n && at < (int)s_size - 160; i++) {
-        at += snprintf(s_reply + at, s_size - (size_t)at, " %d=%s/%s/%" PRIu32 "%s%s", i, s_list[i].name, s_list[i].version,
+        at += snprintf(s_reply + at, s_size - (size_t)at, " %d=%s/%s/%s/%" PRIu32 "%s%s", i, s_list[i].title, s_list[i].name, s_list[i].version,
                        s_list[i].size, s_list[i].shortened ? "/shortened" : "", s_list[i].why[0] ? "/cannot" : "");
     }
     return true;
@@ -166,7 +169,8 @@ static bool execute(const char *line, char *out, size_t size, rc_line_fn write, 
     }
     const char *c = argc ? argv[0] : "";
     if (!strcmp(c, "state")) {
-        return reply(true, "@ok loader rot=1 version=%s int_free=%u up_s=%lld reset=%d", esp_app_get_description()->version,
+        return reply(true, "@ok loader rot=1 page=%s version=%s int_free=%u up_s=%lld reset=%d", loader_ui_page(),
+                     esp_app_get_description()->version,
                      (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), esp_timer_get_time() / 1000000, esp_reset_reason());
     } else if (!strcmp(c, "snap") && argc == 1) {
         return cmd_snap();
@@ -180,17 +184,29 @@ static bool execute(const char *line, char *out, size_t size, rc_line_fn write, 
         return cmd_ls(argc > 1 ? argv[1] : APPS_DIR);
     } else if (!strcmp(c, "apps")) {
         return cmd_apps();
-    } else if (!strcmp(c, "load") && argc == 2) {
+    } else if (!strcmp(c, "load") && (argc == 2 || argc == 3)) {
         const int n = loader_apps(s_list, APPS_MAX), i = atoi(argv[1]);
         if (i < 0 || i >= n || s_list[i].why[0]) {
             return reply(false, "@err no such app");
         }
-        loader_load(&s_list[i]);
+        loader_load(&s_list[i], argc == 3 ? atoi(argv[2]) : -1);
         return reply(true, "@ok load %s", s_list[i].name);
-    } else if (!strcmp(c, "put") && argc == 4) {
-        return cmd_put(strtoul(argv[1], NULL, 0), strtoul(argv[2], NULL, 0), argv[3]);
-    } else if (!strcmp(c, "sum") && argc == 2) {
-        return cmd_sum(argv[1]);
+    } else if (!strcmp(c, "put") && argc >= 4) {
+        return cmd_put(strtoul(argv[1], NULL, 0), strtoul(argv[2], NULL, 0), line + (argv[3] - copy));
+    } else if (!strcmp(c, "sum") && argc >= 2) {
+        return cmd_sum(line + (argv[1] - copy));
+    } else if (!strcmp(c, "skin") && argc == 2) {
+        if (!lvgl_port_lock(2000)) {
+            return reply(false, "@err busy");
+        }
+        st_theme_use(argv[1]);
+        lvgl_port_unlock();
+        loader_list();
+        return reply(true, "@ok skin %d", (int)st_theme_skin());
+    } else if (!strcmp(c, "rm") && argc >= 2) {
+        char path[128];
+        snprintf(path, sizeof path, APPS_DIR "/%.80s", line + (argv[1] - copy));
+        return remove(path) == 0 ? reply(true, "@ok rm %s", path) : reply(false, "@err no file");
     } else if (!strcmp(c, "boot") || !strcmp(c, "as_on") || !strcmp(c, "reboot")) {
         if (strcmp(c, "boot")) {
             st_boot_ask_loader();

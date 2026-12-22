@@ -860,8 +860,8 @@ STATION_SAY = {
         "35.22_station_agent":
             "When I'm at work on your match, my name's up top ♪ And if a new match file meets your change, you pick.",
         "35.23_station_start":
-            "One moment, I'm getting the range ready ♪ My ring turns while I start, and a bar fills when I know how "
-            "long it takes.",
+            "I'm up as soon as the screen is ♪ If I need a moment my ring turns, and a bar fills when I know how long "
+            "it takes.",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page ♪ Press keys and the ring shows where they "
             "act; take my keys off and my numpad opens.",
@@ -930,7 +930,7 @@ STATION_SAY = {
         "35.22_station_agent":
             "See the agent's name up top? It's busy with your match~ If its new file meets your change, you choose ♡",
         "35.23_station_start":
-            "Waking up by the sea~ Watch my ring turn, and when there's a bar it tells you just how far I am ♡",
+            "Waking up by the sea~ If I need a moment my ring turns, and a bar tells you just how far I am ♡",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page~ Press a key and the ring shows where it "
             "acts, take my keys off and my numpad pops up ♡",

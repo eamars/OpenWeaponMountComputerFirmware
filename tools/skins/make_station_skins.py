@@ -10,6 +10,8 @@ devices/station/main/skins/st_skin_art.c:
 And for every skin, Standard too, into devices/station/main/skins/st_backdrop_art.c: the picture under the whole
 screen (35.18), as the boards draw it (station_boards.backdrop_pictures), small, for the station to stretch; in the
 girls' skins her band behind the top row (35.21) at its size, ready and in her two moods (35.20); and glass's edge.
+And beside them, JPEGs the station and its loader read whole (st_start.c): <skin>_start.jpg, the screen before the first
+page (35.23), and for the loader's own pages <girl>_page.jpg, the page with her band (Standard's is its start).
 Regenerate, do not edit.
 """
 import pathlib
@@ -20,6 +22,7 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "devices" / "station" / "main" / "skins" / "st_skin_art.c"
 BACKDROP = OUT.with_name("st_backdrop_art.c")
+JPEG_QUALITY = 88
 sys.path.insert(0, str(ROOT / "docs" / "developments_plans" / "ADR-035-planning_station" / "boards"))
 import station_boards as kit                                                     # noqa: E402
 
@@ -91,6 +94,38 @@ def backdrops():
     print(BACKDROP, f"{BACKDROP.stat().st_size // 1024} KB")
 
 
+def starts():
+    """The screen before the first page (35.23), without its words, at the screen's size: the page's picture; in a girl's
+    skin her world over it, fading into it at its foot as the board's mask fades it. And the page with her band."""
+    import proposal_boards as boards
+    for skin in ("standard", "claude", "deepseek"):
+        kit.set_skin(skin)
+        page = kit.backdrop_pictures()[0].resize((kit.W, kit.H), Image.BILINEAR)
+        start = page.copy()
+        if skin != "standard":
+            h, fade = boards.BOOT_ART_H, boards.BOOT_ART_FADE
+            art = Image.open(kit.EDITIONS / "art" / f"{skin}_boot.jpg").convert("RGB")
+            art = art.resize((kit.W, kit.W * art.height // art.width), Image.LANCZOS).crop((0, 0, kit.W, h))
+            mask = Image.new("L", (kit.W, h), 255)
+            for y in range(h - fade, h):
+                mask.paste(round(255 * (h - y) / fade), (0, y, kit.W, y + 1))
+            start.paste(art, (0, 0), mask)
+            page.paste(band(page, ""), (0, 0))
+            jpeg(page, f"{skin}_page.jpg")
+        jpeg(start, f"{skin}_start.jpg")
+
+
+def jpeg(img, name):
+    """In video's range of brightness and colour (16 to 235, 16 to 240), which the P4's decoder takes a JPEG to be in: a
+    viewer on a PC, which takes the whole range, shows the file pale."""
+    path = OUT.with_name(name)
+    y, cb, cr = img.convert("YCbCr").split()
+    y = y.point([round(16 + v * 219 / 255) for v in range(256)])
+    cb, cr = (c.point([round(128 + (v - 128) * 224 / 255) for v in range(256)]) for c in (cb, cr))
+    Image.merge("YCbCr", (y, cb, cr)).save(path, "JPEG", quality=JPEG_QUALITY, subsampling="4:2:0", progressive=False)     # the P4's decoder's kind
+    print(path, f"{path.stat().st_size // 1024} KB")
+
+
 def array(name, data):
     rows = [", ".join(f"0x{b:02x}" for b in data[i:i + 20]) for i in range(0, len(data), 20)]
     return f"static const uint8_t {name}[{len(data)}] = {{\n    " + ",\n    ".join(rows) + "\n};\n"
@@ -123,6 +158,7 @@ def main():
     OUT.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
     print(OUT, f"{OUT.stat().st_size // 1024} KB")
     backdrops()
+    starts()
 
 
 if __name__ == "__main__":

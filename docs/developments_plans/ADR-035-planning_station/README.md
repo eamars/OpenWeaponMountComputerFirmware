@@ -432,11 +432,13 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   shot, the squad's updates**.
 - **35.22 An agent at work** (drawn 2026-12-22): a stage changed at the match and in a corrected match file, both
   orders side by side and one kept (agent.md's one question on the screen); and a connected agent's name in the status.
-- **35.23 Starting up, and loading an application** (drawn 2026-12-22, a proposal): the unit's boot screen (ADR-032) at
-  the station's size. A ring while the station can't say how long; a bar and its percent when it can: an app from the
-  card, and the first start after an update that brings a new radio, which ends in a restart nothing announces today.
-  An app not loaded: why, and Try again or Applications. In the girls' skins her world whole, the scene her band is cut
-  from grown downwards, so her head is where the band shows it once the page arrives.
+- **35.23 Starting up, and loading an application** (approved and built 2026-12-22, `ui/core/st_start.c`): the unit's boot
+  screen (ADR-032) at the station's size. A ring while the station can't say how long; a bar and its percent when it can:
+  an app from the card, and the first start after an update that brings a new radio, which ends in a restart. An app not
+  loaded: why, and Try again or Applications. In the girls' skins her world whole, the scene her band is cut from grown
+  downwards, so her head is where the band shows it once the page arrives. **Changed in the building:** the ring was drawn
+  for every start's last second. What it covered is now done while the panel wakes, so the first page is the first thing
+  lit; the ring shows only when the pages are not ready by then.
 
 **The frame (35.18, 2026-12-20).** Every page has two parts. **The rail** on the right, 208 px wide: up to four actions,
 the first the page's main action in orange (one or none), built from the page, so it replaces the parts' fixed
@@ -1484,21 +1486,30 @@ rest of it and other makers' firmware can be loaded too.
 
 **Proven on the Tab5** (2026-12-22):
 - The loader starts from the flash's end; with no loader there the station starts all the same.
-- It takes 0.9 of its 1.6 MB, its remote control in it. It adds 0.4 s to a start.
-- The station loaded from the card in 16 s (the flash's erasing 7.7, its writing 7.4, the card 0.5), the flash then the
+- It takes 1.5 of its 1.6 MB, its remote control and the station's look in it (0.9 before the look: the fonts and her
+  pictures). It adds 0.5 s to a start.
+- The station loaded from the card in 16 to 20 s (the flash's erasing 7.7, its writing 7.4, the card 0.5), the flash then the
   file byte for byte. Cut at 0.3, 2, 6 and 11 s, the loader came up each time with the app offered again.
 - M5Stack's demo V1.0 (ESP-IDF 5.5.7) loaded and started, and ran for the 25 s watched; ESP-IDF does not promise that a
   bootloader starts an app of an older ESP-IDF. Then the station again, its settings and its match as they were.
 
-**A start in 4.3 s, not 5.6** (switched on to the first page, the loader in it; the same day):
+**A start in 3.9 s, not 5.6** (switched on to the first page, the loader in it; the same day):
 - The flash ran as the oldest chips need it, 40 MHz on two lines. A Tab5's chip is v1.0 or later (M5Stack's own firmware
   asks for that), so it runs at 80 MHz on four; and the PSRAM is no longer tested at each start. The bootloader has
   848 bytes left of its 24 KB.
-- Of the station's own 3.9 s, the firmware's loading and checking take 1.4 and the screen 1.7, most of it two fixed waits:
-  0.5 s before the board is asked which panel it has, 0.8 s after the panel is switched on (M5Stack's board support).
-  So the screen can't light in the first 3 s, and a boot screen covers only the last.
+- The match is read and the pages' picture made on a task of their own while the panel wakes; they are ready a second
+  before it can be lit.
+- Of the 3.4 s left to the station, the firmware's loading and checking take 1.4 and the screen 1.7, most of it two fixed
+  waits: 0.5 s before the board is asked which panel it has, 0.8 s after the panel is switched on (M5Stack's board
+  support).
+
+**The loader's pages** wear the station's skin: read, never written, from the station's settings while it is in the flash,
+and remembered by the loader for when another app is. An app is called what its file is called. A card taken out and put
+back is started again by Try again and by Applications.
 
 **Found on the way:**
+- The P4's JPEG decoder takes a picture to be in video's range of brightness and colour: her pictures came out too bright
+  and yellow until their files were written in it (`tools/skins/make_station_skins.py`).
 - LVGL's rotation was set from the start-up task without LVGL's lock, its own task already running: the loader crashed
   once at its next page, after LVGL was left with an event on a stack given back. The station did the same. Both set it
   under the lock now; the loader came up again by itself with the app offered.
@@ -1507,7 +1518,7 @@ rest of it and other makers' firmware can be loaded too.
 - Wi-Fi's network is kept on the C6, not in the flash, and is one for every app. An app built on ESP-Hosted 2.x has no
   Wi-Fi on our radio (3.x; ESP-Hosted's migration guide).
 
-**Still to do:** the owner's hands (below); the loader's page and the station's way to it, drawn first; the card made
+**Still to do:** the owner's hands (below); the loader's list and the station's way to it, drawn first; the card made
 sure to hold the app about to be replaced; the loader in the release and in CI; the station's card tried again.
 
 ## How the unit shows it works

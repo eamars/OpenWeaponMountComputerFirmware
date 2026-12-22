@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "st_backdrop.h"
 #include "st_data.h"
 #include "st_platform.h"
 #include "st_theme.h"
@@ -102,9 +103,20 @@ static void data_changed(bool replaced) {
     }
 }
 
-void st_ui_start(void) {
+void st_ui_look(void) {
     char skin[16];
     st_theme_use(st_platform_setting("skin", skin, sizeof skin) ? skin : "standard");
+}
+
+void st_ui_prepare(void) {
+    st_backdrop_make();
+    char name[96], problem[160];
+    if (st_platform_setting("match", name, sizeof name)) {
+        st_data_load(name, problem, sizeof problem);
+    }
+}
+
+void st_ui_start(void) {
     st_nav_register(&st_page_home);
     st_nav_register(&st_page_match);
     st_nav_register(&st_page_weather);
@@ -125,11 +137,6 @@ void st_ui_start(void) {
     lv_timer_create(wind_watch, 1000, NULL);
     lv_timer_create(sleep_watch, 1000, NULL);
     lv_timer_create(key_watch, 15, NULL);
-    char name[96];
-    if (st_platform_setting("match", name, sizeof name)) {
-        char problem[160];
-        st_data_load(name, problem, sizeof problem);
-    }
     /* the first page, and the match over it when one is loaded (35.0) */
     st_nav_start(&st_page_home, st_data_match() ? &st_page_match : NULL, 0);
 }

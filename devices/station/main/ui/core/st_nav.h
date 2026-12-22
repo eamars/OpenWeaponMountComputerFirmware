@@ -55,7 +55,7 @@ bool st_nav_open(const char *path);
 /* Registers a page for st_nav_open */
 void st_nav_register(const st_page_t *page);
 
-/* The page in view and its argument */
+/* The page in view and its argument; NULL before the first (st_start) */
 const st_page_t *st_nav_current(int *arg);
 
 /* While a page is built, once its rows are in it: a list that scrolls. Made again in place (a tap, a key, new data),

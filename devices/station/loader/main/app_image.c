@@ -100,6 +100,8 @@ bool app_file_read(const char *path, app_file_t *out) {
     static table_t t;
     memset(out, 0, sizeof *out);
     snprintf(out->path, sizeof out->path, "%s", path);
+    const char *file = strrchr(path, '/') ? strrchr(path, '/') + 1 : path, *dot = strrchr(file, '.');
+    snprintf(out->title, sizeof out->title, "%.*s", (int)(dot ? dot - file : (ptrdiff_t)strlen(file)), file);
     struct stat s;
     FILE *f = stat(path, &s) == 0 ? fopen(path, "rb") : NULL;
     if (!f) {
@@ -154,6 +156,20 @@ static const esp_partition_info_t *table_settings(const table_t *t) {
         }
     }
     return NULL;
+}
+
+bool app_flash_settings(uint32_t *at, uint32_t *size) {
+    static uint8_t raw[ESP_PARTITION_TABLE_MAX_LEN];
+    static table_t t;
+    if (esp_flash_read(NULL, raw, TABLE_AT, sizeof raw) != ESP_OK || !table_parse(raw, &t)) {
+        return false;
+    }
+    const esp_partition_info_t *p = table_settings(&t);
+    if (p) {
+        *at = p->pos.offset;
+        *size = p->pos.size;
+    }
+    return p != NULL;
 }
 
 static void settings_path(char out[160], const char *app) {
@@ -248,15 +264,15 @@ static esp_err_t clear_rest(const table_t *t, uint32_t end) {
     return err;
 }
 
-const char *app_copy(const app_file_t *app, void (*step)(const app_copy_t *at)) {
+app_result_t app_copy(const app_file_t *app, void (*step)(const app_copy_t *at), int stop_at) {
     static table_t t;
     uint32_t base;
     bool shortened;
     uint8_t *buf = heap_caps_malloc(BLOCK + SECTOR, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL), *have = buf + BLOCK;
     FILE *f = fopen(app->path, "rb");
-    const char *why = NULL;
+    app_result_t why = APP_DONE;
     if (!buf || !f || !file_table(f, &base, &t) || !table_fit(&t, &shortened)) {
-        why = !buf ? "no memory" : "the file does not read";
+        why = !buf ? APP_MEMORY : !f || ferror(f) ? APP_CARD : APP_FILE;
         goto end;
     }
     setvbuf(f, NULL, _IONBF, 0);
@@ -264,12 +280,12 @@ const char *app_copy(const app_file_t *app, void (*step)(const app_copy_t *at)) 
     end = end < ST_LOADER_MAP ? end : ST_LOADER_MAP;
     app_copy_t at = {.total = end - TABLE_AT - SECTOR};
     if (!settings_keep(buf)) {
-        why = "the card does not take the settings of the app in the flash";
+        why = APP_SETTINGS;
         goto end;
     }
     int64_t clock = esp_timer_get_time();
     if (esp_flash_erase_region(NULL, TABLE_AT, SECTOR) != ESP_OK) {
-        why = "the flash does not erase";
+        why = APP_FLASH;
         goto end;
     }
     for (uint32_t a = TABLE_AT + SECTOR; a < end && !why;) {
@@ -278,19 +294,20 @@ const char *app_copy(const app_file_t *app, void (*step)(const app_copy_t *at)) 
         const uint32_t whole = (len + SECTOR - 1) & ~(uint32_t)(SECTOR - 1);
         memset(buf, 0xFF, BLOCK);
         since(&clock);
-        if (!read_at(f, (long)(a - base), buf, len)) {
-            why = "the card does not read";
+        const bool cut = stop_at >= 0 && (uint64_t)at.done * 100 >= (uint64_t)at.total * (uint32_t)stop_at;
+        if (cut || !read_at(f, (long)(a - base), buf, len)) {
+            why = APP_CARD;
             break;
         }
         at.read_ms += since(&clock);
         const bool there = same(a, buf, whole, have);
         if (!there && esp_flash_erase_region(NULL, a, whole) != ESP_OK) {
-            why = "the flash does not erase";
+            why = APP_FLASH;
             break;
         }
         at.erase_ms += since(&clock);
         if (!there && !blank(buf, whole) && esp_flash_write(NULL, buf, a, whole) != ESP_OK) {
-            why = "the flash does not write";
+            why = APP_FLASH;
             break;
         }
         at.write_ms += since(&clock);
@@ -298,11 +315,12 @@ const char *app_copy(const app_file_t *app, void (*step)(const app_copy_t *at)) 
         at.done = a - TABLE_AT - SECTOR;
         step(&at);
     }
-    if (!why && (clear_rest(&t, end) != ESP_OK || settings_put(&t, app->name, buf) != ESP_OK || esp_flash_write(NULL, t.row, TABLE_AT, sizeof t.row) != ESP_OK)) {
-        why = "the flash does not write";
+    if (!why && (clear_rest(&t, end) != ESP_OK || settings_put(&t, app->name, buf) != ESP_OK ||
+                 esp_flash_write(NULL, t.row, TABLE_AT, sizeof t.row) != ESP_OK)) {
+        why = APP_FLASH;
     }
-    ESP_LOGI(TAG, "%s: %s, %lu bytes, read %lu ms, erased %lu ms, written %lu ms", app->path, why ? why : "copied",
-             (unsigned long)at.done, (unsigned long)at.read_ms, (unsigned long)at.erase_ms, (unsigned long)at.write_ms);
+    ESP_LOGI(TAG, "%s: %s %d, %lu bytes, read %lu ms, erased %lu ms, written %lu ms", app->path,
+             why ? "stopped by" : "copied", why, (unsigned long)at.done, (unsigned long)at.read_ms, (unsigned long)at.erase_ms, (unsigned long)at.write_ms);
 end:
     if (f) {
         fclose(f);

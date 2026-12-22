@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "st_backdrop.h"
 #include "st_frame.h"
 #include "st_kit.h"
 #include "st_nav.h"
@@ -45,6 +46,7 @@ static void next_skin(void *arg) {
     const char *next = SKIN_KEYS[(st_theme_skin() + 1) % ST_SKINS];
     st_platform_set_setting("skin", next);
     st_theme_use(next);
+    st_backdrop_make();
     st_nav_refresh();
 }
 

@@ -42,6 +42,7 @@ st_texts(${CMAKE_BINARY_DIR}/st_texts.c)
 add_executable(station_sim ${STATION_SRCS} ${SIM_STATION_SRCS} ${CMAKE_BINARY_DIR}/st_texts.c)
 target_include_directories(station_sim PRIVATE ${STATION}/main/ui ${STATION}/main/ui/core ${STATION}/main/ui/views
                            ${STATION}/main/services ${STATION}/main/skins)
+target_compile_definitions(station_sim PRIVATE STATION_SKINS="${STATION}/main/skins")
 target_link_libraries(station_sim PRIVATE match lvgl cjson)
 add_custom_command(TARGET station_sim POST_BUILD
                    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL2_DIR}/lib/x64/SDL2.dll $<TARGET_FILE_DIR:station_sim>)

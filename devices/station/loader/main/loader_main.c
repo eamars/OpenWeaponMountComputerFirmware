@@ -20,12 +20,13 @@
 #include "freertos/task.h"
 #include "loader.h"
 #include "st_boot.h"
+#include "st_start.h"
 
 #define TAG "loader"
 
-static app_file_t s_apps[APPS_MAX];
 static app_file_t s_picked;
-static volatile bool s_busy;
+static int s_percent, s_stop_at;
+static volatile bool s_busy;                /* a copy or a reading of the card under way: one at a time */
 
 int loader_apps(app_file_t *out, int max) {
     int n = 0;
@@ -65,36 +66,84 @@ void loader_start_app(void) {
 }
 
 static void step(const app_copy_t *at) {
-    static uint32_t shown;
-    const uint32_t percent = (uint32_t)((uint64_t)at->done * 100 / at->total);
-    if (percent != shown && bsp_display_lock(100)) {
-        shown = percent;
-        loader_ui_copy(&s_picked, at);
+    const int percent = (int)((uint64_t)at->done * 100 / at->total);
+    if (percent != s_percent && bsp_display_lock(100)) {
+        s_percent = percent;
+        loader_ui_percent(percent);
         bsp_display_unlock();
     }
 }
 
-static void copy_task(void *arg) {
+/* A card taken out and put back answers only once it is started again */
+static void card_again(void) {
+    bsp_sdcard_unmount();
+    mount();
+}
+
+static void show_list(void) {
+    static app_file_t apps[APPS_MAX];
+    const int n = loader_apps(apps, APPS_MAX);
+    lv_image_dsc_t *picture = st_start_read(ST_PAGE_PICTURE);
+    bsp_display_lock(0);
+    loader_ui_list(apps, n, picture);
+    bsp_display_unlock();
+    ESP_LOGI(TAG, "%d apps", n);
+}
+
+static void list_task(void *arg) {
     (void)arg;
-    const char *why = app_copy(&s_picked, step);
-    if (!why) {
+    card_again();
+    show_list();
+    s_busy = false;
+    vTaskDelete(NULL);
+}
+
+static void copy_task(void *arg) {
+    s_percent = 0;
+    lv_image_dsc_t *picture = st_start_read(ST_START_PICTURE);
+    bsp_display_lock(0);
+    loader_ui_loading(&s_picked, picture);
+    bsp_display_unlock();
+    if (arg) {
+        card_again();
+    }
+    const app_result_t why = app_copy(&s_picked, step, s_stop_at);
+    if (why == APP_DONE) {
         loader_start_app();
     }
+    picture = st_start_read(ST_PAGE_PICTURE);
     bsp_display_lock(0);
-    loader_ui_failed(&s_picked, why);
+    loader_ui_not_loaded(&s_picked, why, s_percent, picture);
     bsp_display_unlock();
     s_busy = false;
     vTaskDelete(NULL);
 }
 
-void loader_load(const app_file_t *app) {
-    if (s_busy || app->why[0]) {
-        return;
-    }
+static void begin(TaskFunction_t task, void *arg) {
     s_busy = true;
-    s_picked = *app;
-    if (xTaskCreate(copy_task, "copy", 8192, NULL, 4, NULL) != pdPASS) {
+    if (xTaskCreate(task, "copy", 8192, arg, 4, NULL) != pdPASS) {
         s_busy = false;
+    }
+}
+
+void loader_load(const app_file_t *app, int stop_at) {
+    if (!s_busy && !app->why[0]) {
+        s_picked = *app;
+        s_stop_at = stop_at;
+        begin(copy_task, NULL);
+    }
+}
+
+void loader_again(void) {
+    if (!s_busy) {
+        s_stop_at = -1;
+        begin(copy_task, (void *)1);
+    }
+}
+
+void loader_list(void) {
+    if (!s_busy) {
+        begin(list_task, NULL);
     }
 }
 
@@ -119,6 +168,7 @@ void app_main(void) {
     usb_serial_jtag_vfs_use_driver();
 
     const esp_err_t card = mount();
+    loader_look();
     bsp_display_cfg_t cfg = {
         .lvgl_port_cfg = ESP_LVGL_PORT_INIT_CONFIG(),
         .buffer_size = BSP_LCD_H_RES * 100,
@@ -131,12 +181,9 @@ void app_main(void) {
         bsp_display_rotate(disp, LV_DISPLAY_ROTATION_90);
         bsp_display_unlock();
     }
-    const int n = loader_apps(s_apps, APPS_MAX);
-    ESP_LOGI(TAG, "started by %d, card: %s, %d apps", why, esp_err_to_name(card), n);
+    ESP_LOGI(TAG, "started by %d, card: %s", why, esp_err_to_name(card));
     if (disp) {
-        bsp_display_lock(0);
-        loader_ui_list(s_apps, n);
-        bsp_display_unlock();
+        show_list();
         bsp_display_backlight_on();
     }
     loader_remote_start();
