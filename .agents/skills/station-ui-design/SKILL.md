@@ -15,9 +15,10 @@ The station: an M5Stack Tab5, 1280 x 720 px on 5" (about 0.0865 mm a pixel, 110.
 
    | Look | Means | Never used for |
    |---|---|---|
-   | Pale fill (`CURRENT`) | where you are: the rail's part, the row whose page is open beside a list, the row being typed into, the shot being changed | chosen, in use, on |
+   | Pale fill (`CURRENT`) | where you are: the rail's part, the row whose page is open beside a list, the shot being changed | chosen, in use, on |
    | A tick, before the words | chosen or in use (a choice of a set, the rifle in use, the 2 min window) | where you are; status (a link, the battery); a check passed |
    | The orange ring | the keyboard's place, **shown only while keys are pressed**: the first key brings it on the screen's next step, a touch puts it away | anything on a touched screen |
+   | The input box, open: a box in orange, its name in orange, a cursor that blinks | what is typed goes here, now; the value it held marked whole while nothing is typed. One part for every page (`st_input` in `ui/core/st_kit.h`; its states on board 35.18) | a box nothing can be typed into: without the keyboard, only the one its numpad or keyboard types into |
    | Solid orange | the screen's one main action | titles, values, picked things (a picked hour on the wind's ring included) |
    | A yellow tag (`tag()`) | look here: something missing, moved or to check | decoration, counts that need no action |
    | Red (`DANGER`) | can't be undone, and asks first | anything that can be undone |
