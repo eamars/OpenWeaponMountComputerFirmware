@@ -226,7 +226,9 @@ typedef struct {
 st_power_t st_platform_power(void);
 void st_platform_set_fast_charge(bool on);
 void st_platform_set_usb_out(bool on);
-void st_platform_switch_off(void);
+/* Why the station is switched off, for its log at the next start */
+typedef enum { ST_OFF_SETTINGS, ST_OFF_UNUSED, ST_OFF_BATTERY, ST_OFF_REMOTE } st_off_t;
+void st_platform_switch_off(st_off_t why);
 /* For a test, until -1: the supply reads as a battery at this charge with nothing plugged in, and switching off only
  * says so in the log */
 void st_platform_power_pretend(int percent);

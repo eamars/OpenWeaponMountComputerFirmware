@@ -12,7 +12,9 @@
 #include "bootloader_utility.h"
 #include "esp_log.h"
 #include "esp_rom_sys.h"
+#include "hal/pmu_ll.h"
 #include "sdkconfig.h"
+#include "soc/pmu_struct.h"
 #include "soc/reset_reasons.h"
 #include "st_boot.h"
 
@@ -26,7 +28,21 @@ static bool loader_wanted(void) {
     return asked || why == RESET_REASON_CHIP_POWER_ON || why == RESET_REASON_SYS_BROWN_OUT;
 }
 
+/* bootloader_init switches the board's converter for the chip's core on, and 1 ms later the chip's own regulator off.
+ * The Tab5's converter needs up to 2 ms from cold: the chip hung there at every switching on, and started only from its
+ * watchdog's reset. So the converter is on here first, the regulator still beside it */
+#define CONVERTER_US 10000
+
+static void converter_on(void) {
+    pmu_ll_set_dcdc_en(&PMU, true);
+    pmu_ll_set_dcdc_switch_force_power_down(&PMU, false);
+    esp_rom_delay_us(CONVERTER_US);
+}
+
 void __attribute__((noreturn)) call_start_cpu0(void) {
+    REG_WRITE(ST_BOOT_RESETS_REG, REG_READ(ST_BOOT_RESETS_REG) << ST_BOOT_RESET_BITS |
+                                      (esp_rom_get_reset_reason(0) & ST_BOOT_RESET_MASK));
+    converter_on();
     if (bootloader_init() != ESP_OK) {
         bootloader_reset();
     }

@@ -32,6 +32,7 @@
 #include "freertos/task.h"
 #include "firmware_check.h"
 #include "st_board.h"
+#include "st_started.h"
 #include "st_platform.h"
 
 static const char *TAG = "board";
@@ -292,11 +293,12 @@ void st_platform_power_pretend(int percent) {
     s_pretend = percent;
 }
 
-void st_platform_switch_off(void) {
+void st_platform_switch_off(st_off_t why) {
     ESP_LOGW(TAG, "switching off%s", s_pretend >= 0 ? ": not done, a test" : "");
     if (s_pretend >= 0) {
         return;
     }
+    st_started_off_now(why);
     firmware_check_restart_asked();         /* asked for: a firmware still proving itself is kept first (ADR-030) */
     light_to(0, 0);
     for (int i = 0; s_io1 && i < 10; i++) {                  /* the power controller's off: pulses on its line */
@@ -308,6 +310,10 @@ void st_platform_switch_off(void) {
 /* ---- the clock: RX8130CE, kept in UTC; shown in the station's time zone ------------------------------------------ */
 
 #define RTC_ADDR 0x32
+#define RTC_ALARM 0x17                      /* minute, hour, day; bit 7: any */
+#define RTC_FLAGS 0x1D
+#define RTC_CONTROL 0x1E
+#define RTC_ALARM_FLAG 0x08                 /* in RTC_FLAGS, cleared by a 0; and its interrupt's bit in RTC_CONTROL */
 #define TZ_DEFAULT "NZST-12NZDT,M9.5.0,M4.1.0/3"     /* New Zealand; Settings' time zone, when it is made */
 
 static i2c_master_dev_handle_t s_rtc;
@@ -321,6 +327,16 @@ static int unbcd(uint8_t v) {
     return (v >> 4) * 10 + (v & 0x0F);
 }
 
+static void alarm_off(void) {
+    const uint8_t none = (uint8_t)~RTC_ALARM_FLAG;
+    uint8_t control;
+    if (read_regs(s_rtc, RTC_CONTROL, &control, 1) && (control & RTC_ALARM_FLAG)) {
+        control &= none;
+        write_regs(s_rtc, RTC_CONTROL, &control, 1);
+        write_regs(s_rtc, RTC_FLAGS, &none, 1);
+    }
+}
+
 static void clock_start(void) {
     char tz[48];
     setenv("TZ", st_platform_setting("tz", tz, sizeof tz) ? tz : TZ_DEFAULT, 1);
@@ -332,6 +348,7 @@ static void clock_start(void) {
         s_rtc = NULL;
         return;
     }
+    alarm_off();                                            /* st_board_off_and_on's: it has done its work */
     if (read_regs(s_rtc, 0x1F, &ctl, 1)) {
         ctl |= 0x30;                                        /* its backup kept charged, as M5Stack's library does */
         write_regs(s_rtc, 0x1F, &ctl, 1);
@@ -366,6 +383,22 @@ static bool time_known(struct tm *out) {
     }
     time_t now = time(NULL);
     localtime_r(&now, out);
+    return true;
+}
+
+bool st_board_off_and_on(void) {
+    uint8_t now[2], control;
+    if (!s_rtc || !read_regs(s_rtc, 0x10, now, 2) || !read_regs(s_rtc, RTC_CONTROL, &control, 1)) {
+        return false;
+    }
+    const bool soon = unbcd(now[0] & 0x7F) > 60 - 5;        /* switching off takes a second: the minute after, then */
+    const uint8_t at[3] = {bcd((unbcd(now[1] & 0x7F) + (soon ? 2 : 1)) % 60), 0x80, 0x80};
+    const uint8_t none = (uint8_t)~RTC_ALARM_FLAG;
+    control |= RTC_ALARM_FLAG;
+    write_regs(s_rtc, RTC_ALARM, at, sizeof at);
+    write_regs(s_rtc, RTC_FLAGS, &none, 1);
+    write_regs(s_rtc, RTC_CONTROL, &control, 1);
+    st_platform_switch_off(ST_OFF_REMOTE);
     return true;
 }
 

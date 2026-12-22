@@ -13,8 +13,8 @@
 #include "bsp/esp-bsp.h"
 #include "esp_app_desc.h"
 #include "esp_chip_info.h"
-#include "esp_core_dump.h"
 #include "esp_heap_caps.h"
+#include "esp_log.h"
 #include "esp_lvgl_port.h"
 #include "esp_system.h"
 #include "esp_timer.h"
@@ -27,6 +27,7 @@
 #include "rc_snap.h"
 #include "firmware_check.h"
 #include "st_board.h"
+#include "st_started.h"
 #include "st_holds.h"
 #include "st_c6.h"
 #include "st_kestrel.h"
@@ -62,24 +63,7 @@ static void reply(const char *fmt, ...) {
     va_end(ap);
 }
 
-/* ---- state, lastreset ----------------------------------------------------------------------------------------------- */
-
-static const char *reset_name(esp_reset_reason_t r) {
-    switch (r) {
-    case ESP_RST_POWERON: return "POWERON";
-    case ESP_RST_SW: return "SW";
-    case ESP_RST_PANIC: return "PANIC";
-    case ESP_RST_INT_WDT: return "INT_WDT";
-    case ESP_RST_TASK_WDT: return "TASK_WDT";
-    case ESP_RST_WDT: return "WDT";
-    case ESP_RST_BROWNOUT: return "BROWNOUT";
-    case ESP_RST_DEEPSLEEP: return "DEEPSLEEP";
-    case ESP_RST_USB: return "USB";
-    case ESP_RST_JTAG: return "JTAG";
-    case ESP_RST_EXT: return "EXT";
-    default: return "OTHER";
-    }
-}
+/* ---- state ---------------------------------------------------------------------------------------------------------- */
 
 typedef struct {
     char page[40];
@@ -110,18 +94,7 @@ static void cmd_state(void) {
           st_platform_upside_down() ? 3 : 1, s.page, esp_app_get_description()->version, chip.revision / 100, chip.revision % 100,
           lv_display_get_default() ? "yes" : "no", card ? "yes" : "no",
           (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
-          esp_timer_get_time() / 1000000, reset_name(esp_reset_reason()), c6);
-}
-
-static void cmd_lastreset(void) {
-    int n = snprintf(s_reply, s_reply_size, "@ok lastreset reason=%s", reset_name(esp_reset_reason()));
-    esp_core_dump_summary_t *d = malloc(sizeof *d);
-    if (d && esp_core_dump_image_check() == ESP_OK && esp_core_dump_get_summary(d) == ESP_OK) {
-        snprintf(s_reply + n, s_reply_size - n, " dump=yes task=%s pc=0x%08" PRIx32, d->exc_task, d->exc_pc);
-    } else {
-        snprintf(s_reply + n, s_reply_size - n, " dump=no");
-    }
-    free(d);
+          esp_timer_get_time() / 1000000, st_started_reason(), c6);
 }
 
 /* ---- snap ----------------------------------------------------------------------------------------------------------- */
@@ -637,6 +610,15 @@ static void reboot_task(void *arg) {
     st_platform_restart();
 }
 
+static void off_task(void *arg) {
+    (void)arg;
+    vTaskDelay(pdMS_TO_TICKS(200));
+    if (!st_board_off_and_on()) {
+        ESP_LOGE("remote", "not switched off: the clock, which would switch it on again, does not answer");
+    }
+    vTaskDelete(NULL);
+}
+
 static bool execute(const char *command, char *out, size_t out_size, rc_line_fn write, void *write_ctx) {
     char line[RC_LINE_MAX + 1];                 /* cut into words in place */
     snprintf(line, sizeof line, "%s", command);
@@ -652,7 +634,7 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     if (argc == 0) {
         reply("@err empty");
     } else if (strcmp(argv[0], "help") == 0) {
-        reply("@ok help state snap tap swipe perf key open rot sleep ls lastreset reboot power motion time beep kestrel weather "
+        reply("@ok help state snap tap swipe perf key open rot sleep ls lastreset reboot off hang power motion time beep kestrel weather "
               "holds link keyboard touch wifi agents ota");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
@@ -734,7 +716,13 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         st_touch_status(s, sizeof s);
         reply("@ok touch %s", s);
     } else if (strcmp(argv[0], "lastreset") == 0) {
-        cmd_lastreset();
+        reply("@ok lastreset %s uptime_s=%" PRId64, st_started_line(), esp_timer_get_time() / 1000000);
+    } else if (strcmp(argv[0], "hang") == 0) {
+        /* the screen's lock taken and never given back, as a frozen screen: the task watchdog must restart the station */
+        reply(lvgl_port_lock(LVGL_WAIT_MS) ? "@ok hang" : "@err busy");
+    } else if (strcmp(argv[0], "off") == 0) {
+        reply("@ok off");
+        xTaskCreate(off_task, "off", 4096, NULL, 5, NULL);
     } else if (strcmp(argv[0], "reboot") == 0) {
         reply("@ok reboot");
         xTaskCreate(reboot_task, "reboot", 4096, NULL, 5, NULL);
@@ -744,7 +732,6 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     return strncmp(out, "@ok", 3) == 0;
 }
 
-/* The reader's stack in internal RAM: lastreset reads the stored dump, which maps the flash (ADR-030) */
 static const rc_serial_config_t READER = {
     .execute = execute,
     .stack_size = 8192,

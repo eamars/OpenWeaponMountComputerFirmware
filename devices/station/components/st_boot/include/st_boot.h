@@ -27,6 +27,12 @@
 #define ST_BOOT_TEST_AS_ON 0x41534F4E
 #define ST_BOOT_TOOK_REG LP_SYSTEM_REG_LP_STORE15_REG
 
+/* Kept likewise: each reset since the station last came up, the chip's own reason for it in five bits, the newest
+ * lowest. The bootloader adds its own, the station reads them and clears them; a power-off does too */
+#define ST_BOOT_RESETS_REG LP_SYSTEM_REG_LP_STORE12_REG
+#define ST_BOOT_RESET_BITS 5
+#define ST_BOOT_RESET_MASK 0x1F
+
 /* The next restart starts the loader */
 static inline void st_boot_ask_loader(void) {
     REG_WRITE(ST_BOOT_ASK_REG, ST_BOOT_ASK_LOADER);

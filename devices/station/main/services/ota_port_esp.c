@@ -5,6 +5,8 @@
  */
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_task_wdt.h"
+#include "freertos/FreeRTOS.h"
 #include "ota_port.h"
 
 const char *ota_port_manifest_name(void) {
@@ -15,13 +17,25 @@ void ota_port_offer(bool show) {
     (void)show;
 }
 
+/* The flash is cleared for a new firmware in one go, 8 s without a pause for the core's idle task: the task watchdog,
+ * which restarts the station when it hangs, then only says so */
+static void watchdog_restarts(bool on) {
+    const esp_task_wdt_config_t cfg = {.timeout_ms = CONFIG_ESP_TASK_WDT_TIMEOUT_S * 1000,
+                                       .idle_core_mask = (1 << portNUM_PROCESSORS) - 1,
+                                       .trigger_panic = on};
+    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_task_wdt_reconfigure(&cfg));
+}
+
 void ota_port_show(const char *step, int read, int size) {
-    (void)step;
+    if (step) {
+        watchdog_restarts(false);
+    }
     (void)read;
     (void)size;
 }
 
 void ota_port_result(bool ok, const char *reason, esp_err_t err) {
+    watchdog_restarts(true);
     if (ok) {
         ESP_LOGI("update", "installed: restart to run it");
     } else {

@@ -2,22 +2,21 @@
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_attr.h"
 #include "esp_core_dump.h"
 #include "esp_err.h"
-#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_task_wdt.h"
 
-#include "app_cfg.h"
 #include "crash_report.h"
 
 #define TAG "CrashReport"
 
-#define BT_MAX_DEPTH (sizeof(((esp_core_dump_bt_info_t *) 0)->bt) / sizeof(uint32_t))
+#define BT_MAX_DEPTH 16
 #define WDT_USERS_MAGIC 0x55544457  // "WDTU"
 
 // The task watchdog panics from its interrupt, so the core dump names the task it interrupted, not the
@@ -101,6 +100,44 @@ static void last_reset_append(const char *fmt, ...) {
     va_end(args);
 }
 
+#if __riscv
+extern const uint8_t _instruction_reserved_start, _instruction_reserved_end, _iram_text_start, _iram_text_end;
+
+static bool is_code(uint32_t address) {
+    return (address >= (uint32_t) &_instruction_reserved_start && address < (uint32_t) &_instruction_reserved_end) ||
+           (address >= (uint32_t) &_iram_text_start && address < (uint32_t) &_iram_text_end);
+}
+#endif
+
+// The call path of the task that crashed, the innermost first. RISC-V keeps no chain of frames, so there it is the
+// crash's own address, its caller's, then every address of code found on the stack: the path is among them, in order
+static uint32_t backtrace(const esp_core_dump_summary_t *summary, uint32_t bt[BT_MAX_DEPTH]) {
+    uint32_t depth = 0;
+#if __riscv
+    const esp_core_dump_bt_info_t *stack = &summary->exc_bt_info;
+    bt[depth++] = summary->exc_pc;
+    if (is_code(summary->ex_info.ra)) {
+        bt[depth++] = summary->ex_info.ra;
+    }
+    for (uint32_t at = 0; at + 4 <= stack->dump_size && at + 4 <= sizeof(stack->stackdump) && depth < BT_MAX_DEPTH; at += 4) {
+        uint32_t word;
+        memcpy(&word, stack->stackdump + at, sizeof(word));
+        if (is_code(word) && word != bt[depth - 1]) {
+            bt[depth++] = word;
+        }
+    }
+#else
+    while (depth < summary->exc_bt_info.depth && depth < BT_MAX_DEPTH) {
+        bt[depth] = summary->exc_bt_info.bt[depth];
+        depth++;
+    }
+    if (summary->exc_bt_info.corrupted) {
+        ESP_LOGW(TAG, "The backtrace is corrupted");
+    }
+#endif
+    return depth;
+}
+
 static void log_core_dump_summary(void) {
     esp_err_t ret = esp_core_dump_image_check();
     if (ret != ESP_OK) {
@@ -109,7 +146,7 @@ static void log_core_dump_summary(void) {
         return;
     }
 
-    esp_core_dump_summary_t *summary = heap_caps_malloc(sizeof(esp_core_dump_summary_t), HEAPS_CAPS_ALLOC_DEFAULT_FLAGS);
+    esp_core_dump_summary_t *summary = malloc(sizeof(esp_core_dump_summary_t));
     if (summary == NULL) {
         ESP_LOGE(TAG, "No memory for core dump summary");
         return;
@@ -118,38 +155,34 @@ static void log_core_dump_summary(void) {
     ret = esp_core_dump_get_summary(summary);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Failed to read core dump summary: %s", esp_err_to_name(ret));
-        heap_caps_free(summary);
+        free(summary);
         return;
     }
 
-    uint32_t depth = summary->exc_bt_info.depth;
-    if (depth > BT_MAX_DEPTH) {
-        depth = BT_MAX_DEPTH;
-    }
+    uint32_t bt[BT_MAX_DEPTH];
+    const uint32_t depth = backtrace(summary, bt);
 
     // " 0x%08x" per entry: 11 characters
     char bt_line[BT_MAX_DEPTH * 11 + 1];
     size_t len = 0;
     bt_line[0] = '\0';
     for (uint32_t i = 0; i < depth; i++) {
-        len += snprintf(bt_line + len, sizeof(bt_line) - len, " 0x%08" PRIx32, summary->exc_bt_info.bt[i]);
+        len += snprintf(bt_line + len, sizeof(bt_line) - len, " 0x%08" PRIx32, bt[i]);
     }
 
-    ESP_LOGW(TAG, "Stored core dump: task=%.*s pc=0x%08" PRIx32 " depth=%" PRIu32 "%s",
+    ESP_LOGW(TAG, "Stored core dump: task=%.*s pc=0x%08" PRIx32,
              (int) sizeof(summary->exc_task), summary->exc_task,
-             summary->exc_pc,
-             summary->exc_bt_info.depth,
-             summary->exc_bt_info.corrupted ? " (backtrace corrupted)" : "");
+             summary->exc_pc);
     ESP_LOGW(TAG, "Backtrace:%s", bt_line);
     last_reset_append(" dump_task=%.*s pc=0x%08" PRIx32,
                       (int) strnlen(summary->exc_task, sizeof(summary->exc_task)), summary->exc_task, summary->exc_pc);
     // The backtrace too, so a unit out of reach of a cable can be read over Wi-Fi
     last_reset_append(" bt=");
     for (uint32_t i = 0; i < depth; i++) {
-        last_reset_append(i == 0 ? "%08" PRIx32 : ",%08" PRIx32, summary->exc_bt_info.bt[i]);
+        last_reset_append(i == 0 ? "%08" PRIx32 : ",%08" PRIx32, bt[i]);
     }
 
-    heap_caps_free(summary);
+    free(summary);
 }
 
 void crash_report_log_last_reset(void) {

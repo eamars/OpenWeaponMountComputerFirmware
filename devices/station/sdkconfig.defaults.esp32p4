@@ -24,6 +24,13 @@ CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
 CONFIG_FREERTOS_HZ=1000
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+# As the unit's (ADR-024): a station that hangs restarts by itself with a core dump, not while an update clears the
+# flash (ota_port_esp.c); a stack overrun stops at the write, not at the next task switch; and the dump's own stack.
+# Ten seconds, not the unit's five: a page may wait for a card that stopped answering
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=10
+CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK=y
+CONFIG_ESP_COREDUMP_STACK_SIZE=2304
 # The console on the USB-C port (the P4's USB Serial/JTAG), as on the unit: its log and the remote control
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 # The board's parts give their errors back, so a screen or card that does not start never restarts the station

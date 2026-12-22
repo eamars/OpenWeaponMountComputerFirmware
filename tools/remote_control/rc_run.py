@@ -854,7 +854,7 @@ def wait_for_text(session: Session, text: str, timeout_s: float, start_index: in
 
 
 def scenario_watchdog(session: Session):
-    """Prove the LVGL lock-up watchdog: `hang` must end in a task watchdog panic and a reboot.
+    """Prove the LVGL lock-up watchdog (the unit's, the station's): `hang` must end in a task watchdog panic and a reboot.
 
     Takes the LVGL lock and never gives it back (the freeze seen on 2026-11-06). Passes when the
     task watchdog names the `lvgl` user, the device boots again, reports the watchdog reset and
@@ -862,9 +862,10 @@ def scenario_watchdog(session: Session):
     """
     # The LVGL watchdog is paused while idle by design, so `hang` in idle only locks the unit
     # until the next wake (ADR-005 B23). Wake first, and leave time for LVGL to resume.
-    if not session.command("wake").startswith("@ok"):
-        return
-    session.dwell(WATCHDOG_AFTER_WAKE_S)
+    if session.device == "unit":            # the others' screens never stop
+        if not session.command("wake").startswith("@ok"):
+            return
+        session.dwell(WATCHDOG_AFTER_WAKE_S)
 
     if not session.command("hang").startswith("@ok"):
         return

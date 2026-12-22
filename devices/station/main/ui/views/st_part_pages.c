@@ -119,7 +119,7 @@ static void next_usb(void *arg) {
 
 static void switch_off(void *arg) {
     (void)arg;
-    st_platform_switch_off();
+    st_platform_switch_off(ST_OFF_SETTINGS);
 }
 
 static void switch_off_tap(void *arg) {

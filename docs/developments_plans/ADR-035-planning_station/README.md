@@ -1562,7 +1562,29 @@ rest of it and other makers' firmware can be loaded too.
 - The station in use, not on the card, saved and brought back, the flash then the build's own bytes; the same from its
   second slot, as after an update over Wi-Fi, an older version in the first.
 
-**A start in 3.9 s, not 5.6** (switched on to the first page, the loader in it; the same day):
+**Every switching on failed once** (found 2026-12-23; the owner had seen a colour, then a start that failed). The
+starts above were restarts: the loader's `as_on` goes the same way with the power still on. With the power really cut,
+the chip hung 2 ms into the bootloader, and its watchdog started it again 0.65 s later:
+- **The cause:** ESP-IDF's bootloader switches the board's converter for the chip's core on, waits 1 ms, and switches the
+  chip's own regulator off. The Tab5's converter needs up to 2 ms from cold (1 ms failed each time, 2, 4 and 10 did
+  not). The bootloader now switches it on first and waits 10 ms, the regulator still beside it.
+- **What it hid:** the start looked like a watchdog's, so the loader never ran and a finger on the screen did nothing,
+  and the log said "after a crash". And from cold the touch did not answer the loader in its 0.6 s: it shares its chip
+  with the panel, which has to be let out of its reset too. It then answers in 56 ms.
+- The bootloader is not in an update over Wi-Fi: a Tab5 gets this with a cable.
+- The colour was not seen again in five starts watched or run, and nothing here explains it.
+
+**What a failure leaves** (2026-12-23, the unit's, ADR-005 and ADR-024): the station says why it started, on the console,
+by `lastreset`, and in its day's log on the card.
+- After a crash or a hang: the task, where in the code, and the tasks the watchdog waited for. The unit's own part,
+  now shared (`components/crash_report`); the station's chip keeps no chain of calls, so its path is read off the stack.
+- The screen's task is watched: frozen for 10 s, the station restarts by itself. Not while an update clears the flash,
+  which holds a core for 9 s. A task that outgrows its stack stops there and then.
+- Switched on: how it had been switched off (Settings, left untouched, an empty battery), or that its power went
+  without it; and at which try it started, when not the first.
+- `off` switches the station off and on again by its clock, so a real switching on is tried without a hand.
+
+**A start in 3.9 s, not 5.6** (restarted through the loader to the first page; from the power, 4.3 s; the same day):
 - The flash ran as the oldest chips need it, 40 MHz on two lines. A Tab5's chip is v1.0 or later (M5Stack's own firmware
   asks for that), so it runs at 80 MHz on four; and the PSRAM is no longer tested at each start. The bootloader has
   848 bytes left of its 24 KB.

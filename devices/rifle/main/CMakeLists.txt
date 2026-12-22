@@ -22,6 +22,7 @@ set(ALL_DEPS
     rc_snap
     rc_core
     rc_net
+    crash_report
 
     # Sensor
     bno08x

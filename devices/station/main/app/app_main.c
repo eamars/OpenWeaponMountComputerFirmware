@@ -17,6 +17,7 @@
 #include "esp_log.h"
 #include "esp_psram.h"
 #include "esp_system.h"
+#include "esp_task_wdt.h"
 #include "firmware_check.h"
 #include "nvs_flash.h"
 #include "st_board.h"
@@ -24,6 +25,7 @@
 #include "st_display.h"
 #include "st_touch.h"
 #include "st_keyboard.h"
+#include "st_started.h"
 #include "st_kestrel.h"
 #include "st_link.h"
 #include "st_platform.h"
@@ -64,6 +66,24 @@ static void *json_malloc(size_t size) {
     return heap_caps_malloc(size, IN_PSRAM);
 }
 
+/* The screen's task watched, as the unit's: when it stops running its timers the task watchdog restarts the station,
+ * with a core dump. Under the display's lock */
+#define SCREEN_FED_MS 1000
+
+static void feed(lv_timer_t *t) {
+    esp_task_wdt_reset_user(lv_timer_get_user_data(t));
+}
+
+static void watch_screen(void) {
+    esp_task_wdt_user_handle_t user;
+    const esp_err_t err = esp_task_wdt_add_user("lvgl", &user);
+    if (err == ESP_OK) {
+        lv_timer_create(feed, SCREEN_FED_MS, user);
+    } else {
+        ESP_LOGE(TAG, "the screen's task is not watched: %s", esp_err_to_name(err));
+    }
+}
+
 void app_main(void) {
     /* the console on the USB-C port, buffered, so a pause of the PC's never drops the log or a reply (as the unit's) */
     usb_serial_jtag_driver_config_t console = {.tx_buffer_size = 4096, .rx_buffer_size = 1024};
@@ -75,8 +95,8 @@ void app_main(void) {
 
     esp_chip_info_t chip;
     esp_chip_info(&chip);
-    ESP_LOGI(TAG, "version %s, ESP32-P4 v%d.%d, PSRAM %u KB, started by %d", esp_app_get_description()->version,
-             chip.revision / 100, chip.revision % 100, (unsigned)(esp_psram_get_size() / 1024), esp_reset_reason());
+    ESP_LOGI(TAG, "version %s, ESP32-P4 v%d.%d, PSRAM %u KB", esp_app_get_description()->version,
+             chip.revision / 100, chip.revision % 100, (unsigned)(esp_psram_get_size() / 1024));
 
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -84,6 +104,7 @@ void app_main(void) {
         err = nvs_flash_init();
     }
     ESP_ERROR_CHECK(err);
+    st_started_read();
     firmware_check_init();          /* how this firmware was booted: one installed over the air proves itself (ADR-029) */
     st_link_init();                 /* before the pages: they show the rifle's card and what it holds */
     err = esp_event_loop_create_default();
@@ -112,6 +133,7 @@ void app_main(void) {
         st_display_flush_start(disp, BSP_LCD_H_RES, BSP_LCD_V_RES);
         st_touch_start();
         starting_show();
+        watch_screen();
         bsp_display_unlock();
         ESP_LOGI(TAG, "screen up, turned %d degrees", r270 ? 270 : 90);
     } else {

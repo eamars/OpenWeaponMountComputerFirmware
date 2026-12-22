@@ -4,12 +4,17 @@
  */
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 
 void st_board_start(void);
 
 /* The time asked of the internet from now on (once Wi-Fi has started), and every hour, and kept by the clock chip */
 void st_board_clock_sync(void);
+
+/* Switched off, and on again by the clock at a minute's turn, 5 to 65 s later: a real switching on without a hand.
+ * False when the clock does not answer */
+bool st_board_off_and_on(void);
 
 /* The motion sensor's newest readings, for the remote control's `motion` */
 void st_board_motion_raw(char *out, size_t len);

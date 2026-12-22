@@ -9,7 +9,6 @@
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
-#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
 #include "freertos/queue.h"
@@ -19,6 +18,7 @@
 #include "st_card.h"
 #include "st_platform.h"
 #include "st_record.h"
+#include "st_started.h"
 
 #define TAG "st_record"
 #define LINES_MAX 32                        /* waiting for the card or the clock */
@@ -54,7 +54,7 @@ void st_record_log(const char *words) {
 
 /* Adds a line to a day's file; a file begun starts with its header */
 static bool add(const char *folder, const char *date, const char *suffix, const char *header, const char *words) {
-    char dir[80], path[120], text[320];
+    char dir[80], path[120], text[480];
     snprintf(dir, sizeof dir, "%s/%s", st_platform_card(), folder);
     snprintf(path, sizeof path, "%s/%s%s", dir, date, suffix);
     const bool begun = st_card_exists(path);
@@ -72,7 +72,7 @@ static void write_lines(void) {
     st_platform_date(date);
     st_platform_clock(clock);
     while (date[0] && xQueuePeek(s_lines, &l, 0) == pdTRUE) {
-        char text[240];
+        char text[440];
         snprintf(text, sizeof text, "%s %.200s", l.clock[0] ? l.clock : clock, l.words);
         if (!add("log", l.date[0] ? l.date : date, ".txt", "", text)) {
             return;
@@ -130,24 +130,14 @@ static void watch(void) {
     wifi = w;
 }
 
-static const char *why(void) {
-    switch (esp_reset_reason()) {
-    case ESP_RST_POWERON: return "switched on";
-    case ESP_RST_SW: return "restarted as asked";
-    case ESP_RST_USB: return "restarted over USB";
-    case ESP_RST_BROWNOUT: return "after its supply dropped";
-    default: return "after a crash";
-    }
-}
-
 static void record_task(void *arg) {
     (void)arg;
-    char ver[40], line[120], battery[24] = "";
+    char ver[40], line[420], battery[24] = "";
     st_platform_version(ver);
     if (st_platform_battery() >= 0) {
         snprintf(battery, sizeof battery, ", battery %d%%", st_platform_battery());
     }
-    snprintf(line, sizeof line, "started, %s, version %s%s", why(), ver, battery);
+    snprintf(line, sizeof line, "started, %s, version %s%s", st_started_words(), ver, battery);
     st_record_log(line);
     for (;;) {
         watch();

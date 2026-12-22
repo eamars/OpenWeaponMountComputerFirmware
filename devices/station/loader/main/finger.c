@@ -14,7 +14,9 @@
 bool finger_on_screen(uint32_t *ms) {
     const int64_t t0 = esp_timer_get_time();
     *ms = 0;
-    if (bsp_i2c_init() != ESP_OK || bsp_feature_enable(BSP_FEATURE_TOUCH, true) != ESP_OK) {
+    /* the panel and its touch are one chip: from cold it answers only once the panel is let out of its reset too */
+    if (bsp_i2c_init() != ESP_OK || bsp_feature_enable(BSP_FEATURE_LCD, true) != ESP_OK ||
+        bsp_feature_enable(BSP_FEATURE_TOUCH, true) != ESP_OK) {
         return false;
     }
     while (i2c_master_probe(bsp_i2c_get_handle(), ESP_LCD_TOUCH_IO_I2C_ST7123_ADDRESS, 20) != ESP_OK) {

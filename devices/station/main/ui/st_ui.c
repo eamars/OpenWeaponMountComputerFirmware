@@ -90,7 +90,7 @@ void st_ui_sleep(void) {
 
 static void switch_off(void *arg) {
     (void)arg;
-    st_platform_switch_off();
+    st_platform_switch_off(ST_OFF_BATTERY);
 }
 
 static void supply_watch(lv_timer_t *t) {
@@ -116,7 +116,7 @@ static void supply_watch(lv_timer_t *t) {
         }
         said = true;
         if (left == 0) {
-            st_platform_switch_off();
+            st_platform_switch_off(ST_OFF_BATTERY);
         }
     }
     char v[8];
@@ -124,7 +124,7 @@ static void supply_watch(lv_timer_t *t) {
     if (battery && hours > 0 && lv_display_get_inactive_time(NULL) >= (uint32_t)hours * 3600000u &&
         strcmp(st_platform_update().state, "installing") != 0) {
         lv_display_trigger_activity(NULL);      /* asked once */
-        st_platform_switch_off();
+        st_platform_switch_off(ST_OFF_UNUSED);
     }
 }
 

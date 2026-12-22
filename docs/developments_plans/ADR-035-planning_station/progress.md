@@ -72,7 +72,7 @@ reach, how far apart two shots are, the beep's tone and loudness are all set on 
 - the real Kestrel, and a gun sent from the Kestrel LiNK app on a phone;
 - the shared remote control on a rifle unit, over its USB cable, and a Kestrel pull and Stream on it: the Kestrel
   service they share gained the station's stream;
-- the loader: switched on, reset, and with a finger on the screen;
+- the loader with a finger on the screen as it is switched on (switched on without one: proven, 2026-12-23);
 - the light's fade to dark and back: how fast it should be;
 - the case on the real kit.
 
@@ -123,6 +123,8 @@ reach, how far apart two shots are, the beep's tone and loudness are all set on 
 | **Internal memory:** the station's large tables are in the PSRAM (`ST_LARGE`), Load a match's alone 109 KB | | On the Tab5, Wi-Fi and both links up: 290 KB free, 59 KB before |
 | **A stage that went, and what was typed since:** a range, a direction or a size changed after Send is offered to the rifle as it is now, and asks Send again once pulled; the wind kept is the one the holds were sent for; a stage of another match on the rifle takes the mark off this one's | | On the Tab5: a range changed after the Pull asks Send again |
 | **Wi-Fi on the battery:** off by itself after ten minutes with no network, as the unit; with one that nothing has used for ten minutes the station asks, once; on again when plugged in | | On the Tab5, the battery and the ten minutes pretended (`power pretend`, `wifi unused`) |
+| **Switching on:** starts at the first try, its converter given time (the bootloader); the loader sees the touch from cold | | On the Tab5, its power really cut (`off`): 1 ms failed 7 times of 7, 2 ms and more never |
+| **Why it started:** the reset, a crash's task and path, the watchdog's tasks, how it was switched off (`components/crash_report`, `services/st_started_esp.c`); the screen's task watched | | On the Tab5: a frozen screen 8 times, a bad read, a stack outgrown, each in the card's log and read back to its line of code; an update over Wi-Fi with the watchdog on |
 | **The card after a crash:** told to stop sending before it is started (`services/st_sd_esp.c`, the loader's too) | | On the Tab5, crashed 9 times while it read: 3 times the card was left sending, and it started at the first try each time, in 46 ms. Without it: refused for 3 s, or for good |
 | **The loader's saves:** a full card and a card gone in the middle leave the app in use as it was, and nothing half written after the next save | | On the Tab5, its card filled to 2 MB free; the card's clock cut for one taken out |
 | **The release has the loader,** built in CI and in the file for a first flash (`scripts/flash_package.py`) | | The file made on this PC; CI's own run waits for the push |

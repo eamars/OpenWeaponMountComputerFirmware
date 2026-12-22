@@ -481,7 +481,8 @@ void st_platform_set_usb_out(bool on) {
     st_platform_set_setting("usb_out", on ? "1" : "0");
 }
 
-void st_platform_switch_off(void) {
+void st_platform_switch_off(st_off_t why) {
+    (void)why;
 }
 
 void st_platform_power_regs(char *out, size_t len) {
