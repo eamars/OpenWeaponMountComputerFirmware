@@ -10,6 +10,7 @@ struct ui_confirm {
     lv_obj_t * action;
     lv_obj_t * action_label;
     lv_obj_t * cancel;
+    lv_obj_t * cancel_label;
     void (*answered)(bool confirmed, void * ctx);
     void * ctx;
 };
@@ -68,7 +69,7 @@ ui_confirm_t * ui_confirm_create(lv_obj_t * parent) {
     lv_obj_add_event_cb(confirm->action, action_clicked_cb, LV_EVENT_SHORT_CLICKED, confirm);
 
     confirm->cancel = ui_button_create(screen, UI_LOOK_NEUTRAL);
-    lv_label_set_text(ui_label_create(confirm->cancel, &lv_font_montserrat_32), "Cancel");
+    confirm->cancel_label = ui_label_create(confirm->cancel, &lv_font_montserrat_32);
     lv_obj_add_event_cb(confirm->cancel, cancel_clicked_cb, LV_EVENT_SHORT_CLICKED, confirm);
 
     ui_confirm_set_rotation(confirm, true);
@@ -82,9 +83,15 @@ void ui_confirm_open(ui_confirm_t * confirm, const char * question, const char *
     confirm->ctx = ctx;
     lv_label_set_text(confirm->question, question);
     lv_label_set_text(confirm->action_label, action);
+    lv_label_set_text(confirm->cancel_label, "Cancel");
     ui_button_set_look(confirm->action, look);
     lv_obj_set_hidden(confirm->screen, false);
     lv_obj_move_foreground(confirm->screen);
+}
+
+
+void ui_confirm_set_cancel(ui_confirm_t * confirm, const char * cancel) {
+    lv_label_set_text(confirm->cancel_label, cancel);
 }
 
 

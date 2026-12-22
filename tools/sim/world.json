@@ -15,7 +15,8 @@
  },
  "settings": {
   "match": "2027-03-06_rimfire-prs-round-two",
-  "rifle": "TAC22-16"
+  "rifle": "TAC22-16",
+  "agents": "1"
  },
  "attitude": {
   "yaw_deg": 24,

@@ -3,7 +3,9 @@
 How the rifle's unit, the station and the shot timer talk to each other: one protocol for all three, and for any
 device made later. It is defined in [ADR-035](README.md); the timer's part is used by ADR-036.
 
-Status: **defined, not built, not approved.** What is marked "measured first" is settled on a device before anything
+Status: **approved by the owner 2026-12-22; built the same day between the rifle's unit and the station**
+(`components/owmc_link`, `link_service`, `bt_host`), for `stage` and `card`. The timer, `countdown` and `heading` are
+not. What is marked "measured first" is settled on a device before anything
 relies on it.
 
 ## What it is for
@@ -118,12 +120,15 @@ of reach, connected.
    It starts your stage timer on the beep."): **Link** or **Not now**. No answer in 30 s is Not now.
    - Link: it answers `{"ok":1}`.
    - Not now: `{"no":1,"why":"refused"}`. The asker says so and asks no more.
-   - While it is busy (the rifle's timer armed) it does not ask its owner, and answers `{"no":1,"why":"busy"}`. The
-     asker asks again every few seconds while its linking screen stays open.
+   - While its linking page is not open, or somebody else is being asked, it does not ask its owner, and answers
+     `{"no":1,"why":"busy"}`. The asker asks again every few seconds while its linking screen stays open.
+   - Link deletes a bond it still has with that device before it answers: Bluetooth makes no new bond over one kept.
 4. After `ok`, the device that reached out starts Bluetooth's own pairing (LE Secure Connections, with no code to
    type), and each keeps the bond in its flash.
 5. On every later connection, the device that reached out starts the encryption with the bond it kept, before
-   `hello`. From then on the two connect by themselves, and what they say is encrypted.
+   `hello`. From then on the two connect by themselves, and what they say is encrypted. Only that bond counts: when the
+   other has forgotten it, a Bluetooth stack may quietly make a new one, which nobody agreed to. The device that reached
+   out sees that the key is another and says the other forgot it; the device reached ends the connection.
 6. On a connection that is not encrypted, a device answers `hello` and `ask link` only. Any other request gets `no`
    with `not linked`; anything else is dropped.
 7. **Forget** deletes the bond on the device where it is pressed.
@@ -232,7 +237,7 @@ until it is sent again. The station keeps it on its card with the match (what we
 | `rows[].right_mil` | The wind's hold: right is positive, left negative |
 | `rows[].gust_right_mil` | The gust's hold, the same way. Left out when it is not known |
 
-Holds are given to 0.01 mil; the rifle rounds to its card's 0.1 mil and keeps the side of a hold that rounds to 0.0.
+Holds are given to 0.01 mil, and one smaller than that as 0.01 on its side, so 0.00 is no wind; the rifle rounds to its card's 0.1 mil and keeps the side of a hold that rounds to 0.0.
 
 **The rifle** takes a stage only on **Pull**: its rows replace the card, as a Kestrel pull does, and its time goes to
 the stage timer. A stage told with the `rev` the card already holds is nothing new to pull. A stage that needs more
@@ -392,17 +397,44 @@ the rifle's `countdown` is what both show.
   largest DMA block against the build before, with `state_change` and `layer_tour --min-largest-dma 70000`. With the
   Kestrel's Stream up, `layer_tour`'s mark fails today (ADR-026). If it fails here too, the unit opens its link only
   for a job (Pull, an armed timer, a linking page). The protocol allows that: nothing in it needs a standing link.
-- **The Kestrel beside the link on the unit.** Whether the owner's Kestrel still takes the unit as its HUD with the
-  link's service in the same table. If not, the link closes while a Kestrel job runs. A rifle with a station needs no
-  Kestrel job; the case that needs both is the Kestrel's Stream with the Companion.
+
+  **Measured 2026-12-22** on `owmc-3861330` (v1.5.0-206 with room for three connections; this service, open while awake
+  and closed at idle; a PC connected, sending 1 KB every 2 s and taking a line a second; Wi-Fi on):
+
+  | Internal RAM | Bluetooth off | On, a device connected |
+  |---|---|---|
+  | Free, steady | 147 KB | 113 KB |
+  | Free, the lowest | 136 KB | 110 KB |
+  | Largest DMA block, steady | 70 KB | 39 KB |
+  | Largest DMA block, the lowest (after a wake) | 57 KB | 32 KB |
+  | The largest piece anything asked for | 8.8 KB (idle's task) | 9.4 KB (Bluetooth's own start) |
+
+  `layer_tour`, `state_change` with its three idles and wakes, a snap over Wi-Fi and a check for an update all did their
+  work: no request for memory failed, no restart; the PC was connected again 9 to 10 s after each wake. The 70 KB mark
+  fails with Bluetooth on, and with it off in this build: it was set when that much was free, and nothing asks for a
+  piece a seventh of it. **The link stays open while the unit is awake** (the owner, 2026-12-22), and the mark becomes 20 KB, twice
+  the largest piece asked for. Not measured: two devices connected at once (one cost nothing over none, as the stack
+  takes its room for three at its start), and what the open link costs the battery.
+  **Measured again as built** (2026-12-22, the Tab5 linked): free 113 KB, the largest DMA block 37 KB, `state_change`
+  passes. With nothing linked Bluetooth stays off and nothing changes: 148 KB and 70 KB.
+- **How soon they meet:** the pipes open 0.5 s after connecting; a rifle that wakes is met again after about 3 s.
+- **The Kestrel beside the link on the unit.** With the unit as the Kestrel's phone, a pull runs with the station
+  connected (2026-12-22, the emulator). Not tried: whether the owner's Kestrel still takes the unit as its HUD with the
+  link's service in the same table. Receiving from the phone app has the radio alone: the link closes for it and comes
+  back by itself.
 - **The start's lateness** over a real link against the Companion's 0.1 s, and the connection timing that gives it.
-- **Three links at once through the Tab5's C6:** a rifle, a timer and the Kestrel (ADR-035, step 5).
+- **Three links at once through the Tab5's C6:** a rifle and the Kestrel run together (2026-12-22); a timer with them is
+  not tried.
 - **The StopWatch's Bluetooth:** its product page lists Wi-Fi only (ADR-036).
 - **How soon the timer finds its rifle after a wake,** and what the search costs its 450 mAh cell.
 
 ## Trying it without the devices
 
-`tools/link/link_run.py` (written in ADR-035's step 6), run from the venv on a PC with Bluetooth, plays a station or a
-timer to a real unit: it links, sends a stage, reads `card`, and arms and starts the countdown. It proves the unit's
-side before a Tab5 or a StopWatch is at hand. If the PC's own Bluetooth pairing gets in the way of an automated run,
-a second unit or a bare ESP32 board takes its place.
+`tools/link/link_check.py` builds the shared part (`components/owmc_link`) on a PC and gives it every message written in
+this page: whole, cut short at each byte, and with a byte changed. It then has a station and a rifle talk over a line that
+cuts, drops and fills up. This page and the code can't part without it failing.
+
+`tools/link/link_run.py`, run from the venv on a PC with Bluetooth, plays a station to a real unit: `link` asks to be
+linked, `stage 4` sends a stage and waits for its Pull, `forget` forgets both ways, and `stranger` tries what must be
+refused. Windows keeps the bond as the station would, but may ask for encryption late or drop the connection as it makes
+a new bond, so linking again after one side forgot is tried between the two devices.

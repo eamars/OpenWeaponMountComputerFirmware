@@ -35,6 +35,9 @@ typedef struct {
  * service keeps, good until the next call for the same list, which the caller may reorder. `n` is how many */
 st_rifle_t *st_rifles_list(bool removed, int *n);
 
+/* Counts each change to the rifles kept and to which is in use: what was read of them before is old when it moved */
+uint32_t st_rifles_changes(void);
+
 /* The one in use; false when none is */
 bool st_rifles_in_use(st_rifle_t *out);
 

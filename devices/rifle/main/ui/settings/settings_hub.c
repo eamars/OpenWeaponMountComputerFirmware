@@ -13,6 +13,7 @@
 #include "timer_view.h"
 #include "dope_view.h"
 #include "kestrel_page.h"
+#include "station_page.h"
 #include "compass_page.h"
 #include "compass.h"
 #include "settings_ui.h"
@@ -156,6 +157,7 @@ void create_config_view(lv_obj_t * tile) {
     settings_row_link(hub, LV_SYMBOL_BELL, "Stage", stage_summary, NULL, create_stage_page());
     settings_row_link(hub, LV_SYMBOL_BLUETOOTH, "Kestrel", kestrel_settings_summary, NULL,
                       create_kestrel_settings_page());
+    settings_row_link(hub, LV_SYMBOL_LIST, "Station", station_settings_summary, NULL, create_station_settings_page());
     // LVGL has no compass symbol
     settings_row_link(hub, LV_SYMBOL_GPS, "Calibrate", calibrate_summary, NULL, create_calibrate_page());
 #endif  // USE_BNO085

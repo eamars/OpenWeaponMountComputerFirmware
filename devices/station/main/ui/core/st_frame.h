@@ -80,3 +80,9 @@ void st_keyboard_typed(const char *words);
  * no touch; what will be done, what is lost, then Cancel and a red Confirm of one size. Confirm calls yes(arg); Cancel
  * and Esc leave everything as it was. The keys stay in the dialog until it closes; its focus starts on Cancel. */
 void st_ask(const char *title, const char *lost, const char *confirm, void (*yes)(void *arg), void *arg);
+
+/* Something said over the page, in the same dialog (35.26): it stays until its one button is pressed or st_tell_end();
+ * its words may change meanwhile, as a count of seconds does */
+void st_tell(const char *title, const char *words, const char *action, void (*act)(void *arg));
+void st_tell_words(const char *words);
+void st_tell_end(void);

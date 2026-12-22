@@ -25,6 +25,7 @@
 #include "st_touch.h"
 #include "st_keyboard.h"
 #include "st_kestrel.h"
+#include "st_link.h"
 #include "st_platform.h"
 #include "st_record.h"
 #include "st_remote.h"
@@ -83,6 +84,7 @@ void app_main(void) {
     }
     ESP_ERROR_CHECK(err);
     firmware_check_init();          /* how this firmware was booted: one installed over the air proves itself (ADR-029) */
+    st_link_init();                 /* before the pages: they show the rifle's card and what it holds */
     err = esp_event_loop_create_default();
     ESP_ERROR_CHECK(err == ESP_ERR_INVALID_STATE ? ESP_OK : err);
     st_c6_look();                   /* a new radio for the C6: said from the start's first frame */
@@ -92,8 +94,8 @@ void app_main(void) {
     ESP_LOGI(TAG, "card: %s", err == ESP_OK ? "mounted" : esp_err_to_name(err));
     starting_begin();
 
-    /* the panel is 720 x 1280 upright; the station is held landscape, turned 90 degrees, or 270 once the remote
-     * control's `rot 3` has said so (its setting, kept across restarts) */
+    /* the panel is 720 x 1280 upright; the station is held landscape, turned 90 degrees, or 270 when it is
+     * set upside down (Settings, Screen) */
     bsp_display_cfg_t cfg = {
         .lvgl_port_cfg = ESP_LVGL_PORT_INIT_CONFIG(),
         .buffer_size = BSP_LCD_H_RES * 100,
@@ -103,8 +105,7 @@ void app_main(void) {
     cfg.lvgl_port_cfg.task_stack = LVGL_TASK_STACK;
     lv_display_t *disp = bsp_display_start_with_config(&cfg);
     if (disp) {
-        char rot[4];
-        bool r270 = st_platform_setting("rot", rot, sizeof rot) && atoi(rot) == 3;
+        const bool r270 = st_platform_upside_down();
         bsp_display_lock(0);            /* LVGL's task runs already: the rotation too is set under its lock */
         bsp_display_rotate(disp, r270 ? LV_DISPLAY_ROTATION_270 : LV_DISPLAY_ROTATION_90);
         st_display_flush_start(disp, BSP_LCD_H_RES, BSP_LCD_V_RES);
@@ -122,5 +123,6 @@ void app_main(void) {
     st_c6_start();
     st_record_start();              /* after the card and the clock */
     st_kestrel_start();             /* its radio waits for the C6: a job before then says so */
+    st_link_start();                /* the rifle's link, on the same Bluetooth host */
     ESP_LOGI(TAG, "started");
 }

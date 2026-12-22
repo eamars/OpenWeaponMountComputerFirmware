@@ -684,7 +684,7 @@ def B1():
 def send_card(x, y, state="send", time="08:42", moved="0.2", w=ACT_W):
     """The stage's step to the rifle, the last of its actions, in each of its states: a plain card (35.21: no main
     action), its words the state."""
-    words = {"wind": ("Wind", "then Send"), "send": ("Send", "to the rifle"),
+    words = {"weather": ("Weather", "then Send"), "wind": ("Wind", "then Send"), "send": ("Send", "to the rifle"),
              "waiting": ("Waiting" + kit.WORKING, "Pull on the rifle"),
              "on": (f"{kit.CHECK_INLINE} On the rifle", f"since {time}"), "again": ("Send again", f"holds moved {moved}"),
              "ranges": ("Ranges", "then Send"), "change": ("Change", "to put it right"),
@@ -767,13 +767,14 @@ def stage_framed(state="send", targets=kit.PORT, name="Stage 4 • Port holes", 
 
 def send_states():
     """Send in each of its states, at an action's size."""
-    cells = [("ranges", "A range missing"), ("wind", "No wind at all yet"), ("send", "Whole, not on the rifle"),
+    cells = [("ranges", "A range missing"), ("weather", "No temperature, or no pressure"),
+             ("wind", "No wind at all yet"), ("send", "Whole, not on the rifle"),
              ("waiting", "Sent: taken on Pull"), ("on", "On the rifle"), ("again", "On the rifle, wind moved"),
              ("change", "Can't be planned"), ("rows", "More rows than the rifle's card"),
              ("nolink", "The rifle's link down")]
     out = ""
     for i, (st, cap) in enumerate(cells):
-        x, y = (i % 3) * (ACT_W + 40), (i // 3) * 148
+        x, y = (i % 4) * (ACT_W + 20), (i // 4) * 148
         out += (f'<div style="position:absolute;left:{x}px;top:{y}px;width:{ACT_W}px;font:600 14px Inter,sans-serif;'
                 f'color:#55555a">{cap}</div>')
         out += (f'<div style="position:absolute;left:{x}px;top:{y + 24}px">' +
@@ -1671,14 +1672,22 @@ FIRST_TREE = ttree(
        tn("Removed", rail_of("Put back", "Remove for good", main="Put back"), k="page", cond=True),
        k="root", board="35.5"),
     tn("Settings", kit.tch(note="the groups a list, the open one beside it"),
-       tn("Links", rail_of("Pair", "Forget")),
+       tn("Links", kit.tch(note="the rifle; the Kestrel"),
+          tn("Link a rifle", kit.tch(note="those ready, a tap asks; also from a stage, before Send"), k="page", cond=True),
+          tn("The rifle", rail_of("Forget") + kit.tch(note="its card, the stage on it"), k="page", cond=True),
+          tn("The Kestrel", rail_of("Forget", "Another") + kit.tch(note="or those near, to pick from"), k="page"),
+          board="35.27"),
        tn("Wi-Fi", rail_of("Set up with a phone", "Add a network") +
           kit.tch(note="a switch; the networks heard: a tap joins one, its i opens its page"),
           tn("A network", rail_of("Join", "Forget", main="Join") + kit.tch(note="its password, Join by itself; a hidden "
                                                                                "one's name too"), k="page"),
           tn("Set up with a phone", kit.tch(note="its code, while the page is open"), k="page"), board="35.25"),
-       tn("Screen", kit.tch("Light", "Dark", note="Skin; Brightness; Sleep after")),
-       tn("This station", kit.tch("Firmware", note="the time; its name on the network")),
+       tn("Screen", kit.tch("Light", "Dark", note="Skin; Brightness; Sleep after; Upside down")),
+       tn("Sound", kit.tch(note="Volume")),
+       tn("Power", rail_of("Switch off") + kit.tch(note="Charge at; USB-A power; Switch off after"), board="35.26"),
+       tn("Motion sensor", rail_of("Calibrate")),
+       tn("This station", kit.tch("Firmware", note="its name on the network; Agents on the network"),
+          tn("Date and time", rail_of("Set", main="Set"), k="page"), board="35.26"),
        tn("The card"),
        tn("Applications", rail_of("Open the list") + kit.tch(note="the station closes, the loader's list opens"),
           board="35.24"),
@@ -2221,6 +2230,167 @@ def B25():
             row(grid, top=48))
 
 
+# ---- 35.26, what the check of the unit's settings found missing (settings.md) ------------------------------------------
+
+BUILT_GROUPS = [("Screen", "Standard • 80%"), ("Wi-Fi", "Range house"), ("Links", "rifle, Kestrel"), ("Sound", "volume 50%"),
+                ("Power", "82%"), ("Motion sensor", "from the station"), ("This station", "v1.6.0 • up to date"),
+                ("The card", "12.4 GB free"), ("Applications", "one in use")]
+
+
+def groups(open_, first=0, **subs):
+    """Settings with one of its groups open: the five rows in view from `first`."""
+    rows = [(n, subs.get(n.replace(" ", "_"), s)) for n, s in BUILT_GROUPS]
+    return dict(open_=open_, rows=rows[first:first + 5],
+                scrolled=(first / len(rows), 5 / len(rows)))
+
+
+def stepped(i, words, value, sv=208):
+    lw = DW - (2 * STEP_KEY + sv + 32)
+    y = BODY_Y + i * 112
+    return caption_at(DX, y, lw, words) + stepper(DX + lw, y, value, sv)
+
+
+def battery_empty():
+    behind = (f'<div style="position:absolute;inset:0;filter:blur(6px)">{frame_parts()}</div>'
+              f'<div style="position:absolute;inset:0;background:rgba(0,0,0,0.18)"></div>')
+    x, y, w = DIALOG_X + 32, DIALOG_Y + 24, DIALOG_W - 64
+    return screen(behind + box(DIALOG_X, DIALOG_Y, DIALOG_W, DIALOG_H, "", kit.glass()) +
+                  box(x, y, w, 56, "Battery empty", f"font-size:{VALUE}px;line-height:56px") +
+                  box(x, y + 72, w, 144, "The station switches off in 48 s, its files kept. Plug it in to go on.",
+                      f"font-size:{BODY}px;line-height:42px") +
+                  card(DIALOG_X + 16, DIALOG_Y + DIALOG_H - 112, DIALOG_W - 32, 96, centred("Switch off now", BODY)))
+
+
+def clock_page():
+    w = (CONTENT_W - 64) // 5
+    boxes = "".join(kit.input_box(CONTENT_X + i * (w + 16), BODY_Y, w, n, v, i == 3)
+                    for i, (n, v) in enumerate([("Day", "22"), ("Month", "12"), ("Year", "2026"), ("Hour", "18"),
+                                                ("Minute", "40")]))
+    return screen(rail_actions([("Set", "", True)]) + status_lines3() + title_of("Date and time") + boxes +
+                  say(CONTENT_X + 20, BODY_Y + 120, CONTENT_W - 40, 72,
+                      "Wi-Fi sets it by itself. The station keeps it while it is off."))
+
+
+B26_TITLE = "35.26 Settings the unit has and the station did not"
+def B26():
+    screen_ = (kit.field_row(DX, BODY_Y, DW, 96, "Skin", "Standard") + stepped(1, "Brightness", "80%") +
+               stepped(2, "Sleep after", "5 min") +
+               switch_row(DX, BODY_Y + 336, DW, "Upside down", False, "for a stand, or a cable on the other side"))
+    power = (value_box(DX, BODY_Y, DW, "Battery", "82%") + stepped(1, "Charge at", "1 A") +
+             switch_row(DX, BODY_Y + 224, DW, "USB-A power", False) + stepped(3, "Switch off after", "2 h"))
+    station = (kit.field_row(DX, BODY_Y, DW, 96, "Date and time", "22 Dec 18:40", sub="from Wi-Fi") +
+               kit.field_row(DX, BODY_Y + 112, DW, 96, "Firmware", "v1.6.0", sub="v1.7.0 did not start") +
+               value_box(DX, BODY_Y + 224, DW, "Its name on the network", "owmc-station-1234567.local") +
+               switch_row(DX, BODY_Y + 336, DW, "Agents on the network", False, "may read and change matches at that name"))
+    return (title(B26_TITLE, "From the check of every setting on the rifle's unit. Each is a row on a page the "
+                                "station already has.") +
+            row(col(1280, frame_label("POWER: OFF BY ITSELF WHEN UNTOUCHED FOR 1, 2 OR 5 HOURS, OR NEVER. NEVER WHILE CHARGING"),
+                    settings_framed(detail=power, acts=[("Switch off", "", False)], **groups("Power", 1))), top=28) +
+            row(col(1280, frame_label("ON A BATTERY AT 5%, OVER ANY PAGE. PLUGGED IN, IT GOES AWAY BY ITSELF"),
+                    battery_empty()), top=48) +
+            row(col(1280, frame_label("THIS STATION: AGENTS LET IN ONLY WHEN SWITCHED ON; AN UPDATE THAT DID NOT START, SAID"),
+                    settings_framed(detail=station, **groups("This station", 4))), top=48) +
+            row(col(1280, frame_label("ITS DATE AND TIME TOUCHED, FOR A RANGE WITH NO WI-FI"), clock_page()), top=48) +
+            row(col(1280, frame_label("SCREEN: UPSIDE DOWN, SO THE CABLE CAN COME FROM EITHER SIDE"),
+                    settings_framed(detail=screen_, **groups("Screen"))), top=48))
+
+
+# ---- 35.27, linking a rifle, and what the link puts on the unit's screens (link.md) -------------------------------------
+# The unit's own screens are the manual's drawings (docs/user_manual/tools/screens.py), at the unit's size.
+
+UNIT_N, STATION_N = "HUD-1234567", "Station-7654321"
+
+
+def unit_snap(html_, words):
+    w = 456 if 'class="scr L"' in html_ else 280
+    return (f'<div class="unit" style="width:{w}px">{html_}<div style="font:500 15px/21px Inter,sans-serif;color:#2a2a2e;'
+            f'margin-top:14px">{words}</div></div>')
+
+
+def unit_row(*snaps):
+    return f'<style>.sb .unit .scr{{font-family:Montserrat,sans-serif;font-weight:400}}</style><div style="display:flex;gap:40px;align-items:flex-start;width:1280px">{"".join(snaps)}</div>'
+
+
+def rifle_page(title_, body, acts=(), link="quiet"):
+    return screen(rail_actions(acts) + status_lines3(link) + title_of(title_) + body)
+
+
+def rifles_in_reach(state=""):
+    """Those with their Station page open, the nearest first; the one touched waits for its answer."""
+    body = say(CONTENT_X + 20, BODY_Y, CONTENT_W - 40, 80, "On the rifle, open Settings, Station, and keep it open.")
+    end = {"": "", "asked": f'<div style="font-size:{CAP}px">Answer on the rifle{kit.WORKING}</div>',
+           "refused": tag("Not now, said the rifle")}[state]
+    body += card(CONTENT_X, BODY_Y + 96, CONTENT_W, 96,
+                 f'<div style="height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 24px;'
+                 f'font-size:{BODY}px">{UNIT_N}{end}</div>', CURRENT if state == "asked" else kit.GREY)
+    if not state:
+        body += say(CONTENT_X + 20, BODY_Y + 208, CONTENT_W - 40, 64, f"Looking for others{kit.WORKING}")
+    return rifle_page("Link a rifle", body, link="off")
+
+
+def links_groups(rifle, kestrel="Kestrel 5700"):
+    return (kit.field_row(DX, BODY_Y, DW, 96, "Rifle", rifle[0], sub=rifle[1]) +
+            kit.field_row(DX, BODY_Y + 112, DW, 96, "Kestrel", kestrel, sub="connected"))
+
+
+def rifle_linked():
+    w = (CONTENT_W - 16) // 2
+    cells = [("The link", "Connected"), ("Its card", "12 rows • A, B, C"), ("On its card", "Stage 4 • Port holes"),
+             ("Taken at", "18:42")]
+    return rifle_page(UNIT_N, "".join(value_box(CONTENT_X + i % 2 * (w + 16), BODY_Y + i // 2 * 112, w, n, v)
+                                      for i, (n, v) in enumerate(cells)), [("Forget", "", False)])
+
+
+B27_TITLE = "35.27 A station and a rifle, linked"
+def B27():
+    import screens as unit
+    hub = [dict(label="Kestrel", value="Off", icon="bluetooth"), dict(label="Station", value="Not linked", icon="list"),
+           dict(label="Calibrate", value="Compass not done", icon="compass")]
+    halves = [("A TAP ON IT ASKS THE RIFLE", rifles_in_reach("asked")),
+              ("NOT NOW: ANOTHER TAP ASKS AGAIN", rifles_in_reach("refused")),
+              ("LINKED: SETTINGS, LINKS", settings_framed(detail=links_groups((UNIT_N, "connected")), **groups("Links"))),
+              ("ITS PAGE: WHAT THE RIFLE SAYS OF ITSELF", rifle_linked())]
+    grid = (f'<div style="display:flex;flex-wrap:wrap;gap:28px 40px;width:1280px">'
+            f'{"".join(kit._half(t, scr) for t, scr in halves)}</div>')
+    return (title(B27_TITLE, "Linked once, with a yes on the rifle; from then on they connect by themselves whenever "
+                                "both are awake. A stage waits until Pull on the rifle.") +
+            row(col(1280, frame_label("ON THE STATION: SETTINGS, LINKS, RIFLE. THE RIFLES THAT ARE READY"),
+                    rifles_in_reach()), top=28) +
+            row(col(1280, frame_label("ON THE RIFLE'S UNIT: LINKING"), unit_row(
+                unit_snap(unit.page_p("Settings", hub, back=False, scroll=0.3),
+                          "<b>A new row, Station.</b> Always there: it is the way in the first time."),
+                unit_snap(unit.station_page(False), "<b>Its page, nothing linked.</b> The unit can be found only while this is open."),
+                unit_snap(unit.station_asks(),
+                          "<b>The question.</b> Link or Not now; no answer in 30 s is Not now."),
+                unit_snap(unit.station_page(True), "<b>Its page once linked.</b> Connected, or Not in reach. Forget asks first."))), top=48) +
+            row(grid, top=48) +
+            row(col(1280, frame_label("ON THE UNIT: PULL. THE LINE OVER IT SAYS WHAT IT WOULD TAKE"), unit_row(
+                unit_snap(unit.dope_station("Stage 4, Port holes", "2 targets, 2:00", True),
+                          "<b>A stage waits.</b> Pull puts it on the card at once: it is already here, even if the station "
+                          "is out of reach by now."),
+                unit_snap(unit.dope_station("Stage 4, Port holes", "from the station", None),
+                          "<b>Taken.</b> The station says On the rifle, and when."),
+                unit_snap(unit.dope_station("Stage 4, sent again", "2 targets, 2:00", True),
+                          "<b>Sent again,</b> with new holds: the card keeps the old ones until Pull."),
+                unit_snap(unit.dope_station("Nothing sent yet", "Station connected", False),
+                          "<b>Nothing to take.</b> The second line is Station not in reach when it is not."))), top=48) +
+            row(unit_row(
+                unit_snap(unit.dope_station("Stage 4, Port holes", "2 targets, 2:00", True, "L"), "<b>On its side.</b>"),
+                f'<div style="width:700px;font:400 16px/24px Inter,sans-serif;color:#2a2a2e"><b>With a Kestrel on as well:</b> '
+                f'one Pull, and the line says from where. A stage sent from the station and not taken yet comes first. Once '
+                f'it is taken the line says "Stage 4 is on the card", and under it "Pull takes the Kestrel\'s": Pull is the '
+                f'Kestrel\'s again, as today.<br><br><b>With no station linked</b> the tile is as it is today.<br><br>'
+                f'<b>On the station</b> a stage\'s last action is <b>Link a rifle</b>, then Send, until one is linked.</div>'),
+                top=36) +
+            row(col(1280, frame_label("ON THE UNIT: THE STAGE'S TIME ON THE TIMER"), unit_row(
+                unit_snap(unit.timer_stage(), "<b>After Pull</b> the stage's time is the first of the timer's times. The shooter's "
+                                        "own three stay as they are."),
+                unit_snap(unit.timer_stage(True), "<b>Tapped, it is armed,</b> as any other. Pull never arms the timer: a shot "
+                                            "at the zero range would start it."),
+                unit_snap(unit.timer_stage(kind="L"), "<b>On its side,</b> two by two. The stage's time goes when its stage leaves "
+                                                "the card. A stage with no one time adds nothing."))), top=48))
+
+
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
@@ -2245,4 +2415,6 @@ BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.22_station_agent", "StationAgent", B22_TITLE, B22),
           ("35.23_station_start", "StationStart", B23_TITLE, B23),
           ("35.24_station_apps", "StationApps", B24_TITLE, B24),
-          ("35.25_station_networks", "StationNetworks", B25_TITLE, B25)]
+          ("35.25_station_networks", "StationNetworks", B25_TITLE, B25),
+          ("35.26_station_missing", "StationMissing", B26_TITLE, B26),
+          ("35.27_station_link", "StationLink", B27_TITLE, B27)]

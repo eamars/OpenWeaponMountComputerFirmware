@@ -17,7 +17,6 @@
 #include "st_platform.h"
 #include "st_views.h"
 
-#define CARD_ROWS 12                /* the rifle's dope card: 10, 12 (its default) or 15 rows, named A, B, C... */
 #define HEAD_H 40                   /* the table: a header that stays, rows of 48 that scroll under it */
 #define ROW_H_ 48
 #define ROWS_Y (ST_BODY_Y + HEAD_H + 8)
@@ -165,8 +164,10 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds) {
         if (same && holds[i].has && shown[i][0] && strcmp(shown[i], holds[i].key) != 0) {
             light(row, col_x(COL_DROP), COL_W[COL_DROP] + COL_W[COL_WIND]);
         }
-        if (holds[i].has) {
-            snprintf(s, sizeof s, "%c: %s", holds[i].letter, t->t->id);
+        if (holds[i].has && holds[i].letter) {
+            char name[4];
+            st_data_row_name(holds[i].letter, name);
+            snprintf(s, sizeof s, "%s: %s", name, t->t->id);
         } else {
             st_copy(s, sizeof s, t->t->id);
         }
@@ -182,7 +183,8 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds) {
             st_line(cell(row, COL_RANGE, 0), s, ST_BODY, st_c->ink, 0);
         }
         st_hold_t h;
-        bool beyond = !holds[i].has && st_holds_present() && !st_holds_for(match_range_m(t->range), 0, 0, 0, &h);
+        bool beyond = !holds[i].has && st_holds_present() && st_holds_air() &&
+                      !st_holds_for(match_range_m(t->range), t->inclination_deg, 0, 0, 0, &h);
         if (target_mm(t->t) > 0 && !beyond && !t->bad_range) {
             snprintf(s, sizeof s, "%.2f", target_mm(t->t) / match_range_m(t->range));
             st_line(cell(row, COL_SIZE, 0), s, ST_BODY, st_c->caption, 0);
@@ -193,7 +195,9 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds) {
             lv_obj_t *g = st_spans(cell(row, COL_WIND, 0), COL_W[COL_WIND] - 16, ST_VALUE, 1);
             st_data_hold_words(holds[i].h.right, holds[i].h.wind, s, sizeof s);
             st_span(g, s, st_c->ink, ST_VALUE);
-            snprintf(s, sizeof s, " /%.1f", holds[i].h.gust);
+            char gust[16];
+            st_data_gust_words(&holds[i].h, gust, sizeof gust);
+            snprintf(s, sizeof s, " /%s", gust);
             st_span(g, s, st_c->caption, ST_CAP);
             continue;
         }
@@ -229,6 +233,16 @@ static void open_change(void *arg) {
     st_nav_go(&st_page_change, (int)(intptr_t)arg);
 }
 
+static void open_weather(void *arg) {
+    (void)arg;
+    st_nav_go(&st_page_weather, 0);
+}
+
+static void open_link(void *arg) {
+    (void)arg;
+    st_nav_go(&st_page_rifle_link, 0);
+}
+
 static void open_wind(void *arg) {
     st_targets_wind((int)(intptr_t)arg);
 }
@@ -242,8 +256,9 @@ static int moved_tenths(const st_stage_t *st) {
         double line = st_data_line(st, i, NULL);
         st_hold_t then, now;
         if (!t->range.set ||
-            !st_holds_for(match_range_m(t->range), st->sent_wind_ms, st->sent_gust_ms, st->sent_from_deg - line, &then) ||
-            !st_holds_for(match_range_m(t->range), w.speed_ms, w.gust_ms, w.from_deg - line, &now)) {
+            !st_holds_for(match_range_m(t->range), t->inclination_deg, st->sent_wind_ms, st->sent_gust_ms,
+                          st->sent_from_deg - line, &then) ||
+            !st_holds_for(match_range_m(t->range), t->inclination_deg, w.speed_ms, w.gust_ms, w.from_deg - line, &now)) {
             continue;
         }
         double sw = then.right ? then.wind : -then.wind, nw = now.right ? now.wind : -now.wind;
@@ -265,16 +280,20 @@ typedef enum {
     STEP_NONE,      /* nothing to send: printed only, sent and done, no targets, beyond reach */
     STEP_CHANGE,    /* can't be planned: change it */
     STEP_RANGES,    /* a range missing, or one nobody can shoot */
+    STEP_WEATHER,   /* no temperature or no pressure: no holds */
     STEP_WIND,
     STEP_ROWS,      /* more rows than the rifle's card: how to shoot first */
     STEP_WAITING,   /* offered, the rifle to Pull */
-    STEP_NOLINK,    /* the rifle not linked */
+    STEP_NOLINK,    /* no rifle linked, or it is not connected */
     STEP_ON,
     STEP_AGAIN,
     STEP_SEND,
 } step_t;
 
 static step_t next_step(const st_stage_t *st, int used, int stage) {
+    if (st->state == ST_STATE_PLAN && st_holds_present() && !st_holds_air()) {
+        return STEP_WEATHER;
+    }
     if (st->state == ST_STATE_PLAN || st->state == ST_STATE_SENT || st->state == ST_STATE_TARGETS ||
         st->state == ST_STATE_BEYOND) {
         return STEP_NONE;
@@ -288,7 +307,7 @@ static step_t next_step(const st_stage_t *st, int used, int stage) {
     if (!st_platform_wind().known) {
         return STEP_WIND;
     }
-    if (used > CARD_ROWS) {
+    if (used > st_platform_rifle_card().rows) {
         return STEP_ROWS;
     }
     if (st_data_waiting() == stage) {
@@ -328,11 +347,14 @@ static void send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int us
     case STEP_RANGES:
         st_on_tap(st_action(scr, at, n, "Ranges", "then Send", true), open_targets, (void *)(intptr_t)stage);
         return;
+    case STEP_WEATHER:
+        st_on_tap(st_action(scr, at, n, "Weather", "then Send", true), open_weather, NULL);
+        return;
     case STEP_WIND:
         st_on_tap(st_action(scr, at, n, "Wind", "then Send", true), open_wind, (void *)(intptr_t)stage);
         return;
     case STEP_ROWS:
-        snprintf(t, sizeof t, "%d rows of %d", used, CARD_ROWS);
+        snprintf(t, sizeof t, "%d rows of %d", used, st_platform_rifle_card().rows);
         st_on_tap(st_action(scr, at, n, "How to shoot", t, true), open_plan, (void *)(intptr_t)stage);
         return;
     default:
@@ -345,9 +367,13 @@ static void send_action(lv_obj_t *scr, const st_stage_t *st, step_t step, int us
         st_focus_add(b, true);
         return;
     }
+    if (step == STEP_NOLINK && !st_platform_rifle().linked) {
+        st_on_tap(st_action(scr, at, n, "Link a rifle", "then Send", true), open_link, NULL);
+        return;
+    }
     if (step == STEP_NOLINK) {
         lv_obj_t *b = st_standing(scr, n - 1, n);
-        st_centred(b, "Try again", ST_BODY, st_c->ink, "rifle not linked", st_c->caption, ST_CAP);
+        st_centred(b, "Try again", ST_BODY, st_c->ink, "rifle not connected", st_c->caption, ST_CAP);
         st_on_tap(b, send_tap, (void *)(intptr_t)stage);
         st_focus_add(b, true);
         return;
@@ -399,7 +425,7 @@ static void build(lv_obj_t *scr, int stage) {
      * shoot stays once the stage is sent: the run that takes its place on the board, the squad's timing or the calls,
      * waits for 35.15 and 35.16 */
     main_t main = main_of(step);
-    bool plan = st_holds_present() && st.state != ST_STATE_TARGETS && st.state != ST_STATE_CANT &&
+    bool plan = st_holds_present() && st_holds_air() && st.state != ST_STATE_TARGETS && st.state != ST_STATE_CANT &&
                 st.state != ST_STATE_BEYOND && st.state != ST_STATE_FIND && st.state != ST_STATE_CHECK;
     bool change = main != MAIN_CHANGE, how = plan && main != MAIN_PLAN;
     int n = change + 1 + how + (main != MAIN_NONE), i = 0;

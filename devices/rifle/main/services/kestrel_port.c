@@ -1,7 +1,8 @@
-// The unit's side of the Kestrel service (components/kestrel_service, kestrel_port.h): what the service did here
+// The unit's side of the Kestrel service (components/kestrel_service, kestrel_port.h) and of the Bluetooth host: what the service did here
 // before it was shared with the planning station (ADR-035), unchanged.
 
 #include "kestrel_port.h"
+#include "bt_host_port.h"
 
 #include "low_power_mode.h"
 #include "mem_diag.h"
@@ -36,10 +37,10 @@ void kestrel_port_checkpoint(const char * where) {
 
 
 // The controller is the ESP32-S3's own: NimBLE's port starts and stops it
-esp_err_t kestrel_port_bt_up(void) {
+esp_err_t bt_host_port_up(void) {
     return ESP_OK;
 }
 
 
-void kestrel_port_bt_down(void) {
+void bt_host_port_down(void) {
 }

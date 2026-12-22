@@ -12,6 +12,7 @@
 
 #include "sim_station.h"
 #include "st_holds.h"
+#include "st_platform.h"
 #include "st_rifles.h"
 
 #ifndef M_PI
@@ -117,12 +118,18 @@ static bool point_mass(const st_rifle_t *r, double range_m, double wind_ms, doub
     double lag = t - range_m / r->velocity_ms;
     out->wind = wind_ms * fabs(cross) * lag / range_m * 1000;
     out->gust = gust_ms * fabs(cross) * lag / range_m * 1000;
-    out->right = cross >= 0;
+    out->right = out->gust_right = cross >= 0;
     return true;
 }
 
-bool st_holds_for(double range_m, double wind_ms, double gust_ms, double from_deg, st_hold_t *out) {
-    if (sim_no_resolver || range_m <= 0) {
+bool st_holds_air(void) {
+    const st_weather_t w = st_platform_weather();
+    return w.known[ST_W_TEMPERATURE] && w.known[ST_W_PRESSURE];
+}
+
+bool st_holds_for(double range_m, double inclination_deg, double wind_ms, double gust_ms, double from_deg, st_hold_t *out) {
+    (void)inclination_deg;
+    if (sim_no_resolver || range_m <= 0 || !st_holds_air()) {
         return false;
     }
     double cross = sin(from_deg * M_PI / 180);
@@ -136,6 +143,6 @@ bool st_holds_for(double range_m, double wind_ms, double gust_ms, double from_de
     out->drop = elev(range_m);
     out->wind = wind_hold(range_m, wind_ms * fabs(cross));
     out->gust = wind_hold(range_m, gust_ms * fabs(cross));
-    out->right = cross >= 0;
+    out->right = out->gust_right = cross >= 0;
     return true;
 }

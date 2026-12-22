@@ -159,6 +159,13 @@ bool st_kestrel_pick(int found) {
     return kestrel_choose(found) == ESP_OK;
 }
 
+void st_kestrel_forget(void) {
+    kestrel_settings.peer_name[0] = 0;
+    memset(kestrel_settings.peer_addr, 0, sizeof kestrel_settings.peer_addr);
+    kestrel_settings_changed();
+    ESP_ERROR_CHECK_WITHOUT_ABORT(save_kestrel_settings());
+}
+
 bool st_kestrel_read_guns(void) {
     taskENTER_CRITICAL(&s_lock);
     memset(s_guns, 0, sizeof s_guns);

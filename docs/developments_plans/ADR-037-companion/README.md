@@ -24,11 +24,11 @@ planning station. The officer's timer stays the official one.
 
 | From | What this ADR stands on | Where it is, 2026-12-22 |
 |---|---|---|
-| ADR-035, the station | The link itself: its messages (`components/owmc_link`), tried between the station and the unit | Designed in [link.md](../ADR-035-planning_station/link.md), not written |
-| | The unit's memory with one link open, measured (its step 6) | Not measured |
-| | A PC that plays the timer on the link (`link_run.py`), to prove the unit's side | Not written |
+| ADR-035, the station | The link itself: its messages (`components/owmc_link`), tried between the station and the unit | Built 2026-12-22 for the stage and the card, with `link_service` and `bt_host` ([link.md](../ADR-035-planning_station/link.md)); the timer's own messages are not |
+| | The unit's memory with one link open, measured (its step 6) | Measured: there is room for the link to stay open while the unit is awake; two links at once, not yet |
+| | A PC that plays the timer on the link (`link_run.py`), to prove the unit's side | It plays a station; a timer, not written |
 | ADR-036, the timer | A timer whose beep and listening have passed at a range | Built, not yet at a range |
-| | Its firmware updated over the air, so a fix to the link reaches it | Not built |
+| | Its firmware updated over the air, so a fix to the link reaches it | Built, from the local host; no release carries it yet |
 
 Neither of them waits for this one: ADR-035 leaves the timer's part of the link out, and ADR-036 closes without it.
 

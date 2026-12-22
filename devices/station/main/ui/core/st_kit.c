@@ -265,6 +265,19 @@ lv_obj_t *st_switch_row(lv_obj_t *parent, int x, int y, int w, const char *words
     return r;
 }
 
+void st_stepper(lv_obj_t *parent, int x, int y, int value_w, const char *value, int size, void (*step)(void *arg),
+                lv_obj_t *keys[2]) {
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *b = st_card(parent, x + i * (ST_BUTTON + value_w), y, ST_BUTTON, ST_BUTTON, st_c->card, true);
+        st_centred(b, i ? "+" : "\xe2\x88\x92", 40, st_c->ink, NULL, st_c->ink, ST_CAP);
+        st_on_tap(b, step, (void *)(intptr_t)(i ? 1 : -1));
+        if (keys) {
+            keys[i] = b;
+        }
+    }
+    st_centred(st_box(parent, x + ST_BUTTON, y, value_w, ST_BUTTON), value, size, st_c->ink, NULL, st_c->ink, ST_CAP);
+}
+
 lv_obj_t *st_back(lv_obj_t *parent, int x, int y) {
     lv_obj_t *b = st_card(parent, x, y, ST_BUTTON, ST_BUTTON, st_c->card, true);
     lv_obj_center(st_icon(b, &st_icon_chevron, st_c->accent));

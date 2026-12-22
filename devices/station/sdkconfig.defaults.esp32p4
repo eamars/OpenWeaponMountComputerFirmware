@@ -54,13 +54,16 @@ CONFIG_CACHE_L2_CACHE_LINE_128B=y
 
 # Bluetooth LE for the Kestrel (35.5): the unit's Kestrel service, on NimBLE as on the unit, its controller the C6's
 # over ESP-Hosted (the P4 has no radio). Peripheral (the station as a Kestrel to Kestrel LiNK) and central with
-# scanning (the station reads a Kestrel 5700 as the phone app does), one connection, host memory in PSRAM
+# scanning (the station reads a Kestrel 5700 as the phone app does, and reaches the rifle's unit); a Kestrel, a rifle and
+# a shot timer at once, as many as the C6 takes; host memory in PSRAM
 CONFIG_ESP_HOSTED_HOST_FEAT_BT=y
 CONFIG_BT_ENABLED=y
 CONFIG_BT_CONTROLLER_DISABLED=y
 CONFIG_BT_NIMBLE_ENABLED=y
 CONFIG_BT_NIMBLE_TRANSPORT_UART=n
-CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=3
+# The link's bonds kept across a restart (link.md, Linked once)
+CONFIG_BT_NIMBLE_NVS_PERSIST=y
 CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
 CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y
 CONFIG_BT_NIMBLE_SVC_GAP_DEVICE_NAME="HUD"

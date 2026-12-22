@@ -162,7 +162,7 @@ B5 = dict(file="3.4_dope_card", title="The dope card", inner=title(
             note("<b>A row per target</b> (A, B, C… or 1, 2, 3…, Settings › Stage), as many as the card size (10, 12 "
                  "or 15): the name and range, then <b>Elevation</b> and <b>Wind</b> (L or R; “Wind / 0.9” when the "
                  "Kestrel gave a gust). An empty target shows “-”."),
-            note("The <b>Pull</b> row on top shows while Settings › Kestrel is not Off.")),
+            note("The <b>Pull</b> row on top shows while Settings › Kestrel is not Off, or a planning station is linked.")),
         col(280, head("&nbsp;"), snap("r2_dope_end", "The end of the card: Clear all")),
         col(456, head("CHANGING A HOLD"), snap("r3_value_editor", "Tap a cell"),
             note("Minus and plus by 0.1 mil, hold to repeat (faster after ten), Done. A new target starts from the "
@@ -178,12 +178,27 @@ B5 = dict(file="3.4_dope_card", title="The dope card", inner=title(
         col(456, head("CLEARING"), snap("r3_confirm_clear", "Hold a row: clear it"),
             note("<b>Hold a row</b> to clear that target; the red <b>Clear all</b> row at the end clears the card. "
                  "Each asks first, with a red Clear and a Cancel."))) +
+    row(col(280, head("FROM THE STATION: PULL"), snap("r2_dope_station", "A stage it sent")),
+        col(280, head("&nbsp;"), snap("r2_dope_station_on", "On the card")),
+        col(280, head("LINKED ONCE"), snap("r2_station", "Settings › Station")),
+        col(280, head("&nbsp;"), snap("r2_station_asks", "Its question"))) +
+    row(col(1264, note("<b>A planning station</b> sends a stage; the line over Pull says which, its targets and its time, "
+                       "and <b>Pull</b> puts it on the card at once. All the card's targets are replaced, those past the stage's "
+                       "emptied. <b>Sent again</b> means its holds changed: the card keeps the old ones until Pull.", 0),
+            note("With a Kestrel on as well there is one Pull: a stage sent and never pulled comes first, then the Kestrel's "
+                 "targets."),
+            note("<b>To link it,</b> open Settings › Station and keep it open, pick this unit's name on the station (its "
+                 "Settings, Links), and answer Link here. From then on the two connect by themselves while both are awake.")),
+        top=16) +
     row(col(1264, head("WHAT THE PULL LINE SAYS"),
             table(["On screen", "Means"], [
                 ["No pull yet", "Nothing pulled since the unit started"],
                 ["Starting Bluetooth → Waiting for the Kestrel (HUD-…) → Connected → Authenticating → Reading "
                  "target 3/5 → Disconnecting", "A pull on its way"],
                 ["Read 5 targets in 9.4 s", "Done: the card has them"],
+                ["Stage 4, sent again", "The station sent this stage once more: Pull takes the new holds"],
+                ["Nothing sent yet: Station connected, or Station not in reach", "The station is linked and has sent no stage"],
+                ["13 targets, the card has 12", "The stage needs a larger card: Settings › Stage › Card size"],
             ], widths=[560, None]),
             note("Anything else on the line: board 4.1.")))  +
     row(col(1264, note("<b>Its settings</b> are in Settings › Stage (board 3.6): Target names, Card size and Next "
@@ -216,9 +231,12 @@ B6 = dict(file="3.5_timer", title="The stage timer", inner=title(
             ], width=628, widths=[180, 230, None]),
             note("A warning sounds only if the preset is longer than it."))) +
     row(col(280, head("HOLD A PRESET"), snap("r2_timer_editor", "Its time, by the timer step")),
-        col(944, head("&nbsp;"),
+        col(280, head("A STATION'S STAGE"), snap("r2_timer_stage", "Its time, first of the four")),
+        col(628, head("&nbsp;"),
+            note("While the card holds a stage from the planning station (board 3.4), <b>its time</b> is offered first; tap it "
+                 "as a preset. Pull never arms the timer. Your three presets stay as they are.", 0),
             note("<b>Its settings</b> are in Settings › Stage (board 3.6): Timer step, the step a preset changes by, "
-                 "and Start timer on a shot.", 0)))
+                 "and Start timer on a shot.")))
 )
 
 TREE_CSS = """<style>
@@ -299,6 +317,11 @@ LEFT_TREE = tree(
         cond=True),
       n("Your Kestrel", ch(note="Phone mode"), k="info", cond=True),
       n("Reset Kestrel", ch(note="asks first; it turns off and forgets the Kestrel picked"), k="reset"),
+      k="root"),
+    n("Station", ch(note="Not linked"),
+      n("How to link it", ch(note="while none is linked; the unit is found only with this page open"), k="info", cond=True),
+      n("The station", ch(note="its name; Connected or Not in reach"), k="info", cond=True),
+      n("Forget", ch(note="asks first"), k="reset", cond=True),
       k="root"))
 
 RIGHT_TREE = tree(
@@ -348,7 +371,7 @@ LEGEND = ('<div class="legend">'
 
 B7 = dict(file="3.6_settings", title="Settings", inner=TREE_CSS + title(
     "Settings",
-    "Five rows, each named by what you came to do; under each, everything that belongs to it. Every change is kept "
+    "Six rows, each named by what you came to do; under each, everything that belongs to it. Every change is kept "
     "the moment it is made: there is no Save.") +
     row(col(1264, LEGEND), top=20) +
     row(col(640, LEFT_TREE), col(588, RIGHT_TREE), top=24) +

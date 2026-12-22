@@ -39,6 +39,7 @@ static const char *status_line(int status) {
     case 200: return "200 OK";
     case 201: return "201 Created";
     case 400: return "400 Bad Request";
+    case 403: return "403 Forbidden";
     case 404: return "404 Not Found";
     case 405: return "405 Method Not Allowed";
     case 409: return "409 Conflict";

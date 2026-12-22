@@ -45,6 +45,9 @@ bool st_kestrel_pick(int found) {
     return true;
 }
 
+void st_kestrel_forget(void) {
+}
+
 bool st_kestrel_read_guns(void) {
     s.state = ST_K_READING;
     strcpy(s.message, "Reading the guns");

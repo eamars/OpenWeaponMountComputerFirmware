@@ -29,6 +29,11 @@ void ui_confirm_open(ui_confirm_t * confirm, const char * question, const char *
                      void (*answered)(bool confirmed, void * ctx), void * ctx);
 
 /**
+ * @brief Another word for Cancel in the question now open ("Not now"); the next one opened has Cancel again.
+ */
+void ui_confirm_set_cancel(ui_confirm_t * confirm, const char * cancel);
+
+/**
  * @brief Closes it without an answer (the owner went away).
  */
 void ui_confirm_close(ui_confirm_t * confirm);

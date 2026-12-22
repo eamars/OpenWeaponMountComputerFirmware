@@ -56,7 +56,12 @@ set(ALL_DEPS
     bt
     kestrel_link
     kestrel_service
+    bt_host
     common
+
+    # The link with the planning station (ADR-035)
+    link_service
+    owmc_link
 
     # Wi-Fi, shared with the planning station (ADR-035)
     wifi_service

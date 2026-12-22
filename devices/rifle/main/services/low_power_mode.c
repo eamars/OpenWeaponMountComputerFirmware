@@ -21,6 +21,7 @@
 #include "pmic_axp2101.h"
 #include "wifi.h"
 #include "kestrel_service.h"
+#include "link_service.h"
 #include "compass.h"
 #include "lvgl_display.h"
 #include "app.h"
@@ -417,6 +418,7 @@ static void enter_idle_mode() {
     // off (ADR-005 step 3)
     wifi_request_suspend(WIFI_SUSPEND_IDLE);
     kestrel_stream_suspend(true);       // the Kestrel's live stream (ADR-020), if the level shows it
+    link_service_awake(false);          // the link with the station: open only while awake (ADR-035)
     compass_idle();                     // the compass's routine, if it was left running (ADR-030)
 
     // Enable ESP32 power management module (automatically adjust CPU frequency based on RTOS scheduler). A failure
@@ -512,6 +514,7 @@ static void exit_idle_mode() {
     // Outside the LVGL lock: the Wi-Fi service posts to the UI bridge, which takes it
     wifi_request_suspend(WIFI_SUSPEND_NONE);
     kestrel_stream_suspend(false);
+    link_service_awake(true);
 }
 
 

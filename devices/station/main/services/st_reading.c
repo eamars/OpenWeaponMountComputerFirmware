@@ -195,11 +195,13 @@ cJSON *st_reading(void) {
     of(holds, "plate_sizes", sized, targets);
     of(holds, "whole_courses", whole, m->n_stages);
     of(holds, "times", timed, m->n_stages);
-    cJSON_AddBoolToObject(holds, "worked_out", st_holds_present());
+    cJSON_AddBoolToObject(holds, "worked_out", st_holds_present() && st_holds_air());
     if (!st_holds_resolver()) {
         cJSON_AddStringToObject(holds, "why_no_holds", "this station is built without the ballistic resolver");
     } else if (!st_holds_present()) {
         cJSON_AddStringToObject(holds, "why_no_holds", "no rifle chosen on the station");
+    } else if (!st_holds_air()) {
+        cJSON_AddStringToObject(holds, "why_no_holds", "no temperature or no pressure on the station (its Weather page)");
     }
     return r;
 }
@@ -254,6 +256,8 @@ cJSON *st_reading_worked_out(int stage) {
         cJSON_AddStringToObject(w, "holds", "none: this station is built without the ballistic resolver");
     } else if (!st_holds_present()) {
         cJSON_AddStringToObject(w, "holds", "none: no rifle chosen on the station");
+    } else if (!st_holds_air()) {
+        cJSON_AddStringToObject(w, "holds", "none: no temperature or no pressure on the station (its Weather page)");
     }
     st_wind_t wind = st_platform_wind();
     if (wind.known) {
@@ -284,12 +288,15 @@ cJSON *st_reading_worked_out(int stage) {
             cJSON_AddBoolToObject(o, "pulled", true);
         }
         if (rows[i].has) {
-            char c[2] = {rows[i].letter, 0}, h[16];
-            cJSON_AddStringToObject(o, "row", c);
+            char c[4], h[16];
+            st_data_row_name(rows[i].letter, c);
+            if (c[0]) {                         /* none for a target the plan does not shoot */
+                cJSON_AddStringToObject(o, "row", c);
+            }
             cJSON_AddNumberToObject(o, "drop", rows[i].h.drop);
             st_data_hold_words(rows[i].h.right, rows[i].h.wind, h, sizeof h);
             cJSON_AddStringToObject(o, "wind", h);
-            st_data_hold_words(rows[i].h.right, rows[i].h.gust, h, sizeof h);
+            st_data_hold_words(rows[i].h.gust_right, rows[i].h.gust, h, sizeof h);
             cJSON_AddStringToObject(o, "gust", h);
         }
         cJSON_AddItemToArray(ts, o);

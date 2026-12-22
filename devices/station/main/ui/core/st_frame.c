@@ -693,11 +693,13 @@ void st_keyboard_typed(const char *words) {
 #define D_BUTTON_W ((DIALOG_W - 3 * D_PAD) / 2)
 #define D_BUTTON_H 96
 
+/* One dialog at a time: a question (Cancel, Confirm), or something said, with one button (st_tell) */
 static struct {
     lv_obj_t *veil;
-    lv_obj_t *button[2];                        /* Cancel, Confirm */
-    int at;                                     /* the keys' place; -1 until a key moves it */
-    void (*yes)(void *arg);
+    lv_obj_t *said;                             /* its words */
+    lv_obj_t *button[2];
+    int buttons, at;                            /* the keys' place; -1 until a key moves it */
+    void (*yes)(void *arg);                     /* the last button's */
     void *arg;
 } s_ask;
 
@@ -725,13 +727,20 @@ static void ask_confirm(void *arg) {
 }
 
 static void ask_ring(void) {
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < s_ask.buttons; i++) {
         lv_obj_set_style_outline_width(s_ask.button[i], i == s_ask.at ? 4 : 0, 0);
     }
 }
 
 static void ask_key(uint32_t key) {
-    if (key == LV_KEY_ESC) {
+    if (s_ask.buttons == 1) {                   /* said, not asked: Enter presses its button once it is ringed */
+        if (key == LV_KEY_ENTER && s_ask.at == 0) {
+            ask_confirm(NULL);
+        } else {
+            s_ask.at = 0;
+            ask_ring();
+        }
+    } else if (key == LV_KEY_ESC) {
         ask_cancel(NULL);
     } else if (key == LV_KEY_ENTER) {
         if (s_ask.at == 1) {
@@ -746,11 +755,14 @@ static void ask_key(uint32_t key) {
     }
 }
 
-void st_ask(const char *title, const char *lost, const char *confirm, void (*yes)(void *arg), void *arg) {
+/* cancel NULL: one button, the whole width. danger: what it does can't be undone */
+static void dialog(const char *title, const char *words, const char *cancel, const char *confirm, bool danger,
+                   void (*yes)(void *arg), void *arg) {
     ask_close();
     s_ask.yes = yes;
     s_ask.arg = arg;
     s_ask.at = -1;
+    s_ask.buttons = cancel ? 2 : 1;
     /* the page behind, a picture of it blurred and dimmed, over the page on its own screen, so what it covers is not
      * drawn; it takes every touch, so nothing on the page reacts */
     const lv_image_dsc_t *behind = st_backdrop_behind();
@@ -771,19 +783,41 @@ void st_ask(const char *title, const char *lost, const char *confirm, void (*yes
     lv_obj_t *t = st_text(d, D_PAD, D_PAD, w, title, ST_BODY, st_c->ink, LV_TEXT_ALIGN_LEFT, 40);
     lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_height(t, D_TITLE_H);
-    if (lost && lost[0]) {
-        st_text(d, D_PAD, D_PAD + D_TITLE_H + D_PAD, w, lost, ST_CAP, st_c->soft, LV_TEXT_ALIGN_LEFT, 32);
+    if (words && words[0]) {
+        s_ask.said = st_text(d, D_PAD, D_PAD + D_TITLE_H, w, words, cancel ? ST_CAP : ST_BODY, cancel ? st_c->soft : st_c->ink,
+                             LV_TEXT_ALIGN_LEFT, cancel ? 32 : 40);
     }
     int by = DIALOG_H - D_PAD - D_BUTTON_H;
-    for (int i = 0; i < 2; i++) {
-        lv_obj_t *b = st_card(d, D_PAD + i * (D_BUTTON_W + D_PAD), by, D_BUTTON_W, D_BUTTON_H,
-                              i ? st_c->danger : st_c->card, true);
-        st_centred(b, i ? confirm : "Cancel", ST_BODY, i ? st_c->on : st_c->ink, NULL, st_c->ink, ST_CAP);
+    for (int i = 0; i < s_ask.buttons; i++) {
+        const bool last = i == s_ask.buttons - 1, red = last && danger;
+        lv_obj_t *b = st_card(d, D_PAD + i * (D_BUTTON_W + D_PAD), by, cancel ? D_BUTTON_W : w, D_BUTTON_H,
+                              red ? st_c->danger : st_c->card, true);
+        st_centred(b, last ? confirm : cancel, ST_BODY, red ? st_c->on : st_c->ink, NULL, st_c->ink, ST_CAP);
         lv_obj_set_style_outline_pad(b, 4, 0);
         lv_obj_set_style_outline_color(b, st_c->accent, 0);
         lv_obj_set_style_outline_opa(b, LV_OPA_COVER, 0);
-        st_on_tap(b, i ? ask_confirm : ask_cancel, NULL);
+        st_on_tap(b, last ? ask_confirm : ask_cancel, NULL);
         s_ask.button[i] = b;
     }
     st_nav_modal(ask_key);
+}
+
+void st_ask(const char *title, const char *lost, const char *confirm, void (*yes)(void *arg), void *arg) {
+    dialog(title, lost, "Cancel", confirm, true, yes, arg);
+}
+
+void st_tell(const char *title, const char *words, const char *action, void (*act)(void *arg)) {
+    dialog(title, words, NULL, action, false, act, NULL);
+}
+
+void st_tell_words(const char *words) {
+    if (s_ask.said && s_ask.buttons == 1) {
+        lv_label_set_text(s_ask.said, words);
+    }
+}
+
+void st_tell_end(void) {
+    if (s_ask.buttons == 1) {
+        ask_close();
+    }
 }

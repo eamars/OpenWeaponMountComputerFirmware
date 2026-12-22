@@ -525,6 +525,51 @@ def dope_target(y, name, rng, elev, wind, gust, cells_h=162):
         cell(150, y + 48, 122, cells_h, cap, wind)
 
 
+def dope_station(first, second, pull, kind="P"):
+    """The dope tile's top: what Pull would take, over Pull (dope_view.c's Kestrel row)."""
+    look = ("#f57c00", "Pull") if pull else (GREY, f'<span style="margin-right:10px">{CHECK}</span>On the card') \
+        if pull is None else (GREY, '<span style="color:#9e9e9e">Pull</span>')
+    words = f'{first}<br><span style="color:#bdbdbd">{second}</span>' if second else first
+    size = 34 if pull else 28
+    if kind == "P":
+        return screen("P", text(20, 28 if second else 40, 244, words, 19, "#fff", lh=25) +
+                           button(8, 96, 264, 122, look[1], look[0], size) +
+                           dope_target(238, "A", "113 m", "1.3", "R0.6", "0.9"))
+    return screen("L", text(20, 44, 270, words, 19, "#fff", lh=25) +
+                       button(298, 8, 150, 122, look[1], look[0], size) +
+                       box(8, 176, 90, 90, f'<div style="text-align:center"><div style="color:{ORANGE};'
+                                                f'font-size:32px">A</div><div style="font-size:18px">113 m</div></div>') +
+                       cell(104, 148, 166, 124, "Elevation", "1.3") + cell(282, 148, 166, 124, "Wind / 0.9", "R0.6"))
+
+
+def timer_stage(armed=False, kind="P"):
+    """The timer tile with a pulled stage's time first, then the shooter's three."""
+    tick = f'<span style="margin-right:12px">{CHECK}</span>'
+    first = (f'<div style="text-align:center"><div style="font-size:20px;line-height:22px;'
+             f'color:{"#fff" if armed else ORANGE}">Stage 4</div><div style="font-size:40px;line-height:44px;'
+             f'white-space:nowrap;display:flex;align-items:center;justify-content:center">{tick if armed else ""}2:00</div></div>')
+    faces = [first, "1:30", "2:00", "1:00"]
+    w, h = (264, 95) if kind == "P" else (210, 122)
+    return screen(kind, "".join(
+        button(*((8, 8 + i * 115) if kind == "P" else (8 + i % 2 * 230, 8 + i // 2 * 142)), w, h, f,
+                    "#f57c00" if armed and i == 0 else GREY, 40) for i, f in enumerate(faces)))
+
+
+def station_page(linked):
+    """Settings › Station (ADR-035): how to link with none linked, the unit found only while it shows; else which one."""
+    if linked:
+        return page_p("Station", [dict(info=f'<div style="white-space:nowrap;line-height:28px">Station-7654321<br>'
+                                            f'<span style="color:{ORANGE}">Connected</span></div>'),
+                                  dict(label="Forget", reset=True)])
+    return page_body("Station", f'<div style="font-size:21px;line-height:28px;padding:6px 12px 0"><span style="color:{ORANGE}">'
+                                f'Ready to link</span><br><br>On the station: Settings, Links, Rifle, then pick<br>'
+                                f'HUD-1234567.<br><br>Keep this page open.</div>')
+
+
+def station_asks():
+    return confirm("P", "Link to<br>Station-7654321?<br>Pull puts its stages on your card.", "Link", "Not now", "#f57c00")
+
+
 def dope_pulling():
     return dope_top("Reading target 3/5", pulling=True)
 
@@ -652,6 +697,7 @@ def level_hint(say="Hold to set zero", bg="level_right", angle="2"):
 HUB = [dict(label="Screen", value="Match, 100%", icon="image"),
        dict(label="Stage", value="Timer 5 s, 12 targets", icon="bell"),
        dict(label="Kestrel", value="HUD-8626470", icon="bluetooth"),
+       dict(label="Station", value="Not linked", icon="list"),
        dict(label="Calibrate", value="Compass not done", icon="compass"),
        dict(label="Unit", value="Connected, v1.4.1", icon="gear")]
 
@@ -709,6 +755,11 @@ SCREENS = {
     "r2_timer_last": lambda: level("P", "level_right", "match", "2", timer=("last", 0.08, "0:07")),
     "r2_timer_end": lambda: level("P", "level_right", "match", "2", timer=("end", 0.0, "0:00")),
     "r2_timer_editor": lambda: editor(None, "1:30", "-5 s", "+5 s"),
+    "r2_dope_station": lambda: dope_station("Stage 4, Port holes", "2 targets, 2:00", True),
+    "r2_dope_station_on": lambda: dope_station("Stage 4, Port holes", "from the station", None),
+    "r2_timer_stage": lambda: timer_stage(),
+    "r2_station": lambda: station_page(False),
+    "r2_station_asks": lambda: station_asks(),
     "r2_pull_editor": lambda: editor("Targets to pull", "A to E", "-1", "+1"),
     "r2_dope_pulling": dope_pulling,
     "r2_dope_end": dope_card_end,

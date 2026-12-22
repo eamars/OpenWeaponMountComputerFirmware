@@ -1,9 +1,7 @@
 /*
  * The station's platform on the Tab5. The card is the BSP's mount; the station's own settings are in NVS; the
- * battery, the clock, the motion sensor, the sound and the screen's brightness are st_board_esp.c's. The links, the
- * weather and the keyboard are not read yet: until then each says it does not know, and the screens show nothing for
- * it rather than a made-up value. The keyboard not
- * answering, the screen's keypad is shown.
+ * battery, the clock, the motion sensor, the sound and the screen's brightness are st_board_esp.c's, the links
+ * st_link_esp.c's, the weather st_air_esp.c's and the keyboard st_keyboard_esp.c's.
  */
 #include <dirent.h>
 #include <errno.h>
@@ -18,7 +16,6 @@
 #include "esp_image_format.h"
 #include "nvs.h"
 #include "sys/stat.h"
-#include "st_air.h"
 #include "st_boot.h"
 #include "st_platform.h"
 
@@ -26,15 +23,6 @@
 
 const char *st_platform_card(void) {
     return BSP_SD_MOUNT_POINT;
-}
-
-st_link_t st_platform_link(st_link_which_t which) {
-    return which == ST_LINK_KESTREL ? st_air_link() : ST_LINK_OFF;      /* no rifle link yet */
-}
-
-bool st_platform_rifle_offer(int stage) {
-    (void)stage;
-    return false;                       /* no rifle link yet */
 }
 
 static st_north_t s_north;
@@ -64,6 +52,15 @@ bool st_platform_setting(const char *name, char *out, size_t len) {
     bool ok = nvs_get_str(h, name, out, &n) == ESP_OK;
     nvs_close(h);
     return ok;
+}
+
+bool st_platform_agents(void) {
+    char v[4];
+    return st_platform_setting("agents", v, sizeof v) && strcmp(v, "1") == 0;
+}
+
+void st_platform_set_agents(bool on) {
+    st_platform_set_setting("agents", on ? "1" : "0");
 }
 
 void st_platform_set_setting(const char *name, const char *value) {

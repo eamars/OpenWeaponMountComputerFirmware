@@ -1,8 +1,10 @@
 /*
- * The station's side of the Kestrel service (components/kestrel_service, kestrel_port.h): its Bluetooth controller is
+ * The station's side of the Kestrel service (components/kestrel_service, kestrel_port.h) and of the Bluetooth host: its controller is
  * the C6's, reached through ESP-Hosted, brought up before NimBLE starts and let go after it stops.
  */
 #include "kestrel_port.h"
+
+#include "bt_host_port.h"
 
 #include "esp_heap_caps.h"
 #include "esp_hosted_bt_host_stack.h"
@@ -31,7 +33,7 @@ void kestrel_port_checkpoint(const char *where) {
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
 
-esp_err_t kestrel_port_bt_up(void) {
+esp_err_t bt_host_port_up(void) {
     esp_hosted_bt_host_stack_cfg_t cfg = ESP_HOSTED_BT_HOST_STACK_CONFIG_DEFAULT();
     esp_err_t err = esp_hosted_bt_host_stack_setup(&cfg);
     if (err != ESP_OK) {
@@ -40,6 +42,6 @@ esp_err_t kestrel_port_bt_up(void) {
     return err;
 }
 
-void kestrel_port_bt_down(void) {
+void bt_host_port_down(void) {
     esp_hosted_bt_host_stack_teardown();
 }
