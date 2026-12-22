@@ -628,6 +628,11 @@ bool st_data_set_bearing(int stage, const char *target, double bearing_deg, bool
     return st_data_touched(stage);
 }
 
+void st_data_elevation_words(double up, char *out, size_t len) {
+    const double tenths = round(up * 10);
+    snprintf(out, len, "%s%.1f", tenths > 0 ? "U" : tenths < 0 ? "D" : "", fabs(tenths) / 10);
+}
+
 void st_data_hold_words(bool right, double mil, char *out, size_t len) {
     snprintf(out, len, "%c%.1f", right ? 'R' : 'L', mil);
 }

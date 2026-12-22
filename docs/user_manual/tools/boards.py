@@ -122,7 +122,7 @@ B4 = dict(file="3.3_kestrel_stream", title="The Kestrel's live solution: Stream"
         col(456, head("LIVE, LANDSCAPE"), snap("r3_stream_live"),
             note("Where Match's band is, its numbers in Match's place and rows (board 3.2), so changing the foreground "
                  "moves nothing: in orange the Kestrel's gun name (“Live” if it has none), the range under it (beside "
-                 "it in landscape); the elevation, large, U or D; the wind, L or R, “/ gust” (the Kestrel's second "
+                 "it in landscape); the elevation, large (U2.2, D0.5); the wind, L or R, “/ gust” (the Kestrel's second "
                  "wind hold). Mils and metres. With no timer, the name takes the timer bar's place.")),
         col(280, head("WAITING"), snap("r2_stream_lost"),
             note("With no numbers, the state takes the band's first line. The unit shows itself to the Kestrel and "
@@ -160,7 +160,7 @@ B5 = dict(file="3.4_dope_card", title="The dope card", inner=title(
     "with the range in metres for targets from the Kestrel.") +
     row(col(456, head("THE CARD"), snap("r3_tile_dope", "The top of the card: two rows to a screen"),
             note("<b>A row per target</b> (A, B, C… or 1, 2, 3…, Settings › Stage), as many as the card size (10, 12 "
-                 "or 15): the name and range, then <b>Elevation</b> and <b>Wind</b> (L or R; “Wind / 0.9” when the "
+                 "or 15): the name and range, then <b>Elevation</b> (U up, D down) and <b>Wind</b> (L or R; “Wind / 0.9” when the "
                  "Kestrel gave a gust). An empty target shows “-”."),
             note("The <b>Pull</b> row on top shows while Settings › Kestrel is not Off, or a planning station is linked.")),
         col(280, head("&nbsp;"), snap("r2_dope_end", "The end of the card: Clear all")),

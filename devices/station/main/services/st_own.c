@@ -229,8 +229,8 @@ bool st_own_print(char *name, size_t len) {
                      "@page{margin:10mm}body{font:11pt Arial,sans-serif;color:#000}table{border-collapse:collapse;width:90mm}\n"
                      "th,td{border-bottom:.2mm solid #999;padding:1mm 2mm;text-align:right}th{font-weight:normal;font-size:9pt}\n"
                      "td:nth-child(2){font-weight:bold}tr:nth-child(even) td{background:#eee}p{margin:0 0 2mm}\n"
-                     "</style></head><body><p><b>%s</b><br>%s</p><p>%.0f &deg;C, %.0f hPa. Holds in mil, up and into a wind "
-                     "straight across.</p>\n<table><tr><th>Range</th><th>Drop</th>",
+                     "</style></head><body><p><b>%s</b><br>%s</p><p>%.0f &deg;C, %.0f hPa. Holds in mil: U up, D down, and "
+                     "into a wind straight across.</p>\n<table><tr><th>Range</th><th>Elevation</th>",
                      rifle, rifle, line, wx.value[ST_W_TEMPERATURE], wx.value[ST_W_PRESSURE]);
     for (int w = 0; w < 4; w++) {
         n += snprintf(t + n, room - (size_t)n, "<th>%g m/s</th>", st_own_winds[w]);
@@ -244,7 +244,9 @@ bool st_own_print(char *name, size_t len) {
         if (!st_holds_for(m, 0, 0, 0, 0, &h)) {
             continue;                                       /* past the rifle's reach */
         }
-        n += snprintf(t + n, room - (size_t)n, "<tr><td>%g m</td><td>%.1f</td>", m, h.drop);
+        char up[16];
+        st_data_elevation_words(h.drop, up, sizeof up);
+        n += snprintf(t + n, room - (size_t)n, "<tr><td>%g m</td><td>%s</td>", m, up);
         for (int w = 0; w < 4; w++) {
             const bool has = st_holds_for(m, 0, st_own_winds[w], st_own_winds[w], 90, &h);
             n += has ? snprintf(t + n, room - (size_t)n, "<td>%.1f</td>", h.wind) : 0;

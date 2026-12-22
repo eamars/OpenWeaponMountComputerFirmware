@@ -26,7 +26,7 @@
 /* Target: its row on the rifle and its name, one fact ("A: T1"; targets with the same holds share a letter) */
 enum { COL_TARGET, COL_RANGE, COL_SIZE, COL_DROP, COL_WIND, N_COLS };
 static const int COL_W[N_COLS] = {300, 220, 200, 220, 284};      /* the table's width, 1224 */
-static const char *const HEAD[N_COLS] = {"Target", "Range", "Size, mil", "Drop, mil", "Wind, mil"};
+static const char *const HEAD[N_COLS] = {"Target", "Range", "Size, mil", "Elevation, mil", "Wind, mil"};
 
 void st_stage_title(int stage, char *out, int len) {
     const match_t *m = st_data_match();
@@ -208,7 +208,7 @@ static void table(lv_obj_t *scr, const st_stage_t *st, const st_row_t *holds, in
             st_line(cell(row, COL_SIZE, 0), s, ST_BODY, st_c->caption, 0);
         }
         if (holds[i].has) {
-            snprintf(s, sizeof s, "%.1f", holds[i].h.drop);
+            st_data_elevation_words(holds[i].h.drop, s, sizeof s);
             st_line(cell(row, COL_DROP, 0), s, ST_VALUE, st_c->ink, 0);
             lv_obj_t *g = st_spans(cell(row, COL_WIND, 0), COL_W[COL_WIND] - 16, ST_VALUE, 1);
             st_data_hold_words(holds[i].h.right, holds[i].h.wind, s, sizeof s);

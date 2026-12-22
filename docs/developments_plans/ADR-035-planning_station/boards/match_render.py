@@ -256,7 +256,7 @@ def table(st, x, y, h_avail):
     out, cx = [], x
     for name, w in cols:
         if name == "Drop":
-            out.append(text(cx + 16, y, w + dict(cols)["Wind"] - 16, "Drop and wind, mil", CAP, CAPTION, "left", 30))
+            out.append(text(cx + 16, y, w + dict(cols)["Wind"] - 16, "Elevation and wind, mil", CAP, CAPTION, "left", 30))
         elif name != "Wind":
             out.append(text(cx + 16, y, w - 16, "Size, mil" if name == "Size" else name, CAP, CAPTION, "left", 30))
         cx += w

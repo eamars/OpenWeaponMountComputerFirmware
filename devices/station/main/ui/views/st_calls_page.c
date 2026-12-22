@@ -518,7 +518,8 @@ static void make_guided(lv_obj_t *scr, int arg) {
     snprintf(t, sizeof t, "1  Shoot at %.0f m", range);
     st_label(scr, ST_CONTENT_X, ST_BODY_Y, ST_LIST_ROW_W, t, ST_BODY,
              range < far ? "farther would tell more" : "far enough to tell", false);
-    snprintf(t, sizeof t, "2  Hold %.1f mil up", drop ? h.drop : 0);
+    st_data_elevation_words(drop ? h.drop : 0, v, sizeof v);
+    snprintf(t, sizeof t, "2  Hold %s mil", v);
     st_label(scr, ST_CONTENT_X, ST_BODY_Y + STEP, ST_LIST_ROW_W, drop ? t : "2  Hold its drop", ST_BODY, "no wind, or a hold for it", false);
     st_label(scr, ST_CONTENT_X, ST_BODY_Y + 2 * STEP, ST_LIST_ROW_W, "3  Say where the group went", ST_BODY, "low or high, and by how much", false);
     bool typing = st_number_typing(&s_g, G_RANGE);

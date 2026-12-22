@@ -37,14 +37,13 @@ void level_band_update_timer(int time_left_ms);
 
 // The band's frame and its holds, shared by the Match and Stream foregrounds (ADR-026), so a change of foreground
 // moves no number. The frame runs from 20 px under the level's ticks to the bottom edge, its text 16 px from the
-// sides, a column. The holds are its last rows: the elevation large with U or D after it, the wind with "/ gust"
-// after it; two rows in portrait, one in landscape
+// sides, a column. The holds are its last rows: the elevation large ("U2.2"), the wind with "/ gust" after
+// it; two rows in portrait, one in landscape
 #define LEVEL_BAND_BAR_HEIGHT_PX 8      // the timer's bar, the frame's first row in Match
 
 typedef struct {
     lv_obj_t * row;
     lv_obj_t * elevation;
-    lv_obj_t * unit;
     lv_obj_t * wind_group;
     lv_obj_t * wind;
     lv_obj_t * gust;

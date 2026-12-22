@@ -164,7 +164,7 @@ def action(label, bg=MAIN, size=30):
 def stage_p(first=IN_USE):
     """Portrait: three rows to a screen, 133 px each."""
     return screen("P", rows_at(8, 8, 264, 133, [solved_with(first), stage_wind(),
-                                                target("A", "520 m • 247°", "3.5", "R0.9", "1.3", True)]))
+                                                target("A", "520 m • 247°", "U3.5", "R0.9", "1.3", True)]))
 
 
 def stage_l():
@@ -173,8 +173,8 @@ def stage_l():
 
 
 def stage_l_targets():
-    return screen("L", rows_at(8, 8, 440, 122, [target("A", "520 m<br>247°", "3.5", "R0.9", "1.3", True, "L"),
-                                                target("B", "410 m<br>262°", "2.5", "R0.6", "0.9", False, "L", "2:30")]))
+    return screen("L", rows_at(8, 8, 440, 122, [target("A", "520 m<br>247°", "U3.5", "R0.9", "1.3", True, "L"),
+                                                target("B", "410 m<br>262°", "U2.5", "R0.6", "0.9", False, "L", "2:30")]))
 
 
 def stage_empty():
@@ -369,14 +369,14 @@ def confirm_screen(question, action_label):
 def card_one_p():
     """Card size 1: the same card, with one target's row; Add target is gone, as on any full card."""
     return screen("P", rows_at(8, 8, 264, 133, [solved_with(IN_USE), stage_wind("4.0", "from 337°"),
-                                                target("A", "520 m • 247°", "3.5", "R0.9", None, True)]))
+                                                target("A", "520 m • 247°", "U3.5", "R0.9", None, True)]))
 
 
 def target_a_page_p():
     """Target A's page: as any target's; the last target has no Next."""
     back = action(f'<span style="color:{ORANGE};font-size:40px">‹ A</span>', GREY)
     return screen("P", at(8, 8, 122, 96, back) +
-                  at(8, 116, 264, 172, holds_cols("3.5", "R0.9", None, "Wind • 3:00",
+                  at(8, 116, 264, 172, holds_cols("U3.5", "R0.9", None, "Wind • 3:00",
                                                   holds_top("520 m • 247° • 3° up"), 56, 42)) +
                   at(8, 306, 122, 142, value_cell("Range", "520", "m", size=36)) +
                   at(150, 306, 122, 142, value_cell("Aimed", "247°", "", size=30, sub="3° up")))
@@ -388,7 +388,7 @@ def target_page_p():
     nxt = action(f'<span style="font-size:22px;color:{CAPTION}">Next</span>&nbsp;'
                  f'<span style="color:{ORANGE};font-size:40px">C</span>', GREY)
     return screen("P", at(8, 8, 122, 96, back) + at(150, 8, 122, 96, nxt) +
-                  at(8, 116, 264, 172, holds_cols("2.5", "R0.6", "0.9", "Wind • 2:30", holds_top("410 m • 262° • 3° up"), 56, 32)) +
+                  at(8, 116, 264, 172, holds_cols("U2.5", "R0.6", "0.9", "Wind • 2:30", holds_top("410 m • 262° • 3° up"), 56, 32)) +
                   at(8, 306, 122, 142, value_cell("Range", "410", "m", size=36)) +
                   at(150, 306, 122, 142, value_cell("Aimed", "262°", "", size=30, sub="3° up")))
 
@@ -396,7 +396,7 @@ def target_page_p():
 def target_page_l():
     back = action(f'<span style="color:{ORANGE};font-size:40px">‹ B</span>', GREY)
     return screen("L", at(8, 8, 133, 122, back) +
-                  at(150, 8, 298, 122, holds_cols("2.5", "R0.6", "0.9", "Wind • 2:30", "", 50, 32)) +
+                  at(150, 8, 298, 122, holds_cols("U2.5", "R0.6", "0.9", "Wind • 2:30", "", 50, 32)) +
                   at(8, 150, 133, 122, value_cell("Range", "410", "m", size=34)) +
                   at(161, 150, 134, 122, value_cell("Aimed", "262°", "", size=28, sub="3° up")) +
                   at(315, 150, 133, 122, action(f'<span style="font-size:20px;color:{CAPTION}">Next</span>&nbsp;'
@@ -443,13 +443,13 @@ def aim_l():
 
 
 def card_middle_p():
-    return screen("P", rows_at(8, 8, 264, 133, [target("B", "410 m • 262°", "2.5", "R0.6", "0.9", clock="2:30"),
-                                                target("C", "640 m • not aimed", "4.9", "R1.2", "1.8"),
-                                                target("D", "300 m • 237°", "1.0", "R0.4", "0.6", clock="3:30")]))
+    return screen("P", rows_at(8, 8, 264, 133, [target("B", "410 m • 262°", "U2.5", "R0.6", "0.9", clock="2:30"),
+                                                target("C", "640 m • not aimed", "U4.9", "R1.2", "1.8"),
+                                                target("D", "300 m • 237°", "U1.0", "R0.4", "0.6", clock="3:30")]))
 
 
-CARD = [("A", "520", "3.5", "R0.9", "1.3"), ("B", "410", "2.5", "R0.6", "0.9"), ("C", "640", "4.9", "R1.2", "1.8"),
-        ("D", "300", "1.0", "R0.4", "0.6"), ("E", "700", "5.6", "R1.3", "1.9")]
+CARD = [("A", "520", "U3.5", "R0.9", "1.3"), ("B", "410", "U2.5", "R0.6", "0.9"), ("C", "640", "U4.9", "R1.2", "1.8"),
+        ("D", "300", "U1.0", "R0.4", "0.6"), ("E", "700", "U5.6", "R1.3", "1.9")]
 
 
 def dope_level():
@@ -465,8 +465,8 @@ def dope_level():
 
 def dope_tile_sent():
     from screens import dope_target
-    return screen("P", dope_target(8, "A", "520 m", "3.5", "R0.9", "1.3") +
-                  dope_target(238, "B", "410 m", "2.5", "R0.6", "0.9"))
+    return screen("P", dope_target(8, "A", "520 m", "U3.5", "R0.9", "1.3") +
+                  dope_target(238, "B", "410 m", "U2.5", "R0.6", "0.9"))
 
 
 def sent_end(state="sent"):

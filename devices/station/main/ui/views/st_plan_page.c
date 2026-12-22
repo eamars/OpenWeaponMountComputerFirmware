@@ -186,9 +186,10 @@ static void build(lv_obj_t *scr, int stage) {
     for (int i = 0; i < n && first < 0; i++) {
         first = s_p.dial[i] ? i : -1;
     }
-    char b[24];
+    char b[24], up[16];
     if (first >= 0 && steps[first].known) {
-        snprintf(b, sizeof b, "Dial %.1f", steps[first].turret);
+        st_data_elevation_words(steps[first].turret, up, sizeof up);
+        snprintf(b, sizeof b, "Dial %s", up);
     } else {
         snprintf(b, sizeof b, "Turret at zero");
     }
@@ -199,7 +200,7 @@ static void build(lv_obj_t *scr, int stage) {
 
     /* each shot: its row on the rifle (equal holds share one), the turret, the hold; a tap switches dial and hold */
     int rw = n > FIT ? ST_DETAIL_W - ST_GAP - ST_SCROLL_W : ST_DETAIL_W;
-    const int cols[4] = {64, 208, 120, rw - 392};
+    const int cols[4] = {64, 208, 160, rw - 432};
     const int xs[4] = {0, cols[0], cols[0] + cols[1], cols[0] + cols[1] + cols[2]};
     lv_obj_t *list = st_scroller(scr, ST_DETAIL_X, ST_BODY_Y, rw, ST_BODY_ACT_H, ST_CONTENT_X + ST_CONTENT_W - ST_SCROLL_W);
     for (int i = 0; i < n; i++) {
@@ -223,13 +224,15 @@ static void build(lv_obj_t *scr, int stage) {
         snprintf(what, sizeof what, "%s \xc3\x97%d \xe2\x80\xa2 %.0f m", r->shot.target, r->shot.rounds, r->range_m);
         st_line(c1, what, ST_BODY, st_c->ink, cols[1] - 16);
         if (r->known) {
-            snprintf(dope, sizeof dope, "dope %.1f \xe2\x80\xa2 %s", r->dope.drop, wind);
+            st_data_elevation_words(r->dope.drop, up, sizeof up);
+            snprintf(dope, sizeof dope, "dope %s \xe2\x80\xa2 %s", up, wind);
             st_line(c1, dope, ST_CAP, st_c->caption, 0);
         }
         lv_obj_t *c2 = st_stacked(cells[2], 8);
         if (s_p.dial[i] && r->known) {
-            char d[16];
-            snprintf(d, sizeof d, "Dial %.1f", r->turret);
+            char d[24];
+            st_data_elevation_words(r->turret, up, sizeof up);
+            snprintf(d, sizeof d, "Dial %s", up);
             st_line(c2, d, ST_BODY, st_c->ink, 0);
         } else {
             st_line(c2, "stays", ST_BODY, st_c->caption, 0);
@@ -239,7 +242,8 @@ static void build(lv_obj_t *scr, int stage) {
             if (r->hold == 0) {
                 snprintf(h, sizeof h, "dialled \xe2\x80\xa2 %s", wind);
             } else {
-                snprintf(h, sizeof h, "%.1f %s \xe2\x80\xa2 %s", fabs(r->hold), r->hold > 0 ? "up" : "down", wind);
+                st_data_elevation_words(r->hold, up, sizeof up);
+                snprintf(h, sizeof h, "%s \xe2\x80\xa2 %s", up, wind);
             }
             st_line(st_stacked(cells[3], 8), h, ST_VALUE, r->hold == 0 ? st_c->caption : st_c->ink, cols[3] - 16);
         }

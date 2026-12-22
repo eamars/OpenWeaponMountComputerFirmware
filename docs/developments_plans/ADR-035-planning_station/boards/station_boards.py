@@ -86,6 +86,12 @@ def elev(r):
     return e1 + (e1 - e0) * (r - r1) / (r1 - r0)
 
 
+def up_words(e):
+    """An elevation as the rifle writes it: U up, D down, no letter for none."""
+    e = round(e, 1)
+    return f"{'U' if e > 0 else 'D' if e < 0 else ''}{abs(e):.1f}"
+
+
 def wind_hold(r, speed):
     return 0.25 * (r / 100) ** 1.2 * speed
 
@@ -95,11 +101,11 @@ def mil(size_mm, r):
 
 
 def holds_text(r):
-    """Drop, wind and gust holds as shown, or None where there are none to show (past the rifle's reach)."""
+    """Elevation, wind and gust holds as shown, or None where there are none to show (past the rifle's reach)."""
     e = elev(r)
     if e is None:
         return None
-    return f"{e:.1f}", f"R{wind_hold(r, WIND[0]):.1f}", f"{wind_hold(r, WIND[1]):.1f}"
+    return up_words(e), f"R{wind_hold(r, WIND[0]):.1f}", f"{wind_hold(r, WIND[1]):.1f}"
 
 
 THEME = "light"
@@ -739,7 +745,7 @@ def table_head(x, y):
     out, cx = [], x
     for label, w in COLS:
         if label == "Drop":
-            out.append(text(cx + 16, y, w + dict(COLS)["Wind"] - 16, "Drop and wind, mil", CAP, CAPTION, "left", 30))
+            out.append(text(cx + 16, y, w + dict(COLS)["Wind"] - 16, "Elevation and wind, mil", CAP, CAPTION, "left", 30))
         elif label != "Wind":
             out.append(text(cx + 16, y, w - 16, "Size, mil" if label == "Size" else label, CAP, CAPTION, "left", 30))
         cx += w
@@ -836,7 +842,7 @@ def unit_clock(rel):
 def target_holds(r, brg):
     """The drawn drop, and the wind hold for the wind across this target's line (on T1's line when not aimed)."""
     cross = math.sin(math.radians(WIND[2] - (brg if brg is not None else REF)))
-    return f"{elev(r):.1f}", f"{'R' if cross >= 0 else 'L'}{wind_hold(r, WIND[0] * abs(cross)):.1f}"
+    return up_words(elev(r)), f"{'R' if cross >= 0 else 'L'}{wind_hold(r, WIND[0] * abs(cross)):.1f}"
 
 
 def target_row(x, y, w, h, t, current=False, typing=None, north=True):
@@ -968,6 +974,39 @@ def wind_ring(w, h, picked=2):
         out.append(f'<text x="{x:.1f}" y="{y + 11:.1f}" fill="#fff" font-size="{VALUE}" text-anchor="middle">{hr}'
                    f'</text>')
     out.append('</svg>')
+    return "".join(out)
+
+
+def wind_clock(w, h, hour, line):
+    """wind_ring with the hour picked as large as the ring: a disc under its number, joined to the arrow that comes in
+    to the shooter. Between two hours the disc says the half, in the two numbers' place. The resolver's (35.29), and
+    35.3's too once it is built."""
+    cx, cy, ro, band = w / 2, h / 2, min(w, h) / 2 - 20, 96
+    ri, rm, disc = ro - band, ro - band / 2, 40
+    a = math.radians(hour * 30)
+    hx, hy = math.sin(a), -math.cos(a)
+    tip, back = 18, 54                       # the arrow's head, from the shooter
+    left = hx > 0.1 and hy < -0.1            # the line's name on the side the arrow is not
+    out = [f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" aria-hidden="true" style="display:block">'
+           f'<circle cx="{cx}" cy="{cy}" r="{rm}" fill="none" stroke="{GREY}" stroke-width="{band}"></circle>'
+           f'<line x1="{cx}" y1="{cy}" x2="{cx}" y2="{cy - ri + 8}" stroke="#fff" stroke-width="3" '
+           f'stroke-dasharray="10 8"></line><text x="{cx + (-28 if left else 28)}" y="{cy - ri + 34}" fill="#fff" '
+           f'font-size="24" text-anchor="{"end" if left else "start"}">{line}</text>']
+    for hr in range(1, 13):
+        if abs((hr - hour + 6) % 12 - 6) < 1:                # under the disc
+            continue
+        b = math.radians(hr * 30)
+        out.append(f'<text x="{cx + rm * math.sin(b):.1f}" y="{cy - rm * math.cos(b) + 12:.1f}" fill="#fff" '
+                   f'font-size="{VALUE}" text-anchor="middle">{hr}</text>')
+    whole = hour == int(hour)
+    words, size = (f"{int(hour) or 12}", 40) if whole else (f"{int(hour) or 12}:30", 27)
+    out.append(f'<line x1="{cx + rm * hx:.1f}" y1="{cy + rm * hy:.1f}" x2="{cx + (back - 4) * hx:.1f}" '
+               f'y2="{cy + (back - 4) * hy:.1f}" stroke="{ORANGE}" stroke-width="14"></line>'
+               f'<path d="M{cx + tip * hx:.1f} {cy + tip * hy:.1f} L{cx + back * hx - 24 * hy:.1f} {cy + back * hy + 24 * hx:.1f} '
+               f'L{cx + back * hx + 24 * hy:.1f} {cy + back * hy - 24 * hx:.1f} Z" fill="{ORANGE}"></path>'
+               f'<circle cx="{cx + rm * hx:.1f}" cy="{cy + rm * hy:.1f}" r="{disc}" fill="{ORANGE}"></circle>'
+               f'<text x="{cx + rm * hx:.1f}" y="{cy + rm * hy + size * 0.34:.1f}" fill="{ON}" font-size="{size}" '
+               f'text-anchor="middle">{words}</text><circle cx="{cx}" cy="{cy}" r="11" fill="#fff"></circle></svg>')
     return "".join(out)
 
 
@@ -1180,7 +1219,7 @@ def way_facts(way):
 
 
 def hold_words(h):
-    return "dialled" if h == 0 else f"{abs(h):.1f} {'up' if h > 0 else 'down'}"
+    return "dialled" if h == 0 else up_words(h)
 
 
 def _mini(inner, w=316, h=112):

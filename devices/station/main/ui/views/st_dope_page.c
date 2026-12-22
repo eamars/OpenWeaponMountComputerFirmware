@@ -85,7 +85,7 @@ static void table(lv_obj_t *scr, const st_own_card_t *c, int rows) {
     char t[24];
     lv_obj_t *head = st_box(scr, ST_CONTENT_X, TABLE_Y, TABLE_W, HEAD_H);
     cell(head, col_x(0), "Range", ST_CAP, st_c->caption);
-    cell(head, col_x(1), "Drop, mil", ST_CAP, st_c->caption);
+    cell(head, col_x(1), "Elevation, mil", ST_CAP, st_c->caption);
     for (int w = 0; w < 4; w++) {
         snprintf(t, sizeof t, "%g m/s across", st_own_winds[w]);
         cell(head, col_x(2 + w), t, ST_CAP, st_c->caption);
@@ -106,7 +106,7 @@ static void table(lv_obj_t *scr, const st_own_card_t *c, int rows) {
             cell(r, col_x(1), "beyond the rifle's reach", ST_CAP, st_c->caption);
             continue;
         }
-        snprintf(t, sizeof t, "%.1f", h.drop);
+        st_data_elevation_words(h.drop, t, sizeof t);
         cell(r, col_x(1), t, ST_VALUE, st_c->ink);
         for (int w = 0; w < 4; w++) {
             if (st_holds_for(m, 0, st_own_winds[w], st_own_winds[w], 90, &h)) {

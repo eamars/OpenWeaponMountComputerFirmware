@@ -12,8 +12,9 @@
 // Layout (ADR-018): the targets start 20 px under the tilt box (8 px margin, 58 px tall) and end 8 px from the
 // bottom edge. A target's outline keeps 6 px from the sides and a row's text another 8 px. No background: white
 // text on the level's colour, as the band (ADR-007).
-// The same fonts in both rotations. Widths checked against the font: "1000 m", "99.9" and "L1.2" side by side fit
-// the 252 px inside a portrait row; stacked, a target fits a quarter of the landscape screen (111 px: "99.9" is 101)
+// The same fonts in both rotations. Widths checked against the font: "1000 m" in its smaller font, "U12.8" (105 px)
+// and "L1.2" side by side fit the 248 px inside a portrait row; stacked, a target fits a quarter of the landscape
+// screen (107 px inside)
 #define CARD_TOP_PX 86
 #define CARD_BOTTOM_PX DISPLAY_MARGIN_PX
 #define CARD_CELL_MARGIN_PX 6
@@ -21,7 +22,7 @@
 #define CARD_ROWS_PORTRAIT 5
 #define CARD_COLUMNS_LANDSCAPE 4
 #define CARD_CELLS_MAX 5
-#define CARD_ROW_WIND_WIDTH_PX 60       // a row keeps this for the wind, right of the elevation
+#define CARD_ROW_WIND_WIDTH_PX 68       // a row keeps this for the wind and a gap, right of the elevation
 #define CARD_OUTLINE_PX 2               // the current target's outline, as the tilt box's
 #define CARD_MARK_PX 3                  // where the shown targets are in the card: a line at the right or the bottom
 #define CARD_MARK_GAP_PX 3              // landscape: between the targets and the mark under them
@@ -30,7 +31,8 @@
 
 #define CARD_NAME_FONT (&lv_font_montserrat_20)
 #define CARD_RANGE_FONT (&lv_font_montserrat_28)
-#define CARD_ELEVATION_FONT (&lv_font_montserrat_48)
+#define CARD_RANGE_LONG_FONT CARD_NAME_FONT      // 1000 m and more
+#define CARD_ELEVATION_FONT (&lv_font_montserrat_40)
 #define CARD_WIND_FONT (&lv_font_montserrat_28)
 #define CARD_GUST_FONT (&lv_font_montserrat_20)
 
@@ -131,10 +133,11 @@ static void refresh_targets(void) {
         lv_obj_set_hidden(w->range_line, !has_range);
         if (has_range) {
             lv_label_set_text_fmt(w->range, "%u", (unsigned) target->range_m);
+            lv_obj_set_style_text_font(w->range, target->range_m >= 1000 ? CARD_RANGE_LONG_FONT : CARD_RANGE_FONT,
+                                       LV_PART_MAIN);
         }
         lv_obj_set_style_text_font(w->name, has_range ? CARD_NAME_FONT : CARD_RANGE_FONT, LV_PART_MAIN);
 
-        // Up is plain and down has a minus, as on the dope tile
         dope_format_elevation(text, sizeof(text), target->elevation_x10);
         lv_label_set_text(w->elevation, text);
 

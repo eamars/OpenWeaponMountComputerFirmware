@@ -276,9 +276,8 @@ def band_line(target="A", rng="440 m", nxt="next B", size=18):
             f'<span style="font-size:{size}px;margin-left:14px">{nxt}</span>')
 
 
-def holds(elev="2.2", ud="U", wind="R0.6", gust="0.9", big=72, small=44, colour="#fff"):
-    return (f'<div style="color:{colour};line-height:1"><span style="font-size:{big}px">{elev}</span>'
-            f'<span style="font-size:{round(big / 3.4)}px;margin-left:4px">{ud}</span></div>'
+def holds(elev="U2.2", wind="R0.6", gust="0.9", big=72, small=44, colour="#fff"):
+    return (f'<div style="color:{colour};line-height:1;font-size:{big}px">{elev}</div>'
             f'<div style="color:{colour};line-height:1;margin-top:6px"><span style="font-size:{small}px">{wind}</span>'
             f'<span style="font-size:{round(small / 1.8)}px;margin-left:4px">/ {gust}</span></div>')
 
@@ -311,25 +310,24 @@ def fg_match(kind, timer=None):
     return bar + band(kind, band_line())
 
 
-def band(kind, header, values=("2.2", "U", "R0.6", "0.9"), colour="#fff", top=278):
+def band(kind, header, values=("U2.2", "R0.6", "0.9"), colour="#fff", top=278):
     """The band under the level (level_band.c: from 252 px in portrait, its bar at 260 and its header at 278), shared
     by Match and Stream: a header line, then the elevation and
     the wind, in two rows in portrait and one in landscape. The timer's bar sits above it, its place kept; Stream,
     with no timer, starts its two-line header in the bar's place (top=260), its numbers where Match's are."""
-    elev, ud, wind, gust = values
+    elev, wind, gust = values
     if kind == "P":
         return box(12, top, 260, 210, header + f'<div style="margin-top:8px">'
-                                               f'{holds(elev, ud, wind, gust, colour=colour)}</div>')
+                                               f'{holds(elev, wind, gust, colour=colour)}</div>')
     line2 = (f'<div style="display:flex;align-items:baseline;gap:28px;margin-top:6px;line-height:1;color:{colour}">'
-             f'<div><span style="font-size:60px">{elev}</span>'
-             f'<span style="font-size:18px;margin-left:4px">{ud}</span></div>'
+             f'<div style="font-size:60px">{elev}</div>'
              f'<div><span style="font-size:40px">{wind}</span>'
              f'<span style="font-size:24px;margin-left:4px">/ {gust}</span></div></div>')
     return box(16, 168, 430, 108, header + line2)
 
 
-CARD = [("A", "440", "2.2", "R0.6", "0.9"), ("B", "520", "3.0", "R0.7", "1.1"), ("C", "600", "3.8", "R0.9", "1.3"),
-        ("D", "680", "4.8", "R1.0", "1.6"), ("E", "760", "5.8", "R1.1", "1.8")]
+CARD = [("A", "440", "U2.2", "R0.6", "0.9"), ("B", "520", "U3.0", "R0.7", "1.1"), ("C", "600", "U3.8", "R0.9", "1.3"),
+        ("D", "680", "U4.8", "R1.0", "1.6"), ("E", "760", "U5.8", "R1.1", "1.8")]
 
 
 CARD_GREY = "#e0e0e0"                   # lv_palette_lighten(GREY, 3): the unit and the gust
@@ -346,16 +344,16 @@ def _card_range(r):
 
 def fg_dope(kind):
     """The dope card (level_card.c): the targets' cells from y 86 to the margin, 6 px in from the sides; the current
-    target outlined. Fonts as the unit's: name 20, range 28, elevation 48, wind 28, gust 20."""
+    target outlined. Fonts as the unit's: name 20, range 28, elevation 40, wind 28, gust 20."""
     centre = "position:absolute;top:50%;transform:translateY(-50%);display:flex;flex-direction:column"
     out = ""
-    if kind == "P":     # five rows of 72 px; range at the left, the elevation's right edge 60 px in from the wind's
+    if kind == "P":     # five rows of 72 px; range at the left, the elevation's right edge 68 px in from the wind's
         for i, (t, r, e, wd, g) in enumerate(CARD):
             frame = "border-color:#fff" if i == 0 else "border-color:transparent"
             out += box(6, 86 + i * 72, 268, 72,
                        f'<div style="{centre};left:8px;align-items:flex-start">{_card_text(t, 20, 22, ORANGE)}'
                        f'{_card_range(r)}</div>'
-                       f'<div style="{centre};right:68px">{_card_text(e, 48, 52)}</div>'
+                       f'<div style="{centre};right:76px">{_card_text(e, 40, 44)}</div>'
                        f'<div style="{centre};right:8px;align-items:flex-end">{_card_text(wd, 28, 30)}'
                        f'{_card_text("/ " + g, 20, 22, CARD_GREY)}</div>',
                        f"border:2px solid;{frame};border-radius:24px;box-sizing:border-box")
@@ -364,14 +362,14 @@ def fg_dope(kind):
         frame = "border-color:#fff" if i == 0 else "border-color:transparent"
         out += box(6 + i * 111, 86, 111, 180,
                    f'<div style="{centre};left:0;right:0;align-items:center">{_card_text(t, 20, 22, ORANGE)}'
-                   f'{_card_range(r)}{_card_text(e, 48, 52)}{_card_text(wd, 28, 30)}'
+                   f'{_card_range(r)}{_card_text(e, 40, 44)}{_card_text(wd, 28, 30)}'
                    f'{_card_text("/ " + g, 20, 22, CARD_GREY)}</div>',
                    f"border:2px solid;{frame};border-radius:24px;box-sizing:border-box")
     # Where the four shown are among the five: a line along the bottom, clear of the panel's corners
     return out + box(30, 269, round(396 * 4 / len(CARD)), 3, "", "background:#fff;border-radius:1px")
 
 
-STREAM_HOLDS = ("3.8", "U", "R0.9", "1.3")
+STREAM_HOLDS = ("U3.8", "R0.9", "1.3")
 STREAM_DIM = "#9e9e9e"                  # UI_COLOUR_DIM: an old hold's numbers
 STREAM_STATE = "#e0e0e0"                # UI_COLOUR_TEXT_SOFT: the state while not live
 
@@ -427,7 +425,7 @@ def dope_top(status, pulling=False):
     pull = button(8, 96, 264, 122, "Pulling…", GREY, 30, ORANGE) if pulling else \
         button(8, 96, 264, 122, "Pull", "#f57c00", 34)
     return screen("P", text(20, 38, 240, status, 18, "#e0e0e0") + pull +
-                  dope_target(238, "A", "440 m", "2.2", "R0.6", "0.9"))
+                  dope_target(238, "A", "440 m", "U2.2", "R0.6", "0.9"))
 
 
 def dope_tile(kind, status="No pull yet", pulling=False):
@@ -438,7 +436,7 @@ def dope_tile(kind, status="No pull yet", pulling=False):
     return screen("L", text(20, 54, 260, status, 18, "#e0e0e0") + pull +
                   box(8, 176, 90, 90, f'<div style="text-align:center"><div style="color:{ORANGE};font-size:32px">A'
                                       f'</div><div style="font-size:18px">440 m</div></div>') +
-                  cell(104, 148, 166, 124, "Elevation", "2.2") + cell(282, 148, 166, 124, "Wind / 0.9", "R0.6"))
+                  cell(104, 148, 166, 124, "Elevation", "U2.2") + cell(282, 148, 166, 124, "Wind / 0.9", "R0.6"))
 
 
 def cell(x, y, w, h, label, value):
@@ -454,11 +452,11 @@ def value_editor(kind="P"):
     title = f'<span style="color:{ORANGE}">A</span>&nbsp; Elevation'
     if kind == "L":
         return screen("L", text(8, 34, 280, title, 18, "#fff", "center") +
-                      text(8, 58, 280, "2.2 U", 40, "#fff", "center") +
+                      text(8, 58, 280, "U2.2", 40, "#fff", "center") +
                       button(8, 150, 280, 122, "Done", "#0288d1", 30) +
                       button(308, 8, 140, 122, "+0.1", GREY, 30) + button(308, 150, 140, 122, "-0.1", GREY, 30))
     return screen("P", text(8, 18, 264, title, 18, "#fff", "center") +
-                  text(8, 42, 264, "2.2 U", 40, "#fff", "center") +
+                  text(8, 42, 264, "U2.2", 40, "#fff", "center") +
                   button(8, 112, 122, 194, "-0.1", GREY, 30) + button(150, 112, 122, 194, "+0.1", GREY, 30) +
                   button(8, 326, 264, 122, "Done", "#0288d1", 30))
 
@@ -534,12 +532,12 @@ def dope_station(first, second, pull, kind="P"):
     if kind == "P":
         return screen("P", text(20, 28 if second else 40, 244, words, 19, "#fff", lh=25) +
                            button(8, 96, 264, 122, look[1], look[0], size) +
-                           dope_target(238, "A", "113 m", "1.3", "R0.6", "0.9"))
+                           dope_target(238, "A", "113 m", "U1.3", "R0.6", "0.9"))
     return screen("L", text(20, 44, 270, words, 19, "#fff", lh=25) +
                        button(298, 8, 150, 122, look[1], look[0], size) +
                        box(8, 176, 90, 90, f'<div style="text-align:center"><div style="color:{ORANGE};'
                                                 f'font-size:32px">A</div><div style="font-size:18px">113 m</div></div>') +
-                       cell(104, 148, 166, 124, "Elevation", "1.3") + cell(282, 148, 166, 124, "Wind / 0.9", "R0.6"))
+                       cell(104, 148, 166, 124, "Elevation", "U1.3") + cell(282, 148, 166, 124, "Wind / 0.9", "R0.6"))
 
 
 def timer_stage(armed=False, kind="P"):

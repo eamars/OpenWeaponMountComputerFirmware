@@ -484,16 +484,30 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   remote control's snap hid it, being a fresh drawing of the page in one piece: it copies the panel's own memory now. Every
   question in the station is the one dialog (`st_ask`); the unit's is its own one screen (`ui_confirm`), the loader asks
   none.
+- **An elevation has its letter first, on both devices** (built 2026-12-23): U2.2 up, D0.5 down, 0.0 with none, as the wind
+  has R and L. The owner asked for the station and the unit to read alike, and chose to change the unit too: its level had
+  a small letter after the number, its dope card and resolver a bare "2.2" or "-0.5". On the unit the letter is in the
+  large digits' font, and the elevation is 40 px instead of 48 in the two places too narrow for "U12.8": the level's Dope
+  foreground, and a target's page held upright in the resolver. The station's column Drop is Elevation, the unit's word.
+  Only the words changed: what is stored, sent and answered to an agent are the same numbers.
 - **35.28 The status corner** (built 2026-12-23, for the owner to try; the words above, "The first page, the status corner
   and the notes").
-- **35.29 The resolver** (drawn 2026-12-23, a proposal). The owner: "design the ballistic resolver interface (perhaps
-  convert the practice into the resolver?)", from a look at the modern apps and the Kestrel. Drawn in Practice's place,
-  whose list, typing and Send it keeps:
-  - **The answer large,** in the running clock's 140 px digits: up, the wind, the gust's. What it stands on is beside it
-    and changed there: the range typed or stepped by 5 m, the wind by 0.5 m/s and by half an hour of the clock, the angle
-    by the station's own tilt. The plate's width, as Practice has it, for what it forgives.
-  - **Live, or what if.** The Kestrel's wind until it is changed there; then it is a question that no other page takes,
-    says so by the answer, is never sent, and Live puts the Kestrel's back.
+- **35.29 The resolver** (drawn 2026-12-23, a proposal; drawn again the same day for one target). The owner: "design the
+  ballistic resolver interface (perhaps convert the practice into the resolver?)", then, of the first drawing, which
+  kept Practice's list and Send: "multi target resolver seems heavily overlapping with the match". It does: Practice is
+  kept as a match of one stage. So the resolver has one target, and several are 35.30's:
+  - **The answer large,** in the running clock's 140 px digits: the elevation, the wind, the gust's. The elevation has its
+    letter first, U2.2 or D0.5 (the owner, 2026-12-23), as the wind has R and L.
+  - **What it stands on, under it and changed there:** the range typed or stepped by 5 m, the wind and the gust by
+    0.5 m/s, the angle by the station's own tilt, the plate's width for what it forgives. Where the wind is from is a
+    ring, as on a stage's ranges (35.3): the side picked is a disc under its hour, joined to the arrow that comes in
+    (the owner, the same day: the arrow alone was too small).
+  - **Now, or what if.** The wind in use on Weather until it is changed here; then it is a question that no other page
+    takes, says so by the answer, and is gone when the page is left. Now puts the wind in use back.
+  - **No Send.** The rifle holds one stage at a time: a question sent in the middle of a match would replace the stage
+    about to be shot.
+  - **From a target:** its Holds, on a stage's ranges or a list by hand, opens the page with its range, angle and plate
+    filled in; the target stays as it was.
   - **How sure to be:** what ten metres and one m/s are worth here, and how much of either the plate forgives.
   - **What was looked at** (2026-12-23): the Kestrel 5700's manual (two winds, the 5 s mean and the largest; range,
     direction of fire and wind each in a menu under the answer), its LiNK app's reviews (small text in bright sun, targets
@@ -502,8 +516,25 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
     range card). Applied Ballistics' manual, Hornady's and GeoBallistics' screens could not be read.
   - **Left out:** hit probability, which needs the shooter's own spread and nobody has measured it; a moving target; a
     reticle.
-  - **To build:** the 140 px digits have no R and L yet (`plex_140`); the line of how sure to be is
+  - **To build:** the 140 px digits have no U, D, R and L yet (`plex_140`); the ring with its disc
+    goes on a stage's ranges too, with 35.3; the line of how sure to be is
     four more shots worked out at each change, to be timed on the Tab5.
+- **35.30 Targets: matches, and lists made by hand** (drawn 2026-12-23, a proposal). The owner: "perhaps we should rename
+  'match' to 'targets'? So we don't necessarily tie the 'targets' with the 'match'", and whether the station should
+  build everything or "only support the simplified version, and leaving the complicated stage building to ai agents".
+  - **One place:** Targets stands on the first page for Match and Practice, and opens what is on the card, matches and
+    lists by hand together; the first page stays at six with the resolver. Match is kept for a real one. The match file
+    and the agent's interface keep their names.
+  - **By hand, the simple version:** a list has a name (its date until it is renamed), ranges, plates' widths and one wind,
+    up to ten targets: Practice's page, kept as many times as wanted. It is sent as a stage is.
+  - **The rest is the agent's:** several stages, positions, the shot order, times, drawings, IPSC. The match file has 21
+    kinds of value for a stage and 18 for a target. New says how: the sentence for the agent, the station's name, and the
+    switch that lets agents on the network. The same page is what Targets shows while the card has none.
+  - **Put right on the station:** what is built for a match at the stage stays (35.3, 35.7, 35.10).
+  - **What it costs:** a small match with no agent is a list for each stage; targets off to one side or uphill need a
+    stage's Aim, so an agent's match, or the resolver one at a time; the match is one tap further from the first page.
+  - **It changes:** Use this match becomes Open; Remove, which asks first, and Rename for a list by hand; a stage's action
+    Targets becomes Ranges, as its Send already calls it; the keys T and H take the place of M and P.
 - **One input box** (`st_input`, built 2026-12-22; its states on 35.18). The owner: "I cannot tell if the input box is
   focused or not, no blink cursor or box of selection". Every place that takes typing is the one box, open where the
   typing goes and nowhere else: a box round it, its name in the box's colour, a cursor that blinks; the value it held is

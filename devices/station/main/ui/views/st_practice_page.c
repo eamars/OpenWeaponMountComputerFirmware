@@ -137,9 +137,10 @@ static bool holds_words(const st_stage_t *st, int i, double range_m, char *out, 
                                                   w.from_deg - st_data_line(st, i, NULL), &h)) {
         return false;
     }
-    char wind[16];
+    char up[16], wind[16];
+    st_data_elevation_words(h.drop, up, sizeof up);
     st_data_hold_words(h.right, h.wind, wind, sizeof wind);
-    snprintf(out, len, "%.1f\xc2\xa0\xc2\xa0%s", h.drop, wind);
+    snprintf(out, len, "%s\xc2\xa0\xc2\xa0%s", up, wind);
     return true;
 }
 

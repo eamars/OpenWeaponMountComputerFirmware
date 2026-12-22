@@ -122,7 +122,8 @@ esp_err_t save_dope_config() {
 
 
 void dope_format_elevation(char * buf, size_t size, int32_t elevation_x10) {
-    snprintf(buf, size, "%s%ld.%ld", elevation_x10 < 0 ? "-" : "", labs(elevation_x10) / 10, labs(elevation_x10) % 10);
+    const char * letter = elevation_x10 > 0 ? "U" : elevation_x10 < 0 ? "D" : "";
+    snprintf(buf, size, "%s%ld.%ld", letter, labs(elevation_x10) / 10, labs(elevation_x10) % 10);
 }
 
 
@@ -322,13 +323,6 @@ Editing a target (value_editor)
 ----------------------------------------------------
 */
 
-static void format_editor_elevation(char * buf, size_t size, int32_t value) {
-    char number[12];
-    dope_format_elevation(number, sizeof(number), labs(value));
-    snprintf(buf, size, "%s%s", number, value > 0 ? " U" : value < 0 ? " D" : "");
-}
-
-
 static void format_editor_elevation_step(char * buf, size_t size, int direction, int32_t step) {
     snprintf(buf, size, "%c%ld.%ld", direction < 0 ? '-' : '+', (long) (step / 10), (long) (step % 10));
 }
@@ -410,7 +404,7 @@ static void open_editor(int index, dope_field_t field) {
                      : previous != NULL ? previous->elevation_x10 : 0;
         params.min = DOPE_ELEVATION_MIN_X10;
         params.max = DOPE_ELEVATION_MAX_X10;
-        params.format_value = format_editor_elevation;
+        params.format_value = dope_format_elevation;
         params.format_step = format_editor_elevation_step;
         params.closed = elevation_editor_closed;
     }

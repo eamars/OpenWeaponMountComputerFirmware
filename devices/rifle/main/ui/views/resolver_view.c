@@ -1309,7 +1309,7 @@ static void set_rotation_target_page(void) {
         lv_obj_set_grid_cell(page_holds, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
         lv_obj_set_grid_cell(page_range.button, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
         lv_obj_set_grid_cell(page_aimed.button, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
-        lv_obj_set_style_text_font(page_elevation, &lv_font_montserrat_48, LV_PART_MAIN);
+        lv_obj_set_style_text_font(page_elevation, &lv_font_montserrat_40, LV_PART_MAIN);
         lv_obj_set_style_text_font(page_wind, &lv_font_montserrat_32, LV_PART_MAIN);
         lv_obj_set_style_text_font(page_next.value, &lv_font_montserrat_40, LV_PART_MAIN);
         lv_obj_set_hidden(page_where, false);

@@ -255,6 +255,9 @@ int st_data_rows(const st_stage_t *st, st_row_t *rows);
 /* A row's name as the rifle has it: "A", or "1" on a rifle that numbers its targets */
 void st_data_row_name(char letter, char out[4]);
 
+/* An elevation as the rifle writes it: "U2.2" up, "D0.5" down, "0.0" (mil to a tenth) */
+void st_data_elevation_words(double up, char *out, size_t len);
+
 /* A wind hold as the screens and the reading write it: "R0.6", "L1.2" (its side, mil to a tenth) */
 void st_data_hold_words(bool right, double mil, char *out, size_t len);
 

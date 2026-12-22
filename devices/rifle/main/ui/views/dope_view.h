@@ -123,7 +123,7 @@ void dope_target_from_kestrel(dope_target_t * target, float elevation_mil, float
  */
 void dope_card_replace(const dope_target_t * targets);
 
-/** @brief "8.5" (up), "-0.3" (down) */
+/** @brief "U8.5" (up), "D0.3" (down), "0.0" */
 void dope_format_elevation(char * buf, size_t size, int32_t elevation_x10);
 /** @brief A wind value: "R0.4", "L0.4", "0.0" */
 void dope_format_wind(char * buf, size_t size, int32_t wind_x10);

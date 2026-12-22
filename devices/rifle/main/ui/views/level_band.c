@@ -211,23 +211,17 @@ bool level_band_frame_place(lv_obj_t * frame, lv_display_rotation_t rotation) {
 
 
 void level_band_holds_create(lv_obj_t * frame, level_band_holds_t * h) {
-    const lv_color_t light_grey = UI_COLOUR_TEXT_SOFT;
-
     h->row = create_row(frame);
     lv_obj_set_width(h->row, lv_pct(100));
     lv_obj_set_flex_flow(h->row, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_style_pad_column(h->row, 28, LV_PART_MAIN);
 
-    lv_obj_t * elevation_group = create_row(h->row);
-    lv_obj_set_style_pad_column(elevation_group, 6, LV_PART_MAIN);
-    h->elevation = create_text(elevation_group, UI_COLOUR_TEXT);
-    h->unit = create_text(elevation_group, light_grey);
-    lv_obj_set_style_text_font(h->unit, &lv_font_montserrat_24, LV_PART_MAIN);
+    h->elevation = create_text(h->row, UI_COLOUR_TEXT);
 
     h->wind_group = create_row(h->row);
     lv_obj_set_style_pad_column(h->wind_group, 8, LV_PART_MAIN);
     h->wind = create_text(h->wind_group, UI_COLOUR_TEXT);
-    h->gust = create_text(h->wind_group, light_grey);
+    h->gust = create_text(h->wind_group, UI_COLOUR_TEXT_SOFT);
     lv_obj_set_style_text_font(h->gust, &lv_font_montserrat_28, LV_PART_MAIN);
 }
 
@@ -252,11 +246,8 @@ void level_band_holds_set_rotation(level_band_holds_t * h, bool portrait) {
 void level_band_holds_show(level_band_holds_t * h, const dope_target_t * target, lv_color_t colour) {
     char text[16];
 
-    // Elevation: the number large, the direction small after it
-    const int32_t elevation = target->elevation_x10;
-    dope_format_elevation(text, sizeof(text), elevation < 0 ? -elevation : elevation);
+    dope_format_elevation(text, sizeof(text), target->elevation_x10);
     lv_label_set_text(h->elevation, text);
-    lv_label_set_text(h->unit, elevation > 0 ? "U" : elevation < 0 ? "D" : "");
 
     // Wind, and the gust after it when known (its side only when it differs from the wind's)
     dope_format_target_wind(text, sizeof(text), target);

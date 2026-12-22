@@ -794,7 +794,7 @@ STATION_ART = {
                "35.23_station_start": "wink_0", "35.24_station_apps": "tap",
                "35.25_station_networks": "teach", "35.26_station_missing": "explain_2",
                "35.27_station_link": "wink_0", "35.28_station_corner": "tap",
-               "35.29_station_resolver": "teach"},
+               "35.29_station_resolver": "teach", "35.30_station_targets": "binoculars"},
     "deepseek": {"35.0_station_tree": "teach", "35.0_station_first": "wink_2", "35.1_station_match": "tablet",
                  "35.6_station_load": "tablet", "35.2_station_stage": "rifle_screen", "35.10_station_plan": "teach",
                  "35.3_station_ranges": "aim", "35.7_station_change": "focus", "35.15_station_timer": "stopwatch",
@@ -806,7 +806,7 @@ STATION_ART = {
                  "35.23_station_start": "wink_2", "35.24_station_apps": "teach",
                  "35.25_station_networks": "tablet", "35.26_station_missing": "teach",
                  "35.27_station_link": "rifle_screen", "35.28_station_corner": "wink_2",
-                 "35.29_station_resolver": "aim"},
+                 "35.29_station_resolver": "aim", "35.30_station_targets": "tablet"},
 }
 STATION_SAY = {
     "claude": {
@@ -884,8 +884,11 @@ STATION_SAY = {
             "Tap my top right corner, on any page ♪ My radios, a restart, and lights out: my power button can't tell me "
             "when you press it, so this one does.",
         "35.29_station_resolver":
-            "What do I hold now, and what if the wind picks up? ♪ My biggest numbers, and everything they stand on "
-            "right beside them. Live brings the Kestrel's wind back.",
+            "What do I hold now, and what if the wind picks up? ♪ One target, my biggest numbers, and everything they "
+            "stand on right under them. Now brings the Kestrel's wind back.",
+        "35.30_station_targets":
+            "Three plates on a quiet afternoon, or a whole match? ♪ Type the plates in yourself. For the match, hand the "
+            "book to your agent and it fills me in.",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page ♪ Press keys and the ring shows where they "
             "act. Backspace takes back what you typed, or takes you back.",
@@ -969,8 +972,11 @@ STATION_SAY = {
             "Poke my top right corner, any page~ Radios, a restart, or good night. My real power button never tells me "
             "it was pressed, so press me here ♡",
         "35.29_station_resolver":
-            "What do I hold, and what if the wind gets up? My biggest numbers, with everything behind them in reach~ "
-            "Tap Live and the Kestrel's wind is back ♡",
+            "One target: what do I hold, and what if the wind gets up? My biggest numbers, everything behind them in "
+            "reach~ Tap Now and the Kestrel's wind is back ♡",
+        "35.30_station_targets":
+            "A few plates? Type them in, just ranges~ A whole match? Let your agent read the book, and I'll have every "
+            "stage waiting ♡",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page~ Press a key and the ring shows where it "
             "acts. Backspace takes back what you typed, or takes you back ♡",
