@@ -999,8 +999,8 @@ TIMER_SAY = {
         "just for you, comes after.",
         "One face for every timer ♪ The number that matters in the middle, and on my rim, beside each button, what it "
         "does right now.",
-        "Blue starts, then I close my eyes and wait with you for the random beep ♪ Every shot I hear is timed; the "
-        "last one is your time.",
+        "Blue once and I'm ready; once more on the officer's call, and I close my eyes and wait with you for the beep ♪ "
+        "Every shot I hear is timed; the last one is your time.",
         "I count your stage time down where you can see it, warn you before the end, and call time with a long beep ♪ "
         "Yellow marks a hit.",
         "I beep at the tone you hear best through earmuffs, and learn to hear your bay, not the next one ♪ My speaker "
@@ -1022,8 +1022,8 @@ TIMER_SAY = {
         "for you, comes later ♡",
         "One face for every timer~ The number in the middle, and on my rim, beside each button, what it does right "
         "now ♡",
-        "Press blue and I hold my breath with you for the beep~ Every shot I hear is timed, and the last one is your "
-        "time ♡",
+        "Blue once and I'm ready, blue again and I hold my breath with you for the beep~ Every shot I hear is timed, and "
+        "the last one is your time ♡",
         "I count the stage down where you can see me, warn you near the end, then a long beep for time~ Yellow marks "
         "each hit ♡",
         "I beep at the tone that carries best through earmuffs, and learn to hear your bay, not the next~ My speaker "

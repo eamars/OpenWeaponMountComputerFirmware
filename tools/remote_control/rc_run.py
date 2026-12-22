@@ -1144,6 +1144,7 @@ def scenario_timer_bringup(session: Session):
     session.snap(TIMER_SNAPS / "face_result.png")
 
 
+TIMER_CALL_TOLERANCE_MS = 30     # Time and the warnings against the stage's time: the run's own tick is 10 ms
 TIMER_DRILL_TOLERANCE_MS = 2      # a shot's time against the click's: the sample clock's, and where a sound starts
 
 
@@ -1181,6 +1182,13 @@ def timer_drill_string(session: Session, timer: str, clicks: int, every_ms: int,
         session.failures.append(f"{timer}: {len(got)} shots for {clicks} clicks (the timer's own beeps are no shots)")
     if any(abs(e) > TIMER_DRILL_TOLERANCE_MS for e in errors):
         session.failures.append(f"{timer}: a shot's time off its click's by more than {TIMER_DRILL_TOLERANCE_MS} ms")
+    if timer == "prs":                      # Time, called when it is: the long beep against the start's
+        heard = {int(m.group(2)): int(m.group(1)) for line in session.lines[start:]
+                 if (m := re.search(r"beep t=(\d+) hz=\d+ ms=(\d+) heard=1", line))}
+        off = heard[1200] - heard[300] - int(run["stage_ms"]) if {300, 1200} <= heard.keys() else None
+        print(f"READING drill prs time_called_off_ms={off}")
+        if off is None or abs(off) > TIMER_CALL_TOLERANCE_MS:
+            session.failures.append(f"prs: Time called {off} ms off the stage's time")
 
 
 def scenario_timer_drill(session: Session):

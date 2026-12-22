@@ -326,17 +326,13 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
 
 ## What is left before it closes
 
-Built and proven on the StopWatch (progress.md): the IPSC and the PRS timer, Review, a run kept across a restart, the
-Microphone page, the red button, the dark screen, her face behind every screen.
-
-**No range needed**
-- Settings, Screen: which skin (today Claude is always worn), the brightness; both girls' packs in flash.
-- Her screens as 36.10 draws them: her eyes in Standby, the dial, the wreath, the ripples, her bubble, a skin's colours.
-- Settings, Power: Off after. Check for an update: the firmware over the air, as the unit's.
-- The tone finder (36.4), Par (IPSC, for practice), the day before dropped at a new day's first Start.
-- The boards brought to what is built: blue pressed twice to start, on 36.2, 36.3, 36.8 and 36.10.
+Built and proven on the StopWatch ([progress.md](progress.md)): everything on boards 36.0 to 36.5, 36.8 and 36.10 but From
+the range.
 
 **At a range, the owner holding it** (step 3)
-- The beep: its level at 1 m and at the shooter's ear, and heard through passive and electronic earmuffs.
+- The beep: its level at 1 m and at the shooter's ear, at 2.7 kHz and at the 1.9 kHz the finder picks, and heard through
+  passive and electronic earmuffs.
 - The shots: the lines for a suppressed rifle, a .22 rifle and a suppressed .22; the next bay's shots; the times against
   a commercial timer. Then From the range (36.4), or the reason it is not worth building.
+
+**The owner's to decide:** when a release carries the timer's files. Until then its updates come from the local host only.

@@ -3,7 +3,8 @@
     venv/Scripts/python docs/developments_plans/ADR-036-shot_timer/boards/timer_boards.py [--canvas DIR] [--only 36.2]
 
 The frame, the fonts and the board check are the planning station's (ADR-035's station_boards.py): one look across
-the station and the timer. Every board here is a proposal, not approved. The screen is AMOLED, so it is black with
+the station and the timer. Boards 36.0 to 36.5, 36.8 and 36.10 are approved (2026-12-22); 36.6, 36.7 and 36.9 are
+proposals, ADR-037's. The screen is AMOLED, so it is black with
 light words, as the unit's is; the boards around it are bright, as the station's are."""
 import argparse
 import base64
@@ -244,10 +245,18 @@ def splits(times):
 
 def ipsc_ready():
     if sb.SKIN != "standard":
+        return _ipsc_idle()
+    inner = (tc(CAP_Y, "IPSC", CAP, CAPTION) + number("0.00", CAPTION) + tc(LINE_Y, "Ready, then Start", CAP, CAPTION) +
+             pill("IPSC"))
+    return device(inner, blue="Ready")
+
+
+def ipsc_made_ready():
+    """Blue once: nothing runs yet, the next press is the officer's Start."""
+    if sb.SKIN != "standard":
         return _ipsc_ready()
-    inner = (tc(CAP_Y, "IPSC", CAP, CAPTION) + middle("Ready") + tc(LINE_Y, "the beep 1 to 4 s after Start", CAP,
-                                                                        CAPTION) + pill("IPSC"))
-    return device(inner, blue="Start")
+    inner = (tc(CAP_Y, "IPSC", CAP, CAPTION) + middle("Ready") + tc(LINE_Y, "the beep 1 to 4 s after Start", CAP, CAPTION))
+    return device(inner, yellow="Back", blue="Start")
 
 
 # The battery shows where a run can start (Ready, a result); from Start to the run's end it is hidden: a run never
@@ -273,7 +282,7 @@ def ipsc_result():
         return _ipsc_result()
     inner = (tc(CAP_Y, "String 3", CAP, CAPTION) + number(f"{IPSC[-1]:.2f}") +
              tc(LINE_Y, f"{len(IPSC)} shots · first {IPSC[0]:.2f}", BODY) + pill("IPSC"))
-    return device(inner, yellow="Review", blue="Start")
+    return device(inner, yellow="Review", blue="Ready")
 
 
 def shot_row(i, n, t, split, struck=False):
@@ -292,7 +301,7 @@ def ipsc_review():
             shot_row(1, 23, IPSC[22], round(IPSC[22] - IPSC[20], 2)) +
             shot_row(2, 24, IPSC[23], round(IPSC[23] - IPSC[22], 2)))
     inner = menu_title(f"{len(IPSC) - 1} shots · {IPSC[-1]:.2f}") + rows
-    return device(inner, yellow="Back", blue="Start", status="", svg=scroll_mark(21, 3, 24))
+    return device(inner, yellow="Back", blue="Ready", status="", svg=scroll_mark(21, 3, 24))
 
 
 def ipsc_shot():
@@ -305,6 +314,11 @@ def ipsc_menu():
     inner = (menu_title("IPSC") + list_row(0, "Start", "Random, 1 to 4 s") + list_row(1, "Par", "Off") +
              list_row(2, "Timer", "IPSC"))
     return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 4))
+
+
+def par_editor():
+    inner = menu_title("Par") + stepper("2.5", "seconds, then one more beep")
+    return device(inner, yellow="Back", blue="Done", status="")
 
 
 def ipsc_start_choice():
@@ -325,6 +339,10 @@ PROPOSAL = sb.tag("Proposal, not approved", 18) if False else (
     'border-radius:8px;padding:2px 10px;font-size:15px;font-weight:600">Proposal, not approved</span>')
 
 
+def approved(t, sub):
+    return title(t, sub)
+
+
 def proposal(t, sub):
     return title(t + PROPOSAL, sub)
 
@@ -334,38 +352,44 @@ def cell(dev, name, words, w=600):
 
 
 def B2():
-    return (proposal(B2_TITLE, "The range officer holds the timer behind the shooter. Blue starts, the beep comes "
-                               "after a random wait, every shot heard is timed; the last shot is the time. While the "
+    return (approved(B2_TITLE, "The range officer holds the timer behind the shooter. Blue makes ready, Blue again "
+                               "starts on the officer's call; the beep comes after a random wait, every shot heard is timed; the last shot is the time. While the "
                                "shooter runs, the screen changes only when a shot is heard. Board 36.8 has every "
                                "state and what each button does in it.") +
             row(cell(ipsc_ready(), "Ready",
-                     "The first string of the day: no time yet, so none is drawn; under it, when the beep comes. "
-                     "Blue starts. The timer's name at the foot opens what it can change."),
-                cell(ipsc_standby(), "Standby",
+                     "Nothing timed yet. Blue makes ready. The timer's name opens what it can change."),
+                cell(ipsc_made_ready(), "Made ready",
+                     "Blue once: the timer waits for the officer, whatever the shooter needs. The next press is the "
+                     "start, on the officer's call; under Ready, when the beep comes then. Back undoes it."), gap=80) +
+            row(cell(ipsc_standby(), "Standby",
                      "The officer says Standby as the button is pressed (IPSC 8.3.3). The wait runs (dots, work under "
                      "way); blue cancels it, before the beep only. From Start to the run's end the battery is not "
-                     "drawn: a run never stops for it."), gap=80) +
-            row(cell(ipsc_running(), "The string",
+                     "drawn: a run never stops for it."),
+                cell(ipsc_running(), "The string",
                      "Each shot heard replaces the time: the latest shot, its count and its split. No running clock: "
                      "it would show a time nobody shot. Blue stops listening: in IPSC that is how every string "
-                     "ends, so a press is enough."),
-                cell(ipsc_result(), "The result",
+                     "ends, so a press is enough."), gap=80) +
+            row(cell(ipsc_result(), "The result",
                      "The last shot is the string's time (IPSC 9.2.1); the count says whether every round was heard, "
-                     "the first shot is the draw. Yellow reviews, blue starts the next string."), gap=80) +
-            row(cell(ipsc_review(), "Review",
+                     "the first shot is the draw. Yellow reviews, blue makes ready for the next string."),
+                cell(ipsc_review(), "Review",
                      "Every shot with its split, newest last, opened at the end. Shot 22 was an echo, taken out: its "
                      "row stays, struck, and 23's split runs from 21. A row opens the shot, in every timer. Blue still "
-                     "starts the next string."),
-                cell(ipsc_shot(), "A shot",
+                     "makes ready for the next string."), gap=80) +
+            row(cell(ipsc_shot(), "A shot",
                      "Not a shot takes an echo or a neighbour's shot out of the string, and the time with it; on a "
-                     "shot taken out the same row reads Put back. Nothing asks: it can be undone."), gap=80) +
-            row(cell(ipsc_menu(), "The menu",
-                     "What this timer can change, and which timer this is (a choice of three, board 36.5). Three "
+                     "shot taken out the same row reads Put back. Nothing asks: it can be undone."),
+                cell(ipsc_menu(), "The menu",
+                     "What this timer can change, and which timer this is (board 36.5). Three "
                      "rows a screen, whole rows, the list snaps to them (the unit's rules); the arc at 3 o'clock "
-                     "says there is more: Settings."),
-                cell(ipsc_start_choice(), "A choice",
+                     "says there is more: Settings."), gap=80) +
+            row(cell(ipsc_start_choice(), "A choice",
                      "A full screen of whole rows, the one in use ticked; a tap picks and goes back. Fixed and On the "
-                     "button are for practice: a match is random, 1 to 4 s (IPSC 8.3.3)."), gap=80))
+                     "button are for practice: a match is random, 1 to 4 s (IPSC 8.3.3)."),
+                cell(par_editor(), "Par, for practice",
+                     "One more beep, so many seconds after the start's: a draw or a string to beat. Steps of 0.1 s, a "
+                     "held sign faster; below half a second it is Off. While one is set, Ready says so beside the "
+                     "timer's name."), gap=80))
 
 
 # ---- PRS -------------------------------------------------------------------------------------------------------------
@@ -392,7 +416,15 @@ def prs_ready():
         return _prs_ready()
     inner = (tc(CAP_Y, "Stage time", CAP, CAPTION) + number(mmss(PRS_STAGE)) +
              tc(LINE_Y, "warns at 30 s and 10 s left", CAP, CAPTION) + pill("PRS"))
-    return device(inner, blue="Start")
+    return device(inner, blue="Ready")
+
+
+def prs_made_ready():
+    if sb.SKIN != "standard":
+        return _prs_made_ready()
+    inner = (tc(CAP_Y, "Ready", CAP, CAPTION) + number(mmss(PRS_STAGE)) +
+             tc(LINE_Y, "the beep 1 to 3 s after Start", CAP, CAPTION))
+    return device(inner, yellow="Back", blue="Start")
 
 
 HOLD_STOP = "Hold to stop"      # where a run ends by itself (PRS, the companion), blue stops it only on a 1 s hold
@@ -431,7 +463,7 @@ def prs_time():
            f'align-items:center;gap:14px"><span style="font-size:{CAP}px;color:{CAPTION}">Time</span>'
            f'{tag("1 late")}</div>')
     inner = (top + number(str(h)) + tc(LINE_Y, f"hits of {n} · last {mmss(last, True)}", BODY) + pill("PRS"))
-    return device(inner, yellow="Review", blue="Start")
+    return device(inner, yellow="Review", blue="Ready")
 
 
 def prs_shot_row(i, n, t, hit):
@@ -450,7 +482,7 @@ def prs_review():
     rows = "".join(prs_shot_row(i, n + 1, *PRS[n]) for i, n in enumerate(range(8, 11)))
     n, h = prs_counts(PRS_STAGE)
     inner = menu_title(f"{h} hits of {n}") + rows
-    return device(inner, yellow="Back", blue="Start", status="", svg=scroll_mark(8, 3, 11))
+    return device(inner, yellow="Back", blue="Ready", status="", svg=scroll_mark(8, 3, 11))
 
 
 def prs_shot():
@@ -479,38 +511,40 @@ def prs_menu():
 
 
 def B3():
-    return (proposal(B3_TITLE, "A PRS stage runs against a stage time. The timer counts down where the shooter can "
+    return (approved(B3_TITLE, "A PRS stage runs against a stage time. The timer counts down where the shooter can "
                                "see it (on the barricade by its magnet, or in the officer's hand), warns before the "
                                "end, and calls the time with a long beep. Yellow marks a hit as the spotter calls it. "
                                "Board 36.8 has every state and what each button does in it.") +
             row(cell(prs_ready(), "Ready",
-                     "The stage time, big: the number every PRS stage brief gives. The officer says Stand by as blue "
-                     "is pressed; the beep follows in 1 to 3 s (PRS 3.3.6)."),
-                cell(prs_running(), "The stage",
+                     "The stage time, big: the number every PRS stage brief gives. Blue makes ready."),
+                cell(prs_made_ready(), "Made ready",
+                     "Blue once, as in IPSC; the officer says Stand by as blue is pressed again, and the beep follows "
+                     "in 1 to 3 s (PRS 3.3.6). Back undoes it."), gap=80) +
+            row(cell(prs_running(), "The stage",
                      "The ring is the time left, emptying clockwise: read from the corner of the eye, without the "
                      "figures. Yellow marks the latest shot a hit. Blue stops only on a hold of 1 s: it is the twin "
-                     "of the button pressed on every call, and the stage ends by itself at Time."), gap=80) +
-            row(cell(prs_last(), "The last 10 s",
+                     "of the button pressed on every call, and the stage ends by itself at Time."),
+                cell(prs_last(), "The last 10 s",
                      "Look here: the figures in the filled tag, with the beep's warning. The ring stays white: amber "
-                     "beside the yellow button's Hit would read as the button. The 30 s warning is the beep alone."),
-                cell(prs_time(), "Time",
+                     "beside the yellow button's Hit would read as the button. The 30 s warning is the beep alone."), gap=80) +
+            row(cell(prs_time(), "Time",
                      "The long beep, then the hits, the shots and the last shot's time, the tie-break (PRS 3.7.1). "
                      "A shot up to 0.3 s past the time counts (3.3.11); a later one is kept but said apart: Time, "
-                     "plain, and the tag for what to look at."), gap=80) +
-            row(cell(prs_review(), "Review",
+                     "plain, and the tag for what to look at."),
+                cell(prs_review(), "Review",
                      "Each shot with its time and its call, in words; late marks a shot after the time. A row opens "
-                     "the shot, as in IPSC."),
-                cell(prs_shot(), "A shot",
+                     "the shot, as in IPSC."), gap=80) +
+            row(cell(prs_shot(), "A shot",
                      "The call is a choice of two, the one called ticked; a tap changes it. The spotter sees the last "
                      "impact after the long beep, so that call is put in here. Not a shot takes it out, as in IPSC. "
-                     "Nothing asks: it can be undone."), gap=80) +
-            row(cell(prs_time_editor(), "The stage time",
+                     "Nothing asks: it can be undone."),
+                cell(prs_time_editor(), "The stage time",
                      "The unit's number editor, round: big value, minus and plus of 100 px, a hold repeats; under "
-                     "it, where the time came from. Blue keeps it; Back leaves it as it was, as on the unit."),
-                cell(prs_menu(), "The menu",
+                     "it, its step. Blue keeps it; Back leaves it as it was, as on the unit."), gap=80) +
+            row(cell(prs_menu(), "The menu",
                      "The same menu as IPSC's, with the PRS timer's own rows; then Timer and Settings. The "
-                     "warnings: 30 s and 10 s, 10 s, or none."), gap=80) +
-            row(col(600, head("HIT, AND A SHOT NOT HEARD"),
+                     "warnings: 30 s and 10 s, 10 s, or none."),
+                col(600, head("HIT, AND A SHOT NOT HEARD"),
                     note("Yellow marks the latest shot that is not yet a hit. With none waiting, it adds a shot the "
                          "timer did not hear and marks it: the spotter's call is the record, the microphone only "
                          "helps."),
@@ -519,9 +553,11 @@ def B3():
 
 
 # ---- the beep and the microphone ------------------------------------------------------------------------------------
-# The speaker's level by frequency, as the tone finder would draw it: drawn, not measured.
-SWEEP = [(1.0, -11), (1.4, -8), (1.8, -4.5), (2.2, -1.5), (2.5, 0), (2.8, -1), (3.1, -2.5), (3.4, -4.5), (3.8, -7),
-         (4.2, -9.5), (4.6, -12), (5.0, -14)]
+# The speaker's level by frequency as the timer's own microphone hears it, measured on a StopWatch (2026-12-22), less
+# what an earmuff takes (28 dB at 1 kHz, 5 more an octave): under its loudest, dB
+SWEEP = [(1.01, -4.0), (1.12, -2.8), (1.23, -2.5), (1.35, -4.2), (1.49, -2.9), (1.64, -1.6), (1.81, -0.3), (1.9, 0),
+         (1.99, 0), (2.19, -3.7), (2.42, -6.4), (2.66, -6.1), (2.93, -6.8), (3.23, -7.5), (3.55, -11.2), (3.91, -13.9),
+         (4.2, -16), (5.0, -16)]
 PX0, PX1, PY0, PY1 = 96, 370, 136, 300          # the plot's box on the screen
 
 
@@ -546,7 +582,7 @@ def axis_words():
 
 
 def sound_page():
-    inner = (menu_title("Sound") + list_row(0, "Tone", "2.5 kHz, found") + list_row(1, "Loudness", "Full") +
+    inner = (menu_title("Sound") + list_row(0, "Tone", "1.9 kHz, found") + list_row(1, "Loudness", "Full") +
              list_row(2, "Test the beep"))
     return device(inner, yellow="Back", status="")
 
@@ -557,9 +593,9 @@ def finding():
 
 
 def found():
-    inner = (menu_title("Found") + axis_words() + tc(344, "2.5 kHz", BODY) +
+    inner = (menu_title("Found") + axis_words() + tc(344, "1.9 kHz", BODY) +
              tc(384, "the loudest through muffs", CAP, CAPTION))
-    return device(inner, yellow="Back", blue="Use it", status="", svg=sweep_plot(pick=2.5))
+    return device(inner, yellow="Back", blue="Use it", status="", svg=sweep_plot(pick=1.9))
 
 
 # The bar of what the microphone hears, one look wherever it is drawn: white, what counts (a shot here, the officer's
@@ -635,7 +671,7 @@ def cannot_tell():
 
 
 def B4():
-    return (proposal(B4_TITLE, "A timer is its beep and its ear. The beep goes out at the tone this speaker is "
+    return (approved(B4_TITLE, "A timer is its beep and its ear. The beep goes out at the tone this speaker is "
                                "loudest at through earmuffs, found by the timer itself; the microphone is set to hear "
                                "this bay's shots and not the next bay's, from the range itself. The speaker is small: "
                                "its parts' data give about 87 to 90 dB at 30 cm, against 105 to 110 dB for a dedicated "
@@ -650,7 +686,8 @@ def B4():
                 gap=80) +
             row(cell(found(), "Found",
                      "The peak through muffs, found on this unit. Blue uses it; Back keeps the tone there was. "
-                     "Drawn here, not measured: the real curve is the first test."),
+                     "The curve is one StopWatch's, measured (2026-12-22): 1.9 kHz, some 6 dB louder at a covered ear than "
+                     "the 2.7 kHz it starts with. When the sweep is hardly heard, it says so and keeps the tone."),
                 cell(microphone_page(), "Microphone",
                      "What the microphone hears, live, and the line a shot must reach. The one thing to set "
                      "is the gun; a number would mean nothing to its shooter. The bar sits above the rows that change "
@@ -697,6 +734,29 @@ def settings_page():
     return device(inner, yellow="Back", status="", svg=scroll_mark(0, 3, 5))
 
 
+def screen_page():
+    inner = menu_title("Screen") + list_row(0, "Skin", "Claude") + list_row(1, "Brightness", "80%")
+    return device(inner, yellow="Back", status="")
+
+
+def skin_choice():
+    inner = (menu_title("Skin") + choice_row(0, "Standard", "the timer restarts") + choice_row(1, "Claude", tick=True) +
+             choice_row(2, "DeepSeek", "the timer restarts"))
+    return device(inner, yellow="Back", status="")
+
+
+def off_after():
+    inner = (menu_title("Off after") + choice_row(0, "10 min", "on battery") +
+             choice_row(1, "30 min", "on battery", tick=True) + choice_row(2, "Never"))
+    return device(inner, yellow="Back", status="")
+
+
+def version_page():
+    inner = (menu_title("Version") + tc(104, "owmc-timer-7654321", CAP, CAPTION) + tc(142, "v1.5.0", BODY) +
+             list_row(1, "Install", "v1.6.0") + tc(320, "about a minute, then a restart", CAP, CAPTION))
+    return device(inner, yellow="Back", status="")
+
+
 def station_page():
     icon = (f'<div style="display:flex;justify-content:center;align-items:center;gap:12px">'
             f'{sb.link_line("Linked", "quiet")}</div>')
@@ -720,7 +780,7 @@ def none_heard():
     inner = (tc(CAP_Y, "String 4", CAP, CAPTION) +
              f'<div style="position:absolute;left:0;top:{R - 34}px;width:{D}px;text-align:center">'
              f'{tag("No shots heard", VALUE)}</div>' + pill("IPSC"))
-    return device(inner, yellow="Microphone", blue="Start")
+    return device(inner, yellow="Microphone", blue="Ready")
 
 
 def kept():
@@ -728,7 +788,7 @@ def kept():
         return _kept()
     inner = (tc(CAP_Y, "String 3, kept", CAP, CAPTION) + number("8.41") +
              tc(LINE_Y, "12 shots, then a restart", BODY) + pill("IPSC"))
-    return device(inner, yellow="Review", blue="Start")
+    return device(inner, yellow="Review", blue="Ready")
 
 
 def power_menu():
@@ -743,19 +803,30 @@ def low_battery():
     inner = (tc(CAP_Y, "String 3", CAP, CAPTION) + number(f"{IPSC[-1]:.2f}") +
              tc(LINE_Y, f"{len(IPSC)} shots · first {IPSC[0]:.2f}", BODY) + pill("IPSC"))
     top = f'<div style="position:absolute;left:0;top:18px;width:{D}px;text-align:center">{tag("9%", BODY)}</div>'
-    return device(inner + top, yellow="Review", blue="Start", status="")
+    return device(inner + top, yellow="Review", blue="Ready", status="")
 
 
 def B5():
-    return (proposal(B5_TITLE, "Settings are few: the timer is a timer. And the times it would be wrong to trust "
+    return (approved(B5_TITLE, "Settings are few: the timer is a timer. And the times it would be wrong to trust "
                                "it, drawn so they are seen.") +
             row(cell(settings_page(), "Settings",
-                     "Sound, Microphone, Screen (brightness, stay on while timing, the skin), Power (off "
-                     "after) and Version (the timer's name, Timer- and its number, and Check for an update): the timer's own, "
-                     "under the menu of every timer."),
+                     "Sound, Microphone, Screen, Power and Version: the timer's own, under the menu of every timer. A "
+                     "newer firmware is said on the Version row (v1.6.0 is ready); nothing pops up."),
                 cell(timer_choice(), "Timer",
                      "Which timer this is, the one in use ticked, from the Timer row of every timer's menu. A tap "
                      "picks and goes back; that timer's Ready comes up."),
+                gap=80) +
+            row(cell(screen_page(), "Screen",
+                     "The skin and the brightness, 10 to 100% by tens, seen as it is set. The screen goes dark by itself "
+                     "after 5 minutes in Ready with nothing done, never in a run."),
+                cell(skin_choice(), "The skin",
+                     "A girl is offered when her face is in the timer. A choice restarts it, which reads her face."), gap=80) +
+            row(cell(off_after(), "Power: off after",
+                     "On its battery, in Ready, nothing done for so long: it says Going off for 2 s, and a press keeps it "
+                     "on. On USB it stays on. An empty battery does the same, between strings only."),
+                cell(version_page(), "Version, and the update",
+                     "The timer's name and its firmware. The row checks for an update, installs the one found, with its "
+                     "percent, then restarts; a firmware that fails falls back by itself, as the unit's (ADR-029)."),
                 gap=80) +
             row(col(1280, head("THE BUTTONS"),
                     note("Blue moves the run on, and is the one pressed without looking: Ready, Start, Stop, and at a "
@@ -788,7 +859,7 @@ def zones():
     keep = (f'<circle cx="{R}" cy="{R}" r="{HINT_R - 14}" fill="none" stroke="#5c5c60" stroke-width="2" '
             f'stroke-dasharray="8 8"/>')
     inner = (ipsc_result_inner())
-    return device(inner, yellow="Review", blue="Start", svg=keep)
+    return device(inner, yellow="Review", blue="Ready", svg=keep)
 
 
 def ipsc_result_inner():
@@ -804,7 +875,7 @@ def B1():
              ["Words acted on or warned by", "32 px", "3.0 mm: 16' at 40 cm, the station's rule"],
              ["Every timer's number", "140 px", "13 mm: 22' at 1.5 m, from the rifle; its figures centred on the "
                                                 "screen's centre, on every face"]]
-    return (proposal(B1_TITLE, "The M5Stack StopWatch: a 52 mm round case, a 1.75 inch AMOLED with touch, a yellow "
+    return (approved(B1_TITLE, "The M5Stack StopWatch: a 52 mm round case, a 1.75 inch AMOLED with touch, a yellow "
                                "and a blue button on its upper rim, the red power button low on the left, a speaker "
                                "and a microphone behind, a magnet in the back. Drawn at the screen's real pixels.") +
             row(cell(zones(), "One face for every timer",
@@ -1137,7 +1208,8 @@ def lower_half(c, blue, up_to):
     c.arrow([a, b], line(chip("Review", "yellow")), ((a[0] + b[0]) / 2 - 30 * px, (a[1] + b[1]) / 2 - 30 * py))
     c.arrow([(b[0] + off * px, b[1] + off * py), (a[0] + off * px, a[1] + off * py)], line(chip("Back", "yellow")),
             ((a[0] + b[0]) / 2 + (off + 30) * px, (a[1] + b[1]) / 2 + (off + 30) * py))
-    c.arrow([c.at("review", "t"), c.at(up_to, "b")], line(chip(blue, "blue")),
+    then = line(chip("Ready", "blue"), "then", chip("Start", "blue")) if blue == "Ready" else line(chip(blue, "blue"))
+    c.arrow([c.at("review", "t"), c.at(up_to, "b")], then,
             (C1 + TW / 2 + 12, (RA + TW + LBL + RB) / 2), "l")
     c.arrow([c.at("review", "r", 0.42), c.at("shot", "l", 0.42)], line(chip("tap a row", "touch")),
             ((C1 + TW + C2) / 2, RB + TW * 0.42 - 20))
@@ -1165,10 +1237,14 @@ def run_chart(kind):
         c.face("menu", C0, RB, ipsc_menu(), "The menu", "rows open pages (36.0)")
     cy = RA + TW / 2
     # Ready and Standby
-    c.arrow([c.at("ready", "r", 0.42), c.at("standby", "l", 0.42)], line(chip("Start", "blue")),
-            ((C0 + TW + C1) / 2, cy - 30))
-    c.arrow([c.at("standby", "l", 0.58), c.at("ready", "r", 0.58)], line(chip("Cancel", "blue")),
-            ((C0 + TW + C1) / 2, cy + 30))
+    mid, bw, bh = (C0 + TW + C1) / 2, 124, 58
+    c.text("made", mid - bw / 2, cy - bh / 2 - 22, bw, bh, "Made ready", "36.3" if prs else "36.2")
+    c.arrow([(C0 + TW, cy - 22), c.at("made", "l")], line(chip("Ready", "blue")), (mid - bw / 2 - 30, cy - 74))
+    c.arrow([c.at("made", "r"), (C1, cy - 22)], line(chip("Start", "blue")), (mid + bw / 2 + 28, cy - 74))
+    c.arrow([(mid - 30, cy + bh / 2 - 22), (mid - 30, cy + 40), (C0 + TW, cy + 40)], line(chip("Back", "yellow")),
+            (mid - 74, cy + 58))
+    c.arrow([(C1, cy + 40), (mid + 20, cy + 40), (mid + 20, cy + 72), (C0 + TW, cy + 72)], line(chip("Cancel", "blue")),
+            (mid + 66, cy + 58))
     # the beep starts the run
     c.arrow([c.at("standby", "r"), c.at("run", "l")],
             line(chip(f"the beep, {'1 to 3' if prs else '1 to 4'} s after Start", "event")),
@@ -1185,7 +1261,7 @@ def run_chart(kind):
     end = (line(chip("time up: the long beep", "event"), OR, chip("Stop, held 1 s", "blue")) if prs
            else line(chip("Stop", "blue")))
     c.arrow([c.at("run", "t"), (x_run, top), (x_ready, top), c.at("ready", "t")], end, ((x_run + x_ready) / 2, top))
-    lower_half(c, "Start", "standby")
+    lower_half(c, "Ready", "standby")
     c.loop("shot", line(chip("tap Hit or Miss", "touch")) + line(chip("tap Not a shot", "touch")) if prs
            else line(chip("tap Not a shot", "touch")) + line(chip("tap Put back", "touch")))
     return c.html()
@@ -1194,7 +1270,7 @@ def run_chart(kind):
 def keeps_table():
     rows = [["A run (a string, a stage)", "at the beep; a cancelled wait leaves nothing",
              "each shot heard; Not a shot, a call, in Review", "each shot as it is heard; each change as made",
-             "the first Start of a new day drops the day before (the clock)",
+             "the next Start; 8 hours after the last run it is String 1 again (the clock)",
              "back in Ready with the run as far as heard, said kept"],
             ["A setting", "its default", "a tap; a number on Done", "at once, only if it changed", "never",
              "kept"],
@@ -1215,21 +1291,23 @@ def button_table(rows):
                  widths=[190, 210, 240, 260, 380])
 
 
-IPSC_BUTTONS = [["Ready", "Review (once a string is kept)", "Start", "the name: the menu", "Start"],
+IPSC_BUTTONS = [["Ready", "Review (once a string is kept)", "Ready", "the name: the menu", "Ready"],
+                ["Made ready", "Back", "Start", "-", "Start, on the officer's call; Back"],
                 ["Standby", "-", "Cancel", "-", "the beep (Running), Cancel (Ready)"],
                 ["The string", "-", "Stop", "-", "Stop: the string closes, Ready shows it"],
-                ["Review", "Back", "Start", "a row: the shot", "Back, Start"],
+                ["Review", "Back", "Ready", "a row: the shot", "Back, Ready"],
                 ["A shot", "Back", "-", "Not a shot · Put back", "Back"],
                 ["The menu and its pages", "Back", "Done, Keep, Use it where a page has them", "a row", "Back"]]
-PRS_BUTTONS = [["Ready", "Review (once a stage is kept)", "Start", "the name: the menu", "Start"],
+PRS_BUTTONS = [["Ready", "Review (once a stage is kept)", "Ready", "the name: the menu", "Ready"],
+               ["Made ready", "Back", "Start", "-", "Start, on the officer's call; Back"],
                ["Standby", "-", "Cancel", "-", "the beep (Running), Cancel (Ready)"],
                ["The stage", "Hit", "Stop, held 1 s", "-", "time up (the long beep), or Stop held"],
-               ["Review", "Back", "Start", "a row: the shot", "Back, Start"],
+               ["Review", "Back", "Ready", "a row: the shot", "Back, Ready"],
                ["A shot", "Back", "-", "Hit · Miss · Not a shot", "Back"]]
 
 
 def B8():
-    return (proposal(B8_TITLE, "A timer is always in one state, and the state alone says what the face shows and "
+    return (approved(B8_TITLE, "A timer is always in one state, and the state alone says what the face shows and "
                                "what each button does. An arrow is what moves it on: a button (its chip in the "
                                "button's colour), a touch, or what the timer hears or counts (grey). The faces are "
                                "those of boards 36.2 and 36.3.") +
@@ -1370,14 +1448,14 @@ IPSC_TREE = ttree(
     "IPSC",
     tn("Ready · the result", tch(note="Ready before the first string; then the last shot's time, the count, the "
                                       "first shot"), k="root", board="36.2"),
-    tn("Start (blue)", "",
+    tn("Ready, then Start (blue twice)", "",
        tn("Standby", tch(note="the random wait; Cancel (blue) before the beep")),
        tn("The string", tch(note="each shot heard: its time, the count, the split; Stop (blue)")), k="page"),
-    tn("Review (yellow)", tch(note="every shot and its split; Start (blue)"),
+    tn("Review (yellow)", tch(note="every shot and its split; Ready (blue)"),
        tn("A shot", tch(note="Not a shot · Put back"), k="page"), k="page"),
     tn("The menu (the name at the foot)", "",
        tn("Start", tch("Random 1 to 4 s", "Fixed, 3 s", "On the button", d="Random 1 to 4 s"), k="page"),
-       tn("Par", tch("Off", "a time", d="Off", note="a beep at each par, for practice")),
+       tn("Par", tch("Off", "0.5 to 60 s", d="Off", note="one more beep, for practice"), k="page", board="36.2"),
        tn("Timer", tch("IPSC", "PRS"), k="page", board="36.5"),
        tn("Settings", tch(note="the timer's own; below")), k="page"))
 
@@ -1385,11 +1463,11 @@ PRS_TREE = ttree(
     "PRS",
     tn("Ready · the result", tch(note="the stage time; after: hits of shots, the last shot's time"), k="root",
        board="36.3"),
-    tn("Start (blue)", "",
+    tn("Ready, then Start (blue twice)", "",
        tn("The stage", tch(note="the time left, a ring; shots and hits; Hit (yellow), Stop (blue, held 1 s)")),
        tn("The last 10 s", tch(note="the time in a tag"), cond=True),
        tn("Time", tch(note="the long beep; shots after it said apart")), k="page"),
-    tn("Review (yellow)", tch(note="each shot, its time, its call; Start (blue)"),
+    tn("Review (yellow)", tch(note="each shot, its time, its call; Ready (blue)"),
        tn("A shot", tch("Hit", "Miss", note="the call, ticked; Not a shot"), k="page"), k="page"),
     tn("The menu (the name at the foot)", "",
        tn("Stage time", tch(note="the number editor"), k="page"),
@@ -1440,9 +1518,11 @@ TIMER_SETTINGS_TREE = ttree(
        tn("From the range", tch(note="the bays, 10 s; then one shot here; Keep, or Can't tell them apart"),
           k="page"), k="page",
        board="36.4"),
-    tn("Screen", tch(note="Brightness; Stay on while timing; Skin: Standard, Claude, DeepSeek")),
-    tn("Power", tch(note="Off after: 10 min · 30 min · Never")),
-    tn("Version", tch(note="the timer's name; Check for an update")), board="36.5")
+    tn("Screen", "",
+       tn("Skin", tch("Standard", "Claude", "DeepSeek", d="Standard", note="restarts"), k="page"),
+       tn("Brightness", tch("10 to 100%", d="80%"), k="page"), k="page"),
+    tn("Power", tch("Off after 10 min", "30 min", "Never", d="30 min"), k="page"),
+    tn("Version", tch(note="the timer's name; Check for update, Install, Restart"), k="page"), board="36.5")
 
 STATION_TREE = ttree(
     "In Settings",
@@ -1472,7 +1552,7 @@ TREE_LEGEND = ('<div class="legend">'
 
 
 def B0():
-    return (sb.TREE_CSS + proposal(B0_TITLE, "Two timers on one face, IPSC and PRS, for the officer; each has a "
+    return (sb.TREE_CSS + approved(B0_TITLE, "Two timers on one face, IPSC and PRS, for the officer; each has a "
                                              "menu at the foot of its screen, and the "
                                              "timer's own settings under it. A run is worked on the two buttons "
                                              "alone. A setting is kept the moment it is made; a number and a "
@@ -1534,8 +1614,16 @@ def her_going_off(moving=False):
     return device(motion("off", moving), status="")
 
 
+def _ipsc_idle(moving=False):
+    return device(motion("idle", moving), blue="Ready", status="")
+
+
 def _ipsc_ready(moving=False):
-    return device(motion("ready", moving), blue="Start", status="")
+    return device(motion("ready", moving), yellow="Back", blue="Start", status="")
+
+
+def _prs_made_ready(moving=False):
+    return device(motion("prs_made_ready", moving), yellow="Back", blue="Start", status="")
 
 
 def _ipsc_standby(moving=False):
@@ -1547,7 +1635,7 @@ def _ipsc_running(n=9, moving=False):
 
 
 def _ipsc_result(moving=False):
-    return device(motion("result", moving), yellow="Review", blue="Start", status="")
+    return device(motion("result", moving), yellow="Review", blue="Ready", status="")
 
 
 def _prs_running(at=43.0, moving=False):
@@ -1559,11 +1647,11 @@ def _prs_last(at=82.0):
 
 
 def _prs_time(moving=False):
-    return device(motion("time", moving), yellow="Review", blue="Start", status="")
+    return device(motion("time", moving), yellow="Review", blue="Ready", status="")
 
 
 def her_prs_clean(moving=False):
-    return device(motion("time_clean", moving), yellow="Review", blue="Start", status="")
+    return device(motion("time_clean", moving), yellow="Review", blue="Ready", status="")
 
 
 def _companion_running(at=38.0, moving=False):
@@ -1575,11 +1663,11 @@ def _companion_armed(moving=False):
 
 
 def _kept(moving=False):
-    return device(motion("kept", moving), yellow="Review", blue="Start", status="")
+    return device(motion("kept", moving), yellow="Review", blue="Ready", status="")
 
 
 def _prs_ready(moving=False):
-    return device(motion("prs_ready", moving), blue="Start", status="")
+    return device(motion("prs_ready", moving), blue="Ready", status="")
 
 
 def _companion_idle(moving=False):
@@ -1591,11 +1679,11 @@ def _companion_time(moving=False):
 
 
 def _low_battery(moving=False):
-    return device(motion("low_battery", moving), yellow="Review", blue="Start", status="")
+    return device(motion("low_battery", moving), yellow="Review", blue="Ready", status="")
 
 
 def _none_heard(moving=False):
-    return device(motion("none_heard", moving), yellow="Microphone", blue="Start", status="")
+    return device(motion("none_heard", moving), yellow="Microphone", blue="Ready", status="")
 
 
 def _linking(moving=False):
@@ -1606,7 +1694,7 @@ B10_TITLE = "36.10 Her timer, alive"
 
 
 def B10():
-    return (proposal(B10_TITLE, "In her skin the timer is hers, and alive: on every screen her whole face is the "
+    return (approved(B10_TITLE, "In her skin the timer is hers, and alive: on every screen her whole face is the "
                                 "background, moved by the same engine as on the owner's desktop companion, "
                                 "XiaomanHID's: she blinks, glances about and eases from one expression to the next. "
                                 "Where figures are read over her, her face is dimmed to half. The time is told by "
@@ -1616,9 +1704,9 @@ def B10():
             row(cell(her_hello(True), "Hello",
                      "Starting: the screen fades up on her waking, sleepy, then happy, and her bubble says the "
                      "timer's name. She speaks in a bubble, as on XiaomanHID."),
-                cell(_ipsc_ready(True), "Ready",
-                     "Nothing timed yet: she is the screen, alive, undimmed. Her bubble says Ready and when the beep "
-                     "comes. The timer's name is the tag at the top, under the battery: in her skin it is there on "
+                cell(_ipsc_idle(True), "Ready",
+                     "Nothing timed yet: she is the screen, alive, undimmed. Blue makes ready, and her bubble then says "
+                     "Ready and when the beep comes (36.2). The timer's name is the tag at the top, under the battery: in her skin it is there on "
                      "every screen that has a menu, so the rim stays free for the dial and the wreath."), gap=80) +
             row(cell(_ipsc_standby(True), "Standby: she holds her breath",
                      "Blue pressed: she shuts her eyes and the dark closes in from the rim while the random wait "
@@ -1654,8 +1742,8 @@ def B10():
                      "The timer restarted in a string and kept every shot heard: she is dizzy, then smiles, and the "
                      "string is all there."), gap=80) +
             row(cell(her_going_off(True), "Going off",
-                     "Nothing to time for 10 minutes: she grows sleepy, shuts her eyes, and the screen fades out as "
-                     "XiaomanHID's does."),
+                     "She grows sleepy, shuts her eyes, and the screen fades out as XiaomanHID's does: with these words "
+                     "when the timer goes off, and without them when only its screen goes dark, after 5 minutes."),
                 col(600, head("HER ENGINE, ON THE TIMER"),
                     note("XiaomanHID composes her face from layers (her hair, eyes, brows, mouth, each a part of "
                          "her own picture) and moves them on a 10 ms clock: blinks every 2.5 to 6 s, glances, a head "

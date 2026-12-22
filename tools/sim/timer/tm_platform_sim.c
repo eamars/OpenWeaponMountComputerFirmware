@@ -141,6 +141,10 @@ void tm_platform_buzz(uint32_t ms) {
     fprintf(stderr, "buzz %u ms at %.2f s\n", (unsigned)ms, (double)s_ms / 1000.0);
 }
 
+uint32_t tm_platform_beep_lead_ms(void) {
+    return 0;
+}
+
 void tm_platform_test_beep(void) {
     fprintf(stderr, "test beep at %.2f s\n", (double)s_ms / 1000.0);
 }

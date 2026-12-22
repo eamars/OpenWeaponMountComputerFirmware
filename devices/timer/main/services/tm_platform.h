@@ -22,6 +22,9 @@ uint64_t tm_platform_samples(void);
  * are never reported as sounds */
 void tm_platform_beep(uint32_t hz, uint32_t ms);
 
+/* From a beep asked for to its first sample heard: a beep due at a moment is asked for this much before it */
+uint32_t tm_platform_beep_lead_ms(void);
+
 /* The battery, 0 to 100, or -1 when unknown: evened out over some seconds, as its voltage sags with every beep */
 int tm_platform_battery_pct(void);
 

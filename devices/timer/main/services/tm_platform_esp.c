@@ -45,6 +45,13 @@ void tm_platform_beep(uint32_t hz, uint32_t ms) {
     tm_audio_beep(hz, ms, tm_settings()->loudness == TM_LOUD_HALF ? BEEP_VOLUME / 2 : BEEP_VOLUME, TM_TONE_SQUARE);
 }
 
+/* The amplifier on for 80 ms first, the blocks queued, the air: 110 to 120 ms on every drill of a StopWatch */
+#define BEEP_LEAD_MS    112
+
+uint32_t tm_platform_beep_lead_ms(void) {
+    return BEEP_LEAD_MS;
+}
+
 void tm_platform_test_beep(void) {
     tm_platform_beep(tm_beep_hz(), TM_BEEP_MS);
 }

@@ -23,7 +23,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 OUT = REPO / "docs" / "user_manual" / "build" / "motion"
-PLEX = REPO / "devices" / "station" / "main" / "fonts" / "plex" / "IBMPlexSansCondensed-Medium.ttf"
+PLEX = REPO / "components" / "plex_fonts" / "plex" / "IBMPlexSansCondensed-Medium.ttf"
 D, R = 466, 233
 FPS = 20
 
@@ -51,7 +51,7 @@ IPSC = [1.38, 1.61, 1.84, 2.06, 2.91, 3.14, 3.36, 3.58, 4.27, 4.51, 4.72, 4.95, 
         9.27, 9.49, 9.71, 16.10, 16.39, 16.61, 16.82]
 TAG_BG = "#6b5000"                  # the look-here tag: the same in every skin (station_boards.TAG_BG)
 TURN_S = 20.0                       # the dial: one turn is 20 s from the beep at 12 o'clock
-DIAL_R = 186                        # inside the buttons' words, outside the figures
+DIAL_R = 180                        # inside the buttons' words, outside the figures
 
 
 def font(size):
@@ -305,11 +305,20 @@ def s_hello(args, girl):
     return still(args, girl, [[0, "express", "sleepy"], [1.4, "express", "happy"]], 4.5, draw)
 
 
-def s_ready(args, girl):
+def s_idle(args, girl):
     def draw(img, f, t):
         backdrop(img, f, girl)
         battery(img, girl)
         name_tag(img, girl, "IPSC")
+        bubble(img, girl, "Ready, then Start", 340, 32, tail=-40)
+    return still(args, girl, [[0, "express", "neutral"]], 8, draw)
+
+
+def s_ready(args, girl):
+    """Made ready, by the first press of Blue: the officer's call to Start."""
+    def draw(img, f, t):
+        backdrop(img, f, girl)
+        battery(img, girl)
         bubble(img, girl, "Ready", 292, 48, tail=-40)
         bubble(img, girl, "the beep 1 to 4 s after Start", 370, 24)
     return still(args, girl, [[0, "express", "neutral"]], 8, draw)
@@ -471,6 +480,18 @@ def s_prs_ready(args, girl):
     return number_screen(args, girl, "smile", "PRS", "1:30", "warns at 30 s and 10 s left", "Stage time · 82%", 24)
 
 
+def s_prs_made_ready(args, girl):
+    s = SKIN[girl]
+
+    def draw(img, f, t):
+        backdrop(img, f, girl, DIM)
+        d = ImageDraw.Draw(img, "RGBA")
+        number(d, "1:30", hexrgb(s["ink"]))
+        text(d, 298, "the beep 1 to 3 s after Start", 24, hexrgb(s["cap"]))
+        text(d, CAPTION_Y, "Ready · 82%", 24, hexrgb(s["cap"]))
+    return still(args, girl, [[0.2, "express", "smile"]], 4.5, draw)
+
+
 def s_companion_idle(args, girl):
     return number_screen(args, girl, "smile", "Companion", "1:30", "linked: HUD-1234567", "The rifle's stage time · 82%",
                          24)
@@ -532,7 +553,7 @@ def s_off(args, girl):
                  draw)
 
 
-SCREENS = {"hello": s_hello, "ready": s_ready, "standby": s_standby, "string": s_string, "result": s_result,
+SCREENS = {"hello": s_hello, "idle": s_idle, "ready": s_ready, "prs_made_ready": s_prs_made_ready, "standby": s_standby, "string": s_string, "result": s_result,
            "stage": s_stage, "time_clean": lambda a, g: s_time(a, g, True), "time": lambda a, g: s_time(a, g, False),
            "armed": s_armed, "kept": s_kept, "off": s_off, "prs_ready": s_prs_ready,
            "companion_idle": s_companion_idle, "companion_time": s_companion_time, "low_battery": s_low_battery,

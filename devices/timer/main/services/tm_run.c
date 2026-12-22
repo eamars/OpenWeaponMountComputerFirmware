@@ -230,6 +230,8 @@ static void to_standby(void) {
     start_window();
     uint32_t span = s_run.start_max_ms - s_run.start_min_ms;
     uint32_t wait = s_run.start_min_ms + (span ? tm_platform_random() % (span + 1) : 0);
+    const uint32_t lead = tm_platform_beep_lead_ms();
+    wait = wait > lead ? wait - lead : 0;           /* the beep heard within the window, not asked for in it */
     s_run.state = TM_STATE_STANDBY;
     s_run.standby_until = tm_platform_samples() + (uint64_t)wait * TM_SAMPLE_RATE / 1000;
     s_run.beep_heard_pending = false;
@@ -343,17 +345,21 @@ void tm_run_sound(uint64_t at_sample, float peak_db) {
 /* PRS's warnings, by its setting, and Time: the stage ends there, its late shots still heard 5 s */
 static void prs_tick(void) {
     uint32_t left = s_run.elapsed_ms < s_run.stage_ms ? s_run.stage_ms - s_run.elapsed_ms : 0;
+    const uint32_t lead = tm_platform_beep_lead_ms();       /* each beep heard at its moment, not asked for then */
     tm_warn_t warn = (tm_warn_t)tm_settings()->prs_warnings;
-    if (warn == TM_WARN_30_10 && left <= 30000 && !(s_run.warned & 1) && s_run.stage_ms > 30000) {
+    if (warn == TM_WARN_30_10 && left <= 30000 + lead && !(s_run.warned & 1) && s_run.stage_ms > 30000) {
         s_run.warned |= 1;
         tm_platform_beep(tm_beep_hz(), WARN_BEEP_MS);
     }
-    if (warn != TM_WARN_NONE && left <= 10000 && !(s_run.warned & 2) && s_run.stage_ms > 10000) {
+    if (warn != TM_WARN_NONE && left <= 10000 + lead && !(s_run.warned & 2) && s_run.stage_ms > 10000) {
         s_run.warned |= 2;
         tm_platform_beep(tm_beep_hz(), WARN_BEEP_MS);
     }
+    if (left <= lead && !(s_run.warned & 4)) {              /* Time, called */
+        s_run.warned |= 4;
+        tm_platform_beep(tm_beep_hz(), TIME_BEEP_MS);
+    }
     if (left == 0) {
-        tm_platform_beep(tm_beep_hz(), TIME_BEEP_MS);        /* Time */
         s_run.late_until = s_run.beep_sample + (uint64_t)(s_run.stage_ms + PRS_AFTER_MS) * TM_SAMPLE_RATE / 1000;
         to_ready(true);
     }
@@ -374,7 +380,7 @@ void tm_run_tick(void) {
     s_run.elapsed_ms = ms_since(s_run.beep_sample, now);   /* the clock: read by the face, never a change */
     if (s_run.timer == TM_TIMER_PRS) {
         prs_tick();
-    } else if (tm_settings()->par_ms && !(s_run.warned & 1) && s_run.elapsed_ms >= tm_settings()->par_ms) {
+    } else if (tm_settings()->par_ms && !(s_run.warned & 1) && s_run.elapsed_ms + tm_platform_beep_lead_ms() >= tm_settings()->par_ms) {
         s_run.warned |= 1;
         tm_platform_beep(tm_beep_hz(), TM_BEEP_MS);
     }

@@ -384,3 +384,29 @@ looks off and flashes green is not off but in download mode: two quick presses o
 - Seen on the way: the timer had no address on the network all that evening. The router kept offering it one that
   another device holds, and the timer declines it, as it should. The update was tried on a fixed address, in a build
   that is not kept.
+
+**The tone finder** (Sound, Tone; board 36.4)
+- The speaker sweeps 1 to 5 kHz in 5 s; the curve is drawn as the timer's own microphone hears it, less what an earmuff
+  takes (28 dB at 1 kHz, 5 more an octave), and its top is the pick, to 100 Hz (`services/tm_tone.c`). Use it keeps it.
+- On the StopWatch, on a table: **1.9 kHz**, 4 dB over the 2.7 kHz in use at the microphone and some 6 dB at a covered
+  ear by that sum. The owner has not taken it yet; an ear at a range decides.
+
+**Par** (IPSC's menu, for practice): one more beep 0.5 to 60 s after the start's, heard as no shot; Ready says so while one
+is set. On the PC the beep came 2.50 s after the start's for a par of 2.5.
+
+**A new day:** the first Start 8 hours or more after the last run is String 1 again. It goes by the clock chip, which
+counts from a moment of its own: no time of day is needed. Power off cut the chip's supply, so the power manager is told
+to keep it (its register 0x07, bit 5; some microamperes by the parts' data, not measured). Two offs of 8 s: the clock
+went on, to the second. What is kept of a run has the clock with it, in a new place, so the string kept before this
+update is not shown again.
+
+**Off and on by itself** (`off <s>` on the remote control): the power manager starts the timer again after so many
+seconds, so an off is tested with no hand on it.
+
+**The boards** 36.0 to 36.5, 36.8 and 36.10 are drawn as built, in the three skins: Ready, then Start; Par; the Screen,
+Power and Version pages; the measured curve.
+
+**A fault found by the par: every beep due at a moment came 0.11 s late.** The amplifier is switched on 80 ms before a
+beep, and the blocks and the air take the rest. So PRS's warnings and Time were called 110 to 120 ms late since the first
+build (every drill's log has it), and a random start could pass its 4 s. Shots were never touched: they count from the
+beep as heard. Each beep is now asked for 112 ms ahead, and `timer_drill` fails when Time is called more than 30 ms off.

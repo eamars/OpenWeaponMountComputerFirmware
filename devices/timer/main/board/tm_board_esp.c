@@ -28,6 +28,8 @@ static const char *TAG = "tm_board";
 /* The power manager's registers */
 #define PM1_DEVICE_ID       0x00
 #define PM1_PWR_CFG         0x06        /* bits: 0 charge, 1 DC-DC, 2 LDO, 3 boost, 4 LED */
+#define PM1_HOLD            0x07        /* bit 5: the 3.3 V of the clock and the motion chip kept on while off */
+#define PM1_HOLD_CLOCK      0x20
 #define PM1_I2C_CFG         0x09
 #define PM1_WDT_CNT         0x0A
 #define PM1_SYS_CMD         0x0C
@@ -224,6 +226,7 @@ static bool pmic_start(void) {
     err |= reg_bits(s_pmic, PM1_PWR_CFG, PM1_PWR_ON_BITS, PM1_LED_BIT);
     err |= reg_bits(s_pmic, PM1_GPIO_FUNC0, 0, 0x03 << (PM1_CHARGE_PIN * 2));   /* G2 a plain pin */
     err |= reg_bits(s_pmic, PM1_GPIO_MODE, 0, 1u << PM1_CHARGE_PIN);             /* an input */
+    err |= reg_write(s_pmic, PM1_HOLD, PM1_HOLD_CLOCK);         /* some microamperes: a new day is told by the clock */
     err |= reg_write(s_pmic, PM1_BTN_CFG, PM1_BTN_SETTING);
     err |= reg_write(s_pmic, PM1_BTN_CFG_2, 0x00);
     if (err != ESP_OK) {

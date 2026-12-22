@@ -635,8 +635,8 @@ static void off_after_cb(lv_event_t *e) {
 static void off_after(void) {
     uint8_t v = tm_settings()->off_after;
     tk_title("Off after");
-    tk_choice_row(0, "10 min", "nothing done, on battery", v == TM_OFF_10_MIN, off_after_cb, TM_OFF_10_MIN);
-    tk_choice_row(1, "30 min", "nothing done, on battery", v == TM_OFF_30_MIN, off_after_cb, TM_OFF_30_MIN);
+    tk_choice_row(0, "10 min", "on battery", v == TM_OFF_10_MIN, off_after_cb, TM_OFF_10_MIN);
+    tk_choice_row(1, "30 min", "on battery", v == TM_OFF_30_MIN, off_after_cb, TM_OFF_30_MIN);
     tk_choice_row(2, "Never", NULL, v == TM_OFF_NEVER, off_after_cb, TM_OFF_NEVER);
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
 }
