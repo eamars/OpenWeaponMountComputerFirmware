@@ -1,0 +1,73 @@
+# ADR-035: what is built, what is open, and what comes next
+
+Checked in the code and on a Tab5 on 2026-12-22. This page says what the station does and what it still lacks. The
+decisions, and the proof each part needs before the ADR closes, are in the [README](README.md).
+
+**The goal of this ADR:** one stage of a real match, with its holds, from the station to the dope card on the rifle.
+Today the station plans the whole match, but it has no weather, works out no holds and does not reach the rifle.
+
+## Next
+
+Numbered in the order to build. **1:** the goal needs it. **2:** needed to rely on the station at a match. **3:** better
+to have.
+
+| # | What is missing | Priority | What it waits for |
+|---|---|---|---|
+| 1 | **Weather by hand:** typed on the Weather page, kept over a restart. On the Tab5 every value is a dash and By hand does nothing | 1 | Nothing |
+| 2 | **Weather and wind from the Kestrel:** its readings, the wind of the last ten minutes, Read on the targets page, the Kestrel's state in the top row | 1 | Nothing to build it; a Kestrel, or its emulator, to prove it |
+| 3 | **The resolver's care, shared:** moved out of the unit's `ballistics.c` into `components/`, the same holds before and after | 1 | A rifle unit on a USB cable, to prove it |
+| 4 | **The station's holds:** drop and wind on the stage, the targets, the plan and Send, equal to the unit's to 0.1 mil | 1 | 1 and 3 |
+| 5 | **The unit's memory with Bluetooth on** while it is awake: decides whether its link stays open or opens for each job | 1 | A rifle unit on a USB cable |
+| 6 | **The link's protocol approved** ([link.md](link.md)) | 1 | The owner, best after 5 |
+| 7 | **The unit's screens for the link:** the question before it links, its Station row, Pull from a station, the stage's time | 1 | 5, then drawn, then the owner's approval |
+| 8 | **The link's shared part and the unit's side,** proven with a PC as the station | 1 | 5, 6, 7 and a rifle unit |
+| 9 | **The station's side of the link:** Send reaches the rifle, Waiting for Pull, On the rifle | 1 | 8 |
+| 10 | **End to end:** a stage sent, pulled on the unit, its holds the same on both and its time on the timer | 1 | 4 and 9 |
+| 11 | **The clock sets itself** from the internet when on Wi-Fi. Only the USB console can set it now | 2 | Nothing |
+| 12 | **The log and the weather's record on the card:** the agent can ask for both, and nothing writes them | 2 | Nothing for the log; 2 for the weather |
+| 13 | **A corrected match file against a change made at the match:** kept for the shooter to decide, but no page asks | 2 | A board, then the owner's approval |
+| 14 | **Wi-Fi on battery:** the agent's guide says only while Load a match is open; the station keeps it on | 2 | The owner's decision |
+| 15 | **The first release with the station's files:** until then a station updates only from the local host | 2 | The ADR closed and merged |
+| 16 | **Proofs with hands** (below) | 2 | The owner |
+| 17 | Next on the match page passes a stage that can't be planned; such a stage has no How to shoot | 3 | Nothing |
+| 18 | The agent's name on the screen when it says hello | 3 | A board |
+| 19 | North opens on Rifle, which needs the unit's heading: the ADR after this one | 3 | Nothing, to open on Bearing until then |
+| 20 | Every error in a matchbook reaching the shooter, rehearsed with agents | 3 | Nothing |
+| 21 | The boards drawn from match format 2 | 3 | Nothing |
+
+**Waiting for the owner's decision, not built:** Practice and the dope card (35.13), an IPSC stage's plan (35.14), the
+timer and the squad (35.15), truing from hits (35.16), the ideas (35.17). Settings (35.12) is built on the owner's word,
+its board not yet approved.
+
+**Proofs with hands (16):**
+- the clock over a power-off, and the motion sensor's directions against the station's;
+- gloves, and water on the screen and the keys;
+- a card written while the battery is pulled;
+- the light theme in full sun;
+- the real Kestrel, and a gun sent from the Kestrel LiNK app on a phone;
+- the shared remote control on a rifle unit, over its USB cable;
+- the case on the real kit.
+
+## Built
+
+"On the Tab5" means seen running there; "with" says what was behind it.
+
+| What | Board | Where it has run |
+|---|---|---|
+| The first page, the match's page, a stage as its matchbook page (holds missing) | 35.0, 35.1, 35.2 | On the Tab5, with the rimfire match |
+| Targets: a range typed, a direction, From above; aim with the station; north | 35.3 | On the Tab5; aiming and north not yet tried against the real world |
+| How to shoot, and a stage changed at the match, As printed asking first | 35.10, 35.7 | On the Tab5, the holds missing |
+| Weather and wind | 35.4 | The page only; its values on a PC with made-up readings |
+| Rifles: found by typing, Remove and Put back, Remove for good asking first | 35.5 | On the Tab5 |
+| A rifle from a Kestrel 5700 | 35.5 | On the Tab5, with the Kestrel emulator through the C6 |
+| A rifle from the Kestrel LiNK app | 35.5 | Built; not yet tried on the Tab5 |
+| Load a match, with what the file holds and lacks | 35.6 | On the Tab5 |
+| Files written to break the screens | 35.9 | On a PC |
+| The frame without the rail, in the three skins, her band following the stage | 35.18, 35.20 | On the Tab5 |
+| The keyboard, its two lights, the screen's numpad and keyboard, held keys | 35.8 | On the Tab5, typed on by the owner |
+| Settings: skin, brightness, sleep, Wi-Fi, sound, power, motion sensor, version, the card | 35.12 | On the Tab5 |
+| Wi-Fi set up from the phone; the update over the air, the C6's radio with it | | On the Tab5, from the local host |
+| The agent's interface over Wi-Fi: a match stored, read, changed, removed and put back | | On the Tab5, an agent given only the station's name |
+| The match file, format 2, read and drawn | | On a PC, the owner's 48 files; one on the Tab5 |
+| A drawn page in 80 to 115 ms, a scroll frame in 22 ms, a tap drawing only what it changes | | On the Tab5 |
+| Shared with the unit: the Kestrel service, Wi-Fi, the update, the settings' storage, the remote control's core | | Both devices; the remote control's core not yet on a unit |

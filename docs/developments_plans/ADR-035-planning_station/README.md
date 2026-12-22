@@ -1441,6 +1441,9 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 
 ## How the unit shows it works
 
+What the station does today, what it still lacks, what each open part waits for and which comes next:
+[progress.md](progress.md).
+
 - [x] The owner approves boards 35.0 to 35.11 (2026-12-19).
 - [ ] The owner decides on each proposal, 35.12 to 35.17 (step 8).
 - [ ] What only hands and a real panel judge, each in the owner's hands:
@@ -1476,7 +1479,8 @@ and station pressure. It is the owner's plan to fit one later; it shapes no scre
 - [ ] The rail's content refined, now it stands on the right (the owner, 2026-12-20): drawn, approved, built.
 - [ ] What 35.4, 35.5 and 35.7 name but do not draw (step 4c: a value typed in place, words typed, Add a rifle, the
       question before what can't be undone): drawn, approved, built and measured as the rest. The question and typing
-      in place are drawn in 35.18 and built (typing on the targets page); words typed and Add a rifle are not.
+      in place are drawn in 35.18 and built (typing on the targets page), and Add a rifle is built (step 6); the
+      weather typed by hand is not.
 - [ ] The rifles as the Kestrel's records (the owner, 2026-12-21): 35.5 redrawn and approved; a rifle read from a
       Kestrel 5700, then from Kestrel LiNK, through the unit's code moved into `components/`; its holds from the
       resolver on a Tab5.
