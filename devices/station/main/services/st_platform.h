@@ -188,6 +188,13 @@ void st_platform_version(char out[40]);
 /* The card's room in GB; false with no card */
 bool st_platform_card_space(double *free_gb, double *total_gb);
 
+/* The applications on the card, for the loader to start in the station's place (ADR-035, step 9): how many, their names
+ * in `names`, "M5Stack demo, Planning station". -1 when no loader is in the flash */
+int st_platform_apps(char *names, size_t len);
+
+/* The station closed, the loader's list opened in its place */
+void st_platform_open_apps(void);
+
 /* ---- Wi-Fi and the update (the unit's, shared: components/wifi_service, components/ota_update) ------------------ */
 
 /* Wi-Fi as Settings shows it. state: "off", "setting up" (the phone's app gives it a network), "connecting",

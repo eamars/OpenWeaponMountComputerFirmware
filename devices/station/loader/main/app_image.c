@@ -4,12 +4,14 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "bootloader_common.h"
 #include "esp_app_desc.h"
 #include "esp_flash.h"
 #include "esp_flash_partitions.h"
 #include "esp_heap_caps.h"
 #include "esp_image_format.h"
 #include "esp_log.h"
+#include "esp_partition.h"
 #include "esp_rom_md5.h"
 #include "esp_timer.h"
 #include "st_boot.h"
@@ -56,6 +58,15 @@ static bool table_fit(table_t *t, bool *shortened) {
     return true;
 }
 
+static uint32_t table_end(const table_t *t) {
+    uint32_t end = 0;
+    for (int i = 0; i < t->n; i++) {
+        const uint32_t e = t->row[i].pos.offset + t->row[i].pos.size;
+        end = e > end ? e : end;
+    }
+    return end;
+}
+
 /* The app a table's flash starts with: its factory app, else its first slot */
 static const esp_partition_info_t *table_app(const table_t *t) {
     const esp_partition_info_t *slot = NULL;
@@ -70,13 +81,38 @@ static const esp_partition_info_t *table_app(const table_t *t) {
 
 #define DESC_AT (sizeof(esp_image_header_t) + sizeof(esp_image_segment_header_t))
 
-static bool desc_words(const uint8_t *start, char name[32], char version[32]) {
+/* The one the bootloader would start: the slot an app that updates itself chose, else as table_app */
+static const esp_partition_info_t *flash_app(const table_t *t) {
+    const esp_partition_info_t *choice = NULL;
+    uint32_t slots = 0;
+    for (int i = 0; i < t->n; i++) {
+        const esp_partition_info_t *p = &t->row[i];
+        choice = p->type == PART_TYPE_DATA && p->subtype == PART_SUBTYPE_DATA_OTA ? p : choice;
+        slots += p->type == PART_TYPE_APP && (p->subtype & ~PART_SUBTYPE_OTA_MASK) == PART_SUBTYPE_OTA_FLAG;
+    }
+    esp_ota_select_entry_t two[2];
+    if (!choice || !slots || esp_flash_read(NULL, &two[0], choice->pos.offset, sizeof two[0]) != ESP_OK ||
+        esp_flash_read(NULL, &two[1], choice->pos.offset + SECTOR, sizeof two[1]) != ESP_OK) {
+        return table_app(t);
+    }
+    const int active = bootloader_common_get_active_otadata(two);
+    const uint32_t slot = active < 0 ? 0 : (two[active].ota_seq - 1) % slots;
+    for (int i = 0; i < t->n && active >= 0; i++) {
+        if (t->row[i].type == PART_TYPE_APP && t->row[i].subtype == PART_SUBTYPE_OTA_FLAG + slot) {
+            return &t->row[i];
+        }
+    }
+    return table_app(t);
+}
+
+static bool desc_words(const uint8_t *start, app_file_t *out) {
     const esp_app_desc_t *d = (const esp_app_desc_t *)(start + DESC_AT);
     if (start[0] != ESP_IMAGE_HEADER_MAGIC || d->magic_word != ESP_APP_DESC_MAGIC_WORD) {
         return false;
     }
-    snprintf(name, 32, "%.31s", d->project_name);
-    snprintf(version, 32, "%.31s", d->version);
+    snprintf(out->name, sizeof out->name, "%.31s", d->project_name);
+    snprintf(out->version, sizeof out->version, "%.31s", d->version);
+    memcpy(out->id, d->app_elf_sha256, sizeof out->id);
     return true;
 }
 
@@ -113,25 +149,27 @@ bool app_file_read(const char *path, app_file_t *out) {
         uint8_t start[DESC_AT + sizeof(esp_app_desc_t)] __attribute__((aligned(4)));
         const esp_partition_info_t *app = table_app(&t);
         if (!app || app->pos.offset < out->base || !read_at(f, (long)(app->pos.offset - out->base), start, sizeof start) ||
-            !desc_words(start, out->name, out->version)) {
-            snprintf(out->why, sizeof out->why, "no app in it");
+            !desc_words(start, out)) {
+            snprintf(out->why, sizeof out->why, "There is no application in it");
         } else if (!table_fit(&t, &out->shortened)) {
-            snprintf(out->why, sizeof out->why, "it needs more than the flash has");
+            snprintf(out->why, sizeof out->why, "It needs %.1f MB; there is room for %.1f", table_end(&t) / 1048576.0,
+                     ST_LOADER_MAP / 1048576.0);
         }
     }
     fclose(f);
     return ok;
 }
 
-bool app_flash_read(char name[32], char version[32]) {
+bool app_flash_read(app_file_t *out) {
     static uint8_t raw[ESP_PARTITION_TABLE_MAX_LEN];
     static table_t t;
     uint8_t start[DESC_AT + sizeof(esp_app_desc_t)] __attribute__((aligned(4)));
     if (esp_flash_read(NULL, raw, TABLE_AT, sizeof raw) != ESP_OK || !table_parse(raw, &t)) {
         return false;
     }
-    const esp_partition_info_t *app = table_app(&t);
-    return app && esp_flash_read(NULL, start, app->pos.offset, sizeof start) == ESP_OK && desc_words(start, name, version);
+    memset(out, 0, sizeof *out);
+    const esp_partition_info_t *app = flash_app(&t);
+    return app && esp_flash_read(NULL, start, app->pos.offset, sizeof start) == ESP_OK && desc_words(start, out);
 }
 
 static bool blank(const uint8_t *p, size_t len) {
@@ -179,13 +217,21 @@ static void settings_path(char out[160], const char *app) {
     }
 }
 
+bool app_settings_kept(const char *name) {
+    char path[160];
+    struct stat st;
+    settings_path(path, name);
+    return stat(path, &st) == 0;
+}
+
 /* The settings of the app in the flash, whole into its file (a new one, then in the old one's place); true also when
  * there are none to keep */
 static bool settings_keep(uint8_t *buf) {
     static uint8_t raw[ESP_PARTITION_TABLE_MAX_LEN];
     static table_t t;
-    char name[32], version[32], path[160], part[168];
-    if (!app_flash_read(name, version) || esp_flash_read(NULL, raw, TABLE_AT, sizeof raw) != ESP_OK ||
+    char path[160], part[168];
+    app_file_t app;
+    if (!app_flash_read(&app) || esp_flash_read(NULL, raw, TABLE_AT, sizeof raw) != ESP_OK ||
         !table_parse(raw, &t)) {
         return true;
     }
@@ -193,7 +239,7 @@ static bool settings_keep(uint8_t *buf) {
     if (!p) {
         return true;
     }
-    settings_path(path, name);
+    settings_path(path, app.name);
     snprintf(part, sizeof part, "%s.part", path);
     mkdir("/sdcard/apps/settings", 0775);
     FILE *f = fopen(part, "wb");
@@ -206,7 +252,7 @@ static bool settings_keep(uint8_t *buf) {
         remove(path);
         ok = rename(part, path) == 0;
     }
-    ESP_LOGI(TAG, "%s's settings: %s", name, ok ? "kept" : "not kept");
+    ESP_LOGI(TAG, "%s's settings: %s", app.name, ok ? "kept" : "not kept");
     return ok;
 }
 
@@ -280,7 +326,7 @@ app_result_t app_copy(const app_file_t *app, void (*step)(const app_copy_t *at),
     end = end < ST_LOADER_MAP ? end : ST_LOADER_MAP;
     app_copy_t at = {.total = end - TABLE_AT - SECTOR};
     if (!settings_keep(buf)) {
-        why = APP_SETTINGS;
+        why = APP_KEEP;
         goto end;
     }
     int64_t clock = esp_timer_get_time();
@@ -326,5 +372,92 @@ end:
         fclose(f);
     }
     heap_caps_free(buf);
+    return why;
+}
+
+/* ---- the app in the flash, into a file ----------------------------------------------------------------------------- */
+
+/* A stretch of the file: where in the flash it belongs, and where it is read from */
+typedef struct {
+    uint32_t at, len, from;
+} stretch_t;
+
+/* A data area that belongs in the file: not what the app keeps for itself (its settings, its choice of slot, a dump) */
+static bool area_kept(const esp_partition_info_t *p) {
+    return p->type == PART_TYPE_DATA && p->subtype != PART_SUBTYPE_DATA_WIFI && p->subtype != PART_SUBTYPE_DATA_OTA &&
+           p->subtype != ESP_PARTITION_SUBTYPE_DATA_COREDUMP;
+}
+
+/* How much of an area is used: up to its last sector with anything in it */
+static uint32_t area_used(const esp_partition_info_t *p, uint8_t *buf) {
+    uint32_t used = p->pos.size & ~(uint32_t)(SECTOR - 1);
+    while (used && esp_flash_read(NULL, buf, p->pos.offset + used - SECTOR, SECTOR) == ESP_OK && blank(buf, SECTOR)) {
+        used -= SECTOR;
+    }
+    return used;
+}
+
+app_result_t app_save(const char *path, void (*step)(const app_copy_t *at)) {
+    static uint8_t raw[ESP_PARTITION_TABLE_MAX_LEN];
+    static table_t t;
+    static stretch_t parts[2 + ESP_PARTITION_TABLE_MAX_ENTRIES];
+    esp_image_metadata_t image;
+    char part[160];
+    if (esp_flash_read(NULL, raw, TABLE_AT, sizeof raw) != ESP_OK || !table_parse(raw, &t)) {
+        return APP_FLASH;
+    }
+    const esp_partition_info_t *runs = flash_app(&t), *first = table_app(&t);
+    if (!runs || esp_image_get_metadata(&runs->pos, &image) != ESP_OK || image.image_len > first->pos.size) {
+        return APP_FLASH;
+    }
+    uint8_t *buf = heap_caps_malloc(BLOCK, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    if (!buf) {
+        return APP_MEMORY;
+    }
+    int n = 0;
+    parts[n++] = (stretch_t){FIRST_AT, TABLE_AT + SECTOR - FIRST_AT, FIRST_AT};     /* the bootloader and the table */
+    parts[n++] = (stretch_t){first->pos.offset, image.image_len, runs->pos.offset};
+    for (int i = 0; i < t.n; i++) {
+        const uint32_t used = area_kept(&t.row[i]) ? area_used(&t.row[i], buf) : 0;
+        if (used) {
+            parts[n++] = (stretch_t){t.row[i].pos.offset, used, t.row[i].pos.offset};
+        }
+    }
+    uint32_t end = 0;
+    for (int i = 0; i < n; i++) {
+        end = parts[i].at + parts[i].len > end ? parts[i].at + parts[i].len : end;
+    }
+    snprintf(part, sizeof part, "%s.part", path);
+    FILE *f = fopen(part, "wb");
+    app_copy_t at = {.total = end - FIRST_AT};
+    app_result_t why = f ? APP_DONE : APP_KEEP;
+    const int64_t t0 = esp_timer_get_time();
+    for (uint32_t a = FIRST_AT; a < end && !why;) {
+        const uint32_t len = end - a < BLOCK ? end - a : BLOCK;
+        memset(buf, 0xFF, len);
+        for (int i = 0; i < n && !why; i++) {
+            const uint32_t from = a > parts[i].at ? a : parts[i].at, stop = parts[i].at + parts[i].len;
+            const uint32_t to = a + len < stop ? a + len : stop;
+            if (from < to && esp_flash_read(NULL, buf + (from - a), parts[i].from + (from - parts[i].at), to - from) != ESP_OK) {
+                why = APP_FLASH;
+            }
+        }
+        why = !why && fwrite(buf, 1, len, f) != len ? APP_KEEP : why;
+        a += len;
+        at.done = a - FIRST_AT;
+        step(&at);
+    }
+    if (f && fclose(f) != 0 && !why) {
+        why = APP_KEEP;
+    }
+    if (!why && rename(part, path) != 0) {
+        why = APP_KEEP;
+    }
+    if (why) {
+        remove(part);
+    }
+    heap_caps_free(buf);
+    ESP_LOGI(TAG, "%s: %s %d, %lu bytes in %lld ms", path, why ? "not saved," : "saved", why, (unsigned long)at.done,
+             (esp_timer_get_time() - t0) / 1000);
     return why;
 }

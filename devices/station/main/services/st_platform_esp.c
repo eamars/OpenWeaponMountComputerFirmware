@@ -9,13 +9,17 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
 #include "bsp/esp-bsp.h"
+#include "esp_flash.h"
 #include "esp_heap_caps.h"
+#include "esp_image_format.h"
 #include "nvs.h"
 #include "sys/stat.h"
 #include "st_air.h"
+#include "st_boot.h"
 #include "st_platform.h"
 
 #define NVS_SPACE "station"
@@ -69,6 +73,39 @@ void st_platform_set_setting(const char *name, const char *value) {
     nvs_set_str(h, name, value);
     nvs_commit(h);
     nvs_close(h);
+}
+
+/* ---- the applications the loader can start ------------------------------------------------ */
+
+int st_platform_apps(char *names, size_t len) {
+    static int loader = -1;                     /* in the flash or not: looked for once */
+    if (loader < 0) {
+        uint8_t first = 0;
+        loader = esp_flash_read(NULL, &first, ST_LOADER_APP, 1) == ESP_OK && first == ESP_IMAGE_HEADER_MAGIC;
+    }
+    if (len) {
+        names[0] = 0;
+    }
+    if (!loader) {
+        return -1;
+    }
+    int n = 0;
+    size_t at = 0;
+    DIR *d = opendir(BSP_SD_MOUNT_POINT "/apps");
+    for (struct dirent *e; d && (e = readdir(d));) {
+        const char *dot = strrchr(e->d_name, '.');
+        if (!dot || strcasecmp(dot, ".bin") != 0) {
+            continue;
+        }
+        n++;
+        if (at < len) {
+            at += (size_t)snprintf(names + at, len - at, "%s%.*s", n > 1 ? ", " : "", (int)(dot - e->d_name), e->d_name);
+        }
+    }
+    if (d) {
+        closedir(d);
+    }
+    return n;
 }
 
 /* ---- the card's folders ------------------------------------------------------------------ */

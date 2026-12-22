@@ -13,6 +13,7 @@ typedef struct {
     char path[128];
     char title[64];                 /* as its file is called, without .bin: what the pages say */
     char name[32], version[32];     /* as its build named it */
+    uint8_t id[32];                 /* its build's own mark (its ELF's SHA-256): two files of one version differ in it */
     uint32_t base;                  /* where in the flash the file's first byte belongs */
     uint32_t size;                  /* the file's */
     bool shortened;                 /* its last file area reaches into the loader's place: made shorter */
@@ -27,15 +28,23 @@ typedef struct {
 /* What a file holds; false when it is no firmware */
 bool app_file_read(const char *path, app_file_t *out);
 
-/* The app the flash holds now: false when there is none whole enough to have a name */
-bool app_flash_read(char name[32], char version[32]);
+/* The app the flash holds now, the one it would start: its name, version and mark. False when there is none whole
+ * enough to have a name */
+bool app_flash_read(app_file_t *out);
+
+/* Whether settings an app of this name left are on the card */
+bool app_settings_kept(const char *name);
 
 /* Where the app in the flash keeps its settings (its NVS); false when it has none */
 bool app_flash_settings(uint32_t *at, uint32_t *size);
 
-/* What stopped a copy: the card not answering, a file that holds no app, the flash, the card not taking the settings of
- * the app in the flash (that app is then still whole), memory */
-typedef enum { APP_DONE, APP_CARD, APP_FILE, APP_FLASH, APP_SETTINGS, APP_MEMORY } app_result_t;
+/* What stopped a copy: the card not answering, a file that holds no app, the flash, the card not taking the app in the
+ * flash or its settings (that app is then still whole), memory */
+typedef enum { APP_DONE, APP_CARD, APP_FILE, APP_FLASH, APP_KEEP, APP_MEMORY } app_result_t;
+
+/* The app in the flash into a file, as app_copy takes one: its partition table, the app where a first load puts it
+ * (whichever of its slots it runs from), and its file areas; not its settings, which app_copy keeps by themselves */
+app_result_t app_save(const char *path, void (*step)(const app_copy_t *at));
 
 /* The file into the flash: its table first erased and last written, so a copy cut short holds no app. `step` is told
  * how far it is after each block. `stop_at`: tried as if the card stopped answering at that percent; -1: not */

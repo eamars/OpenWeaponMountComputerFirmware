@@ -15,7 +15,8 @@
  *   --skin NAME before --snap: wear that skin (standard, claude, deepseek) in place of the world's
  *   --match NAME before --snap: that match folder in use in place of the world's (the world file is not changed)
  *
- * "start" is the screen before the first page (35.23), "start/45" an application loading, at 45 percent.
+ * "start" is the screen before the first page (35.23), "start/45" an application loading, at 45 percent. "loader" is the
+ * Tab5's loader (35.24), "loader/alone", no_card, nothing, unsaved, many and not_loaded its other cases (loader_sim.c).
  *
  * A page may be followed by keys pressed once it is open, after a '+': "targets/8+{down}135" opens stage 9's
  * targets, presses the down arrow, then types 135. Keys by name: {up} {down} {left} {right} {enter} {esc} {tab}
@@ -334,6 +335,26 @@ static int start_snap(const char *dir, int percent) {
     return failed;
 }
 
+/* One of the loader's pages, on a screen of its own */
+static int loader_snap(const char *dir, const char *which, const char *keys) {
+    lv_obj_t *station = lv_screen_active(), *s = lv_obj_create(NULL);
+    lv_screen_load(s);
+    sim_loader(which);
+    settle();
+    if (keys) {
+        press(keys);
+        settle();
+    }
+    char path[600], name[64];
+    snprintf(name, sizeof name, "loader_%s%s", which, keys ? "_open" : "");
+    snprintf(path, sizeof path, "%s/%s.png", dir, name);
+    int failed = dead_touch(s, false, name) + save_png(path);
+    lv_screen_load(station);
+    lv_obj_delete(s);
+    printf("%s\n", path);
+    return failed;
+}
+
 /* ---- the agent's interface, for its stand-in (tools/station_api) ------------------------------------------------ */
 
 /* --api: requests on stdin, each a line "METHOD TARGET HOST LENGTH" and its body; each answered on stdout by a line
@@ -436,6 +457,10 @@ int main(int argc, char **argv) {
             }
             if (strncmp(page, "start", 5) == 0) {
                 failed += start_snap(snap, page[5] ? atoi(page + 6) : -1);
+                continue;
+            }
+            if (strncmp(page, "loader", 6) == 0) {
+                failed += loader_snap(snap, page[6] ? page + 7 : "list", keys);
                 continue;
             }
             if (!st_nav_open(page)) {

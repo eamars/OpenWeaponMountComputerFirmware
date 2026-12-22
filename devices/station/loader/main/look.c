@@ -11,15 +11,14 @@
 #include "nvs_flash.h"
 #include "st_theme.h"
 
-#define STATION "OWMCStation"                   /* its build's name, and where it keeps its settings */
-#define STATION_SPACE "station"
+#define STATION_SPACE "station"                 /* where it keeps its settings */
 
 static bool station_skin(char *skin, size_t len) {
-    char name[32], version[32];
+    static app_file_t app;
     esp_partition_t p = {.type = ESP_PARTITION_TYPE_DATA, .subtype = ESP_PARTITION_SUBTYPE_DATA_NVS, .erase_size = 0x1000,
                          .label = "app", .readonly = true};
     p.flash_chip = esp_flash_default_chip;
-    if (!app_flash_read(name, version) || strcmp(name, STATION) != 0 || !app_flash_settings(&p.address, &p.size) ||
+    if (!app_flash_read(&app) || strcmp(app.name, STATION) != 0 || !app_flash_settings(&p.address, &p.size) ||
         nvs_flash_init_partition_ptr(&p) != ESP_OK) {
         return false;
     }

@@ -446,6 +446,14 @@ void st_platform_version(char out[40]) {
     st_copy(out, 40, "v1.5.0 (PC)");
 }
 
+int st_platform_apps(char *names, size_t len) {
+    snprintf(names, len, "M5Stack demo, Planning station, Range logger");
+    return 3;
+}
+
+void st_platform_open_apps(void) {
+}
+
 bool st_platform_card_space(double *free_gb, double *total_gb) {
     *free_gb = 12.4;
     *total_gb = 15.9;

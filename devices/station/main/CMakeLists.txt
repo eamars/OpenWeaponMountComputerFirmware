@@ -7,6 +7,8 @@ set(DEPS lvgl match cjson m5stack_tab5 nvs_flash esp_lvgl_port esp_hosted esp_dr
          esp_io_expander esp_driver_i2c esp_driver_jpeg esp_driver_ledc fatfs esp_driver_ppa esp_lcd esp_lcd_touch
          # Wi-Fi and the update, as the unit's (ADR-035); the C6's radio, carried to put on it
          wifi_service ota_update radio_image
+         # the loader's place in the flash, and the way to it (step 9)
+         st_boot bootloader_support spi_flash
          # the agent's interface over Wi-Fi (st_api_esp.c)
          esp_http_server
          # the ballistic resolver's interface (ADR-023), and its computing part where it is present, as the unit's

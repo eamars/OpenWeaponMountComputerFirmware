@@ -37,7 +37,7 @@ static char *s_reply;
 static size_t s_size;
 static rc_line_fn s_write;
 static void *s_ctx;
-static app_file_t s_list[APPS_MAX];
+static loader_list_t s_list;
 
 static bool reply(bool ok, const char *f, ...) {
     va_list ap;
@@ -143,15 +143,14 @@ static bool cmd_ls(const char *folder) {
 }
 
 static bool cmd_apps(void) {
-    const int n = loader_apps(s_list, APPS_MAX);
-    int at = snprintf(s_reply, s_size, "@ok apps n=%d", n);
-    char name[32], version[32];
-    if (app_flash_read(name, version)) {
-        at += snprintf(s_reply + at, s_size - (size_t)at, " flash=%s/%s", name, version);
-    }
-    for (int i = 0; i < n && at < (int)s_size - 160; i++) {
-        at += snprintf(s_reply + at, s_size - (size_t)at, " %d=%s/%s/%s/%" PRIu32 "%s%s", i, s_list[i].title, s_list[i].name, s_list[i].version,
-                       s_list[i].size, s_list[i].shortened ? "/shortened" : "", s_list[i].why[0] ? "/cannot" : "");
+    loader_read(&s_list);
+    int at = snprintf(s_reply, s_size, "@ok apps n=%d use=%s/%s/%s%s", s_list.n, s_list.has_use ? s_list.use.title : "-",
+                      s_list.use.name, s_list.use.version, !s_list.has_use || s_list.use_saved ? "" : "/not_saved");
+    for (int i = 0; i < s_list.n && at < (int)s_size - 200; i++) {
+        const app_file_t *a = &s_list.other[i].app;
+        at += snprintf(s_reply + at, s_size - (size_t)at, " %d=%s/%s/%s/%" PRIu32 "%s%s%s", i, a->title, a->name, a->version,
+                       a->size, a->shortened ? "/shortened" : "", s_list.other[i].settings ? "/settings" : "",
+                       a->why[0] ? "/cannot" : "");
     }
     return true;
 }
@@ -185,12 +184,13 @@ static bool execute(const char *line, char *out, size_t size, rc_line_fn write, 
     } else if (!strcmp(c, "apps")) {
         return cmd_apps();
     } else if (!strcmp(c, "load") && (argc == 2 || argc == 3)) {
-        const int n = loader_apps(s_list, APPS_MAX), i = atoi(argv[1]);
-        if (i < 0 || i >= n || s_list[i].why[0]) {
+        loader_read(&s_list);
+        const int i = atoi(argv[1]);
+        if (i < 0 || i >= s_list.n || s_list.other[i].app.why[0]) {
             return reply(false, "@err no such app");
         }
-        loader_load(&s_list[i], argc == 3 ? atoi(argv[2]) : -1);
-        return reply(true, "@ok load %s", s_list[i].name);
+        loader_load(&s_list.other[i].app, argc == 3 ? atoi(argv[2]) : -1);
+        return reply(true, "@ok load %s", s_list.other[i].app.title);
     } else if (!strcmp(c, "put") && argc >= 4) {
         return cmd_put(strtoul(argv[1], NULL, 0), strtoul(argv[2], NULL, 0), line + (argv[3] - copy));
     } else if (!strcmp(c, "sum") && argc >= 2) {

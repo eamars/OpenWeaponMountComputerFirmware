@@ -14,6 +14,7 @@ And beside them, JPEGs the station and its loader read whole (st_start.c): <skin
 page (35.23), and for the loader's own pages <girl>_page.jpg, the page with her band (Standard's is its start).
 Regenerate, do not edit.
 """
+import io
 import pathlib
 import sys
 
@@ -122,7 +123,13 @@ def jpeg(img, name):
     y, cb, cr = img.convert("YCbCr").split()
     y = y.point([round(16 + v * 219 / 255) for v in range(256)])
     cb, cr = (c.point([round(128 + (v - 128) * 224 / 255) for v in range(256)]) for c in (cb, cr))
-    Image.merge("YCbCr", (y, cb, cr)).save(path, "JPEG", quality=JPEG_QUALITY, subsampling="4:2:0", progressive=False)     # the P4's decoder's kind
+    out = Image.merge("YCbCr", (y, cb, cr))
+    # the page is one slow shade: at this quality its blocks would show. What is slow is kept whole, the rest as it was
+    trial = io.BytesIO()
+    out.save(trial, "JPEG", quality=JPEG_QUALITY)
+    tables = {k: [1 if i // 8 + i % 8 <= 2 else v for i, v in enumerate(t)]
+              for k, t in Image.open(trial).quantization.items()}
+    out.save(path, "JPEG", qtables=tables, subsampling="4:2:0", progressive=False)     # the P4's decoder's kind
     print(path, f"{path.stat().st_size // 1024} KB")
 
 

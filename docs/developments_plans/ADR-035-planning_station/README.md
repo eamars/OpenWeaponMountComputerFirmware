@@ -439,11 +439,10 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   downwards, so her head is where the band shows it once the page arrives. **Changed in the building:** the ring was drawn
   for every start's last second. What it covered is now done while the panel wakes, so the first page is the first thing
   lit; the ring shows only when the pages are not ready by then.
-- **35.24 Applications** (drawn 2026-12-22, a proposal): the loader's page in the station's frame, the applications a list
-  and the open one beside it, so a tap by mistake opens one and never loads it. The one in use first, with Start; another
-  says how to come back to the list, as it can't itself. The station's way there is one row in Settings, which closes
-  the station and opens the same list: one list, not two. An app in use that the card does not hold is saved there
-  before another takes its place.
+- **35.24 Applications** (approved and built 2026-12-22): the loader's page in the station's frame, the applications a
+  list and the open one beside it, so a tap by mistake opens one and never loads it. The one in use first, with Start, no
+  card needed; another says how to come back to the list, as it can't itself. The station's way there is one row in
+  Settings, which closes the station and opens the same list: one list, not two.
 
 **The frame (35.18, 2026-12-20).** Every page has two parts. **The rail** on the right, 208 px wide: up to four actions,
 the first the page's main action in orange (one or none), built from the page, so it replaces the parts' fixed
@@ -1490,6 +1489,10 @@ rest of it and other makers' firmware can be loaded too.
 - **An app is a whole firmware file** in the card's `apps/`, as `esptool merge-bin` writes one and M5Stack publishes
   its own. Its partition table is erased first and written last, so a copy cut short never looks whole.
 - **An app's settings** go to the card (`apps/settings/`) before another takes its place, and come back with it.
+- **The app in use is never lost:** when the card holds no file of the very same build, it is saved there before another
+  takes its place, 1.6 s for the station. Its file is as `esptool merge-bin` would write it, the app in the first slot
+  whichever it ran from, so it can be put on by a cable too; an older version's file is left as it is. When the card
+  does not take it, nothing is replaced.
 - **Weighed and not taken:** the copy in the bootloader (no room for a card's driver, no screen, ESP-IDF's drivers do
   not run there); two slots with the station always in one (7 MB an app, and no other maker's firmware).
 
@@ -1501,6 +1504,8 @@ rest of it and other makers' firmware can be loaded too.
   file byte for byte. Cut at 0.3, 2, 6 and 11 s, the loader came up each time with the app offered again.
 - M5Stack's demo V1.0 (ESP-IDF 5.5.7) loaded and started, and ran for the 25 s watched; ESP-IDF does not promise that a
   bootloader starts an app of an older ESP-IDF. Then the station again, its settings and its match as they were.
+- The station in use, not on the card, saved and brought back, the flash then the build's own bytes; the same from its
+  second slot, as after an update over Wi-Fi, an older version in the first.
 
 **A start in 3.9 s, not 5.6** (switched on to the first page, the loader in it; the same day):
 - The flash ran as the oldest chips need it, 40 MHz on two lines. A Tab5's chip is v1.0 or later (M5Stack's own firmware
@@ -1527,8 +1532,8 @@ back is started again by Try again and by Applications.
 - Wi-Fi's network is kept on the C6, not in the flash, and is one for every app. An app built on ESP-Hosted 2.x has no
   Wi-Fi on our radio (3.x; ESP-Hosted's migration guide).
 
-**Still to do:** the owner's hands (below); the loader's list and the station's way to it, drawn first; the card made
-sure to hold the app about to be replaced; the loader in the release and in CI; the station's card tried again.
+**Still to do:** the owner's hands (below); the loader in the release and in CI; the station's card tried again; a card
+that is full or taken out while the app in use is saved, not tried yet.
 
 ## How the unit shows it works
 

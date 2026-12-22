@@ -35,8 +35,7 @@ to have.
 | 19 | ~~North opens on Rifle~~: it opens on Bearing since 2026-12-22, and Rifle says it is not connected; lining up with the rifle is the ADR after this one | | |
 | 20 | Every error in a matchbook reaching the shooter, rehearsed with agents | 3 | Nothing |
 | 21 | The boards drawn from match format 2 | 3 | Nothing |
-| 22 | **The loader's list, and the station's way to it** (35.24): the loader works; its list is plain, and the station has no Applications yet | 2 | The owner's approval: board 35.24 |
-| 23 | **The loader finished:** the card made sure to hold the app about to be replaced; the loader in the release and in CI | 2 | 22 |
+| 23 | **The loader finished:** in the release and in CI; a full card, or one taken out while the app in use is saved, tried | 2 | Nothing |
 | 25 | The station's card tried again when it refuses its first start, after a crash in the middle of a read | 2 | Nothing |
 | 26 | The radio put on the C6 only when it changed: today one built again counts as another, unchanged or not, so an update may take 14 s more and a second restart | 2 | Nothing |
 | 27 | The screen's two fixed waits at a start (1.3 s), in M5Stack's board support | 3 | Nothing |
@@ -83,6 +82,7 @@ its board not yet approved.
 | The start: the first page lit in 3.9 s; the ring or a bar while there is something to wait for (a new radio, an app loading), in the three skins | | On the Tab5; the ring on a PC |
 | The screen's light fades: to dark after Sleep after, on waking, at the start, to a new brightness | | On the Tab5, its level read every 25 ms; the look is the owner's to judge |
 | The loader: apps from the card, the station and M5Stack's demo; a copy cut short recovered; each app's settings kept | | On the Tab5 |
+| Applications: the loader's list with each app's details, the station's row in Settings that opens it, the app in use saved to the card before another takes its place | | On the Tab5, in Standard; the other skins, no card and nothing to start on a PC |
 | The match file, format 2, read and drawn | | On a PC, the owner's 48 files; one on the Tab5 |
 | A drawn page in 80 to 115 ms, a scroll frame in 22 ms, a tap drawing only what it changes | | On the Tab5 |
 | Shared with the unit: the Kestrel service, Wi-Fi, the update, the settings' storage, the remote control's core | | Both devices; the remote control's core not yet on a unit |

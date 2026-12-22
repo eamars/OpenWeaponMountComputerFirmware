@@ -19,9 +19,9 @@
 static const char *const SKIN_KEYS[ST_SKINS] = {"standard", "claude", "deepseek"};
 static const char *const SKIN_NAMES[ST_SKINS] = {"Standard", "Claude", "DeepSeek"};
 
-enum { G_SCREEN, G_NETWORK, G_SOUND, G_POWER, G_MOTION, G_STATION, G_CARD, G_COUNT };
+enum { G_SCREEN, G_NETWORK, G_SOUND, G_POWER, G_MOTION, G_STATION, G_CARD, G_APPS, G_COUNT };
 static const char *const GROUPS[G_COUNT] = {"Screen", "Wi-Fi and update", "Sound", "Power", "Motion sensor",
-                                            "This station", "The card"};
+                                            "This station", "The card", "Applications"};
 static int s_open = G_SCREEN;
 
 static int setting_int(const char *name, int otherwise) {
@@ -180,6 +180,9 @@ static void group_line(int g, char *out, size_t len) {
         break;
     case G_STATION:
         snprintf(out, len, "time, version");
+        break;
+    case G_APPS:
+        snprintf(out, len, "%d on the card", st_platform_apps(NULL, 0));
         break;
     default:
         if (st_platform_card_space(&free_gb, &total_gb)) {
@@ -343,6 +346,23 @@ static void build_card(lv_obj_t *scr) {
     }
 }
 
+static void open_apps_tap(void *arg) {
+    (void)arg;
+    st_platform_open_apps();
+}
+
+/* The station is one of the applications the Tab5 can run; the others are picked in the loader's list (35.24) */
+static void build_apps(lv_obj_t *scr) {
+    char names[160];
+    const int n = st_platform_apps(names, sizeof names);
+    st_value_box(scr, ST_DETAIL_X, ROW_Y(0), ST_DETAIL_W, "In use", "Planning station");
+    st_value_box(scr, ST_DETAIL_X, ROW_Y(1), ST_DETAIL_W, "On the card", n > 0 ? names : "None");
+    st_text(scr, ST_DETAIL_X + 20, ST_BODY_Y + 240, ST_DETAIL_W - 40,
+            "The station closes, and the list of applications opens in its place.", ST_CAP, st_c->caption,
+            LV_TEXT_ALIGN_LEFT, 0);
+    st_on_tap(st_action(scr, 0, 1, "Open the list", NULL, false), open_apps_tap, NULL);
+}
+
 /* Power and the motion sensor change as they are read: their values redraw each second while one is open */
 static void live_step(lv_timer_t *t) {
     (void)t;
@@ -358,7 +378,8 @@ static void build_settings(lv_obj_t *scr, int arg) {
     st_frame(scr, "Settings", ST_FRAME_BACK);
     lv_obj_t *list = st_list(scr, ST_BODY_Y, st_list_foot(1));     /* one action at most, right of it */
     lv_obj_t *open_row = NULL;
-    for (int g = 0; g < G_COUNT; g++) {
+    const int groups = st_platform_apps(NULL, 0) < 0 ? G_APPS : G_COUNT;       /* the last only with a loader to open */
+    for (int g = 0; g < groups; g++) {
         char line[48];
         group_line(g, line, sizeof line);
         lv_obj_t *r = st_list_row(list, g, GROUPS[g], line, false, g == s_open);
@@ -373,6 +394,7 @@ static void build_settings(lv_obj_t *scr, int arg) {
     case G_POWER: build_power(scr); break;
     case G_MOTION: build_motion(scr); break;
     case G_STATION: build_station(scr); break;
+    case G_APPS: build_apps(scr); break;
     default: build_card(scr); break;
     }
     if (s_open == G_POWER || s_open == G_MOTION || s_open == G_NETWORK) {

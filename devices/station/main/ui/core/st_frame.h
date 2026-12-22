@@ -9,6 +9,7 @@
 #include <stdbool.h>
 
 #include "lvgl.h"
+#include "st_list.h"
 
 enum {
     ST_FRAME_BACK = 1 << 0,     /* Back and the page's name: every page but the first */
@@ -40,9 +41,6 @@ void st_frame_begin_part(int part);
  * walks the normal path. A page gives its actions in the order it is worked, the next step usually last. */
 lv_obj_t *st_action(lv_obj_t *scr, int i, int n, const char *label, const char *sub, bool next);
 
-/* Where action i of n stands, from the left: for a state shown in an action's place (Waiting) */
-int st_action_x(int i, int n);
-
 /* Where a list at the content's left ends with a page's n actions: above them where they reach under it, else at the
  * body's foot */
 int st_list_foot(int n);
@@ -53,19 +51,6 @@ lv_obj_t *st_glass(lv_obj_t *parent, int x, int y, int w, int h);
 /* A picture's surface (a stage drawn from above, the wind's ring): a lighter shade of the page, never a white box */
 void st_raised(lv_obj_t *obj);
 
-/* A list or a grid that scrolls up and down (35.18): its rows are its children, placed by x and y. Beside it, at
- * bar_x, where it stands: shown only while its rows don't fit. Give it to st_nav_list once its rows are in. */
-lv_obj_t *st_scroller(lv_obj_t *parent, int x, int y, int w, int h, int bar_x);
-
-/* A list beside its open row's detail (35.18), from top to bottom (the body's foot, or above the page's actions where
- * they reach under it): its rows by st_list_row */
-lv_obj_t *st_list(lv_obj_t *scr, int top, int bottom);
-
-/* Row i of a list: its words and a second line (or NULL), a tick when chosen or in use, filled when open */
-lv_obj_t *st_list_row(lv_obj_t *list, int i, const char *words, const char *sub, bool ticked, bool open);
-
-/* A label in the detail, 72 px high: its words at a size (a tag when tag), and under them a second line (or NULL) */
-lv_obj_t *st_label(lv_obj_t *parent, int x, int y, int w, const char *words, int size, const char *sub, bool tag);
 
 /* The numpad (35.18), over the content at the right while the keyboard is missing: at its top what is typed, its
  * name and its value so far; then the keys, each sent to key() as the keyboard's would be: the digits, '-', '.',

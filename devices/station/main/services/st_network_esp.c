@@ -9,6 +9,7 @@
 #include "esp_system.h"
 #include "firmware_check.h"
 #include "ota_update.h"
+#include "st_boot.h"
 #include "st_c6.h"
 #include "st_platform.h"
 #include "wifi.h"
@@ -84,4 +85,9 @@ void st_platform_update_install(void) {
 void st_platform_restart(void) {
     firmware_check_restart_asked();
     esp_restart();
+}
+
+void st_platform_open_apps(void) {
+    st_boot_ask_loader();
+    st_platform_restart();
 }

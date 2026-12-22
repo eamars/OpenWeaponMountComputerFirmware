@@ -1659,6 +1659,8 @@ FIRST_TREE = ttree(
        tn("Screen", kit.tch("Light", "Dark", note="Skin; Brightness; Sleep after")),
        tn("This station", rail_of("Check")),
        tn("The card"),
+       tn("Applications", rail_of("Open the list") + kit.tch(note="the station closes, the loader's list opens"),
+          board="35.24"),
        tn("The squad's units", rail_of("Update", main="Update"), k="todo", cond=True, board="35.17 proposal"),
        k="todo", board="35.12 proposal"))
 
@@ -1983,7 +1985,7 @@ APPS_SETTINGS = [("Power", "82% • on battery"), ("Motion sensor", "the station
 
 def settings_apps():
     detail = (value_box(DX, BODY_Y, DW, "In use", "Planning station") +
-              value_box(DX, BODY_Y + 112, DW, "On the card", "M5Stack demo, Range logger") +
+              value_box(DX, BODY_Y + 112, DW, "On the card", "M5Stack demo, Planning station, Range logger") +
               words_at(BODY_Y + 240, "The station closes, and the list of applications opens in its place."))
     return settings_framed("Applications", detail, [("Open the list", "", False)], rows=APPS_SETTINGS,
                            scrolled=(3 / 8, 5 / 8))
@@ -2001,7 +2003,7 @@ def B24():
              ("THEN THE NEW ONE", boot_screen("Loading", "M5Stack demo", 15, "V1.0"))]
     grid = (f'<div style="display:flex;flex-wrap:wrap;gap:28px 40px;width:1280px">'
             f'{"".join(kit._half(t, scr) for t, scr in pairs)}</div>')
-    return (proposal(B24_TITLE, "The applications on the card: one tap opens one, a second loads it. The list opens from "
+    return (title(B24_TITLE, "The applications on the card: one tap opens one, a second loads it. The list opens from "
                                 "the station's Settings, and when the Tab5 is switched on with a finger on the screen.") +
             row(col(1280, frame_label("THE LIST, AS IT OPENS: THE ONE IN USE"),
                     apps_framed("Planning station", app_in_use(), [("Start", "", True)])), top=28) +
