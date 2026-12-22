@@ -1,7 +1,7 @@
 # ADR-037: the Companion, the shot timer linked to the rifle unit and the station
 
 Status: **Draft**, not approved, and **waiting: it starts once ADR-035 and ADR-036 are both closed** (the owner,
-2026-12-22). Moved out of [ADR-036](../ADR-036-shot_timer/README.md), which is the shot timer on its own.
+2026-12-22). ADR-036 was closed on 2026-12-23, its checks at a range left to ADR-035, so it waits for ADR-035. Moved out of [ADR-036](../ADR-036-shot_timer/README.md), which is the shot timer on its own.
 
 ## What we want
 
@@ -27,7 +27,7 @@ planning station. The officer's timer stays the official one.
 | ADR-035, the station | The link itself: its messages (`components/owmc_link`), tried between the station and the unit | Built 2026-12-22 for the stage and the card, with `link_service` and `bt_host` ([link.md](../ADR-035-planning_station/link.md)); the timer's own messages are not |
 | | The unit's memory with one link open, measured (its step 6) | Measured: there is room for the link to stay open while the unit is awake; two links at once, not yet |
 | | A PC that plays the timer on the link (`link_run.py`), to prove the unit's side | It plays a station; a timer, not written |
-| ADR-036, the timer | A timer whose beep and listening have passed at a range | Built, not yet at a range |
+| ADR-036, the timer (closed 2026-12-23) | A timer whose beep and listening have passed at a range | Built; the range is ADR-035's now |
 | | Its firmware updated over the air, so a fix to the link reaches it | Built, from the local host; no release carries it yet |
 
 Neither of them waits for this one: ADR-035 leaves the timer's part of the link out, and ADR-036 closes without it.

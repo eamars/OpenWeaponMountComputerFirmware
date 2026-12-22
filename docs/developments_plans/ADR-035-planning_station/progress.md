@@ -43,10 +43,29 @@ to have.
 | 30 | ~~What the check found missing~~ built 2026-12-22, board 35.26 (below) | | |
 | 31 | **Line up with the rifle** (the unit's `heading`): North offers it and says the rifle can't say yet | 2 | The next ADR, as [link.md](link.md) has it |
 | 32 | **The link and the battery:** what the open link costs the unit; two hours on battery, linked and not | 1 | The unit on battery, with the owner |
+| 33 | **The shot timer at a range**, from ADR-036 (below) | 2 | A range, with the owner (parked by the owner, 2026-12-23) |
+| 34 | **The shot timer in the owner's hands**, from ADR-036 (below): its network from a phone, off by itself on its battery | 2 | The owner |
 
 **Waiting for the owner's decision, not built:** Practice and the dope card (35.13), an IPSC stage's plan (35.14), the
 timer and the squad (35.15), truing from hits (35.16), the ideas (35.17). Settings (35.12) is built on the owner's word,
 its board not yet approved.
+
+**The shot timer (33, 34).** Taken over from [ADR-036](../ADR-036-shot_timer/README.md), closed 2026-12-23 with the timer
+built and proven at the desk. What it needs from here on is in the owner's reach without a new build: the line a shot must
+reach, how far apart two shots are, the beep's tone and loudness are all set on the timer.
+- At a range, against a commercial timer on the same strings: the last shots' times agree within a hundredth.
+- Shots of a known number are counted right: unsuppressed, suppressed, a .22 rifle, a suppressed .22, as they come. The
+  last two guns' lines (-20 and -32 dB) are estimates: write down the ones that work, and they become the guns' own.
+- The next bay's shots are not counted; an echo is not either (Shots at least).
+- The beep is heard at the shooter's place through passive and through electronic earmuffs, at 2.7 kHz and at the
+  1.9 kHz the finder picks (Sound, Tone); its level at 1 m and at the shooter's ear, if there is a meter. Too quiet, the
+  way out is a louder beeper on the StopWatch's port, or its vibration for the officer.
+- Then one decision: whether From the range (board 36.4: the line found from the bays' shots and one here) is still
+  wanted now that the line is set by hand. If not, its board goes.
+- At home: Forget network, then a phone gives the timer its network from the Set-up code page.
+- At home: unplugged and left alone it goes off after 30 minutes; and on an empty battery by itself. Both seen on a PC
+  only.
+- Not measured, and nothing waits for it: how long its battery lasts.
 
 **Proofs with hands (16):**
 - the clock over a power-off, and the motion sensor's directions against the station's;

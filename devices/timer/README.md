@@ -1,6 +1,6 @@
 # The shot timer
 
-The shot timer's firmware (ADR-036, a draft): an M5Stack StopWatch, the device of the kind `timer` on the OWMC link
+The shot timer's firmware (ADR-036): an M5Stack StopWatch, the device of the kind `timer` on the OWMC link
 (ADR-035; its part of that link is ADR-037). Its own ESP-IDF project, with the shape of every device (AGENTS.md).
 
 - `main/board`: the StopWatch's power manager and expander, its panel and touch, its buttons.

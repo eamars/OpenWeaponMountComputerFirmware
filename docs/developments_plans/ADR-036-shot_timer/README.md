@@ -1,6 +1,6 @@
 # ADR-036: a shot timer on the M5Stack StopWatch
 
-Status: **Open**, approved 2026-12-22. Boards 36.0 to 36.5, 36.8 and 36.10 are its spec (36.6, 36.7 and 36.9 are ADR-037's proposals); 36.8 draws every state, what each button does in it, and what the timer keeps. What is built is in [progress.md](progress.md), what is left at the end of this page.
+Status: **Built**, approved 2026-12-22, closed by the owner 2026-12-23 with the timer built and proven at the desk; its checks at a range and in the owner's hands are [ADR-035](../ADR-035-planning_station/progress.md)'s (33 and 34 there). Boards 36.0 to 36.5, 36.8, 36.10 and 36.11 are its spec (36.6, 36.7 and 36.9 are ADR-037's proposals); 36.8 draws every state, what each button does in it, and what the timer keeps. What was built and measured is in [progress.md](progress.md).
 
 ## What we want
 
@@ -274,6 +274,9 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
    A StopWatch is at hand since 2026-12-21 ([progress.md](progress.md)). It is measured on its battery or while it
    charges: on USB with its battery full it whines, whatever firmware runs.
 
+   The curve is measured (2026-12-22). The rest needs a range and is ADR-035's since 2026-12-23: the timer was built
+   without waiting for it, with what a range may call for set by hand on it.
+
    Each gives a verdict. If the beep is too quiet, the fallback is a louder beeper on the HY2.0 port, or the vibration
    for the officer. That is drawn only if needed.
 4. **Where the code goes, and the screens on a PC first** (proposed 2026-12-21; started at the owner's asking the
@@ -317,33 +320,25 @@ SG Timer 2 and GO, Kestrel KST1000, and the wrist timers (SHOTSYNC, Garmin apps)
 5. **Built in order, each proven on the device:**
    - the IPSC timer: the beep and the shots on one codec clock, each string kept across a restart;
    - the PRS timer;
-   - Sound and Microphone, with the tone finder and the setting from the range.
+   - Sound and Microphone, with the tone finder; the line set by gun and by hand, not yet from the range (below).
 
 ## How the device shows it works
 
-- Against a commercial timer on the same strings, the times of the last shots agree within a hundredth.
-- A string with a known number of shots is counted right, and the next bay's shots are not counted, or the timer says
-  it cannot tell them apart.
-- The beep is heard through passive and electronic earmuffs at the shooter's place.
-- A restart in the middle of a string keeps the shots heard so far.
+- [x] Its times, against its own clicks played at known moments: 35 shots, each 1 ms from its click, and Time called
+      10 ms early (`timer_drill`, 2026-12-23).
+- [x] A press of its own buttons is never a shot; claps and hits of a hand are counted (`timer_hands`, 2026-12-22).
+- [x] A restart in the middle of a string keeps the shots heard so far (`timer_keep`).
+- [x] No sound is lost, with Wi-Fi joining and a PC on its cable included (progress.md, The sound lost now and then).
+- [x] An update over Wi-Fi is found, installed and kept.
 
-## What is left before it closes
+## Left to ADR-035
 
-Built and proven on the StopWatch ([progress.md](progress.md)): everything on boards 36.0 to 36.5, 36.8, 36.10 and
-36.11 but From the range.
+The owner, 2026-12-23: "I'm happy to close, and handle the rest in the ADR-035." Listed there, each with what passes: at a
+range, its times against a commercial timer's, a known number of shots counted for each gun, the next bay's not, the
+beep through earmuffs; in the owner's hands, its network from a phone, and off by itself on its battery.
 
-**The unit's settings the timer lacked** (the owner asked for the check and approved board 36.11, 2026-12-22):
-[settings.md](settings.md) holds every row of the unit's against the timer's. Six belonged on it and are built. Left: a
-phone giving the timer its network from the new Set-up code page, which only the owner's hands can do.
-
-**On its battery:** left alone unplugged, the timer goes off by itself after 30 minutes, and on an empty battery; both seen
-on the PC only.
-
-**At a range, the owner holding it** (step 3)
-- The beep: its level at 1 m and at the shooter's ear, at 2.7 kHz and at the 1.9 kHz the finder picks, and heard through
-  passive and electronic earmuffs.
-- The shots: the lines for a suppressed rifle, a .22 rifle and a suppressed .22; the next bay's shots; the times against
-  a commercial timer. Then From the range (36.4), or the reason it is not worth building.
+**From the range** (board 36.4) is not built. The line is set by hand since 2026-12-23, beside the bar that shows each
+sound, which does its job with one shot more. Whether it is still wanted is decided after the range, there.
 
 Its files are in every release from the next one on, both girls' faces in the package for a first flash (the owner,
 2026-12-22). Until that release is published its updates come from the local host only.

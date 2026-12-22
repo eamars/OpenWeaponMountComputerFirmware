@@ -517,3 +517,8 @@ line where rows disappeared.
   whose turned letters took 5 ms of every frame. Each such word is now drawn once, as a picture. A whole frame with her
   is 35 ms, 39 before.
 - `timer_drill` PASS on this build: 35 shots, each 1 ms from its click.
+
+## 2026-12-23: closed
+
+Closed by the owner: "I'm happy to close, and handle the rest in the ADR-035." The last build is on the owner's StopWatch.
+What was not seen on it, or not at a range, is ADR-035's now (its progress.md, 33 and 34), so nothing here is open.
