@@ -4,8 +4,8 @@ Checked in the code and on a Tab5 on 2026-12-22. This page says what the station
 decisions, and the proof each part needs before the ADR closes, are in the [README](README.md).
 
 **The goal of this ADR:** one stage of a real match, with its holds, from the station to the dope card on the rifle.
-Today the station plans the whole match and has the weather and the wind, by hand or from a Kestrel, but it works out no
-holds and does not reach the rifle.
+Reached 2026-12-22, at the desk: a stage sent from the Tab5 and pulled on owmc-3861330, its holds the same on both. Not yet
+at a range, nor with the rifle's unit on its battery.
 
 ## Next
 
@@ -30,7 +30,7 @@ to have.
 | 14 | **Wi-Fi on battery:** the agent's guide says only while Load a match is open; the station keeps it on | 2 | The owner's decision |
 | 15 | **The first release with the station's files:** until then a station updates only from the local host | 2 | The ADR closed and merged |
 | 16 | **Proofs with hands** (below) | 2 | The owner |
-| 17 | A stage that can't be planned has no How to shoot (Next passes it since 2026-12-22) | 3 | 4 |
+| 17 | A stage that can't be planned has no How to shoot (Next passes it since 2026-12-22) | 3 | Nothing |
 | 18 | The agent's name on the screen when it says hello | 3 | The owner's approval: board 35.22 |
 | 19 | ~~North opens on Rifle~~: it opens on Bearing since 2026-12-22, and Rifle says it is not connected; lining up with the rifle is the ADR after this one | | |
 | 20 | Every error in a matchbook reaching the shooter, rehearsed with agents | 3 | Nothing |
