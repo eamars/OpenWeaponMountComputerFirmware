@@ -32,7 +32,7 @@ static const char *TAG = "tm_board";
 #define PM1_GPIO_FUNC0      0x16
 #define PM1_VBAT_L          0x22
 #define PM1_VIN_L           0x24
-#define PM1_BTN_STATUS      0x48        /* bit 0: the red button down now */
+#define PM1_BTN_STATUS      0x48        /* bit 0: the red button down now; bit 7: pressed since last read */
 #define PM1_BTN_CFG         0x49
 /* What the manager itself does with the red button. It keeps this through a restart, so it is set at every start:
  * a double press (two within 250 ms) still switches off, the one way out when the firmware has stopped; one press does
@@ -236,9 +236,17 @@ tm_board_power_t tm_board_power(void) {
     return p;
 }
 
-bool tm_board_power_button_down(void) {
+bool tm_board_power_button(bool *pressed) {
     uint8_t v = 0;
-    return s_pmic_ok && reg_read(s_pmic, PM1_BTN_STATUS, &v, 1) == ESP_OK && (v & 0x01);
+    if (!s_pmic_ok || reg_read(s_pmic, PM1_BTN_STATUS, &v, 1) != ESP_OK) {
+        v = 0;
+    }
+    *pressed = v != 0;
+    return (v & 0x01) != 0;
+}
+
+esp_err_t tm_board_led(bool high) {
+    return s_pmic_ok ? reg_bits(s_pmic, PM1_PWR_CFG, high ? 0x10 : 0, high ? 0 : 0x10) : ESP_ERR_INVALID_STATE;
 }
 
 void tm_board_power_off(void) {

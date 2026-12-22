@@ -13,6 +13,7 @@
 #include "plex_fonts.h"
 #include "her_view.h"
 #include "tm_kit.h"
+#include "tm_platform.h"
 #include "tm_pages.h"
 #include "tm_run.h"
 #include "tm_settings.h"
@@ -215,6 +216,80 @@ static void prs(const tm_run_t *r) {
     tk_hints("Review", TK_JOB_REVIEW, "Ready", TK_JOB_RUN);
 }
 
+/* ---- the screen dark while nothing is done ---------------------------------------------------------------------------- */
+
+static uint32_t s_idle_ms = TM_IDLE_MS;
+static lv_obj_t *s_night;               /* over everything while dark: black, so nothing is drawn, and it takes the
+                                         * touch that wakes, until that finger is lifted */
+static bool s_dark;
+
+static bool wake(bool finger);
+
+static void night_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+        wake(true);
+    } else if (!s_dark && s_night) {        /* the finger lifted, or slid off */
+        lv_obj_delete_async(s_night);
+        s_night = NULL;
+    }
+}
+
+static void go_dark(void) {
+    if (!s_night) {
+        s_night = lv_obj_create(lv_layer_top());
+        lv_obj_remove_style_all(s_night);
+        lv_obj_set_size(s_night, lv_pct(100), lv_pct(100));
+        lv_obj_set_style_bg_color(s_night, lv_color_black(), 0);
+        lv_obj_set_scrollable(s_night, false);
+        lv_obj_add_event_cb(s_night, night_cb, LV_EVENT_PRESSED, NULL);
+        lv_obj_add_event_cb(s_night, night_cb, LV_EVENT_RELEASED, NULL);
+        lv_obj_add_event_cb(s_night, night_cb, LV_EVENT_PRESS_LOST, NULL);
+    }
+    lv_obj_set_style_bg_opa(s_night, LV_OPA_COVER, 0);
+    s_dark = true;
+    her_view_pause(true);
+    tm_platform_dark(true);
+}
+
+/* finger: the touch that wakes it is still on the glass, so the black stays, clear, to take the rest of it */
+static bool wake(bool finger) {
+    lv_display_trigger_activity(NULL);
+    if (!s_dark) {
+        return false;
+    }
+    s_dark = false;
+    if (finger) {
+        lv_obj_set_style_bg_opa(s_night, LV_OPA_TRANSP, 0);
+    } else {
+        lv_obj_delete(s_night);
+        s_night = NULL;
+    }
+    her_view_pause(false);
+    tm_platform_dark(false);
+    return true;
+}
+
+bool tm_ui_wake(void) {
+    return wake(false);
+}
+
+bool tm_ui_dark(void) {
+    return s_dark;
+}
+
+void tm_ui_idle_after(uint32_t ms) {
+    s_idle_ms = ms;
+    lv_display_trigger_activity(NULL);
+}
+
+static void idle_tick(void) {
+    if (tm_run_get()->state != TM_STATE_READY) {
+        tm_ui_wake();                       /* a run is seen, whatever started it; and the time counts from its end */
+    } else if (!s_dark && lv_display_get_inactive_time(NULL) >= s_idle_ms) {
+        go_dark();
+    }
+}
+
 /* ---- the screen ----------------------------------------------------------------------------------------------------- */
 
 void tk_rebuild(void) {
@@ -238,6 +313,10 @@ void tk_rebuild(void) {
 
 static void clock_cb(lv_timer_t *t) {
     (void)t;
+    idle_tick();
+    if (s_dark) {
+        return;
+    }
     tm_pages_tick();
     const tm_run_t *r = tm_run_get();
     if (r->state == TM_STATE_RUNNING && r->timer == TM_TIMER_PRS && !tk_page() && countdown_key(r) != s_clock_shown) {
@@ -281,6 +360,11 @@ void tm_ui_power_menu(void) {
 static void her_tap_cb(lv_event_t *e);
 
 void tm_ui_stop(void) {
+    tm_ui_wake();
+    if (s_night) {
+        lv_obj_delete(s_night);
+        s_night = NULL;
+    }
     her_view_delete();
     lv_obj_remove_event_cb(lv_screen_active(), her_tap_cb);
     if (s_clock) {
@@ -328,6 +412,7 @@ static void her_tap_cb(lv_event_t *e) {
 }
 
 void tm_ui_start(void) {
+    tm_ui_wake();
     lv_obj_t *scr = lv_screen_active();
     her_view_delete();
     lv_obj_clean(scr);

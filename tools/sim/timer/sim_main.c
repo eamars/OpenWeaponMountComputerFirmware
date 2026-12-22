@@ -89,13 +89,17 @@ static void pass(uint64_t ms) {
 static int play(char *script) {
     for (char *step = strtok(script, ","); step; step = strtok(NULL, ",")) {
         if (strcmp(step, "b") == 0) {
-            tm_ui_button(TM_BUTTON_BLUE, false);
+            if (!tm_ui_wake()) {
+                tm_ui_button(TM_BUTTON_BLUE, false);
+            }
         } else if (strcmp(step, "B") == 0) {            /* a press held 1 s */
             tm_ui_button(TM_BUTTON_BLUE, false);
             pass(1000);
             tm_ui_button(TM_BUTTON_BLUE, true);
         } else if (strcmp(step, "y") == 0) {
-            tm_ui_button(TM_BUTTON_YELLOW, false);
+            if (!tm_ui_wake()) {
+                tm_ui_button(TM_BUTTON_YELLOW, false);
+            }
         } else if (strcmp(step, "ipsc") == 0) {
             tm_run_set_timer(TM_TIMER_IPSC);
         } else if (strcmp(step, "prs") == 0) {
@@ -125,6 +129,8 @@ static int play(char *script) {
             st.gun = (uint8_t)atoi(step + 4);
             tm_settings_set(&st);
             tm_platform_shot_line(tm_gun_line_db((tm_gun_t)st.gun));
+        } else if (strncmp(step, "idle=", 5) == 0) {    /* dark after that many ms */
+            tm_ui_idle_after((uint32_t)atoi(step + 5));
         } else if (strcmp(step, "red") == 0) {          /* the red button held */
             tm_ui_power_menu();
         } else if (strcmp(step, "s") == 0) {

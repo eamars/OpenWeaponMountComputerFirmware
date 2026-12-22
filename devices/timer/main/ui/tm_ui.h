@@ -16,6 +16,14 @@ void tm_ui_start(void);
 /* The face no longer shown: it stops following the run (before the screen is cleaned for another) */
 void tm_ui_stop(void);
 
+/* The screen goes dark after this long in Ready with no touch and no press, as the rifle unit's; never in a run, nor once
+ * made ready. The touch or the press that wakes it does nothing else */
+#define TM_IDLE_MS      (5 * 60 * 1000)
+
+void tm_ui_idle_after(uint32_t ms);         /* another time, until the timer starts again */
+bool tm_ui_dark(void);
+bool tm_ui_wake(void);                      /* a press: true when it only woke the screen */
+
 /* The red button held 1 s: the Power menu, as the rifle unit's */
 void tm_ui_power_menu(void);
 

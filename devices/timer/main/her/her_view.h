@@ -24,6 +24,9 @@ void her_view_delete(void);
 
 bool her_view_shown(void);
 
+/* Her clock stopped while the screen is dark, and on again */
+void her_view_pause(bool pause);
+
 /* An expression of her pack's ("calm", "happy", "laugh"...); false when she has none of that name */
 bool her_view_express(const char *name);
 

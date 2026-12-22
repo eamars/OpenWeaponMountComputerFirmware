@@ -87,7 +87,10 @@ static void red_button(void) {
         return;
     }
     asked = lv_tick_get();
-    if (!tm_board_power_button_down()) {
+    bool pressed, down = tm_board_power_button(&pressed);
+    if (pressed && tm_ui_wake()) {
+        red = RED_TOLD;                         /* the press that woke the screen is no hold either */
+    } else if (!down) {
         red = RED_UP;
     } else if (red == RED_UP) {
         red = RED_DOWN;
@@ -105,7 +108,11 @@ static void run_timer_cb(lv_timer_t *t) {
     ev_t e;
     while (xQueueReceive(s_queue, &e, 0) == pdTRUE) {
         switch (e.kind) {
-        case EV_BUTTON: tm_ui_button(e.button, false); break;
+        case EV_BUTTON:
+            if (!tm_ui_wake()) {
+                tm_ui_button(e.button, false);
+            }
+            break;
         case EV_SOUND: tm_run_sound(e.sample, e.peak_db); break;
         case EV_EDGE: tm_run_pressed(e.sample); break;
         case EV_BEEP: tm_run_beep_started(e.sample); break;

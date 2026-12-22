@@ -48,13 +48,30 @@ static const sh8601_lcd_init_cmd_t LCD_INIT_CMDS[] = {
 
 /* ---- the panel ------------------------------------------------------------------------------------------------------ */
 
+static void panel_brightness(uint8_t level) {
+    uint32_t cmd = (0x02u << 24) | (0x51u << 8);    /* the SH8601 driver's QSPI form of a command */
+    esp_lcd_panel_io_tx_param(s_io, (int)cmd, &level, 1);
+}
+
 void tm_display_brightness(uint8_t level) {
     if (!s_io) {
         return;
     }
-    uint32_t cmd = (0x02u << 24) | (0x51u << 8);    /* the SH8601 driver's QSPI form of a command */
-    esp_lcd_panel_io_tx_param(s_io, (int)cmd, &level, 1);
+    panel_brightness(level);
     s_state.brightness = level;
+}
+
+void tm_display_dark(bool dark) {
+    if (!s_panel) {
+        return;
+    }
+    if (dark) {
+        panel_brightness(0);
+    }
+    esp_lcd_panel_disp_on_off(s_panel, !dark);
+    if (!dark) {
+        panel_brightness(s_state.brightness);
+    }
 }
 
 static esp_err_t panel_start(void) {

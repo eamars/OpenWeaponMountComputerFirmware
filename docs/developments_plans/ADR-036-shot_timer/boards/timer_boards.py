@@ -778,7 +778,8 @@ def B5():
                      "The battery's place at the top becomes a tag under 10%. A string never stops for it; the "
                      "timer switches off only between strings."),
                 cell(power_menu(), "The red button",
-                     "As the rifle unit's power button: a press turns the timer on and does nothing while it is on; "
+                     "As the rifle unit's power button: a press turns the timer on, and wakes a screen gone dark (5 "
+                     "minutes in Ready with nothing done; any touch or button wakes it, and does only that); "
                      "held about 1 s it opens this menu, over any screen, a run going on under it. It asks nothing "
                      "more. Two quick presses switch off without the firmware, for a timer that has stopped; a hold "
                      "of 4 s is the chip's download mode (a dark screen, the green light flashing)."), gap=80))

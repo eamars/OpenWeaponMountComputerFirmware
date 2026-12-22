@@ -49,6 +49,9 @@ void tm_platform_shot_line(float line_db);
 /* The loudest the microphone has heard since the last call, dBFS */
 float tm_platform_level(void);
 
+/* The screen's light off to save the battery, or on again */
+void tm_platform_dark(bool dark);
+
 /* Off, or started again, once what is being kept is written: returns at once, about 0.3 s before */
 void tm_platform_power_off(void);
 void tm_platform_reboot(void);

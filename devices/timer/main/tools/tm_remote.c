@@ -92,12 +92,12 @@ static void cmd_state(void) {
     tm_display_state_t d = tm_display_state();
     tm_audio_state_t a = tm_audio_state();
     reply("@ok timer version=%s screen=%s touch=%s touches=%" PRIu32 " audio=%s pmic=%s expander=%s battery_mv=%u "
-          "vin_mv=%u charging=%d yellow=%d blue=%d int_free=%u psram_free=%u up_s=%" PRId64 " reset=%s wifi=%s rc_wifi=%d",
+          "vin_mv=%u charging=%d yellow=%d blue=%d int_free=%u psram_free=%u up_s=%" PRId64 " reset=%s wifi=%s rc_wifi=%d dark=%d",
           esp_app_get_description()->version, d.panel ? "yes" : "no", d.touch, d.touches, a.up ? "yes" : "no",
           p.pmic ? "yes" : "no", p.expander ? "yes" : "no", p.battery_mv, p.vin_mv, p.charging,
           tm_board_button_down(TM_BUTTON_ID_YELLOW), tm_board_button_down(TM_BUTTON_ID_BLUE),
           (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
-          esp_timer_get_time() / 1000000, reset_name(esp_reset_reason()), tm_network().state, s_config.wifi);
+          esp_timer_get_time() / 1000000, reset_name(esp_reset_reason()), tm_network().state, s_config.wifi, tm_ui_dark());
 }
 
 static void cmd_lastreset(void) {
@@ -515,6 +515,11 @@ static void off_task(void *arg) {
     tm_board_power_off();
 }
 
+/* idle <s>: the screen dark after s seconds, not 5 minutes, until the timer starts again */
+static void idle_job(void *arg) {
+    tm_ui_idle_after(*(uint32_t *)arg);
+}
+
 /* red: the red button held, the Power menu */
 static void red_job(void *arg) {
     (void)arg;
@@ -562,7 +567,7 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
         reply("@err empty");
     } else if (strcmp(c, "help") == 0) {
         reply("@ok help state snap tap lastreset reboot power off i2c reg pin bright vib touch beep sweep listen vol "
-              "red gain analog gun audio face check button shot run drill timer swipe perf her wifi");
+              "red idle led gain analog gun audio face check button shot run drill timer swipe perf her wifi");
     } else if (strcmp(c, "wifi") == 0) {
         cmd_wifi(argc, argv);
     } else if (strcmp(c, "pin") == 0 && argc == 3) {
@@ -589,6 +594,12 @@ static bool execute_one(const char *command, char *out, size_t out_size, rc_line
         xTaskCreate(reboot_task, "reboot", 4096, NULL, 5, NULL);
     } else if (strcmp(c, "power") == 0) {
         cmd_power();
+    } else if (strcmp(c, "idle") == 0 && argc == 2) {
+        uint32_t ms = (uint32_t)atoi(argv[1]) * 1000;
+        reply(ms && lv_display_get_default() && in_lvgl(idle_job, &ms) ? "@ok idle dark after %s s"
+                                                                       : "@err idle <s> (%s)", argv[1]);
+    } else if (strcmp(c, "led") == 0 && argc == 2) {
+        reply(tm_board_led(atoi(argv[1]) != 0) == ESP_OK ? "@ok led %s" : "@err led <0|1> (%s)", argv[1]);
     } else if (strcmp(c, "red") == 0) {
         reply(lv_display_get_default() && tm_face_shown() && in_lvgl(red_job, NULL) ? "@ok red held" : "@err busy");
     } else if (strcmp(c, "off") == 0) {

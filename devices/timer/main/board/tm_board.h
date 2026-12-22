@@ -86,8 +86,13 @@ void tm_board_vibrate(uint32_t ms, int duty);
 /* The vibration motor on at duty 0 to 100, or off (0); returns at once */
 void tm_board_motor(int duty);
 
-/* The red button, asked of the power manager over the bus (under 1 ms) */
-bool tm_board_power_button_down(void);
+/* The red button, asked of the power manager over the bus (under 1 ms): down now, and whether it was pressed at all
+ * since last asked */
+bool tm_board_power_button(bool *pressed);
+
+/* The green light's pin on the power manager, high or low. The manager flashes it itself at a restart and in download
+ * mode, whatever is set here */
+esp_err_t tm_board_led(bool high);
 
 /* Off, by the power manager: the power button starts it again */
 void tm_board_power_off(void);

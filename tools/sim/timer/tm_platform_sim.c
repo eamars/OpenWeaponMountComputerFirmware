@@ -80,6 +80,10 @@ float tm_platform_level(void) {
     return l;
 }
 
+void tm_platform_dark(bool dark) {
+    fprintf(stderr, "screen %s at %.2f s\n", dark ? "dark" : "on", (double)s_ms / 1000.0);
+}
+
 void tm_platform_power_off(void) {
     fprintf(stderr, "off at %.2f s\n", (double)s_ms / 1000.0);
 }

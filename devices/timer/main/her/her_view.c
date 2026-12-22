@@ -627,6 +627,17 @@ void her_view_delete(void) {
     memset(&fv, 0, sizeof fv);
 }
 
+void her_view_pause(bool pause) {
+    if (!fv.timer) {
+        return;
+    }
+    if (pause) {
+        lv_timer_pause(fv.timer);
+    } else {
+        lv_timer_resume(fv.timer);
+    }
+}
+
 bool her_view_shown(void) {
     return fv.ready;
 }

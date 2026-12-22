@@ -295,7 +295,7 @@ on the remote control counts LVGL's refreshes and how long each takes (`full`: t
 | Press | The rifle unit | The timer |
 |---|---|---|
 | Once, while off | starts it | starts it |
-| Once, while on | wakes a dark screen, else nothing | nothing (its screen does not go dark yet) |
+| Once, while on | wakes a dark screen, else nothing | wakes a dark screen, else nothing |
 | Held about 1 s | the Power menu: Reboot, Power off, Cancel | the Power menu: Reboot, Power off; Yellow is Back |
 | When it has stopped | held 10 s: the hardware restarts it | two quick presses: the power manager switches it off, then one starts it |
 
@@ -310,3 +310,19 @@ on the remote control counts LVGL's refreshes and how long each takes (`full`: t
   In a string of 9 drilled shots the menu opened and closed 4 times: each shot -1 ms.
 - Found on the way: a `snap` during a run moves the drill's later clicks by 10 ms (the test's own load), so a time is
   never judged from a run a snap was taken in.
+
+**The screen dark while nothing is done** (the owner; as the rifle unit's)
+- After 5 minutes in Ready with no touch and no press the panel goes off and her clock stops. Never in a run, nor once
+  made ready; the 5 minutes count from a run's end. A touch or any of the three buttons wakes it and does nothing else;
+  the next one works as usual. Movement does not wake it: a timer that is worn would never stay dark.
+- While dark a black sheet lies over the screen: nothing under it is drawn, and it takes the touch that wakes until that
+  finger is lifted. `idle <s>` on the remote control sets another time until the next start; `state` says `dark=`.
+- On the StopWatch: dark on time; Blue, a tap on the capsule, and by the owner's hand a finger, Yellow and Red each only
+  woke it; not dark in a string of 6 s or made ready, with the time set to 3 s.
+- Only the screen rests: the microphone, Wi-Fi and the processor go on. What it saves is not measured, and it is no
+  power-off (board 36.5's Off after is not built).
+
+**The green light** is one LED on the power manager's own pin (its LED_EN, on the StopWatch's schematic). The firmware
+can switch that pin (`led <0|1>`; the owner saw it follow, a second on and a second off). What the manager flashes by
+itself, once at a restart and every 0.5 s in download mode, it cannot change: no firmware runs then. So a timer that
+looks off and flashes green is not off but in download mode: two quick presses of the red button, then one.

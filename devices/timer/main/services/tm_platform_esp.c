@@ -17,6 +17,7 @@
 #include "freertos/task.h"
 #include "tm_audio.h"
 #include "tm_board.h"
+#include "tm_display.h"
 #include "tm_network.h"
 #include "tm_platform.h"
 
@@ -159,6 +160,10 @@ void tm_platform_shot_line(float line_db) {
 
 float tm_platform_level(void) {
     return tm_audio_level();
+}
+
+void tm_platform_dark(bool dark) {
+    tm_display_dark(dark);
 }
 
 /* ---- off and again ---------------------------------------------------------------------------------------------------- */

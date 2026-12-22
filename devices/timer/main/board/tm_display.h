@@ -29,6 +29,9 @@ esp_err_t tm_display_start(uint32_t lvgl_task_stack);
 /* The panel's brightness, 0 to 255 (0x51, the CO5300's own) */
 void tm_display_brightness(uint8_t level);
 
+/* The panel off, keeping its picture, or on again at the brightness it had. Call in the LVGL task */
+void tm_display_dark(bool dark);
+
 tm_display_state_t tm_display_state(void);
 
 /* For s seconds, every point the touch reads goes to the log as raw and as LVGL sees it */
