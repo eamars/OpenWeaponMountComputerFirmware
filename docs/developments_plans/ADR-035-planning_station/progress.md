@@ -74,7 +74,7 @@ reach, how far apart two shots are, the beep's tone and loudness are all set on 
 - the shared remote control on a rifle unit, over its USB cable, and a Kestrel pull and Stream on it: the Kestrel
   service they share gained the station's stream;
 - the loader with a finger on the screen as it is switched on (switched on without one: proven, 2026-12-23);
-- the light's fade to dark and back: how fast it should be;
+- the light's fade to dark: how fast it should be (its rise on waking looks right to the owner, 2026-12-23);
 - the case on the real kit.
 
 ## Built
@@ -101,7 +101,7 @@ reach, how far apart two shots are, the beep's tone and loudness are all set on 
 | The clock, set from the internet once Wi-Fi is up and every hour after, kept by its own chip | | On the Tab5; over a power-off not yet tried |
 | Written on the card, a file a day: the log (its starts, what is done to the matches and by whom, the Kestrel and Wi-Fi coming and going) | | On the Tab5, read back over the agent's interface |
 | The start: the first page lit in 3.9 s; the ring or a bar while there is something to wait for (a new radio, an app loading), in the three skins | | On the Tab5; the ring on a PC |
-| The screen's light fades: to dark after Sleep after, on waking, at the start, to a new brightness | | On the Tab5, its level read every 25 ms; the look is the owner's to judge |
+| The screen's light fades: to dark after Sleep after, on waking, at the start, to a new brightness | | On the Tab5, its level read every 25 ms; waking, a straight line in 0.25 s, looks right to the owner; the fade to dark is still theirs to judge |
 | One input box on every page: where typing goes it is boxed, with a cursor that blinks | | On the Tab5 (Find, its cursor); every page on a PC, with the keyboard and without |
 | Wi-Fi as phones have it: a switch, the networks heard, one page for each network's password and settings, the phone's way a page of its own; several kept, in the Tab5 only | | On the Tab5, on the owner's network: the one from before taken over, a wrong password said (10 s) and back on its own (3 s), a hidden name nobody answers to, the switch, Join by itself off over a restart, the phone's network opening and closing with its page, Forget and a restart. Not yet: a new network joined with its password typed, a second one kept, a phone going through the set-up again |
 | One part for each look (a switch, work under way, a value read, Wi-Fi's symbol) on every page | | On a PC, in the three skins; Settings on the Tab5 |
