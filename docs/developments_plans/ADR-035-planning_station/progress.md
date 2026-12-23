@@ -15,7 +15,7 @@ to have.
 | # | What is missing | Priority | What it waits for |
 |---|---|---|---|
 | 1 | ~~Weather by hand~~ built 2026-12-22 (below) | | |
-| 2 | ~~Weather and wind from the Kestrel~~ built 2026-12-22 (below); the real Kestrel is in 16 | | |
+| 2 | ~~Weather and wind from the Kestrel~~ built 2026-12-22, with a real Kestrel 2026-12-23 (below) | | |
 | 3 | ~~The resolver's care, shared~~ built 2026-12-22 (below) | | |
 | 4 | ~~The station's holds~~ built 2026-12-22 (below); Send waits for the link (9) | | |
 | 5 | ~~The unit's memory with Bluetooth on~~ measured 2026-12-22 ([link.md](link.md), Measured first): there is room for the link to stay open while the unit is awake | | |
@@ -70,7 +70,7 @@ reach, how far apart two shots are, the beep's tone and loudness are all set on 
 - gloves, and water on the screen and the keys;
 - a card written while the battery is pulled;
 - the light theme in full sun;
-- the real Kestrel, and a gun sent from the Kestrel LiNK app on a phone;
+- a gun kept from the real Kestrel (its guns are read, below), and one sent from the Kestrel LiNK app on a phone;
 - the shared remote control on a rifle unit, over its USB cable, and a Kestrel pull and Stream on it: the Kestrel
   service they share gained the station's stream;
 - the loader with a finger on the screen as it is switched on (switched on without one: proven, 2026-12-23);
@@ -87,9 +87,9 @@ reach, how far apart two shots are, the beep's tone and loudness are all set on 
 | Targets: a range typed, a direction, From above; aim with the station; north | 35.3 | On the Tab5; aiming and north not yet tried against the real world |
 | How to shoot, and a stage changed at the match, As printed asking first | 35.10, 35.7 | On the Tab5, the holds missing |
 | Weather by hand: each value typed by the keys or on the numpad, refused outside the unit's limits, deleted, kept over a restart | 35.4 | On the Tab5 |
-| Weather and wind from the Kestrel: connected as the phone app is, a reading a second, found again after a dropped link, giving way to a search or a read of its guns; Read on a stage | 35.4, 35.3 | On the Tab5, with the Kestrel emulator |
+| Weather and wind from the Kestrel: connected as the phone app is, a reading a second, found again after a dropped link, giving way to a search or a read of its guns; Read on a stage | 35.4, 35.3 | On the Tab5, with the Kestrel emulator and a real 5700 Elite |
 | Rifles: found by typing, Remove and Put back, Remove for good asking first | 35.5 | On the Tab5 |
-| A rifle from a Kestrel 5700 | 35.5 | On the Tab5, with the Kestrel emulator through the C6 |
+| A rifle from a Kestrel 5700 | 35.5 | On the Tab5, with the Kestrel emulator through the C6; a real Kestrel's 11 guns read in 36 s, none kept |
 | A rifle from the Kestrel LiNK app | 35.5 | Built; not yet tried on the Tab5 |
 | Load a match, with what the file holds and lacks | 35.6 | On the Tab5 |
 | Files written to break the screens | 35.9 | On a PC |
@@ -112,6 +112,7 @@ reach, how far apart two shots are, the beep's tone and loudness are all set on 
 | **The station's holds:** drop, wind and gust on the stage, the targets, the plan and the match's cards, for the rifle and the weather in use, a target's angle up or down included; none without a temperature and a pressure (the stage then leads to Weather) | 35.1, 35.2, 35.3, 35.10 | On the Tab5, against the unit with the same rifle and weather: 27 shots, 50 to 1200 m, level, 15 up and 10 down: within 0.01 mil to 500 m, 0.03 at 1200. A build without the resolver shows none, as before |
 | **The link:** linked once with the question on the rifle; connected again by itself after a sleep (3 s), a restart of either; Send, Waiting for Pull, On the rifle and when; a stage with a plan sends the plan's numbers, the letters the same on both pages; a card changed on the rifle seen on the station; forgotten from either end, together or apart, and linked again; Not now | 35.27, 35.2, 35.10 | On the Tab5 and owmc-3861330, on their own screens; the holds the same on both. The unit's side also with a PC as the station |
 | **The unit with a station:** its Station page, one Pull for the station and the Kestrel, the stage's time first on the timer | 35.27 | On owmc-3861330, both ways up; `state_change` passes with the link open |
+| **A real Kestrel's link opens:** the C6's radio says its clock is good to 500 ppm, no longer 60 (`devices/station/radio/sdkconfig.defaults`); an opening that fails is tried again at once, and a link left by an attempt called off is ended | | On the Tab5, Wi-Fi on and the rifle linked. At 60 ppm 0 of 33 openings, the C6's sleep off 0 of 35, its Bluetooth 5 features off 0 of 33; at 500 ppm alone 7 of 7, and 8 of 8 as built, live in 5 to 9 s. A PC opened it 3 of 3. Why the Kestrel's radio needs it was not looked at on the air. The shared part is built for the unit, not run on it |
 | **One owner for Bluetooth** (`components/bt_host`) | | A pull, the Kestrel's stream and receiving from the phone app beside the link, on both devices, with the emulator |
 | **What the settings check found:** off by itself after an hour untouched, the empty battery's warning and its count, agents let in by a switch, the date and time by hand, upside down | 35.26 | On the Tab5: the hour waited out; the battery pretended (`power pretend`), so the last step, the power going off, is Settings' Switch off, not yet tried by hand. An update that did not start: on a PC only |
 | The loader: apps from the card, the station and M5Stack's demo; a copy cut short recovered; each app's settings kept | | On the Tab5 |

@@ -1241,17 +1241,29 @@ static esp_err_t read_guns(kl_live_t * live, bool * live_ok, bool * stopped) {
 }
 
 
-// Phone mode's link, shared by a pull and the stream: the picked Kestrel connected to, as the phone app does
+// Phone mode's link, shared by a pull and the stream: the picked Kestrel connected to, as the phone app does. A link that
+// fails to open (0x3E) is reported only as ended, and is tried again
 static bool phone_connect(const kestrel_settings_t * to) {
-    xEventGroupClearBits(link_events, EV_CONNECTED | EV_CONNECT_FAILED | EV_DISCONNECTED);
     ble_addr_t peer = {.type = to->peer_addr_type};
     memcpy(peer.val, to->peer_addr, sizeof(peer.val));
     seeking = bt_host_seek(KESTREL_SEEK_WAIT_MS);
-    int rc = !seeking ? BLE_HS_EBUSY :
-             ble_gap_connect(BLE_OWN_ADDR_PUBLIC, &peer, KESTREL_PHONE_CONNECT_TIMEOUT_MS, NULL, gap_event, NULL);
-    EventBits_t got = rc == 0 ? xEventGroupWaitBits(link_events, EV_CONNECTED | EV_CONNECT_FAILED | EV_CANCEL,
-                                                    pdFALSE, pdFALSE,
-                                                    pdMS_TO_TICKS(KESTREL_PHONE_CONNECT_TIMEOUT_MS + 2000)) : 0;
+    int rc = seeking ? 0 : BLE_HS_EBUSY;
+    EventBits_t got = EV_DISCONNECTED;
+    const uint32_t start = now_ms();
+    uint32_t spent = 0;
+    while (rc == 0 && got == EV_DISCONNECTED && spent < KESTREL_PHONE_CONNECT_TIMEOUT_MS) {
+        const uint32_t left = KESTREL_PHONE_CONNECT_TIMEOUT_MS - spent;
+        xEventGroupClearBits(link_events, EV_CONNECTED | EV_CONNECT_FAILED | EV_DISCONNECTED);
+        rc = ble_gap_connect(BLE_OWN_ADDR_PUBLIC, &peer, left, NULL, gap_event, NULL);
+        struct ble_gap_conn_desc open;
+        if (rc == BLE_HS_EDONE && ble_gap_conn_find_by_addr(&peer, &open) == 0) {
+            // A link that opened as its attempt was called off is nobody's: ended, and opened anew
+            rc = ble_gap_terminate(open.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
+        }
+        const EventBits_t ends = EV_CONNECTED | EV_CONNECT_FAILED | EV_DISCONNECTED | EV_CANCEL;
+        got = rc == 0 ? xEventGroupWaitBits(link_events, ends, pdFALSE, pdFALSE, pdMS_TO_TICKS(left + 2000)) & ends : 0;
+        spent = now_ms() - start;
+    }
     seek_end();
     if (!(got & EV_CONNECTED)) {
         ESP_LOGW(TAG, "connect: rc %d", rc);

@@ -15,6 +15,9 @@ CONFIG_BT_CONTROLLER_ONLY=y
 CONFIG_BT_BLUEDROID_ENABLED=n
 CONFIG_BT_LE_SLEEP_ENABLE=y
 CONFIG_BT_LE_HCI_INTERFACE_USE_RAM=y
+# The clock accuracy the radio tells the other side. At the default, 60 ppm, a real Kestrel (Bluetooth 4.0) almost never
+# gets the link open; at the widest the standard allows it does (ADR-035)
+CONFIG_BT_LE_LL_SCA=500
 
 # The same sources give the same image, whenever and wherever it is built: the station puts a radio on the C6 only when
 # it changed (components/radio_image/radio_id.py)
