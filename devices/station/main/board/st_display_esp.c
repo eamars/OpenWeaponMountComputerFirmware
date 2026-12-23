@@ -31,8 +31,28 @@ typedef struct {
 static bool turned(ppa_client_handle_t client, ppa_event_data_t *event, void *disp) {
     (void)client;
     (void)event;
-    lv_display_flush_ready(disp);
+    if (disp) {
+        lv_display_flush_ready(disp);
+    }
     return false;
+}
+
+/* The PPA cuts a part into pieces, 16 wide and 64 high on the landscape screen, and now and then stops for good at one
+ * whose last piece has 96 to 127 pixels: seen with the part in the internal memory, not from the PSRAM, where LVGL's
+ * buffers are (ADR-035). Its driver goes around those below 96. How much of such a part's width to send first, so that
+ * neither it nor, sent the same way, the rest is one */
+#define PIECE_W 16
+#define PIECE_H 64
+#define LAST_BAD_FROM 96
+#define LAST_BAD_TO 256                         /* with room */
+#define JOBS_MAX 5                              /* the most a part is sent in: 5 wide and 112 high, say */
+
+static uint32_t safe_width(uint32_t w, uint32_t h) {
+    const uint32_t last_w = (w - 1) % PIECE_W + 1, last_h = (h - 1) % PIECE_H + 1, last = last_w * last_h;
+    if ((w <= PIECE_W && h <= PIECE_H) || last < LAST_BAD_FROM || last >= LAST_BAD_TO) {
+        return w;
+    }
+    return w - last_w + (LAST_BAD_FROM - 1) / last_h;
 }
 
 /* LVGL draws the station landscape, the panel scans out portrait: the PPA turns each part drawn straight into the
@@ -41,23 +61,34 @@ static void flush(lv_display_t *disp, const lv_area_t *area, uint8_t *px) {
     uint32_t w = (uint32_t)lv_area_get_width(area), h = (uint32_t)lv_area_get_height(area);
     int hres = lv_display_get_horizontal_resolution(disp), vres = lv_display_get_vertical_resolution(disp);
     bool r270 = lv_display_get_rotation(disp) == LV_DISPLAY_ROTATION_270;
-    ppa_srm_oper_config_t op = {
-        .in = {.buffer = px, .pic_w = w, .pic_h = h, .block_w = w, .block_h = h, .srm_cm = PPA_SRM_COLOR_MODE_RGB565},
-        .out = {.buffer = s_fb,
-                .buffer_size = (uint32_t)(s_panel_w * s_panel_h * 2),
-                .pic_w = (uint32_t)s_panel_w,
-                .pic_h = (uint32_t)s_panel_h,
-                .block_offset_x = (uint32_t)(r270 ? vres - area->y2 - 1 : area->y1),
-                .block_offset_y = (uint32_t)(r270 ? area->x1 : hres - area->x2 - 1),
-                .srm_cm = PPA_SRM_COLOR_MODE_RGB565},
-        .rotation_angle = r270 ? PPA_SRM_ROTATION_ANGLE_270 : PPA_SRM_ROTATION_ANGLE_90,
-        .scale_x = 1.0f,
-        .scale_y = 1.0f,
-        .mode = PPA_TRANS_MODE_NON_BLOCKING,
-        .user_data = disp,
-    };
-    if (ppa_do_scale_rotate_mirror(s_srm, &op) != ESP_OK) {
-        lv_display_flush_ready(disp);
+    for (uint32_t x = 0, part_w; x < w; x += part_w) {
+        part_w = safe_width(w - x, h);
+        const bool last = x + part_w == w;
+        const uint32_t left = (uint32_t)area->x1 + x;
+        const ppa_srm_oper_config_t op = {
+            .in = {.buffer = px,
+                   .pic_w = w,
+                   .pic_h = h,
+                   .block_w = part_w,
+                   .block_h = h,
+                   .block_offset_x = x,
+                   .srm_cm = PPA_SRM_COLOR_MODE_RGB565},
+            .out = {.buffer = s_fb,
+                    .buffer_size = (uint32_t)(s_panel_w * s_panel_h * 2),
+                    .pic_w = (uint32_t)s_panel_w,
+                    .pic_h = (uint32_t)s_panel_h,
+                    .block_offset_x = (uint32_t)(r270 ? vres - area->y2 - 1 : area->y1),
+                    .block_offset_y = r270 ? left : (uint32_t)hres - left - part_w,
+                    .srm_cm = PPA_SRM_COLOR_MODE_RGB565},
+            .rotation_angle = r270 ? PPA_SRM_ROTATION_ANGLE_270 : PPA_SRM_ROTATION_ANGLE_90,
+            .scale_x = 1.0f,
+            .scale_y = 1.0f,
+            .mode = PPA_TRANS_MODE_NON_BLOCKING,
+            .user_data = last ? disp : NULL,    /* LVGL has its buffer back with the last */
+        };
+        if (ppa_do_scale_rotate_mirror(s_srm, &op) != ESP_OK && last) {
+            lv_display_flush_ready(disp);
+        }
     }
 }
 
@@ -110,7 +141,7 @@ void st_display_flush_start(lv_display_t *disp, int panel_w, int panel_h) {
         return;
     }
     void *fb = NULL;
-    ppa_client_config_t client = {.oper_type = PPA_OPERATION_SRM, .max_pending_trans_num = 2};
+    ppa_client_config_t client = {.oper_type = PPA_OPERATION_SRM, .max_pending_trans_num = JOBS_MAX};
     ppa_event_callbacks_t cbs = {.on_trans_done = turned};
     if (esp_lcd_dpi_panel_get_frame_buffer(port->panel_handle, 1, &fb) != ESP_OK ||
         ppa_register_client(&client, &s_srm) != ESP_OK || ppa_client_register_event_callbacks(s_srm, &cbs) != ESP_OK) {
