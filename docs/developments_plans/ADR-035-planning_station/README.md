@@ -1686,7 +1686,7 @@ rest of it and other makers' firmware can be loaded too.
 **Proven on the Tab5** (2026-12-22):
 - The loader starts from the flash's end; with no loader there the station starts all the same.
 - It takes 1.5 of its 1.6 MB, its remote control and the station's look in it (0.9 before the look: the fonts and her
-  pictures). It adds 0.5 s to a start.
+  pictures). It adds 0.5 s to a start (0.6 s from 2026-12-24, below).
 - The station loaded from the card in 16 to 20 s (the flash's erasing 7.7, its writing 7.4, the card 0.5), the flash then the
   file byte for byte. Cut at 0.3, 2, 6 and 11 s, the loader came up each time with the app offered again.
 - M5Stack's demo V1.0 (ESP-IDF 5.5.7) loaded and started, and ran for the 25 s watched; ESP-IDF does not promise that a
@@ -1729,6 +1729,37 @@ by `lastreset`, and in its day's log on the card.
 **The loader's pages** wear the station's skin: read, never written, from the station's settings while it is in the flash,
 and remembered by the loader for when another app is. An app is called what its file is called. A card taken out and put
 back is started again by Try again and by Applications.
+
+**The screen went cyan while an app loaded** (the owner, 2026-12-24). The panel keeps no picture: an interrupt sends it
+each frame anew, 57 a second. The loader ran its code from the flash, so each erase and write held that interrupt back.
+It runs from the PSRAM now, as the station does. Counted on the Tab5 over the same load:
+
+| | Frames sent | Longest gap | Gaps over 20 ms |
+|---|---|---|---|
+| Before | 184 in 6.5 s | 115 ms | 112 |
+| Now | 351 in 6.1 s | 17.5 ms | none |
+
+Copying itself to the PSRAM costs 70 ms at each switching on (533 to 603 ms through the loader).
+
+**An agent that loads an app** (2026-12-24). Another project's agent needed seven minutes and three scripts of its own to
+get its app from a file to running, and picked a free place in the flash by hand to pass the file through. What it met,
+and what there is now:
+- **No way in:** it looked for the button on a picture of the station's screen. The station has the command `loader`.
+- **The list lost:** a program that opens the USB port with its lines raised resets the chip, and the app started. A
+  reset while the list is up comes back to the list.
+- **`put` took an address in the flash.** It takes the file itself, over the USB port (some 125 KB/s), and keeps it only
+  when it is a whole firmware file.
+- **`load` took a number and said nothing after.** It takes the name; `state` says how far it is, or why it failed, in
+  the page's own words.
+- **No help:** `help` says what the loader is and does, and each refusal says what to do.
+- **From a PC it is one command,** `rc_run.py load <file.bin> --port <port>`, which ends by saying how to bring the app
+  before back.
+
+Two agents that knew nothing of it then did it, each at the first try: one given this repository and the job (94 s), one
+given only the USB port (133 s: it sent `help`, and wrote its own sender from what that says).
+
+**Not over Wi-Fi:** the loader has none, and no room for it: 180 KB are free, and what the station uses for the network
+is 310 KB as compiled, before the radio's own driver.
 
 **Found on the way:**
 - The P4's JPEG decoder takes a picture to be in video's range of brightness and colour: her pictures came out too bright

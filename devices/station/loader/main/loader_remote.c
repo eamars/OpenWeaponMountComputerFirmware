@@ -245,7 +245,10 @@ static bool cmd_sum(const char *name) {
     return reply(true, "@ok sum %s %u %s", path, (unsigned)all, hex);
 }
 
-static bool cmd_ls(const char *folder) {
+/* A folder of the card, as the station's: "apps/settings" */
+static bool cmd_ls(const char *in) {
+    char folder[128];
+    snprintf(folder, sizeof folder, "%s%s", in[0] == '/' ? "" : "/sdcard/", in);
     DIR *d = opendir(folder);
     if (!d) {
         return reply(false, "@err no folder %s", folder);

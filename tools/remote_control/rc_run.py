@@ -1406,8 +1406,10 @@ def load_app(session: Session, what: str, called: str = None) -> None:
     else:
         print("started: it does not say its name on this port")
     if before != "-":
-        print(f'the one before is kept on the card, with its settings. To bring it back, open the list of applications '
-              f'(from the one running now, or switch the Tab5 on with a finger on the screen), then: '
+        first = ("" if words.get("Project name:") == "OWMCStation" else      # the station opens the list by itself
+                 "open the list of applications (from the one running now, or switch the Tab5 on with a finger on the "
+                 "screen), then: ")
+        print(f"the one before is kept on the card, with its settings. To bring it back, {first}"
               f'rc_run.py load "{before}" --port {session.port_name}')
 
 
