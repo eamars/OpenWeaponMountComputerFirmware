@@ -12,7 +12,8 @@ window or drawn to PNG files.
 The screens are the station's own sources (devices/station/main/ui and main/services), built with Visual Studio's C
 compiler, CMake and Ninja against the LVGL and cJSON the station's build fetched (run `idf.py set-target esp32p4`
 in devices/station once) and SDL2's Visual Studio package (OWMC_SDL2_DIR, or --sdl2). The card is tools/sim/card (made by
-make_card.py from the boards' match, made when missing; card_targets is 35.3's, card_changed 35.7's, card_extremes 35.9's: run
+make_card.py from the boards' match, made when missing; card_targets is 35.3's, card_changed 35.7's, card_extremes 35.9's,
+card_matchbook 35.32's: run
 station_sim with --card tools/sim/card_extremes --match forty_stages), the world (clock, links, battery, wind) tools/sim/world.json.
 Python from the venv at the repo root.
 """
@@ -69,7 +70,7 @@ def main():
             sys.exit(subprocess.run([str(exe), "--snap", str(out)] + args.snap).returncode)
         subprocess.Popen([str(exe)])
         return
-    cards = ("card", "card_targets", "card_changed", "card_extremes", "card_ipsc")
+    cards = ("card", "card_targets", "card_changed", "card_extremes", "card_ipsc", "card_matchbook")
     if args.snap:           # snaps start from the same cards each run: a snap's keys may write to them ({pull})
         for c in cards:
             shutil.rmtree(HERE / c, ignore_errors=True)

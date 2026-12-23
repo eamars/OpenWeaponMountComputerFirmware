@@ -24,6 +24,7 @@ static ST_LARGE st_summary_t s_files[MAX];
 static int s_n;
 static int s_open;                              /* the one picked: its summary is beside the list */
 static uint32_t s_read_at;                      /* st_api_match_news when the card was read */
+static bool s_to_matchbook;                     /* the page over this one is the picked match's: back, it is still picked */
 static struct {                                 /* another name being typed */
     bool open;
     char words[48];
@@ -67,6 +68,12 @@ static void open_tap(void *arg) {
 static void new_tap(void *arg) {
     (void)arg;
     st_nav_go(&st_page_new, 0);
+}
+
+static void matchbook_tap(void *arg) {
+    (void)arg;
+    s_to_matchbook = true;
+    st_matchbook_of(s_files[s_open].folder);
 }
 
 static void remove_now(void *arg) {
@@ -185,9 +192,11 @@ static void build(lv_obj_t *scr, int arg) {
     st_own_leave();                             /* from the first page, after the dope card */
     st_nav_watch(scr, st_api_match_news, 500);
     if (!st_nav_again()) {
+        const bool back = st_nav_returned() && s_to_matchbook && s_n > 0;
+        s_to_matchbook = false;
         s_name.open = false;
-        s_open = 0;
-        read_card(st_data_in_use());
+        s_open = back ? s_open : 0;
+        read_card(back ? s_files[s_open].folder : st_data_in_use());
     } else if (s_read_at != st_api_match_news()) {
         read_card(s_n > 0 ? s_files[s_open].folder : "");
     }
@@ -199,7 +208,7 @@ static void build(lv_obj_t *scr, int arg) {
     const bool list = f->by_hand;
     s_name.open &= list;
     st_frame(scr, "Targets", ST_FRAME_BACK | ST_FRAME_WIFI);
-    int n = f->refused ? 2 : list ? 4 : 3, at = 0;
+    int n = f->refused ? 2 : list || f->mistakes > 0 ? 4 : 3, at = 0;
     if (s_name.open) {
         n = 2;
         st_on_tap(st_action(scr, 0, n, "Cancel", NULL, false), name_done_tap, (void *)(uintptr_t)LV_KEY_ESC);
@@ -210,6 +219,11 @@ static void build(lv_obj_t *scr, int arg) {
         }
         st_on_tap(st_action(scr, at++, n, "Remove", list ? "this list" : f->refused ? "this file" : "this match", false), remove_tap, NULL);
         st_on_tap(st_action(scr, at++, n, "New", "targets", f->refused), new_tap, NULL);
+        if (f->mistakes > 0) {
+            char left[24];
+            st_matchbook_words(f->unsettled, f->mistakes, left, sizeof left);
+            st_on_tap(st_action(scr, at++, n, "Matchbook", left, false), matchbook_tap, NULL);
+        }
         if (!f->refused) {
             st_on_tap(st_action(scr, at, n, "Open", NULL, true), open_tap, NULL);
         }

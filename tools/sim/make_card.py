@@ -203,6 +203,25 @@ def main():
     (card7 / "plan.json").write_text(json.dumps({"changes": 1, "stages": stages7}, indent=1), encoding="utf-8")
     write_rifles(HERE / "card_changed" / "rifles")
 
+    # 35.32's card: the same match, what its matchbook prints wrong as that board has it, stage 1's settled
+    import proposal_boards as pb
+    card32 = HERE / "card_matchbook" / "matches" / MATCH
+    card32.mkdir(parents=True, exist_ok=True)
+    wrong = json.loads((folder / "match.json").read_text(encoding="utf-8"))
+    wrong["stages"][5].update(name="Long plates", targets=[
+        dict(id=t, look="plate", shape="round", **({"range": {"m": r}, "w_mm": mm} if r else {})) for t, r, mm in pb.LONG_PLATES])
+    wrong["stages"][5]["steps"] = [dict(engage=[dict(target=t[0]) for t in pb.LONG_PLATES], order="any")]
+    ticks = []
+    for where, what, printed, did, ticked in pb.WRONG:
+        at = where.removeprefix("Stage ") if where.startswith("Stage ") else None
+        one = wrong["match"] if at is None else next(s for s in wrong["stages"] if s["id"] == at)
+        one.setdefault("errors", []).append(dict(what=what, printed=printed, did=did))
+        if ticked:
+            ticks.append(dict(stage=at, what=what, printed=printed))
+    (card32 / "match.json").write_text(json.dumps(wrong, indent=1, ensure_ascii=False), encoding="utf-8")
+    (card32 / "plan.json").write_text(json.dumps({"stages": stages, "matchbook_checked": ticks}, indent=1), encoding="utf-8")
+    write_rifles(HERE / "card_matchbook" / "rifles")
+
     # 35.9's card: the match files written to break the rules (samples/extremes_*.json), each as it is
     for f in sorted((HERE / "samples").glob("extremes_*.json")):
         m = HERE / "card_extremes" / "matches" / f.stem.removeprefix("extremes_")

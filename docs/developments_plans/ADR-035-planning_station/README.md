@@ -558,10 +558,16 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   - **Not the stage's number:** drawn first as "Stage 4", a reader who had never seen the unit took the old holds under it
     for stage 4's; with "New holds" two others did not.
   - **Not Pull on the level itself:** it would hide the holds, and a stray touch while shooting would replace the card.
-- **35.32 What the matchbook prints wrong** (drawn 2026-12-23, not approved, not built). The agent that builds a match finds
-  what the paper says two ways, and the station keeps every one, but only the agent says them: at the match a target reads
-  Range? and nothing says that the paper prints two. The board says them on the stage they are about, lists the match's on
-  one page where a tap ticks one that is settled, and opens the same page from Targets.
+- **35.32 What the matchbook prints wrong** (approved and built 2026-12-23). The agent that builds a match finds what the
+  paper says two ways, and the station keeps every one, but only the agent said them: at the match a target read Range? and
+  nothing said that the paper prints two.
+  - **On the stage they are about,** a button over its actions says them, two lines at most. A tap opens the match's whole
+    list at that stage's.
+  - **The list:** what the paper says and what the station did, whole. A tap ticks one that is settled, and it leaves its
+    stage; another tap takes the tick off.
+  - **From Targets,** the same list of the match picked there, in use or not.
+  - **The ticks** are kept in the match's record by the stage and the words, so a corrected match file keeps the ticks of what
+    still reads the same, and a mistake worded anew is to check again.
 - **One input box** (`st_input`, built 2026-12-22; its states on 35.18). The owner: "I cannot tell if the input box is
   focused or not, no blink cursor or box of selection". Every place that takes typing is the one box, open where the
   typing goes and nowhere else: a box round it, its name in the box's colour, a cursor that blinks; the value it held is

@@ -1674,7 +1674,7 @@ tn, ttree = kit.tn, kit.ttree
 
 FIRST_TREE = ttree(
     "The first page • Planning station",
-    tn("Targets", rail_of("Rename", "Remove", "New", "Open", main="Open") +
+    tn("Targets", rail_of("Rename", "Remove", "New", "Matchbook", "Open", main="Open") +
        kit.tch(note="the matches and the lists by hand, the picked one's contents beside them"),
        tn("A match", rail_of("Next: stage n", "Squad", main="Next: stage n"),
           tn("A stage", rail_of("Change", "Ranges", "How to shoot", "Send", main="Send") +
@@ -1690,6 +1690,8 @@ FIRST_TREE = ttree(
              tn("The calls", rail_of("Done", "Truing", main="Done") + kit.tch(note="once it is on the rifle"),
                 tn("Truing", rail_of("Keep", "Not now", main="Keep"), k="page"),
                 k="page", cond=True, board="35.16"),
+             tn("Matchbook", kit.tch(note="what the matchbook prints wrong; a tap ticks one settled. Also from Targets"), k="page",
+                cond=True, board="35.32"),
              k="page", board="35.2"),
           tn("An IPSC stage", rail_of("Walk it", "Plans", main="Walk it"),
              tn("Walk it", rail_of("Next", "Previous", main="Next"), k="page"),
@@ -2816,13 +2818,12 @@ def wrong_list_framed():
 
 B32_TITLE = "35.32 What the matchbook prints wrong"
 def B32():
-    return (proposal(B32_TITLE, "A matchbook that says two things is found by the agent that builds the match, and today told only "
-                                "in the agent's own words. The station keeps every one, and here it says them, at the stage they are about.") +
+    return (built(B32_TITLE, "A matchbook that says two things is found by the agent that builds the match. The station keeps every "
+                             "one, and says them at the stage they are about.") +
             row(col(1280, frame_label("A STAGE WITH TWO: OVER ITS ACTIONS, WHERE THE SHOOTER'S OWN NOTES ALSO STAND"), wrong_stage_framed()), top=28) +
             row(col(1280, frame_label("A TAP ON IT: ALL OF THE MATCH'S. A TAP ON ONE TICKS IT, AND IT LEAVES ITS STAGE"), wrong_list_framed()), top=48) +
             row(col(1280, frame_label("TARGETS: THE SAME LIST, BEFORE THE DAY, TO TAKE TO THE MATCH DIRECTOR"), sets_framed(0, [("Matchbook", "4 to check")])), top=48) +
-            row(side("Why", "T2 says Range? today, and nothing on the station says why: that the paper prints 163 with no unit. At the "
-                     "match there is no agent to ask."),
+            row(side("Why", "T2 says Range?, and this says why: the paper prints 163 with no unit. At the match there is no agent to ask."),
                 side("Ticked", "Asked, and settled. It stays in the list with its tick, and another tap takes the tick off. A corrected "
                      "match file keeps the ticks of what still reads the same."),
                 side("Nothing wrong", "A stage, or a match, with nothing to check has no such button."), top=40) +

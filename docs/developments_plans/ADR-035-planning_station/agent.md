@@ -467,7 +467,8 @@ with different ranges; and, as a control, a one-page pistol match whose counts a
 - **What it costs:** a value printed two ways is left out, so a match that prints one target at 693 and 694 m has no
   range for it until the shooter gives one. The rule stays: which one is right is not the agent's to guess, and the
   shooter is told both.
-- **Not solved by the agent:** at the match there is none. The station shows Range? and not why: board 35.32.
+- **Not solved by the agent:** at the match there is none. The station says them itself since
+  2026-12-23, on the stage and in a list to tick (board 35.32).
 
 ### Tried already: the decode, blind, by the card's door (2026-12-19)
 

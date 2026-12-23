@@ -126,9 +126,9 @@ Every field, with its meaning, is in [match.schema.json](match.schema.json): the
 ## What the station adds
 
 Beside each match file, in the same folder, `plan.json` holds what the shooter adds: ranges found at the stage,
-places chosen, each stage's wind, how each stage is to be shot (each step dialled or held), and when each stage went
-to the rifle. A corrected match file, loaded again under the same name, keeps them: they are matched by stage id and
-target id.
+places chosen, each stage's wind, how each stage is to be shot (each step dialled or held), when each stage went
+to the rifle, and which of the matchbook's mistakes (`errors`) are settled. A corrected match file, loaded again under the
+same name, keeps them: they are matched by stage id and target id, a mistake by its stage and its words.
 
 ## How the station draws it
 

@@ -21,6 +21,11 @@ extern const st_page_t st_page_add_rifle;  /* 35.5 adding a rifle: from a Kestre
 extern const st_page_t st_page_kestrel_read; /* 35.5 a Kestrel 5700's guns, read to keep */
 extern const st_page_t st_page_kestrel_link; /* 35.5 waiting for Kestrel LiNK as a Kestrel */
 extern const st_page_t st_page_targets;    /* 35.30 the matches and the lists by hand on the card */
+extern const st_page_t st_page_matchbook;  /* 35.32 what the matchbook prints wrong (arg: the stage it opens at) */
+void st_matchbook_of(const char *folder);   /* the same, of the match picked on Targets */
+void st_matchbook_words(int left, int all, char *out, size_t len);  /* "4 to check", "all checked" */
+/* On a stage's page: its mistakes not settled yet, a button that ends at foot; the height it takes, 0 with none */
+int st_matchbook_button(lv_obj_t *scr, int stage, int foot);
 extern const st_page_t st_page_new;        /* 35.30 a match from an agent, or a list by hand */
 void st_new_make(lv_obj_t *scr);
 extern const st_page_t st_page_list;       /* 35.30 a list of targets made by hand */

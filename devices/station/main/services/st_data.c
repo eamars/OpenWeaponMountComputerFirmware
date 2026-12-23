@@ -393,6 +393,7 @@ static struct {
     char name[96];
     int waiting, landed;
     cJSON *plan;
+    bool unread;
 } s_aside;
 
 bool st_data_borrow(const char *name, char *problem, int len) {
@@ -405,6 +406,7 @@ bool st_data_borrow(const char *name, char *problem, int len) {
     s_aside.waiting = s_waiting;
     s_aside.landed = s_landed;
     s_aside.plan = data_plan;
+    s_aside.unread = s_unread;
     data_match = NULL;                     /* so the load below lets go of nothing */
     data_plan = NULL;
     s_borrowing = true;
@@ -430,6 +432,7 @@ void st_data_give_back(void) {
     s_waiting = s_aside.waiting;
     s_landed = s_aside.landed;
     data_plan = s_aside.plan;
+    s_unread = s_aside.unread;
     s_aside.held = false;
 }
 

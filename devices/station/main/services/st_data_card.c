@@ -9,6 +9,8 @@
 #include <string.h>
 
 #include "st_card.h"
+#include "st_mistakes.h"
+#include "st_plan.h"
 #include "st_platform.h"
 
 /* ---- the matches on the card ------------------------------------------------------------------------------------- */
@@ -331,6 +333,12 @@ int st_data_matches(st_summary_t *out, int max) {
         st_copy(o->date, sizeof o->date, m->date ? m->date : "");
         o->by_hand = m->by_hand;
         summarise(m, o);
+        st_mistakes_left(m, NULL, &o->mistakes);
+        if (o->mistakes > 0) {
+            cJSON *plan = st_plan_read(names[i]);
+            o->unsettled = st_mistakes_left(m, plan, &o->mistakes);
+            cJSON_Delete(plan);
+        }
         match_free(m);
     }
     free(names);

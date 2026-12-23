@@ -47,12 +47,16 @@ static void open_squad(void *arg) {
     st_nav_go(&st_page_squad, (int)(intptr_t)arg);
 }
 
-static lv_obj_t *picture(lv_obj_t *scr, int stage, const match_route_t *route) {
+static lv_obj_t *picture_h(lv_obj_t *scr, int stage, const match_route_t *route, int h) {
     const match_view_opts_t opts = {.fonts = {st_font(24), st_font(32), st_font(40), st_font(48)}, .route = route,
                                     .mark = st_c->accent, .number = st_font(24)};
-    lv_obj_t *p = st_panel(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, ST_BODY_ACT_H);
+    lv_obj_t *p = st_panel(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, h);
     match_view_picture(p, printed(stage), &opts);
     return p;
+}
+
+static lv_obj_t *picture(lv_obj_t *scr, int stage, const match_route_t *route) {
+    return picture_h(scr, stage, route, ST_BODY_ACT_H);
 }
 
 /* A place's number, as on the drawing */
@@ -178,10 +182,11 @@ static void mag_pad(lv_obj_t *scr) {
 
 static void make_stage(lv_obj_t *scr, int stage) {
     const match_stage_t *s = printed(stage);
+    const int wrong = st_matchbook_button(scr, stage, ST_BODY_Y + ST_BODY_ACT_H), h = ST_BODY_ACT_H - wrong;
     if (s_n == 0) {
         st_on_tap(st_action(scr, 0, 1, "Make a plan", "on the drawing", true), open_own, (void *)(intptr_t)stage);
         st_label(scr, ST_CONTENT_X, ST_BODY_Y, ST_LIST_ROW_W, "No plan yet", ST_BODY, "where to stand, what to shoot", false);
-        picture(scr, stage, NULL);
+        picture_h(scr, stage, NULL, h);
         return;
     }
     const st_run_t *run = &s_runs[s_used];
@@ -200,14 +205,14 @@ static void make_stage(lv_obj_t *scr, int stage) {
         st_on_tap(st_action(scr, 0, 2, "Plans", sub, false), open_plans, (void *)(intptr_t)stage);
     }
     st_on_tap(st_action(scr, 1, 2, "Walk it", "step by step", true), open_walk, (void *)(intptr_t)stage);
-    lv_obj_t *list = st_list(scr, ST_BODY_Y, st_list_foot(2));
+    lv_obj_t *list = st_list(scr, ST_BODY_Y, wrong ? ST_BODY_Y + h : st_list_foot(2));
     for (int i = 0; i < run->n; i++) {
         place_row(list, s, run, &load, i, false);
     }
     mag_row(list, run->n, &load);
     st_nav_list(list, s_mag.field == 0 ? lv_obj_get_child(list, run->n) : NULL);
     const match_route_t route = st_run_route(s, run, -1, true);
-    picture(scr, stage, &route);
+    picture_h(scr, stage, &route, h);
     char v[16];
     mag_kept(v);
     st_number_pad_typed(&s_mag, v);

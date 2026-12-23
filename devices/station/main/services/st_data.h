@@ -134,6 +134,7 @@ typedef struct {
     int stages, rounds, targets, with_range;
     st_check_t checks[ST_CHECKS_MAX];
     int n_checks;
+    int mistakes, unsettled;    /* what the matchbook prints wrong (st_mistakes.h), and what of it is to check */
 } st_summary_t;
 
 /* Why a file can't be used, in plain words, from match_read's problem; ends "Nothing on the station changed." */

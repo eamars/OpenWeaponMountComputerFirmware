@@ -289,6 +289,7 @@ void st_ui_start(void) {
     st_nav_register(&st_page_kestrel_link);
     st_nav_register(&st_page_targets);
     st_nav_register(&st_page_change);
+    st_nav_register(&st_page_matchbook);
     st_nav_register(&st_page_plan);
     st_frame_on_corner(st_corner_open);
     st_data_on_change(data_changed);

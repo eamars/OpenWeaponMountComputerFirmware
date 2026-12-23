@@ -523,7 +523,10 @@ static void build(lv_obj_t *scr, int stage) {
     }
     send_action(scr, &st, step, used, stage, n);
 
-    /* the content: why it can't be planned; else the dope; else, with no ranges, the stage's picture */
+    /* what the matchbook prints wrong about it, over the actions; the content over that: why it can't be planned; else
+     * the dope; else, with no ranges, the stage's picture */
+    int h = ST_BODY_ACT_H;
+    h -= st_matchbook_button(scr, stage, ST_BODY_Y + h);
     if (st.state == ST_STATE_CANT && st.cant[0]) {
         lv_obj_t *b = st_box(scr, ST_CONTENT_X, ST_BODY_Y, ST_CONTENT_W, 2 * ST_LABEL_H);
         lv_obj_t *col = st_stacked(b, 0);
@@ -532,9 +535,8 @@ static void build(lv_obj_t *scr, int stage) {
         st_line(col, st.cant, ST_BODY, st_c->ink, ST_CONTENT_W);
         return;
     }
-    int h = ST_BODY_ACT_H;
     const char *notes = st_data_notes(stage);
-    if (notes[0]) {                             /* the shooter's own words, above the actions: read at the line */
+    if (notes[0]) {                             /* the shooter's own words, above that: read at the line */
         h -= NOTES_H + ST_GAP;
         lv_obj_t *b = st_panel(scr, ST_CONTENT_X, ST_BODY_Y + h + ST_GAP, ST_CONTENT_W, NOTES_H);
         st_notes_words(b, 16, ST_CONTENT_W - 32, notes);
