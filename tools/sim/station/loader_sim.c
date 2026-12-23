@@ -7,8 +7,9 @@
 #include "sim_station.h"
 #include "st_start.h"
 
-void loader_load(const app_file_t *app, int stop_at) {
+bool loader_load(const app_file_t *app, int stop_at) {
     printf("load %s, %d\n", app->title, stop_at);
+    return true;
 }
 
 void loader_again(void) {
