@@ -33,8 +33,7 @@ static void build(bool linked) {
     if (linked) {
         settings_page_clear(page);
         settings_row_status(page, state_text, NULL);
-        settings_row_reset(page, "Forget", "Forget the station?",
-                           forget, NULL);
+        settings_row_action(page, NULL, "Forget", NULL, NULL, forget, "Forget the station?", "Forget", true);
         settings_page_rows(page);
         settings_page_relayout(page);
     }
