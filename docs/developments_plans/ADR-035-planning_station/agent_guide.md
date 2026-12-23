@@ -57,9 +57,9 @@ The rules of copying:
   put the match on without it, and the station asks them for what is missing.
 - **Keep the matchbook's words** in `brief`, `time.text`, `start`, `ready`, `equipment` and each `label`.
 - **Say what you worked out** in the stage's `notes`, one line each: a count added up, a unit supplied.
-- **Say what is wrong with the paper** in `errors` (the stage's, or the match's), one each with `what`, `printed` and
-  `did` (what your file holds for it): one value printed two ways (then left out, both kept in the words), a count that
-  does not add up, a line that cannot be read.
+- **Say what is wrong with the paper, or may be,** in `errors` (the stage's, or the match's), one each with `what`,
+  `printed` and `did` (what your file holds for it): one value printed two ways, on one page or two (then left out, both
+  kept in the words), a count that does not add up, a line that cannot be read. A doubt you tell the shooter goes here.
 - **Names** as printed (`T1`, `NL`, `Pig`, `P1`); else the brief's own short words, else the look and a number (`NS1`).
 - **A range** in `m` or `yd`, never converted; `approx: true` for "appx 488m" or "681m TBC". A number without a unit, a
   bound ("700+m") or a range that differs by class is no range: keep it in the label.
@@ -79,7 +79,7 @@ is a corrected edition: the earlier one goes to `matches/removed/`, and what the
 cut out as a JPEG or PNG: `PUT /api/v1/matches/NAME/pictures/<file>`, named in the stage's `pictures`.
 
 The reply is the station's reading, and opens with what matters most:
-- `ignored`: fields or looks it does not know, read without them;
+- `ignored`: fields or looks it does not know, or can't use as written, read without them;
 - `cant_plan`: stages it cannot plan, and why; `checks`: what it finds wrong with the match as a whole;
 - `errors`: every error your file says the matchbook has: what you tell the shooter (Must do 7);
 - `record.to_decide`: stages changed at the match that also read differently now. Ask the shooter whether to keep

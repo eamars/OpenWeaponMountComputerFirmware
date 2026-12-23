@@ -558,6 +558,10 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   - **Not the stage's number:** drawn first as "Stage 4", a reader who had never seen the unit took the old holds under it
     for stage 4's; with "New holds" two others did not.
   - **Not Pull on the level itself:** it would hide the holds, and a stray touch while shooting would replace the card.
+- **35.32 What the matchbook prints wrong** (drawn 2026-12-23, not approved, not built). The agent that builds a match finds
+  what the paper says two ways, and the station keeps every one, but only the agent says them: at the match a target reads
+  Range? and nothing says that the paper prints two. The board says them on the stage they are about, lists the match's on
+  one page where a tap ticks one that is settled, and opens the same page from Targets.
 - **One input box** (`st_input`, built 2026-12-22; its states on 35.18). The owner: "I cannot tell if the input box is
   focused or not, no blink cursor or box of selection". Every place that takes typing is the one box, open where the
   typing goes and nowhere else: a box round it, its name in the box's colour, a cursor that blinks; the value it held is
@@ -984,8 +988,8 @@ screens hold no number of things as given; they follow a few rules, tried on mat
 reads whatever it can use and says what it could not:
 - Not a match file at all (not JSON, no `format`, a later major version): refused whole, with the first problem and
   where it is ("line 212: a comma is missing"), and nothing on the station changed.
-- Something this station does not know (a field from a later minor version): read without it, and Targets says
-  so.
+- Something this station does not know (a field from a later minor version), or a field not of its kind (a word where a
+  number goes): read without it, named with its place in the file to the agent, and Targets says so.
 - One stage it cannot plan (a shot naming a target the stage lacks, a stage with no number): that stage alone reads
   "Can't be planned" with the reason, its brief still shown; the rest of the match works.
 - Two stages with one number, a gap, stages out of order: kept as the file has them, sorted by number, and listed among
@@ -1181,8 +1185,8 @@ with `curl` and a shooter's sentence, put three of the owner's real matchbooks o
 agent.md lays out. What they trip on changes the interface or the guide, never the sentence they are given. Done when
 no agent is stopped, none acts on a false belief, every number the station would use from their files matches the
 paper, and every error in the matchbook (listed from the paper before the run) reaches the shooter and the file's
-`errors`. Passed 2026-12-20 on the first three; what the agents found and what changed is in agent.md. The errors'
-part, added after, is still to rehearse.
+`errors`. Passed 2026-12-20 on the first three, and 2026-12-23 on the errors; what the agents found and what changed is
+in agent.md.
 
 ### 4c. The match's screens, built and drawn on a PC
 
@@ -1783,11 +1787,12 @@ What the station does today, what it still lacks, what each open part waits for 
 - [x] The guide's decode part, tried blind by the card's door: a small model, a real matchbook, the file checked
       against the paper; what it found changed the reading and the guide, and a second run took the change
       (agent.md, 2026-12-19).
-- [ ] Rehearsed on the PC stand-in (step 4b): blind agents put three real matchbooks on it and keep their records; no
+- [x] Rehearsed on the PC stand-in (step 4b): blind agents put three real matchbooks on it and keep their records; no
       agent stopped, none acting on a false belief, every number the station would use matching the paper, the
       card's folder as it was after "put it all back" (passed 2026-12-20: ten runs, Sonnet 5.5 at low effort; the
       reading is the firmware's own, `st_reading.c`; agent.md), and every error in each matchbook, listed from the
-      paper first, reaching the shooter and the file's `errors` (to rehearse).
+      paper first, reaching the shooter and the file's `errors` (passed 2026-12-23: five matchbooks, seven runs,
+      Sonnet 5.6 at low effort; agent.md).
 - [ ] Every device builds in CI from `devices/`, with no warning from our code.
 - [x] The move under `devices/` left the unit's firmware as it was (2026-12-20): built before and after with the same
       `sdkconfig`, the same size in every part, and an image the same byte for byte but for 74: the version's

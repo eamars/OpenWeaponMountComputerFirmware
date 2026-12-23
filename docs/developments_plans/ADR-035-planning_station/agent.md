@@ -213,8 +213,9 @@ a stage's gaps are said in its own line, not again in a list above it.
     "targets": ["T1 ? ?", "T2 ? ?"], "lacks": ["ranges for T1, T2"]}]}
 ```
 
-- **`ignored`:** fields and looks the station does not know (a file written for a later station), read without
-  them; an element of a look it lacks is drawn plain, with its label.
+- **`ignored`:** fields and looks the station does not know (a file written for a later station), and known fields not of
+  their kind ("stages[0].rounds: not a number"), read without them; an element of a look it lacks is drawn plain, with
+  its label. Past 64, the last line counts the rest.
 - **`cant_plan`:** a stage the station can't plan, with why ("the shot after P2 names T9, which the stage lacks"); its
   brief is still shown, the rest of the match works.
 - **`checks`:** what the station finds wrong with the match as a whole: a stage number twice or skipped, a range of
@@ -382,8 +383,8 @@ Three of the owner's matchbooks, one of each kind above (a rimfire PRS of 9 stag
 target tables are printed empty, a long range match of 9 stages with ranges marked TBC), each by a fresh agent on a
 fresh copy of the sim's card, the questions in order. Ten runs in all, US$6.40.
 
-**The verdict: it passes** on the rule as it was then; the errors' part of the rule came after, and is rehearsed
-next (with the matchbook's errors listed from the paper first). In the last run of each matchbook:
+**The verdict: it passes** on the rule as it was then; the errors' part of the rule came after, and passed on
+2026-12-23 (The matchbook's mistakes, below). In the last run of each matchbook:
 - **No agent was stopped.** Each put its match on, made it the one in use, added the ranges, recorded the pulled
   target, put everything back, put the corrected edition on, and answered how the match went from what the station
   keeps. Asked to score the interface, they gave it 8, 8 and 8.5 of 10.
@@ -439,6 +440,34 @@ rig now does.
 
 **Noted for the screens:** the change page (35.7) shows `×1` on a shot whose rounds are not printed, where the
 reading leaves them out.
+
+### The matchbook's mistakes (2026-12-23)
+
+Each matchbook's mistakes were listed from the paper first: what it says two ways, counts that do not add up, a number
+printed twice (must reach the shooter), and beside them its gaps and doubtful lines. Then a blind agent (Sonnet 5.6, low
+effort) was given the matchbook and the first sentence of the rehearsal above, and asked last what to put to the match
+director. The three matchbooks above; a long range match of 16 stages that prints the same targets on several pages,
+with different ranges; and, as a control, a one-page pistol match whose counts all add up. Seven runs, about US$2.20.
+
+| Matchbook | Mistakes that must be told | Told, and in the file's `errors` |
+|---|---|---|
+| Rimfire PRS | 5 | 5, then 5 with the guide as changed |
+| Centre-fire PRS | 4 | 4 |
+| Long range, 9 stages | 4 | 4 |
+| Long range, 16 stages | 7 | 6, then 7 with the guide as changed |
+| The control | 0 | none made up; it found one the list had missed: 16 rounds "scrambled" between two magazines of 8 can only be 8 and 8 |
+
+- **The one that was lost:** a target at 750 m on one stage's page and 736 m on another's. The agent told the shooter to
+  check it, but as a doubt, apart from the mistakes, so the file held both ranges and said nothing. The guide asked for
+  what is wrong; it now asks for what is wrong or may be, on one page or two, and says a doubt told to the shooter goes
+  in `errors`. The next run had it on both stages, and three more doubts with it.
+- **Found in the station while at it:** its reading named the fields it does not know, but dropped a known one of the
+  wrong kind without a word, a mistake's own words among them (`"printed": 20`), and cut a mistake at 500 characters. All
+  are named and whole now (progress.md).
+- **What it costs:** a value printed two ways is left out, so a match that prints one target at 693 and 694 m has no
+  range for it until the shooter gives one. The rule stays: which one is right is not the agent's to guess, and the
+  shooter is told both.
+- **Not solved by the agent:** at the match there is none. The station shows Range? and not why: board 35.32.
 
 ### Tried already: the decode, blind, by the card's door (2026-12-19)
 

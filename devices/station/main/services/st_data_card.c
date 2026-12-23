@@ -100,7 +100,8 @@ static void content_checks(const match_t *m, st_summary_t *o) {
         snprintf(c->words, sizeof c->words, "Ranges for %d of %d targets", o->with_range, o->targets);
         stage_list(list, sizeof list, no_range, n_no_range);
         snprintf(c->detail, sizeof c->detail, "%s %s", list,
-                 gives_none ? (n_no_range == 1 ? "gives none" : "give none") : "lack some");
+                 gives_none ? (n_no_range == 1 ? "gives none" : "give none") :
+                 n_no_range == 1 ? "lacks some" : "lack some");
     }
     c++;
     /* the courses of fire */

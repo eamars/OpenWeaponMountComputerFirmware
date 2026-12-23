@@ -2,6 +2,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "st_data.h"
@@ -69,13 +70,19 @@ static void add_time(cJSON *o, const match_stage_t *s) {
     }
 }
 
-/* "stage 3, rounds: printed 8 on the stage page, 10 in the summary table; the file: left out" */
+/* "stage 3, rounds: printed 8 on the stage page, 10 in the summary table; the file: left out", however long */
 static void add_errors(cJSON *list, const char *where, const match_error_t *e, int n) {
+    static const char FMT[] = "%s, %s: printed %s; the file: %s";
     for (int i = 0; i < n; i++) {
-        char w[512];
-        snprintf(w, sizeof w, "%s, %s: printed %s; the file: %s", where, e[i].what ? e[i].what : "?",
-                 e[i].printed ? e[i].printed : "?", e[i].did ? e[i].did : "?");
-        cJSON_AddItemToArray(list, cJSON_CreateString(w));
+        const char *what = e[i].what ? e[i].what : "?", *printed = e[i].printed ? e[i].printed : "?";
+        const char *did = e[i].did ? e[i].did : "?";
+        const size_t len = sizeof FMT + strlen(where) + strlen(what) + strlen(printed) + strlen(did);
+        char *w = malloc(len);
+        if (w) {
+            snprintf(w, len, FMT, where, what, printed, did);
+            cJSON_AddItemToArray(list, cJSON_CreateString(w));
+            free(w);
+        }
     }
 }
 
@@ -151,10 +158,12 @@ cJSON *st_reading(void) {
             cJSON_AddStringToObject(o, "to_decide", w);
         }
         cJSON *ts = cJSON_AddArrayToObject(o, "targets");
-        char lacking[160] = "";
+        static const char LACKING[] = "ranges for ";
+        static ST_LARGE char lacking[sizeof LACKING + ST_TARGETS_MAX * 20];
+        strcpy(lacking, LACKING);
         for (int q = 0; q < st.n; q++) {
             const st_target_t *t = &st.t[q];
-            char rw[24], sw[48], line[96];
+            char rw[24], sw[160], line[256];
             st_data_range_words(t->range, true, rw, sizeof rw);     /* "~": plain for an agent */
             size_words(t->t, sw, sizeof sw);
             snprintf(line, sizeof line, "%s %s%s %s%s", t->t->id, rw, t->found ? " (added)" : "", sw,
@@ -163,19 +172,17 @@ cJSON *st_reading(void) {
             targets++;
             ranged += t->range.set;
             sized += strcmp(sw, "?") != 0;
-            if (!t->range.set && !t->pulled && strlen(lacking) < sizeof lacking - 16) {
+            if (!t->range.set && !t->pulled) {
                 size_t at = strlen(lacking);
-                snprintf(lacking + at, sizeof lacking - at, "%s%s", at ? ", " : "", t->t->id);
+                snprintf(lacking + at, sizeof lacking - at, "%s%s", at >= sizeof LACKING ? ", " : "", t->t->id);
             }
         }
         cJSON *lacks = cJSON_AddArrayToObject(o, "lacks");
         if (st.n == 0) {
             cJSON_AddItemToArray(lacks, cJSON_CreateString("targets: the matchbook names none"));
         }
-        if (lacking[0]) {
-            char w[200];
-            snprintf(w, sizeof w, "ranges for %s", lacking);
-            cJSON_AddItemToArray(lacks, cJSON_CreateString(w));
+        if (strlen(lacking) >= sizeof LACKING) {
+            cJSON_AddItemToArray(lacks, cJSON_CreateString(lacking));
         }
         if (s->n_steps == 0) {
             cJSON_AddItemToArray(lacks, cJSON_CreateString("the course of fire: no steps, only the brief"));

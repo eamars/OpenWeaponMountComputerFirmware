@@ -71,9 +71,10 @@ its words.
 - **Say what you worked out** in the stage's `notes`, one line each: a count added up, a unit supplied.
 - **Say what is wrong with the paper** in `errors`, the stage's or the match's, one each: what it is about, what the
   paper prints (each place it prints it), and what the file holds for it. A value printed twice with different
-  values, a count that does not add up, a number printed twice or skipped, a line that cannot be read. A value
-  printed twice is left out, both kept in the words. The station lists every error before the stages, and the
-  writer tells the shooter each: they are what the shooter checks on the paper.
+  values, on one page or two, a count that does not add up, a number printed twice or skipped, a line that cannot be
+  read; and what only may be wrong, said as a doubt. A value printed twice is left out, both kept in the words. The
+  station lists every error before the stages, and the writer tells the shooter each: they are what the shooter checks
+  on the paper.
 - **Count against the matchbook.** Where it lists the targets ("11 targets, 2 no-shoots, 2 plates"), the stage holds
   that many of each. A no-shoot is a target of its own (`role: no_shoot`).
 - **Names as printed:** `T1`, `NL`, `Pig`, `PL1`, `Box A`. With none printed, the brief's own short words, else the

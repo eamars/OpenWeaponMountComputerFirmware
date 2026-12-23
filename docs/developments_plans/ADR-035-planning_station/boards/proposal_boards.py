@@ -762,7 +762,7 @@ def stage_framed(state="send", targets=kit.PORT, name="Stage 4 • Port holes", 
     shooter's calls take How to shoot's place."""
     sent = state in ("on", "again")
     run = ("The calls", "where it hit") if sent else ("How to shoot", "no plan yet")
-    others = [("Change", "the stage"), ("Ranges", "and aim"), run]
+    others = [("Change", "the stage"), ("Ranges", "and aim")] + ([run] if state != "ranges" else [])
     others = [o for o in others if not (state == "change" and o[0] == "Change")]
     n = len(others) + 1
     sx = act_x(n - 1, n)
@@ -2611,8 +2611,8 @@ def list_holds(r):
     return f"{elevation(r)}&nbsp;&nbsp;{holds_at(r, kit.WIND[0], 3)}"
 
 
-def sets_framed(open_=0):
-    """Targets: every match and list on the card, the open one's contents beside it."""
+def sets_framed(open_=0, more=()):
+    """Targets: every match and list on the card, the open one's contents beside it; more: actions before Open."""
     rows = list_rows([(n, sub, i == 0, i == open_) for i, (n, sub) in enumerate(SETS)])
     name, sub = SETS[open_]
     detail = label(DX, BODY_Y, DW, name, sub="10 stages • 37 targets" if open_ == 0 else "3 targets • by hand")
@@ -2621,7 +2621,7 @@ def sets_framed(open_=0):
                   (False, "Plate sizes for 14 of 37", "the others have no size"), (True, "Times and round counts", "120 s each, 106 rounds")]
         for i, (ok, w, d) in enumerate(checks):
             detail += label(DX, BODY_Y + 88 + i * 88, DW, w if ok else tag(w, CAP), CAP if not ok else BODY, d)
-        acts = [("Remove", "this match"), ("New", "targets"), ("Open", "")]
+        acts = [("Remove", "this match"), ("New", "targets"), *more, ("Open", "")]
     else:
         for i, (t, r, mm) in enumerate(CLUB):
             detail += label(DX, BODY_Y + 88 + i * 88, DW, f"{t}&nbsp;&nbsp;{r} m", BODY, f"plate {mm} mm")
@@ -2770,6 +2770,70 @@ def B31():
                                            "while shooting replaces the card."))), top=48))
 
 
+# ---- 35.32, what the matchbook prints wrong, said on the station ---------------------------------------------------------
+
+# (where, what, what the paper prints, what the station did, ticked): the words as agents write them (agent.md, 2026-12-23)
+WRONG = [("Cover", "Rounds in all", "153 under the table, its lines add up to 151", "each stage's own count kept", False),
+         ("Stage 1", "Time", "120 in the summary table, 105 sec on the stage's page",
+          "no seconds set, both kept in the words; confirm with the match director", True),
+         ("Stage 6", "T2's range", "@ 163, with no unit", "no range, 163 kept in T2's label", False),
+         ("Stage 6", "Rounds", "20 on its page, 16 in the summary table", "left out, both kept in the words", False),
+         ("Stage 9", "Targets", "T8 twice, so ten targets end at T9", "the second is T8b", False)]
+LONG_PLATES = [("T1", 106, 100), ("T2", None, None), ("T3", 151, 150), ("T4", 196, 200)]
+WRONG_H, WRONG_ROW_H = 96, 128
+
+
+def wrong_on_stage(found, y):
+    """The stage's mistakes in the matchbook, a button over the actions: two lines at most, then how many more."""
+    lines = [f"{what}: {printed}" for _, what, printed, _, _ in found]
+    if len(lines) > 2:
+        lines = [lines[0], f"and {len(lines) - 1} more"]
+    words = "".join(f'<div style="font-size:{CAP}px;line-height:34px;white-space:nowrap">{fit(w, CAP, CONTENT_W - 300)}</div>'
+                    for w in lines)
+    return card(CONTENT_X, y, CONTENT_W, WRONG_H,
+                f'<div style="height:100%;display:flex;align-items:center;gap:24px;padding:0 20px;box-sizing:border-box">'
+                f'<div style="flex:none">{tag("Matchbook", CAP)}</div><div style="min-width:0">{words}</div></div>')
+
+
+def wrong_stage_framed():
+    extra = wrong_on_stage([w for w in WRONG if w[0] == "Stage 6"], ACT_Y - 16 - WRONG_H)
+    return stage_framed("ranges", LONG_PLATES, "Stage 6 • Long plates", extra=extra)
+
+
+def wrong_list_framed():
+    """Every mistake of the match, in its stages' order; a row a button that ticks it, as tall as its words."""
+    out = ""
+    for i, (where, what, printed, has, ticked) in enumerate(WRONG[:4]):
+        ink = CAPTION if ticked else "#fff"
+        tick = f'<div style="flex:none;width:28px">{kit.CHECK if ticked else ""}</div>'
+        inner = (f'<div style="height:100%;display:flex;align-items:center;gap:12px;padding:0 16px;box-sizing:border-box">{tick}'
+                 f'<div style="min-width:0">{stacked([(f"{where} • {what}", BODY, ink), (f"Paper: {printed}", CAP, ink), (f"Station: {has}", CAP, CAPTION)], pad=0)}'
+                 f'</div></div>')
+        out += card(CONTENT_X, BODY_Y + i * (WRONG_ROW_H + 16), CONTENT_W - 16 - SCROLL_W, WRONG_ROW_H, inner)
+    bar = scroll_bar(CONTENT_X + CONTENT_W - SCROLL_W, BODY_Y, 4 * WRONG_ROW_H + 3 * 16, 0.0, 4 / len(WRONG))
+    return screen(status_lines3() + title_of("Matchbook • 4 to check") + out + bar)
+
+
+B32_TITLE = "35.32 What the matchbook prints wrong"
+def B32():
+    return (proposal(B32_TITLE, "A matchbook that says two things is found by the agent that builds the match, and today told only "
+                                "in the agent's own words. The station keeps every one, and here it says them, at the stage they are about.") +
+            row(col(1280, frame_label("A STAGE WITH TWO: OVER ITS ACTIONS, WHERE THE SHOOTER'S OWN NOTES ALSO STAND"), wrong_stage_framed()), top=28) +
+            row(col(1280, frame_label("A TAP ON IT: ALL OF THE MATCH'S. A TAP ON ONE TICKS IT, AND IT LEAVES ITS STAGE"), wrong_list_framed()), top=48) +
+            row(col(1280, frame_label("TARGETS: THE SAME LIST, BEFORE THE DAY, TO TAKE TO THE MATCH DIRECTOR"), sets_framed(0, [("Matchbook", "4 to check")])), top=48) +
+            row(side("Why", "T2 says Range? today, and nothing on the station says why: that the paper prints 163 with no unit. At the "
+                     "match there is no agent to ask."),
+                side("Ticked", "Asked, and settled. It stays in the list with its tick, and another tap takes the tick off. A corrected "
+                     "match file keeps the ticks of what still reads the same."),
+                side("Nothing wrong", "A stage, or a match, with nothing to check has no such button."), top=40) +
+            row(side("Not on the match's cards", "A stage is opened before it is shot, and it says so there. A card says one thing: "
+                     "what its stage still needs."),
+                side("The words are the agent's", "What is wrong, what the paper prints, what the station did with it. On the stage a line too "
+                     "long ends in …; in the list it is whole, its row as tall as it needs."),
+                side("What it costs", "One page and one button. The table shows two rows fewer on a stage with something to check, "
+                     "and scrolls."), top=28))
+
+
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
@@ -2799,4 +2863,5 @@ BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.28_station_corner", "StationCorner", B28_TITLE, B28),
           ("35.29_station_resolver", "StationResolver", B29_TITLE, B29),
           ("35.30_station_targets", "StationTargets", B30_TITLE, B30),
-          ("35.31_station_waiting", "StationWaiting", B31_TITLE, B31)]
+          ("35.31_station_waiting", "StationWaiting", B31_TITLE, B31),
+          ("35.32_station_matchbook", "StationMatchbook", B32_TITLE, B32)]
