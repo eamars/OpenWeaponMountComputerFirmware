@@ -383,7 +383,7 @@ static int api(void) {
         body[len] = 0;
         st_api_reply_t r = st_api_handle(method, target, strcmp(host, "-") ? host : NULL, body, len);
         free(body);
-        printf("%d %s %lu %d %d\n", r.status, r.type, (unsigned long)r.len, r.wait_s, (int)r.screen);
+        printf("%d %s %lu %d\n", r.status, r.type, (unsigned long)r.len, (int)r.screen);
         fwrite(r.body, 1, r.len, stdout);
         fflush(stdout);
         free(r.body);

@@ -287,7 +287,7 @@ static void show_gauge(int32_t y, const char * label, float ut) {
 
 // The body with its first words in the text colour, the rest grey, as boards 2.2 and 2.3 draw them
 static void set_body_lead(const char * lead, const char * rest) {
-    lv_label_set_text_fmt(body_label, "#%06lx %s# %s", (unsigned long) ui_palette->text, lead, rest);
+    lv_label_set_text_fmt(body_label, "#%06lx %s#%s%s", (unsigned long) ui_palette->text, lead, rest[0] ? " " : "", rest);
 }
 
 
@@ -315,7 +315,7 @@ static void show_step(cc_step_t step) {
         intro_on_charger = on_charger();
         if (intro_on_charger) {
             set_caption("On the charger", true);
-            set_body_lead("Unplug the charger.", "Its current bends the field.");
+            set_body_lead("Unplug the charger.", "");
             lv_obj_set_y(body_label, CC_BODY_TOP_Y);
         }
         else if (rec.calibrated) {

@@ -66,7 +66,6 @@ counts are from the 48 match files of 2026-12-17 (450 stages, 1078 targets).
 | D4. "Check this match file a friend made." | The station's reading, without having to read the format first | On record (read leniently, refused with a reason) |
 | D5. "Make me the file; I'll copy it onto the card." (a cloud agent) | The format and the rules from the project's page | New |
 | D6. "Here's the pistol nationals' stage sheets." / "the fullbore programme" / "the club's mail and the score sheet" | One format for every kind of match: the looks the station draws, where each stands (read off a drawing, without a scale), the course of fire | New (format 2). Tried blind on all three, below |
-| D7. "Put the stage drawings on too." | A stage's picture from the matchbook, stored with the match and named by the stage | New (format 2's `pictures`) |
 
 ### Upload and the matches on the station
 
@@ -84,9 +83,9 @@ counts are from the 48 match files of 2026-12-17 (450 stages, 1078 targets).
 | B1. "My mate lasered stage 9: T1 412, T2 455." | Add a range with where it came from, kept beside the match file | On record (ranges found are the shooter's) |
 | B2. "Stage 4's T5 is pulled, its two shots go on T4." (told after the safety brief) | A change at the match, as 35.7 makes it, with the same rules | On record on the screen (35.7); new over the API |
 | B3. "For stage 3, dial once, then hold." | How to shoot, set as 35.10 sets it; the station does the sums | On record (35.10) |
-| B4. "How did my match go? What did I hold on each stage, and in what wind?" | Each stage: what was sent to the rifle, when, the wind and weather it was sent with, what changed | On record as kept (the plan file, the weather file); reading it is new |
+| B4. "How did my match go? What did I hold on each stage, and in what wind?" | Each stage: what was sent to the rifle, when, the wind and weather it was sent with, what changed | On record as kept (the plan file); reading it is new |
 | B7. "What did I hold at 450 m at this range last year?" | The matches kept, and each one's record | New |
-| B8. "Why didn't stage 4 reach my rifle?" | What happened, and who did it, in order | On record as the station's log; new as an event list |
+| B8. "Why didn't stage 4 reach my rifle?" | What happened, and who did it, in order | On record as the station's log |
 
 Not asked by anyone yet, and so not designed: a rifle written by the agent from load data, and anything sent to the
 rifle (below). Not wanted: scores, results and calls after the match (the owner, 2026-12-19: the station is for
@@ -106,12 +105,11 @@ preparation).
 3. **Every shared thing has one owner** (the link's own rule). The match file is the person's, written by them or
    their agent, never changed by the station. The record (the `.plan.json`) is the station's: the agent asks the
    station to change it, over Wi-Fi, and never writes the file on the card, since the station's rules for it (a pulled
-   target's shots, a change kept with the stage as it stood) would be skipped. The weather and the log are the
-   station's, and only read.
+   target's shots, a change kept with the stage as it stood) would be skipped. The log is the station's, and only read.
 4. **Nothing over this interface reaches the rifle.** No sentence above needs it: the stage goes to the rifle at the
    match, from the station's screen, by a person who sees the rifle. And there is no Wi-Fi in the field.
-5. **Every write is whole, and has a way back.** A match file replaced or removed is kept in `matches/removed/` on the card
-   and put back with one request. A stage's additions are written whole, and the reply carries what was there
+5. **Every write is whole, and has a way back.** A match file an agent replaces or removes is kept in `matches/removed/` on the
+   card and put back with one request; removed on the station's screen, it is deleted, after a question. A stage's additions are written whole, and the reply carries what was there
    before. Nothing is deleted over the interface: that stays on the station's screen.
 6. **What the station sees of the agent.** A hello shows the agent's name on the screen. Every change made over Wi-Fi
    is drawn as a change the shooter didn't make (35.11's motion: it lights and fades), with the agent's name when it
@@ -175,15 +173,13 @@ nothing printed has braces a shell would read.
 | `GET /api/v1/matches/NAME/stages/ID` | One stage: `printed`, `added`, `worked_out`, `record` |
 | `PUT /api/v1/matches/NAME/stages/ID/added` | What the shooter added to the stage, whole |
 | `POST /api/v1/matches/NAME/stages/ID/change` | Keep or drop a change made at the match, after a corrected edition |
-| `PUT /api/v1/matches/NAME/pictures/FILE` and `GET` | A stage's picture from the matchbook, a JPEG or PNG at most 1 MB, named in the stage's `pictures` |
 | `GET /api/v1/matches/removed` | The match files removed or replaced, each with when and why |
 | `POST /api/v1/matches/removed/FILE/restore` | Put it back under its name; a file there now goes to `matches/removed/` in turn |
-| `GET /api/v1/weather` and `GET /api/v1/weather/DATE` | The days kept, and a day's readings as the card's CSV |
-| `GET /api/v1/events` | What happened, numbered, with who did it; `?after=SEQ` from where the agent left off, `?wait=30` held until the next |
 | `GET /api/v1/log/DATE` | The station's own log, as on the card |
 
-Twenty-one under `/api/v1`, and the two doors. As JSON, this table is about 3 KB of index; the guide is at most
-8 KB, the match file's format 17 (with each field's meaning and the looks), the reading 0.5 to 3.8.
+Fifteen under `/api/v1`, and the two doors. (Until 2026-12-23 there were four more: a stage's pictures, the days of
+weather and a day of them, and an event list. No screen showed them, and nobody had asked for them.) As JSON, this table is about 3 KB of index; the guide
+is at most 8.5 KB, the match file's format 17 (with each field's meaning and the looks), the reading 0.5 to 3.8.
 
 **The name of a match** is its folder's name on the card, `<date>_<name>` (`2027-03-06_prs-rimfire-2`),
 the match's date first, then lower case, digits and `-`, at most 64 characters in all. The agent chooses it; the guide says how. The same name again is a
@@ -283,8 +279,8 @@ are any, and where to read.
     typed, or aimed on the station (then `aimed: true`, and kept as it is when written back).
   - `places.ID`: the place the shooter chose, in words.
   - `change`: a change at the match as 35.7 makes it: `pulled` targets, `shots` (the whole shot order as changed,
-    each `{target, rounds}`, as 35.7's list shows it; `rounds` where known, `shots` left out for the printed order),
-    `why` (one of `damaged`, `time`, `match_director`, `other`) and `note`. Shots left on a pulled target are
+    each `{target, rounds}`, as 35.7's list shows it; `rounds` where known, `shots` left out for the printed order)
+    and `note`. Shots left on a pulled target are
     refused, as the screen refuses them, with the printed order to copy (`printed_order`).
   - `runs`: for a stage shot on the move (35.14), at most three plans to pick from: `{name, why, time_s, places}`, each
     place `{name, at: {x, y}, targets, reload}` in the order it is shot from. The station numbers them on the drawing and
@@ -310,23 +306,6 @@ changes:
 **A stage changed at the match and also in a corrected edition** (`record.to_decide`) is the screen's one question,
 asked once a stage: `POST …/stages/ID/change` with `{"keep": true}` or `{"keep": false}`. It is the shooter's
 answer, passed on; dropping the change keeps it in the reply's `before`.
-
-### Events
-
-One list, numbered by one so a gap shows; `boot` changes when the station restarts. Each says what happened and who
-did it: `screen` (the shooter at the station), `api` (an agent, with its name when it said hello) or `station`
-(itself: a stage on the rifle, the card taken out).
-
-```json
-{"boot": 41, "first": 1, "next": 5, "events": [
-  {"seq": 3, "at": "2027-03-04T20:10", "kind": "match_stored", "by": "api", "agent": "Claude",
-   "match": "2027-03-06_prs-rimfire-2", "replaced": true},
-  {"seq": 4, "at": "2027-03-06T08:42", "kind": "stage_sent", "by": "screen", "match": "2027-03-06_prs-rimfire-2",
-   "stage": 4}]}
-```
-
-The station keeps the newest 64 in memory since it started; the card's log keeps them all. The record of a match is
-the history that lasts.
 
 ## Described once, from what the station runs on
 
@@ -433,7 +412,7 @@ rig now does.
 - **A dry run.** Three agents asked to check a file without storing it. The guide asks them to check it against the
   format first; a file the station refuses changes nothing; a stored one is replaced by the next edition or removed.
   A reason, not a feature.
-- **What "put it all back" leaves:** the removed copy and the event list. Nothing is deleted over this interface, by
+- **What "put it all back" leaves:** the removed copy. Nothing is deleted over this interface, by
   design; the agents said so to the shooter.
 - **A size that differs by class** cannot be written as a variant: the format's, for a later format.
 - **Shell refusals** (chained commands, `cd`) are Claude Code's own, not the station's.
@@ -527,10 +506,10 @@ score sheet (nine serials, saved as CSV). Each file was drawn by `tools/station_
 - **In this ADR:** this design approved with the boards; the stand-in and its rehearsal (step 4b); in the firmware,
   every path the guide names, built 2026-12-22 because the guide served would otherwise name paths the station
   does not answer: the doors, the guide, the index, the schema, `station`, the matches (list, get, put, delete,
-  use), the removed ones and their restore, the reading, a stage's `added`, `record`, change and pictures, the
-  weather and log reads, the hello and the events. Their screens are this ADR's (35.3, 35.7, 35.10).
+  use), the removed ones and their restore, the reading, a stage's `added`, `record` and change, the
+  log and the hello. Their screens are this ADR's (35.3, 35.7, 35.10).
 - **Not built yet:** the hello's name on the station's screen for 2 s (no board draws it; the guide says only that
-  the events name the agent), and Wi-Fi on battery as the station's policy (above).
+  the log names the agent), and Wi-Fi on battery as the station's policy (above).
 
 ## Not in it
 
@@ -547,7 +526,7 @@ Asked by the owner: the interface against the owner's article on agent-facing in
 review checklist put to the station itself, every door and a wrong turn at each.
 
 - **Held already:** every door leads to the guide, the index or the schema; a wrong path, method, parameter, field or
-  value is answered with the choices and where to read; a write is whole or nothing and gives `before`; events say who.
+  value is answered with the choices and where to read; a write is whole or nothing and gives `before`; the log says who.
 - **Found, and changed:**
   - The guide said "the station keeps no shots, hits or scores", which stopped being true with the squad and the calls,
     and an agent could not read them. `record` has both now, and says a stage without them was not written down.

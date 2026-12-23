@@ -180,7 +180,7 @@ settings_page_t * create_wifi_settings_page(void) {
     settings_row_shown_when(page, connected_shown);
     // The page's only setting is Wi-Fi on or off, so it has no Reset: Forget network is its reset
     settings_row_action(page, NULL, "Forget network", NULL, NULL, forget_network,
-                        "Forget the Wi-Fi network? The unit waits to be set up again.", "Forget", true);
+                        "Forget the Wi-Fi network?", "Forget", true);
     settings_row_shown_when(page, forget_shown);
     return page;
 }

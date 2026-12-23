@@ -132,8 +132,6 @@ static void build(lv_obj_t *scr, int arg) {
         st_on_tap(s_boxes[i], field_tap, (void *)(intptr_t)i);
         st_focus_add(s_boxes[i], i == s.field);
     }
-    st_text(scr, ST_CONTENT_X + 20, ST_BODY_Y + 120, ST_CONTENT_W - 40,
-            "Wi-Fi sets it by itself. The station keeps it while it is off.", ST_CAP, st_c->caption, LV_TEXT_ALIGN_LEFT, 0);
     st_on_tap(st_action(scr, 0, 1, "Set", NULL, s.field < 0), set_tap, NULL);
     if (pad) {
         char v[12];

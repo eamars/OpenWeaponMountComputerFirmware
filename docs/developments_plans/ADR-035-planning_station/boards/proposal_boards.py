@@ -1035,7 +1035,7 @@ def rifles_framed():
     detail = label(DX, BODY_Y, DW, "6.5cm-140-24", sub="from the Kestrel 5700 • 2 Dec")
     detail += "".join(value_box(DX + (i % 2) * (HALF + 16), BODY_Y + 88 + (i // 2) * 112, HALF, *v)
                       for i, v in enumerate(vals))
-    acts = [("Remove", "this rifle", False), ("Add a rifle", "", False), ("Use this rifle", "", True)]
+    acts = [("Remove", "", False), ("Add a rifle", "", False), ("Use this rifle", "", True)]
     return screen(rail_actions(acts) + status_lines3() + title_of("Rifles") + find + rows + detail)
 
 
@@ -1116,12 +1116,7 @@ def change_framed():
     sx = x0 + 4 * 112 + 32
     bar += (card(sx, y3, 96, 96, centred("−", 40)) + box(sx + 96, y3, 88, 96, centred("2", 40)) +
             card(sx + 184, y3, 96, 96, centred("+", 40)))
-    y4 = y3 + 112
-    rw = (CONTENT_X + CONTENT_W - x0 - 48) // 4
-    why = "".join(choice(x0 + i * (rw + 16), y4, rw, 96, r, picked=i == 0, size=CAP) for i, r in enumerate(kit.REASONS))
-    assert y4 + 96 <= BODY_Y + BODY_ACT_H
-    body = (cap(BODY_Y, "Pull a target") + tgts + cap(y2, "Shot order") + seq + cap(y3, "Position 5") + bar +
-            cap(y4, "Why") + why)
+    body = (cap(BODY_Y, "Pull a target") + tgts + cap(y2, "Shot order") + seq + cap(y3, "Position 5") + bar)
     acts = [("As printed", ""), ("Add a shot", "after 5"), ("Done", "")]
     return screen(actions(acts) + status_lines3() + title_of("Changing stage 4") + body)
 
@@ -1155,7 +1150,7 @@ def B5():
 
 B7_TITLE = "35.7 Changing a stage at the match"
 def B7():
-    return (title(B7_TITLE, "In 35.18's frame: a target pulled, its shots moved, why; then the stage, Send again.") +
+    return (title(B7_TITLE, "In 35.18's frame: a target pulled, its shots moved; then the stage, Send again.") +
             row(col(1280, frame_label("CHANGING IT"), change_framed()), top=28) +
             row(col(1280, frame_label("AFTER THE CHANGE"), changed_framed()), top=48))
 
@@ -1208,7 +1203,7 @@ def load_page(name, sub, checks, refusal=None):
         detail = (label(DX, BODY_Y, DW, tag("Can not use this file", CAP), CAP) +
                   box(DX, BODY_Y + LABEL_H + 16, DW, 200,
                       f'<div style="font-size:{BODY}px;line-height:40px">{refusal}</div>'))
-        acts = [("Remove", "this file"), ("New", "targets")]
+        acts = [("Remove", ""), ("New", "targets")]
     else:
         detail = label(DX, BODY_Y, DW, fit(name, BODY, DW), sub=sub)
         if len(checks) > 4:                  # the places above the actions: past them, how many more
@@ -1216,7 +1211,7 @@ def load_page(name, sub, checks, refusal=None):
         for i, (ok, w, d) in enumerate(checks):
             detail += label(DX, BODY_Y + 88 + i * 88, DW, w if ok else tag(fit(w, CAP, DW - 32), CAP),
                             CAP if not ok else BODY, fit(d, CAP, DW))
-        acts = [("Remove", "this match"), ("New", "targets"), ("Open", "")]
+        acts = [("Remove", ""), ("New", "targets"), ("Open", "")]
     return screen(actions(acts) + status_lines3(extra=(("Wi-Fi", "quiet"),)) + title_of("Targets") +
                   rows + detail)
 
@@ -1412,8 +1407,7 @@ def list_rows_(rows, top=BODY_Y, scrolled=None):
 
 TICK = kit.CHECK
 SETTINGS_ROWS = [("Links", "rifle, Kestrel, timer"), ("Wi-Fi", "for match files"),
-                 ("Screen", "light • 80%"), ("This station", "name, time, version"),
-                 ("The card", "12.4 GB free")]
+                 ("Screen", "light • 80%"), ("This station", "name, time, version")]
 
 
 def settings_framed(open_, detail, acts=(), rows=SETTINGS_ROWS, scrolled=None):
@@ -1644,7 +1638,7 @@ def rifle_life_framed():
     detail = label(DX, BODY_Y, DW, kit.RIFLE, sub="trued 18 Dec, from a match's calls")
     detail += "".join(value_box(DX + (i % 2) * (HALF + 16), BODY_Y + 88 + (i // 2) * 112, HALF, *v)
                       for i, v in enumerate(vals))
-    acts = [("Remove", "this rifle", False), ("Add a rifle", "", False)]
+    acts = [("Remove", "", False), ("Add a rifle", "", False)]
     return screen(rail_actions(acts) + status_lines3() + title_of("Rifles") + find + rows + detail)
 
 
@@ -1756,7 +1750,6 @@ FIRST_TREE = ttree(
        tn("Motion sensor", rail_of("Calibrate")),
        tn("This station", kit.tch("Firmware", note="its name on the network; Agents on the network; Remote control"),
           tn("Date and time", rail_of("Set", main="Set"), k="page"), board="35.26"),
-       tn("The card"),
        tn("Applications", rail_of("Open the list") + kit.tch(note="the station closes, the loader's list opens"),
           board="35.24"),
        tn("The squad's units", rail_of("Update", main="Update"), k="todo", cond=True, board="35.17 proposal"),
@@ -1888,7 +1881,7 @@ def decide_framed():
             ("Position 4", "T4", None), ("Position 5", "T4", "T5")]
     new = [("Position 1", "T1", None), ("Position 2", "T2", None), ("Position 3", "T4", "T3"),
            ("Position 4", "T3", "T4"), ("Position 5", "T5", None)]
-    body = (order_row(BODY_Y, "Your change", "10:40 • T5 pulled, target damaged", mine) +
+    body = (order_row(BODY_Y, "Your change", "10:40 • T5 pulled, its two rounds on T4", mine) +
             order_row(BODY_Y + LABEL_H + 8 + 96 + 24, "The new match file", "11:05 • put on by Claude", new))
     acts = [("Use the new file", "drop my change", False), ("Keep my change", "", True)]
     return screen(rail_actions(acts) + status_lines3() + title_of("Stage 4 • Port holes") + body)
@@ -2081,15 +2074,14 @@ def nothing_framed():
 
 
 APPS_SETTINGS = [("Power", "82% • on battery"), ("Motion sensor", "the station's own"), ("This station", "v1.6.0"),
-                 ("The card", "12.4 GB free"), ("Applications", "3 on the card")]
+                 ("Applications", "3 on the card")]
 
 
 def settings_apps():
     detail = (value_box(DX, BODY_Y, DW, "In use", "Planning station") +
-              value_box(DX, BODY_Y + 112, DW, "On the card", "M5Stack demo, Planning station, Range logger") +
-              words_at(BODY_Y + 240, "The station closes, and the list of applications opens in its place."))
+              value_box(DX, BODY_Y + 112, DW, "On the card", "M5Stack demo, Planning station, Range logger"))
     return settings_framed("Applications", detail, [("Open the list", "", False)], rows=APPS_SETTINGS,
-                           scrolled=(3 / 8, 5 / 8))
+                           scrolled=(4 / 8, 4 / 8))
 
 
 B24_TITLE = "35.24 Applications"
@@ -2275,15 +2267,15 @@ def B25():
         ("THE FIRST TIME: NOTHING JOINED YET",
          wifi_framed(networks=[(n, k, lock, "") for n, k, lock, _ in HEARD], group="not connected", connected=False)),
         ("OFF: NOTHING BUT THE SWITCH",
-         wifi_framed(False, group="off", note="Match files, the time and updates over Wi-Fi wait until it is on.")),
+         wifi_framed(False, group="off")),
         ("THE FIRMWARE'S UPDATE MOVES TO THIS STATION",
          settings_framed("This station", value_box(DX, BODY_Y, DW, "Date and time • from Wi-Fi", "22 Dec 18:40") +
                          kit.field_row(DX, BODY_Y + 112, DW, 96, "Firmware", "v1.6.0",
                                        sub="up to date • tap to check again") +
                          value_box(DX, BODY_Y + 224, DW, "Its name on the network", "owmc-station-1234567.local"),
                          rows=[("Sound", "volume 50%"), ("Power", "82%"), ("Motion sensor", "from the station"),
-                               ("This station", "v1.6.0 • up to date"), ("The card", "12.4 GB free")],
-                         scrolled=(2 / 8, 5 / 8))),
+                               ("This station", "v1.6.0 • up to date"), ("Applications", "one in use")],
+                         scrolled=(3 / 8, 5 / 8))),
     ]
     grid = (f'<div style="display:flex;flex-wrap:wrap;gap:28px 40px;width:1280px">'
             f'{"".join(kit._half(t, scr) for t, scr in halves)}</div>')
@@ -2303,7 +2295,7 @@ def B25():
 
 BUILT_GROUPS = [("Screen", "Standard • 80%"), ("Wi-Fi", "Range house"), ("Links", "rifle, Kestrel"), ("Sound", "volume 50%"),
                 ("Power", "82%"), ("Motion sensor", "from the station"), ("This station", "v1.6.0 • up to date"),
-                ("The card", "12.4 GB free"), ("Applications", "one in use")]
+                ("Applications", "one in use")]
 
 
 def groups(open_, first=0, **subs):
@@ -2335,21 +2327,20 @@ def clock_page():
     boxes = "".join(kit.input_box(CONTENT_X + i * (w + 16), BODY_Y, w, n, v, i == 3)
                     for i, (n, v) in enumerate([("Day", "22"), ("Month", "12"), ("Year", "2026"), ("Hour", "18"),
                                                 ("Minute", "40")]))
-    return screen(rail_actions([("Set", "", True)]) + status_lines3() + title_of("Date and time") + boxes +
-                  say(CONTENT_X + 20, BODY_Y + 120, CONTENT_W - 40, 72,
-                      "Wi-Fi sets it by itself. The station keeps it while it is off."))
+    return screen(rail_actions([("Set", "", True)]) + status_lines3() + title_of("Date and time") + boxes)
 
 
 B26_TITLE = "35.26 Settings the unit has and the station did not"
 def B26():
     screen_ = (kit.field_row(DX, BODY_Y, DW, 96, "Skin", "Standard") + stepped(1, "Brightness", "80%") +
                stepped(2, "Sleep after", "5 min") +
-               switch_row(DX, BODY_Y + 336, DW, "Upside down", False, "for a stand, or a cable on the other side"))
+               switch_row(DX, BODY_Y + 336, DW, "Upside down", False))
     power = (value_box(DX, BODY_Y, DW, "Battery", "82%") + stepped(1, "Charge at", "1 A") +
              switch_row(DX, BODY_Y + 224, DW, "USB-A power", False) + stepped(3, "Switch off after", "2 h"))
     station = (kit.field_row(DX, BODY_Y, DW, 96, "Date and time", "22 Dec 18:40", sub="from Wi-Fi") +
                kit.field_row(DX, BODY_Y + 112, DW, 96, "Firmware", "v1.6.0", sub="v1.7.0 did not start") +
-               value_box(DX, BODY_Y + 224, DW, "Its name on the network", "owmc-station-1234567.local") +
+               value_box(DX, BODY_Y + 224, DW - 248, "Its name on the network", "owmc-station-1234567.local") +
+               value_box(DX + DW - 232, BODY_Y + 224, 232, "The card", "12.4 GB free") +
                switch_row(DX, BODY_Y + 336, DW, "Agents on the network", False, "may read and change matches at that name"))
     return (title(B26_TITLE, "From the check of every setting on the rifle's unit. Each is a row on a page the "
                                 "station already has.") +
@@ -2358,7 +2349,7 @@ def B26():
             row(col(1280, frame_label("ON A BATTERY AT 5%, OVER ANY PAGE. PLUGGED IN, IT GOES AWAY BY ITSELF"),
                     battery_empty()), top=48) +
             row(col(1280, frame_label("THIS STATION: AGENTS LET IN ONLY WHEN SWITCHED ON; AN UPDATE THAT DID NOT START, SAID"),
-                    settings_framed(detail=station, **groups("This station", 4))), top=48) +
+                    settings_framed(detail=station, **groups("This station", 3))), top=48) +
             row(col(1280, frame_label("ITS DATE AND TIME TOUCHED, FOR A RANGE WITH NO WI-FI"), clock_page()), top=48) +
             row(col(1280, frame_label("SCREEN: UPSIDE DOWN, SO THE CABLE CAN COME FROM EITHER SIDE"),
                     settings_framed(detail=screen_, **groups("Screen"))), top=48))
@@ -2501,14 +2492,14 @@ def corner_page(rows, over=None):
 
 def ask_off():
     """What can't be undone at a tap asks first, as everywhere (35.18's dialog)."""
-    return ask("Switch off?", "Switch off", "Its power button starts it again.")
+    return ask("Switch off?", "Switch off")
 
 
 BIG = 140                               # the answer's digits: plex_140, the running clock's (35.15)
 RES_W = 376                             # the resolver's columns: two of steppers, then the wind's ring
 RING_X, RING_W = CONTENT_X + 2 * (RES_W + 16), CONTENT_W - 2 * (RES_W + 16)
 RES_Y = BODY_Y + 176 + 16               # under the answer
-RES_RANGE, RES_PLATE = 150, 100         # what is asked: m, mm
+RES_RANGE = 150                         # what is asked, m
 
 
 def big_hold(x, w, name, value, mark=""):
@@ -2538,38 +2529,26 @@ def holds_at(r, speed, hour):
     return f"{'R' if across >= 0 else 'L'}{kit.wind_hold(r, speed * abs(across)):.1f}"
 
 
-def worth(r, hour, plate):
-    """What ten metres and one m/s are worth at a range, and how much of either half the plate is."""
-    ten, one = (kit.elev(r + 5) - kit.elev(r - 5)), kit.wind_hold(r, abs(math.sin(math.radians(hour * 30))))
-    half = plate / r / 2
-    return (f"10 m is {ten:.1f} mil • 1 m/s is {one:.1f} mil • the plate forgives {half / ten * 10:.0f} m or "
-            f"{half / one:.1f} m/s")
-
-
 def resolver_framed(what_if=False):
     """One target: the answer across the top, what it stands on under it, each changed in its place."""
     r = RES_RANGE
     speed, gust, hour = (4.0, 6.0, 4.5) if what_if else (kit.WIND[0], kit.WIND[1], 3)
     x2, half = CONTENT_X + RES_W + 16, (RES_W - 16) // 2
-    y1, y2, y3, y4 = RES_Y, RES_Y + 112, RES_Y + 224, RES_Y + 336
+    y1, y2, y3 = RES_Y, RES_Y + 112, RES_Y + 224
     answer = (big_hold(CONTENT_X, RES_W, "Elevation, mil", elevation(r)) +
               big_hold(x2, RES_W, "Wind, mil", holds_at(r, speed, hour), tag("What if", CAP, pad=8) if what_if else "") +
               big_hold(RING_X, RING_W, "Gust, mil", holds_at(r, gust, hour)))
-    small = lambda x, name, v: card(x, y1, half, 96, stacked([(name, CAP, CAPTION), (v, VALUE, "#fff")]))
+    small = lambda x, name, v: card(x, y1, RES_W, 96, stacked([(name, CAP, CAPTION), (v, VALUE, "#fff")]))
     asked = (step_pair(CONTENT_X, y1, "Range, m", f"{r}", typing=True) + small(x2, "Angle", "level") +
-             kit.input_box(x2 + half + 16, y1, half, "Plate, mm", f"{RES_PLATE}") +
              step_pair(CONTENT_X, y2, "Wind, m/s", f"{speed:.1f}") + step_pair(x2, y2, "Gust, m/s", f"{gust:.1f}"))
     which = (choice(CONTENT_X, y3, half, 96, "Now", picked=not what_if) +
              choice(CONTENT_X + half + 16, y3, half, 96, "What if", picked=what_if) +
              box(x2, y3, RES_W, 96, stacked([("Wind in use", CAP, CAPTION),
                                              (f"{kit.WIND[0]:.1f} / {kit.WIND[1]:.1f} m/s from 3:00" if what_if else "20 s ago",
                                               CAP, "#fff")], pad=16)))
-    sure = box(CONTENT_X, y4, 2 * RES_W + 16, 48, f'<div style="height:100%;display:flex;align-items:center;white-space:nowrap;'
-                                                  f'font-size:{CAP}px;color:{CAPTION}">{worth(r, hour, RES_PLATE)}</div>')
     ring = (kit.panel(RING_X, y1, RING_W, BODY_Y + BODY_H - y1, lambda w, h: kit.wind_ring(w, h, hour, "Aim")) +
             box(RING_X + 20, y1 + 8, 110, 76, stacked([("From", CAP, CAPTION), (clock_words(hour), VALUE, "#fff")], pad=0)))
-    assert y4 + 48 <= BODY_Y + BODY_H
-    return screen(status_lines3() + title_of("Resolver • TAC22-16") + answer + asked + which + sure + ring)
+    return screen(status_lines3() + title_of("Resolver • TAC22-16") + answer + asked + which + ring)
 
 
 B29_TITLE = "35.29 The resolver: one target"
@@ -2596,10 +2575,9 @@ def B29():
             row(side("U and D", "U is up, D is down, nearer than the zero: a letter first, as R and L are for the wind."),
                 side("Now, or what if", "A changed wind is a question: tagged by the answer, taken by no other page, and gone "
                      "when the page is left. Now is the wind in use on Weather, the Kestrel's or by hand."),
-                side("How sure to be", "What ten metres and one m/s are worth here, and how much of either the plate forgives: "
-                     "which of the two to measure again."), top=28) +
-            row(side("From a target", "Its Holds, on a stage's ranges (35.3) or a list (35.30), opens this page with its range, "
-                     "angle and plate filled in. Nothing changed here changes the target."),
+                top=28) +
+            row(side("From a target", "Its Holds, on a stage's ranges (35.3) or a list (35.30), opens this page with its range and "
+                     "angle filled in. Nothing changed here changes the target."),
                 side("By keys", "Digits go into the box that is open, the range first; − and + step it; ↑ ↓ and Tab open the next; "
                      "← → turn the wind by half an hour; N is Now or What if, A the angle. Esc puts back what is typed, then goes back."),
                 side("Left out, on purpose", "Hit probability: it needs the shooter's own spread, which nobody has measured. A "
@@ -2627,11 +2605,11 @@ def sets_framed(open_=0, more=()):
                   (False, "Plate sizes for 14 of 37", "the others have no size"), (True, "Times and round counts", "120 s each, 106 rounds")]
         for i, (ok, w, d) in enumerate(checks):
             detail += label(DX, BODY_Y + 88 + i * 88, DW, w if ok else tag(w, CAP), CAP if not ok else BODY, d)
-        acts = [("Remove", "this match"), ("New", "targets"), *more, ("Open", "")]
+        acts = [("Remove", ""), ("New", "targets"), *more, ("Open", "")]
     else:
         for i, (t, r, mm) in enumerate(CLUB):
             detail += label(DX, BODY_Y + 88 + i * 88, DW, f"{t}&nbsp;&nbsp;{r} m", BODY, f"plate {mm} mm")
-        acts = [("Rename", ""), ("Remove", "this list"), ("New", "targets"), ("Open", "")]
+        acts = [("Rename", ""), ("Remove", ""), ("New", "targets"), ("Open", "")]
     return screen(actions(acts) + status_lines3(extra=(("Wi-Fi", "quiet"),)) + title_of("Targets") + rows + detail)
 
 
@@ -2683,8 +2661,7 @@ def B30():
                      "target pulled, the shot order, notes (35.3, 35.7, 35.10)."),
                 side("Opened is in use", "Opening another loses nothing: each keeps its own record, and the rifle keeps its card "
                      "until Send."),
-                side("Remove", "Asks first. The folder goes whole to the card's removed ones, as when an agent removes a match, and "
-                     "an agent can put it back."), top=28) +
+                side("Remove", "Asks first, then deletes it, the shooter's record of it too."), top=28) +
             row(side("One kind of file", "A list is a match file of one stage, marked as made by hand. An agent reads it as any match, "
                      "and can make a whole match of it, the ranges typed here kept."),
                 side("What this costs", "A small club match with no agent is a list for each stage. Targets off to one side or "

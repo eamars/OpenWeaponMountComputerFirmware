@@ -2,7 +2,7 @@
  "about": "The station's interface for an agent (ADR-035, agent.md): every path, its methods, one line, and how to use it. The index, the schema and the router are made from this table, so none can name a path the others lack. Compiled into the firmware (devices/station/cmake/st_texts.cmake). \"@added\" in a usage stands for added_fields.",
  "paths": [
   {"path": "/api/v1/agent", "methods": ["GET"], "what": "The guide, Markdown: read it first"},
-  {"path": "/api/v1/agent/hello", "methods": ["POST"], "what": "Say who you are: the station's events name you",
+  {"path": "/api/v1/agent/hello", "methods": ["POST"], "what": "Say who you are: the station's screen and its log name you",
    "usage": {"POST": {"body": {"name": "your name, at most 32 characters"}, "example": {"name": "Claude"}}}},
   {"path": "/api/v1", "methods": ["GET"], "what": "This index"},
   {"path": "/api/v1/schema", "methods": ["GET"], "what": "Each path's fields and the match file's format; ?path=<a path here> for one",
@@ -24,12 +24,6 @@
                      "example": {"targets": {"T1": {"range": {"m": 412}, "from": "lasered by a squad mate"}}, "places": {}, "change": null, "how_to_shoot": null}}}},
   {"path": "/api/v1/matches/NAME/stages/ID/change", "methods": ["POST"], "what": "After a corrected edition: keep or drop a change made at the match (the reply's record.to_decide)",
    "usage": {"POST": {"body": {"keep": "true to keep the change made at the match, false to drop it"}, "example": {"keep": true}}}},
-  {"path": "/api/v1/matches/NAME/pictures/FILE", "methods": ["GET", "PUT"], "what": "A stage's drawing from the matchbook: JPEG or PNG, at most 1 MB, named in the stage's `pictures`",
-   "usage": {"PUT": {"body": "the picture's bytes"}}},
-  {"path": "/api/v1/weather", "methods": ["GET"], "what": "The days of weather kept"},
-  {"path": "/api/v1/weather/DATE", "methods": ["GET"], "what": "A day's readings, as the card's CSV"},
-  {"path": "/api/v1/events", "methods": ["GET"], "what": "What happened, numbered, with who did it",
-   "usage": {"GET": {"query": {"after": "the seq you last read: only newer events", "wait": "seconds, at most 30: hold the reply until there is one"}}}},
   {"path": "/api/v1/log/DATE", "methods": ["GET"], "what": "The station's own log for a day, as on the card"}
  ],
  "words": {"NAME": "a match's name, as /api/v1/matches lists it", "ID": "a stage's id, as the match file has it",
@@ -38,7 +32,7 @@
   "targets": "{ID: {range: {m} or {yd}, as in the match file, from, bearing_deg, inclination_deg}}: what the shooter learnt about a target; `from` says who or what gave the range (\"lasered by a squad mate\"). A target aimed on the station carries `aimed: true`; write it back as read",
   "places": "{ID: words}: the place the shooter chose, where the matchbook leaves the choice",
   "runs": "for a stage shot on the move, with no ranges and a drawing (IPSC): at most 3 plans for the shooter to pick from on the station, [{name (\"Left first\"), why: one or two sentences, time_s: your guess or leave it out, places: [{name (\"Left port\"), at: {x, y} in the stage's own frame, as its targets have, targets: [target ids in the order shot from there], reload: true to reload on the way to it}]}]. The station numbers the places on the drawing, counts the rounds (two on paper, one on steel, unless the course of fire says) and says where the shooter's magazine runs out: leave reload out unless you want one earlier",
-  "change": "null, or a change made at the match (35.7): {pulled: [target ids], shots: [{target, rounds}] the whole shot order as changed (rounds where known; leave shots out to keep the printed order), why: damaged | time | match_director | other, note: words}",
+  "change": "null, or a change made at the match (35.7): {pulled: [target ids], shots: [{target, rounds}] the whole shot order as changed (rounds where known; leave shots out to keep the printed order), note: words}",
   "how_to_shoot": "null, or the shooter's plan (35.10): {way: each | once | hold, steps: [\"dial\" or \"hold\" for each shot of the order]}; `way` alone sets the steps (each: dial every shot; once: dial the first, hold the rest; hold: hold every shot)",
   "shooter_notes": "the shooter's own words on the stage (not the match file's `notes`, which are yours), typed on the station and shown under its table: at most 200 bytes, \"\" for none; left out, they stay as they are. Theirs: add to them only when asked, and keep what is there"
  },

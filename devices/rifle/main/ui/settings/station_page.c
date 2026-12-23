@@ -33,7 +33,7 @@ static void build(bool linked) {
     if (linked) {
         settings_page_clear(page);
         settings_row_status(page, state_text, NULL);
-        settings_row_reset(page, "Forget", "Forget the station? Its stages come here again only once it is linked anew.",
+        settings_row_reset(page, "Forget", "Forget the station?",
                            forget, NULL);
         settings_page_rows(page);
         settings_page_relayout(page);
@@ -65,7 +65,7 @@ static void refresh_cb(lv_timer_t * timer) {
     const uint32_t asks = station_stage_asking();
     if (asks != 0 && asked_by == 0 && shown) {
         char question[96];
-        snprintf(question, sizeof(question), "Link to\nStation-%07" PRIu32 "?\nPull puts its stages on your card.", asks);
+        snprintf(question, sizeof(question), "Link to\nStation-%07" PRIu32 "?", asks);
         asked_by = asks;
         settings_ui_ask(question, "Link", "Not now", UI_LOOK_ACTION, answered, NULL);
     }

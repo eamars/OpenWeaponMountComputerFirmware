@@ -565,7 +565,7 @@ def station_page(linked):
 
 
 def station_asks():
-    return confirm("P", "Link to<br>Station-7654321?<br>Pull puts its stages on your card.", "Link", "Not now", "#f57c00")
+    return confirm("P", "Link to<br>Station-7654321?", "Link", "Not now", "#f57c00")
 
 
 def dope_pulling():

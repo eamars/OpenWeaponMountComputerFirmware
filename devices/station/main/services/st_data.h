@@ -64,9 +64,6 @@ typedef struct {
 } st_shot_t;
 
 #define ST_SHOTS_MAX 32
-#define ST_REASONS 4
-int st_data_change_reason(int stage);    /* why it was changed, one of these; -1 not changed, or in other words */
-extern const char *const st_reasons[ST_REASONS];   /* why a stage is changed, as 35.7 offers them */
 
 /* The dope card (35.13; st_own.h): holds for many ranges, worked out for a wind of its own. A match of one stage beside
  * the matches, under this name, loaded in the place of the one in use while its page is open */
@@ -202,9 +199,8 @@ int st_data_shots(int stage, st_shot_t *out, int max);
 /* The order as printed, ignoring a change */
 int st_data_printed_shots(int stage, st_shot_t *out, int max);
 
-/* Keeps a change made at the match: the targets pulled, the new order, why (one of st_reasons) */
-bool st_data_set_change(int stage, const char *const *pulled, int n_pulled, const st_shot_t *shots, int n_shots,
-                        int reason);
+/* Keeps a change made at the match: the targets pulled, the new order */
+bool st_data_set_change(int stage, const char *const *pulled, int n_pulled, const st_shot_t *shots, int n_shots);
 
 /* Back to the stage as printed */
 bool st_data_clear_change(int stage);

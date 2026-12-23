@@ -87,7 +87,7 @@ static void press(void *arg) {
         return;
     case SWITCH_OFF:
         st_sheet_close();
-        st_ask("Switch off?", "Its power button starts it again.", "Switch off", switch_off, NULL);
+        st_ask("Switch off?", NULL, "Switch off", switch_off, NULL);
         return;
     default:
         st_sheet_close();

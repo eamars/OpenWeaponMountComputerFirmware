@@ -1,7 +1,6 @@
 /*
- * The station's log and its weather, written by one task (st_record.h). The log: its starts, what is done to the
- * matches and by whom (st_api's events), the Kestrel and Wi-Fi coming and going. The weather: a line for each new
- * wind the Kestrel tells, and one a minute while it is connected.
+ * The station's log, written by one task (st_record.h): its starts, what is done to the matches and by whom, the
+ * Kestrel and Wi-Fi coming and going.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,7 +13,6 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 
-#include "st_air.h"
 #include "st_card.h"
 #include "st_platform.h"
 #include "st_record.h"
@@ -22,7 +20,6 @@
 
 #define TAG "st_record"
 #define LINES_MAX 32                        /* waiting for the card or the clock */
-#define WEATHER_EVERY_S 60
 
 typedef struct {
     char date[11], clock[8];                /* "" when the clock was not set as it happened */
@@ -52,16 +49,15 @@ void st_record_log(const char *words) {
     }
 }
 
-/* Adds a line to a day's file; a file begun starts with its header */
-static bool add(const char *folder, const char *date, const char *suffix, const char *header, const char *words) {
+/* Adds a line to a day's file */
+static bool add(const char *date, const char *words) {
     char dir[80], path[120], text[480];
-    snprintf(dir, sizeof dir, "%s/%s", st_platform_card(), folder);
-    snprintf(path, sizeof path, "%s/%s%s", dir, date, suffix);
-    const bool begun = st_card_exists(path);
-    if (!begun && !st_card_mkdir(dir)) {
+    snprintf(dir, sizeof dir, "%s/log", st_platform_card());
+    snprintf(path, sizeof path, "%s/%s.txt", dir, date);
+    if (!st_card_exists(path) && !st_card_mkdir(dir)) {
         return false;
     }
-    snprintf(text, sizeof text, "%s%.440s\n", begun ? "" : header, words);
+    snprintf(text, sizeof text, "%.440s\n", words);
     return st_card_append(path, text, strlen(text));
 }
 
@@ -76,43 +72,11 @@ static void write_lines(void) {
         char text[440];
         held = true;
         snprintf(text, sizeof text, "%s %.420s", l.clock[0] ? l.clock : clock, l.words);
-        if (!add("log", l.date[0] ? l.date : date, ".txt", "", text)) {
+        if (!add(l.date[0] ? l.date : date, text)) {
             return;
         }
         free(l.words);
         held = false;
-    }
-}
-
-static void write_weather(void) {
-    static uint32_t winds;
-    static TickType_t last;
-    static bool any;
-    st_air_told_t t;
-    if (!st_air_told(&t) ||
-        (any && t.winds == winds && xTaskGetTickCount() - last < pdMS_TO_TICKS(WEATHER_EVERY_S * 1000))) {
-        return;
-    }
-    char date[11], clock[8], row[120], v[ST_W_N][12], wind[40] = ",,";
-    st_platform_date(date);
-    st_platform_clock(clock);
-    if (!date[0]) {
-        return;
-    }
-    for (int i = 0; i < ST_W_N; i++) {      /* what the Kestrel does not tell is left empty */
-        v[i][0] = 0;
-        if (t.known[i]) {
-            snprintf(v[i], sizeof v[i], "%.1f", t.value[i]);
-        }
-    }
-    if (t.wind) {
-        snprintf(wind, sizeof wind, "%.1f,%.1f,%.0f", t.speed_ms, t.gust_ms, t.from_deg);
-    }
-    snprintf(row, sizeof row, "%s,%s,%s,%s,%s", clock, v[ST_W_TEMPERATURE], v[ST_W_PRESSURE], v[ST_W_HUMIDITY], wind);
-    if (add("weather", date, ".csv", "time,temperature_c,pressure_hpa,humidity_pc,wind_ms,gust_ms,from_deg\n", row)) {
-        winds = t.winds;
-        last = xTaskGetTickCount();
-        any = true;
     }
 }
 
@@ -143,7 +107,6 @@ static void record_task(void *arg) {
     for (;;) {
         watch();
         write_lines();
-        write_weather();
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }

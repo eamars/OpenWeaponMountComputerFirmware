@@ -905,30 +905,6 @@
             "$ref": "#/$defs/variant"
           }
         },
-        "pictures": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "file": {
-                "type": "string",
-                "pattern": "^[a-z0-9_-]{1,40}\\.(jpg|png)$"
-              },
-              "text": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "What it shows: 'the stage drawing'."
-              }
-            },
-            "description": "A picture from the matchbook kept with the match (pictures/<file>).",
-            "required": [
-              "file"
-            ]
-          }
-        },
         "brief": {
           "type": "string",
           "description": "The stage's words, as printed, whole."

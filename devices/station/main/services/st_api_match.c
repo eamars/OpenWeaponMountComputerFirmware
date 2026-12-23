@@ -16,7 +16,6 @@
 #include "st_reading.h"
 
 #define NAME_MAX_LEN 64
-#define PICTURE_MAX (1024 * 1024)
 
 static bool s_borrowed;          /* a match read in the place of the one in use (api_hold) */
 static uint32_t s_news;          /* st_api_match_news */
@@ -398,9 +397,7 @@ static st_api_reply_t put_match(const char *name, const char *body, size_t len) 
         return api_error(500, "card_error", "the card did not take the file: is it full?", "/api/v1/station", NULL);
     }
     cJSON *r = reading(name);
-    cJSON *more = cJSON_CreateObject();
-    cJSON_AddBoolToObject(more, "replaced", replaced[0] != 0);
-    api_event("match_stored", "api", name, NULL, more);
+    api_event("match_stored", "api", name, NULL);
     s_news++;
     cJSON *out = cJSON_CreateObject();
     static const char *const FIRST[] = {"ignored", "cant_plan", "checks", "errors"};
@@ -434,9 +431,23 @@ static st_api_reply_t put_match(const char *name, const char *body, size_t len) 
     return reply;
 }
 
-/* Moved to removed/ whole, its record with it; no longer in use where it was. Its folder's name there in `dest` */
-static bool removed_now(const char *name, const char *by, char dest[NAME_SIZE]) {
-    char folder[API_PATH_LEN], use[96];
+/* A match gone from its place: no longer in use, and the pages that list it told */
+static void gone(const char *name, const char *by) {
+    char use[96];
+    api_in_use(use);
+    if (strcmp(use, name) == 0) {
+        st_platform_set_setting("match", "");
+        if (!st_data_dope()) {
+            st_data_unload();
+        }
+    }
+    api_event("match_removed", by, name, NULL);
+    s_news++;
+}
+
+/* An agent's removal: moved to removed/ whole, its record with it. Its folder's name there in `dest` */
+static bool removed_now(const char *name, char dest[NAME_SIZE]) {
+    char folder[API_PATH_LEN];
     api_card_path(folder, sizeof folder, "matches/%s", name);
     int n;
     char *list = st_card_names(folder, NULL, NAME_SIZE, &n);
@@ -447,31 +458,54 @@ static bool removed_now(const char *name, const char *by, char dest[NAME_SIZE]) 
     bool ok = entries && put_aside(name, "removed", folder, entries, n, dest);
     free(entries);
     free(list);
-    if (!ok) {
-        return false;
+    if (ok) {
+        st_card_rmdir(folder);
+        gone(name, "api");
     }
-    st_card_rmdir(folder);
-    api_in_use(use);
-    if (strcmp(use, name) == 0) {
-        st_platform_set_setting("match", "");
-        if (!st_data_dope()) {
-            st_data_unload();
-        }
-    }
-    api_event("match_removed", by, name, NULL, NULL);
-    s_news++;
-    return true;
+    return ok;
 }
 
+/* A folder deleted with all in it, `last` after the rest */
+static bool delete_folder(const char *folder, const char *last) {
+    int n;
+    char *list = st_card_names(folder, NULL, NAME_SIZE, &n), path[API_PATH_LEN];
+    bool ok = true;
+    for (int i = 0; i < n; i++) {
+        const char *e = list + (size_t)i * NAME_SIZE;
+        api_fmt(path, sizeof path, "%s/%s", folder, e);
+        if (last && strcmp(e, last) == 0) {
+            continue;
+        }
+        ok &= st_card_is_folder(path) ? delete_folder(path, NULL) : st_card_remove(path);
+    }
+    free(list);
+    if (ok && last) {
+        api_fmt(path, sizeof path, "%s/%s", folder, last);
+        ok = st_card_remove(path);
+    }
+    return ok && st_card_rmdir(folder);
+}
+
+/* The match file goes last: cut short, the match is still listed, and can be removed again */
 bool st_api_remove_match(const char *name) {
-    char dest[NAME_SIZE];
-    return good_name(name) && removed_now(name, "screen", dest);
+    char folder[API_PATH_LEN], file[API_PATH_LEN];
+    if (!good_name(name)) {
+        return false;
+    }
+    api_card_path(folder, sizeof folder, "matches/%s", name);
+    match_file(file, sizeof file, name);
+    delete_folder(folder, "match.json");
+    if (st_card_exists(file)) {
+        return false;
+    }
+    gone(name, "screen");
+    return true;
 }
 
 static st_api_reply_t delete_match(const char *name) {
     char dest[NAME_SIZE], was[96], use[96];
     api_in_use(was);
-    if (!removed_now(name, "api", dest)) {
+    if (!removed_now(name, dest)) {
         return api_error(500, "card_error", "the match could not be moved to removed", NULL, NULL);
     }
     api_in_use(use);
@@ -541,9 +575,7 @@ st_api_reply_t api_restore(const char *file) {
         st_card_remove(info_path);
         st_card_rmdir(src);
     }
-    cJSON *more = cJSON_CreateObject();
-    cJSON_AddStringToObject(more, "file", file);
-    api_event("match_restored", "api", name, NULL, more);
+    api_event("match_restored", "api", name, NULL);
     cJSON *o = cJSON_CreateObject();
     char restored[API_PATH_LEN], put[API_PATH_LEN];
     api_fmt(restored, sizeof restored, "matches/%s", name);
@@ -553,76 +585,6 @@ st_api_reply_t api_restore(const char *file) {
     st_api_reply_t r = api_json(ok ? 200 : 500, o);
     r.screen = reload_if_in_use(name);
     return r;
-}
-
-static const char *picture_type(const char *data, size_t len) {
-    if (len >= 2 && (unsigned char)data[0] == 0xff && (unsigned char)data[1] == 0xd8) {
-        return "image/jpeg";
-    }
-    if (len >= 4 && memcmp(data, "\x89PNG", 4) == 0) {
-        return "image/png";
-    }
-    return NULL;
-}
-
-static st_api_reply_t picture(const char *method, const char *name, const cJSON *m, const char *file,
-                              const char *body, size_t len) {
-    const char *named[64];
-    int n = 0;
-    const cJSON *s, *p;
-    cJSON_ArrayForEach(s, cJSON_GetObjectItemCaseSensitive(m, "stages")) {
-        cJSON_ArrayForEach(p, cJSON_GetObjectItemCaseSensitive(s, "pictures")) {
-            if (cJSON_IsString(p) && n < 64) {
-                named[n++] = p->valuestring;
-            }
-        }
-    }
-    char path[API_PATH_LEN];
-    api_card_path(path, sizeof path, "matches/%s/pictures/%s", name, file);
-    if (strcmp(method, "GET") == 0) {
-        size_t got;
-        char *data = st_card_read(path, &got);
-        if (!data) {
-            cJSON *more = cJSON_CreateObject();
-            cJSON_AddItemToObject(more, "choices", api_strings(named, n));
-            return api_errorf(404, "no_picture", NULL, more, "no picture %s", file);
-        }
-        st_api_reply_t r = {.status = 200, .type = picture_type(data, got), .body = data, .len = got};
-        r.type = r.type ? r.type : "application/octet-stream";
-        return r;
-    }
-    char also[NAME_SIZE + 10];
-    api_fmt(also, sizeof also, "pictures/%s", file);
-    if (!api_known(file, named, n) && !api_known(also, named, n)) {
-        cJSON *more = cJSON_CreateObject();
-        cJSON_AddItemToObject(more, "choices", api_strings(named, n));
-        return api_errorf(400, "not_named", NULL, more, "no stage names %s in its pictures: add it there first", file);
-    }
-    if (len > PICTURE_MAX) {
-        cJSON *more = cJSON_CreateObject();
-        cJSON_AddNumberToObject(more, "max_bytes", PICTURE_MAX);
-        return api_errorf(400, "too_big", NULL, more, "%u bytes; at most 1 MB", (unsigned)len);
-    }
-    if (!picture_type(body, len)) {
-        static const char *const TYPES[] = {"image/jpeg", "image/png"};
-        cJSON *more = cJSON_CreateObject();
-        cJSON_AddItemToObject(more, "choices", api_strings(TYPES, 2));
-        return api_error(400, "not_a_picture", "a JPEG or a PNG", NULL, more);
-    }
-    char folder[API_PATH_LEN];
-    api_card_path(folder, sizeof folder, "matches/%s/pictures", name);
-    st_card_mkdir(folder);
-    if (!st_card_write(path, body, len)) {
-        return api_error(500, "card_error", "the card did not take the picture: is it full?", "/api/v1/station", NULL);
-    }
-    cJSON *more = cJSON_CreateObject();
-    cJSON_AddStringToObject(more, "file", file);
-    api_event("picture_stored", "api", name, NULL, more);
-    cJSON *o = cJSON_CreateObject();
-    char stored[API_PATH_LEN];
-    api_fmt(stored, sizeof stored, "matches/%s/pictures/%s", name, file);
-    cJSON_AddStringToObject(o, "stored", stored);
-    return api_json(201, o);
 }
 
 static st_api_reply_t rifle_effect_reply(const char *name, const char *sid, const cJSON *ps_before, cJSON *before,
@@ -690,7 +652,7 @@ st_api_reply_t api_match_paths(const char *method, const route_t *r, const char 
             return api_errorf(409, "cant_use", "/api/v1/matches", NULL, "match %s can't be used: %s", name, problem);
         }
         st_platform_set_setting("match", name);
-        api_event("match_in_use", "api", name, NULL, NULL);
+        api_event("match_in_use", "api", name, NULL);
         cJSON *o = cJSON_CreateObject();
         cJSON_AddStringToObject(o, "in_use", name);
         st_api_reply_t reply = api_json(200, o);
@@ -705,11 +667,6 @@ st_api_reply_t api_match_paths(const char *method, const route_t *r, const char 
         return api_errorf(500, "card_error", NULL, NULL, "match %s is not JSON on the card", name);
     }
     st_api_reply_t reply = {0};
-    if (strcmp(tpl, "/api/v1/matches/NAME/pictures/FILE") == 0) {
-        reply = picture(method, name, m, r->file, body, len);
-        cJSON_Delete(m);
-        return reply;
-    }
     const cJSON *printed = api_find_stage(m, r->id);
     if (!printed) {
         cJSON *more = cJSON_CreateObject();
@@ -734,7 +691,7 @@ st_api_reply_t api_match_paths(const char *method, const route_t *r, const char 
             cJSON_Delete(plan);
             cJSON *before = api_write_added(name, r->id, b, printed);
             if (before) {
-                api_event("stage_added", "api", name, r->id, NULL);
+                api_event("stage_added", "api", name, r->id);
                 reply = rifle_effect_reply(name, r->id, ps_before, before, printed);
                 reply.screen = reload_changed(name, r->id);
             } else {
@@ -769,7 +726,7 @@ st_api_reply_t api_match_paths(const char *method, const route_t *r, const char 
                     }
                 }
                 if (st_plan_write(name, plan)) {
-                    api_event(kept ? "change_kept" : "change_dropped", "api", name, r->id, NULL);
+                    api_event(kept ? "change_kept" : "change_dropped", "api", name, r->id);
                     cJSON *o = cJSON_CreateObject();
                     cJSON_AddBoolToObject(o, "kept", kept);
                     cJSON_AddItemToObject(o, "before", before);

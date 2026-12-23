@@ -14,8 +14,6 @@
 #include "st_reading.h"
 #include "st_run.h"
 
-/* The words for why a stage changed, as the interface names them, beside the screen's (st_reasons) */
-static const char *const REASON_KEYS[ST_REASONS] = {"damaged", "time", "match_director", "other"};
 static const char *const TARGET_FIELDS[] = {"range", "from", "bearing_deg", "inclination_deg", "aimed"};
 
 /* ---- a stage's four parts --------------------------------------------------------------------------------------- */
@@ -90,24 +88,6 @@ bool api_known(const char *id, const char *const *ids, int n) {
     return false;
 }
 
-static const char *reason_key(const char *words) {
-    for (int i = 0; words && i < ST_REASONS; i++) {
-        if (strcmp(words, st_reasons[i]) == 0) {
-            return REASON_KEYS[i];
-        }
-    }
-    return "other";
-}
-
-static int reason_of(const char *key) {
-    for (int i = 0; key && i < ST_REASONS; i++) {
-        if (strcmp(key, REASON_KEYS[i]) == 0) {
-            return i;
-        }
-    }
-    return -1;
-}
-
 cJSON *api_added_of(const cJSON *ps) {
     const cJSON *a = cJSON_GetObjectItemCaseSensitive(ps, "added");
     cJSON *out = cJSON_CreateObject();
@@ -152,7 +132,6 @@ cJSON *api_added_of(const cJSON *ps) {
             }
             cJSON_AddItemToArray(shots, one);
         }
-        cJSON_AddStringToObject(change, "why", reason_key(api_str(c, "reason")));
         cJSON_AddStringToObject(change, "note", api_str(c, "note") ? api_str(c, "note") : "");
     } else {
         cJSON_AddNullToObject(out, "change");
@@ -183,10 +162,10 @@ static cJSON *record_of(const cJSON *ps) {
     cJSON_AddBoolToObject(out, "on_rifle", cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(r, "on_rifle")));
     if (cJSON_IsObject(c)) {
         cJSON *ch = cJSON_AddObjectToObject(out, "changed_at_match");
-        static const char *const KEYS[][2] = {{"at", "at"}, {"why", "reason"}, {"note", "note"}};
-        for (int k = 0; k < 3; k++) {
-            const char *v = api_str(c, KEYS[k][1]);
-            cJSON_AddItemToObject(ch, KEYS[k][0], v ? cJSON_CreateString(v) : cJSON_CreateNull());
+        static const char *const KEYS[] = {"at", "note"};
+        for (int k = 0; k < 2; k++) {
+            const char *v = api_str(c, KEYS[k]);
+            cJSON_AddItemToObject(ch, KEYS[k], v ? cJSON_CreateString(v) : cJSON_CreateNull());
         }
         cJSON_AddBoolToObject(ch, "to_decide", cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(c, "to_decide")));
     } else {
@@ -385,13 +364,6 @@ bool api_check_added(const cJSON *body, const cJSON *printed, st_api_reply_t *ba
                               cJSON_IsString(p) ? p->valuestring : "?");
                 return false;
             }
-        }
-        if (reason_of(api_str(c, "why")) < 0) {
-            cJSON *more = cJSON_CreateObject();
-            cJSON_AddItemToObject(more, "choices", api_strings(REASON_KEYS, ST_REASONS));
-            *bad = api_errorf(400, "bad_value", SEE_ADDED, more, "change.why '%s' is not one of the choices",
-                          api_str(c, "why") ? api_str(c, "why") : "None");
-            return false;
         }
         const cJSON *new_shots = cJSON_GetObjectItemCaseSensitive(c, "shots");
         bool given = new_shots && !cJSON_IsNull(new_shots);
@@ -611,7 +583,6 @@ cJSON *api_write_added(const char *name, const char *sid, const cJSON *body, con
         if (at[0]) {
             cJSON_AddStringToObject(ch, "at", at);
         }
-        cJSON_AddStringToObject(ch, "reason", st_reasons[reason_of(api_str(c, "why"))]);
         const cJSON *pulled = cJSON_GetObjectItemCaseSensitive(c, "pulled");
         cJSON_AddItemToObject(ch, "pulled", pulled ? cJSON_Duplicate(pulled, true) : cJSON_CreateArray());
         cJSON_AddItemToObject(ch, "shots", shots);

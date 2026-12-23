@@ -343,14 +343,14 @@ static void pad_key(uint32_t key) {
 
 /* What the resolver is asked about the open target */
 typedef struct {
-    double range_m, inclination_deg, plate_mm, line_deg;
+    double range_m, inclination_deg, line_deg;
 } ask_t;
 static ask_t s_ask;
 
 static void ask_tap(void *arg) {
     (void)arg;
     keep_typed();
-    st_resolver_ask(s_ask.range_m, s_ask.inclination_deg, s_ask.plate_mm, s_ask.line_deg);
+    st_resolver_ask(s_ask.range_m, s_ask.inclination_deg, s_ask.line_deg);
 }
 
 static void target_detail(lv_obj_t *scr, const st_stage_t *st, double ref, bool has_ref) {
@@ -383,7 +383,7 @@ static void target_detail(lv_obj_t *scr, const st_stage_t *st, double ref, bool 
         snprintf(hw, sizeof hw, "%s\xc2\xa0\xc2\xa0%s", up, wind);
     }
     if (range.set && range.value > 0) {
-        s_ask = (ask_t){match_range_m(range), t->inclination_deg, st_plate_mm(t->t), st_data_line(st, s_t.open, NULL)};
+        s_ask = (ask_t){match_range_m(range), t->inclination_deg, st_data_line(st, s_t.open, NULL)};
         st_on_tap(st_holds_button(scr, ST_DETAIL_X + HALF + ST_GAP, ST_BODY_Y, HALF, "Holds, mil", hw), ask_tap, NULL);
     } else {
         st_value_box(scr, ST_DETAIL_X + HALF + ST_GAP, ST_BODY_Y, HALF, "Holds, mil", hw);

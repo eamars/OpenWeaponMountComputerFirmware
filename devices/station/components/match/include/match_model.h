@@ -152,8 +152,6 @@ typedef struct {
     bool no_id;                 /* the file gives it no id: `id` is "?" */
     match_variant_t *variants;
     int n_variants;
-    const char **pictures;
-    int n_pictures;
     int n_notes;
     match_error_t *errors;
     int n_errors;

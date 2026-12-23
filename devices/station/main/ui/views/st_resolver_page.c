@@ -29,9 +29,9 @@
 #define ROW(i) (ST_BODY_Y + 192 + (i) * 112)    /* under the answer */
 #define ANSWER 140                              /* its digits, the running clock's (35.15) */
 
-enum { F_RANGE, F_WIND, F_GUST, F_PLATE, FIELDS };
-static const char *const NAMES[FIELDS] = {"Range, m", "Wind, m/s", "Gust, m/s", "Plate, mm"};
-static const double STEPS[F_PLATE] = {5, 0.5, 0.5};
+enum { F_RANGE, F_WIND, F_GUST, FIELDS };
+static const char *const NAMES[FIELDS] = {"Range, m", "Wind, m/s", "Gust, m/s"};
+static const double STEPS[FIELDS] = {5, 0.5, 0.5};
 
 typedef struct {
     bool known;
@@ -39,7 +39,7 @@ typedef struct {
 } asked_wind_t;
 
 static struct {
-    double range_m, inclination_deg, plate_mm;
+    double range_m, inclination_deg;
     bool from_target, opened;                   /* asked about a target: its line; until the page opens */
     double line_deg;
     bool what_if;
@@ -49,7 +49,7 @@ static struct {
 
 /* What changes in its place, while the page stands */
 static struct {
-    lv_obj_t *body, *answer[3], *beyond, *asked, *field[FIELDS], *from, *sure, *why, *use, *choice[2];
+    lv_obj_t *body, *answer[3], *beyond, *asked, *field[FIELDS], *from, *why, *use, *choice[2];
     bool drawn_what_if;
 } s_w;
 
@@ -67,12 +67,12 @@ static asked_wind_t wind_now(void) {
 
 static double value_of(int field) {
     const asked_wind_t w = s.what_if ? s.wind : wind_now();
-    return field == F_RANGE ? s.range_m : field == F_WIND ? w.speed : field == F_GUST ? w.gust : s.plate_mm;
+    return field == F_RANGE ? s.range_m : field == F_WIND ? w.speed : w.gust;
 }
 
 static void words_of(int field, char *out, size_t len) {
     const bool wind = field == F_WIND || field == F_GUST;
-    if ((wind && !s.what_if && !wind_now().known) || (field == F_PLATE && s.plate_mm <= 0)) {
+    if (wind && !s.what_if && !wind_now().known) {
         out[0] = 0;
     } else {
         snprintf(out, len, wind ? "%.1f" : "%.0f", value_of(field));
@@ -91,8 +91,6 @@ static void ask_wind(void) {
 static void put_value(int field, double v) {
     if (field == F_RANGE) {
         s.range_m = v;
-    } else if (field == F_PLATE) {
-        s.plate_mm = v;
     } else {
         ask_wind();
         if (field == F_WIND) {
@@ -124,9 +122,8 @@ static bool keep_typed(void) {
 /* ---- the answer ---------------------------------------------------------------------------------------------------- */
 
 /* What the answer is worked out for: as kept, with what is being typed in its place */
-static void asked(double *range_m, double *plate_mm, asked_wind_t *w) {
+static void asked(double *range_m, asked_wind_t *w) {
     *range_m = s.range_m;
-    *plate_mm = s.plate_mm;
     *w = s.what_if ? s.wind : wind_now();
     if (s.n.field < 0 || !s.n.typed[0]) {
         return;
@@ -134,47 +131,10 @@ static void asked(double *range_m, double *plate_mm, asked_wind_t *w) {
     const double v = atof(s.n.typed);
     if (s.n.field == F_RANGE) {
         *range_m = v;
-    } else if (s.n.field == F_PLATE) {
-        *plate_mm = v;
     } else {
         w->known = true;
         *(s.n.field == F_WIND ? &w->speed : &w->gust) = v;
         w->gust = fmax(w->gust, w->speed);
-    }
-}
-
-static double signed_wind(bool right, double mil) {
-    return right ? mil : -mil;
-}
-
-/* What ten metres and one m/s are worth here, and how much of either half the plate is: which of the two to measure again */
-static void sure_words(double range_m, double plate_mm, const asked_wind_t *w, char *out, size_t len) {
-    st_hold_t near, far, more;
-    const double by = range_m > 6 ? 5 : range_m - 1;
-    double on = 5;
-    out[0] = 0;
-    if (!st_holds_for(range_m + on, s.inclination_deg, 0, 0, 0, &far)) {
-        on = 0;                                             /* at the end of the rifle's reach: from the near side alone */
-    }
-    if (!st_holds_for(range_m - by, s.inclination_deg, 0, 0, 0, &near) || by + on <= 0 ||
-        (on == 0 && !st_holds_for(range_m, s.inclination_deg, 0, 0, 0, &far)) ||
-        !st_holds_for(range_m, s.inclination_deg, w->speed, w->speed + 1, w->clock_deg, &more)) {
-        return;
-    }
-    const double ten = fabs(far.drop - near.drop) / (by + on) * 10;
-    const double one = fabs(signed_wind(more.gust_right, more.gust) - signed_wind(more.right, more.wind));
-    int at = snprintf(out, len, "10 m is %.1f mil \xe2\x80\xa2 1 m/s is %.1f mil", ten, one);
-    const double half = plate_mm / range_m / 2, m = half / ten * 10, ms = half / one;
-    const bool say_m = plate_mm > 0 && ten > 0.005 && m < 500, say_ms = plate_mm > 0 && one > 0.005 && ms < 30;
-    if ((say_m || say_ms) && at > 0 && (size_t)at < len) {
-        char a[16] = "", b[24] = "";
-        if (say_m) {
-            snprintf(a, sizeof a, "%.0f m", m);
-        }
-        if (say_ms) {
-            snprintf(b, sizeof b, "%s%.1f m/s", say_m ? " or " : "", ms);
-        }
-        snprintf(out + at, len - (size_t)at, " \xe2\x80\xa2 the plate forgives %s%s", a, b);
     }
 }
 
@@ -218,29 +178,26 @@ static void choices(void) {
 
 /* The numbers as they now are, in their places */
 static void show(void) {
-    double range_m, plate_mm;
+    double range_m;
     asked_wind_t w;
-    asked(&range_m, &plate_mm, &w);
+    asked(&range_m, &w);
     st_hold_t h = {0};
     const bool has = range_m >= 1 && st_holds_for(range_m, s.inclination_deg, w.speed, w.gust, w.clock_deg, &h);
-    char t[3][16] = {"\xe2\x80\x93", "\xe2\x80\x93", "\xe2\x80\x93"}, words[128] = "";
+    char t[3][16] = {"\xe2\x80\x93", "\xe2\x80\x93", "\xe2\x80\x93"}, words[48];
     if (has) {
         st_data_elevation_words(h.drop, t[0], sizeof t[0]);
     }
     if (has && w.known) {
         st_data_hold_words(h.right, h.wind, t[1], sizeof t[1]);
         st_data_hold_words(h.gust_right, h.gust, t[2], sizeof t[2]);
-        sure_words(range_m, plate_mm, &w, words, sizeof words);
     }
     for (int i = 0; i < 3; i++) {
         lv_label_set_text(s_w.answer[i], t[i]);
     }
-    lv_label_set_text(s_w.sure, words);
     if (s_w.why) {
         lv_obj_delete(s_w.why);
         s_w.why = NULL;
     }
-    lv_obj_set_hidden(s_w.sure, s.n.refused[0] != 0);
     if (s.n.refused[0]) {
         s_w.why = st_tag(s_w.body, s.n.refused, ST_CAP);
         lv_obj_set_pos(s_w.why, ST_CONTENT_X, ROW(3));
@@ -276,7 +233,7 @@ static void field_tap(void *arg) {
 
 /* A field in its place, made again there when a step changed it */
 static void draw_field(int i) {
-    const int x = i == F_PLATE ? COL_2 + HALF + ST_GAP : (i == F_GUST ? COL_2 : ST_CONTENT_X) + ST_BUTTON + ST_GAP;
+    const int x = (i == F_GUST ? COL_2 : ST_CONTENT_X) + ST_BUTTON + ST_GAP;
     const bool typing = st_number_typing(&s.n, i);
     char v[16];
     words_of(i, v, sizeof v);
@@ -284,16 +241,16 @@ static void draw_field(int i) {
         lv_obj_delete(s_w.field[i]);
     }
     const char *value = st_number_shown(&s.n, i, v);
-    s_w.field[i] = st_input(s_w.body, x, ROW(i == F_WIND || i == F_GUST), i == F_PLATE ? HALF : FIELD_W, 96, &(st_input_t){
+    s_w.field[i] = st_input(s_w.body, x, ROW(i == F_WIND || i == F_GUST), FIELD_W, 96, &(st_input_t){
         .caption = NAMES[i], .over = true, .value = value,
-        .hint = typing ? NULL : i == F_PLATE ? "not given" : "\xe2\x80\x93",
+        .hint = typing ? NULL : "\xe2\x80\x93",
         .open = typing, .kept = st_number_kept(&s.n), .held = typing});
     st_on_tap(s_w.field[i], field_tap, (void *)(intptr_t)i);
 }
 
 /* To the next whole step: 152 m and 5 more is 155 */
 static void step(int field, int by) {
-    if (field >= F_PLATE || !keep_typed()) {
+    if (!keep_typed()) {
         return;
     }
     const double size = STEPS[field], at = value_of(field) / size;
@@ -382,7 +339,7 @@ static void make_body(lv_obj_t *scr, int arg) {
     s_w.beyond = st_tag(names[0], "Beyond reach", ST_CAP);
     s_w.asked = st_tag(names[1], "What if", ST_CAP);
 
-    for (int i = 0; i < F_PLATE; i++) {
+    for (int i = 0; i < FIELDS; i++) {
         const int x = i == F_GUST ? COL_2 : ST_CONTENT_X, y = ROW(i > 0);
         for (int k = 0; k < 2; k++) {
             lv_obj_t *b = st_card(scr, x + k * (COL_W - ST_BUTTON), y, ST_BUTTON, ST_BUTTON, st_c->card, true);
@@ -395,10 +352,10 @@ static void make_body(lv_obj_t *scr, int arg) {
     }
     char words[48];
     angle_words(s.inclination_deg, true, words, sizeof words);
-    lv_obj_t *angle = st_card(scr, COL_2, ROW(0), HALF, 96, st_c->card, true);
+    lv_obj_t *angle = st_card(scr, COL_2, ROW(0), COL_W, 96, st_c->card, true);
     lv_obj_t *col = st_stacked(angle, 20);
     st_line(col, "Angle", ST_CAP, st_c->caption, 0);
-    st_line(col, words, ST_VALUE, st_c->ink, HALF - 40);
+    st_line(col, words, ST_VALUE, st_c->ink, COL_W - 40);
     st_on_tap(angle, angle_tap, NULL);
 
     choices();
@@ -406,7 +363,6 @@ static void make_body(lv_obj_t *scr, int arg) {
     st_line(col, "Wind in use", ST_CAP, st_c->caption, 0);
     s_w.use = st_line(col, "", ST_CAP, st_c->ink, COL_W - 32);
     st_timer(s_w.use, use_tick, 1000, NULL);
-    s_w.sure = st_text(scr, ST_CONTENT_X, ROW(3) + 8, 2 * COL_W + ST_GAP, "", ST_CAP, st_c->caption, LV_TEXT_ALIGN_LEFT, 0);
 
     lv_obj_t *panel = st_panel(scr, RING_X, ROW(0), RING_W, ST_BODY_Y + ST_BODY_H - ROW(0));
     st_wind_ring(panel, "Aim", (s.what_if ? s.wind : wind_now()).clock_deg, turned);
@@ -512,10 +468,9 @@ static bool page_key(uint32_t k, int arg) {
 
 const st_page_t st_page_resolver = {.name = "resolver", .build = build, .key = page_key};
 
-void st_resolver_ask(double range_m, double inclination_deg, double plate_mm, double line_deg) {
+void st_resolver_ask(double range_m, double inclination_deg, double line_deg) {
     s.range_m = range_m;
     s.inclination_deg = inclination_deg;
-    s.plate_mm = plate_mm;
     s.line_deg = line_deg;
     s.opened = true;
     st_nav_go(&st_page_resolver, 0);

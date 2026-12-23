@@ -1,6 +1,6 @@
 /*
  * What the agent's interface is made of, for its own files only (st_api.h is what the station calls): st_api.c has the
- * replies, the paths and the events; st_api_match.c the matches on the card; st_api_stage.c a stage's four parts.
+ * replies, the paths and the log; st_api_match.c the matches on the card; st_api_stage.c a stage's four parts.
  */
 #pragma once
 
@@ -68,7 +68,7 @@ st_api_reply_t api_errorf(int status, const char *code, const char *see, cJSON *
 
 cJSON *api_table(void);
 
-void api_event(const char *kind, const char *by, const char *match, const char *stage, cJSON *more);
+void api_event(const char *kind, const char *by, const char *match, const char *stage);
 
 /* ---- st_api_match.c ---- */
 

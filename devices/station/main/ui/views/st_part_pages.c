@@ -1,7 +1,7 @@
 /*
  * Settings (35.12), in 35.18's frame: the station's own settings, a group a row, the open group beside the list. Of
- * the proposal only the Skin row is approved (2026-12-20); the station's housekeeping groups (Sound, Motion sensor, The
- * card) are built to the proposal's form for the owner to try on a Tab5; Screen, Power and This station are 35.26's,
+ * the proposal only the Skin row is approved (2026-12-20); the station's housekeeping groups (Sound, Motion sensor)
+ * are built to the proposal's form for the owner to try on a Tab5; Screen, Power and This station are 35.26's,
  * Wi-Fi is 35.25's (st_wifi_page.c), Links 35.27's (st_links_page.c). A setting is changed where it is, a tap at a time, and kept at once; only Switch off
  * asks first.
  */
@@ -19,9 +19,9 @@
 static const char *const SKIN_KEYS[ST_SKINS] = {"standard", "claude", "deepseek"};
 static const char *const SKIN_NAMES[ST_SKINS] = {"Standard", "Claude", "DeepSeek"};
 
-enum { G_SCREEN, G_NETWORK, G_LINKS, G_SOUND, G_POWER, G_MOTION, G_STATION, G_CARD, G_APPS, G_COUNT };
+enum { G_SCREEN, G_NETWORK, G_LINKS, G_SOUND, G_POWER, G_MOTION, G_STATION, G_APPS, G_COUNT };
 static const char *const GROUPS[G_COUNT] = {"Screen", "Wi-Fi", "Links", "Sound", "Power", "Motion sensor",
-                                            "This station", "The card", "Applications"};
+                                            "This station", "Applications"};
 static int s_open = G_SCREEN;
 
 static int setting_int(const char *name, int otherwise) {
@@ -141,8 +141,7 @@ static void switch_off(void *arg) {
 
 static void switch_off_tap(void *arg) {
     (void)arg;
-    st_ask("Switch the station off?", "It starts again with its power button. Everything is kept.", "Switch off",
-           switch_off, NULL);
+    st_ask("Switch the station off?", NULL, "Switch off", switch_off, NULL);
 }
 
 /* The update row's tap: what the state offers next */
@@ -177,7 +176,6 @@ static void open_tap(void *arg) {
 static void group_line(int g, char *out, size_t len) {
     st_power_t p;
     char from[24];
-    double free_gb, total_gb;
     switch (g) {
     case G_SCREEN:
         snprintf(out, len, "%s \xe2\x80\xa2 %d%%", SKIN_NAMES[st_theme_skin()], setting_int("brightness", 80));
@@ -217,15 +215,8 @@ static void group_line(int g, char *out, size_t len) {
         }
         break;
     }
-    case G_APPS:
-        snprintf(out, len, "%d on the card", st_platform_apps(NULL, 0));
-        break;
     default:
-        if (st_platform_card_space(&free_gb, &total_gb)) {
-            snprintf(out, len, "%.1f GB free", free_gb);
-        } else {
-            snprintf(out, len, "no card");
-        }
+        snprintf(out, len, "%d on the card", st_platform_apps(NULL, 0));
         break;
     }
 }
@@ -273,7 +264,7 @@ static void build_screen(lv_obj_t *scr) {
     field(scr, 0, "Skin", SKIN_NAMES[st_theme_skin()], NULL, next_skin, true);
     stepper(scr, 1, "Brightness", b, step_brightness, false);
     stepper(scr, 2, "Sleep after", s, step_sleep, false);
-    on_off(scr, 3, "Upside down", "for a stand, or a cable on the other side", st_platform_upside_down(), turn_over);
+    on_off(scr, 3, "Upside down", NULL, st_platform_upside_down(), turn_over);
 }
 
 /* Where the update stands, in the row's second line, and what a tap does next */
@@ -343,6 +334,7 @@ static void build_motion(lv_obj_t *scr) {
     }
 }
 
+#define CARD_W 232
 static void build_station(lv_obj_t *scr) {
     char date[11], clock[8], from[16], when[32], ver[40], mark[32];
     st_platform_date(date);
@@ -357,20 +349,15 @@ static void build_station(lv_obj_t *scr) {
     update_line(&u, line, sizeof line);
     field(scr, 1, "Firmware", ver, line, update_tap, true);
     snprintf(host, sizeof host, "%s.local", st_platform_wifi().host);
-    value(scr, 2, "Its name on the network", host, NULL);
+    double free_gb, total_gb;
+    char space[24] = "none";
+    if (st_platform_card_space(&free_gb, &total_gb)) {
+        snprintf(space, sizeof space, "%.1f GB free", free_gb);
+    }
+    st_value_box(scr, ST_DETAIL_X, ROW_Y(2), ST_DETAIL_W - CARD_W - ST_GAP, "Its name on the network", host);
+    st_value_box(scr, ST_DETAIL_X + ST_DETAIL_W - CARD_W, ROW_Y(2), CARD_W, "The card", space);
     on_off(scr, 3, "Agents on the network", "may read and change matches at that name", st_platform_agents(), agents_tap);
     on_off(scr, 4, "Remote control", "for tests, over Wi-Fi", st_platform_remote(), remote_tap);
-}
-
-static void build_card(lv_obj_t *scr) {
-    double free_gb, total_gb;
-    char v[32];
-    if (st_platform_card_space(&free_gb, &total_gb)) {
-        snprintf(v, sizeof v, "%.1f of %.1f GB", free_gb, total_gb);
-        value(scr, 0, "Free", v, NULL);
-    } else {
-        value(scr, 0, "Card", "none", "a FAT32 microSD card in its slot");
-    }
 }
 
 static void open_apps_tap(void *arg) {
@@ -384,9 +371,6 @@ static void build_apps(lv_obj_t *scr) {
     const int n = st_platform_apps(names, sizeof names);
     st_value_box(scr, ST_DETAIL_X, ROW_Y(0), ST_DETAIL_W, "In use", "Planning station");
     st_value_box(scr, ST_DETAIL_X, ROW_Y(1), ST_DETAIL_W, "On the card", n > 0 ? names : "None");
-    st_text(scr, ST_DETAIL_X + 20, ST_BODY_Y + 240, ST_DETAIL_W - 40,
-            "The station closes, and the list of applications opens in its place.", ST_CAP, st_c->caption,
-            LV_TEXT_ALIGN_LEFT, 0);
     st_on_tap(st_action(scr, 0, 1, "Open the list", NULL, false), open_apps_tap, NULL);
 }
 
@@ -439,8 +423,7 @@ static void build_settings(lv_obj_t *scr, int arg) {
     case G_POWER: build_power(scr); break;
     case G_MOTION: build_motion(scr); break;
     case G_STATION: build_station(scr); break;
-    case G_APPS: build_apps(scr); break;
-    default: build_card(scr); break;
+    default: build_apps(scr); break;
     }
 }
 

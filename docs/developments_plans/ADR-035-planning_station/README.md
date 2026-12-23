@@ -502,7 +502,7 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   - **The answer large,** in the running clock's 140 px digits: the elevation, the wind, the gust's. The elevation has its
     letter first, U2.2 or D0.5 (the owner, 2026-12-23), as the wind has R and L.
   - **What it stands on, under it and changed there:** the range typed or stepped by 5 m, the wind and the gust by
-    0.5 m/s, the angle by the station's own tilt, the plate's width for what it forgives. Where the wind is from is a
+    0.5 m/s, the angle by the station's own tilt. Where the wind is from is a
     ring, as on a stage's ranges (35.3): the side picked is a disc under its hour, joined to the arrow that comes in
     (the owner, the same day: the arrow alone was too small).
   - **Now, or what if.** The wind in use on Weather until it is changed here; then it is a question that no other page
@@ -511,9 +511,8 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
     a wind set by hand was dropped without a word).
   - **No Send.** The rifle holds one stage at a time: a question sent in the middle of a match would replace the stage
     about to be shot.
-  - **From a target:** its Holds, on a stage's ranges or a list by hand, opens the page with its range, angle and plate
+  - **From a target:** its Holds, on a stage's ranges or a list by hand, opens the page with its range and angle
     filled in; the target stays as it was.
-  - **How sure to be:** what ten metres and one m/s are worth here, and how much of either the plate forgives.
   - **What was looked at** (2026-12-23): the Kestrel 5700's manual (two winds, the 5 s mean and the largest; range,
     direction of fire and wind each in a menu under the answer), its LiNK app's reviews (small text in bright sun, targets
     and wind not to be changed from the phone), Applied Ballistics Quantum's notes and reviews (a lock added against its
@@ -539,8 +538,7 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
   - **Put right on the station:** what is built for a match at the stage stays (35.3, 35.7, 35.10).
   - **What it costs:** a small match with no agent is a list for each stage; targets off to one side or uphill need a
     stage's Aim, so an agent's match, or the resolver one at a time; the match is one tap further from the first page.
-  - **It changed:** Use this match is Open; Remove asks first, and moves the folder to `matches/removed/` as an agent's
-    does; Rename is for a list by hand; a stage's action Targets is Ranges, as its Send already called it; the keys T and H
+  - **It changed:** Use this match is Open; Remove asks first and deletes it, its record with it; Rename is for a list by hand; a stage's action Targets is Ranges, as its Send already called it; the keys T and H
     took the place of M and P.
   - **A list is a match file** of one stage with `"by_hand": true` (`st_lists.c`), in `matches/` beside the others, so the
     card, the agent's interface, the record and the rifle treat it as a match. An agent that writes it anew without the
@@ -951,14 +949,13 @@ A matchbook is the plan, not the day: a plate is shot off and pulled, a stage is
 director moves the shots of a pulled target onto others, or adds a few. The station takes these as the match director
 gives them, at the safety brief or the stage, in the stage's own terms (board 35.7):
 - **Change the stage,** in the stage's header, opens it for change: the targets, each with **Pull** (or **Put
-  back**); the shot order, one shot picked at a time, its target and rounds under it; **Add a shot**; and why, picked
-  from four keys (target damaged, shortened for time, the match director's call, other), so nothing has to be typed
-  with gloves at the safety brief; **Other** opens a line to type. A jump away keeps an unfinished change.
+  back**); the shot order, one shot picked at a time, its target and rounds under it; **Add a shot**. A jump
+  away keeps an unfinished change.
 - **Nothing is guessed:** a pulled target's shots stay where they were, tagged, until they are given another target
   or taken away. Done with shots still on a pulled target asks what to do with them.
 - **The change is drawn over the matchbook, never into it:** the pulled target struck through ("Pulled at the match"),
-  each changed shot saying what it was ("was T5"), and under the course of fire as printed, the change, its time and
-  why. The match's first page marks the stage changed.
+  each changed shot saying what it was ("was T5"), and under the course of fire as printed, the change and
+  its time. The match's first page marks the stage changed.
 - **The rifle:** a changed stage that is on the rifle says **Send again** until it is sent; what is sent leaves the
   pulled targets out.
 - **Its life:** a change is kept in the match's `.plan.json` with the stage as it stood when changed, the stage's
@@ -1038,9 +1035,10 @@ the station would serve. In short:
   the station is for preparation.
 - **Three doors, one guide:** the station over Wi-Fi, its card (the guide at its root) and the project's page on
   GitHub, for an agent in the cloud that cannot reach the home network.
-- **Twenty-one paths, each with one job** (a stage's pictures among them); every write whole and with a way back (a replaced or removed match file kept in
+- **Each path with one job;** every write whole and with a way back (a match file an agent replaces or removes is kept in
   `matches/removed/`, a stage's additions answered with what was there before); nothing deleted for good and nothing
-  sent to the rifle over Wi-Fi; one error body; an event list with who did each thing.
+  sent to the rifle over Wi-Fi; one error body; the log says who did each thing. An event list, a stage's pictures and
+  the days of weather were served too until 2026-12-23: no screen showed them, and nobody had asked for them.
 - **Reachable at home:** recommended, the station keeps Wi-Fi while on USB power, and on battery while Targets or
   Settings, Wi-Fi is open, which settles 35.12's open question. No PIN, as the unit's remote control has none.
 - **Rehearsed before it is built** (step 4b), on a PC stand-in, by agents that know nothing, with the owner's real
@@ -1057,29 +1055,25 @@ and the settings, as on the unit.
 
 ```
 matches/<date>_<name>/match.json   a match file, as it came; never changed by the station
-matches/<date>_<name>/pictures/     the stages' pictures from the matchbook, as they came
 matches/<date>_<name>/plan.json     what the shooter added to it: ranges, each target's direction (typed or aimed)
                                     and inclination, north (how and when it was set), winds, changes at the match,
                                     how each stage is to be shot, what went to the rifle
 rifles/<name>.json                  a rifle: the Kestrel's 430-byte record, which is the rifle, and its values as
                                     read from it, for reading only; where it came from, when it was last used; one
                                     file each, no limit
-matches/removed/<name>.<time>/     a match removed or replaced by a corrected edition, with its pictures and
-                                    record, until Put back
+matches/removed/<name>.<time>/     a match an agent replaced by a corrected edition or removed, with its record
 agent.md  match.schema.json         the agent's guide and the match file's format, as the firmware has them
-weather/<date>.csv                  the Kestrel's readings of the day, each new wind and once a minute: time, temperature,
-                                    pressure, humidity, wind, gust, direction
 log/<date>.txt                      the station's own log: its starts, what was done to the matches and by whom, the
                                     Kestrel and Wi-Fi coming and going
 ```
 
-- **Readable by anyone:** JSON and CSV, named by date, so a day's match, its winds and what was sent can be read and
+- **Readable by anyone:** JSON, named by date, so a day's match, the wind each stage was sent in and what was sent can be read and
   checked on a PC after the match, or given back to an agent.
 - **Written so a power cut loses nothing kept:** each file is written whole under a new name and then renamed over the
-  old (the NP-F550 battery is removable, and comes out). A weather file and the log are appended a line at a time.
+  old (the NP-F550 battery is removable, and comes out). The log is appended a line at a time.
 - **No card:** the station says so on its first page and on Targets, and runs with the weather and the rifles in
   use from its flash; nothing is lost when the card comes back. It does not format a card by itself.
-- **Room:** a day's weather at a reading every 2 s is about 2 MB; a match file a few tens of kilobytes. Any card holds
+- **Room:** a match file is a few tens of kilobytes, the log less. Any card holds
   years of them; nothing is deleted by the station.
 - **The rifles** keep their Kestrel record as the unit does (ADR-023), one file each, so the station is not held to the
   unit's six.
@@ -1436,7 +1430,7 @@ proposal form (35.12) ahead of its board, so the owner can try it on the Tab5; t
   zero held still. It is one source behind one interface, so the GNSS module's BMI270 and compass take the Tab5's place
   when it is fitted; the module, its GNSS and its barometer come with a later ADR.
 - **This station:** the date and time (kept by the clock chip in UTC, shown in New Zealand time; set from the
-  internet, `pool.ntp.org`, once Wi-Fi is up and every hour after, since 2026-12-22), the version. **The card:** its free room.
+  internet, `pool.ntp.org`, once Wi-Fi is up and every hour after, since 2026-12-22), the version, the card's free room.
 - **The camera** has no job on the station yet, so it is left unpowered.
 - To check on the first Tab5: the sign of the battery's current, the BMI270's axes against the station's, the clock
   keeping its time over a power-off.

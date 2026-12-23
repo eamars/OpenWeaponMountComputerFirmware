@@ -679,7 +679,8 @@ static void open_choice(const char * title, const char * const labels[2], const 
     for (int i = 0; i < 2; i++) {
         // The one picked: the action's orange, with a tick
         lv_label_set_text_fmt(choice_labels[i], "%s%s", i == current ? LV_SYMBOL_OK "  " : "", labels[i]);
-        lv_label_set_text(choice_subs[i], subs[i]);
+        lv_obj_set_hidden(choice_subs[i], subs[i] == NULL);
+        lv_label_set_text(choice_subs[i], subs[i] != NULL ? subs[i] : "");
         lv_obj_set_state(choice_buttons[i], LV_STATE_CHECKED, i == current);
         lv_obj_set_style_text_color(choice_subs[i], i == current ? UI_COLOUR_ACTION_INK : UI_COLOUR_CAPTION,
                                     LV_PART_MAIN);
@@ -723,7 +724,7 @@ static void pressure_given_chosen(int index) {
 
 static void weather_row_clicked_cb(lv_event_t * e) {
     static const char * const update_labels[] = {"Kestrel", "Hand"};
-    static const char * const update_subs[] = {"Its values, whenever the unit reads it", "Typed here"};
+    static const char * const update_subs[] = {NULL, "Typed here"};
     static const char * const pressure_labels[] = {"Station pressure", "Altitude, sea level"};
     static const char * const pressure_subs[] = {"a Kestrel, a phone's barometer", "a weather report"};
 

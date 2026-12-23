@@ -626,8 +626,7 @@ def finding():
 
 
 def found():
-    inner = (menu_title("Found") + axis_words() + tc(344, "1.9 kHz", BODY) +
-             tc(384, "the loudest through muffs", CAP, CAPTION))
+    inner = menu_title("Found") + axis_words() + tc(344, "1.9 kHz", BODY)
     return device(inner, yellow="Back", blue="Use it", status="", svg=sweep_plot(pick=1.9))
 
 

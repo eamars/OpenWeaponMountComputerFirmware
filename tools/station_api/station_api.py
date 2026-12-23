@@ -7,7 +7,7 @@ A stand-in for the station over Wi-Fi, to rehearse the interface on a PC. Every 
 `tools/sim/sim.py --snap match`): this file is only its HTTP, as st_api_esp.c is the Tab5's. It has no resolver, as a
 CI build has none.
 
-What the station keeps of its own (the match in use, how many times it started) is in DIR's sibling DIR.state.json,
+What the station keeps of its own (the match in use) is in DIR's sibling DIR.state.json,
 as the Tab5 keeps it in its own flash, not on the card.
 """
 import argparse
@@ -31,9 +31,7 @@ class Station:
         self.card.mkdir(parents=True, exist_ok=True)
         self.state_file = self.card.parent / (self.card.name + ".state.json")
         state = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
-        self.boot = state.get("boot", 0) + 1
-        cmd = [str(sim), "--card", str(self.card), "--world", str(world), "--no-resolver",
-               "--setting", f"api_boot={self.boot - 1}"]
+        cmd = [str(sim), "--card", str(self.card), "--world", str(world), "--no-resolver"]
         if state.get("in_use"):
             cmd += ["--match", state["in_use"]]
         self.proc = subprocess.Popen(cmd + ["--api"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
@@ -41,13 +39,13 @@ class Station:
         self.save_state(state.get("in_use"))
 
     def save_state(self, in_use):
-        self.state_file.write_text(json.dumps({"boot": self.boot, "in_use": in_use}, indent=1))
+        self.state_file.write_text(json.dumps({"in_use": in_use}, indent=1))
 
     def ask(self, method, target, host, body=b""):
         with self.lock:
             self.proc.stdin.write(f"{method} {target} {host or '-'} {len(body)}\n".encode() + body)
             self.proc.stdin.flush()
-            status, ctype, length, wait_s, screen = self.proc.stdout.readline().decode().split()
+            status, ctype, length, screen = self.proc.stdout.readline().decode().split()
             data = self.proc.stdout.read(int(length))
             if method != "GET":                         # the match in use, kept as the Tab5 keeps it
                 head = self.proc.stdin
@@ -55,7 +53,7 @@ class Station:
                 head.flush()
                 n = int(self.proc.stdout.readline().decode().split()[2])
                 self.save_state(json.loads(self.proc.stdout.read(n))["match_in_use"])
-        return int(status), ctype, data, int(wait_s)
+        return int(status), ctype, data
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -69,11 +67,7 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(n) if n else b""
         host = self.headers.get("Host")
-        status, ctype, data, wait_s = self.st.ask(self.command, self.path, host, body)
-        deadline = time.time() + wait_s                 # events not there yet: asked again until they are, or time is up
-        while wait_s and time.time() < deadline:
-            time.sleep(0.25)
-            status, ctype, data, wait_s = self.st.ask(self.command, self.path, host, body)
+        status, ctype, data = self.st.ask(self.command, self.path, host, body)
         self.send_response(status)
         text = ctype.startswith("text") or ctype == "application/json"
         self.send_header("Content-Type", ctype + ("; charset=utf-8" if text else ""))

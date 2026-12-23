@@ -479,11 +479,10 @@ static void read_errors(reader_t *r, const cJSON *v, match_error_t **out, int *n
 static void read_stage(reader_t *r, const cJSON *v, const cJSON *defs, match_stage_t *s) {
     static const char *const KNOWN[] = {"id", "name", "group", "time", "rounds", "points", "start", "ready",
                                         "equipment", "places_text", "frame", "places", "targets", "props", "steps",
-                                        "steps_complete", "variants", "pictures", "brief", "notes", "errors", NULL};
+                                        "steps_complete", "variants", "brief", "notes", "errors", NULL};
     static const char *const FRAMES[] = {"", "m", "yd", "drawing", NULL};
     static const char *const FRAME_KNOWN[] = {"unit", "text", NULL};
     static const char *const VARIANT_KNOWN[] = {"for", "time", "rounds", "steps", "steps_complete", "text", NULL};
-    static const char *const PICTURE_KNOWN[] = {"file", "text", NULL};
     check_keys(r, v, KNOWN);
     s->id = get_text(r, v, "id");
     s->name = get_text(r, v, "name");
@@ -520,17 +519,6 @@ static void read_stage(reader_t *r, const cJSON *v, const cJSON *defs, match_sta
         s->variants[i].time = read_time(r, va);
         s->variants[i].rounds = get_count(r, va, "rounds");
         s->variants[i].text = get_text(r, va, "text");
-        close_object(r, saved);
-    }
-    const cJSON *pics = cJSON_GetObjectItemCaseSensitive(v, "pictures");
-    s->pictures = objects_of(r, pics, "pictures", "file", sizeof *s->pictures, &s->n_pictures);
-    item = cJSON_IsArray(pics) ? pics->child : NULL;
-    j = -1;
-    for (int i = 0; i < s->n_pictures; i++) {
-        const cJSON *pic = next_object(&item, &j, "file");
-        push_path(r, saved, "pictures[%d]", j);
-        check_keys(r, pic, PICTURE_KNOWN);
-        s->pictures[i] = get_text(r, pic, "file");
         close_object(r, saved);
     }
     const cJSON *notes = cJSON_GetObjectItemCaseSensitive(v, "notes");
@@ -647,7 +635,6 @@ void match_free(match_t *m) {
         free(s->props);
         free(s->steps);
         free(s->variants);
-        free(s->pictures);
         free(s->errors);
     }
     free(m->errors);

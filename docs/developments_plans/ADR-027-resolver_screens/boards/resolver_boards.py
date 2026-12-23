@@ -887,7 +887,7 @@ R5 = (title(R5_TITLE, "The air every hold is worked out in: from the Kestrel, re
               note("<b>Density altitude</b> is worked out from the "
                    "rest, for information."))) +
       row(col(280, head("BY HAND"), shot(weather_hand())),
-          col(280, head("UPDATE"), shot(choice("Update", [("Kestrel", "Its values, whenever the unit reads it"),
+          col(280, head("UPDATE"), shot(choice("Update", [("Kestrel", ""),
                                                           ("Hand", "Typed here")], 1))),
           col(280, head("PRESSURE GIVEN AS"), shot(choice("Pressure<br>given as",
                                                           [("Station pressure", "a Kestrel, a phone's barometer"),

@@ -1,7 +1,7 @@
 /*
  * What the station writes down by itself (ADR-035, Storage), a file a day on the card, a line at a time:
- * log/<date>.txt, what happened, and weather/<date>.csv, the Kestrel's readings. On the Tab5 one task writes both
- * (st_record_esp.c), so a slow card holds up no page and no reading. A PC writes neither.
+ * log/<date>.txt, what happened. On the Tab5 one task writes it (st_record_esp.c), so a slow card holds up no page. A PC
+ * writes none.
  */
 #pragma once
 

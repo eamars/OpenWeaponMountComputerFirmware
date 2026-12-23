@@ -21,7 +21,7 @@ The index is `GET /api/v1`; every field is in `GET /api/v1/schema`, and `?path=<
 
 ## First
 
-1. `POST /api/v1/agent/hello` with `{"name": "<your name>"}`: the station's events name you.
+1. `POST /api/v1/agent/hello` with `{"name": "<your name>"}`: the station's screen and its log name you.
 2. `GET /api/v1/station`: its version, whether it works out holds, the card, the match in use.
 3. `GET /api/v1/matches`: the matches on its card.
 
@@ -75,8 +75,7 @@ the shooter learns or chooses goes in the record (below).
 
 `PUT /api/v1/matches/NAME` with the file as its body. `NAME` is the match's date (its month or year when that is all
 the matchbook prints), then a short name in lower case, digits and `-`: `2027-03-06_prs-rimfire-2`. The same name again
-is a corrected edition: the earlier one goes to `matches/removed/`, and what the shooter added stays. A stage's drawing,
-cut out as a JPEG or PNG: `PUT /api/v1/matches/NAME/pictures/<file>`, named in the stage's `pictures`.
+is a corrected edition: the earlier one goes to `matches/removed/`, and what the shooter added stays.
 
 The reply is the station's reading, and opens with what matters most:
 - `ignored`: fields or looks it does not know, or can't use as written, read without them;
@@ -108,12 +107,11 @@ A stage shot on the move (IPSC: a drawing, no ranges) gets a plan, not holds. Of
 with its reason, its places (`at`, in metres) and what is shot from each: every target to be shot from one place, a
 no-shoot from none. The shooter picks one on the station.
 
-`GET /api/v1/events?after=<seq>` lists what happened and who did it (`screen`, `api`, `station`); `wait=30` waits
-for the next.
+`GET /api/v1/log/<date>` is the station's log of a day: what happened and who did it.
 
 ## With the card only
 
-In the shooter's computer: `matches/<name>/match.json` (add yours as such a folder, drawings in `pictures/`), beside it
+In the shooter's computer: `matches/<name>/match.json` (add yours as such a folder), beside it
 `plan.json`, the record (only read it); at the root this guide, `agent.md`, and the format, `match.schema.json`.
 
 ## Limits: what only the shooter knows

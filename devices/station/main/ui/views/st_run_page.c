@@ -258,7 +258,7 @@ static void copy_own(void *arg) {
 static void own_tap(void *arg) {
     for (int i = 0; i < s_n; i++) {
         if (s_runs[i].from == ST_RUN_OWN && s_runs[s_open].from != ST_RUN_OWN) {
-            st_ask("Start your own plan again?", "The one you made is lost.", "Start again", copy_own, arg);
+            st_ask("Start your own plan again?", NULL, "Start again", copy_own, arg);
             return;
         }
     }

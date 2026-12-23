@@ -1129,7 +1129,6 @@ def check_line(ok, words, detail):
 
 # ---- 35.7 changing a stage at the match ------------------------------------------------------------------------------
 
-REASONS = ["Target damaged", "Shortened for time", "Match director's call", "Other"]
 
 
 def change_chip(x, y, w, h, pos, tid, rounds, was=None, picked=False):

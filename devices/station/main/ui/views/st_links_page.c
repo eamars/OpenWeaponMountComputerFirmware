@@ -145,7 +145,7 @@ static void forget_rifle_tap(void *arg) {
     (void)arg;
     char title[40];
     snprintf(title, sizeof title, "Forget %s?", st_platform_rifle().name);
-    st_ask(title, "Stages can't be sent to it until it is linked again, with a yes on the rifle.", "Forget", forget_rifle, NULL);
+    st_ask(title, NULL, "Forget", forget_rifle, NULL);
 }
 
 static void build_rifle(lv_obj_t *scr, int arg) {
@@ -206,7 +206,7 @@ static void forget_kestrel_tap(void *arg) {
     char title[48];
     st_kestrel_status(&k);
     snprintf(title, sizeof title, "Forget %s?", k.kestrel);
-    st_ask(title, "The weather no longer comes from it. The rifles read from it stay.", "Forget", forget_kestrel, NULL);
+    st_ask(title, NULL, "Forget", forget_kestrel, NULL);
 }
 
 static void leave_kestrel(void) {

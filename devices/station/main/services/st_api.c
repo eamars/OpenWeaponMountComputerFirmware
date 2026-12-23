@@ -24,15 +24,12 @@
 extern const char st_text_guide[], st_text_schema[], st_text_paths[];
 extern const size_t st_text_guide_len, st_text_schema_len, st_text_paths_len;
 
-#define EVENTS 64               /* the events kept: an agent that falls further behind reads `first` */
 #define NAME_MAX_LEN 64
 #define PICTURE_MAX (1024 * 1024)
 
 static const char *const WORDS[] = {"NAME", "ID", "FILE", "DATE"};
 
 static cJSON *s_table;          /* st_api_paths.json */
-static cJSON *s_events;         /* the last EVENTS */
-static int s_seq, s_boot;
 static char s_agent[33];
 static unsigned s_requests;
 
@@ -354,10 +351,10 @@ static bool route(const char *path, route_t *out) {
     return best >= 0;
 }
 
-/* ---- the station's events --------------------------------------------------------------------------------------- */
+/* ---- the station's log ------------------------------------------------------------------------------------------- */
 
-/* The event in the station's log: "record changed on the screen, 2027-03-06_club-day, stage 3" */
-static void log_event(const char *kind, const char *by, const char *match, const char *stage) {
+/* "record changed on the screen, 2027-03-06_club-day, stage 3" */
+void api_event(const char *kind, const char *by, const char *match, const char *stage) {
     char words[24], line[200], who[48] = "";
     st_copy(words, sizeof words, kind);
     for (char *c = words; *c; c++) {
@@ -373,67 +370,8 @@ static void log_event(const char *kind, const char *by, const char *match, const
     st_record_log(line);
 }
 
-void api_event(const char *kind, const char *by, const char *match, const char *stage, cJSON *more) {
-    log_event(kind, by, match, stage);
-    if (!s_events) {
-        s_events = cJSON_CreateArray();
-    }
-    cJSON *e = cJSON_CreateObject();
-    cJSON_AddNumberToObject(e, "seq", ++s_seq);
-    api_add_now(e, "at");
-    cJSON_AddStringToObject(e, "kind", kind);
-    cJSON_AddStringToObject(e, "by", by);
-    if (strcmp(by, "api") == 0 && s_agent[0]) {
-        cJSON_AddStringToObject(e, "agent", s_agent);
-    }
-    if (match) {
-        cJSON_AddStringToObject(e, "match", match);
-    }
-    if (stage) {
-        cJSON_AddStringToObject(e, "stage", stage);
-    }
-    for (cJSON *c = more ? more->child : NULL; c;) {
-        cJSON *next = c->next;
-        cJSON_AddItemToObject(e, c->string, cJSON_DetachItemViaPointer(more, c));
-        c = next;
-    }
-    cJSON_Delete(more);
-    cJSON_AddItemToArray(s_events, e);
-    while (cJSON_GetArraySize(s_events) > EVENTS) {
-        cJSON_DeleteItemFromArray(s_events, 0);
-    }
-}
-
 void st_api_event(const char *kind, const char *by, const char *match, const char *stage) {
-    api_event(kind, by, match, stage, NULL);
-}
-
-static st_api_reply_t events(const char *after_q, const char *wait_q) {
-    char *end = NULL;
-    long after = after_q ? strtol(after_q, &end, 10) : 0;
-    bool bad = after_q && (*end || !*after_q);
-    long wait = wait_q ? strtol(wait_q, &end, 10) : 0;
-    bad |= wait_q && (*end || !*wait_q);
-    if (bad) {
-        return api_error(400, "bad_value", "after and wait are whole numbers", NULL, NULL);
-    }
-    wait = wait < 0 ? 0 : wait > 30 ? 30 : wait;
-    cJSON *o = cJSON_CreateObject();
-    cJSON_AddNumberToObject(o, "boot", s_boot);
-    cJSON *first = s_events ? cJSON_GetArrayItem(s_events, 0) : NULL;
-    cJSON_AddNumberToObject(o, "first", first ? cJSON_GetObjectItem(first, "seq")->valuedouble : s_seq + 1);
-    cJSON_AddNumberToObject(o, "next", s_seq + 1);
-    cJSON *list = cJSON_AddArrayToObject(o, "events");
-    const cJSON *e;
-    cJSON_ArrayForEach(e, s_events) {
-        if (cJSON_GetObjectItem(e, "seq")->valuedouble > after) {
-            cJSON_AddItemToArray(list, cJSON_Duplicate(e, true));
-        }
-    }
-    bool none = cJSON_GetArraySize(list) == 0;
-    st_api_reply_t r = api_json(200, o);
-    r.wait_s = none ? (int)wait : 0;
-    return r;
+    api_event(kind, by, match, stage);
 }
 
 /* ---- the paths ---------------------------------------------------------------------------------------------------- */
@@ -541,45 +479,14 @@ static st_api_reply_t hello(const cJSON *body) {
         return api_error(400, "missing_field", "name: who you are", NULL, more);
     }
     st_copy(s_agent, sizeof s_agent, name);
-    api_event("hello", "api", NULL, NULL, NULL);
+    api_event("hello", "api", NULL, NULL);
     cJSON *o = cJSON_CreateObject();
     cJSON_AddStringToObject(o, "hello", name);
     return api_json(200, o);
 }
 
-static st_api_reply_t weather(const char *date) {
-    char folder[API_PATH_LEN];
-    api_card_path(folder, sizeof folder, "weather");
-    if (date) {
-        char f[API_PATH_LEN];
-        api_fmt(f, sizeof f, "%s/%s.csv", folder, date);
-        size_t n;
-        char *text = st_card_read(f, &n);
-        if (!text) {
-            return api_errorf(404, "no_day", "/api/v1/weather", NULL, "no weather kept for %s", date);
-        }
-        st_api_reply_t r = {.status = 200, .type = "text/csv", .body = text, .len = n};
-        return r;
-    }
-    int n;
-    char *list = api_names(folder, ".csv", false, &n);
-    cJSON *o = cJSON_CreateObject();
-    cJSON *days = cJSON_AddArrayToObject(o, "days");
-    for (int i = 0; i < n; i++) {
-        const char *d = list + (size_t)i * NAME_SIZE;
-        cJSON *day = cJSON_CreateObject();
-        char path[API_PATH_LEN];
-        api_fmt(path, sizeof path, "/api/v1/weather/%s", d);
-        cJSON_AddStringToObject(day, "date", d);
-        cJSON_AddStringToObject(day, "path", path);
-        cJSON_AddItemToArray(days, day);
-    }
-    free(list);
-    return api_json(200, o);
-}
-
-static st_api_reply_t dispatch(const char *method, const route_t *r, const char *query_path, const char *after,
-                               const char *wait, const char *host, const char *body, size_t len) {
+static st_api_reply_t dispatch(const char *method, const route_t *r, const char *query_path, const char *host,
+                               const char *body, size_t len) {
     const char *tpl = r->tpl;
     if (strcmp(tpl, "/api/v1/agent") == 0) {
         return raw(200, "text/markdown", st_text_guide, st_text_guide_len);
@@ -626,12 +533,6 @@ static st_api_reply_t dispatch(const char *method, const route_t *r, const char 
     if (strncmp(tpl, "/api/v1/matches/NAME", 20) == 0) {
         return api_match_paths(method, r, body, len);
     }
-    if (strcmp(tpl, "/api/v1/weather") == 0) {
-        return weather(NULL);
-    }
-    if (strcmp(tpl, "/api/v1/weather/DATE") == 0) {
-        return weather(r->date);
-    }
     if (strcmp(tpl, "/api/v1/log/DATE") == 0) {
         char f[API_PATH_LEN];
         api_card_path(f, sizeof f, "log/%s.txt", r->date);
@@ -642,9 +543,6 @@ static st_api_reply_t dispatch(const char *method, const route_t *r, const char 
         }
         st_api_reply_t reply = {.status = 200, .type = "text/plain", .body = text, .len = n};
         return reply;
-    }
-    if (strcmp(tpl, "/api/v1/events") == 0) {
-        return events(after, wait);
     }
     return api_errorf(404, "not_found", NULL, NULL, "no path %s", tpl);
 }
@@ -694,7 +592,7 @@ st_api_reply_t st_api_handle(const char *method, const char *target, const char 
     /* the query: only what the path takes */
     const cJSON *allowed = cJSON_GetObjectItemCaseSensitive(
         cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(r.e, "usage"), method), "query");
-    char *query_path = NULL, *after = NULL, *wait = NULL, see[API_PATH_LEN];
+    char *query_path = NULL, see[API_PATH_LEN];
     api_fmt(see, sizeof see, "/api/v1/schema?path=%s", r.tpl);
     for (char *kv = strtok(query, "&"); kv; kv = strtok(NULL, "&")) {
         char *v = strchr(kv, '=');
@@ -714,8 +612,6 @@ st_api_reply_t st_api_handle(const char *method, const char *target, const char 
             return api_errorf(400, "unknown_parameter", see, more, "%s takes no parameter %s", r.tpl, kv);
         }
         query_path = strcmp(kv, "path") == 0 ? v : query_path;
-        after = strcmp(kv, "after") == 0 ? v : after;
-        wait = strcmp(kv, "wait") == 0 ? v : wait;
     }
     if (!takes(r.e, method)) {
         if (strcmp(method, "GET") == 0) {           /* a GET of a write-only path: how to use it */
@@ -732,14 +628,10 @@ st_api_reply_t st_api_handle(const char *method, const char *target, const char 
         }
         return api_errorf(405, "method_not_allowed", see, more, "%s takes %s", r.tpl, words);
     }
-    return dispatch(method, &r, query_path, after, wait, host, body, len);
+    return dispatch(method, &r, query_path, host, body, len);
 }
 
 void st_api_start(void) {
-    char n[16];
-    s_boot = st_platform_setting("api_boot", n, sizeof n) ? atoi(n) + 1 : 1;
-    api_fmt(n, sizeof n, "%d", s_boot);
-    st_platform_set_setting("api_boot", n);
     /* the card's root carries the guide and the format, as the station writes them when they differ */
     static const struct {
         const char *file;

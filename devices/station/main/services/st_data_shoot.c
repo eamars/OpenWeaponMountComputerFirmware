@@ -14,9 +14,6 @@
 
 /* ---- a stage changed at the match (35.7) ------------------------------------------------------------------------- */
 
-const char *const st_reasons[ST_REASONS] = {"Target damaged", "Shortened for time", "Match director's call",
-                                            "Other"};
-
 int st_data_printed_shots(int stage, st_shot_t *out, int max) {
     return data_match && stage >= 0 && stage < data_match->n_stages ? st_data_shots_of(&data_match->stages[stage], out, max) : 0;
 }
@@ -73,20 +70,9 @@ int st_data_shots(int stage, st_shot_t *out, int max) {
     return n;
 }
 
-/* The change in words: "T5 damaged: pulled, its two rounds on T4." */
-int st_data_change_reason(int stage) {
-    const cJSON *ps = st_data_has_stage(stage) ? data_plan_stage(data_match->stages[stage].id) : NULL;
-    const cJSON *r = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(ps, "changed"), "reason");
-    for (int i = 0; cJSON_IsString(r) && i < ST_REASONS; i++) {
-        if (strcmp(r->valuestring, st_reasons[i]) == 0) {
-            return i;
-        }
-    }
-    return -1;
-}
-
+/* The change in words: "T5 pulled, its two rounds on T4." */
 static void change_words(char *out, size_t len, const char *const *pulled, int n_pulled, const st_shot_t *shots,
-                         int n_shots, int reason) {
+                         int n_shots) {
     static const char *const COUNT[] = {"no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"};
     out[0] = 0;
     for (int i = 0; i < n_pulled; i++) {
@@ -104,16 +90,14 @@ static void change_words(char *out, size_t len, const char *const *pulled, int n
             snprintf(moved, sizeof moved, ", its %s round%s on %s", rounds < 10 ? COUNT[rounds] : "the",
                      rounds == 1 ? "" : "s", on);
         }
-        snprintf(out + at, len - at, "%s%s %s: pulled%s.", at ? " " : "", pulled[i],
-                 reason == 0 ? "damaged" : "out", moved);
+        snprintf(out + at, len - at, "%s%s pulled%s.", at ? " " : "", pulled[i], moved);
     }
     if (!out[0]) {
-        snprintf(out, len, "%s: the shot order changed.", st_reasons[reason]);
+        snprintf(out, len, "The shot order changed.");
     }
 }
 
-bool st_data_set_change(int stage, const char *const *pulled, int n_pulled, const st_shot_t *shots, int n_shots,
-                        int reason) {
+bool st_data_set_change(int stage, const char *const *pulled, int n_pulled, const st_shot_t *shots, int n_shots) {
     if (!data_match || stage < 0 || stage >= data_match->n_stages) {
         return false;
     }
@@ -128,7 +112,6 @@ bool st_data_set_change(int stage, const char *const *pulled, int n_pulled, cons
     if (now[0]) {
         cJSON_AddStringToObject(c, "at", now);
     }
-    cJSON_AddStringToObject(c, "reason", st_reasons[reason]);
     cJSON *p = cJSON_AddArrayToObject(c, "pulled");
     for (int i = 0; i < n_pulled; i++) {
         cJSON_AddItemToArray(p, cJSON_CreateString(pulled[i]));
@@ -144,7 +127,7 @@ bool st_data_set_change(int stage, const char *const *pulled, int n_pulled, cons
         }
         cJSON_AddItemToArray(list, sh);
     }
-    change_words(note, sizeof note, pulled, n_pulled, shots, n_shots, reason);
+    change_words(note, sizeof note, pulled, n_pulled, shots, n_shots);
     cJSON_AddStringToObject(c, "note", note);
     return st_data_touched(stage);
 }

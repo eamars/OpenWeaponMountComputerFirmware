@@ -831,8 +831,8 @@ STATION_SAY = {
             "My resolver, as the unit has it, just bigger ♪ Type each target's range in its row, aim its "
             "direction, then set the wind on my clock.",
         "35.7_station_change":
-            "The match director changed a stage? Change it here as they say ♪ Pull a target, move its shots, say "
-            "why, then send it again.",
+            "The match director changed a stage? Change it here as they say ♪ Pull a target, move its shots, "
+            "then send it again.",
         "35.15_station_timer":
             "I time your whole squad, stage by stage ♪ Three seconds, a beep, and my clock runs. Got the official "
             "time? Just type it in.",
@@ -925,8 +925,8 @@ STATION_SAY = {
             "The same resolver as the unit, just bigger~ Type each range right in its row, aim each direction, "
             "then turn the wind on my clock ♡",
         "35.7_station_change":
-            "Stage changed on the day? Change it as the director says~ Pull a target, move its shots, say why, "
-            "then send it again ♡",
+            "Stage changed on the day? Change it as the director says~ Pull a target, move its shots, then "
+            "send it again ♡",
         "35.15_station_timer":
             "Your whole squad on my clock~ Three seconds, a beep, off you go. Got the official time? Type it in "
             "instead ♡",

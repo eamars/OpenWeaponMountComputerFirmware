@@ -37,8 +37,8 @@ uint32_t st_attitude_now(void);
 /* The page of what is in use: a match's stages, or a list's targets; NULL with nothing in use */
 const st_page_t *st_sets_page(void);
 
-/* The resolver asked about a target: its range, its angle and its plate (0: none given), the wind against its line */
-void st_resolver_ask(double range_m, double inclination_deg, double plate_mm, double line_deg);
+/* The resolver asked about a target: its range and its angle, the wind against its line */
+void st_resolver_ask(double range_m, double inclination_deg, double line_deg);
 
 /* A target's holds, a button that asks the resolver about it */
 lv_obj_t *st_holds_button(lv_obj_t *parent, int x, int y, int w, const char *name, const char *holds);

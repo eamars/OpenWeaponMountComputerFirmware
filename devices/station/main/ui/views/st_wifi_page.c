@@ -160,7 +160,7 @@ static void forget_tap(void *arg) {
     (void)arg;
     char title[64];
     snprintf(title, sizeof title, "Forget %s?", s_net.name);
-    st_ask(title, "Its password is deleted from the station. To join it again, it is typed again.", "Forget", forget, NULL);
+    st_ask(title, NULL, "Forget", forget, NULL);
 }
 
 /* A key typed into the open box; what was wrong with it before is not said any more */
@@ -573,11 +573,12 @@ void st_wifi_group(lv_obj_t *scr) {
     if (radio) {
         st_on_tap(on, wifi_tap, NULL);
     }
-    if (!radio || !w.on) {
+    if (!radio) {
         st_text(scr, ST_DETAIL_X + 20, LIST_Y + 8, ST_DETAIL_W - 40,
-                radio ? "Match files, the time and updates over Wi-Fi wait until it is on." :
                 "The station's radio does not answer. Switch the station off and on again.", ST_CAP, st_c->caption,
                 LV_TEXT_ALIGN_LEFT, 0);
+    }
+    if (!radio || !w.on) {
         return;
     }
     networks_read();

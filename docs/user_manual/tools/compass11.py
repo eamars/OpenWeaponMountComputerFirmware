@@ -10,7 +10,7 @@ INTRO_DONE = portrait("Compass", "Calibrated, 52 uT", gauge(52),
                       "<b>Outdoors,</b> off the rifle.",
                       [("Start", "go"), ("Cancel", "no")])
 CHARGER = portrait("Compass", "On the charger", "",
-                   "<b>Unplug the charger.</b> Its current bends the field.",
+                   "<b>Unplug the charger.</b>",
                    [("Start", "go"), ("Cancel", "no")], caption_colour="#ffb74d")
 STILL = portrait("Set it down", "Still", ring(0.6, "#ff9800", "still"),
                  "On a table or the ground. Hands off until it beeps.", [("Cancel", "no")])

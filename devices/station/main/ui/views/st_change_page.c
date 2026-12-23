@@ -1,6 +1,6 @@
 /*
  * 35.7 Changing a stage at the match, in 35.18's frame: the targets, a tap pulls one or puts it back; the shot order,
- * one shot picked; its target and rounds; and why, picked from four. Done keeps the change beside the match file; Add
+ * one shot picked; its target and rounds. Done keeps the change beside the match file; Add
  * a shot puts one after the picked; As printed puts the stage back, after asking; Back leaves it as it was.
  */
 #include <stdio.h>
@@ -19,7 +19,6 @@
 #define TARGETS_Y ST_BODY_Y
 #define ORDER_Y (TARGETS_Y + 96 + ST_GAP)
 #define BAR_Y (ORDER_Y + 96 + ST_GAP)
-#define WHY_Y (BAR_Y + 96 + ST_GAP)             /* its foot above the actions */
 
 /* The change being made: a copy of the stage's order, worked on until Done */
 static struct {
@@ -29,13 +28,12 @@ static struct {
     char pulled[ST_TARGETS_MAX][12];
     int n_pulled;
     int picked;
-    int reason;
     bool edited;                /* something changed here, not yet kept */
 } s_c = {.stage = -1};
 
 /* The page's parts, each made again alone when a tap changes what it shows (st_nav_part) */
 static struct {
-    int actions, targets, order, bar, why;
+    int actions, targets, order, bar;
 } s_part;
 
 static void again(int a, int b, int c, int d) {
@@ -66,7 +64,6 @@ static void start(int stage) {
         }
     }
     s_c.picked = 0;
-    s_c.reason = st_data_change_reason(stage);
     s_c.edited = false;
 }
 
@@ -175,19 +172,13 @@ static void add_tap(void *arg) {
     again(s_part.order, s_part.bar, s_part.actions, -1);
 }
 
-static void reason_tap(void *arg) {
-    s_c.reason = (int)(intptr_t)arg;
-    st_nav_part_again(s_part.why);
-}
-
 static void done_tap(void *arg) {
     (void)arg;
     const char *pulled[ST_TARGETS_MAX];
     for (int i = 0; i < s_c.n_pulled; i++) {
         pulled[i] = s_c.pulled[i];
     }
-    st_data_set_change(s_c.stage, pulled, s_c.n_pulled, s_c.shots, s_c.n,
-                       s_c.reason < 0 ? ST_REASONS - 1 : s_c.reason);       /* none picked: Other */
+    st_data_set_change(s_c.stage, pulled, s_c.n_pulled, s_c.shots, s_c.n);
     s_c.stage = -1;
     st_nav_back();
 }
@@ -210,7 +201,7 @@ static void printed_tap(void *arg) {
     }
     char title[64];
     snprintf(title, sizeof title, "Put stage %s back as printed?", st.s->id);
-    st_ask(title, "The change made at the match is lost.", "As printed", as_printed, NULL);
+    st_ask(title, NULL, "As printed", as_printed, NULL);
 }
 
 /* A row's name, at its left beside it */
@@ -316,18 +307,6 @@ static void make_bar(lv_obj_t *scr, int arg) {
     }
 }
 
-/* why */
-static void make_why(lv_obj_t *scr, int arg) {
-    (void)arg;
-    caption(scr, WHY_Y, "Why");
-    int rw = (ROW_W - 3 * ST_GAP) / 4;
-    for (int i = 0; i < ST_REASONS; i++) {
-        lv_obj_t *c = st_choice(scr, X0 + i * (rw + ST_GAP), WHY_Y, rw, 96, st_reasons[i], i == s_c.reason,
-                                ST_CAP);
-        st_on_tap(c, reason_tap, (void *)(intptr_t)i);
-    }
-}
-
 static void build(lv_obj_t *scr, int stage) {
     if (!st_data_has_stage(stage)) {
         st_frame(scr, "", ST_FRAME_BACK);
@@ -345,7 +324,6 @@ static void build(lv_obj_t *scr, int stage) {
     s_part.targets = st_nav_part(scr, make_targets, 0);
     s_part.order = st_nav_part(scr, make_order, 0);
     s_part.bar = st_nav_part(scr, make_bar, 0);
-    s_part.why = st_nav_part(scr, make_why, 0);
 }
 
 static bool key(uint32_t k, int stage) {

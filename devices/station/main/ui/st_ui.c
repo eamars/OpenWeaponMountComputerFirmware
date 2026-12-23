@@ -161,8 +161,7 @@ static void wifi_watch(lv_timer_t *t) {
     s_wifi_unused_s = battery && !used && strcmp(st_platform_wifi().state, "connected") == 0 ? s_wifi_unused_s + 1 : 0;
     if (s_wifi_unused_s >= WIFI_UNUSED_S && !asked && !s_sleep_cover && !st_dialog_open()) {
         asked = true;
-        st_offer("Switch Wi-Fi off?", "Nothing has used it for ten minutes, and it takes from the battery. It comes on "
-                 "again when the station is plugged in.", "Keep it on", "Switch off", wifi_rest, NULL);
+        st_offer("Switch Wi-Fi off?", "Unused for ten minutes.", "Keep it on", "Switch off", wifi_rest, NULL);
     }
 }
 

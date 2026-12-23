@@ -14,7 +14,7 @@ customisations off (--safe-mode) and only Read, Write, Glob and curl, python, pd
 goes on in the same conversation. The stand-in (station_api.py) keeps its card in DIR/card. After turn `undo_after`
 (the shooter's "put it all back") the card's matches and the match in use are compared with how they were before the
 first turn, byte for byte; matches/removed is left out, since nothing is deleted over the interface. Everything is
-kept in DIR: each turn's reply, the stand-in's log and events, the card, and summary.json.
+kept in DIR: each turn's reply, the stand-in's log, the card, and summary.json.
 """
 import argparse
 import hashlib
@@ -70,7 +70,7 @@ def main():
         for i, page in enumerate(pymupdf.open(paper)):
             page.get_pixmap(dpi=110).save(pages / f"page-{i + 1:02d}.png")
     shutil.copytree(ROOT / run.get("card", "tools/sim/card"), card)
-    (out / "card.state.json").write_text(json.dumps({"boot": 0, "in_use": run.get("in_use")}))
+    (out / "card.state.json").write_text(json.dumps({"in_use": run.get("in_use")}))
     port = run["port"]
     address = f"http://127.0.0.1:{port}"
     log = open(out / "station.log", "w", encoding="utf-8")
@@ -113,7 +113,6 @@ def main():
             if "put_back" in turn:
                 print("PUT BACK:", json.dumps(turn["put_back"]))
             sys.stdout.flush()
-        summary["events"] = get(address + "/api/v1/events?after=0")["events"]
         summary["paper_errors"] = run.get("paper_errors", [])
         summary["errors_in_files"] = {m["name"]: get(address + f"/api/v1/matches/{m['name']}/stages")["errors"]
                                       for m in get(address + "/api/v1/matches")["matches"]}

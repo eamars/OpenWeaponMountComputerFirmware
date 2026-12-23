@@ -273,7 +273,7 @@ static void build_list(lv_obj_t *scr, int arg) {
     act_t acts[3];
     int n_acts = 0;
     if (open >= 0 && !none) {
-        acts[n_acts++] = (act_t){"Remove", "this rifle", remove_tap};
+        acts[n_acts++] = (act_t){"Remove", NULL, remove_tap};
     }
     acts[n_acts++] = (act_t){"Add a rifle", NULL, add_tap};
     if (this_in_use && !none && st_holds_present()) {

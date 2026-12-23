@@ -22,7 +22,7 @@ PORT_WHOLE = ("At the start signal, go to the first position and shoot the large
               "from the wrong port hole is a miss. Ten rounds, 120 seconds.")
 PRONE_BRIEF = ("From the start, go prone at the mat and shoot the plates from near to far, two rounds each, ten rounds "
                "in all.")
-CHANGE_NOTE = "T5 damaged: pulled, its two rounds on T4."
+CHANGE_NOTE = "T5 pulled, its two rounds on T4."
 
 MATCH = "2027-03-06_rimfire-prs-round-two"
 DAY = "2027-03-06"                          # the record's times on the match day: "2027-03-06T08:12", as the station's
@@ -193,7 +193,7 @@ def main():
                     "record": {"sent": [{"at": f"{DAY}T08:55",
                                          "wind": {"speed_ms": 2.0, "gust_ms": 3.5, "from_deg": 290}}],
                                "on_rifle": False},
-                    "changed": {"n": 1, "at": f"{DAY}T10:40", "reason": "Target damaged", "pulled": ["T5"],
+                    "changed": {"n": 1, "at": f"{DAY}T10:40", "pulled": ["T5"],
                                 "shots": shots, "note": CHANGE_NOTE}}
     (card7 / "plan.json").write_text(json.dumps({"changes": 1, "stages": stages7}, indent=1), encoding="utf-8")
     write_rifles(HERE / "card_changed" / "rifles")

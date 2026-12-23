@@ -88,7 +88,7 @@ static void remove_tap(void *arg) {
     (void)arg;
     char title[128];
     snprintf(title, sizeof title, "Remove %s?", s_files[s_open].name);
-    st_ask(title, "What was typed with it goes too. The card keeps both for an agent to put back.", "Remove", remove_now, NULL);
+    st_ask(title, NULL, "Remove", remove_now, NULL);
 }
 
 /* ---- another name for a list ----------------------------------------------------------------------------------------- */
@@ -217,7 +217,7 @@ static void build(lv_obj_t *scr, int arg) {
         if (list) {
             st_on_tap(st_action(scr, at++, n, "Rename", NULL, false), rename_tap, NULL);
         }
-        st_on_tap(st_action(scr, at++, n, "Remove", list ? "this list" : f->refused ? "this file" : "this match", false), remove_tap, NULL);
+        st_on_tap(st_action(scr, at++, n, "Remove", NULL, false), remove_tap, NULL);
         st_on_tap(st_action(scr, at++, n, "New", "targets", f->refused), new_tap, NULL);
         if (f->mistakes > 0) {
             char left[24];

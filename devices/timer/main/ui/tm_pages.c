@@ -694,7 +694,6 @@ static void tone(tk_page_t *page) {
     tk_title("Found");
     snprintf(a, sizeof a, "%d.%d kHz", page->value / 1000, page->value % 1000 / 100);
     tk_body(344, a);
-    tk_caption(384, "the loudest through muffs");
     tk_hints("Back", TK_JOB_BACK, "Use it", TK_JOB_DONE);
 }
 
@@ -739,7 +738,7 @@ static void loud_cb(lv_event_t *e) {
 static void loudness(void) {
     uint8_t v = tm_settings()->loudness;
     tk_title("Loudness");
-    tk_choice_row(0, "Full", "the beep as loud as it goes", v != TM_LOUD_HALF, loud_cb, TM_LOUD_FULL);
+    tk_choice_row(0, "Full", NULL, v != TM_LOUD_HALF, loud_cb, TM_LOUD_FULL);
     tk_choice_row(1, "Half", "for a quiet range", v == TM_LOUD_HALF, loud_cb, TM_LOUD_HALF);
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
 }
@@ -811,11 +810,13 @@ static void ask(ask_t what) {
         const char *title, *first, *second, *does;
     } WORDS[] = {
         [ASK_REMOTE] = {"Remote control", "Anyone on the network", "can then control the timer", "Turn on"},
-        [ASK_FORGET] = {"Forget network", "The timer then waits", "to be set up again", "Forget"},
+        [ASK_FORGET] = {"Forget network", NULL, NULL, "Forget"},
     };
     tk_title(WORDS[what].title);
-    tk_body(128, WORDS[what].first);
-    tk_body(166, WORDS[what].second);
+    if (WORDS[what].first) {
+        tk_body(128, WORDS[what].first);
+        tk_body(166, WORDS[what].second);
+    }
     tk_danger_target(236, WORDS[what].does, ask_cb, what);
     tk_hints("Back", TK_JOB_BACK, NULL, TK_JOB_NONE);
 }
@@ -966,7 +967,6 @@ static void version(void) {
             tk_caption(words_y, update_words(u.state));
         } else {
             tk_list_row(UPDATE_ROW, "Set up Wi-Fi", NULL, open_cb, TK_PAGE_WIFI);
-            tk_caption(words_y, "an update comes over it");
         }
         break;
     }

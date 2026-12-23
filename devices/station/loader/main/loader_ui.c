@@ -89,7 +89,7 @@ static void in_use_detail(void) {
     value(0, "In use", "Starts when the Tab5 is switched on");
     value(1, "Version", a->version);
     if (s_l.n) {
-        value(2, "Its file", s_l.use_saved ? "On the card" : "None yet; saved before another takes its place");
+        value(2, "Its file", s_l.use_saved ? "On the card" : "None yet");
         action(0, 1, "Start", NULL, start_tap, NULL);
     } else {
         action(0, 2, "Look again", NULL, list_tap, NULL);
@@ -108,7 +108,7 @@ static void other_detail(int i) {
     }
     char words[256] = "", about[24];
     value(0, "Version", a->version);
-    value(1, "Its settings", s_l.other[i].settings ? "Kept from last time" : "None yet: it starts as new");
+    value(1, "Its settings", s_l.other[i].settings ? "Kept from last time" : "None yet");
     if (s_l.has_use) {
         snprintf(words, sizeof words, s_l.use_saved ? "It replaces %s, whose settings are kept on the card.\n"
                                                     : "It replaces %s, which is saved on the card first.\n", s_l.use.title);

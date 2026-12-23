@@ -118,7 +118,7 @@ static void ask_tap(void *arg) {
     if (keep_typed(&st)) {
         st_data_stage(0, &st);
         const st_target_t *t = &st.t[s_open];
-        st_resolver_ask(match_range_m(t->range), t->inclination_deg, t->t->w_mm, st_data_line(&st, s_open, NULL));
+        st_resolver_ask(match_range_m(t->range), t->inclination_deg, st_data_line(&st, s_open, NULL));
     } else {
         st_nav_refresh();
     }

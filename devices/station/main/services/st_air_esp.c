@@ -26,7 +26,6 @@ static struct {
     bool wind;                              /* the last solution had a wind: its speeds, and its side of the line */
     double speed, gust, relative, line;     /* the line: its direction of fire, a bearing */
     int64_t at;                             /* when it came; 0 never */
-    uint32_t winds;                         /* counts new readings of the wind */
     bool pretended;                         /* made up by a test (st_air_pretend): not for the card's weather */
 } s_told;
 static struct {
@@ -80,8 +79,7 @@ static void on_live(const kl_live_t *live, kestrel_live_source_t source) {
         s_told.gust = isfinite(live->wind_speed2_ms) ? live->wind_speed2_ms : live->wind_speed1_ms;
         s_told.relative = live->wind_direction_deg;
         if (s_from_kestrel == 1) {
-            s_told.winds += st_wind_told(now, s_told.speed, s_told.gust, wrap360(s_told.line + s_told.relative),
-                                         s_told.line);
+            st_wind_told(now, s_told.speed, s_told.gust, wrap360(s_told.line + s_told.relative), s_told.line);
         }
         if (s_read.wanted && source == KESTREL_LIVE_ASKED) {
             take_wind();
@@ -210,20 +208,6 @@ st_read_t st_platform_read_wind_state(void) {
         return s_read.refused ? ST_READ_FAILED : ST_READ_IDLE;
     }
     return kestrel_get_status().state == KESTREL_PULL_RUNNING ? ST_READ_WORKING : ST_READ_FAILED;
-}
-
-bool st_air_told(st_air_told_t *out) {
-    _lock_acquire(&s_lock);
-    const bool fresh = s_from_kestrel == 1 && !s_told.pretended && s_told.at && now_ms() - s_told.at < FRESH_MS;
-    memcpy(out->known, s_told.known, sizeof out->known);
-    memcpy(out->value, s_told.value, sizeof out->value);
-    out->wind = s_told.wind;
-    out->speed_ms = s_told.speed;
-    out->gust_ms = s_told.gust;
-    out->from_deg = wrap360(s_told.line + s_told.relative);
-    out->winds = s_told.winds;
-    _lock_release(&s_lock);
-    return fresh;
 }
 
 st_link_t st_air_link(void) {
