@@ -124,8 +124,7 @@ enum { BATTERY, KESTREL, RIFLE, METER, WIFI, KEYS, LINES };
 
 #define AGENT_MS 10000                          /* an agent's name stands so long after its last request (35.22) */
 
-/* The agent at work over Wi-Fi, by the name it gave; NULL while there is none */
-static const char *agent_here(void) {
+const char *st_agent_here(void) {
     static unsigned requests;
     static uint32_t last;
     static bool here;
@@ -140,7 +139,7 @@ static const char *agent_here(void) {
 
 static void lines_shown(unsigned flags, bool shown[LINES]) {
     shown[KEYS] = !st_platform_keyboard();
-    shown[WIFI] = (flags & ST_FRAME_WIFI) != 0 || agent_here() != NULL;
+    shown[WIFI] = (flags & ST_FRAME_WIFI) != 0 || st_agent_here() != NULL;
     shown[METER] = st_platform_weather().meter;          /* a wind meter is a link of its own, while it gives the wind */
     shown[RIFLE] = shown[KESTREL] = true;
     shown[BATTERY] = st_platform_battery() >= 0;
@@ -171,7 +170,7 @@ static int line_value(int which) {
     case BATTERY:
         return st_platform_battery();
     case WIFI:
-        return (int)st_words_hash(0, agent_here() ? agent_here() : "");
+        return (int)st_words_hash(0, st_agent_here() ? st_agent_here() : "");
     default:
         return 0;
     }
@@ -182,7 +181,8 @@ static lv_obj_t *line_make(lv_obj_t *parent, int which, int x, int y, int value)
     case KEYS:
         return plain_line(parent, x, y, &st_icon_keys_off, st_c->caption, "Keyboard", st_c->caption);
     case WIFI:
-        return plain_line(parent, x, y, &st_icon_wifi, st_c->accent, agent_here() ? agent_here() : "Wi-Fi", st_c->ink);
+        return plain_line(parent, x, y, &st_icon_wifi, st_c->accent, st_agent_here() ? st_agent_here() : "Wi-Fi",
+                          st_c->ink);
     case METER:
         return link_line(parent, x, y, "Wind meter", ST_LINK_LIVE);
     case RIFLE:

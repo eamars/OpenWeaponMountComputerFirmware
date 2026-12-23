@@ -304,7 +304,7 @@ static void build_list(lv_obj_t *scr, int arg) {
         row_line(r, used, line, sizeof line);
         lv_obj_t *row = st_list_row(list, k, r->name, line, any_in_use && strcmp(r->name, in_use.name) == 0,
                                     shown[k] == open);
-        st_on_tap(row, open_tap, (void *)(intptr_t)shown[k]);
+        st_list_on_tap(row, shown[k] == open, open_tap, (void *)(intptr_t)shown[k], this_in_use ? NULL : use_tap, NULL);
         st_focus_add(row, !next && shown[k] == open);
         open_row = shown[k] == open ? row : open_row;
     }

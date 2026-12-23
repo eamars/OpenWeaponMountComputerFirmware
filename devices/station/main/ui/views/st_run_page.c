@@ -308,7 +308,8 @@ static void build_plans(lv_obj_t *scr, int stage) {
             snprintf(sub + k, sizeof sub - (size_t)k, " \xe2\x80\xa2 about %.1f s", s_runs[i].time_s);
         }
         lv_obj_t *r = st_list_row(list, i, s_runs[i].title, sub, i == s_used, i == s_open);
-        st_on_tap(r, plan_tap, (void *)(intptr_t)i);
+        st_list_on_tap(r, i == s_open, plan_tap, (void *)(intptr_t)i, s_open == s_used ? NULL : use_tap,
+                       (void *)(intptr_t)stage);
     }
     st_nav_list(list, lv_obj_get_child(list, s_open));
     if (run->why[0]) {                          /* the agent's reason, under the list */

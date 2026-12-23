@@ -2555,7 +2555,7 @@ esp_err_t kestrel_service_init(void) {
     // it makes for that call, which keeps out only tasks on the same core. Stopping the stack from the other core
     // while the host takes an event (a connection arriving as a cancelled pull stops) failed its assert
     // (npl_freertos_eventq_remove, 2026-11-07). The host, the controller and the timer that feeds them run on this core
-    BaseType_t ok = xTaskCreatePinnedToCoreWithCaps(service_task_fn, "kestrel", KESTREL_SERVICE_TASK_STACK, NULL,
+    BaseType_t ok = xTaskCreatePinnedToCoreWithCaps(service_task_fn, "kestrel", kestrel_port_stack(), NULL,
                                                     KESTREL_SERVICE_TASK_PRIORITY, &service_task,
                                                     CONFIG_BT_NIMBLE_PINNED_TO_CORE, HEAPS_CAPS_ALLOC_DEFAULT_FLAGS);
     return ok == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;

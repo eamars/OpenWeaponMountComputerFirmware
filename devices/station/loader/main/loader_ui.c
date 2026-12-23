@@ -156,15 +156,16 @@ static void content(void) {
     char sub[64];
     if (s_l.has_use) {
         snprintf(sub, sizeof sub, "%s • in use", s_l.use.version);
-        st_on_tap(st_list_row(s_rows, 0, s_l.use.title, sub, true, s_open == 0), row_tap, NULL);
+        st_list_on_tap(st_list_row(s_rows, 0, s_l.use.title, sub, true, s_open == 0), s_open == 0, row_tap, NULL, start_tap,
+                       NULL);
     }
     for (int i = 0; i < s_l.n; i++) {
-        const app_file_t *a = &s_l.other[i].app;
+        app_file_t *a = &s_l.other[i].app;
         const int at = first + i;
         snprintf(sub, sizeof sub, "%s%s%.1f MB", a->version, a->version[0] ? " • " : "", a->size / 1048576.0);
         lv_obj_t *r = a->why[0] ? st_list_row_marked(s_rows, at, a->title, sub, "can't load", at == s_open)
                                 : st_list_row(s_rows, at, a->title, sub, false, at == s_open);
-        st_on_tap(r, row_tap, (void *)(intptr_t)at);
+        st_list_on_tap(r, at == s_open, row_tap, (void *)(intptr_t)at, a->why[0] ? NULL : load_tap, a);
     }
     lv_obj_update_layout(s_rows);
     lv_obj_scroll_to_y(s_rows, scrolled, LV_ANIM_OFF);

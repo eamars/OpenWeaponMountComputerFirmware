@@ -27,6 +27,9 @@ enum {
  * follow their state between pages too, and the title the room they leave it. */
 void st_frame(lv_obj_t *scr, const char *title, unsigned flags);
 
+/* The agent at work over Wi-Fi, by the name it gave; NULL while there is none */
+const char *st_agent_here(void);
+
 /* Around a page's making, by st_nav: the frame's parts in base (under the page) and its actions claimed afresh;
  * after it, the actions the page did not ask for taken away */
 void st_frame_begin(lv_obj_t *base);

@@ -1,7 +1,7 @@
 /*
  * The station's side of the update's engine (components/ota_update, ota_port.h): its own manifest, so it is never
  * offered the unit's firmware (ADR-035). Its screens read the update's state as they draw (Settings, Wi-Fi and
- * update), so the engine's news needs nothing here; the station never idles, so nothing holds it awake.
+ * update), so the engine's news needs nothing here, nor to keep it awake (ui/st_busy.c).
  */
 #include <string.h>
 
@@ -46,7 +46,7 @@ void ota_port_result(bool ok, const char *reason, esp_err_t err) {
 }
 
 void ota_port_hold_awake(bool hold) {
-    (void)hold;
+    (void)hold;                                 /* with its screen dark its radio stays on */
 }
 
 void ota_port_checkpoint(const char *where) {

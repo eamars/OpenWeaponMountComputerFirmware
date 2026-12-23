@@ -30,6 +30,7 @@
 #include "firmware_check.h"
 #include "st_air.h"
 #include "st_board.h"
+#include "st_busy.h"
 #include "st_started.h"
 #include "st_holds.h"
 #include "st_c6.h"
@@ -72,6 +73,8 @@ static void reply(const char *fmt, ...) {
 
 typedef struct {
     char page[40];
+    const char *busy;                       /* what keeps it from going dark (st_busy) */
+    unsigned untouched_s;
 } state_t;
 
 static void state_job(void *arg) {
@@ -79,6 +82,8 @@ static void state_job(void *arg) {
     int a = 0;
     const st_page_t *p = st_nav_current(&a);
     snprintf(s->page, sizeof s->page, "%s/%d", p ? p->name : "-", a);
+    s->busy = st_busy();
+    s->untouched_s = lv_display_get_inactive_time(NULL) / 1000;
 }
 
 static void cmd_state(void) {
@@ -95,11 +100,11 @@ static void cmd_state(void) {
         closedir(card);
     }
     reply("@ok station rot=%d page=%s version=%s chip=v%d.%d screen=%s card=%s int_free=%u psram_free=%u up_s=%" PRId64
-          " reset=%s c6=%s",
+          " reset=%s c6=%s busy=%s untouched_s=%u",
           st_platform_upside_down() ? 3 : 1, s.page, esp_app_get_description()->version, chip.revision / 100, chip.revision % 100,
           lv_display_get_default() ? "yes" : "no", card ? "yes" : "no",
           (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
-          esp_timer_get_time() / 1000000, st_started_reason(), c6);
+          esp_timer_get_time() / 1000000, st_started_reason(), c6, s.busy ? s.busy : "no", s.untouched_s);
 }
 
 /* ---- snap ----------------------------------------------------------------------------------------------------------- */

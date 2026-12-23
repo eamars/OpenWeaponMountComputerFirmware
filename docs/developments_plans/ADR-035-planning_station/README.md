@@ -897,6 +897,15 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   an option chosen and a switch for on, and asks that a state never rest on colour alone. It also follows the
   unit's rule (`embedded-ui-design`) of a tick for what is selected. The earlier boards used the pale fill for
   chosen too; that is gone.
+- **A second tap, the same on every list** (the owner, 2026-12-23: a second tap did something where a Kestrel's guns are
+  read, and nothing among the rifles). A tap opens a row; a tap on the open row takes the page's next step with it, as the
+  last button does: a rifle is used, a list or a match opened, a plan used, a shooter started, an application loaded.
+  Never Remove or Forget. A row whose page has no next step for it stays as it is.
+- **Busy is in use** (the owner, 2026-12-23: the station went dark while it waited for Kestrel LiNK). One place says
+  whether the station is at work, or waits for what is done away from its screen (`ui/st_busy.c`): a Kestrel searched, read
+  or waited for, an update, a network joined or a phone setting one up, a rifle looked for, a run's clock, an agent. Sleep
+  after and Switch off after then count from its end, as on the rifle's unit. A wait with no news for five minutes has been
+  left, and holds nothing.
 - **Motion only where it tells something** (35.11): work under way (Waiting for Pull) and a change the shooter
   didn't make here (the rifle took the stage; a hold the wind moved lights and fades), each on its own small part of
   the screen, never in the way, never the only sign, nothing looping but work under way. Pages change at once, with

@@ -13,7 +13,6 @@
 // Kestrel's HUD), the unit authenticates and reads the targets, then disconnects and stops the stack. Its own task;
 // no LVGL. Every phase is timed and logged.
 
-#define KESTREL_SERVICE_TASK_STACK 6144
 #define KESTREL_SERVICE_TASK_PRIORITY 3
 
 typedef enum {

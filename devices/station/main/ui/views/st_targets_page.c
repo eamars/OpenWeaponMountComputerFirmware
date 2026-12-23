@@ -241,7 +241,7 @@ static void build(lv_obj_t *scr, int arg) {
             snprintf(line, sizeof line, "match \xe2\x80\xa2 %d stage%s", o->stages, o->stages == 1 ? "" : "s");
         }
         lv_obj_t *r = st_list_row(rows, i, o->name, line, strcmp(o->folder, st_data_in_use()) == 0, i == s_open);
-        st_on_tap(r, row_tap, (void *)(intptr_t)i);
+        st_list_on_tap(r, i == s_open, row_tap, (void *)(intptr_t)i, f->refused || s_name.open ? NULL : open_tap, NULL);
         st_focus_add(r, false);
         picked = i == s_open ? r : picked;
     }

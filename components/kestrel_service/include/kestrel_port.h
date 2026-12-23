@@ -18,6 +18,9 @@ void kestrel_port_activity(void);
 /** @brief Why the radio may not be used now ("Not while updating"), or NULL when it may */
 const char * kestrel_port_radio_blocked(void);
 
+/** @brief The service's stack, in bytes: a gun received or read is kept on it, by the device's own listener */
+int kestrel_port_stack(void);
+
 /** @brief A point to log the free memory at, where the Bluetooth stack starts and stops */
 void kestrel_port_checkpoint(const char * where);
 

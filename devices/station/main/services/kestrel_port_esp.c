@@ -19,7 +19,11 @@ int kestrel_port_battery_percent(void) {
 }
 
 void kestrel_port_activity(void) {
-    /* the station does not go idle by itself yet */
+    /* its screens ask how the service stands (ui/st_busy.c) */
+}
+
+int kestrel_port_stack(void) {
+    return 12288;                               /* a rifle's file is written on it (st_rifles_keep) */
 }
 
 const char *kestrel_port_radio_blocked(void) {

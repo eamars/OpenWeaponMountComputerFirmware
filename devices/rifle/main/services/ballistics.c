@@ -13,6 +13,7 @@
 
 #include "app_cfg.h"
 #include "common.h"
+#include "kestrel_port.h"
 #include "kestrel_service.h"
 #include "resolver_rifle.h"
 
@@ -403,7 +404,7 @@ static esp_err_t on_rifle_read(const uint8_t * record, size_t len, const kl_live
     }
     // The decode and the solve run on the Kestrel service's stack
     ESP_LOGI(TAG, "kestrel stack: %u of %u bytes never used", (unsigned) uxTaskGetStackHighWaterMark(NULL),
-             (unsigned) KESTREL_SERVICE_TASK_STACK);
+             (unsigned) kestrel_port_stack());
     return ESP_OK;
 }
 

@@ -96,6 +96,11 @@ lv_obj_t *st_list_row_marked(lv_obj_t *list, int i, const char *words, const cha
     return row_make(list, i, words, sub, false, mark, open);
 }
 
+void st_list_on_tap(lv_obj_t *row, bool open, void (*pick)(void *arg), void *arg, void (*step)(void *arg), void *step_arg) {
+    const bool steps = open && step;
+    st_on_tap(row, steps ? step : pick, steps ? step_arg : arg);
+}
+
 lv_obj_t *st_label(lv_obj_t *parent, int x, int y, int w, const char *words, int size, const char *sub, bool tag) {
     lv_obj_t *b = st_box(parent, x, y, w, ST_LABEL_H);
     lines(b, w, words, size, st_c->ink, sub, tag);

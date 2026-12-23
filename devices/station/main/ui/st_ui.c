@@ -7,6 +7,7 @@
 
 #include "st_api.h"
 #include "st_backdrop.h"
+#include "st_busy.h"
 #include "st_data.h"
 #include "st_frame.h"
 #include "st_own.h"
@@ -122,8 +123,7 @@ static void supply_watch(lv_timer_t *t) {
     }
     char v[8];
     const int hours = st_platform_setting("off_after_h", v, sizeof v) ? atoi(v) : ST_OFF_AFTER_H;
-    if (battery && hours > 0 && lv_display_get_inactive_time(NULL) >= (uint32_t)hours * 3600000u &&
-        strcmp(st_platform_update().state, "installing") != 0) {
+    if (battery && hours > 0 && lv_display_get_inactive_time(NULL) >= (uint32_t)hours * 3600000u) {
         lv_display_trigger_activity(NULL);      /* asked once */
         st_platform_switch_off(ST_OFF_UNUSED);
     }
@@ -167,6 +167,9 @@ static void wifi_watch(lv_timer_t *t) {
 
 static void sleep_watch(lv_timer_t *t) {
     (void)t;
+    if (st_busy()) {
+        lv_display_trigger_activity(NULL);      /* in use, for Switch off after too */
+    }
     char v[8];
     int minutes = st_platform_setting("sleep_min", v, sizeof v) ? atoi(v) : 5;
     if (minutes > 0 && lv_display_get_inactive_time(NULL) >= (uint32_t)minutes * 60000u) {

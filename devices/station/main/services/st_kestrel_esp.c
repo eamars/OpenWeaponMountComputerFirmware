@@ -8,7 +8,9 @@
 #include <string.h>
 
 #include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "esp_log.h"
+#include "kestrel_port.h"
 #include "kestrel_service.h"
 #include "st_air.h"
 #include "st_card.h"
@@ -48,10 +50,11 @@ static esp_err_t on_rifle(const uint8_t *record, size_t len, const kl_live_t *li
         ESP_LOGW(TAG, "a gun was not kept: its record does not read, or the card did not take it");
         return ESP_FAIL;
     }
-    ESP_LOGI(TAG, "kept %s", name);
     if (replace_kept) {
         st_rifles_remove_others(name);      /* the app's Override: this gun and those after it take the others' place */
     }
+    ESP_LOGI(TAG, "kept %s%s, stack left %u of %d", name, replace_kept ? " in place of the others" : "",
+             (unsigned)uxTaskGetStackHighWaterMark(NULL), kestrel_port_stack());
     return ESP_OK;
 }
 

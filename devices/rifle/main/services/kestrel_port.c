@@ -20,6 +20,11 @@ void kestrel_port_activity(void) {
 }
 
 
+int kestrel_port_stack(void) {
+    return 6144;
+}
+
+
 const char * kestrel_port_radio_blocked(void) {
     if (wifi_get_status().state == WIRELESS_STATE_PROVISIONING) {
         return "Not while Wi-Fi is being set up";

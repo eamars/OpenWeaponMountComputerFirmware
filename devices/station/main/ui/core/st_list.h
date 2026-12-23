@@ -22,5 +22,9 @@ lv_obj_t *st_list_row(lv_obj_t *list, int i, const char *words, const char *sub,
 /* As it, with a tag at its right end: something about it to see before it is opened */
 lv_obj_t *st_list_row_marked(lv_obj_t *list, int i, const char *words, const char *sub, const char *mark, bool open);
 
+/* A row's taps, the same on every list: one opens it (`pick`); one on the open row takes the page's next step with it
+ * (`step`, NULL while it has none) */
+void st_list_on_tap(lv_obj_t *row, bool open, void (*pick)(void *arg), void *arg, void (*step)(void *arg), void *step_arg);
+
 /* A label in the detail, 72 px high: its words at a size (a tag when tag), and under them a second line (or NULL) */
 lv_obj_t *st_label(lv_obj_t *parent, int x, int y, int w, const char *words, int size, const char *sub, bool tag);

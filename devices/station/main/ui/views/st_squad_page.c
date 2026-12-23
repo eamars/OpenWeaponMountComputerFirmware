@@ -210,7 +210,8 @@ static void shooter_row(lv_obj_t *list, int stage, int i, int up_next, bool move
     const st_shooter_t *s = &s_squad[i];
     char t[48] = "", h[24];
     lv_obj_t *r = st_card(list, 0, i * STEP, ST_LIST_ROW_W, ST_LIST_ROW_H, i == s_open ? st_c->current : st_c->card, true);
-    st_on_tap(r, open_shooter, (void *)(intptr_t)i);
+    const bool start = !done(s) && !s_name.open && !st_number_typing(&s_time, 0);
+    st_list_on_tap(r, i == s_open, open_shooter, (void *)(intptr_t)i, start ? start_tap : NULL, NULL);
     if (done(s) && moves && s->scored) {
         snprintf(t, sizeof t, "%.2f s \xe2\x80\xa2 hit factor %.4f", s->time_s, st_squad_hit_factor(s));
     } else if (done(s) && s->hits >= 0) {
@@ -403,9 +404,6 @@ static void run_tick(lv_timer_t *t) {
     if (limit > 0) {
         const double part = ms / 1000.0 / limit;
         lv_obj_set_width(s_run.bar, (int32_t)(ST_CONTENT_W * (part > 1 ? 1 : part)) + 8);
-    }
-    if (ms / 1000 % 10 == 0) {
-        lv_display_trigger_activity(NULL);      /* a run is watched, not touched: the screen stays lit */
     }
 }
 
