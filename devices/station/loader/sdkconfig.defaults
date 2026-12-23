@@ -15,6 +15,8 @@ CONFIG_LV_COLOR_DEPTH_16=y
 CONFIG_LV_USE_CLIB_MALLOC=y
 CONFIG_LV_USE_SNAPSHOT=y
 CONFIG_CACHE_L2_CACHE_LINE_128B=y
+# Run from the PSRAM, as the station's: a copy's flash writes then leave the screen's refresh running
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
 # Its own partition table and app, at the flash's end: the app before it has the one at 0x8000
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"

@@ -207,8 +207,7 @@ static void again_tap(void *arg) {
     loader_again();
 }
 
-/* What went wrong, and what to do about it */
-static void words_for(app_result_t why, int percent, char what[96], const char **todo) {
+void loader_ui_why(app_result_t why, int percent, char what[96], const char **todo) {
     char at[16] = "";
     if (percent > 0) {
         snprintf(at, sizeof at, " at %d%%", percent);
@@ -244,7 +243,7 @@ void loader_ui_not_loaded(const app_file_t *app, app_result_t why, int percent, 
     snprintf(words, sizeof words, "%s was not loaded", app->title);
     lv_obj_t *tag = st_tag(s, words, ST_BODY);
     lv_obj_set_pos(tag, ST_CONTENT_X + 16, ST_CONTENT_Y + (ST_TITLE_H - lv_font_get_line_height(st_font(ST_BODY))) / 2);
-    words_for(why, percent, words, &todo);
+    loader_ui_why(why, percent, words, &todo);
     const int y = ST_BODY_Y + (st_theme_skin() == ST_SKIN_STANDARD ? 0 : ST_GAP), w = ST_CONTENT_W - 32;
     st_text(s, ST_CONTENT_X + 16, y + 32, w, words, ST_BODY, st_c->ink, LV_TEXT_ALIGN_LEFT, 0);
     st_text(s, ST_CONTENT_X + 16, y + 79, w, todo, ST_CAP, st_c->caption, LV_TEXT_ALIGN_LEFT, 0);

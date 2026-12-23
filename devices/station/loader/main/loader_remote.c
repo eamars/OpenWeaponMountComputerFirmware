@@ -1,10 +1,8 @@
 /*
- * The loader's remote control over the USB console, as the station's (rc_run.py): state, snap, snap line <i>,
- * tap <x> <y> [ms], ls [folder], apps, load <i> [percent] (the card tried as if it stopped answering there), boot,
- * reboot, as_on (pass as when switched on, and to the app);
- * put <flash offset> <bytes> <name>: a file on the card from the flash (esptool writes it there first), and
- * sum <name>: its size and SHA-256; rm <name>. A name is the rest of the line, spaces and all.
- * skin <name>: the list in that skin, and the pages after it, until the loader starts again.
+ * The loader's remote control over the USB console, as the station's. `help` says what there is (HELP below); rc_run.py's
+ * `load` does the whole of it from a PC. For tests: load <i> [percent] (the i-th of `apps`, the card tried as if it
+ * stopped answering there), as_on (pass as when switched on, and to the app), snap line <i>, and skin <name> (the list
+ * in that skin, and the pages after it, until the loader starts again). A name is the rest of the line, spaces and all.
  */
 #include <dirent.h>
 #include <inttypes.h>
@@ -12,9 +10,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 
 #include "bsp/esp-bsp.h"
+#include "driver/usb_serial_jtag.h"
 #include "esp_app_desc.h"
 #include "esp_flash.h"
 #include "esp_heap_caps.h"
@@ -32,6 +32,18 @@
 #include "st_theme.h"
 
 #define PIECE (32 * 1024)
+#define FREE_WAIT_MS 3000                       /* the list read again after a file came or went takes a part of it */
+#define PUT_WAIT_MS 3000                        /* a PC that sends nothing for this long has gone */
+
+static const char HELP[] =
+    "@ok help This is the Tab5's loader. It copies an application from the card's folder apps into the flash and starts "
+    "it; the one there before is kept on the card, with its settings. It has no Wi-Fi: this USB port only. From a PC, in "
+    "one step: tools/remote_control/rc_run.py load <file.bin> --port <port>. By hand: apps (what is in use and what is "
+    "on the card) | load <name> (then state says how it goes) | boot (start the one in use) | put <bytes> <name>.bin "
+    "(a whole firmware file, as idf.py merge-bin makes, onto the card: it answers \"@put ready <n>\"; send the file n "
+    "bytes at a time, each piece once the one before is answered with \"@put <bytes so far>\"; the last with \"@ok put\" "
+    "and the file's SHA-256) | sum <name>.bin | rm <name>.bin | ls [folder] | state | snap | tap <x> <y> [ms] | reboot "
+    "(back to this list)";
 
 static char *s_reply;
 static size_t s_size;
@@ -45,6 +57,27 @@ static bool reply(bool ok, const char *f, ...) {
     vsnprintf(s_reply, s_size, f, ap);
     va_end(ap);
     return ok;
+}
+
+/* The card's list and the flash are read with buffers of their own, so by one at a time: taken once whoever has them is
+ * done, else the reply says who */
+static bool take(void) {
+    for (int ms = 0; !loader_take(); ms += 20) {
+        if (ms >= FREE_WAIT_MS) {
+            return reply(false, "@err busy: state says with what");
+        }
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+    return true;
+}
+
+static bool list_read(void) {
+    if (!take()) {
+        return false;
+    }
+    loader_read(&s_list);
+    loader_give();
+    return true;
 }
 
 static lv_draw_buf_t *s_snap;
@@ -84,22 +117,107 @@ static bool cmd_tap(int x, int y, int ms) {
     return rc_pointer_wait((uint32_t)ms) ? reply(true, "@ok tap %d %d", x, y) : reply(false, "@err busy");
 }
 
-static bool cmd_put(uint32_t from, uint32_t len, const char *name) {
-    char path[128];
-    snprintf(path, sizeof path, APPS_DIR "/%.80s", name);
-    mkdir(APPS_DIR, 0775);
-    uint8_t *buf = heap_caps_malloc(PIECE, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-    FILE *f = buf ? fopen(path, "wb") : NULL;
-    const int64_t t0 = esp_timer_get_time();
-    bool ok = f != NULL;
-    for (uint32_t at = 0; ok && at < len; at += PIECE) {
-        const uint32_t n = len - at < PIECE ? len - at : PIECE;
-        ok = esp_flash_read(NULL, buf, from + at, n) == ESP_OK && fwrite(buf, 1, n, f) == n;
+/* `len` bytes as they come over the console; false when the PC stopped sending */
+static bool receive(uint8_t *to, size_t len) {
+    for (size_t got = 0; got < len;) {
+        const int n = usb_serial_jtag_read_bytes(to + got, len - got, pdMS_TO_TICKS(PUT_WAIT_MS));
+        if (n <= 0) {
+            return false;
+        }
+        got += (size_t)n;
     }
-    ok = f && fclose(f) == 0 && ok;
+    return true;
+}
+
+static void hex_words(const uint8_t sha[32], char hex[65]) {
+    for (int i = 0; i < 32; i++) {
+        snprintf(hex + 2 * i, 3, "%02x", sha[i]);
+    }
+}
+
+/* A file from the PC onto the card, whole or not at all: "@put ready <piece>", then each piece answered with how many
+ * bytes have come. It is an application's, or it is not kept */
+static bool take_file(uint32_t len, const char *name) {
+    char path[128], part[136], hex[65];
+    uint8_t sha[32];
+    size_t got = 0;
+    app_file_t app;
+    snprintf(path, sizeof path, APPS_DIR "/%s", name);
+    snprintf(part, sizeof part, "%s.part", path);
+    mkdir(APPS_DIR, 0775);
+    app_parts_clear();
+    uint8_t *buf = heap_caps_malloc(PIECE, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    FILE *f = buf ? fopen(part, "wb") : NULL;
+    if (!f) {
+        heap_caps_free(buf);
+        return reply(false, "@err the card does not take a file: is it in?");
+    }
+    setvbuf(f, NULL, _IONBF, 0);
+    psa_hash_operation_t op = PSA_HASH_OPERATION_INIT;
+    psa_crypto_init();
+    psa_hash_setup(&op, PSA_ALG_SHA_256);
+    char line[48];
+    snprintf(line, sizeof line, "@put ready %d", LOADER_PUT_PIECE);
+    s_write(line, s_ctx);
+    uint32_t at = 0;
+    bool sent = true, kept = true;
+    while (at < len && sent && kept) {
+        size_t n = 0;
+        while (n < PIECE && at + n < len && sent) {
+            const size_t left = len - at - n, piece = left < LOADER_PUT_PIECE ? left : LOADER_PUT_PIECE;
+            sent = receive(buf + n, piece);
+            n += sent ? piece : 0;
+            if (sent && n < PIECE && at + n < len) {
+                snprintf(line, sizeof line, "@put %" PRIu32, at + (uint32_t)n);
+                s_write(line, s_ctx);
+            }
+        }
+        kept = sent && fwrite(buf, 1, n, f) == n;
+        psa_hash_update(&op, buf, n);
+        at += kept ? n : 0;
+        if (kept && at < len) {                 /* the card has it: the next piece */
+            snprintf(line, sizeof line, "@put %" PRIu32, at);
+            s_write(line, s_ctx);
+        }
+    }
+    psa_hash_finish(&op, sha, sizeof sha, &got);
+    kept = fclose(f) == 0 && kept;
     heap_caps_free(buf);
-    return ok ? reply(true, "@ok put %s %" PRIu32 " in %lld ms", path, len, (esp_timer_get_time() - t0) / 1000)
-              : reply(false, "@err not written");
+    if (!sent || !kept) {
+        remove(part);
+        return sent ? reply(false, "@err the card took %" PRIu32 " of %" PRIu32 " bytes: is it full?", at, len)
+                    : reply(false, "@err nothing more came after %" PRIu32 " of %" PRIu32 " bytes", at, len);
+    }
+    if (!app_file_read(part, &app) || app.why[0]) {
+        remove(part);
+        return app.why[0] ? reply(false, "@err not kept: %s", app.why)
+                          : reply(false, "@err not kept: no whole firmware file, which has the partition table and the "
+                                         "application in it: idf.py merge-bin makes one");
+    }
+    remove(path);
+    if (rename(part, path) != 0) {
+        remove(part);
+        return reply(false, "@err the card did not take it");
+    }
+    hex_words(sha, hex);
+    return reply(true, "@ok put %s %" PRIu32 " %s %s/%s", path, len, hex, app.name, app.version);
+}
+
+static bool cmd_put(const char *bytes, const char *name) {
+    char *end;
+    const uint32_t len = strtoul(bytes, &end, 10);
+    const size_t n = strlen(name);
+    if (*end || !len || n < 5 || n > 80 || strcasecmp(name + n - 4, ".bin") != 0 || strpbrk(name, "/\\:*?\"<>|")) {
+        return reply(false, "@err put <bytes> <name>.bin, then the file itself in pieces, each once the one before is "
+                            "answered: rc_run.py load does it");
+    }
+    if (!take()) {
+        return false;
+    }
+    const bool ok = take_file(len, name);
+    loader_give();
+    loader_list();                              /* the list on the screen, with it */
+    return ok;
 }
 
 static bool cmd_sum(const char *name) {
@@ -123,9 +241,7 @@ static bool cmd_sum(const char *name) {
     fclose(f);
     heap_caps_free(buf);
     char hex[65];
-    for (int i = 0; i < 32; i++) {
-        snprintf(hex + 2 * i, 3, "%02x", sha[i]);
-    }
+    hex_words(sha, hex);
     return reply(true, "@ok sum %s %u %s", path, (unsigned)all, hex);
 }
 
@@ -143,7 +259,9 @@ static bool cmd_ls(const char *folder) {
 }
 
 static bool cmd_apps(void) {
-    loader_read(&s_list);
+    if (!list_read()) {
+        return false;
+    }
     int at = snprintf(s_reply, s_size, "@ok apps n=%d use=%s/%s/%s%s", s_list.n, s_list.has_use ? s_list.use.title : "-",
                       s_list.use.name, s_list.use.version, !s_list.has_use || s_list.use_saved ? "" : "/not_saved");
     for (int i = 0; i < s_list.n && at < (int)s_size - 200; i++) {
@@ -153,6 +271,51 @@ static bool cmd_apps(void) {
                        a->why[0] ? "/cannot" : "");
     }
     return true;
+}
+
+/* By its name, as `apps` and the page say it, or as its file is called; else the i-th of `apps` */
+static bool cmd_load(const char *name) {
+    if (!list_read()) {
+        return false;
+    }
+    char title[RC_LINE_MAX + 1], *end;
+    snprintf(title, sizeof title, "%s", name);
+    char *dot = strrchr(title, '.');
+    if (dot && strcasecmp(dot, ".bin") == 0) {
+        *dot = 0;
+    }
+    int pick = -1, stop = -1;
+    for (int i = 0; i < s_list.n; i++) {
+        pick = strcasecmp(s_list.other[i].app.title, title) == 0 ? i : pick;
+    }
+    const long i = strtol(name, &end, 10);
+    if (pick < 0 && end != name && (!*end || *end == ' ') && i >= 0 && i < s_list.n) {
+        pick = (int)i;
+        stop = *end ? atoi(end) : -1;
+    }
+    if (pick < 0) {
+        return s_list.has_use && strcasecmp(s_list.use.title, title) == 0
+                   ? reply(false, "@err %s is in use already: boot starts it", s_list.use.title)
+                   : reply(false, "@err no application %s: apps lists them", title);
+    }
+    const app_file_t *a = &s_list.other[pick].app;
+    if (a->why[0]) {
+        return reply(false, "@err %s can't be loaded: %s", a->title, a->why);
+    }
+    return loader_load(a, stop) ? reply(true, "@ok load %s: state says how it goes, then it starts", a->title)
+                                : reply(false, "@err busy: state says with what");
+}
+
+static bool cmd_rm(const char *name) {
+    char path[128];
+    if (!take()) {
+        return false;
+    }
+    snprintf(path, sizeof path, APPS_DIR "/%.80s", name);
+    const bool ok = remove(path) == 0;
+    loader_give();
+    loader_list();
+    return ok ? reply(true, "@ok rm %s", path) : reply(false, "@err no file %s: ls lists them", path);
 }
 
 static bool execute(const char *line, char *out, size_t size, rc_line_fn write, void *ctx) {
@@ -167,10 +330,14 @@ static bool execute(const char *line, char *out, size_t size, rc_line_fn write, 
         argv[argc++] = w;
     }
     const char *c = argc ? argv[0] : "";
-    if (!strcmp(c, "state")) {
-        return reply(true, "@ok loader rot=1 page=%s version=%s int_free=%u up_s=%lld reset=%d", loader_ui_page(),
-                     esp_app_get_description()->version,
-                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), esp_timer_get_time() / 1000000, esp_reset_reason());
+    if (!strcmp(c, "help")) {
+        return reply(true, "%s", HELP);
+    } else if (!strcmp(c, "state")) {
+        char load[128];
+        loader_load_words(load, sizeof load);
+        return reply(true, "@ok loader rot=1 page=%s version=%s int_free=%u up_s=%lld reset=%d load=%s", loader_ui_page(),
+                     esp_app_get_description()->version, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                     esp_timer_get_time() / 1000000, esp_reset_reason(), load);
     } else if (!strcmp(c, "snap") && argc == 1) {
         return cmd_snap();
     } else if (!strcmp(c, "snap") && argc == 3 && s_snap) {
@@ -183,16 +350,10 @@ static bool execute(const char *line, char *out, size_t size, rc_line_fn write, 
         return cmd_ls(argc > 1 ? argv[1] : APPS_DIR);
     } else if (!strcmp(c, "apps")) {
         return cmd_apps();
-    } else if (!strcmp(c, "load") && (argc == 2 || argc == 3)) {
-        loader_read(&s_list);
-        const int i = atoi(argv[1]);
-        if (i < 0 || i >= s_list.n || s_list.other[i].app.why[0]) {
-            return reply(false, "@err no such app");
-        }
-        loader_load(&s_list.other[i].app, argc == 3 ? atoi(argv[2]) : -1);
-        return reply(true, "@ok load %s", s_list.other[i].app.title);
-    } else if (!strcmp(c, "put") && argc >= 4) {
-        return cmd_put(strtoul(argv[1], NULL, 0), strtoul(argv[2], NULL, 0), line + (argv[3] - copy));
+    } else if (!strcmp(c, "load") && argc >= 2) {
+        return cmd_load(line + (argv[1] - copy));
+    } else if (!strcmp(c, "put")) {
+        return cmd_put(argc > 1 ? argv[1] : "", argc > 2 ? line + (argv[2] - copy) : "");
     } else if (!strcmp(c, "sum") && argc >= 2) {
         return cmd_sum(line + (argv[1] - copy));
     } else if (!strcmp(c, "skin") && argc == 2) {
@@ -204,11 +365,11 @@ static bool execute(const char *line, char *out, size_t size, rc_line_fn write, 
         loader_list();
         return reply(true, "@ok skin %d", (int)st_theme_skin());
     } else if (!strcmp(c, "rm") && argc >= 2) {
-        char path[128];
-        snprintf(path, sizeof path, APPS_DIR "/%.80s", line + (argv[1] - copy));
-        return remove(path) == 0 ? reply(true, "@ok rm %s", path) : reply(false, "@err no file");
+        return cmd_rm(line + (argv[1] - copy));
     } else if (!strcmp(c, "boot") || !strcmp(c, "as_on") || !strcmp(c, "reboot")) {
-        if (strcmp(c, "boot")) {
+        if (!strcmp(c, "boot")) {
+            st_boot_ask_app();
+        } else {
             st_boot_ask_loader();
         }
         if (!strcmp(c, "as_on")) {
@@ -221,7 +382,7 @@ static bool execute(const char *line, char *out, size_t size, rc_line_fn write, 
         }
         return reply(true, "@ok %s", c);
     }
-    return reply(false, "@err unknown");
+    return reply(false, "@err unknown %s: help says what there is", c);
 }
 
 void loader_remote_start(void) {

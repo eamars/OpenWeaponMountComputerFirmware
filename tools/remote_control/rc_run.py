@@ -7,6 +7,8 @@ Usage (repo venv):
     venv\\Scripts\\python.exe tools\\remote_control\\rc_run.py send "state"
     venv\\Scripts\\python.exe tools\\remote_control\\rc_run.py scenario state_change --min-lvgl-stack 2048 --min-largest-dma 80000
     venv\\Scripts\\python.exe tools\\remote_control\\rc_run.py send snap   (PNG of the screen in logs/rc/snaps/)
+    venv\\Scripts\\python.exe tools\\remote_control\\rc_run.py load <file.bin> --port COM5   (an application onto the Tab5:
+        onto its card, into its flash, and started; or the name of one on the card already, "Planning station")
 
 Opening the port may reset the board. After opening, the runner sends `state` every 2 s until
 the device answers, so the boot is part of the session and its markers are counted. During that
@@ -26,6 +28,7 @@ it (a crash it came back from by itself), and the run fails, over USB and over W
 import argparse
 import base64
 import datetime
+import hashlib
 import json
 import pathlib
 import re
@@ -61,6 +64,12 @@ READY_PROBE_PERIOD_S = 2.0
 STATS_PERIOD_S = 30.0
 IP_TIMEOUT_S = 90.0
 READ_POLL_S = 0.05
+LOADER_READY_S = 25.0     # the station or the loader answers well within it from a restart
+LOADER_CARD_S = 20.0      # a file of 14 MB read whole for its checksum
+LOADER_PUT_BYTES_S = 125000   # what the chip's USB port takes (measured, 2026-12-24)
+LOADER_QUIET_S = 5.0      # between two answers of the loader while a file goes to the card
+LOADER_LOAD_S = 180.0     # the one in use saved, then 14 MB into the flash
+LOADER_START_S = 8.0      # the application's first lines
 HOST_RX_QUEUE_BYTES = 1 << 20   # Windows receive queue requested after open
 
 IP_ADDRESS_MARKER = "Connected with IP Address:"
@@ -250,9 +259,13 @@ class Session:
             self.port = NetPort(host)
             return
 
+        self.port_name = port
+        self._open_serial()
+
+    def _open_serial(self):
         # Configure before open so pyserial never raises DTR/RTS (which can hold the chip in reset)
         self.port = serial.Serial()
-        self.port.port = port
+        self.port.port = self.port_name
         self.port.baudrate = BAUD_RATE
         self.port.timeout = 0
         self.port.dsrdtr = False
@@ -390,17 +403,18 @@ class Session:
         if not self.wait_ready():
             self.failures.append("no answer after the timed idle")
 
-    def wait_ready(self) -> bool:
-        """Send `state` every 2 s until the device answers @ok, for up to 60 s.
+    def wait_ready(self, timeout_s: float = READY_TIMEOUT_S) -> bool:
+        """Send `state` every 2 s until the device answers @ok, for up to timeout_s.
 
         Returns:
             True when the device answered; False (and a verdict reason) otherwise.
         """
-        deadline = time.monotonic() + READY_TIMEOUT_S
+        deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
             reply = self._exchange("state", READY_PROBE_PERIOD_S)
             if reply is not None and reply.startswith("@ok"):
                 self.booting = False
+                self.ready = reply
                 self.device = ("station" if reply.startswith(("@ok station", "@ok loader"))
                                else "timer" if reply.startswith("@ok timer") else "unit")
                 print(f"ready: {reply}")
@@ -410,7 +424,7 @@ class Session:
                     self._write_log("!", f"reply to an earlier probe dropped: {stale}")
                 self.replies.clear()
                 return True
-        self.failures.append(f"device not ready within {READY_TIMEOUT_S:.0f} s")
+        self.failures.append(f"device not ready within {timeout_s:.0f} s")
         return False
 
     def command(self, line: str, timeout_s: float = COMMAND_TIMEOUT_S) -> str:
@@ -1250,6 +1264,153 @@ PROFILE_WAKES = 6
 PROFILE_IDLE_S = 10
 
 
+def ask_loader(session: Session, timeout_s: float) -> str:
+    """The loader's `state`, waited for while the Tab5 restarts into it; "" when it does not come."""
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        try:
+            reply = session._exchange("state", 1.0) or ""
+        except serial.SerialException:          # the port gone for a moment as the chip restarts
+            session.port.close()
+            time.sleep(0.5)
+            try:
+                session._open_serial()
+            except serial.SerialException:
+                pass
+            continue
+        if reply.startswith("@ok loader "):
+            return reply
+    return ""
+
+
+def put_file(session: Session, name: str, data: bytes) -> str:
+    """The file onto the Tab5's card through the loader, piece by piece, each answered before the next: its reply."""
+    session.pump(0)
+    session.replies.clear()
+    seen = len(session.lines)
+    session._write_log(">", f"put {len(data)} {name}")
+    session.port.write(f"put {len(data)} {name}\n".encode("ascii"))
+    sent, piece, told = 0, 0, 0
+    quiet = time.monotonic() + LOADER_QUIET_S
+    while time.monotonic() < quiet:
+        session.pump(0)
+        for line in session.lines[seen:]:
+            if line.startswith("@put "):
+                quiet = time.monotonic() + LOADER_QUIET_S
+                piece = piece or int(line.split()[2])
+                session.port.write(data[sent:sent + piece])
+                sent = min(sent + piece, len(data))
+        seen = len(session.lines)
+        if session.replies:
+            return session.replies.pop(0)
+        if sent * 4 // len(data) > told:
+            told = sent * 4 // len(data)
+            print(f"  to the card: {told * 25}%")
+        time.sleep(0.0005)
+    return ""
+
+
+def app_name(data: bytes) -> str:
+    """The name its build gave an application in a firmware file (esp_app_desc_t's project_name); "" when it has none."""
+    at = data.find(struct.pack("<I", 0xABCD5432))
+    return data[at + 48:at + 80].split(b"\0")[0].decode("ascii", "replace") if at >= 0 else ""
+
+
+def load_app(session: Session, what: str, called: str = None) -> None:
+    """An application onto the Tab5, through its loader (ADR-035, step 9): a firmware file of this PC put on the card
+    first, or one there by its name; then loaded and started. The Tab5's list shows a file's name: `called`, else the
+    file's own, or its build's where idf.py merge-bin has named the file as it names them all."""
+    path = pathlib.Path(what)
+    data = path.read_bytes() if path.is_file() else None
+    if data is None and (path.suffix.lower() == ".bin" or path.parent != pathlib.Path(".")):
+        session.failures.append(f"no file {what} on this PC")
+        return
+    if data is not None and b"\xaa\x50" not in (data[0x8000:0x8002], data[0x6000:0x6002]):    # no partition table
+        session.failures.append(f"{path.name} is not a whole firmware file: `idf.py merge-bin` in its project makes one, "
+                                "build/merged-binary.bin")
+        return
+    print("reaching the loader")
+    if not session.wait_ready(LOADER_READY_S):
+        session.failures[:] = ["the Tab5 does not answer on this port. If another application runs on it, open the "
+                               "list of applications from there; or switch the Tab5 off, and on with a finger on the "
+                               "screen. Then run this again"]
+        return
+    session.booting = True                      # its restarts are ours from here
+    if session.ready.startswith("@ok station "):
+        if not session.command("loader").startswith("@ok"):
+            session.failures[:] = ["this station's firmware is from before its `loader` command. On its screen: "
+                                   "Settings, Applications, Open the list. Then run this again"]
+            return
+    elif not session.ready.startswith("@ok loader "):
+        session.failures.append("this is no Tab5: only it has the loader")
+        return
+    if not ask_loader(session, LOADER_READY_S):
+        session.failures.append("the loader did not come up")
+        return
+    name = what
+    if data is not None:
+        stem = called or (app_name(data) if path.stem == "merged-binary" else "") or path.stem
+        name = stem + ".bin"
+    if data is not None:
+        sha = hashlib.sha256(data).hexdigest()
+        there = session._exchange(f"sum {name}", LOADER_CARD_S) or ""
+        if there.endswith(sha):
+            print(f"  {name}: on the card already")
+        else:
+            print(f"> put {len(data)} {name}   (about {len(data) // LOADER_PUT_BYTES_S + 1} s)")
+            reply = put_file(session, name, data)
+            print(f"  {reply or '(no reply)'}")
+            if not reply.startswith("@ok put") or sha not in reply:
+                session.failures.append(f"not on the card: {reply or 'the loader stopped answering'}")
+                return
+    in_use = re.search(r" use=(.*?)/", session._exchange("apps", LOADER_CARD_S) or "")
+    before = in_use.group(1) if in_use else "-"
+    seen = len(session.lines)
+    reply = session._exchange(f"load {name}", LOADER_CARD_S) or ""
+    print(f"> load {name}\n  {reply or '(no reply)'}")
+    if " is in use already" in reply:
+        reply, before = session.command("boot"), "-"
+    if not reply.startswith("@ok"):
+        session.failures.append(f"not loaded: {reply or 'no reply'}")
+        return
+    deadline = time.monotonic() + LOADER_LOAD_S
+    told = ""
+    while not any("loader: to the app" in line or "app_init: Project name" in line for line in session.lines[seen:]):
+        state = session._exchange("state", 1.0) or ""
+        load = state.partition(" load=")[2]
+        if load.startswith("failed"):
+            session.failures.append(f"not loaded, {load}")
+            return
+        doing, _, percent = load.partition(" ")
+        step = f"{doing} {int(percent.rstrip('%')) // 25 * 25}%" if percent else ""
+        if step and step != told:
+            told = step
+            print(f"  {step}")
+        if time.monotonic() > deadline:
+            session.failures.append(f"not loaded within {LOADER_LOAD_S:.0f} s: {state or 'no answer'}")
+            return
+        session.pump(0.5)
+    deadline = time.monotonic() + LOADER_START_S
+    words = {}
+    while time.monotonic() < deadline and len(words) < 2:
+        session.pump(0.2)
+        for line in session.lines[seen:]:
+            for key in ("Project name:", "App version:"):
+                if key in line:
+                    words[key] = re.sub(r"\x1b\[[0-9;]*m", "", line.split(key)[1]).strip()
+    for line in session.lines[seen:]:
+        saved = re.search(r"/apps/(.*)\.bin: saved 0,", line)      # under another name, where its own was taken
+        before = saved.group(1) if saved else before
+    if len(words) == 2:
+        print(f"started: {words['Project name:']} {words['App version:']}")
+    else:
+        print("started: it does not say its name on this port")
+    if before != "-":
+        print(f'the one before is kept on the card, with its settings. To bring it back, open the list of applications '
+              f'(from the one running now, or switch the Tab5 on with a finger on the screen), then: '
+              f'rc_run.py load "{before}" --port {session.port_name}')
+
+
 def stats_numbers(reply: str) -> dict:
     """free_int, largest_dma and min_int of a stats reply (missing ones left out)."""
     return {key: int(value) for key, value in re.findall(r"\b(free_int|largest_dma|min_int)=(\d+)", reply)}
@@ -1384,6 +1545,12 @@ def parse_args(argv):
     send_parser.add_argument("line", help='command line, e.g. "tile 4 1"')
     scenario_parser = commands.add_parser("scenario", parents=[options], help="run a named scenario")
     scenario_parser.add_argument("name", choices=sorted(SCENARIOS))
+    load_parser = commands.add_parser("load", parents=[options],
+                                      help="an application onto the Tab5, over its USB port: onto its card, into its "
+                                           "flash, and started")
+    load_parser.add_argument("app", help="a whole firmware file (idf.py merge-bin makes one), or the name of an "
+                                         "application on the card already")
+    load_parser.add_argument("--name", help="what the Tab5's list calls it (default: the file's name)")
     commands.add_parser("find", help="list the units announcing the remote control over Wi-Fi")
 
     return parser.parse_args(argv)
@@ -1417,12 +1584,18 @@ def main(argv) -> int:
         print(f"{len(units)} unit(s)")
         return 0 if units else 1
 
-    label = "send" if args.action == "send" else args.name
+    if args.action == "load" and args.host:
+        print("VERDICT FAIL the Tab5's loader has no Wi-Fi: give its USB port, --port COM<n>")
+        return 1
+
+    label = args.name if args.action == "scenario" else args.action
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     session = Session(args.port, args.log_dir / f"rc_{label}_{stamp}.log", host=args.host)
     session.watch_s = args.watch_s
     try:
-        if session.wait_ready():
+        if args.action == "load":
+            load_app(session, args.app, args.name)
+        elif session.wait_ready():
             if args.action == "send":
                 if args.line == "stats":
                     session.stats()

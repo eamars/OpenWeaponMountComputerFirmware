@@ -4,6 +4,7 @@
  * on the screen; else it lists the apps on the card, copies the one picked to the flash and starts it.
  */
 #include <dirent.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,7 +30,9 @@
 
 static app_file_t s_picked;
 static int s_percent, s_stop_at;
-static volatile bool s_busy;                /* a copy or a reading of the card under way: one at a time */
+static atomic_bool s_busy;                  /* a copy, a file coming in or a reading of the card: one at a time */
+static enum { LOAD_NONE, LOAD_SAVING, LOAD_LOADING, LOAD_FAILED } s_load;
+static app_result_t s_why;                  /* why the last one failed */
 
 static int by_title(const void *a, const void *b) {
     return strcasecmp(((const app_file_t *)a)->title, ((const app_file_t *)b)->title);
@@ -78,8 +81,30 @@ void loader_read(loader_list_t *out) {
     }
 }
 
+bool loader_take(void) {
+    return !atomic_exchange(&s_busy, true);
+}
+
+void loader_give(void) {
+    atomic_store(&s_busy, false);
+}
+
+void loader_load_words(char *out, size_t size) {
+    char what[96];
+    const char *todo;
+    if (s_load == LOAD_FAILED) {
+        loader_ui_why(s_why, s_percent, what, &todo);
+        snprintf(out, size, "failed: %s", what);
+    } else if (s_load == LOAD_NONE) {
+        snprintf(out, size, "none");
+    } else {
+        snprintf(out, size, "%s %d%%", s_load == LOAD_SAVING ? "saving" : "loading", s_percent);
+    }
+}
+
 void loader_start_app(void) {
     ESP_LOGI(TAG, "to the app");
+    st_boot_ask_app();
     vTaskDelay(pdMS_TO_TICKS(20));
     esp_restart();                          /* by itself: the bootloader starts the app */
 }
@@ -135,6 +160,7 @@ static app_result_t keep_in_use(void) {
     for (char *c = path + sizeof APPS_DIR; *c; c++) {
         *c = strchr("\\/:*?\"<>|", *c) ? '-' : *c;
     }
+    s_load = LOAD_SAVING;
     show_loading("Saving to the card", &list.use);
     mkdir(APPS_DIR, 0775);
     const app_result_t why = app_save(path, step);
@@ -145,7 +171,7 @@ static void list_task(void *arg) {
     (void)arg;
     card_again();
     show_list();
-    s_busy = false;
+    loader_give();
     vTaskDelete(NULL);
 }
 
@@ -156,44 +182,54 @@ static void copy_task(void *arg) {
     }
     app_result_t why = keep_in_use();
     if (why == APP_DONE) {
+        s_load = LOAD_LOADING;
         show_loading("Loading", &s_picked);
         why = app_copy(&s_picked, step, s_stop_at);
     }
     if (why == APP_DONE) {
         loader_start_app();
     }
+    s_why = why;
+    s_load = LOAD_FAILED;
     lv_image_dsc_t *picture = st_start_read(ST_PAGE_PICTURE);
     bsp_display_lock(0);
     loader_ui_not_loaded(&s_picked, why, s_percent, picture);
     bsp_display_unlock();
-    s_busy = false;
+    loader_give();
     vTaskDelete(NULL);
 }
 
-static void begin(TaskFunction_t task, void *arg) {
-    s_busy = true;
+/* The card and the flash taken already: given back by the task */
+static bool begin(TaskFunction_t task, void *arg) {
     if (xTaskCreate(task, "copy", 8192, arg, 4, NULL) != pdPASS) {
-        s_busy = false;
+        loader_give();
+        return false;
     }
+    return true;
 }
 
-void loader_load(const app_file_t *app, int stop_at) {
-    if (!s_busy && !app->why[0]) {
-        s_picked = *app;
-        s_stop_at = stop_at;
-        begin(copy_task, NULL);
+bool loader_load(const app_file_t *app, int stop_at) {
+    if (app->why[0] || !loader_take()) {
+        return false;
     }
+    s_picked = *app;
+    s_stop_at = stop_at;
+    s_percent = 0;
+    s_load = LOAD_LOADING;
+    return begin(copy_task, NULL);
 }
 
 void loader_again(void) {
-    if (!s_busy) {
+    if (loader_take()) {
         s_stop_at = -1;
+        s_percent = 0;
+        s_load = LOAD_LOADING;
         begin(copy_task, (void *)1);
     }
 }
 
 void loader_list(void) {
-    if (!s_busy) {
+    if (loader_take()) {
         begin(list_task, NULL);
     }
 }
@@ -214,7 +250,7 @@ void app_main(void) {
     }
 
     /* the console, buffered, as the station's */
-    usb_serial_jtag_driver_config_t console = {.tx_buffer_size = 4096, .rx_buffer_size = 1024};
+    usb_serial_jtag_driver_config_t console = {.tx_buffer_size = 4096, .rx_buffer_size = 2 * LOADER_PUT_PIECE};
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&console));
     usb_serial_jtag_vfs_use_driver();
 
@@ -238,5 +274,6 @@ void app_main(void) {
         bsp_display_backlight_on();
     }
     loader_remote_start();
+    st_boot_ask_loader();                   /* a reset, as a PC may cause by opening the port, comes back to the list */
     ESP_LOGI(TAG, "up in %lld ms", esp_timer_get_time() / 1000);
 }

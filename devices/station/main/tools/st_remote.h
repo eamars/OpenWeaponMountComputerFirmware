@@ -4,7 +4,7 @@
  * the screen comes first as "@snap <w> <h> rgb565rle" and numbered base64 "@sd <i>" lines. Commands: help, state,
  * snap, snap line <i> (one data line of the last snap again), tap <x> <y> [ms], swipe <x0> <y0> <x1> <y1> <ms>,
  * perf start then perf (the frames drawn since, their mean and longest time), key <name>, open <page>, rot <1|3>,
- * ls [path], lastreset, reboot, off (and on again by its clock, within 65 s: a real switching on without a hand),
+ * ls [path], lastreset, reboot, loader (the list of applications, to load another), off (and on again by its clock, within 65 s: a real switching on without a hand),
  * hang (the screen frozen on purpose, as the unit's: the watchdog restarts the station);
  * sleep [ms] (the screen dark as Sleep after makes it, touched ms later, and the backlight every 25 ms, 0 to 1023);
  * the hardware: power [fast 0|1 | usb 0|1 | regs |

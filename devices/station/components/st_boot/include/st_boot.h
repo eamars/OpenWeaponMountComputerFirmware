@@ -37,3 +37,8 @@
 static inline void st_boot_ask_loader(void) {
     REG_WRITE(ST_BOOT_ASK_REG, ST_BOOT_ASK_LOADER);
 }
+
+/* The next restart starts the app */
+static inline void st_boot_ask_app(void) {
+    REG_WRITE(ST_BOOT_ASK_REG, 0);
+}

@@ -622,6 +622,12 @@ static void reboot_task(void *arg) {
     st_platform_restart();
 }
 
+static void loader_task(void *arg) {
+    (void)arg;
+    vTaskDelay(pdMS_TO_TICKS(200));
+    st_platform_open_apps();
+}
+
 static void off_task(void *arg) {
     (void)arg;
     vTaskDelay(pdMS_TO_TICKS(200));
@@ -647,7 +653,7 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         reply("@err empty");
     } else if (strcmp(argv[0], "help") == 0) {
         reply("@ok help state snap tap swipe perf key open rot sleep ls lastreset reboot off hang power motion time beep kestrel weather "
-              "holds link keyboard touch wifi agents ota");
+              "holds link keyboard touch wifi agents ota loader (the list of applications: to load another)");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
     } else if (strcmp(argv[0], "snap") == 0 && argc == 3 && strcmp(argv[1], "line") == 0) {
@@ -735,11 +741,19 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     } else if (strcmp(argv[0], "off") == 0) {
         reply("@ok off");
         xTaskCreate(off_task, "off", 4096, NULL, 5, NULL);
+    } else if (strcmp(argv[0], "loader") == 0) {
+        char names[8];
+        if (st_platform_apps(names, sizeof names) < 0) {
+            reply("@err no loader in the flash");
+            return false;
+        }
+        reply("@ok loader: it starts now, and answers on the USB port only (its help says what it does)");
+        xTaskCreate(loader_task, "loader", 4096, NULL, 5, NULL);
     } else if (strcmp(argv[0], "reboot") == 0) {
         reply("@ok reboot");
         xTaskCreate(reboot_task, "reboot", 4096, NULL, 5, NULL);
     } else {
-        reply("@err unknown %s", argv[0]);
+        reply("@err unknown %s: help says what there is", argv[0]);
     }
     return strncmp(out, "@ok", 3) == 0;
 }

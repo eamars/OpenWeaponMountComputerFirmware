@@ -38,6 +38,9 @@ bool app_settings_kept(const char *name);
 /* Where the app in the flash keeps its settings (its NVS); false when it has none */
 bool app_flash_settings(uint32_t *at, uint32_t *size);
 
+/* What a write that never ended left on the card ("<name>.part") */
+void app_parts_clear(void);
+
 /* What stopped a copy: the card not answering, a file that holds no app, the flash, the card not taking the app in the
  * flash or its settings (that app is then still whole), memory */
 typedef enum { APP_DONE, APP_CARD, APP_FILE, APP_FLASH, APP_KEEP, APP_MEMORY } app_result_t;

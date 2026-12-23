@@ -402,7 +402,7 @@ static uint32_t area_used(const esp_partition_info_t *p, uint8_t *buf) {
 }
 
 /* What a save cut short left, by a card taken out or the power gone: it could not be taken away then */
-static void parts_clear(void) {
+void app_parts_clear(void) {
     DIR *d = opendir("/sdcard/apps");
     char path[300];
     for (struct dirent *e; d && (e = readdir(d));) {
@@ -447,7 +447,7 @@ app_result_t app_save(const char *path, void (*step)(const app_copy_t *at)) {
     for (int i = 0; i < n; i++) {
         end = parts[i].at + parts[i].len > end ? parts[i].at + parts[i].len : end;
     }
-    parts_clear();
+    app_parts_clear();
     snprintf(part, sizeof part, "%s.part", path);
     FILE *f = fopen(part, "wb");
     app_copy_t at = {.total = end - FIRST_AT};
