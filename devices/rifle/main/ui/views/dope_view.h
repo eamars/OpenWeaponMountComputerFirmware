@@ -119,7 +119,8 @@ void dope_target_from_kestrel(dope_target_t * target, float elevation_mil, float
 /**
  * @brief Replace the targets the card shows (the first dope_target_count() of `targets`, DOPE_TARGET_MAX long) at
  * once, as Send from the target card does (ADR-023): saved once, and the level shows it. The targets past the Card
- * size, the names and the size stay, as a pull keeps them (ADR-027)
+ * size, the names and the size stay, as a pull keeps them (ADR-027). The current target stays when these are the
+ * card's targets at the same ranges; others start at their first
  */
 void dope_card_replace(const dope_target_t * targets);
 

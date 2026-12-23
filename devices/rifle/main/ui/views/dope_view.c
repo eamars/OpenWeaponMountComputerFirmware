@@ -571,6 +571,22 @@ void dope_target_from_kestrel(dope_target_t * target, float elevation_mil, float
 }
 
 
+// The card's first `count` targets, replaced and saved. New holds for the targets already there (the same ones set, at
+// the same ranges) stay at the one the shooter is on; other targets start at their first
+static void replace_targets(const dope_target_t * targets, int count) {
+    for (int i = 0; i < count; i++) {
+        const dope_target_t * held = &dope_card.target[i];
+        const bool set = dope_target_is_set(&targets[i]);
+        if (set != dope_target_is_set(held) || (set && targets[i].range_m != held->range_m)) {
+            current_target = -1;
+            break;
+        }
+    }
+    memcpy(dope_card.target, targets, (size_t) count * sizeof(dope_card.target[0]));
+    save_card();
+}
+
+
 // A complete pull replaces the card's first 10 targets, the Kestrel's Target Card: the pulled ones from the Kestrel
 // (the Kestrel's signs are negative up and negative right, the card's positive), the rest of the 10 empty. Targets
 // past 10 are entered by hand and stay (owner, 2026-11-07). The names follow the Kestrel's, which can differ
@@ -578,8 +594,9 @@ void dope_target_from_kestrel(dope_target_t * target, float elevation_mil, float
 static void apply_pull(const kestrel_status_t * s) {
     // Only the card's shown targets: on a card of one, the targets kept hidden past it stay
     const int replaced = dope_target_count() < KL_TARGET_COUNT ? dope_target_count() : KL_TARGET_COUNT;
+    dope_target_t pulled[KL_TARGET_COUNT];
     for (int i = 0; i < replaced; i++) {
-        dope_target_t * target = &dope_card.target[i];
+        dope_target_t * target = &pulled[i];
         memset(target, 0, sizeof(*target));
         if (i < s->target_count) {
             const kl_target_t * k = &s->targets[i];
@@ -591,7 +608,7 @@ static void apply_pull(const kestrel_status_t * s) {
             target->gust_x10 = DOPE_HOLD_NONE;
         }
     }
-    save_card();
+    replace_targets(pulled, replaced);
 
     uint8_t names = s->numbered ? DOPE_TARGET_NAMES_NUMBERS : DOPE_TARGET_NAMES_LETTERS;
     if (names != dope_settings.target_names) {
@@ -606,8 +623,7 @@ static void apply_pull(const kestrel_status_t * s) {
 
 void dope_card_replace(const dope_target_t * targets) {
     const int count = dope_target_count() < DOPE_TARGET_MAX ? dope_target_count() : DOPE_TARGET_MAX;
-    memcpy(dope_card.target, targets, (size_t) count * sizeof(dope_card.target[0]));
-    save_card();
+    replace_targets(targets, count);
     refresh_card();
     ESP_LOGI(TAG, "first %d targets replaced by the target card's holds", count);
 }

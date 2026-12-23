@@ -553,6 +553,8 @@ Proposals, drawn for the owner to judge and marked so on each board (2026-12-18;
     While it waits, the swipe up works on every foreground, those with no way to the dope card of their own included.
   - **Another stage pulled starts at its first target.** It opened at the letter the stage before was left on, so the first
     shot could have been dialled for the wrong target. The stage on the card, sent again, stays at the target in use.
+    A pull from the Kestrel and Send from the rifle's own resolver do the same: they carry no stage's name, so the
+    ranges say it. The same targets at the same ranges are new holds for them; anything else starts at A.
   - **Not the stage's number:** drawn first as "Stage 4", a reader who had never seen the unit took the old holds under it
     for stage 4's; with "New holds" two others did not.
   - **Not Pull on the level itself:** it would hide the holds, and a stray touch while shooting would replace the card.
