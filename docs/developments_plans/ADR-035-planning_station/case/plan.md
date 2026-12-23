@@ -5,11 +5,12 @@ No IP rating is claimed: a printed case is made as tight as it reasonably can be
 2026-12-18).
 
 ![The case, front](case_front.png)
-![The left side: the USB-C door and the power button, flush](case_left.png)
+![The left side: the USB-C door, flush, and the power button, 0.4 mm out](case_left.png)
 ![The back](case_back.png)
 ![How it goes together](case_exploded.png)
 
-The screen in the pictures is the station's stage screen (35.2), cut from its board (`screen_35.2_stage.png`).
+The screen in the pictures is the station's own stage screen (35.2), as its firmware draws it on a PC
+(`screen_35.2_stage.png`).
 
 The case makes the planning station one piece for the hands and a bag: the M5Stack Tab5, its NP-F550 battery, the
 Tab5 keyboard and the M5Stack GNSS module. It must look good (slick, uniform, minimal), print on the owner's Bambu Lab
@@ -42,12 +43,12 @@ cover** closes it from behind. Both are ASA, natural.
 
 | Part | What it does |
 |---|---|
-| Front housing | A skin 1.6 mm thick over the screen's black border and the keyboard's frame, with two openings (the screen, the keys), and the four walls down to the parting line. It takes the drops on its face and edges, and hides every gap the open box left at the front |
+| Front housing | A skin 1.6 mm thick over the screen's black border and the keyboard's frame, with one opening over the screen and the keys, and the four walls down to the parting line. It takes the drops on its face and edges, and hides every gap the open box left at the front |
 | Back cover | The back and the last part of the walls. Its inside follows the kit's back: the battery, the GNSS module and the keyboard sit in pockets in a solid block (printed at 15% infill), not on thin bosses. The kit is screwed to it |
 
 - **The section is uniform all the way round:** a 1.5 mm 45° chamfer on the front edge, straight sides, a 0.6 × 0.6 mm
-  reveal at the parting line, a 1.5 mm 45° chamfer round the back, as the front; R8 corners in plan. Nothing stands out of a side: the
-  USB-C door and the power button sit flush in pockets.
+  reveal at the parting line, a 1.5 mm 45° chamfer round the back, as the front; R8 corners in plan. Only the
+  power button stands out of a side, by 0.4 mm; the USB-C door sits flush in its pocket.
 - **Two colours, with meaning:** natural ASA for the housing; the two things a hand works (the USB-C door and the power
   button) in orange TPU 95A.
 - **No screw on the front.** The kit's eight enter from the back, deep in their bores; the housing's six are flush
@@ -93,7 +94,7 @@ Every step is done face down, on a soft cloth: the front housing is the tray the
 
 4. **Into the housing.** Hold the kit by its cover, face down, and lower it into the housing: the USB-C port to the
    door's side, the adapter into the top wall's slot. The cover's tongue-groove meets the housing's tongue, its key
-   drops into the slot under the adapter. The Tab5's own button, 0.2 mm off it, keeps the button's flange in place.
+   drops into the slot under the adapter. The Tab5's own button, just touching it, keeps the button's flange in place.
 
 ![5. Closed: six screws into the housing](assembly_5_closed.png)
 
@@ -115,7 +116,7 @@ Each opening of the kit, and what each option does with it. Closed means a solid
 | Keys | Yes | The screen's opening runs on over the key field (the keyboard butts against the Tab5, so no strip of skin is kept between them), symmetric about the case's middle: as wide as the keys over the keyboard, stepping in at the seam to the screen's width, R2 corners, the foam strip round it; a notch below it over the keyboard's two LEDs; the keys stand 1.2 mm proud of the keyboard, the housing's face 2.2: the keys sit 1.0 below it, guarded (the skin thinned there if gloves need it) | A TPU 95A skin over the keys, 0.6 mm, a pocket over each key; its flange held between the housing and the keyboard's frame |
 | Keyboard's speaker slot | Its sound | Open, inside the opening over the screen and the keys | An adhesive acoustic membrane (ePTFE, IP67) over it |
 | USB-C | Yes, to charge | Flush TPU door: a rounded plug pressed into a rounded opening (0.05 mm a side), its face flush in a 1.2 mm pocket with 45° sides, a diamond nail notch at its end; a pin at its other end through the wall, a knob behind it, so open it hangs beside the port and is never lost | The same door, its plug 0.3 mm larger than the opening all round: TPU takes the interference |
-| Power button | Yes | A TPU cap flush in the wall, its inside 0.2 mm off the Tab5's button (which stands 0.6 mm out of the Tab5's edge); its flange, 0.3 mm wider than the hole, kept inside by that button; the wall's recess clears the Tab5's button by 0.3 mm a side | The same, its flange squeezed as a gasket |
+| Power button | Yes | A TPU cap 0.4 mm out of the wall (2.8 tall), its inside just touching the Tab5's button (which stands 0.6 mm out of the Tab5's edge): all of a press goes into that button. The owner tried it and a flush one, 2.2 tall and 0.2 off the Tab5's button, whose press had to go into its hole: this one works better; its flange, 0.3 mm wider than the hole, kept inside by that button; the wall's recess clears the Tab5's button by 0.3 mm a side | The same, its flange squeezed as a gasket |
 | Port A, jack, USB-A | No | Closed | Closed |
 | Microphones, camera | Yes (the ADR keeps them open) | Two Ø1.5 holes over the microphones; a Ø7 end to the screen's opening round the camera's Ø5 window, 1.0 past it; both with the screen's 0.8 mm 45° chamfer. `OPEN_MICS` and `OPEN_CAMERA` close them | The microphones under an adhesive acoustic membrane (ePTFE), as the speaker; the camera behind a clear window bonded in the opening |
 | MMCX ports | No | Closed | Closed |
@@ -175,7 +176,7 @@ side (not yet measured), the kit's float on its screws ±0.2 (Ø3.4 holes), the 
 | USB-C plug in its opening | 0.05 interference a side | 0 to 0.1 | TPU 95A gives; the tether keeps the door anyway |
 | USB-C door in its pocket | 0.1 a side, on 45° sides | 0 to 0.15 | TPU 95A gives |
 | Power button cap in its hole | 0.15 a side | 0.1 | Its flange, 0.3 wider than the hole, keeps it in |
-| Power button to the Tab5's button | 0.2 dead travel (the Tab5's button 0.6 proud of its edge) | 0.1 to 0.3 | A press of 0.5 mm reaches the button |
+| Power button to the Tab5's button | 0: just touching (the Tab5's button 0.6 proud of its edge) | 0.4 either way (float 0.2 and 0.2) | It works on the owner's station. Closed with the kit hard over to the left, it could hold the Tab5's button in: loosen the side screws and shift the housing, or print a flange 0.2 thinner under a cap 0.2 taller |
 | The wall's recess round the Tab5's button | 0.3 a side, round the larger of the mesh's opening (8 × 6.75) and M5Stack's render (7.8 × 8.1) | 0.3 or more | The two sources disagree by 1.3 mm in height: the recess clears both |
 
 ## How each part prints

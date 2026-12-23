@@ -1511,10 +1511,10 @@ the front face and its door stood out of the side.
 
 **The design: a front housing and a back cover** (approved and modelled 2026-12-18 in `case/build_station_case.py`;
 [case/plan.md](case/plan.md) has every opening, the fits, how it goes together and prints, and what it takes).
-1. **The front housing, ASA:** a skin over the screen's border and the keyboard's frame, with the screen's and the
-   keys' openings, and the four walls; printed on its front face. A foam strip under the skin closes the gaps at the
+1. **The front housing, ASA:** a skin over the screen's border and the keyboard's frame, with one opening over the
+   screen and the keys, and the four walls; printed on its front face. A foam strip under the skin closes the gaps at the
    front. Every side opening of the kit is closed in it but two: USB-C, under a flush TPU 95A door that hangs on a pin
-   when open, and the power button, a flush TPU 95A cap.
+   when open, and the power button, a TPU 95A cap 0.4 mm out of the wall.
 2. **The back cover, ASA:** a plate and a block rising inside the housing's walls to the kit's back, solid at a low
    infill, with pockets for the battery and the GNSS module. The kit is screwed to it by the Tab5's six back screw
    holes and the keyboard's two; the housing by six flush countersunk screws through its side walls into brass

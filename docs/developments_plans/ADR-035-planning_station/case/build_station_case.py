@@ -48,7 +48,7 @@ BACK_GAP = 0.2          # the block's top to the kit's back, outside the lands
 BATTERY_GAP = 0.6       # round the battery (its drawing: ±0.2)
 GNSS_GAP = 0.3          # round the GNSS module
 TONGUE_GAP = 0.2        # the tongue in its groove, a side
-BUTTON_GAP = 0.2        # the power button's inner face to the Tab5's button: its dead travel
+BUTTON_GAP = 0.0        # the power button's inner face to the Tab5's button: just touching, no dead travel
 BUTTON_CLEAR = 0.3      # the wall's recess round the Tab5's button, a side
 DOOR_GAP = 0.1          # the USB-C door's edge in its pocket, a side
 PLUG_FIT = 0.05         # the door's plug over the opening, a side: a light press fit in TPU
@@ -77,9 +77,11 @@ FRONT_CHAMFER = 1.5     # 45°, round the front edge (on the bed)
 OPENING_CHAMFER = 0.8   # 45°, round the screen's and the keys' openings
 BACK_CHAMFER = 1.5      # 45°, round the back (on the bed), as the front
 REVEAL = 0.4            # the V at the parting line: a 45° chamfer on each half's outer edge
-BUTTON_IN = -POWER_BUTTON_PROUD - BUTTON_GAP   # the power button's inner face: -0.8, its bed (it prints on it)
-BUTTON_FLANGE = 1.0     # the power button's flange, 5 layers
+BUTTON_IN = -POWER_BUTTON_PROUD - BUTTON_GAP   # the power button's inner face: -0.6, its bed (it prints on it)
+BUTTON_FLANGE = 1.2     # the power button's flange, 6 layers
+BUTTON_CAP = 1.6        # its cap, 8 layers, through the wall and out of it: 2.8 tall in all
 BUTTON_SEAT = BUTTON_IN - BUTTON_FLANGE         # where the flange seats in the wall's recess: -1.8, 1.2 of wall outside it
+BUTTON_OUT = BUTTON_SEAT - BUTTON_CAP           # the cap's face: -3.4, 0.4 out of the wall
 
 # Screws. The kit to the back cover: six M3 into the Tab5's own back screw holes, two into the keyboard's; their
 # heads (socket, Ø5.5) in Ø6.0 counterbores at the back (the owner's fit: smooth, clear enough). The housing to the
@@ -528,13 +530,14 @@ def usb_c_door():
 
 
 def power_button():
-    """A cap flush in the wall; its flange inside, in the wall's recess, kept there by the Tab5's button BUTTON_GAP off it."""
+    """A cap through the wall, standing out of it; its flange inside, in the wall's recess, kept there by the Tab5's
+    button, which it just touches (BUTTON_GAP)."""
     c = component('Case power button (TPU 95A)')
     by, bz = POWER_BUTTON
     k = prism(c, 'Case power button (TPU 95A)', 'x', BUTTON_SEAT, BUTTON_IN, [rect(by - 3.7, -9.6, by + 3.7, -3.6, 2.3)])[0]
-    prism(c, 'Cap', 'x', X0, BUTTON_SEAT, [rect(by - 3.25, -8.45, by + 3.25, -4.75, 1.75)], JOIN, [k])
+    prism(c, 'Cap', 'x', BUTTON_OUT, BUTTON_SEAT, [rect(by - 3.25, -8.45, by + 3.25, -4.75, 1.75)], JOIN, [k])
     chamfer_face_loops(c, k, BUTTON_IN, 0.4, 'outer', 'x')
-    chamfer_face_loops(c, k, X0, 0.3, 'outer', 'x')   # the cap's face, flush in the wall
+    chamfer_face_loops(c, k, BUTTON_OUT, 0.3, 'outer', 'x')   # the cap's face
     look(k, *TPU)
     return k
 
