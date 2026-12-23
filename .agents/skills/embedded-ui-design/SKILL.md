@@ -40,8 +40,8 @@ Unit conversion for watch guidance: one watchOS point (2/326 inch) and one Wear 
     skill, `station-ui-design`); on the unit a selected
     button is still the action's orange with a tick (below), the one difference, to settle when the unit's UI is next
     changed.
-16. **Ask only before what can't be undone.** What can be undone (removing a rifle that goes to a Removed list) asks
-    nothing; only the step that loses it for good asks, apart from the buttons used every day (Apple: alerts).
+16. **Ask only before what can't be undone.** A delete is a plain button apart from the ones used
+    every day, and its question is the title alone (Apple: alerts). Don't build an undo to save the question.
 17. **Motion only where it tells something:** work under way, a change the user didn't make, where a page came from.
     100 to 300 ms (Samsung One UI: 100 to 500), eased, never blocking a tap, never the only sign, nothing looping but
     work under way. Readings are never animated between: that draws values nobody read.

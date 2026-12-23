@@ -88,7 +88,7 @@ reach, how far apart two shots are, the beep's tone and loudness are all set on 
 | How to shoot, and a stage changed at the match, As printed asking first | 35.10, 35.7 | On the Tab5, the holds missing |
 | Weather by hand: each value typed by the keys or on the numpad, refused outside the unit's limits, deleted, kept over a restart | 35.4 | On the Tab5 |
 | Weather and wind from the Kestrel: connected as the phone app is, a reading a second, found again after a dropped link, giving way to a search or a read of its guns; Read on a stage | 35.4, 35.3 | On the Tab5, with the Kestrel emulator and a real 5700 Elite |
-| Rifles: found by typing, Remove and Put back, Remove for good asking first | 35.5 | On the Tab5 |
+| Rifles: found by typing; Remove deletes, the one in use too, and asks first | 35.5 | On a PC in the three skins; on the Tab5 the question and Cancel |
 | A rifle from a Kestrel 5700 | 35.5 | On the Tab5, with the Kestrel emulator through the C6; a real Kestrel's 11 guns read in 36 s, none kept |
 | A rifle from the Kestrel LiNK app | 35.5 | Built; not yet tried on the Tab5 |
 | Load a match, with what the file holds and lacks | 35.6 | On the Tab5 |

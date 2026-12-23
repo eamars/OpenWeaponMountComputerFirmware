@@ -57,8 +57,7 @@ def stage(n, name, ranges):
                 brief=brief)
 
 
-# The rifles as 35.5 draws them: its five named, nine more so the list holds fourteen, and two removed. Dates are
-# last used (removed: when). Values are given for the rifle 35.5 opens; the others carry plausible ones.
+# The rifles as 35.5 draws them: its five named, and nine more so the list holds fourteen. Dates are last used. Values are given for the rifle 35.5 opens; the others carry plausible ones.
 EXTRA_RIFLES = [("223-77-18", ".223 Rem", "2026-09-28"), ("223-69-20", ".223 Rem", "2026-09-12"),
                 ("22-sk-std", ".22 LR", "2026-08-30"), ("22-lapua-mm", ".22 LR", "2026-08-02"),
                 ("243-105-24", ".243 Win", "2026-07-19"), ("284-180-26", ".284 Win", "2026-06-07"),
@@ -71,8 +70,7 @@ CALIBRE = {sb.RIFLE: ".22 LR", "6.5cm-140-24": "6.5 Creedmoor", "6.5cm-147-24": 
 
 
 def write_rifles(folder):
-    removed = folder / "removed"
-    removed.mkdir(parents=True, exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=True)
     def rifle(name, calibre, used, **more):
         r = {"name": name, "calibre": calibre, "source": "the Kestrel 5700", "added": used, "used": used,
              "velocity_ms": 830, "zero_m": 100, "sight_height_mm": 50, "twist_in": 8, "twist": "right", "drag": "G7",
@@ -88,9 +86,6 @@ def write_rifles(folder):
     rifles += [rifle(n, c, d) for n, c, d in EXTRA_RIFLES]
     for r in rifles:
         (folder / f"{r['name']}.json").write_text(json.dumps(r, indent=1), encoding="utf-8")
-    for (name, line), when in zip(sb.REMOVED, ("2026-11-30", "2026-09-02")):
-        r = rifle(name, line.split(" • ")[0], "2026-10-01", removed=when)
-        (removed / f"{name}.json").write_text(json.dumps(r, indent=1), encoding="utf-8")
 
 
 # The other matches 35.6 lists beside the boards' one: no real match, only their shape

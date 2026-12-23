@@ -764,6 +764,7 @@ void st_keyboard_typed(const char *words) {
 #define D_TITLE_H 80
 #define D_BUTTON_W ((DIALOG_W - 3 * D_PAD) / 2)
 #define D_BUTTON_H 96
+#define D_PLAIN_H (D_TITLE_H + D_BUTTON_H + 3 * D_PAD)      /* a question that is all in its title */
 
 /* One dialog at a time: a question (Cancel, Confirm), something said, with one button (st_tell), or a sheet whose
  * content is a page's own (st_sheet) */
@@ -883,18 +884,20 @@ static void dialog_button(lv_obj_t *d, int i, int x, int y, int w, const char *w
 /* cancel NULL: one button, the whole width. danger: what it does can't be undone */
 static void dialog(const char *title, const char *words, const char *cancel, const char *confirm, bool danger,
                    void (*yes)(void *arg), void *arg) {
-    lv_obj_t *d = dialog_open(cancel ? 2 : 1, DIALOG_H);
+    const bool plain = !words || !words[0];
+    const int h = plain ? D_PLAIN_H : DIALOG_H;
+    lv_obj_t *d = dialog_open(cancel ? 2 : 1, h);
     s_ask.yes = yes;
     s_ask.arg = arg;
     int w = DIALOG_W - 2 * D_PAD;
     lv_obj_t *t = st_text(d, D_PAD, D_PAD, w, title, ST_BODY, st_c->ink, LV_TEXT_ALIGN_LEFT, 40);
     lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_height(t, D_TITLE_H);
-    if (words && words[0]) {
+    if (!plain) {
         s_ask.said = st_text(d, D_PAD, D_PAD + D_TITLE_H, w, words, cancel ? ST_CAP : ST_BODY, cancel ? st_c->soft : st_c->ink,
                              LV_TEXT_ALIGN_LEFT, cancel ? 32 : 40);
     }
-    int by = DIALOG_H - D_PAD - D_BUTTON_H;
+    int by = h - D_PAD - D_BUTTON_H;
     for (int i = 0; i < s_ask.buttons; i++) {
         const bool last = i == s_ask.buttons - 1;
         dialog_button(d, i, D_PAD + i * (D_BUTTON_W + D_PAD), by, cancel ? D_BUTTON_W : w, last ? confirm : cancel,

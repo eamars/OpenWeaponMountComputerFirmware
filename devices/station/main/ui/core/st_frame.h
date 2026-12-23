@@ -77,7 +77,7 @@ void st_keyboard(lv_obj_t *scr, const char *what, const char *words, const char 
 void st_keyboard_typed(const char *words);
 
 /* What can't be undone asks first (35.18): a dialog in the middle of the screen over the page, blurred and taking
- * no touch; what will be done, what is lost, then Cancel and a red Confirm of one size. Confirm calls yes(arg); Cancel
+ * no touch; what will be done, what is lost if that is not plain (else NULL), then Cancel and a red Confirm of one size. Confirm calls yes(arg); Cancel
  * and Esc leave everything as it was. The keys stay in the dialog until it closes; its focus starts on Cancel. */
 void st_ask(const char *title, const char *lost, const char *confirm, void (*yes)(void *arg), void *arg);
 

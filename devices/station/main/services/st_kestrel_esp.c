@@ -42,10 +42,6 @@ static void on_gun_listed(int slot, const uint8_t *record) {
 static esp_err_t on_rifle(const uint8_t *record, size_t len, const kl_live_t *live, kestrel_gun_source_t source,
                           bool replace_kept) {
     (void)live;
-    if (replace_kept) {
-        st_rifles_remove_all();     /* the app's Override: the rifles kept go to Removed rifles, from where they can
-                                     * be put back */
-    }
     char name[48];
     if (!st_rifles_keep(record, len, source == KESTREL_GUN_FROM_APP ? "Kestrel LiNK" : "the Kestrel 5700", name,
                         sizeof name)) {
@@ -53,6 +49,9 @@ static esp_err_t on_rifle(const uint8_t *record, size_t len, const kl_live_t *li
         return ESP_FAIL;
     }
     ESP_LOGI(TAG, "kept %s", name);
+    if (replace_kept) {
+        st_rifles_remove_others(name);      /* the app's Override: this gun and those after it take the others' place */
+    }
     return ESP_OK;
 }
 

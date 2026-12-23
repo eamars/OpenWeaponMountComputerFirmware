@@ -1105,7 +1105,6 @@ def speed_strip(w, h, readings, window=2.0, joined=False):
 RIFLES = [(RIFLE, ".22 LR • used today"), ("6.5cm-140-24", "6.5 Creedmoor • 2 Dec"),
           ("6.5cm-147-24", "6.5 Creedmoor • 14 Nov"), ("6br-108-hnd", "6 BR • 9 Nov"),
           ("308-175-20", ".308 Win • 3 Oct")]
-REMOVED = [("6.5cm-140-26 old barrel", "6.5 Creedmoor • removed 30 Nov"), ("22-ctx-std", ".22 LR • removed 2 Sep")]
 
 
 def find_box(x, y, w, typed, count):

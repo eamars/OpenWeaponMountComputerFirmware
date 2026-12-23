@@ -74,7 +74,7 @@ counts are from the 48 match files of 2026-12-17 (450 stages, 1078 targets).
 |---|---|---|
 | U1. "Put it on, and make it the match." | Store, then make it the match in use | On record (35.30's Open) |
 | U2. "What matches are on my station?" | The list, newest first, the one in use marked | On record (35.30) |
-| U3. "Take last season's matches off." / "Put that one back." | Remove that can be undone, and Put back | New for matches; the same as Rifles' Remove (35.5) |
+| U3. "Take last season's matches off." / "Put that one back." | Remove that can be undone, and Put back | New for matches |
 | U4. "I only have the card." | The card's own folders and the guide on it | On record (the card's layout) |
 
 ### The bookkeeping: what the shooter adds, and what happened
@@ -112,7 +112,7 @@ preparation).
    match, from the station's screen, by a person who sees the rifle. And there is no Wi-Fi in the field.
 5. **Every write is whole, and has a way back.** A match file replaced or removed is kept in `matches/removed/` on the card
    and put back with one request. A stage's additions are written whole, and the reply carries what was there
-   before. Nothing is deleted over the interface: removing for good stays on the station's screen, as for rifles.
+   before. Nothing is deleted over the interface: that stays on the station's screen.
 6. **What the station sees of the agent.** A hello shows the agent's name on the screen. Every change made over Wi-Fi
    is drawn as a change the shooter didn't make (35.11's motion: it lights and fades), with the agent's name when it
    said hello, so the person at the station sees it.

@@ -16,7 +16,6 @@ extern const st_page_t st_page_change;     /* 35.7 changing a stage at the match
 void st_decide(lv_obj_t *scr, int stage);     /* 35.22 a change and a corrected match file: in the stage page's place */
 extern const st_page_t st_page_weather;    /* 35.4 */
 extern const st_page_t st_page_rifles;     /* 35.5 the rifles, and the open one's page */
-extern const st_page_t st_page_removed;    /* 35.5 the rifles removed, until removed for good */
 extern const st_page_t st_page_add_rifle;  /* 35.5 adding a rifle: from a Kestrel 5700, or Kestrel LiNK */
 extern const st_page_t st_page_kestrel_read; /* 35.5 a Kestrel 5700's guns, read to keep */
 extern const st_page_t st_page_kestrel_link; /* 35.5 waiting for Kestrel LiNK as a Kestrel */

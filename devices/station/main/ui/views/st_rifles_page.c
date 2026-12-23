@@ -1,8 +1,7 @@
 /*
  * 35.5 Rifles, in 35.18's frame: any number, kept on the card, found by typing, sorted by use; the open one's values
  * beside the list, read only, as the Kestrel gave them. Add a rifle reads a Kestrel 5700's guns or waits for Kestrel
- * LiNK. Remove moves a rifle to Removed rifles, kept until removed for good, which asks first; Put back restores one
- * whole.
+ * LiNK. Remove deletes the open rifle, the one in use too, and asks first.
  */
 #include <ctype.h>
 #include <stdio.h>
@@ -26,7 +25,6 @@ static struct {
     char before[24];            /* what it was as the screen's keyboard opened: Cancel puts it back */
     bool keyboard;              /* the screen's keyboard up: the find box touched while the keyboard is missing */
     char open[48];              /* the rifle open beside the list */
-    char removed_open[48];      /* the removed rifle open */
 } s_r;
 
 static st_rifle_t *s_list;      /* the service's list (st_rifles_list), in the page's order */
@@ -120,11 +118,18 @@ static void use_tap(void *arg) {
     st_nav_refresh();
 }
 
-static void remove_tap(void *arg) {
+static void remove_now(void *arg) {
     (void)arg;
-    st_rifles_remove(s_r.open);                 /* to Removed rifles, from where Put back restores it */
+    st_rifles_remove(s_r.open);
     s_r.open[0] = 0;
     st_nav_refresh();
+}
+
+static void remove_tap(void *arg) {
+    (void)arg;
+    char title[72];
+    snprintf(title, sizeof title, "Remove %s?", s_r.open);
+    st_ask(title, NULL, "Remove", remove_now, NULL);
 }
 
 /* Under a rifle's name: its calibre when its file gives one, else its velocity and zero as the Kestrel gave them */
@@ -147,14 +152,9 @@ static void add_tap(void *arg) {
     st_nav_go(&st_page_add_rifle, 0);
 }
 
-static void removed_tap(void *arg) {
-    (void)arg;
-    st_nav_go(&st_page_removed, 0);
-}
-
 /* A value read, not touched: its name over it, no fill (35.18) */
 /* A rifle's values, two to a line under its label */
-static void values(lv_obj_t *scr, const st_rifle_t *r, bool all) {
+static void values(lv_obj_t *scr, const st_rifle_t *r) {
     char v[6][40];
     if (r->trued_ms > 0) {
         snprintf(v[0], sizeof v[0], "%.0f m/s, was %.0f", r->trued_ms, r->velocity_ms);
@@ -171,13 +171,10 @@ static void values(lv_obj_t *scr, const st_rifle_t *r, bool all) {
     }
     snprintf(v[5], sizeof v[5], "%.0f gr \xe2\x80\xa2 %.3f in", r->bullet_gr, r->diameter_in);
     static const char *const NAMES[6] = {"Velocity", "Zero", "Sight height", "Twist", "Drag", "Bullet"};
-    static const int SHORT[4] = {0, 1, 3, 5};       /* a removed rifle's: enough to know it again */
-    int n = all ? 6 : 4;
-    for (int i = 0; i < n; i++) {
-        int k = all ? i : SHORT[i];
+    for (int i = 0; i < 6; i++) {
         st_value_box(scr, ST_DETAIL_X + (i % 2) * (HALF + ST_GAP), ST_BODY_Y + 88 + (i / 2) * 112, HALF,
-                     k == 0 && r->trued_ms > 0 ? "Velocity \xe2\x80\xa2 trued" : NAMES[k],
-                     v[k]);
+                     i == 0 && r->trued_ms > 0 ? "Velocity \xe2\x80\xa2 trued" : NAMES[i],
+                     v[i]);
     }
 }
 
@@ -245,10 +242,9 @@ static void build(lv_obj_t *scr, int arg) {
 static void build_list(lv_obj_t *scr, int arg) {
     (void)arg;
     st_frame(scr, "Rifles", ST_FRAME_BACK);
-    int n, n_removed;
-    s_list = st_rifles_list(false, &n);
+    int n;
+    s_list = st_rifles_list(&n);
     n = keep_order(n);
-    st_rifles_list(true, &n_removed);
     st_rifle_t in_use;
     bool any_in_use = st_rifles_in_use(&in_use);
     int *shown = room_for((void **)&s_shown, &s_shown_room, n, sizeof *s_shown) ? s_shown : NULL, n_shown = 0;
@@ -270,20 +266,16 @@ static void build_list(lv_obj_t *scr, int arg) {
 
     bool none = s_r.find[0] && n_shown == 0;   /* what is typed matches no rifle (35.5) */
 
-    /* the actions: Add a rifle; Remove, unless it is the one in use (its tick says so); Removed, while any is there;
-     * last the page's next step, Use this rifle, or Show all while nothing is found */
-    char all[24], removed[24];
+    /* the actions: Remove, the furthest from the next step; Add a rifle; last the page's next step, Use this rifle, or
+     * Show all while nothing is found */
+    char all[24];
     snprintf(all, sizeof all, "%d rifle%s", n, n == 1 ? "" : "s");
-    snprintf(removed, sizeof removed, "%d rifle%s", n_removed, n_removed == 1 ? "" : "s");
-    act_t acts[4];
+    act_t acts[3];
     int n_acts = 0;
-    acts[n_acts++] = (act_t){"Add a rifle", NULL, add_tap};
-    if (open >= 0 && !this_in_use && !none) {
+    if (open >= 0 && !none) {
         acts[n_acts++] = (act_t){"Remove", "this rifle", remove_tap};
     }
-    if (n_removed > 0) {
-        acts[n_acts++] = (act_t){"Removed", removed, removed_tap};
-    }
+    acts[n_acts++] = (act_t){"Add a rifle", NULL, add_tap};
     if (this_in_use && !none && st_holds_present()) {
         acts[n_acts++] = (act_t){"True it", "from where it hits", true_tap};
     }
@@ -332,7 +324,7 @@ static void build_list(lv_obj_t *scr, int arg) {
     st_rifles_day(r->added, day, sizeof day);
     snprintf(from, sizeof from, "from %s%s%s", r->source[0] ? r->source : "the card", day[0] ? " \xe2\x80\xa2 " : "", day);
     st_label(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, r->name, ST_BODY, from, false);
-    values(scr, r, true);
+    values(scr, r);
 }
 
 static bool key(uint32_t k, int arg) {
@@ -345,7 +337,7 @@ static bool key(uint32_t k, int arg) {
         s_r.open[0] = 0;
     } else if (k == LV_KEY_UP || k == LV_KEY_DOWN) {
         int list, at = -1, n_shown = 0;
-        s_list = st_rifles_list(false, &list);
+        s_list = st_rifles_list(&list);
         int *shown = room_for((void **)&s_shown, &s_shown_room, list, sizeof *s_shown) ? s_shown : NULL;
         for (int i = 0; i < list && shown; i++) {
             if (matches(&s_list[i], s_r.find)) {
@@ -366,110 +358,6 @@ static bool key(uint32_t k, int arg) {
 }
 
 const st_page_t st_page_rifles = {.name = "rifles", .build = build, .key = key};
-
-/* ---- removed rifles ------------------------------------------------------------------------------------------- */
-
-static st_rifle_t *s_removed;   /* the service's list of the removed */
-
-static int removed_list(void) {
-    int n;
-    s_removed = st_rifles_list(true, &n);
-    return n;
-}
-
-static int removed_open(int n) {
-    for (int i = 0; i < n; i++) {
-        if (strcmp(s_removed[i].name, s_r.removed_open) == 0) {
-            return i;
-        }
-    }
-    return n > 0 ? 0 : -1;
-}
-
-static void removed_open_tap(void *arg) {
-    st_copy(s_r.removed_open, sizeof s_r.removed_open, s_removed[(intptr_t)arg].name);
-    st_nav_refresh();
-}
-
-static void put_back_tap(void *arg) {
-    (void)arg;
-    int n = removed_list(), at = removed_open(n);
-    if (at >= 0) {
-        st_rifles_put_back(s_removed[at].name);
-    }
-    s_r.removed_open[0] = 0;
-    if (removed_list() > 0) {
-        st_nav_refresh();
-    } else {
-        st_nav_back();                              /* the last one gone: nothing left to show */
-    }
-}
-
-static void forget(void *arg) {
-    (void)arg;
-    st_rifles_forget(s_r.removed_open);
-    s_r.removed_open[0] = 0;
-    if (removed_list() > 0) {
-        st_nav_refresh();
-    } else {
-        st_nav_back();                              /* the last one gone: nothing left to show */
-    }
-}
-
-static void forget_tap(void *arg) {
-    (void)arg;
-    int n = removed_list(), at = removed_open(n);
-    if (at < 0) {
-        return;
-    }
-    st_copy(s_r.removed_open, sizeof s_r.removed_open, s_removed[at].name);
-    char title[96];
-    snprintf(title, sizeof title, "Remove %s for good?", s_removed[at].name);
-    st_ask(title, "Its values and its record are deleted from the card.", "Remove", forget, NULL);
-}
-
-static void build_removed(lv_obj_t *scr, int arg) {
-    (void)arg;
-    st_frame(scr, "Removed rifles", ST_FRAME_BACK);
-    int n = removed_list(), at = removed_open(n);
-    if (at < 0) {
-        return;
-    }
-    st_on_tap(st_action(scr, 0, 2, "Remove", "for good\xe2\x80\xa6", false), forget_tap, NULL);
-    st_on_tap(st_action(scr, 1, 2, "Put back", NULL, true), put_back_tap, NULL);
-    lv_obj_t *list = st_list(scr, ST_BODY_Y, st_list_foot(2));
-    lv_obj_t *open_row = NULL;
-    for (int i = 0; i < n; i++) {
-        char line[80], when[16], removed[24];
-        st_rifles_day(s_removed[i].removed, when, sizeof when);
-        snprintf(removed, sizeof removed, "removed %s", when);
-        row_line(&s_removed[i], removed, line, sizeof line);
-        lv_obj_t *r = st_list_row(list, i, s_removed[i].name, line, false, i == at);
-        st_on_tap(r, removed_open_tap, (void *)(intptr_t)i);
-        open_row = i == at ? r : open_row;
-    }
-    st_nav_list(list, open_row);
-    char day[16], sub[32];
-    st_rifles_day(s_removed[at].removed, day, sizeof day);
-    snprintf(sub, sizeof sub, "removed %s", day);
-    st_label(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, s_removed[at].name, ST_BODY, sub, false);
-    values(scr, &s_removed[at], false);
-}
-
-static bool key_removed(uint32_t k, int arg) {
-    (void)arg;
-    if (k != LV_KEY_UP && k != LV_KEY_DOWN) {
-        return false;
-    }
-    int n = removed_list(), at = removed_open(n);
-    if (n > 0) {
-        st_copy(s_r.removed_open, sizeof s_r.removed_open, s_removed[(at + (k == LV_KEY_UP ? n - 1 : 1)) % n].name);
-        st_nav_refresh();
-    }
-    return true;
-}
-
-const st_page_t st_page_removed = {.name = "removed", .build = build_removed, .key = key_removed};
 
 /* ---- Add a rifle: from a Kestrel 5700, or from Kestrel LiNK (35.5) --------------------------------------------- */
 
@@ -506,7 +394,7 @@ static void build_add(lv_obj_t *scr, int arg) {
 const st_page_t st_page_add_rifle = {.name = "add_rifle", .build = build_add};
 
 /* The Kestrel 5700's guns as they arrive, the one selected on it ticked at once; Keep makes the ticked ones rifles,
- * the selected one (or the first ticked) in use. A gun named as a kept rifle replaces it, which goes to Removed. */
+ * the selected one (or the first ticked) in use. A gun named as a kept rifle replaces it. */
 static struct {
     uint32_t ticked;            /* a bit a slot */
     int open;                   /* the slot open beside the list; -1 none */
@@ -583,7 +471,7 @@ static void search_tap(void *arg) {
 /* Is a rifle of this name kept? */
 static bool kept_name(const char *name) {
     int n;
-    st_rifle_t *l = st_rifles_list(false, &n);
+    st_rifle_t *l = st_rifles_list(&n);
     for (int i = 0; i < n; i++) {
         if (strcmp(l[i].name, name) == 0) {
             return true;
@@ -716,7 +604,7 @@ static void build_read(lv_obj_t *scr, int arg) {
         snprintf(sub, sizeof sub, "%s%s%s", g.slot == s.selected ? "selected on the Kestrel" : "",
                  g.slot == s.selected && kept ? " \xe2\x80\xa2 " : "", kept ? "replaces the kept one" : "");
         st_label(scr, ST_DETAIL_X, ST_BODY_Y, ST_DETAIL_W, r.name, ST_BODY, sub[0] ? sub : NULL, false);
-        values(scr, &r, true);
+        values(scr, &r);
     }
 }
 

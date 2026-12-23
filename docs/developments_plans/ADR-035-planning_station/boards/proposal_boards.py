@@ -318,14 +318,29 @@ DIALOG_W, DIALOG_H = 640, 400
 DIALOG_X, DIALOG_Y = (1280 - DIALOG_W) // 2, (720 - DIALOG_H) // 2
 D_PAD, D_TITLE_H, D_DETAIL_H, D_BUTTON_H = 16, 80, 160, 96
 D_BUTTON_W = (DIALOG_W - 3 * D_PAD) // 2                  # the two buttons the same size: 296
+D_PLAIN_H = 3 * D_PAD + D_TITLE_H + D_BUTTON_H            # a question that is all in its title
 assert 4 * D_PAD + D_TITLE_H + D_DETAIL_H + D_BUTTON_H == DIALOG_H
 
 DIALOG_PLACES = [("Dialog", f"{DIALOG_W} × {DIALOG_H}", "In the middle of the screen, over the page; the page "
                                                          "behind it blurred, and nothing on it reacts."),
                  ("Title", f"{DIALOG_W - 2 * D_PAD} × {D_TITLE_H}", "What will be done: at most two lines at 32 px."),
-                 ("What is lost", f"{DIALOG_W - 2 * D_PAD} × {D_DETAIL_H}", "What can't be got back: lines at 24 px."),
+                 ("What is lost", f"{DIALOG_W - 2 * D_PAD} × {D_DETAIL_H}", "Only what the title does not already say: lines "
+                                                                       f"at 24 px. Without it the dialog is {D_PLAIN_H} high."),
                  ("Cancel", f"{D_BUTTON_W} × {D_BUTTON_H}", "Leaves everything as it was."),
                  ("Confirm", f"{D_BUTTON_W} × {D_BUTTON_H}", "Red, the same size as Cancel: does it, for good.")]
+
+
+def ask(title, confirm, lost=""):
+    """The dialog itself: its title, what is lost if the title does not say it, Cancel and the red Confirm."""
+    w, h = DIALOG_W - 2 * D_PAD, DIALOG_H if lost else D_PLAIN_H
+    by = h - D_PAD - D_BUTTON_H
+    inner = box(D_PAD, D_PAD, w, D_TITLE_H, stacked([(title, VALUE, "#fff")], pad=0))
+    if lost:
+        inner += box(D_PAD, 2 * D_PAD + D_TITLE_H, w, D_DETAIL_H,
+                     f'<div style="font-size:{BODY}px;line-height:42px;color:{CAPTION}">{lost}</div>')
+    inner += (card(D_PAD, by, D_BUTTON_W, D_BUTTON_H, centred("Cancel", BODY)) +
+              card(2 * D_PAD + D_BUTTON_W, by, D_BUTTON_W, D_BUTTON_H, centred(confirm, BODY, kit.ON), kit.DANGER))
+    return box(DIALOG_X, (720 - h) // 2, DIALOG_W, h, inner, kit.glass())
 
 
 def dialog_screen():
@@ -1020,8 +1035,7 @@ def rifles_framed():
     detail = label(DX, BODY_Y, DW, "6.5cm-140-24", sub="from the Kestrel 5700 • 2 Dec")
     detail += "".join(value_box(DX + (i % 2) * (HALF + 16), BODY_Y + 88 + (i // 2) * 112, HALF, *v)
                       for i, v in enumerate(vals))
-    acts = [("Use this rifle", "", True), ("Add a rifle", "", False), ("Remove", "this rifle", False),
-            ("Removed", "2 rifles", False)]
+    acts = [("Remove", "this rifle", False), ("Add a rifle", "", False), ("Use this rifle", "", True)]
     return screen(rail_actions(acts) + status_lines3() + title_of("Rifles") + find + rows + detail)
 
 
@@ -1034,7 +1048,7 @@ def add_rifle_framed():
 
 
 # The Kestrel's guns in its order as they arrive (about 3 s each), the one selected on it ticked at once; a gun with a
-# kept rifle's name replaces it, the kept one going to Removed.
+# kept rifle's name replaces it.
 KESTREL_GUNS = [("6.5cm-147-24", "838 m/s • zero 100 m", True, True, "kept"),
                 ("22-lapua-mm", "327 m/s • zero 50 m", True, False, ""),
                 ("308-175-20", "830 m/s • zero 100 m", False, False, "kept"),
@@ -1068,18 +1082,16 @@ def rifles_none_framed():
     n = len(kit.RIFLES)
     find = kit.find_box(CONTENT_X, BODY_Y, LIST_ROW_W, "6.8", "none")
     none = label(CONTENT_X + 20, BODY_Y + 112, LIST_ROW_W - 20, "No rifle matches “6.8”", sub=f"{n} rifles in all")
-    acts = [("Show all", f"{n} rifles", True), ("Add a rifle", "", False), ("Removed", "2 rifles", False)]
+    acts = [("Add a rifle", "", False), ("Show all", f"{n} rifles", True)]
     return screen(rail_actions(acts) + status_lines3() + title_of("Rifles") + find + none)
 
 
-def removed_framed():
-    rows = list_rows([(n, l, False, i == 0) for i, (n, l) in enumerate(kit.REMOVED)])
-    detail = label(DX, BODY_Y, DW, "6.5cm-140-26 old barrel", sub="removed 30 Nov")
-    vals = [("Velocity", "861 m/s"), ("Zero", "100 m"), ("Twist", "1:8 in, right"), ("Bullet", "140 gr • 0.264 in")]
-    detail += "".join(value_box(DX + (i % 2) * (HALF + 16), BODY_Y + 88 + (i // 2) * 112, HALF, *v)
-                      for i, v in enumerate(vals))
-    acts = [("Put back", "", True), ("Remove", "for good…", False)]
-    return screen(rail_actions(acts) + status_lines3() + title_of("Removed rifles") + rows + detail)
+def remove_rifle_framed():
+    page_ = rifles_framed()
+    inner = page_[page_.index(">") + 1:page_.rindex("</div>")]
+    return screen(f'<div style="position:absolute;inset:0;filter:blur(6px)">{inner}</div>'
+                  f'<div style="position:absolute;inset:0;background:rgba(0,0,0,0.18)"></div>' +
+                  ask("Remove 6.5cm-140-24?", "Remove"))
 
 
 def change_framed():
@@ -1138,7 +1150,7 @@ def B5():
                     kestrel_read_framed()), top=48) +
             row(col(1280, frame_label("FROM KESTREL LiNK: THE STATION WAITS AS A KESTREL 5700"), link_wait_framed()),
                 top=48) +
-            row(col(1280, frame_label("REMOVED RIFLES"), removed_framed()), top=48))
+            row(col(1280, frame_label("REMOVE ASKS FIRST, THE RIFLE IN USE TOO"), remove_rifle_framed()), top=48))
 
 
 B7_TITLE = "35.7 Changing a stage at the match"
@@ -1632,7 +1644,7 @@ def rifle_life_framed():
     detail = label(DX, BODY_Y, DW, kit.RIFLE, sub="trued 18 Dec, from a match's calls")
     detail += "".join(value_box(DX + (i % 2) * (HALF + 16), BODY_Y + 88 + (i // 2) * 112, HALF, *v)
                       for i, v in enumerate(vals))
-    acts = [("Add a rifle", "", False), ("Remove", "this rifle", False), ("Removed", "2 rifles", False)]
+    acts = [("Remove", "this rifle", False), ("Add a rifle", "", False)]
     return screen(rail_actions(acts) + status_lines3() + title_of("Rifles") + find + rows + detail)
 
 
@@ -1717,7 +1729,7 @@ FIRST_TREE = ttree(
        k="page", board="35.13"),
     tn("Weather", kit.tch("Kestrel", "By hand", note="the values; the wind's dial; in use over 2 · 5 · 10 min"),
        k="root", board="35.4"),
-    tn("Rifles", rail_of("Use this rifle", "Add a rifle", "Remove", "Removed", main="Use this rifle") +
+    tn("Rifles", rail_of("Remove", "Add a rifle", "Use this rifle", main="Use this rifle") +
        kit.tch(note="found by typing; the open one's values beside it, as its Kestrel sent them"),
        tn("Add a rifle", kit.tch("Kestrel 5700", "Kestrel LiNK"),
           tn("Kestrel 5700", rail_of("Keep", main="Keep") + kit.tch(note="its guns as they arrive; tap to tick"), k="page"),
@@ -1726,7 +1738,6 @@ FIRST_TREE = ttree(
        tn("True it", rail_of("Keep", "Not now", main="Keep") + kit.tch(note="from one range, guided"),
           k="page", board="35.16"),
        tn("The log", kit.tch(note="matches, practice, truing, by date"), k="todo", board="35.17 proposal"),
-       tn("Removed", rail_of("Put back", "Remove for good", main="Put back"), k="page", cond=True),
        k="root", board="35.5"),
     tn("Settings", kit.tch(note="the groups a list, the open one beside it"),
        tn("Links", kit.tch(note="the rifle; the Kestrel"),
@@ -2490,14 +2501,7 @@ def corner_page(rows, over=None):
 
 def ask_off():
     """What can't be undone at a tap asks first, as everywhere (35.18's dialog)."""
-    x, y, w = D_PAD, D_PAD, DIALOG_W - 2 * D_PAD
-    by = DIALOG_H - D_PAD - D_BUTTON_H
-    inner = (box(x, y, w, D_TITLE_H, stacked([("Switch off?", VALUE, "#fff")], pad=0)) +
-             box(x, y + D_TITLE_H + D_PAD, w, D_DETAIL_H, f'<div style="font-size:{BODY}px;line-height:42px;color:{CAPTION}">'
-                                                          f'Its power button starts it again.</div>') +
-             card(x, by, D_BUTTON_W, D_BUTTON_H, centred("Cancel", BODY)) +
-             card(x + D_BUTTON_W + D_PAD, by, D_BUTTON_W, D_BUTTON_H, centred("Switch off", BODY, kit.ON), kit.DANGER))
-    return box(DIALOG_X, DIALOG_Y, DIALOG_W, DIALOG_H, inner, kit.glass())
+    return ask("Switch off?", "Switch off", "Its power button starts it again.")
 
 
 BIG = 140                               # the answer's digits: plex_140, the running clock's (35.15)

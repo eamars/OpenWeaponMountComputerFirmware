@@ -418,8 +418,9 @@ The boards:
   drawn for a Kestrel's readings now and then, and for a wind meter's every second.
 - **35.5 Rifles:** each as a Kestrel sent it, from a Kestrel 5700 or the Kestrel LiNK app, as the unit takes one
   (ADR-027 steps 5 and 6), its values read only: a rifle is changed on the Kestrel and read again (the owner,
-  2026-12-21). Any number, kept on the card, found by typing and sorted by use; Remove that can be undone, from a
-  Removed list. Until 2026-12-21 a rifle was also typed or taken from a file, its values edited in place, with
+  2026-12-21). Any number, kept on the card, found by typing and sorted by use; Remove
+  deletes one, the one in use too, and asks first, as on the unit (the owner, 2026-12-23; until then it went to a
+  Removed list with Put back, which nobody had asked for). Until 2026-12-21 a rifle was also typed or taken from a file, its values edited in place, with
   Duplicate and Rename.
 - **35.6 Loading a match** is Targets since 2026-12-23 (35.30).
 - **35.7 Changing a stage at the match:** a target pulled, its shots moved or more added, as the match director says,
@@ -673,7 +674,7 @@ How the screens are made for it:
   gesture: no swipe, long press, drag or double tap. A list scrolls by its arrows and by the keys as well as by a
   finger.
 - **Rain on the screen:** a drop can read as a tap. So no single tap or key loses anything: every action is undone by
-  another (Put back, Clear, a range kept until Enter), or asks first (As printed, Delete this rifle).
+  another (Clear, a range kept until Enter), or asks first (As printed, Remove).
   Sending to the rifle loses nothing either: the unit takes the stage only on Pull.
 - **Rain in the keyboard:** water across its matrix can press keys by itself. A key held for 10 s (no key needs that)
   or presses faster than a thumb make the station stop reading the keyboard; it says so and the keypad opens. It reads
@@ -910,9 +911,9 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   in steps, at no fixed pace. A wind meter on a tripod gives speed and bearing every second (the Calypso CMI1086:
   ultrasonic, 1 Hz over Bluetooth, its protocol not open). One view serves both: a dial of where each reading came
   from and a strip of speed, readings never joined, and the wind in use says how many readings it averages.
-- **Rifles without a limit** (35.5): kept as one file each on the card; Remove moves a rifle to `rifles/removed/`,
-  from which Put back restores it; only Remove for good, there, deletes, and asks first (Apple: no question for what
-  can be undone, a question for what can't).
+- **Rifles without a limit** (35.5): kept as one file each on the card. Remove is a plain button, the furthest from the
+  page's next step; it asks "Remove TAC22-16?" and deletes. A press by mistake is met by the button's place and the
+  question, not by an undo; and a question says nothing its title already says (the owner, 2026-12-23).
 - **No words that explain the screen** ("6 at most", "tap one to change it"): those are the boards' notes.
 - **Checked by the board script:** every word on every screen of the boards and of the 48 real files' renders is
   measured in Chrome; one under 24 px, or cut or spilling out of its box, is counted on the board's line.
@@ -1063,7 +1064,6 @@ matches/<date>_<name>/plan.json     what the shooter added to it: ranges, each t
 rifles/<name>.json                  a rifle: the Kestrel's 430-byte record, which is the rifle, and its values as
                                     read from it, for reading only; where it came from, when it was last used; one
                                     file each, no limit
-rifles/removed/<name>.json          a rifle removed, until Put back or Remove for good
 matches/removed/<name>.<time>/     a match removed or replaced by a corrected edition, with its pictures and
                                     record, until Put back
 agent.md  match.schema.json         the agent's guide and the match file's format, as the firmware has them
@@ -1221,7 +1221,7 @@ The boards name these, but draw no screen for them, so they are not built: each 
 - **Words typed:** Rename (35.5, until 2026-12-21), on the screen's text keyboard. The change's reason is a choice of four, the last
   "Other" (it read "Other: type it" until 2026-12-20, when nothing could be typed there).
 - **Add a rifle** (35.5): from a Kestrel 5700 or the Kestrel LiNK app (typed and a file on the card until 2026-12-21).
-- **The question before what can't be undone:** Remove for good (35.5) and As printed (35.7) ask first; neither
+- **The question before what can't be undone:** Remove (35.5) and As printed (35.7) ask first; neither
   asks yet, and As printed puts the stage back at once. Both ask since step 4d, in 35.18's dialog.
 
 ### 4d. The screens again, in 35.18's frame
@@ -1417,8 +1417,8 @@ Built before the Tab5 came (2026-12-21), proven on a PC and, for the shared code
   emulator. On the station it runs in phone mode, its controller the C6's over ESP-Hosted; whether the C6's firmware
   carries Bluetooth is seen on the first Tab5.
 - **Add a rifle, Kestrel 5700 and Kestrel LiNK** as 35.5 draws them. With no Kestrel picked, the Kestrel 5700 page
-  first lists the Kestrels near to pick from, which no board draws yet. The app's Override moves the kept rifles to
-  Removed rifles, where the unit clears its six.
+  first lists the Kestrels near to pick from, which no board draws yet. The app's Override takes the
+  place of the kept rifles, as on the unit.
 
 **The station's own hardware** (the owner, 2026-12-21). What M5Stack's own library has for the Tab5, on its internal
 I2C bus: the INA226 at 0x41 with a 5 mOhm shunt, the RX8130CE clock at 0x32, the second I/O expander at 0x44 (the

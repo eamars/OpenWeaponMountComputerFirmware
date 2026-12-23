@@ -850,7 +850,7 @@ STATION_SAY = {
             "over 2, 5 or 10 minutes.",
         "35.5_station_rifles":
             "Bring your rifles from the Kestrel 5700 or Kestrel LiNK, as many as you like ♪ Type to find one. "
-            "Removed one by mistake? Put it back.",
+            "Before one goes, I ask.",
         "35.12_station_settings":
             "My own settings: the list on the left, the open one beside it ♪ My skin is in <b>Screen</b>: "
             "Standard, Claude or DeepSeek.",
@@ -943,8 +943,8 @@ STATION_SAY = {
             "Where my weather comes from, and the wind of the last ten minutes~ The wind I use is taken over 2, 5 "
             "or 10 of them ♡",
         "35.5_station_rifles":
-            "Bring rifles from your Kestrel 5700 or Kestrel LiNK, as many as you like~ Type to find one, and a "
-            "removed rifle can always come back ♡",
+            "Bring rifles from your Kestrel 5700 or Kestrel LiNK, as many as you like~ Type to find one. I ask "
+            "before one goes ♡",
         "35.12_station_settings":
             "My settings: the list on the left, the open one beside it~ Pick my skin in <b>Screen</b>: "
             "Standard, Claude or DeepSeek ♡",
