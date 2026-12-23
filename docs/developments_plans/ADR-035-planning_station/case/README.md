@@ -28,6 +28,8 @@ battery's details are judged from its photos, and marked so too.
 | NP-F550 | FB-NP-F550-B specification (in M5Stack's battery report): its mechanical drawing and photos | 70.4 × 38.4 × 20.5 (± 0.2); the end's D shape; the contacts, Ø2.5; the latch notch, 32.75 from the contact end |
 | Keyboard | M5Stack's size drawing (`a164-Tab5-Keyboard.pdf`, vector, 1:1), its page | 128 × 59.4 × 13.19; every key; the body's profile (9.8, a 45° chamfer, 12 next to the Tab5, two feet); the latch arms, the two pegs, the 2 × 5 header; the speaker's openings; the screw holes |
 | Keyboard | M5Stack's mesh (`A164_Tab5_Keyboard/Structures/Tab5_Keyboard.stl`) | an older keyboard; where it sits against the Tab5 |
+| Tab5 | M5Stack's square-on product pictures, its page (2026-12-21) | the screen's active area across (its front, `C145_02`), the power button's cap and opening (its left edge) |
+| Keyboard | M5Stack's square-on top picture, its page (`A164` picture 7) | its two RGB LEDs, under the bottom row's 2nd and 3rd keys |
 | GNSS module | M5Stack's size drawing (`M135-and-M146-model-size-GNSS-1.pdf`, vector, 1:1), its page | 54 × 54, R5; the body 6.6 and the plate on its pin side 1.0; the M3 and M2 holes; the 2 × 15 header and its pins; the SMA and its bracket; the notch and holes in its left side |
 
 ## How it is built
@@ -53,8 +55,8 @@ long edge, y runs 0 to 80 from the bottom edge (the keyboard's) to the top edge 
 
 | Where | What |
 |---|---|
-| Front | the screen's active area (110.7 × 62.3), the camera (Ø5, right of the screen), two microphones (top) |
-| Left edge | Port A, the 3.5 mm jack, USB-C, USB-A, the power button |
+| Front | the screen's active area (110.7 × 62.3, centred at x 63.8), the camera (Ø5, right of the screen), two microphones (top) |
+| Left edge | Port A, the 3.5 mm jack, USB-C, USB-A, the power button (its cap 7.2 × 7.2, 0.6 out of the edge) |
 | Bottom edge | Ext.Port1 (the keyboard's 2 × 5) and the two holes for its pegs, the microSD, the 1/4"-20 tripod nut, the speaker; all behind the keyboard |
 | Top edge | the two MMCX antenna ports, a pair of openings no source names, the battery's end |
 | Right edge | a slot beside the battery's release button, its purpose not known |
@@ -119,11 +121,12 @@ For a measurement on a real Tab5, keyboard and module:
 - The keyboard: the depth of its M3 holes (marked 2) and of its M2 screws' holes (marked 1); where the back set of its
   speaker openings ends (11 from the front, judged); two 12 × 1 slots on its mating edge and a 12 mm slot on its back
   over the Tab5's tripod nut, not modelled since their depth is not drawn. The rows of bars between its keys are drawn
-  as lines with no height in its side view, so they are not modelled. Its LEDs are not on the drawing.
+  as lines with no height in its side view, so they are not modelled. Its LEDs are not on the drawing: they are placed
+  from its top picture, to about 0.3.
 - The GNSS module: the steps in its pin-side plate are simplified to one plate, and the lid's M2 counterbores are left
   out; both face only the Tab5 or the lid's own screws.
-- Sizes read off a picture's pixels (the Tab5's screen area, the battery's undimensioned details) are good to about
-  0.3. For a fit, measure the real part.
+- Sizes read off a picture's pixels (the Tab5's screen area and power button, the battery's undimensioned details) are
+  good to about 0.3. For a fit, measure the real part.
 
 ## The case (2026-12-18)
 

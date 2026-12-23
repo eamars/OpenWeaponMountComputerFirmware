@@ -21,11 +21,13 @@ import math
 import os
 
 # ---- KIT: the kit's numbers still to measure (plan.md, Not known yet) -----------------------------------------------
-SCREEN = (5.9, 8.85, 116.6, 71.15)      # the active area, from M5Stack's drawing
+SCREEN = TAB5_SCREEN                    # the active area (the parts' builder)
 KEY_FIELD = (4.5, -47.13, 123.5, -4.87)  # round the keys, 1.0 outside them (the keyboard's drawing)
 TAB5_SCREW_DEPTH = 3.0                  # how far an M3 goes into a Tab5 back screw hole: at least 3 assumed (not given)
 KEYBOARD_SCREW_DEPTH = 3.0              # the same, into the keyboard's M3 holes
-POWER_BUTTON = (68.0, -6.6)             # the Tab5's power button: its centre (y, z) on the left edge
+POWER_BUTTON = TAB5_POWER_BUTTON        # the Tab5's power button: its centre (y, z) on the left edge (the parts')
+POWER_BUTTON_PROUD = TAB5_POWER_BUTTON_PROUD     # how far its cap stands out of the edge
+POWER_BUTTON_CAP = TAB5_POWER_BUTTON_OPENING     # the outline the wall's recess clears: its opening, round the cap
 USB_C = (40.0, -8.5)                    # the USB-C port's centre (y, z) on the left edge
 SMA = (61.0, -15.85)                    # the GNSS module's SMA axis (x, z), through the top edge
 ANTENNA = 'outside'                     # 'outside': an SMA bulkhead hole in the top wall; 'inside': no hole
@@ -39,13 +41,15 @@ SIDE_GAP = 0.6          # wall to the kit's sides: still open at 0.7% shrink
 FOAM_GAP = 0.6          # skin to the kit's face: a 1.0 foam strip squeezed to 0.6
 SCREEN_MARGIN = 1.0     # the screen's opening outside the active area: still clear at full shrink and screw play
 CAMERA_MARGIN = 1.0     # the camera's opening, a side, past its Ø5 window
+LED_MARGIN = 0.5        # the LEDs' notch past their light, a side
 MIC_HOLE = 1.5          # each microphone's hole, over its Ø1 port
 BLOCK_GAP = 0.2         # the back cover's block to the housing's walls (printed to printed)
 BACK_GAP = 0.2          # the block's top to the kit's back, outside the lands
 BATTERY_GAP = 0.6       # round the battery (its drawing: ±0.2)
 GNSS_GAP = 0.3          # round the GNSS module
 TONGUE_GAP = 0.2        # the tongue in its groove, a side
-BUTTON_GAP = 0.2        # the power button's inner face to the Tab5's side: its dead travel
+BUTTON_GAP = 0.2        # the power button's inner face to the Tab5's button: its dead travel
+BUTTON_CLEAR = 0.3      # the wall's recess round the Tab5's button, a side
 DOOR_GAP = 0.1          # the USB-C door's edge in its pocket, a side
 PLUG_FIT = 0.05         # the door's plug over the opening, a side: a light press fit in TPU
 KEY_GAP = 0.15          # the back cover's key in the antenna slot, a side
@@ -73,6 +77,9 @@ FRONT_CHAMFER = 1.5     # 45°, round the front edge (on the bed)
 OPENING_CHAMFER = 0.8   # 45°, round the screen's and the keys' openings
 BACK_CHAMFER = 1.5      # 45°, round the back (on the bed), as the front
 REVEAL = 0.4            # the V at the parting line: a 45° chamfer on each half's outer edge
+BUTTON_IN = -POWER_BUTTON_PROUD - BUTTON_GAP   # the power button's inner face: -0.8, its bed (it prints on it)
+BUTTON_FLANGE = 1.0     # the power button's flange, 5 layers
+BUTTON_SEAT = BUTTON_IN - BUTTON_FLANGE         # where the flange seats in the wall's recess: -1.8, 1.2 of wall outside it
 
 # Screws. The kit to the back cover: six M3 into the Tab5's own back screw holes, two into the keyboard's; their
 # heads (socket, Ø5.5) in Ø6.0 counterbores at the back (the owner's fit: smooth, clear enough). The housing to the
@@ -308,18 +315,29 @@ def front_housing():
     room = rect(-SIDE_GAP, -52 - SIDE_GAP, 128 + SIDE_GAP, 80 + SIDE_GAP, R_ROOM)
     prism(c, 'Room for the kit', 'z', PART - 0.1, FOAM_GAP, [room], CUT, [h])
     chamfer_face_loops(c, h, PART, REVEAL, 'outer')
-    # The front: the screen's, the keys', the camera's and the microphones' openings, chamfered; the grille over the keyboard's speaker slot.
+    # The front: one opening over the screen and the keys, the camera's and the microphones' openings, chamfered. The
+    # keyboard butts against the Tab5, so no strip of skin is kept between screen and keys: the opening runs on across
+    # the Tab5's bottom bezel and the keyboard's top band, its speaker slot included. It is symmetric about the case's
+    # middle: over the keyboard as wide as the keys; over the Tab5, from the seam up, as wide as the screen and
+    # SCREEN_MARGIN past it on the side where it is nearer the edge, so no bezel shows beside it. The camera's opening
+    # would leave under 1 mm of skin beside the screen's, so it is a lobe of it: a slot from the screen's edge, round
+    # at the camera's end. A notch below the keys lets the keyboard's two LEDs show.
     m = SCREEN_MARGIN
-    scr = rect(SCREEN[0] - m, SCREEN[1] - m, SCREEN[2] + m, SCREEN[3] + m, 2.0)
-    front = [scr, rect(*KEY_FIELD, 2.0)]
+    mid = (X0 + X1) / 2
+    half = max(mid - (SCREEN[0] - m), SCREEN[2] + m - mid)
+    keys = rect(mid - (mid - KEY_FIELD[0]), KEY_FIELD[1], mid + (mid - KEY_FIELD[0]), 0.0, 2.0)
+    scr = rect(mid - half, -3.0, mid + half, SCREEN[3] + m, 2.0)   # its bottom corners inside the keys' part
+    front = [keys, scr]
     if OPEN_CAMERA:
-        front.append(('circle', CAMERA[0], CAMERA[1], CAMERA[2] + 2 * CAMERA_MARGIN))
+        cx, cy, cd = CAMERA
+        r = cd / 2 + CAMERA_MARGIN
+        front.append(rect(mid + half - 1.0, cy - r, cx + r, cy + r, r - 0.01))
+    lx0, lx1 = KEYBOARD_LEDS[0] - 2.0 - LED_MARGIN, KEYBOARD_LEDS[-1] + 2.0 + LED_MARGIN
+    front.append(rect(lx0, -52 + 2.0 - LED_MARGIN, lx1, KEY_FIELD[1] + 1.0, 1.0))
     if OPEN_MICS:
         front += [('circle', x, y, MIC_HOLE) for x, y in MICS]
     prism(c, 'Screen opening', 'z', FOAM_GAP - 0.1, FRONT + 0.1, front, CUT, [h])
     chamfer_face_loops(c, h, FRONT, OPENING_CHAMFER, 'inner')
-    prism(c, 'Speaker grille', 'z', FOAM_GAP - 0.1, FRONT + 0.1,
-          [rect(91.0 + 4.2 * i, -2.0, 93.0 + 4.2 * i, -0.2, 0.9) for i in range(5)], CUT, [h])
     # What holds it to the back cover (FASTENING).
     if FASTENING == 'wall_screws':
         prism(c, 'Housing screw holes', 'z', PART - 0.1, PART + TAP_DEPTH,
@@ -355,10 +373,13 @@ def front_housing():
     ny = uy - 9.6
     prism(c, 'USB-C door nail notch', 'x', X0 - 0.1, X0 + 0.8,
           [('poly', [(ny - 1.4, uz), (ny, uz - 1.4), (ny + 1.4, uz), (ny, uz + 1.4)])], CUT, [h])
-    # The power button: a rounded hole, and the recess on the inside for the cap's flange.
+    # The power button: a rounded hole, and the recess on the inside for the cap's flange. The Tab5's own button
+    # stands into the recess, so the recess clears its outline by BUTTON_CLEAR a side; R1.5 clears its ~R1 corners.
     by, bz = POWER_BUTTON
-    prism(c, 'Power button hole', 'x', X0 - 0.1, -1.4, [rect(by - 3.4, -8.6, by + 3.4, -4.6, 1.9)], CUT, [h])
-    prism(c, 'Power button recess', 'x', -1.4, w_out + 0.1, [rect(by - 3.9, -9.8, by + 3.9, -3.4, 2.5)], CUT, [h])
+    prism(c, 'Power button hole', 'x', X0 - 0.1, BUTTON_SEAT, [rect(by - 3.4, -8.6, by + 3.4, -4.6, 1.9)], CUT, [h])
+    ry, rz = POWER_BUTTON_CAP[0] / 2 + BUTTON_CLEAR, POWER_BUTTON_CAP[1] / 2 + BUTTON_CLEAR
+    prism(c, 'Power button recess', 'x', BUTTON_SEAT, w_out + 0.1, [rect(by - ry, bz - rz, by + ry, bz + rz, 1.5)], CUT,
+          [h])
     # The antenna's SMA bulkhead: a U-slot from the parting line, so the housing goes on over the adapter already
     # screwed to the module; the back cover's key fills the slot below the adapter, the bulkhead's nut covers it.
     if ANTENNA == 'outside':
@@ -376,7 +397,6 @@ def front_housing():
             return 0     # the USB-C opening, both its mouths: the door's plug presses in it the whole way
         return None
     soften(c, h, [
-        ('Speaker grille mouth', 0.4, lambda m, n1, n2, e: _near(m[2], FRONT) and 90 < m[0] < 112 and -2.2 < m[1] < 0),
         ('Power button hole', 0.3, lambda m, n1, n2, e: _near(m[0], X0) and 60 < m[1] < 73 and -13.6 < m[2] < -3.2),
         # the door pocket's rim, its nail notch left as cut (its edges are too short to chamfer)
         ('Door pocket rim', 0.3, lambda m, n1, n2, e: _near(m[0], X0) and 28 < m[1] < 56 and -13.6 < m[2] < -3.2
@@ -508,12 +528,12 @@ def usb_c_door():
 
 
 def power_button():
-    """A cap flush in the wall; its flange inside, in the wall's recess, held there by the kit."""
+    """A cap flush in the wall; its flange inside, in the wall's recess, kept there by the Tab5's button BUTTON_GAP off it."""
     c = component('Case power button (TPU 95A)')
     by, bz = POWER_BUTTON
-    k = prism(c, 'Case power button (TPU 95A)', 'x', -1.4, -BUTTON_GAP, [rect(by - 3.7, -9.6, by + 3.7, -3.6, 2.3)])[0]
-    prism(c, 'Cap', 'x', X0, -1.4, [rect(by - 3.25, -8.45, by + 3.25, -4.75, 1.75)], JOIN, [k])
-    chamfer_face_loops(c, k, -BUTTON_GAP, 0.4, 'outer', 'x')
+    k = prism(c, 'Case power button (TPU 95A)', 'x', BUTTON_SEAT, BUTTON_IN, [rect(by - 3.7, -9.6, by + 3.7, -3.6, 2.3)])[0]
+    prism(c, 'Cap', 'x', X0, BUTTON_SEAT, [rect(by - 3.25, -8.45, by + 3.25, -4.75, 1.75)], JOIN, [k])
+    chamfer_face_loops(c, k, BUTTON_IN, 0.4, 'outer', 'x')
     chamfer_face_loops(c, k, X0, 0.3, 'outer', 'x')   # the cap's face, flush in the wall
     look(k, *TPU)
     return k

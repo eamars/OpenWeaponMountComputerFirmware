@@ -159,6 +159,19 @@ def fillet_face_edges(comp, body, z, radius):
 
 # ---- the Tab5 -----------------------------------------------------------------------------------------------------
 
+# The screen's active area (x0, y0, x1, y1): 110.7 x 62.3 (a 5" 16:9 panel). Across, centred at x 63.8: M5Stack's
+# square-on front picture (C145_02, 6.76 px/mm) and the owner's look at a real Tab5 agree on that centre; the
+# drawing's pixels had it 2.55 nearer the ports. In height, centred (the drawing; the picture agrees to 0.6).
+TAB5_SCREEN = (63.8 - 110.7 / 2, 40.0 - 62.3 / 2, 63.8 + 110.7 / 2, 40.0 + 62.3 / 2)
+# The power button on the left edge: its centre (y, z); its cap 7.2 x 7.2, R1, standing 0.6 out of the edge (a real
+# one); its opening round it 7.8 x 8.1. Sizes from M5Stack's square-on picture of the edge (9.6 px/mm, to about 0.3);
+# the mesh's opening, 8 x 6.75, is too short for that cap and is not used.
+TAB5_POWER_BUTTON = (68.0, -6.6)
+TAB5_POWER_BUTTON_CAP = (7.2, 7.2, 1.0)
+TAB5_POWER_BUTTON_PROUD = 0.6
+TAB5_POWER_BUTTON_OPENING = (7.8, 8.1)
+
+
 def tab5():
     c = component('Tab5')
     # Outline: 128 x 80 x 12, R4 corners (drawing). Front edge R0.5 (drawing); the back edge is left square, since
@@ -167,10 +180,9 @@ def tab5():
     fillet_face_edges(c, body, 0, 0.5).name = 'Front edge R0.5'
     tb = [body]
 
-    # Front. The screen's active area, read off the drawing's pixels (to about 0.3 mm): 110.7 x 62.3 (a 5" 16:9
-    # panel), 5.9 from the left edge, centred in height. The camera, Ø5, 4.45 from the right edge at mid height; the
+    # Front. The screen's active area (TAB5_SCREEN). The camera, Ø5, 4.45 from the right edge at mid height; the
     # two microphones, Ø1, 3 below the top edge at x 23.5 and 57.2 (drawing).
-    scr = ('rect', 5.9, 8.85, 116.6, 71.15)
+    scr = ('rect',) + TAB5_SCREEN
     prism(c, 'Screen recess', 'z', 0, -0.2, [scr], CUT, tb)
     look(prism(c, 'Screen (active area)', 'z', -0.2, 0, [scr])[0], 'Screen, light', (160, 190, 225))
     prism(c, 'Camera', 'z', 0, -1, [('circle', 123.55, 40, 5)], CUT, tb)
@@ -203,14 +215,19 @@ def tab5():
     prism(c, 'Windows in the back plate', 'z', -12.5, -10.0, [('rect',) + w for w in windows], CUT, tb)
 
     # Left edge (x = 0), from the mesh; names from M5Stack's pin map and drawing. Openings that reach the back are
-    # notches open to it, as in the mesh.
+    # notches open to it, as in the mesh. The power button's opening is from its picture (TAB5_POWER_BUTTON_OPENING).
+    (by, bz), (bw, bh) = TAB5_POWER_BUTTON, TAB5_POWER_BUTTON_OPENING
     left = [('Port A (HY2.0-4P)', 8.75, 19.25, -12.5, -6.75),
             ('3.5 mm jack', 24.25, 29.75, -12.5, -6.5),
             ('USB-C', 35.75, 44.25, -9.75, -7.25),
             ('USB-A', 48.25, 61.75, -12.5, -5.25),
-            ('Power button', 64.0, 72.0, -10.0, -3.25)]
+            ('Power button', by - bw / 2, by + bw / 2, bz - bh / 2, bz + bh / 2)]
     for name, y0, y1, z0, z1 in left:
         prism(c, name, 'x', -1, 3, [('rect', y0, z0, y1, z1)], CUT, tb)
+    # The power button's cap in its opening, standing out of the edge (TAB5_POWER_BUTTON_*).
+    cw, ch, cr = TAB5_POWER_BUTTON_CAP
+    look(prism(c, 'Power button cap', 'x', -TAB5_POWER_BUTTON_PROUD, 2,
+               [('rect', by - cw / 2, bz - ch / 2, by + cw / 2, bz + ch / 2, cr)])[0], 'Tab5 shell, light', (214, 214, 222))
     # The keyboard's latch: a groove 3 deep up each side, as far as the slit its hook catches (6 to 7.5 up).
     prism(c, 'Keyboard latch groove, left', 'x', -1, 3.1, [('rect', -1, -9.05, 7.5, -2.95)], CUT, tb)
     prism(c, 'Keyboard latch groove, right', 'x', 129, 124.9, [('rect', -1, -9.05, 7.5, -2.95)], CUT, tb)
@@ -350,6 +367,9 @@ def gnss():
 
 # ---- the keyboard -------------------------------------------------------------------------------------------------
 
+KEYBOARD_LEDS = (17.25, 25.75)   # the two LEDs' centres across (x), under the bottom row's 2nd and 3rd keys
+
+
 def keyboard():
     c = component('Tab5 Keyboard')
     # M5Stack's size drawing is a 1:1 vector sheet (A2), so every size here is read off its lines to 0.01. The
@@ -398,6 +418,13 @@ def keyboard():
     for b in prism(c, 'Keys', 'z', 0, 1.2, keys):
         look(b, 'Keys, light', (248, 248, 244))
     keep_out(c, 'keys', 'z', 1.2, 10, [('rect', 4.5, k(4.87), 123.5, k(47.13))])
+    # Two RGB LEDs under the bottom row's 2nd and 3rd keys, 3.0 above the bottom edge: their light 4.0 x 2.0 (M5Stack's
+    # square-on top picture, A164 picture 7, 7.0 px/mm; its keys land on the drawing's to 0.1). Not on the drawing.
+    leds = [('rect', x - 2.0, k(2.0), x + 2.0, k(4.0)) for x in KEYBOARD_LEDS]
+    prism(c, 'LED windows', 'z', -0.2, 0, leds, CUT, [body])
+    for b in prism(c, 'LEDs', 'z', -0.2, 0, leds):
+        look(b, 'LEDs', (255, 120, 120))
+    keep_out(c, 'LEDs', 'z', 0, 10, leds)
     keep_out(c, 'speaker slot', 'z', 0, 10, [('rect', 90.19, -1.32, 111.01, -0.81)])
 
 

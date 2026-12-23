@@ -65,7 +65,7 @@ Every step is done face down, on a soft cloth: the front housing is the tray the
 ![1. The housing face down; the button cap from inside, the door from outside](assembly_1_housing.png)
 
 1. **The housing.** Lay it face down. Stick the foam strip (closed cell, 1.0 thick, 4 wide) on the inside of the
-   skin, round the screen's opening and round the keys' opening. Press the power button's cap into its hole from
+   skin, round the one opening over the screen and the keys. Press the power button's cap into its hole from
    inside, its flange in the recess. Push the USB-C door's pin through its hole from outside until the knob pops
    through; press the plug home.
 
@@ -93,7 +93,7 @@ Every step is done face down, on a soft cloth: the front housing is the tray the
 
 4. **Into the housing.** Hold the kit by its cover, face down, and lower it into the housing: the USB-C port to the
    door's side, the adapter into the top wall's slot. The cover's tongue-groove meets the housing's tongue, its key
-   drops into the slot under the adapter. The kit's side holds the button's flange in place.
+   drops into the slot under the adapter. The Tab5's own button, 0.2 mm off it, keeps the button's flange in place.
 
 ![5. Closed: six screws into the housing](assembly_5_closed.png)
 
@@ -111,13 +111,13 @@ Each opening of the kit, and what each option does with it. Closed means a solid
 
 | Opening | Kept in the field? | Splash-resistant (built) | Sealed (explored) |
 |---|---|---|---|
-| Screen | Yes | Opening 1.0 mm outside the active area each side, a 0.8 mm 45° chamfer and R2 corners; a closed-cell foam strip (1.0 thick) on the black border, so no gap shows and no dust gets under | The same, the foam squeezed 40% as the seal |
-| Keys | Yes | One opening round the key field, R2 corners, the foam strip round it; the keys stand 1.2 mm proud of the keyboard, the housing's face 2.2: the keys sit 1.0 below it, guarded (the skin thinned there if gloves need it) | A TPU 95A skin over the keys, 0.6 mm, a pocket over each key; its flange held between the housing and the keyboard's frame |
-| Keyboard's speaker slot | Its sound | A grille of five slots in the skin above it | The grille, with an adhesive acoustic membrane (ePTFE, IP67) behind it |
+| Screen | Yes | Opening 1.0 mm outside the active area each side, a 0.8 mm 45° chamfer and R2 corners; the camera's opening a lobe of it (the skin between them would be under 1 mm); a closed-cell foam strip (1.0 thick) on the black border, so no gap shows and no dust gets under | The same, the foam squeezed 40% as the seal |
+| Keys | Yes | The screen's opening runs on over the key field (the keyboard butts against the Tab5, so no strip of skin is kept between them), symmetric about the case's middle: as wide as the keys over the keyboard, stepping in at the seam to the screen's width, R2 corners, the foam strip round it; a notch below it over the keyboard's two LEDs; the keys stand 1.2 mm proud of the keyboard, the housing's face 2.2: the keys sit 1.0 below it, guarded (the skin thinned there if gloves need it) | A TPU 95A skin over the keys, 0.6 mm, a pocket over each key; its flange held between the housing and the keyboard's frame |
+| Keyboard's speaker slot | Its sound | Open, inside the opening over the screen and the keys | An adhesive acoustic membrane (ePTFE, IP67) over it |
 | USB-C | Yes, to charge | Flush TPU door: a rounded plug pressed into a rounded opening (0.05 mm a side), its face flush in a 1.2 mm pocket with 45° sides, a diamond nail notch at its end; a pin at its other end through the wall, a knob behind it, so open it hangs beside the port and is never lost | The same door, its plug 0.3 mm larger than the opening all round: TPU takes the interference |
-| Power button | Yes | A TPU cap flush in the wall, its inside 0.2 mm off the Tab5's button; its flange, 0.3 mm wider than the hole, held inside by the kit | The same, its flange squeezed as a gasket |
+| Power button | Yes | A TPU cap flush in the wall, its inside 0.2 mm off the Tab5's button (which stands 0.6 mm out of the Tab5's edge); its flange, 0.3 mm wider than the hole, kept inside by that button; the wall's recess clears the Tab5's button by 0.3 mm a side | The same, its flange squeezed as a gasket |
 | Port A, jack, USB-A | No | Closed | Closed |
-| Microphones, camera | Yes (the ADR keeps them open) | Two Ø1.5 holes over the microphones; a Ø7 opening round the camera's Ø5 window, 1.0 past it each side; both with the screen's 0.8 mm 45° chamfer. `OPEN_MICS` and `OPEN_CAMERA` close them | The microphones under an adhesive acoustic membrane (ePTFE), as the speaker; the camera behind a clear window bonded in the opening |
+| Microphones, camera | Yes (the ADR keeps them open) | Two Ø1.5 holes over the microphones; a Ø7 end to the screen's opening round the camera's Ø5 window, 1.0 past it; both with the screen's 0.8 mm 45° chamfer. `OPEN_MICS` and `OPEN_CAMERA` close them | The microphones under an adhesive acoustic membrane (ePTFE), as the speaker; the camera behind a clear window bonded in the opening |
 | MMCX ports | No | Closed | Closed |
 | GNSS antenna | Inside or out | Either way below: outside, a U-slot under the bulkhead, filled by the back cover's key | The same, the bulkhead's O-ring |
 | microSD, tripod nut, battery | No | Inside | Inside |
@@ -125,7 +125,7 @@ Each opening of the kit, and what each option does with it. Closed means a solid
 | Screw holes | | Counterbores, open | The kit's eight screws with bonded sealing washers; the housing's six side screws with a dab of sealant under their heads |
 | Breathing | | The drains | An adhesive ePTFE vent on the back: a sealed box must breathe, or it pumps water in as it warms and cools |
 
-**Water that gets in drains out** (splash-resistant): it enters at the keys and the grille, runs down the gaps
+**Water that gets in drains out** (splash-resistant): it enters at the keys and the seam between the Tab5 and the keyboard, runs down the gaps
 inside to the parting line. Four drain slots, 1.9 × 8 mm, sit in the reveal at the parting line, two at the bottom
 edge's corners (held in the hands, the lowest point) and two at the top corners (lying on its back). In the reveal they
 hardly show. Outside, the screen's recess is 1.6 mm deep with
@@ -175,7 +175,8 @@ side (not yet measured), the kit's float on its screws ±0.2 (Ø3.4 holes), the 
 | USB-C plug in its opening | 0.05 interference a side | 0 to 0.1 | TPU 95A gives; the tether keeps the door anyway |
 | USB-C door in its pocket | 0.1 a side, on 45° sides | 0 to 0.15 | TPU 95A gives |
 | Power button cap in its hole | 0.15 a side | 0.1 | Its flange, 0.3 wider than the hole, keeps it in |
-| Power button to the Tab5's button | 0.2 dead travel | 0.1 to 0.3 | A press of 0.5 mm reaches the button |
+| Power button to the Tab5's button | 0.2 dead travel (the Tab5's button 0.6 proud of its edge) | 0.1 to 0.3 | A press of 0.5 mm reaches the button |
+| The wall's recess round the Tab5's button | 0.3 a side, round the larger of the mesh's opening (8 × 6.75) and M5Stack's render (7.8 × 8.1) | 0.3 or more | The two sources disagree by 1.3 mm in height: the recess clears both |
 
 ## How each part prints
 
@@ -253,7 +254,7 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
   screw's last 1 mm as a touch.
 - **Checked in Fusion:** no part of the case touches the kit or another part of the case, but the door's plug in its
   opening (the press fit). The keep-outs it covers are the closed ones (Port A, jack, USB-A, the MMCX ports, the battery's
-  way out), the USB-C port and the power button under their door and cap, the speaker slot under its grille. The
+  way out), the USB-C port and the power button under their door and cap. The
   camera's and the microphones' keep-outs are clear.
 - **Every edge looked at** (2026-12-18): every place two faces meet at a corner, sorted by where it is and
   whether it faces out.
@@ -263,13 +264,11 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
     round. Left sharp on purpose: the USB-C opening, both its mouths (the door's plug presses in it the whole way; the
     contact check showed rounding its inside mouth halving that press); the antenna slot's outer mouth is r0.3, not
     more (the bulkhead's O-ring seals on that face); the kit screw bores' stacked bridge layers (one layer each, in the
-    bore); the button recess's two inside corners, a 0.5 ring the cap's flange seats on, where no fillet fits (the
-    nozzle rounds them to about r0.25).
+    bore).
   - **Knife edges found and removed at their cause:** the GNSS, SMA and battery pockets ran only 0.1 past the face or
     pocket they open into, so the ends of their rounded corners were cut off and left edges 26° thin (the corner by the
     antenna). Each now runs on past it by its corner radius, its walls meet the face square, and the corner is filleted.
-  - **The other edges** (`soften()`): chamfered where they show or where a part slides past them: the speaker grille's
-    mouth (0.4), the door pocket's rim, the button's hole and the drains' outside edges (0.3), the antenna key's top
+  - **The other edges** (`soften()`): chamfered where they show or where a part slides past them: the door pocket's rim, the button's hole and the drains' outside edges (0.3), the antenna key's top
     (0.2) and the button cap's face (0.3), the tongue's tip (0.2), the housing wall's inside edge at the seam, the
     block's top and its pockets' mouths, the keyboard plateau and the insert seats' mouths (0.4, lead-ins), the lands
     (0.2). Left sharp: hole exits on inside faces, the USB-C plug's seat, the door knob's lip, the button's flange, the
