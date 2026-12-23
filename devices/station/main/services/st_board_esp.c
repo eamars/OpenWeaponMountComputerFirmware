@@ -72,7 +72,8 @@ static bool write_regs(i2c_master_dev_handle_t dev, uint8_t reg, const uint8_t *
 #define LIGHT_MODE LEDC_LOW_SPEED_MODE
 #define LIGHT_CH CONFIG_BSP_DISPLAY_BRIGHTNESS_LEDC_CH
 #define LIGHT_FULL 1023
-#define EYE 2.2f                                /* seen, twice as bright is some four times the light */
+#define OUT_CURVE 2.2f                          /* going dark: most of the light first, then gently to black */
+#define IN_CURVE 1.0f                           /* waking: straight, so the page can be read soon */
 #define FADE_OUT_MS 600
 #define FADE_IN_MS 250
 #define FADE_STEP_US 5000
@@ -85,10 +86,10 @@ static struct {
 } s_light_ask;
 static esp_timer_handle_t s_light_timer;
 
-/* The one place the backlight is set, in the esp_timer task: evenly to the eye, from where it is */
+/* The one place the backlight is set, in the esp_timer task, from where it is */
 static void light_step(void *arg) {
     (void)arg;
-    static float from, to;                      /* as seen, 0 to 1 */
+    static float from, to, curve;
     static uint32_t target;
     static int64_t begun;
     static int ms;
@@ -102,13 +103,15 @@ static void light_step(void *arg) {
     }
     portEXIT_CRITICAL(&s_light_lock);
     if (fresh) {
-        from = powf((float)ledc_get_duty(LIGHT_MODE, LIGHT_CH) / LIGHT_FULL, 1 / EYE);
-        to = powf((float)target / LIGHT_FULL, 1 / EYE);
+        const uint32_t is = ledc_get_duty(LIGHT_MODE, LIGHT_CH);
+        curve = target < is ? OUT_CURVE : IN_CURVE;
+        from = powf((float)is / LIGHT_FULL, 1 / curve);
+        to = powf((float)target / LIGHT_FULL, 1 / curve);
         begun = now;
     }
     const float part = ms > 0 ? (float)(now - begun) / (ms * 1000.0f) : 1;
     ledc_set_duty(LIGHT_MODE, LIGHT_CH,
-                  part >= 1 ? target : (uint32_t)lroundf(LIGHT_FULL * powf(from + (to - from) * part, EYE)));
+                  part >= 1 ? target : (uint32_t)lroundf(LIGHT_FULL * powf(from + (to - from) * part, curve)));
     ledc_update_duty(LIGHT_MODE, LIGHT_CH);
     if (part >= 1) {
         esp_timer_stop(s_light_timer);

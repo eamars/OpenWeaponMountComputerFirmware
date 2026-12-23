@@ -1420,9 +1420,10 @@ charger's enable, its 1 A select, the USB-A port's 5 V, the power-off line) and 
 proposal form (35.12) ahead of its board, so the owner can try it on the Tab5; the board follows what the owner keeps:
 - **Screen:** the skin, the brightness, and sleep after a time untouched; the touch that wakes it does nothing else. The
   light fades as the unit's does (ADR-031; the owner, 2026-12-22): out in 0.6 s, in within 0.25 s from the moment the
-  finger lands, at the start and to a new brightness too, evenly to the eye; a touch while it fades out turns it round
-  and presses nothing. Stepped by the station every 5 ms: the P4's own curve fade ran past the top at its first use after
-  a start and began again from the bottom, over and over.
+  finger lands, at the start and to a new brightness too; a touch while it fades out turns it round and presses nothing.
+  Out along a curve, most of the light first; in along a straight line since 2026-12-23, when the owner found the curve
+  made waking worse: half the light came only after 0.18 s, and the rest in a rush. Stepped by the station every 5 ms:
+  the P4's own curve fade ran past the top at its first use after a start and began again from the bottom, over and over.
 - **Sound:** a beep on the speaker, its volume.
 - **Power:** the battery's charge from its voltage (3.3 to 4.15 V a cell), its voltage and current, the charger at
   0.5 A (the default: less heat in the case) or 1 A, the USB-A port's 5 V for the keyboard, Switch off (asks first).
