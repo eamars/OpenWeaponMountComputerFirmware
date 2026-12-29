@@ -20,8 +20,11 @@ typedef struct {
     double velocity_ms, zero_m, sight_mm, twist_in, bc, bullet_gr, diameter_in;
     bool twist_right;
     char drag[8];               /* "G7", "G1", "Custom" */
-    double trued_ms;            /* the velocity its hits gave (35.16), used in place of the Kestrel's; 0 for none */
+    double trued_ms;            /* used in place of the Kestrel's: the velocity its hits gave (35.16), or a chronograph
+                                 * measured (35.34); 0 for none */
     char trued_on[11];
+    int measured_shots;         /* measured: the average of so many shots; 0 when its hits gave it */
+    int64_t measured_at;        /* the session measured, by its first shot's time: seconds since 1970 UTC */
 } st_rifle_t;
 
 /* A rifle's values as read from its record (st_holds_decode) */
@@ -55,8 +58,12 @@ bool st_rifles_keep(const uint8_t *record, size_t len, const char *source, char 
 
 bool st_rifles_use(const char *name);
 
-/* The velocity a kept rifle's hits gave, kept beside its record, which stays the Kestrel's; 0 takes it away */
+/* The velocity a kept rifle's hits gave, kept beside its record, which stays the Kestrel's; 0 takes it away, a measured
+ * one too */
 bool st_rifles_true(const char *name, double velocity_ms);
+
+/* The same from a chronograph: the average of a session's shots (st_xero.h). The last one given counts */
+bool st_rifles_measured(const char *name, double velocity_ms, int shots, int64_t session);
 bool st_rifles_remove(const char *name);      /* for good; the one in use removed, none is in use */
 bool st_rifles_remove_others(const char *kept);     /* every rifle but this one, for good; safe on any task (it keeps
                                                      * no list) */

@@ -1745,6 +1745,8 @@ FIRST_TREE = ttree(
           k="page"),
        tn("True it", rail_of("Keep", "Not now", main="Keep") + kit.tch(note="from one range, guided"),
           k="page", board="35.16"),
+       tn("From the Xero", rail_of("Use its velocity", "Back to the Kestrel’s", main="Use its velocity") +
+          kit.tch(note="its sessions as they arrive; once a Xero is paired"), k="page", cond=True, board="35.34"),
        tn("The log", kit.tch(note="matches, practice, truing, by date"), k="todo", board="35.17 proposal"),
        k="root", board="35.5"),
     tn("Settings", kit.tch(note="the groups a list, the open one beside it"),
@@ -1752,6 +1754,7 @@ FIRST_TREE = ttree(
           tn("Link a rifle", kit.tch(note="those ready, a tap asks; also from a stage, before Send"), k="page", cond=True),
           tn("The rifle", rail_of("Forget") + kit.tch(note="its card, the stage on it"), k="page", cond=True),
           tn("The Kestrel", rail_of("Forget", "Another") + kit.tch(note="or those near, to pick from"), k="page"),
+          tn("The Xero", rail_of("Forget") + kit.tch(note="or paired there, by a number on both"), k="page", board="35.34"),
           board="35.27"),
        tn("Wi-Fi", rail_of("Set up with a phone", "Add a network") +
           kit.tch(note="a switch; the networks heard: a tap joins one, its i opens its page"),
@@ -2950,6 +2953,132 @@ def B33():
             row(grid, top=48))
 
 
+# ---- 35.34, a rifle's velocity from the Garmin Xero (ADR-040) --------------------------------------------------------------
+
+# One session's shots, made up: 40 gr .22 LR, the first two from a cold, clean barrel
+XERO_SHOTS = [308.1, 309.4, 314.6, 311.9, 315.8, 312.2, 317.0, 313.4, 310.7, 314.1,
+              316.3, 312.8, 309.9, 313.7, 315.2, 311.3, 318.1, 313.0, 314.9, 312.5]
+XERO_FEW = [309.2, 317.4, 313.1]
+XERO_OTHERS = [826.4, 829.9, 831.2, 828.0, 827.1, 830.6, 829.3, 832.0, 828.8, 827.7, 830.1, 829.5]     # another rifle's
+T_95 = {3: 4.303, 12: 2.201, 20: 2.093}             # Student's t: how far an average of so few may be off, 19 times in 20
+TITLE_34 = f"From the Xero • {kit.RIFLE}"
+
+
+def session_numbers(v):
+    """The average, the spread as the Xero gives it (over n), and what the average is sure to: never under its 0.1%."""
+    n, mean = len(v), sum(v) / len(v)
+    squares = sum((x - mean) ** 2 for x in v)
+    return mean, (squares / n) ** 0.5, max(T_95[n] * (squares / (n - 1) / n) ** 0.5, mean * 0.001)
+
+
+def shots_chart(w, h, v):
+    """The session's shots in the order they were fired; the line is their average."""
+    x0, x1, y0, y1 = 92, w - 32, 40, h - 56
+    mean, lo, hi = sum(v) / len(v), min(v), max(v)
+    X = lambda i: (x0 + x1) / 2 if len(v) == 1 else x0 + 24 + i * (x1 - x0 - 48) / (len(v) - 1)
+    Y = lambda s: y1 - (s - lo) / (hi - lo) * (y1 - y0)
+    out = [f'<line x1="{x0}" y1="{Y(s):.0f}" x2="{x1}" y2="{Y(s):.0f}" stroke="#303033" stroke-width="2"></line>'
+           f'<text x="{x0 - 16}" y="{Y(s) + 8:.0f}" text-anchor="end" font-size="24" fill="#bdbdbd">{s:.0f}</text>' for s in (lo, hi)]
+    out.append(f'<line x1="{x0}" y1="{Y(mean):.0f}" x2="{x1}" y2="{Y(mean):.0f}" stroke="{ORANGE}" stroke-width="4"></line>')
+    for i, s in enumerate(v):
+        out.append(f'<circle cx="{X(i):.0f}" cy="{Y(s):.0f}" r="9" fill="#fff"></circle>')
+    for i in sorted({0, len(v) // 2 - 1, len(v) - 1} if len(v) > 9 else range(len(v))):
+        out.append(f'<text x="{X(i):.0f}" y="{h - 14}" text-anchor="middle" font-size="24" fill="#bdbdbd">{i + 1}</text>')
+    return f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" style="display:block">{"".join(out)}</svg>'
+
+
+XERO_SESSIONS = [("Today, 15:20", "20 shots • 313 m/s"), ("Today, 14:52", "3 shots • 313 m/s"),
+                 ("28 Dec, 10:41", "12 shots • 829 m/s"), ("28 Dec, 10:05", "5 shots • 831 m/s")]
+
+
+def sessions_framed(v=XERO_SHOTS, open_=0, used=None, reading=False, cut=False):
+    mean, spread, sure = session_numbers(v)
+    shown = XERO_SESSIONS[:3] if reading else XERO_SESSIONS
+    rows = list_rows_([(w, sub, TICK if i == used else "&nbsp;", i == open_, "") for i, (w, sub) in enumerate(shown)],
+                      scrolled=None if reading else (0, 4 / 49))
+    if reading:
+        rows += card(CONTENT_X, BODY_Y + 3 * 112, LIST_ROW_W, 96, stacked(
+            [("Reading the sessions" + kit.WORKING, BODY, "#fff"), ("3 of 49", CAP, CAPTION)], pad=16), tap=False)
+    vals = [("Average", f"{mean:.0f} m/s"), ("Sure to about", f"{sure:.1f} m/s"), ("Spread, SD", f"{spread:.1f} m/s"),
+            ("Shots", str(len(v)))]
+    detail = "".join(value_box(DX + (i % 2) * (HALF + 16), BODY_Y + (i // 2) * 112, HALF, *c) for i, c in enumerate(vals))
+    detail += kit.panel(DX, BODY_Y + 224, DW, BODY_ACT_H - 224, lambda w, h: shots_chart(w, h, v))
+    acts = [("Back to the Kestrel’s", "319 m/s", False)] if used is not None else []
+    if cut:
+        acts.append(("Try again", "12 of 49 read", False))
+    if used != open_:
+        acts.append((f"Use {mean:.0f} m/s", "was 319 m/s", True))
+    return screen(rail_actions(acts) + status_lines3() + title_of(TITLE_34) + rows + detail)
+
+
+def sessions_looking():
+    looking = card(CONTENT_X, BODY_Y, LIST_ROW_W, 96, stacked([("Looking for the Xero" + kit.WORKING, BODY, "#fff"),
+                                                               ("on, and near", CAP, CAPTION)], pad=16), tap=False)
+    return screen(status_lines3() + title_of(TITLE_34) + looking)
+
+
+def xero_rifle_framed(measured=False):
+    """The rifle in use on its page: with a Xero paired, one action more."""
+    find = kit.find_box(CONTENT_X, BODY_Y, LIST_ROW_W, "", "")
+    velocity = "313 m/s" if measured else "319 m/s"
+    rows = list_rows_([(kit.RIFLE, f"{velocity} • zero 50 m • used today", TICK, True, ""),
+                       ("6.5cm-140-24", "863 m/s • zero 97 m • 2 Dec", "&nbsp;", False, "")], top=BODY_Y + 112)
+    vals = [("Velocity • Xero, 20 shots, today", "313 m/s, was 319") if measured else ("Velocity", velocity), ("Zero", "50 m"),
+            ("Sight height", "52 mm"), ("Twist", "1:16 in, right"), ("Drag", "G1 0.138"), ("Bullet", "40 gr • 0.224 in")]
+    detail = label(DX, BODY_Y, DW, kit.RIFLE, sub="from the Kestrel 5700 • 2 Dec")
+    detail += "".join(value_box(DX + (i % 2) * (HALF + 16), BODY_Y + 88 + (i // 2) * 112, HALF, *v) for i, v in enumerate(vals))
+    acts = [("Remove", "", False), ("Add a rifle", "", False), ("True it", "from where it hits", False),
+            ("From the Xero", "its measured velocity", False)]
+    return screen(rail_actions(acts) + status_lines3() + title_of("Rifles") + find + rows + detail)
+
+
+def xero_pairing(lines, acts=()):
+    words = stacked(lines, pad=0, align="center", gap=16)
+    return screen(rail_actions(list(acts)) + status_lines3() + title_of("Pair a Xero") +
+                  box(CONTENT_X, BODY_Y, CONTENT_W, BODY_ACT_H, words))
+
+
+def xero_page(body, acts, title_="Xero C1 Pro"):
+    return screen(rail_actions(acts) + status_lines3() + title_of(title_) + body)
+
+
+def chronograph_row(value, sub):
+    return links_groups((UNIT_N, "connected")) + kit.field_row(DX, BODY_Y + 224, DW, 96, "Chronograph", value, sub=sub)
+
+
+B34_TITLE = "35.34 A rifle’s velocity from the Xero"
+def B34():
+    links = dict(Links="rifle, Kestrel, Xero")
+    halves = [("PAIRED ONCE: SETTINGS, LINKS", settings_framed(detail=chronograph_row("None", "tap to pair one"), **groups("Links"))),
+              ("A TAP ON IT LOOKS FOR A XERO READY TO PAIR",
+               xero_pairing([("On the Xero: Settings, Connectivity, Pair phone", BODY, CAPTION),
+                             ("Looking for it" + kit.WORKING, BODY, "#fff")])),
+              ("THE NUMBER, THE SAME ON BOTH", xero_pairing([("On the Xero, the same number?", BODY, CAPTION), ("482 913", kit.HOLD, "#fff")],
+                                                           [("No", "", False), ("Yes", "", True)])),
+              ("PAIRED", settings_framed(detail=chronograph_row("Xero C1 Pro", "paired"), **groups("Links", **links))),
+              ("ITS PAGE", xero_page(value_box(CONTENT_X, BODY_Y, (CONTENT_W - 16) // 2, "Paired", "Today"), [("Forget", "", False)])),
+              ("THE RIFLE IN USE HAS ONE ACTION MORE", xero_rifle_framed()),
+              ("IT IS HEARD WITHIN A QUARTER OF A MINUTE", sessions_looking()),
+              ("THE SESSIONS AS THEY ARRIVE, THE NEWEST OPEN", sessions_framed(reading=True)),
+              ("A FEW SHOTS SAY LITTLE, AND THE PAGE SAYS SO", sessions_framed(XERO_FEW, open_=1)),
+              ("ANOTHER RIFLE’S SESSION: THE CHANGE GIVES IT AWAY", sessions_framed(XERO_OTHERS, open_=2)),
+              ("USED: THE RIFLE SAYS WHERE IT IS FROM", xero_rifle_framed(True)),
+              ("OPENED AGAIN: THE ONE IN USE IS TICKED, AND THE WAY BACK", sessions_framed(used=0)),
+              ("GONE ON THE WAY: WHAT CAME CAN BE USED, THE REST ASKED FOR AGAIN", sessions_framed(cut=True)),
+              ("NOT HEARD", xero_page(label(CONTENT_X + 20, BODY_Y, CONTENT_W - 40, "The Xero does not answer", sub="Is it on, and near?"),
+                                      [("Try again", "", True)], TITLE_34)),
+              ("ITS PAIRING LOST", xero_page(label(CONTENT_X + 20, BODY_Y, CONTENT_W - 40, "The Xero does not know this station any more",
+                                                   sub="Pair it again: a new number on both"), [("Pair it again", "", True)], TITLE_34))]
+    grid = (f'<div style="display:flex;flex-wrap:wrap;gap:28px 40px;width:1280px">'
+            f'{"".join(kit._half(t, scr) for t, scr in halves)}</div>')
+    return (built(B34_TITLE, "The Xero measures, the station reads. A session picked on the rifle’s page gives the rifle its "
+                                "velocity, kept beside the Kestrel’s record as a trued one is. Read when asked, and nothing on the "
+                                "Xero is changed. For ADR-040.") +
+            row(col(1280, frame_label("FROM THE XERO: ITS SESSIONS, THE OPEN ONE’S SHOTS, AND WHAT THEIR AVERAGE IS SURE TO"),
+                    sessions_framed()), top=28) +
+            row(grid, top=48))
+
+
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
@@ -2981,4 +3110,5 @@ BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.30_station_targets", "StationTargets", B30_TITLE, B30),
           ("35.31_station_waiting", "StationWaiting", B31_TITLE, B31),
           ("35.32_station_matchbook", "StationMatchbook", B32_TITLE, B32),
-          ("35.33_station_compass", "StationCompass", B33_TITLE, B33)]
+          ("35.33_station_compass", "StationCompass", B33_TITLE, B33),
+          ("35.34_station_xero", "StationXero", B34_TITLE, B34)]

@@ -19,5 +19,9 @@ void sim_motion_restart(double yaw_deg);
 /* The compass's routine at a step (st_cal_step_t), so many percent through it */
 void sim_cal(int step, int percent);
 
+/* The Xero at a moment of its work, by its word: "none" (not paired), "paired", "looking", "reading", "done", "midway",
+ * "away", "forgotten", "pairing", "number", "answered", "refused", "none_offers", "empty" (st_xero_sim.c) */
+void sim_xero(const char *moment);
+
 /* One of the loader's pages on the screen in view (loader_sim.c) */
 void sim_loader(const char *which);

@@ -699,14 +699,15 @@ static int reach(const ble_addr_t * addr, bool bonded, int * status) {
     at = "the packets' size";
     STEP(ble_gattc_exchange_mtu(s->conn, mtu_done, NULL), STEP_MS);
     if (rc == 0 && bonded) {
-        // With the bond kept, and no other: when the device reached has forgotten it, NimBLE makes a new one in its place,
-        // which nobody agreed to
+        // With the bond kept, and no other. A device reached that has forgotten it says so, or NimBLE makes a new bond in
+        // its place, which nobody agreed to (its MYNEWT_VAL_BLE_RESTART_PAIR; the station has it off, ADR-040)
         struct ble_store_value_sec before, after;
         at = "the bond";
         rc = bond_of(addr, &before) ? 0 : LINK_FORGOTTEN;
         if (rc == 0) {
             STEP(ble_gap_security_initiate(s->conn), SECURE_MS);
-            if (!bond_of(addr, &after) || memcmp(after.ltk, before.ltk, sizeof(before.ltk)) != 0) {
+            if (rc == BLE_HS_HCI_ERR(BLE_ERR_PINKEY_MISSING) || !bond_of(addr, &after) ||
+                memcmp(after.ltk, before.ltk, sizeof(before.ltk)) != 0) {
                 rc = LINK_FORGOTTEN;
                 ble_store_util_delete_peer(addr);
             }

@@ -128,7 +128,8 @@ of reach, connected.
 5. On every later connection, the device that reached out starts the encryption with the bond it kept, before
    `hello`. From then on the two connect by themselves, and what they say is encrypted. Only that bond counts: when the
    other has forgotten it, a Bluetooth stack may quietly make a new one, which nobody agreed to. The device that reached
-   out sees that the key is another and says the other forgot it; the device reached ends the connection.
+   out gets the error, or sees that the key is another, and says the other forgot it; the device reached ends the
+   connection.
 6. On a connection that is not encrypted, a device answers `hello` and `ask link` only. Any other request gets `no`
    with `not linked`; anything else is dropped.
 7. **Forget** deletes the bond on the device where it is pressed.

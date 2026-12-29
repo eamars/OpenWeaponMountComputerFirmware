@@ -13,7 +13,8 @@
  * compass [pretend <deg>|off] (the GNSS module's, and its calibration; pretend: as if the module were fitted, its field
  * turned with the station, which points at that bearing now; nothing of it is kept),
  * time [set YYYY-MM-DD HH:MM], beep [hz ms], keyboard, touch [burst <x> <y> <n> <ms>] (its counts; n quick taps queued
- * as a finger's); the Kestrel: kestrel [find | pick <i> | guns | receive | stop]; the weather and the wind in use, their
+ * as a finger's); the Kestrel: kestrel [find | pick <i> | guns | receive | stop]; the chronograph: xero [i] (how it stands, or
+ * the i-th session read; its pages do the rest: open xero_read, xero_pair, xero); the weather and the wind in use, their
  * source and the Kestrel's stream: weather [kestrel | hand |
  * pretend <C> <hPa> <m/s> <gust m/s> <from, deg right of the line>] (as if the Kestrel had just told it, until a restart);
  * holds <range> [inclination [wind [gust [from]]]] (one shot's holds, as the unit's solve);

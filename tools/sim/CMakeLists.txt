@@ -36,6 +36,7 @@ add_library(cjson STATIC ${CJSON_DIR}/cJSON.c)
 target_include_directories(cjson PUBLIC ${CJSON_DIR})
 
 add_subdirectory(${STATION}/components/match ${CMAKE_BINARY_DIR}/match)
+add_subdirectory(${STATION}/components/xero ${CMAKE_BINARY_DIR}/xero)
 
 file(GLOB PLEX_SRCS ${REPO}/components/plex_fonts/*.c)
 add_library(plex_fonts STATIC ${PLEX_SRCS})
@@ -52,7 +53,7 @@ add_executable(station_sim ${STATION_SRCS} ${SIM_STATION_SRCS} ${CMAKE_BINARY_DI
 target_include_directories(station_sim PRIVATE ${STATION}/main/ui ${STATION}/main/ui/core ${STATION}/main/ui/views
                            ${STATION}/main/services ${STATION}/main/skins ${STATION}/loader/main)
 target_compile_definitions(station_sim PRIVATE STATION_SKINS="${STATION}/main/skins")
-target_link_libraries(station_sim PRIVATE match lvgl cjson plex_fonts)
+target_link_libraries(station_sim PRIVATE match xero lvgl cjson plex_fonts)
 add_custom_command(TARGET station_sim POST_BUILD
                    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL2_DIR}/lib/x64/SDL2.dll $<TARGET_FILE_DIR:station_sim>)
 

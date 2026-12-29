@@ -1,0 +1,10 @@
+# The station's code for the Garmin Xero on a PC (ADR-040), over a pretend one. See xero_check.py
+cmake_minimum_required(VERSION 3.20)
+project(xero_check C)
+set(STATION ${CMAKE_CURRENT_LIST_DIR}/../../devices/station)
+if(MSVC)
+    add_compile_options(/utf-8 /W4 /wd4996)
+endif()
+add_subdirectory(${STATION}/components/xero ${CMAKE_BINARY_DIR}/xero)
+add_executable(xero_check xero_check.c pretend_xero.c)
+target_link_libraries(xero_check PRIVATE xero)

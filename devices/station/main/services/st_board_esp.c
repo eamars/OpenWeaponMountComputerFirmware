@@ -416,6 +416,14 @@ bool st_board_off_and_on(void) {
     return true;
 }
 
+void st_platform_when(int64_t utc, char date[11], char clock[6]) {
+    const time_t t = (time_t)utc;
+    struct tm tm;
+    localtime_r(&t, &tm);
+    strftime(date, 11, "%Y-%m-%d", &tm);
+    strftime(clock, 6, "%H:%M", &tm);
+}
+
 void st_platform_clock(char out[8]) {
     struct tm tm;
     if (time_known(&tm)) {

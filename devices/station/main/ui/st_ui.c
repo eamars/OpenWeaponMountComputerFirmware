@@ -266,6 +266,9 @@ void st_ui_start(void) {
     st_nav_register(&st_page_rifle);
     st_nav_register(&st_page_rifle_link);
     st_nav_register(&st_page_kestrel);
+    st_nav_register(&st_page_xero);
+    st_nav_register(&st_page_xero_pair);
+    st_nav_register(&st_page_xero_read);
     st_nav_register(&st_page_network);
     st_nav_register(&st_page_phone);
     st_nav_register(&st_page_stage);

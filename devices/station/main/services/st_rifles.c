@@ -60,6 +60,10 @@ static bool load(const char *name, st_rifle_t *r) {
     r->velocity_ms = num(j, "velocity_ms");
     r->trued_ms = cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(j, "trued_ms")) ? num(j, "trued_ms") : 0;
     str(j, "trued_on", r->trued_on, sizeof r->trued_on);
+    if (cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(j, "measured_shots"))) {
+        r->measured_shots = (int)num(j, "measured_shots");
+        r->measured_at = (int64_t)num(j, "measured_at");
+    }
     r->zero_m = num(j, "zero_m");
     r->sight_mm = num(j, "sight_height_mm");
     r->twist_in = num(j, "twist_in");
@@ -165,24 +169,38 @@ static bool set_field(const char *name, const char *key, const char *value) {
     return ok;
 }
 
-bool st_rifles_true(const char *name, double velocity_ms) {
+static bool set_velocity(const char *name, double velocity_ms, int shots, int64_t session) {
+    static const char *const KEYS[] = {"trued_ms", "trued_on", "measured_shots", "measured_at"};
     char path[256], today[11];
     path_of(path, sizeof path, name);
     cJSON *j = read_json(path);
     if (!j) {
         return false;
     }
-    cJSON_DeleteItemFromObjectCaseSensitive(j, "trued_ms");
-    cJSON_DeleteItemFromObjectCaseSensitive(j, "trued_on");
+    for (int i = 0; i < 4; i++) {
+        cJSON_DeleteItemFromObjectCaseSensitive(j, KEYS[i]);
+    }
     if (velocity_ms > 0) {
         st_platform_date(today);
         cJSON_AddNumberToObject(j, "trued_ms", round(velocity_ms * 10) / 10);
         cJSON_AddStringToObject(j, "trued_on", today);
+        if (shots > 0) {
+            cJSON_AddNumberToObject(j, "measured_shots", shots);
+            cJSON_AddNumberToObject(j, "measured_at", (double)session);
+        }
     }
     const bool ok = write_json(path, j);
     cJSON_Delete(j);
     changed();
     return ok;
+}
+
+bool st_rifles_true(const char *name, double velocity_ms) {
+    return set_velocity(name, velocity_ms, 0, 0);
+}
+
+bool st_rifles_measured(const char *name, double velocity_ms, int shots, int64_t session) {
+    return set_velocity(name, velocity_ms, shots, session);
 }
 
 bool st_rifles_use(const char *name) {
@@ -328,6 +346,6 @@ bool st_holds_rifle(char *name, int name_len, char *line, int line_len) {
     }
     st_copy(name, name_len, r.name);
     snprintf(line, line_len, "%.0f m/s%s \xe2\x80\xa2 zero %.0f m", r.trued_ms > 0 ? r.trued_ms : r.velocity_ms,
-             r.trued_ms > 0 ? " trued" : "", r.zero_m);
+             r.trued_ms <= 0 ? "" : r.measured_shots ? " measured" : " trued", r.zero_m);
     return true;
 }

@@ -44,6 +44,7 @@
 #include "st_remote.h"
 #include "st_theme.h"
 #include "st_ui.h"
+#include "st_xero.h"
 
 #define LVGL_WAIT_MS 3000
 
@@ -514,6 +515,26 @@ static void cmd_kestrel(int argc, char **argv) {
     }
 }
 
+/* How it stands; or one of the sessions read, as the station has it */
+static void cmd_xero(int argc, char **argv) {
+    static const char *const STATES[] = {"idle", "looking", "reading", "pairing", "number", "done", "failed"};
+    static const char *const WHY[] = {"-", "silent", "lost", "forgotten", "refused", "radio"};
+    static ST_LARGE xero_session_t v;
+    if (argc == 2) {
+        if (st_xero_session(atoi(argv[1]), &v)) {
+            reply("@ok xero %d when=%" PRId64 " shots=%d average=%.4f sd=%.4f slowest=%.3f fastest=%.3f sure=%.3f", atoi(argv[1]),
+                  v.when, v.shots, v.average, v.sd, v.slowest, v.fastest, v.sure);
+        } else {
+            reply("@err xero [i]: no such session read");
+        }
+        return;
+    }
+    st_xero_status_t x;
+    st_xero_status(&x);
+    reply("@ok xero state=%s why=%s paired=%s listed=%d read=%d sessions=%d", STATES[x.state], WHY[x.why],
+          !x.paired ? "no" : x.paired_on[0] ? x.paired_on : "yes", x.listed, x.read, x.sessions);
+}
+
 static void cmd_weather(int argc, char **argv) {
     if (argc == 2 && (strcmp(argv[1], "kestrel") == 0 || strcmp(argv[1], "hand") == 0)) {
         st_platform_set_weather_source(strcmp(argv[1], "kestrel") == 0);
@@ -670,8 +691,8 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     if (argc == 0) {
         reply("@err empty");
     } else if (strcmp(argv[0], "help") == 0) {
-        reply("@ok help state snap tap swipe perf key open rot sleep ls lastreset reboot off hang power motion compass time beep kestrel weather "
-              "holds link keyboard touch wifi agents ota loader (the list of applications: to load another)");
+        reply("@ok help state snap tap swipe perf key open rot sleep ls lastreset reboot off hang power motion compass time beep kestrel xero "
+              "weather holds link keyboard touch wifi agents ota loader (the list of applications: to load another)");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
     } else if (strcmp(argv[0], "snap") == 0 && argc == 3 && strcmp(argv[1], "line") == 0) {
@@ -707,6 +728,8 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         reply("@ok beep");
     } else if (strcmp(argv[0], "kestrel") == 0) {
         cmd_kestrel(argc, argv);
+    } else if (strcmp(argv[0], "xero") == 0) {
+        cmd_xero(argc, argv);
     } else if (strcmp(argv[0], "weather") == 0) {
         cmd_weather(argc, argv);
     } else if (strcmp(argv[0], "wifi") == 0) {

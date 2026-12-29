@@ -207,6 +207,9 @@ int st_platform_wind_readings(st_reading_t *out, int max);
 /* Today's date, "2027-03-06", or "" while the clock is not set */
 void st_platform_date(char out[11]);
 
+/* A moment, in seconds since 1970 UTC, in the station's time zone: its date as above, and "15:20" */
+void st_platform_when(int64_t utc, char date[11], char clock[6]);
+
 /* The card's folders, for st_card: each name in a folder (files or folders, not "." and ".."), and making one */
 void st_platform_each(const char *folder, void (*fn)(const char *name, void *ctx), void *ctx);
 bool st_platform_mkdir(const char *folder);

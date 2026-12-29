@@ -9,6 +9,7 @@
 #include "st_kit.h"
 #include "st_platform.h"
 #include "st_views.h"
+#include "st_xero.h"
 
 #define LEFT_MS (5 * 60 * 1000)
 
@@ -19,6 +20,12 @@ static const char *busy_with(uint32_t *news) {
     if (k.state == ST_K_SEARCHING || k.state == ST_K_READING || k.state == ST_K_RECEIVING) {
         *news = k.seq;
         return "kestrel";
+    }
+    st_xero_status_t x;
+    st_xero_status(&x);
+    if (x.state == ST_X_LOOKING || x.state == ST_X_READING || x.state == ST_X_PAIRING || x.state == ST_X_NUMBER) {
+        *news = x.seq;
+        return "xero";
     }
     const st_update_t u = st_platform_update();
     if (strcmp(u.state, "checking") == 0 || strcmp(u.state, "installing") == 0) {

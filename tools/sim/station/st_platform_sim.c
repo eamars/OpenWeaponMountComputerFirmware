@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "cJSON.h"
 #include "lvgl.h"
@@ -410,6 +411,14 @@ int st_platform_wind_readings(st_reading_t *out, int max) {
                                   .from_deg = cJSON_IsNumber(b) ? b->valuedouble : 0};
     }
     return n;
+}
+
+/* A PC's snaps are the same wherever they are drawn: its time zone is UTC */
+void st_platform_when(int64_t utc, char date[11], char clock[6]) {
+    const time_t t = (time_t)utc;
+    const struct tm *tm = gmtime(&t);
+    strftime(date, 11, "%Y-%m-%d", tm);
+    strftime(clock, 6, "%H:%M", tm);
 }
 
 void st_platform_date(char out[11]) {

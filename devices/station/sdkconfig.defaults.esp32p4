@@ -73,6 +73,8 @@ CONFIG_BT_CONTROLLER_DISABLED=y
 CONFIG_BT_NIMBLE_ENABLED=y
 CONFIG_BT_NIMBLE_TRANSPORT_UART=n
 CONFIG_BT_NIMBLE_MAX_CONNECTIONS=3
+# Paired devices remembered: the oldest is forgotten for one more, which with 3 could be the rifle (ADR-040)
+CONFIG_BT_NIMBLE_MAX_BONDS=8
 # The link's bonds kept across a restart (link.md, Linked once)
 CONFIG_BT_NIMBLE_NVS_PERSIST=y
 CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y

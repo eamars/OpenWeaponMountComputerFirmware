@@ -1943,6 +1943,7 @@ What the station does today, what it still lacks, what each open part waits for 
 - North from the M5Stack GNSS module's compass (its BMM150), once one is fitted:
   [ADR-038](../ADR-038-station_compass/README.md), with the unit's rules and its calibration (ADR-025). Built and
   closed 2026-12-29; a module, once there is one, is [commissioned](../ADR-038-station_compass/commissioning.md).
+- A rifle's velocity read from a Garmin Xero: [ADR-040](../ADR-040-garmin_xero/README.md), built beside this one 2026-12-30.
 - The station as its units' update host at a match (ADR-015's local host).
 - The camera.
 - Mounts beyond the hands and a bag: a tripod (the Tab5's own 1/4" nut, under the keyboard) and straps, with the

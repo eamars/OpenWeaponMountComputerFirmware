@@ -62,4 +62,11 @@ int bt_host_advertise(bt_advert_who_t who, const bt_advert_t * advert);
 bool bt_host_seek(uint32_t wait_ms);
 void bt_host_seek_end(void);
 
+/**
+ * @brief On while one user pairs with a device that asks a person to compare a number on both screens (ADR-040): the
+ *        connection's BLE_GAP_EVENT_PASSKEY_ACTION brings it. Off, as it is from the start, pairing asks nothing. A bond
+ *        kept is used the same either way
+ */
+void bt_host_compare_numbers(bool on);
+
 #endif  // BT_HOST_H_

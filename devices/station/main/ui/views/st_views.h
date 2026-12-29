@@ -47,6 +47,9 @@ extern const st_page_t st_page_settings;   /* 35.12, the station's own settings 
 extern const st_page_t st_page_rifle;      /* 35.27 the rifle linked: what it says of itself */
 extern const st_page_t st_page_rifle_link; /* 35.27 linking one: those that are ready */
 extern const st_page_t st_page_kestrel;    /* 35.26 the station's Kestrel: another, or none */
+extern const st_page_t st_page_xero;       /* 35.34 the Xero paired with the station */
+extern const st_page_t st_page_xero_pair;  /* 35.34 pairing one, by the number on both */
+extern const st_page_t st_page_xero_read;  /* 35.34 its sessions, for the velocity of the rifle in use */
 extern const st_page_t st_page_compass;    /* 35.33 the GNSS module's compass calibrated */
 const char *st_accuracy_name(int accuracy);  /* as the unit's: High, Medium, Low */
 extern const st_page_t st_page_clock;      /* 35.26 the date and time, set by hand */
@@ -60,7 +63,7 @@ void st_wifi_group(lv_obj_t *scr);
 uint32_t st_wifi_now(void);
 void st_wifi_opened(void);
 
-/* Settings' Links (35.27): the rifle and the Kestrel; what it is made again for; and its line in the list */
+/* Settings' Links (35.27): the rifle, the Kestrel and the chronograph; what it is made again for; and its line in the list */
 void st_links_group(lv_obj_t *scr);
 uint32_t st_links_now(void);
 void st_links_line(char *out, size_t len);

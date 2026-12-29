@@ -1,7 +1,7 @@
 /*
- * 35.27 The station's links: in Settings the rifle and the Kestrel, each a row that opens its page. A rifle is linked
- * once: picked here from those with their Station page open, and a yes pressed on the rifle. The Kestrel (35.26) is
- * picked from those near, for the weather and the rifles' records.
+ * 35.27 The station's links: in Settings the rifle, the Kestrel and the chronograph, each a row that opens its page. A
+ * rifle is linked once: picked here from those with their Station page open, and a yes pressed on the rifle. The Kestrel
+ * (35.26) is picked from those near, for the weather and the rifles' records. The chronograph's pages are st_xero_page.c's.
  */
 #include <stdio.h>
 #include <string.h>
@@ -12,6 +12,7 @@
 #include "st_nav.h"
 #include "st_platform.h"
 #include "st_views.h"
+#include "st_xero.h"
 
 #define HALF ((ST_CONTENT_W - ST_GAP) / 2)
 #define ROW_Y(i) (ST_BODY_Y + (i) * (96 + ST_GAP))
@@ -42,17 +43,34 @@ static void kestrel_tap(void *arg) {
     st_nav_go(&st_page_kestrel, 0);
 }
 
+static void xero_tap(void *arg) {
+    st_nav_go(arg ? &st_page_xero : &st_page_xero_pair, 0);
+}
+
 void st_links_line(char *out, size_t len) {
     st_kestrel_status_t k;
+    st_xero_status_t x;
     st_kestrel_status(&k);
-    const bool rifle = st_platform_rifle().linked;
-    st_copy(out, len, rifle && k.kestrel[0] ? "rifle, Kestrel" : rifle ? "rifle" : k.kestrel[0] ? "Kestrel" : "none yet");
+    st_xero_status(&x);
+    const char *const all[] = {st_platform_rifle().linked ? "rifle" : NULL, k.kestrel[0] ? "Kestrel" : NULL, x.paired ? "Xero" : NULL};
+    size_t n = 0;
+    out[0] = 0;
+    for (int i = 0; i < 3; i++) {
+        if (all[i] && n < len) {
+            n += (size_t)snprintf(out + n, len - n, "%s%s", n ? ", " : "", all[i]);
+        }
+    }
+    if (n == 0) {
+        st_copy(out, len, "none yet");
+    }
 }
 
 uint32_t st_links_now(void) {
     st_kestrel_status_t k;
+    st_xero_status_t x;
     st_kestrel_status(&k);
-    return st_words_hash(st_words_hash(st_platform_rifle_news() + 1, k.kestrel), kestrel_words());
+    st_xero_status(&x);
+    return st_words_hash(st_words_hash(st_platform_rifle_news() + 1, k.kestrel), kestrel_words()) + x.paired;
 }
 
 void st_links_group(lv_obj_t *scr) {
@@ -66,6 +84,12 @@ void st_links_group(lv_obj_t *scr) {
     row = st_field_row(scr, ST_DETAIL_X, ROW_Y(1), ST_DETAIL_W, 96, "Kestrel", k.kestrel[0] ? k.kestrel : "None",
                        k.kestrel[0] ? kestrel_words() : "tap to pick one");
     st_on_tap(row, kestrel_tap, NULL);
+    st_focus_add(row, false);
+    st_xero_status_t x;
+    st_xero_status(&x);
+    row = st_field_row(scr, ST_DETAIL_X, ROW_Y(2), ST_DETAIL_W, 96, "Chronograph", x.paired ? ST_XERO_NAME : "None",
+                       x.paired ? "paired" : "tap to pair one");
+    st_on_tap(row, xero_tap, x.paired ? (void *)1 : NULL);
     st_focus_add(row, false);
 }
 

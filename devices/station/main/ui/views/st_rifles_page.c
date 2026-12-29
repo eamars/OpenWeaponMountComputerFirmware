@@ -17,6 +17,7 @@
 #include "st_platform.h"
 #include "st_rifles.h"
 #include "st_views.h"
+#include "st_xero.h"
 
 #define HALF ((ST_DETAIL_W - ST_GAP) / 2)
 
@@ -147,6 +148,17 @@ static void true_tap(void *arg) {
     st_nav_go(&st_page_true, 0);
 }
 
+static void xero_tap(void *arg) {
+    (void)arg;
+    st_nav_go(&st_page_xero_read, 0);
+}
+
+static bool xero_paired(void) {
+    st_xero_status_t x;
+    st_xero_status(&x);
+    return x.paired;
+}
+
 static void add_tap(void *arg) {
     (void)arg;
     st_nav_go(&st_page_add_rifle, 0);
@@ -170,11 +182,18 @@ static void values(lv_obj_t *scr, const st_rifle_t *r) {
         snprintf(v[4], sizeof v[4], "Custom curve");   /* the bullet's own drag curve, which has no BC */
     }
     snprintf(v[5], sizeof v[5], "%.0f gr \xe2\x80\xa2 %.3f in", r->bullet_gr, r->diameter_in);
-    static const char *const NAMES[6] = {"Velocity", "Zero", "Sight height", "Twist", "Drag", "Bullet"};
+    char velocity[64] = "Velocity", date[11], clock[6], day[16];
+    if (r->measured_shots) {
+        st_platform_when(r->measured_at, date, clock);
+        st_rifles_day(date, day, sizeof day);
+        snprintf(velocity, sizeof velocity, "Velocity \xe2\x80\xa2 Xero, %d shot%s, %s", r->measured_shots,
+                 r->measured_shots == 1 ? "" : "s", day);
+    } else if (r->trued_ms > 0) {
+        snprintf(velocity, sizeof velocity, "Velocity \xe2\x80\xa2 trued");
+    }
+    const char *const names[6] = {velocity, "Zero", "Sight height", "Twist", "Drag", "Bullet"};
     for (int i = 0; i < 6; i++) {
-        st_value_box(scr, ST_DETAIL_X + (i % 2) * (HALF + ST_GAP), ST_BODY_Y + 88 + (i / 2) * 112, HALF,
-                     i == 0 && r->trued_ms > 0 ? "Velocity \xe2\x80\xa2 trued" : NAMES[i],
-                     v[i]);
+        st_value_box(scr, ST_DETAIL_X + (i % 2) * (HALF + ST_GAP), ST_BODY_Y + 88 + (i / 2) * 112, HALF, names[i], v[i]);
     }
 }
 
@@ -270,7 +289,7 @@ static void build_list(lv_obj_t *scr, int arg) {
      * Show all while nothing is found */
     char all[24];
     snprintf(all, sizeof all, "%d rifle%s", n, n == 1 ? "" : "s");
-    act_t acts[3];
+    act_t acts[4];
     int n_acts = 0;
     if (open >= 0 && !none) {
         acts[n_acts++] = (act_t){"Remove", NULL, remove_tap};
@@ -278,6 +297,9 @@ static void build_list(lv_obj_t *scr, int arg) {
     acts[n_acts++] = (act_t){"Add a rifle", NULL, add_tap};
     if (this_in_use && !none && st_holds_present()) {
         acts[n_acts++] = (act_t){"True it", "from where it hits", true_tap};
+        if (xero_paired()) {
+            acts[n_acts++] = (act_t){"From the Xero", "its measured velocity", xero_tap};
+        }
     }
     bool next = none || (open >= 0 && !this_in_use);
     if (none) {
