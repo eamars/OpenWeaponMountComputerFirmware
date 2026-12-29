@@ -266,7 +266,7 @@ cJSON *st_reading_worked_out(int stage) {
     } else if (!st_holds_air()) {
         cJSON_AddStringToObject(w, "holds", "none: no temperature or no pressure on the station (its Weather page)");
     }
-    st_wind_t wind = st_platform_wind();
+    const st_wind_t wind = st.wind;
     if (wind.known) {
         cJSON *o = cJSON_AddObjectToObject(w, "wind_now");
         cJSON_AddNumberToObject(o, "speed_ms", wind.speed_ms);

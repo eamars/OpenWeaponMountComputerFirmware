@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "st_kit.h"
 #include "st_platform.h"
 #include "st_theme.h"
 
@@ -489,4 +490,141 @@ void st_speed_strip(lv_obj_t *box, const st_reading_t *r, int n, double window_m
     wind_pic_t *w = wind_copy(r, n, window_min, false, 0);
     lv_obj_add_event_cb(box, strip_draw, LV_EVENT_DRAW_MAIN_END, w);
     lv_obj_add_event_cb(box, wind_free, LV_EVENT_DELETE, w);
+}
+
+/* ---- the compass's calibration (35.33) --------------------------------------------------------------------------- */
+
+typedef struct {
+    st_turn_t turn;
+    int percent;
+} turn_pic_t;
+
+/* The station, its middle at x, y: its screen, and a mark on it that says which side is the front */
+static void station(lv_layer_t *layer, float x, float y) {
+    lv_draw_rect_dsc_t r;
+    lv_draw_rect_dsc_init(&r);
+    r.radius = 12;
+    r.bg_color = st_c->card;
+    r.border_color = st_c->ink;
+    r.border_width = 4;
+    const lv_area_t a = {(int32_t)x - 75, (int32_t)y - 46, (int32_t)x + 75, (int32_t)y + 46};
+    lv_draw_rect(layer, &r, &a);
+    line(layer, x - 22, y, x + 22, y, st_c->accent, 8, true, 0, 0);
+}
+
+/* Two arrows after each other round an ellipse, each half of it: turn on, one way, all the way round */
+static void cycle(lv_layer_t *layer, float cx, float cy, float rx, float ry, float start_deg, int w) {
+    for (int half = 0; half < 2; half++) {
+        float x = 0, y = 0, hx = 1, hy = 0;
+        for (int i = 0; i <= 23; i++) {
+            const double t = RAD(start_deg + 180.0f * (float)half + 6.0f * (float)i);
+            const float nx = cx + rx * (float)cos(t), ny = cy + ry * (float)sin(t);
+            if (i > 0) {
+                const float n = hypotf(x - nx, y - ny);
+                hx = (x - nx) / n;
+                hy = (y - ny) / n;
+                line(layer, x, y, nx, ny, st_c->accent, w, true, 0, 0);
+            }
+            x = nx;
+            y = ny;
+        }
+        const float len = 3.0f * (float)w;
+        head(layer, x - hx * len / 2, y - hy * len / 2, hx, hy, len, len * 0.55f, st_c->accent);
+    }
+}
+
+static void turn_draw(lv_event_t *e) {
+    lv_obj_t *obj = lv_event_get_target_obj(e);
+    const turn_pic_t *p = lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_content_coords(obj, &a);
+    const float cx = (float)(a.x1 + a.x2) / 2, cy = (float)(a.y1 + a.y2) / 2;
+    lv_draw_arc_dsc_t ring;
+    lv_draw_arc_dsc_init(&ring);
+    ring.center.x = (int32_t)cx;
+    ring.center.y = (int32_t)cy;
+    ring.radius = 206;
+    ring.width = 24;
+    ring.color = st_c->frame;
+    ring.start_angle = 0;
+    ring.end_angle = 360;
+    lv_draw_arc(layer, &ring);
+    if (p->percent > 0) {
+        ring.color = st_c->accent;
+        ring.start_angle = 270;
+        ring.end_angle = 270 + 3.6f * (float)p->percent;
+        lv_draw_arc(layer, &ring);
+    }
+    switch (p->turn) {
+    case ST_TURN_NONE: {                                /* lying on a table */
+        const float at[4][2] = {{-108, 48}, {-58, -4}, {108, -4}, {58, 48}};
+        line(layer, cx - 134, cy + 56, cx + 134, cy + 56, st_c->caption, 6, true, 0, 0);
+        for (int i = 0; i < 4; i++) {
+            const int k = (i + 1) % 4;
+            line(layer, cx + at[i][0], cy + at[i][1], cx + at[k][0], cy + at[k][1], st_c->ink, 5, true, 0, 0);
+        }
+        line(layer, cx - 18, cy + 22, cx + 18, cy + 22, st_c->accent, 8, true, 0, 0);
+        break;
+    }
+    case ST_TURN_WHEEL:                                 /* about the way out of its screen */
+        station(layer, cx, cy);
+        cycle(layer, cx, cy, 124, 124, -60, 8);
+        break;
+    case ST_TURN_OVER:                                  /* about the line from left to right, its arrows on it */
+        line(layer, cx - 150, cy, cx + 150, cy, st_c->caption, 4, false, 10, 10);
+        station(layer, cx - 38, cy);
+        cycle(layer, cx + 86, cy, 26, 60, -110, 7);
+        break;
+    case ST_TURN_DOOR:                                  /* about the line up it, its arrows under it */
+        line(layer, cx, cy - 130, cx, cy + 130, st_c->caption, 4, false, 10, 10);
+        station(layer, cx, cy - 32);
+        cycle(layer, cx, cy + 66, 72, 24, 160, 7);
+        break;
+    }
+}
+
+void st_turn_picture(lv_obj_t *panel, st_turn_t turn, int percent) {
+    turn_pic_t *p = lv_malloc(sizeof *p);
+    *p = (turn_pic_t){turn, percent};
+    lv_obj_set_user_data(panel, p);
+    lv_obj_add_event_cb(panel, turn_draw, LV_EVENT_DRAW_MAIN_END, p);
+    lv_obj_add_event_cb(panel, free_data, LV_EVENT_DELETE, p);
+}
+
+void st_turn_percent(lv_obj_t *panel, int percent) {
+    turn_pic_t *p = lv_obj_get_user_data(panel);
+    if (p->percent != percent) {
+        p->percent = percent;
+        lv_obj_invalidate(panel);
+    }
+}
+
+/* The unit's limits (compass_calibration_view.c), uT: the Earth's field between the first two, near metal past the third */
+#define GAUGE_END 120.0f
+static const float ZONES[5] = {0, 20, 65, 80, GAUGE_END};
+
+static void gauge_draw(lv_event_t *e) {
+    const float ut = (float)(intptr_t)lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_coords(lv_event_get_target_obj(e), &a);
+    const float x = (float)a.x1, y = (float)(a.y1 + a.y2) / 2, w = (float)lv_area_get_width(&a);
+    const lv_color_t colours[4] = {st_c->amber, st_c->caption, st_c->amber, st_c->danger};
+    for (int i = 0; i < 4; i++) {
+        line(layer, x + w * ZONES[i] / GAUGE_END, y, x + w * ZONES[i + 1] / GAUGE_END, y, colours[i], 14, false, 0, 0);
+    }
+    const float at = x + w * fminf(ut, GAUGE_END - 2) / GAUGE_END;
+    line(layer, at, y - 22, at, y + 22, st_c->screen, 14, true, 0, 0);
+    line(layer, at, y - 20, at, y + 20, st_c->ink, 8, true, 0, 0);
+}
+
+void st_field_gauge(lv_obj_t *parent, int x, int y, int w, const char *name, double ut) {
+    const float f = (float)ut;
+    const char *word = f > ZONES[3] ? "Strong" : f >= ZONES[1] && f <= ZONES[2] ? "Clear" : "Some";
+    char value[40];
+    snprintf(value, sizeof value, "%.0f \xc2\xb5T \xe2\x80\xa2 %s", ut, word);
+    st_value_box(parent, x, y, 288, name, value);
+    lv_obj_t *bar = st_box(parent, x + 288, y, w - 288 - 20, 96);
+    lv_obj_add_event_cb(bar, gauge_draw, LV_EVENT_DRAW_MAIN_END, (void *)(intptr_t)lround(ut));
 }

@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "st_aim.h"
 #include "st_api.h"
 #include "st_card.h"
 #include "st_holds.h"
@@ -132,15 +133,15 @@ void data_time_of(const cJSON *at, char *out, size_t len) {
 }
 
 double st_data_line(const st_stage_t *st, int i, bool *known) {
-    st_wind_t w = st_data_wind();
+    const int ref = st_aim_reference(st);
     bool k = true;
     double line = 0;
     if (i >= 0 && i < st->n && st->t[i].has_bearing) {
         line = st->t[i].bearing_deg;
-    } else if (st->n > 0 && st->t[0].has_bearing) {
-        line = st->t[0].bearing_deg;
-    } else if (w.has_line) {
-        line = w.line_deg;
+    } else if (ref >= 0) {
+        line = st->t[ref].bearing_deg;
+    } else if (st->wind.has_line) {
+        line = st->wind.line_deg;
     } else {
         k = false;          /* no line: the wind is taken from north, and the stage says the wind as a bearing */
     }
@@ -208,6 +209,16 @@ void st_data_stage(int i, st_stage_t *out) {
             o->bad_range = m < 1 || m > 3000;
         }
     }
+    const cJSON *north = cJSON_GetObjectItemCaseSensitive(ps, "north");
+    if (st_aim_reference(out) >= 0) {
+        out->north = cJSON_IsString(north);
+        st_copy(out->north_how, sizeof out->north_how, out->north ? north->valuestring : "");
+    } else {
+        const st_north_t n = st_platform_north();
+        out->north = n.set;
+        st_copy(out->north_how, sizeof out->north_how, n.set ? n.how : "");
+    }
+    out->wind = st_aim_wind_for(out, st_data_wind());
     /* what makes it impossible to plan */
     if (s->no_id) {
         st_copy(out->cant, sizeof out->cant, "It has no number.");
@@ -250,6 +261,10 @@ void st_data_stage(int i, st_stage_t *out) {
         out->sent_wind_ms = data_num(w, "speed_ms", 0);
         out->sent_gust_ms = data_num(w, "gust_ms", 0);
         out->sent_from_deg = data_num(w, "from_deg", 0);
+        const cJSON *line = cJSON_GetObjectItemCaseSensitive(w, "line_deg");
+        if (cJSON_IsNumber(line)) {         /* the same side of the reference's line, wherever that is counted from now */
+            out->sent_from_deg += st_data_line(out, -1, NULL) - line->valuedouble;
+        }
     }
     bool on_rifle = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(record, "on_rifle"));
     /* a change is known by its number (plan.json "changes" counts them), never by its time: the rifle has it when the
@@ -277,7 +292,7 @@ void st_data_stage(int i, st_stage_t *out) {
         out->state = missing ? ST_STATE_FIND : ST_STATE_PLAN;
     } else if (on_rifle) {
         /* Send again when the wind now gives the rifle other holds than it was sent */
-        st_wind_t w = st_data_wind();
+        const st_wind_t w = out->wind;
         out->state = change_unsent ? ST_STATE_AGAIN : ST_STATE_ON;
         for (int k = 0; k < out->n && w.known && !change_unsent; k++) {
             char then[32], now[32];
@@ -446,19 +461,26 @@ void st_data_unload(void) {
     s_waiting = s_landed = -1;
 }
 
+/* The wind a stage goes to the rifle with, and its line then: what tells its side when the directions turn after */
+static cJSON *sent_wind(int stage) {
+    static ST_LARGE st_stage_t st;              /* the screens' task */
+    st_data_stage(stage, &st);
+    cJSON *wind = cJSON_CreateObject();
+    cJSON_AddNumberToObject(wind, "speed_ms", st.wind.speed_ms);
+    cJSON_AddNumberToObject(wind, "gust_ms", st.wind.gust_ms);
+    cJSON_AddNumberToObject(wind, "from_deg", st.wind.from_deg);
+    cJSON_AddNumberToObject(wind, "line_deg", st_data_line(&st, -1, NULL));
+    return wind;
+}
+
 bool st_data_send(int stage) {
     st_offer_t o;
     if (!data_match || stage < 0 || stage >= data_match->n_stages || !data_offer_of(stage, &o) || !st_platform_rifle_offer(&o)) {
         return false;
     }
     s_waiting = stage;                  /* the rifle holds one stage: a new offer replaces the last */
-    const st_wind_t w = st_data_wind();
-    cJSON *wind = cJSON_CreateObject();                     /* the wind its holds are for: it may move before the Pull */
-    cJSON_AddNumberToObject(wind, "speed_ms", w.speed_ms);
-    cJSON_AddNumberToObject(wind, "gust_ms", w.gust_ms);
-    cJSON_AddNumberToObject(wind, "from_deg", w.from_deg);
-    cJSON_DeleteItemFromObjectCaseSensitive(data_plan, "offered_wind");
-    cJSON_AddItemToObject(data_plan, "offered_wind", wind);
+    cJSON_DeleteItemFromObjectCaseSensitive(data_plan, "offered_wind");    /* what its holds are for: it may move before the Pull */
+    cJSON_AddItemToObject(data_plan, "offered_wind", sent_wind(stage));
     cJSON_DeleteItemFromObjectCaseSensitive(data_plan, "offered");
     cJSON_AddStringToObject(data_plan, "offered", data_match->stages[stage].id);
     return data_save();
@@ -504,11 +526,7 @@ void st_data_pulled(void) {
     }
     cJSON *wind = cJSON_DetachItemFromObjectCaseSensitive(data_plan, "offered_wind");
     if (!wind) {                                            /* offered by a version that did not keep it */
-        const st_wind_t w = st_data_wind();
-        wind = cJSON_CreateObject();
-        cJSON_AddNumberToObject(wind, "speed_ms", w.speed_ms);
-        cJSON_AddNumberToObject(wind, "gust_ms", w.gust_ms);
-        cJSON_AddNumberToObject(wind, "from_deg", w.from_deg);
+        wind = sent_wind(s_waiting);
     }
     cJSON_AddItemToObject(one, "wind", wind);
     cJSON_AddItemToArray(sent, one);
@@ -642,6 +660,25 @@ bool st_data_set_bearing(int stage, const char *target, double bearing_deg, bool
         data_set_num(a, "inclination_deg", inclination_deg);
     }
     return st_data_touched(stage);
+}
+
+bool st_data_turn(int stage, double by_deg, const char *how) {
+    if (!st_data_has_stage(stage)) {
+        return false;
+    }
+    cJSON *ps = data_child(data_child(data_plan, "stages"), data_match->stages[stage].id);
+    cJSON *t;
+    cJSON_ArrayForEach(t, cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(ps, "added"), "targets")) {
+        const double b = data_num(t, "bearing_deg", -1);
+        if (b >= 0) {
+            data_set_num(t, "bearing_deg", fmod(fmod(b + by_deg, 360) + 360, 360));
+        }
+    }
+    cJSON_DeleteItemFromObjectCaseSensitive(ps, "north");
+    if (how) {
+        cJSON_AddStringToObject(ps, "north", how);
+    }
+    return data_save();
 }
 
 void st_data_elevation_words(double up, char *out, size_t len) {

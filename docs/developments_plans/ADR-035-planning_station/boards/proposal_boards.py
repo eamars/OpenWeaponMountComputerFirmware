@@ -950,6 +950,18 @@ def aim_framed(north=True):
     return screen(rail_actions([("Set", "T3, 160 m", True)]) + status_lines3() + title_of("Aim at T3") + vals + pic)
 
 
+def aim_after_restart(name="T3"):
+    """The station started again since T1 was aimed: its yaw counts from another zero, so T1 is aimed once more first."""
+    back_on = name == "T1"
+    words = "Aim T1 as before, tap Set" if back_on else "Directions count from T1"
+    vals = (value_box(CONTENT_X, BODY_Y, 296, "Direction", "232°" if back_on else "Aim T1 first") +
+            value_box(CONTENT_X, BODY_Y + 112, 296, "Inclination", "2° up") +
+            box(CONTENT_X + 20, BODY_Y + 232, 260, 96, words, f"font-size:{BODY}px;line-height:42px"))
+    pic = kit.panel(CONTENT_X + 312, BODY_Y, CONTENT_W - 312, BODY_ACT_H, kit.from_above)
+    act = ("Set", "T1, 110 m", True) if back_on else ("Aim T1", "then T3", True)
+    return screen(rail_actions([act]) + status_lines3() + title_of(f"Aim at {name}") + vals + pic)
+
+
 def north_framed():
     """North, the station having no compass: from the rifle, lined up beside it, or a bearing for the way it points."""
     picks = choice(CONTENT_X, BODY_Y, 208, 96, "Rifle", picked=True) + choice(CONTENT_X + 224, BODY_Y, 208, 96, "Bearing")
@@ -966,6 +978,8 @@ def B3():
             row(col(1280, frame_label("AIMING"), aim_framed()), top=48) +
             row(col(1280, frame_label("NORTH"), north_framed()), top=48) +
             row(col(1280, frame_label("BEFORE NORTH IS SET"), aim_framed(north=False)), top=48) +
+            row(kit._half("THE STATION STARTED AGAIN SINCE: A TARGET NOT AIMED WAITS FOR T1", aim_after_restart()) +
+                kit._half("T1 AGAIN: IT KEEPS ITS DIRECTION, THEN BACK TO T3", aim_after_restart("T1")), top=48) +
             row(col(1280, frame_label("A RANGE TOUCHED, OR NO KEYBOARD: THE NUMPAD OVER THE DETAIL"),
                     targets_framed(keys=False)), top=48))
 
@@ -1747,7 +1761,9 @@ FIRST_TREE = ttree(
        tn("Screen", kit.tch("Light", "Dark", note="Skin; Brightness; Sleep after; Upside down")),
        tn("Sound", kit.tch(note="Volume")),
        tn("Power", rail_of("Switch off") + kit.tch(note="Charge at; USB-A power; Switch off after"), board="35.26"),
-       tn("Motion sensor", rail_of("Calibrate")),
+       tn("Motion sensor", rail_of("Calibrate"),
+          tn("Compass", rail_of("Start") + kit.tch("Try again", "Save", "Done", note="as it goes"), k="page", cond=True,
+             board="35.33")),
        tn("This station", kit.tch("Firmware", note="its name on the network; Agents on the network; Remote control"),
           tn("Date and time", rail_of("Set", main="Set"), k="page"), board="35.26"),
        tn("Applications", rail_of("Open the list") + kit.tch(note="the station closes, the loader's list opens"),
@@ -2823,6 +2839,117 @@ def B32():
                      "and scrolls."), top=28))
 
 
+# ---- 35.33, the compass of the GNSS module: the unit's routine at the station's size (ADR-038) ---------------------------
+
+def turn_picture(w, h, turn, percent):
+    """How the station is held and turned, as the unit's pictures; round it the ring that fills."""
+    cx, cy = w / 2, h / 2
+    line = lambda x1, y1, x2, y2, c, sw, extra="": (f'<path d="M{cx + x1:.1f} {cy + y1:.1f} L{cx + x2:.1f} {cy + y2:.1f}" fill="none" '
+                                                    f'stroke="{c}" stroke-width="{sw}" stroke-linecap="round" {extra}></path>')
+    station = lambda x, y: (f'<rect x="{cx + x - 73}" y="{cy + y - 44}" width="146" height="88" rx="12" fill="{kit.GREY}" '
+                            f'stroke="#fff" stroke-width="4"></rect>' + line(x - 22, y, x + 22, y, ORANGE, 8))
+
+    def cycle(x, y, rx, ry, start, sw):
+        out = ""
+        for half in (0, 180):
+            pts = [(x + rx * math.cos(math.radians(start + half + 6 * i)), y + ry * math.sin(math.radians(start + half + 6 * i)))
+                   for i in range(24)]
+            (x0, y0), (x1, y1) = pts[-2:]
+            n = math.hypot(x0 - x1, y0 - y1)
+            hx, hy, le = (x0 - x1) / n, (y0 - y1) / n, 3 * sw
+            tx, ty = x1 - hx * le / 2, y1 - hy * le / 2
+            d = "M" + " L".join(f"{cx + a:.1f} {cy + b:.1f}" for a, b in pts)
+            out += (f'<path d="{d}" fill="none" stroke="{ORANGE}" stroke-width="{sw}" stroke-linecap="round"></path>'
+                    f'<polygon points="{cx + tx:.1f},{cy + ty:.1f} {cx + tx + le * hx - .55 * le * hy:.1f},'
+                    f'{cy + ty + le * hy + .55 * le * hx:.1f} {cx + tx + le * hx + .55 * le * hy:.1f},'
+                    f'{cy + ty + le * hy - .55 * le * hx:.1f}" fill="{ORANGE}"></polygon>')
+        return out
+    dash = 'stroke-dasharray="10 10" stroke-linecap="butt"'
+    round_ = 2 * math.pi * 194
+    pic = {"still": line(-134, 56, 134, 56, CAPTION, 6) +
+                    f'<path d="M{cx - 108} {cy + 48} l50 -52 h166 l-50 52 Z" fill="none" stroke="#fff" stroke-width="5" '
+                    f'stroke-linejoin="round"></path>' + line(-18, 22, 18, 22, ORANGE, 8),
+           "wheel": station(0, 0) + cycle(0, 0, 124, 124, -60, 8),
+           "over": line(-150, 0, 150, 0, CAPTION, 4, dash) + station(-38, 0) + cycle(86, 0, 26, 60, -110, 7),
+           "door": line(0, -130, 0, 130, CAPTION, 4, dash) + station(0, -32) + cycle(0, 66, 72, 24, 160, 7)}[turn]
+    return (f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" aria-hidden="true" style="display:block">'
+            f'<circle cx="{cx}" cy="{cy}" r="194" fill="none" stroke="{BOOT_TRACK}" stroke-width="24"></circle>'
+            f'<circle cx="{cx}" cy="{cy}" r="194" fill="none" stroke="{ORANGE}" stroke-width="24" '
+            f'stroke-dasharray="{round_ * percent / 100:.1f} {round_:.1f}" transform="rotate(-90 {cx} {cy})"></circle>{pic}</svg>')
+
+
+def field_gauge(name, ut, word, x=DX, w=DW):
+    """The field's strength, and where it stands against the Earth's: the unit's limits, 20, 65 and 80 uT of 120."""
+    bw = w - 288 - 20
+    zones = "".join(f'<div style="position:absolute;left:{bw * a / 120:.0f}px;top:41px;width:{bw * (b - a) / 120:.0f}px;height:14px;'
+                    f'background:{c}"></div>' for a, b, c in ((0, 20, kit.AMBER), (20, 65, CAPTION), (65, 80, kit.AMBER), (80, 120, kit.DANGER)))
+    mark = (f'<div style="position:absolute;left:{bw * ut / 120 - 4:.0f}px;top:24px;width:8px;height:48px;border-radius:4px;'
+            f'background:#fff"></div>')
+    return value_box(x, BODY_Y, 288, name, f"{ut} µT • {word}") + box(x + 288, BODY_Y, bw, 96, zones + mark)
+
+
+def compass_page(title_, left, words="", gauge="", acts=()):
+    return screen(rail_actions(acts) + status_lines3() + title_of(title_) +
+                  value_box(CONTENT_X, BODY_Y, LIST_W, *left) + gauge +
+                  box(CONTENT_X + 20, BODY_Y + 128, CONTENT_W - 40, 96, words, f"font-size:{VALUE}px;line-height:46px"))
+
+
+TURN_STEPS = {"still": ("Set it down", "Still", "On a table or the ground. Hands off until it beeps."),
+              "wheel": ("Steering wheel", "1 of 3", "All the way round, like a steering wheel. It beeps when done."),
+              "over": ("Somersault", "2 of 3", "Top away, all the way over and round. It beeps when done."),
+              "door": ("Revolving door", "3 of 3", "All the way round, like a revolving door. It beeps when done.")}
+
+
+def turn_framed(turn, percent):
+    title_, count, words = TURN_STEPS[turn]
+    return screen(status_lines3() + title_of(title_) +
+                  kit.panel(CONTENT_X, BODY_Y, LIST_W, BODY_H, lambda w, h: turn_picture(w, h, turn, percent)) +
+                  box(DX + 20, BODY_Y + 160, DW - 40, 48, count, f"font-size:{VALUE}px;line-height:48px;color:{CAPTION}") +
+                  box(DX + 20, BODY_Y + 224, DW - 40, 128, words, "font-size:48px;line-height:58px"))
+
+
+def motion_detail(source="the GNSS module", low=None):
+    known = source != "none"
+    half = (DW - 16) // 2
+    low = low or (value_box(DX, BODY_Y + 336, half, "Compass • accuracy High", "Calibrated, 53 µT") +
+                  value_box(DX + half + 16, BODY_Y + 336, half, "Field now", "51 µT"))
+    return (value_box(DX, BODY_Y, DW, "From", source) +
+            value_box(DX, BODY_Y + 112, DW, "Its back's inclination", "+2.0°" if known else "—") +
+            value_box(DX, BODY_Y + 224, DW, "Turned since it started • clockwise", "24°" if known else "—") + low)
+
+
+def motion_framed_33(source="the GNSS module", low=None, act="about a minute"):
+    line = f"from {source}" if source != "none" else "no sensor"
+    return settings_framed(detail=motion_detail(source, low), acts=[("Calibrate", act, False)] if act else [],
+                           **groups("Motion sensor", 1, Motion_sensor=line))
+
+
+B33_TITLE = "35.33 The compass, with the GNSS module"
+def B33():
+    again = [("Try again", "", True)]
+    halves = [("START: SET DOWN FOR 3 S", turn_framed("still", 40)), ("THEN THREE FULL TURNS, EITHER WAY ROUND", turn_framed("wheel", 62)),
+              ("THE SECOND", turn_framed("over", 20)), ("THE THIRD", turn_framed("door", 85)),
+              ("A PASS IS KEPT BY ITSELF", compass_page("Pass", ("Accuracy", "High"), gauge=field_gauge("Field • steady to 0.3 µT", 53, "Clear"),
+                                                        acts=[("Done", "saved", True)])),
+              ("NEAR METAL: KEPT ONLY IF THE SHOOTER SAYS SO",
+               compass_page("Strong field", ("Compass", "Not saved yet"), "Move away from metal.", field_gauge("Field", 97, "Strong"),
+                            [("Save", "", False), *again])),
+              ("NOT GOOD ENOUGH: THE LAST ONE STAYS",
+               compass_page("Did not settle", ("Compass", "Old calibration kept"),
+                            "Turn it all the way round each time, a little slower.", acts=again)),
+              ("A MODULE STILL SET AS M5STACK'S OWN EXAMPLE HAS IT",
+               motion_framed_33("none", value_box(DX, BODY_Y + 336, DW, "GNSS module", "set its switch to 0x69"), None))]
+    grid = (f'<div style="display:flex;flex-wrap:wrap;gap:28px 40px;width:1280px">'
+            f'{"".join(kit._half(t, scr) for t, scr in halves)}</div>')
+    return (built(B33_TITLE, "The unit's calibration, its screens and its words, at the station's size. Without the module nothing "
+                             "of this is there.") +
+            row(col(1280, frame_label("SETTINGS, MOTION SENSOR, WITH THE MODULE ON"), motion_framed_33()), top=28) +
+            row(col(1280, frame_label("CALIBRATE: WHERE TO STAND, AND THE FIELD THERE"),
+                    compass_page("Compass", ("Compass", "Calibrated, 53 µT"), "Outdoors, away from the rifle.",
+                                 field_gauge("Field here", 51, "Clear"), [("Start", "about a minute", True)])), top=48) +
+            row(grid, top=48))
+
+
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
@@ -2853,4 +2980,5 @@ BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.29_station_resolver", "StationResolver", B29_TITLE, B29),
           ("35.30_station_targets", "StationTargets", B30_TITLE, B30),
           ("35.31_station_waiting", "StationWaiting", B31_TITLE, B31),
-          ("35.32_station_matchbook", "StationMatchbook", B32_TITLE, B32)]
+          ("35.32_station_matchbook", "StationMatchbook", B32_TITLE, B32),
+          ("35.33_station_compass", "StationCompass", B33_TITLE, B33)]

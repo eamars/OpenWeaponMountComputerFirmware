@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "st_aim.h"
 #include "st_data.h"
 #include "st_frame.h"
 #include "st_holds.h"
@@ -25,6 +26,7 @@
 
 enum { F_RANGE, F_DIRECTION };                          /* a target's fields */
 enum { F_WIND, F_GUST, F_FROM };                        /* the wind's */
+#define NOTHING (-2)
 
 /* Where the targets page is: kept while it is open, so a rebuild after each key shows the same place */
 static struct {
@@ -32,8 +34,9 @@ static struct {
     int open;                   /* the row open: a target, or the wind after them */
     st_number_t n;              /* the field typed into; none for the wind until one is picked */
     char kept[16];              /* the value the open field holds (the numpad's head, until one is typed) */
-    bool aim_wind;              /* the aim page measures the wind, not the open target */
-} s_t = {.stage = -1, .n = {.field = -1, .hundredths = true}};
+    int aim;                    /* what the aim page measures: a target, or the wind (ST_AIM_WIND) */
+    int aim_then;               /* what it goes back to once the reference has lined the directions up; NOTHING else */
+} s_t = {.stage = -1, .n = {.field = -1, .hundredths = true}, .aim_then = NOTHING};
 
 static double wrap360(double d) {
     return fmod(fmod(d, 360) + 360, 360);
@@ -41,35 +44,23 @@ static double wrap360(double d) {
 
 /* The reference line: the first target with a direction, as the unit takes it */
 static bool reference(const st_stage_t *st, double *ref) {
-    for (int i = 0; i < st->n; i++) {
-        if (st->t[i].has_bearing) {
-            *ref = st->t[i].bearing_deg;
-            return true;
-        }
-    }
-    return false;
+    const int i = st_aim_reference(st);
+    *ref = i < 0 ? 0 : st->t[i].bearing_deg;
+    return i >= 0;
 }
 
 /* The line the wind's clock is counted from: the reference, else the one the Kestrel read the wind against, which the
  * first target is then taken to be on; false with neither, and then north */
 static bool wind_line(const st_stage_t *st, double *line) {
-    if (reference(st, line)) {
-        return true;
-    }
-    st_wind_t w = st_platform_wind();
-    bool has = w.known && w.has_line;
-    *line = has ? w.line_deg : 0;
-    return has;
+    bool known;
+    *line = st_data_line(st, -1, &known);
+    return known;
 }
 
 /* ... and its name, as the matchbook prints it ("T1", "Near", "KYL1"); the first target's before any has a direction */
 static const char *ref_name(const st_stage_t *st) {
-    for (int i = 0; i < st->n; i++) {
-        if (st->t[i].has_bearing) {
-            return st->t[i].t->id;
-        }
-    }
-    return st->n > 0 ? st->t[0].t->id : "";
+    const int i = st_aim_reference(st);
+    return st->n > 0 ? st->t[i < 0 ? 0 : i].t->id : "";
 }
 
 /* The names' column: as wide as the stage's widest name, so every range starts at one place */
@@ -91,17 +82,15 @@ static void title_words(int stage, const char *what, char *out, int len) {
     snprintf(out, len, "%s \xe2\x80\xa2 %s %s", what, match_word(m), m->stages[stage].id);
 }
 
-static void above_from(const st_stage_t *st, st_above_t *a, bool only_aimed) {
+static void above_from(const st_stage_t *st, st_above_t *a) {
     memset(a, 0, sizeof *a);
-    st_north_t n = st_platform_north();
-    st_wind_t w = st_platform_wind();
     wind_line(st, &a->ref_deg);
-    a->north = n.set;
-    a->wind_known = w.known;
-    a->wind_from_deg = w.from_deg;
+    a->north = st->north;
+    a->wind_known = st->wind.known;
+    a->wind_from_deg = st->wind.from_deg;
     for (int i = 0; i < st->n && a->n < 32; i++) {
         const st_target_t *t = &st->t[i];
-        if (!t->range.set || !t->has_bearing || (only_aimed && !t->aimed)) {
+        if (!t->range.set || !t->has_bearing) {
             continue;
         }
         st_mark_t *m = &a->marks[a->n++];
@@ -130,11 +119,16 @@ static void ago(const char *at, char *out, int len) {
     }
 }
 
-static void north_words(char *out, int len) {
+/* How north is known: the last given since the station started, else the one the stage's directions are from */
+static void north_words(const st_stage_t *st, char *out, int len) {
     st_north_t n = st_platform_north();
-    char when[24];
-    ago(n.at, when, sizeof when);
-    snprintf(out, len, "%s \xe2\x80\xa2 %s", n.how, when);
+    if (n.set) {
+        char when[24];
+        ago(n.at, when, sizeof when);
+        snprintf(out, len, "%s \xe2\x80\xa2 %s", n.how, when);
+    } else {
+        st_copy(out, (size_t)len, st->north ? st->north_how : "not set");
+    }
 }
 
 /* A value read, not touched: its name over it, no fill (35.18) */
@@ -163,8 +157,7 @@ static void shown(char *out, int len, bool typing, double value, bool has, const
 static void target_row(lv_obj_t *list, const st_stage_t *st, int i, double ref, bool has_ref, int id_w) {
     const st_target_t *t = &st->t[i];
     bool open = i == s_t.open;
-    st_north_t north = st_platform_north();
-    st_wind_t w = st_platform_wind();
+    const st_wind_t w = st->wind;
     lv_obj_t *r = st_card(list, 0, i * STEP, ST_LIST_ROW_W, ST_LIST_ROW_H, open ? st_c->current : st_c->card, true);
     st_on_tap(r, open_row, (void *)(intptr_t)i);
     bool cut = st_text_width(t->t->id, ST_VALUE) > id_w;
@@ -174,11 +167,11 @@ static void target_row(lv_obj_t *list, const st_stage_t *st, int i, double ref, 
     lv_obj_t *col = st_stacked(mid, 0);
     lv_obj_set_style_pad_row(col, 2, 0);
     char where[24] = "", how[40], second[64], v[16];
-    if (t->has_bearing && north.set) {
+    if (t->has_bearing && st->north) {
         snprintf(where, sizeof where, " \xe2\x80\xa2 %.0f\xc2\xb0", t->bearing_deg);
     }
     st_copy(how, sizeof how, !t->has_bearing ? "not aimed" : t->aimed ? "aimed" : "typed");
-    if (t->has_bearing && !north.set && has_ref) {
+    if (t->has_bearing && !st->north && has_ref) {
         double d = wrap360(t->bearing_deg - ref + 180) - 180;
         if (fabs(d) < 0.5) {
             snprintf(how, sizeof how, "%s's line", ref_name(st));
@@ -211,8 +204,7 @@ static void target_row(lv_obj_t *list, const st_stage_t *st, int i, double ref, 
 static void wind_row(lv_obj_t *list, const st_stage_t *st) {
     double line = 0;
     bool has_line = wind_line(st, &line);
-    st_wind_t w = st_platform_wind();
-    st_north_t north = st_platform_north();
+    const st_wind_t w = st->wind;
     lv_obj_t *r = st_card(list, 0, st->n * STEP, ST_LIST_ROW_W, ST_LIST_ROW_H,
                           wind_open(st) ? st_c->current : st_c->card, true);
     st_on_tap(r, open_row, (void *)(intptr_t)st->n);
@@ -225,7 +217,7 @@ static void wind_row(lv_obj_t *list, const st_stage_t *st) {
     }
     char a[32], b[32];
     snprintf(a, sizeof a, "Wind %.1f / %.1f m/s", w.speed_ms, w.gust_ms);
-    if (north.set || !has_line) {
+    if (st->north || !has_line) {
         snprintf(b, sizeof b, "from %.0f\xc2\xb0", w.from_deg);
     } else {
         char clock[8];
@@ -248,11 +240,19 @@ static void keep_typed(void) {
     st_number_clear(&s_t.n);
     if (wind_open(&st)) {
         st_wind_t w = st_platform_wind();
-        double speed = w.known ? w.speed_ms : 0, gust = w.known ? w.gust_ms : 0, from = w.known ? w.from_deg : 0;
-        speed = s_t.n.field == F_WIND ? v : speed;
-        gust = s_t.n.field == F_GUST ? v : gust;
-        from = s_t.n.field == F_FROM ? wrap360(v) : from;
-        st_platform_set_wind(speed, gust, from, w.has_line && s_t.n.field != F_FROM, w.line_deg);
+        if (s_t.n.field == F_FROM && !st.north && st_aim_reference(&st) >= 0) {
+            st_aim_wind_at(s_t.stage, v);
+            return;
+        }
+        w.speed_ms = s_t.n.field == F_WIND ? v : w.speed_ms;
+        w.gust_ms = s_t.n.field == F_GUST ? v : w.gust_ms;
+        if (s_t.n.field == F_FROM) {                    /* a bearing from north */
+            w.from_deg = wrap360(v);
+            w.has_line = false;
+            w.aimed_run = 0;
+        }
+        w.known = true;
+        st_platform_set_wind(&w);
         return;
     }
     if (s_t.open < 0 || s_t.open >= st.n) {
@@ -260,11 +260,7 @@ static void keep_typed(void) {
     }
     const st_target_t *t = &st.t[s_t.open];
     if (s_t.n.field == F_DIRECTION) {
-        st_north_t n = st_platform_north();
-        double ref = 0;
-        bool has_ref = reference(&st, &ref);
-        /* typed, a bearing from north; before north, degrees right of T1 */
-        st_data_set_bearing(s_t.stage, t->t->id, n.set || !has_ref ? v : ref + v, false, 0);
+        st_aim_type(s_t.stage, s_t.open, v);            /* a bearing from north; before north, degrees right of T1 */
     } else if (v > 0) {
         st_data_set_range(s_t.stage, t->t->id, v, t->range.set && t->range.yards);
     }
@@ -324,14 +320,8 @@ static void type_key(uint32_t key) {
 }
 
 static void wind_picked(double clock_deg) {
-    st_stage_t st;
-    st_data_stage(s_t.stage, &st);
-    double line = 0;
-    wind_line(&st, &line);
-    st_wind_t w = st_platform_wind();
     st_number_clear(&s_t.n);
-    st_platform_set_wind(w.known ? w.speed_ms : 0, w.known ? w.gust_ms : 0, wrap360(line + clock_deg),
-                         w.has_line, w.line_deg);
+    st_aim_wind_at(s_t.stage, clock_deg);
     st_nav_refresh();
 }
 
@@ -343,22 +333,21 @@ static void pad_key(uint32_t key) {
 
 /* What the resolver is asked about the open target */
 typedef struct {
-    double range_m, inclination_deg, line_deg;
+    double range_m, inclination_deg;
 } ask_t;
 static ask_t s_ask;
 
 static void ask_tap(void *arg) {
     (void)arg;
     keep_typed();
-    st_resolver_ask(s_ask.range_m, s_ask.inclination_deg, s_ask.line_deg);
+    st_resolver_ask(s_ask.range_m, s_ask.inclination_deg, s_t.stage, s_t.open);
 }
 
 static void target_detail(lv_obj_t *scr, const st_stage_t *st, double ref, bool has_ref) {
     const st_target_t *t = &st->t[s_t.open];
-    st_north_t north = st_platform_north();
-    st_wind_t w = st_platform_wind();
+    const st_wind_t w = st->wind;
     bool typing = st_number_typing(&s_t.n, F_DIRECTION);
-    double kept = t->has_bearing ? (north.set || !has_ref ? t->bearing_deg : wrap360(t->bearing_deg - ref)) : 0;
+    double kept = t->has_bearing ? (st->north || !has_ref ? t->bearing_deg : wrap360(t->bearing_deg - ref)) : 0;
     char v[16];
     shown(v, sizeof v, typing, kept, t->has_bearing, "%.0f");
     lv_obj_t *dir = st_input(scr, ST_DETAIL_X, ST_BODY_Y, HALF, 96, &(st_input_t){
@@ -383,7 +372,7 @@ static void target_detail(lv_obj_t *scr, const st_stage_t *st, double ref, bool 
         snprintf(hw, sizeof hw, "%s\xc2\xa0\xc2\xa0%s", up, wind);
     }
     if (range.set && range.value > 0) {
-        s_ask = (ask_t){match_range_m(range), t->inclination_deg, st_data_line(st, s_t.open, NULL)};
+        s_ask = (ask_t){match_range_m(range), t->inclination_deg};
         st_on_tap(st_holds_button(scr, ST_DETAIL_X + HALF + ST_GAP, ST_BODY_Y, HALF, "Holds, mil", hw), ask_tap, NULL);
     } else {
         st_value_box(scr, ST_DETAIL_X + HALF + ST_GAP, ST_BODY_Y, HALF, "Holds, mil", hw);
@@ -391,16 +380,12 @@ static void target_detail(lv_obj_t *scr, const st_stage_t *st, double ref, bool 
 
     /* the stage from above; a number typed lands on it at once */
     st_above_t above;
-    bool aimed = false;                                 /* with none aimed, each typed one is told from T1's line */
-    for (int i = 0; i < st->n; i++) {
-        aimed |= st->t[i].aimed;
-    }
-    above_from(st, &above, !north.set && aimed);
+    above_from(st, &above);
     st_target_t now = *t;
     if (s_t.n.typed[0]) {
         if (s_t.n.field == F_DIRECTION) {
             now.has_bearing = true;
-            now.bearing_deg = north.set || !has_ref ? atof(s_t.n.typed) : ref + atof(s_t.n.typed);
+            now.bearing_deg = st->north || !has_ref ? atof(s_t.n.typed) : ref + atof(s_t.n.typed);
         } else {
             now.range = (match_range_t){.set = true, .value = atof(s_t.n.typed), .yards = t->range.yards};
         }
@@ -418,9 +403,12 @@ static void target_detail(lv_obj_t *scr, const st_stage_t *st, double ref, bool 
     st_from_above(st_panel(scr, ST_DETAIL_X, PIC_Y, ST_DETAIL_W, ST_BODY_Y + ST_BODY_ACT_H - PIC_Y), &above);
 }
 
-static void wind_detail(lv_obj_t *scr, double ref, const char *ref_id) {
-    st_wind_t w = st_platform_wind();
-    st_north_t north = st_platform_north();
+static void wind_detail(lv_obj_t *scr, const st_stage_t *st) {
+    const st_wind_t w = st->wind;
+    const char *const ref_id = ref_name(st);
+    double ref = 0;
+    wind_line(st, &ref);
+    const bool bearing = st->north || st_aim_reference(st) < 0;     /* typed as one; else right of the reference */
     static const char *const NAMES[2] = {"Wind", "Gust"};
     double vals[2] = {w.speed_ms, w.gust_ms};
     for (int i = 0; i < 2; i++) {
@@ -442,8 +430,8 @@ static void wind_detail(lv_obj_t *scr, double ref, const char *ref_id) {
     st_clock_words(w.from_deg - ref, clock, sizeof clock);
     snprintf(at, sizeof at, "%s at %s", clock, ref_id);
     bool typing = st_number_typing(&s_t.n, F_FROM);
-    if (north.set || typing) {
-        shown(v, sizeof v, typing, w.from_deg, w.known, "%.0f");
+    if (st->north || typing) {
+        shown(v, sizeof v, typing, bearing ? w.from_deg : wrap360(w.from_deg - ref), w.known, "%.0f");
         if (typing) {
             st_input_within(col, v, "\xc2\xb0", NULL, ST_VALUE, st_number_kept(&s_t.n));
         } else {
@@ -462,12 +450,8 @@ static void wind_detail(lv_obj_t *scr, double ref, const char *ref_id) {
 static void read_wind(void *arg) {
     (void)arg;
     if (st_platform_read_wind_state() != ST_READ_WORKING) {
-        st_stage_t st;
-        st_data_stage(s_t.stage, &st);
-        double ref = 0;
-        bool has_ref = reference(&st, &ref);
         st_number_clear(&s_t.n);
-        st_platform_read_wind(has_ref, ref);
+        st_platform_read_wind();
         st_nav_refresh();
     }
 }
@@ -479,15 +463,10 @@ static void make_body(lv_obj_t *scr, int stage) {
     st_data_stage(stage, &st);
     double ref = 0;
     bool has_ref = reference(&st, &ref);
-    st_north_t north = st_platform_north();
 
     /* the actions: for a target Aim, North, then Next, the page's next step; for the wind Read, Aim and North */
     char sub[48], next[24];   /* the north's way (16) and when (24) */
-    if (north.set) {
-        north_words(sub, sizeof sub);
-    } else {
-        st_copy(sub, sizeof sub, "not set");
-    }
+    north_words(&st, sub, sizeof sub);
     if (wind_open(&st)) {
         st_read_t r = st_platform_read_wind_state();
         st_on_tap(st_action(scr, 0, 3, "Read", r == ST_READ_WORKING ? "reading" ST_DOTS : r == ST_READ_FAILED ?
@@ -511,9 +490,7 @@ static void make_body(lv_obj_t *scr, int stage) {
     st_nav_list(list, lv_obj_get_child(list, s_t.open));
 
     if (wind_open(&st)) {
-        double line = 0;
-        wind_line(&st, &line);
-        wind_detail(scr, line, ref_name(&st));
+        wind_detail(scr, &st);
     } else {
         target_detail(scr, &st, ref, has_ref);
     }
@@ -573,11 +550,10 @@ static bool key_targets(uint32_t key, int stage) {
         return true;
     }
     if ((key == LV_KEY_LEFT || key == LV_KEY_RIGHT) && wind_open(&st)) {     /* 0:30 round the clock */
-        st_wind_t w = st_platform_wind();
+        double line = 0;
+        wind_line(&st, &line);
         st_number_clear(&s_t.n);
-        st_platform_set_wind(w.known ? w.speed_ms : 0, w.known ? w.gust_ms : 0,
-                             wrap360((w.known ? w.from_deg : 0) + (key == LV_KEY_RIGHT ? 15 : -15)),
-                             w.has_line, w.line_deg);
+        st_aim_wind_at(stage, (st.wind.known ? st.wind.from_deg - line : 0) + (key == LV_KEY_RIGHT ? 15 : -15));
         st_nav_refresh();
         return true;
     }
@@ -605,79 +581,127 @@ void st_ranges_wind(int stage) {
 
 /* ---- aiming at a target, or into the wind ------------------------------------------------------------------------ */
 
+/* Set, as the unit's: the way the station points, its back to the target, given to what is aimed. When the directions
+ * have to be lined up by another target first, that one is aimed, then this again */
 static void set_aim(void *arg) {
     int stage = (int)(intptr_t)arg;
-    st_attitude_t a = st_platform_attitude();
-    st_north_t n = st_platform_north();
     st_stage_t st;
     st_data_stage(stage, &st);
-    if (!a.known) {
+    if (st_aim_what(&st, s_t.aim) == ST_AIM_OTHER_FIRST) {
+        s_t.aim_then = s_t.aim;
+        s_t.aim = st_aim_reference(&st);
+        st_nav_refresh();
         return;
     }
-    /* the station upright, its back to the target: its yaw is the target's direction; into the wind, the wind's */
-    double bearing = wrap360(a.yaw_deg + (n.set ? n.offset_deg : 0));
-    if (s_t.aim_wind) {
-        st_wind_t w = st_platform_wind();
-        st_platform_set_wind(w.known ? w.speed_ms : 0, w.known ? w.gust_ms : 0, bearing, false, 0);
-    } else if (s_t.open < st.n) {
-        st_data_set_bearing(stage, st.t[s_t.open].t->id, bearing, true, a.inclination_deg);
+    if (!(s_t.aim == ST_AIM_WIND ? st_aim_wind(stage) : st_aim_target(stage, s_t.aim))) {
+        return;                                         /* not now: the page says why */
     }
-    st_nav_back();
+    if (s_t.aim_then != NOTHING) {
+        s_t.aim = s_t.aim_then;
+        s_t.aim_then = NOTHING;
+        st_nav_refresh();
+    } else {
+        st_nav_back();
+    }
 }
 
 static void open_aim(void *arg) {
     keep_typed();
-    s_t.aim_wind = (int)(intptr_t)arg < 0;
+    s_t.aim = (int)(intptr_t)arg;
+    s_t.aim_then = NOTHING;
     st_nav_go(&st_page_aim, s_t.stage);
 }
 
+static uint32_t aim_now(void) {
+    const st_compass_t c = st_platform_compass();
+    return st_attitude_now() + (st_platform_attitude().run << 24) + (c.upright ? 1u << 20 : 0) +
+           (c.fitted && c.bearing_known ? (uint32_t)lround(c.bearing_deg) << 20 : 0);
+}
+
 static void build_aim(lv_obj_t *scr, int stage) {
-    st_nav_watch(scr, st_attitude_now, 200);
+    st_nav_watch(scr, aim_now, 200);
     st_stage_t st;
     st_data_stage(stage, &st);
-    bool wind = s_t.aim_wind || st.n == 0;
-    const st_target_t *t = wind ? NULL : &st.t[s_t.open < st.n ? s_t.open : 0];
-    st_attitude_t a = st_platform_attitude();
-    st_north_t n = st_platform_north();
-    double ref = 0;
-    bool has_ref = reference(&st, &ref);
-    double bearing = a.yaw_deg + (n.set ? n.offset_deg : 0);
-    char title[40], sub[32] = "", big[40] = "\xe2\x80\x93", incl[24] = "\xe2\x80\x93";
-    if (wind) {
-        snprintf(title, sizeof title, "Aim into the wind");
-        snprintf(sub, sizeof sub, "where it is from");
-    } else {
-        snprintf(title, sizeof title, "Aim at %s", t->t->id);
-        snprintf(sub, sizeof sub, "%s", t->t->id);
-        if (t->range.set) {
-            snprintf(sub, sizeof sub, "%s, %g %s", t->t->id, t->range.value, t->range.yards ? "yd" : "m");
+    s_t.aim = s_t.aim < st.n && st.n > 0 ? s_t.aim : ST_AIM_WIND;
+    const bool wind = s_t.aim == ST_AIM_WIND;
+    const st_target_t *t = wind ? NULL : &st.t[s_t.aim];
+    const st_aim_t what = st_aim_what(&st, s_t.aim);
+    const st_attitude_t a = st_platform_attitude();
+    const st_compass_t c = st_platform_compass();
+    double ref = 0, now = 0;
+    const bool has_ref = reference(&st, &ref);
+    const char *const first = ref_name(&st);
+    const bool live = what != ST_AIM_OTHER_FIRST && what != ST_AIM_NO_TARGET && st_aim_now(&st, &now);
+    /* T1 as before, with no compass to say where it is now: the direction it keeps */
+    const bool shown_ = live || (what == ST_AIM_AS_BEFORE && !c.fitted);
+    now = live || !t ? now : t->bearing_deg;
+
+    char title[40], set[24] = "Set", sub[32] = "where it is from", big[40] = "\xe2\x80\x93", second[24] = "\xe2\x80\x93";
+    char at[24], hint[48] = "", problem[32];
+    snprintf(title, sizeof title, wind ? "Aim into the wind" : "Aim at %s", wind ? "" : t->t->id);
+    if (t && t->range.set) {
+        snprintf(sub, sizeof sub, "%s, %g %s", t->t->id, t->range.value, t->range.yards ? "yd" : "m");
+    } else if (t) {
+        st_copy(sub, sizeof sub, t->t->id);
+    }
+    if (shown_ && (st.north || (c.fitted && !has_ref))) {
+        snprintf(big, sizeof big, "%.0f\xc2\xb0", wrap360(round(now)));
+    } else if (shown_ && has_ref) {
+        const double d = wrap360(now - ref + 180) - 180;
+        if (fabs(d) < 0.5) {
+            snprintf(big, sizeof big, "%s's line", first);
+        } else {
+            snprintf(big, sizeof big, "%.0f\xc2\xb0 %s of %s", fabs(d), d > 0 ? "right" : "left", first);
         }
+    } else if (shown_) {
+        snprintf(big, sizeof big, "%s's line", wind ? first : t->t->id);
+    }
+    snprintf(at, sizeof at, "At %s", first);
+    if (wind && live) {                                 /* the wind has its clock where a target has its inclination */
+        st_clock_words(now - ref, second, sizeof second);
+    } else if (!wind && a.known) {
+        const long up = lround(a.inclination_deg);
+        snprintf(second, sizeof second, up ? "%ld\xc2\xb0 %s" : "level", labs(up), up > 0 ? "up" : "down");
+    }
+    switch (what) {                                     /* the unit's words */
+    case ST_AIM_OTHER_FIRST:
+        snprintf(big, sizeof big, "Aim %s first", first);
+        snprintf(hint, sizeof hint, "Directions count from %s", first);
+        snprintf(set, sizeof set, "Aim %s", first);
+        snprintf(sub, sizeof sub, "then %s", wind ? "the wind" : t->t->id);
+        break;
+    case ST_AIM_AS_BEFORE:
+        snprintf(hint, sizeof hint, "Aim %s as before, tap Set", t->t->id);
+        break;
+    case ST_AIM_NO_TARGET:
+        st_copy(hint, sizeof hint, "Aim a target first, or by hand");
+        break;
+    case ST_AIM_NO_WAY:
+        st_copy(hint, sizeof hint, a.known ? "Hold the station upright" : "The motion sensor does not answer");
+        st_platform_motion_problem(problem);
+        if (!a.known && problem[0]) {
+            snprintf(hint, sizeof hint, "GNSS module: %s", problem);
+        }
+        break;
+    default:
+        st_copy(hint, sizeof hint, c.fitted && !c.calibrated ? "Compass not calibrated" : "");
+        break;
     }
     st_frame(scr, title, ST_FRAME_BACK);
-    st_on_tap(st_action(scr, 0, 1, "Set", sub, true), set_aim, (void *)(intptr_t)stage);
-    if (a.known) {
-        if (n.set) {
-            snprintf(big, sizeof big, "%.0f\xc2\xb0", wrap360(bearing));
-        } else if (has_ref) {
-            double d = wrap360(bearing - ref + 180) - 180;
-            snprintf(big, sizeof big, "%.0f\xc2\xb0 %s of %s", fabs(d), d >= 0 ? "right" : "left", ref_name(&st));
-        } else {
-            snprintf(big, sizeof big, "%s's line", ref_name(&st));
-        }
-        snprintf(incl, sizeof incl, "%.0f\xc2\xb0 %s", fabs(a.inclination_deg), a.inclination_deg >= 0 ? "up" : "down");
-    }
-    st_value_box(scr, ST_CONTENT_X, ST_BODY_Y, 296, "Direction", big);
-    st_value_box(scr, ST_CONTENT_X, ST_BODY_Y + 112, 296, "Inclination", incl);
+    st_on_tap(st_action(scr, 0, 1, set, sub, true), set_aim, (void *)(intptr_t)stage);
+    st_value_box(scr, ST_CONTENT_X, ST_BODY_Y, 296, wind ? "From" : "Direction", big);
+    st_value_box(scr, ST_CONTENT_X, ST_BODY_Y + 112, 296, wind ? at : "Inclination", second);
+    st_text(scr, ST_CONTENT_X + 20, ST_BODY_Y + 232, 260, hint, ST_BODY, st_c->ink, LV_TEXT_ALIGN_LEFT, 0);
     st_above_t above;
-    above_from(&st, &above, !n.set);                    /* a typed bearing needs north to be placed */
-    if (!has_ref) {
-        above.ref_deg = bearing;
+    above_from(&st, &above);
+    if (!has_ref && live) {
+        above.ref_deg = now;
     }
-    if (a.known && t) {
+    if (live && t) {
         above.needle = true;
         st_copy(above.aim.id, sizeof above.aim.id, t->t->id);
         above.aim.range_m = t->range.set ? match_range_m(t->range) : 100;
-        above.aim.bearing_deg = bearing;
+        above.aim.bearing_deg = now;
     }
     st_from_above(st_panel(scr, ST_CONTENT_X + 312, ST_BODY_Y, ST_CONTENT_W - 312, ST_BODY_ACT_H), &above);
 }
@@ -700,7 +724,7 @@ static void north_set(void *arg) {
     if (!s_n.bearing || !s_n.n.typed[0] || !a.known) {
         return;
     }
-    st_platform_set_north(wrap360(atof(s_n.n.typed) - a.yaw_deg), "typed");
+    st_aim_north(atof(s_n.n.typed));
     st_nav_back();
 }
 
@@ -762,7 +786,7 @@ static void make_north(lv_obj_t *scr, int stage) {
     st_stage_t st;
     st_data_stage(stage, &st);
     st_above_t above;
-    above_from(&st, &above, false);
+    above_from(&st, &above);
     st_from_above(st_panel(scr, ST_CONTENT_X + 448, ST_BODY_Y, ST_CONTENT_W - 448, ST_BODY_ACT_H), &above);
     st_number_pad_typed(&s_n.n, "");
 }

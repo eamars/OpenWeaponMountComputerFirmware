@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "st_aim.h"
 #include "st_frame.h"
 #include "st_kit.h"
 #include "st_number.h"
@@ -236,7 +237,9 @@ static void make_body(lv_obj_t *scr, int arg) {
     static ST_LARGE st_reading_t readings[640];
     int n = st_platform_wind_readings(readings, 640);
     st_wind_t w = st_platform_wind();
-    st_wind_dial(st_panel(scr, ST_CONTENT_X, ROW3, DIAL, DIAL), readings, n, window, w.known, w.from_deg);
+    double from;
+    const bool bearing = st_aim_wind_bearing(&w, &from);    /* else the wind was aimed into with no north: its clock */
+    st_wind_dial(st_panel(scr, ST_CONTENT_X, ROW3, DIAL, DIAL), readings, n, window, w.known && bearing, from);
     int in_window = 0;
     for (int i = 0; i < n; i++) {
         in_window += readings[i].ago_min < window;
@@ -248,13 +251,17 @@ static void make_body(lv_obj_t *scr, int arg) {
             snprintf(old, sizeof old, ", last read %d min ago", wx.age_s / 60 > 999 ? 999 : wx.age_s / 60);
         }
         snprintf(name, sizeof name, "Wind in use \xe2\x80\xa2 %s%s", wx.state, old);
-    } else if (in_window == 0 && w.known) {
+    } else if (w.readings == 0 && w.known) {
         snprintf(name, sizeof name, "Wind in use \xe2\x80\xa2 as set");     /* typed, or the Kestrel's of before */
     } else {
         snprintf(name, sizeof name, "Wind in use \xe2\x80\xa2 %d reading%s", in_window, in_window == 1 ? "" : "s");
     }
-    if (w.known) {
-        snprintf(v, sizeof v, "%.1f / %.1f m/s from %.0f\xc2\xb0", w.speed_ms, w.gust_ms, w.from_deg);
+    if (w.known && bearing) {
+        snprintf(v, sizeof v, "%.1f / %.1f m/s from %.0f\xc2\xb0", w.speed_ms, w.gust_ms, from);
+    } else if (w.known) {
+        char clock[8];
+        st_clock_words(from, clock, sizeof clock);
+        snprintf(v, sizeof v, "%.1f / %.1f m/s from %s", w.speed_ms, w.gust_ms, clock);
     }
     st_value_box(scr, RX, ROW3, RW, name, v);
     st_speed_strip(st_box(scr, RX, ROW3 + 96 + ST_GAP, RW, DIAL - 2 * (96 + ST_GAP)), readings, n, window);

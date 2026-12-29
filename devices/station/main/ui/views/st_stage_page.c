@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "match_view.h"
+#include "st_aim.h"
 #include "st_data.h"
 #include "st_frame.h"
 #include "st_holds.h"
@@ -50,19 +51,20 @@ void st_clock_words(double rel_deg, char *out, int len) {
 }
 
 void st_wind_words(int stage, char *out, int len) {
-    st_wind_t w = st_platform_wind();
     st_stage_t st;
     st_data_stage(stage, &st);
+    const st_wind_t w = st.wind;
     if (!w.known) {
         snprintf(out, len, "No wind yet");
         return;
     }
     bool known;
-    double t1 = st_data_line(&st, 0, &known);
+    const int ref = st_aim_reference(&st);
+    const double line = st_data_line(&st, -1, &known);
     if (st.n > 0 && known) {
         char clock[8];
-        st_clock_words(w.from_deg - t1, clock, sizeof clock);
-        snprintf(out, len, "Wind %.1f / %.1f m/s from %s at %s", w.speed_ms, w.gust_ms, clock, st.t[0].t->id);
+        st_clock_words(w.from_deg - line, clock, sizeof clock);
+        snprintf(out, len, "Wind %.1f / %.1f m/s from %s at %s", w.speed_ms, w.gust_ms, clock, st.t[ref < 0 ? 0 : ref].t->id);
     } else {
         snprintf(out, len, "Wind %.1f / %.1f m/s from %.0f\xc2\xb0", w.speed_ms, w.gust_ms, w.from_deg);
     }
@@ -275,7 +277,7 @@ static void open_wind(void *arg) {
 
 /* How far the holds moved since the stage was sent, in tenths of a mil: the most any target's moved */
 static int moved_tenths(const st_stage_t *st) {
-    st_wind_t w = st_data_wind();
+    const st_wind_t w = st->wind;
     double most = 0;
     for (int i = 0; i < st->n && w.known; i++) {
         const st_target_t *t = &st->t[i];

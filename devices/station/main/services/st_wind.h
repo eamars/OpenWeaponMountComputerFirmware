@@ -1,7 +1,8 @@
 /*
  * The wind in use (35.4): the Kestrel's readings of the last ten minutes averaged over the window picked, or the wind
- * typed by hand until a newer reading. A Kestrel gives the wind set on it or caught by its Wind Capture, so the same
- * wind told again is no new reading. Times are the caller's milliseconds. No lock: the caller's.
+ * given by hand, which stays until the shooter asks the Kestrel again, as on the unit. A Kestrel gives the wind set on it
+ * or caught by its Wind Capture, so the same wind told again is no new reading. Times are the caller's milliseconds. No
+ * lock: the caller's.
  */
 #pragma once
 
@@ -13,13 +14,18 @@
 int st_wind_window(void);
 void st_wind_set_window(int minutes);
 
-/* What the Kestrel tells: its average and maximum wind, where it comes from and its direction of fire (bearings) */
-/* ... true when it is a new reading */
+/* What the Kestrel tells: its average and maximum wind, where it comes from and its direction of fire (bearings). True
+ * when it is a new reading */
 bool st_wind_told(int64_t now, double speed_ms, double gust_ms, double from_deg, double line_deg);
 
-/* The wind by hand, or taken from the Kestrel: in use until a newer reading. has_line: its bearing was read against
- * the Kestrel's own line (line_deg), so a stage with no target aimed has it on the same side of T1's */
-void st_wind_typed(int64_t now, double speed_ms, double gust_ms, double from_deg, bool has_line, double line_deg);
+/* The wind by hand: in use until another is given, or st_wind_follow() */
+void st_wind_by_hand(const st_wind_t *w);
+
+/* The Kestrel's wind taken as it was read (Read): in use until its next reading */
+void st_wind_taken(int64_t now, const st_wind_t *w);
+
+/* The Kestrel's readings again, from the one it told last */
+void st_wind_follow(void);
 
 /* The wind in use. With no reading in the window the last one stands: the Kestrel's wind is as it was set */
 st_wind_t st_wind_in_use(int64_t now, int window_min);

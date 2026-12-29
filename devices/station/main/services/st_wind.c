@@ -16,11 +16,10 @@ typedef struct {
 static told_t *s_told;                      /* a ring: s_n of them, the newest at s_newest */
 static int s_n, s_newest = -1;
 static struct {
-    bool known;
-    int64_t at;
-    double speed, gust, from, line;
-    bool has_line;
-} s_typed;
+    st_wind_t w;                            /* known while there is one */
+    bool stays;                             /* by hand: no reading takes its place */
+    int64_t at;                             /* taken from the Kestrel: readings since then do */
+} s_given;
 static int s_window;
 
 int st_wind_window(void) {
@@ -66,31 +65,40 @@ bool st_wind_told(int64_t now, double speed_ms, double gust_ms, double from_deg,
     return true;
 }
 
-void st_wind_typed(int64_t now, double speed_ms, double gust_ms, double from_deg, bool has_line, double line_deg) {
-    s_typed.known = true;
-    s_typed.at = now;
-    s_typed.speed = speed_ms;
-    s_typed.gust = gust_ms;
-    s_typed.from = from_deg;
-    s_typed.has_line = has_line;
-    s_typed.line = line_deg;
+static void give(const st_wind_t *w, bool stays, int64_t at) {
+    s_given.w = *w;
+    s_given.w.known = true;
+    s_given.w.readings = 0;
+    s_given.stays = stays;
+    s_given.at = at;
+}
+
+void st_wind_by_hand(const st_wind_t *w) {
+    give(w, true, 0);
+}
+
+void st_wind_taken(int64_t now, const st_wind_t *w) {
+    give(w, false, now);
+}
+
+void st_wind_follow(void) {
+    if (s_given.stays) {
+        s_given.stays = false;
+        s_given.at = s_n ? told(0)->at - 1 : 0;
+    }
 }
 
 st_wind_t st_wind_in_use(int64_t now, int window_min) {
     st_wind_t w = {.window_min = window_min};
-    if (!s_n || (s_typed.known && told(0)->at <= s_typed.at)) {
-        w.known = s_typed.known;
-        w.speed_ms = s_typed.speed;
-        w.gust_ms = s_typed.gust;
-        w.from_deg = s_typed.from;
-        w.has_line = s_typed.known && s_typed.has_line;
-        w.line_deg = s_typed.line;
+    if (!s_n || (s_given.w.known && (s_given.stays || told(0)->at <= s_given.at))) {
+        w = s_given.w;
+        w.window_min = window_min;
         return w;
     }
     double speed = 0, gust = 0, x = 0, y = 0;
     for (int i = 0; i < s_n; i++) {
         const told_t *t = told(i);
-        if ((i > 0 && now - t->at > window_min * 60000LL) || (s_typed.known && t->at <= s_typed.at)) {
+        if ((i > 0 && now - t->at > window_min * 60000LL) || (s_given.w.known && t->at <= s_given.at)) {
             break;
         }
         speed += t->speed;

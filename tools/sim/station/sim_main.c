@@ -7,8 +7,10 @@
  *   (tools/station_api); before it --no-resolver for a station without the resolver, --match NAME the match in use,
  *   --setting NAME=VALUE one of the station's settings
  *   --settle MS before --snap: how long each page and its keys run before the picture (450: its motion done)
- *   keys after '+' also take {wind} (the wind rises 1 m/s), {pull} (the rifle's Pull) and {tap:X,Y} (a finger
- *   on the screen at X,Y: a press and a release, as a touch, not a key)
+ *   keys after '+' also take {wind} (the wind rises 1 m/s), {pull} (the rifle's Pull), {tap:X,Y} (a finger
+ *   on the screen at X,Y: a press and a release, as a touch, not a key), {turn:DEG} (the station turned right),
+ *   {restart:DEG} (its motion sensor started again, pointing that far right of its new zero) and
+ *   {cal:STEP,PERCENT} (the compass's routine there, st_cal_step_t)
  *   each page snapped names on stderr any part inside a button that would take its touch ("dead touch"), and any
  *   pixels the redraws left as they were though the page changed them ("stale"); with SIM_DRAWN set, how much of the
  *   screen its last redraw took ("drawn"), so a change drawn in part shows as one
@@ -284,6 +286,27 @@ static void press(const char *keys) {
             keys += used;
             continue;
         }
+        double deg;
+        int step, percent;
+        used = 0;
+        if (sscanf(keys, "{cal:%d,%d}%n", &step, &percent, &used) == 2 && used > 0) {
+            sim_cal(step, percent);
+            st_nav_refresh();
+            for (int i = 0; i < 3; i++) {
+                lv_timer_handler();
+            }
+            keys += used;
+            continue;
+        }
+        if ((sscanf(keys, "{turn:%lf}%n", &deg, &used) == 1 || sscanf(keys, "{restart:%lf}%n", &deg, &used) == 1) && used > 0) {
+            keys[1] == 't' ? sim_turn(deg) : sim_motion_restart(deg);
+            st_nav_refresh();
+            for (int i = 0; i < 3; i++) {
+                lv_timer_handler();
+            }
+            keys += used;
+            continue;
+        }
         if (strncmp(keys, "{pull}", 6) == 0) {         /* the rifle's Pull */
             st_data_pulled();
             for (int i = 0; i < 3; i++) {
@@ -449,7 +472,7 @@ int main(int argc, char **argv) {
         st_ui_start();
         int failed = 0;
         for (int i = first_page; i < argc; i++) {
-            char page[128];
+            char page[512];
             st_copy(page, sizeof page, argv[i]);
             char *keys = strchr(page, '+');
             if (keys) {

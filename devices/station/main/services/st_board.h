@@ -19,5 +19,8 @@ bool st_board_off_and_on(void);
 /* The motion sensor's newest readings, for the remote control's `motion` */
 void st_board_motion_raw(char *out, size_t len);
 
+/* The GNSS module's compass and its calibration, for `compass` */
+void st_board_compass_raw(char *out, size_t len);
+
 /* The backlight at this moment, 0 to 1023, for the remote control's `light` */
 int st_board_light(void);

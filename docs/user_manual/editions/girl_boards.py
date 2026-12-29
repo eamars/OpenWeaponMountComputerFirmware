@@ -795,7 +795,7 @@ STATION_ART = {
                "35.25_station_networks": "teach", "35.26_station_missing": "explain_2",
                "35.27_station_link": "wink_0", "35.28_station_corner": "tap",
                "35.29_station_resolver": "teach", "35.30_station_targets": "binoculars",
-               "35.31_station_waiting": "tap", "35.32_station_matchbook": "focus"},
+               "35.31_station_waiting": "tap", "35.32_station_matchbook": "focus", "35.33_station_compass": "teach"},
     "deepseek": {"35.0_station_tree": "teach", "35.0_station_first": "wink_2", "35.1_station_match": "tablet",
                  "35.2_station_stage": "rifle_screen", "35.10_station_plan": "teach",
                  "35.3_station_ranges": "aim", "35.7_station_change": "focus", "35.15_station_timer": "stopwatch",
@@ -808,7 +808,8 @@ STATION_ART = {
                  "35.25_station_networks": "tablet", "35.26_station_missing": "teach",
                  "35.27_station_link": "rifle_screen", "35.28_station_corner": "wink_2",
                  "35.29_station_resolver": "aim", "35.30_station_targets": "tablet",
-                 "35.31_station_waiting": "rifle_screen", "35.32_station_matchbook": "focus"},
+                 "35.31_station_waiting": "rifle_screen", "35.32_station_matchbook": "focus",
+                 "35.33_station_compass": "explain_2"},
 }
 STATION_SAY = {
     "claude": {
@@ -895,6 +896,9 @@ STATION_SAY = {
         "35.32_station_matchbook":
             "The paper says 20 rounds here and 16 there? I don't guess ♪ I show you both on that stage. Ask the match "
             "director, then tap it off.",
+        "35.33_station_compass":
+            "Dizzy yet? ♪ Down on the table, then three times all the way round: wheel, somersault, door. I beep at each, and "
+            "then I know my north.",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page ♪ Press keys and the ring shows where they "
             "act. Backspace takes back what you typed, or takes you back.",
@@ -986,6 +990,9 @@ STATION_SAY = {
         "35.32_station_matchbook":
             "The book says two things? I caught it~ Both are on the stage, just as printed. Once the match director has "
             "told you, tap it and it's gone from there ♡",
+        "35.33_station_compass":
+            "Put me down, hands off~ Then three full turns until I beep. Near steel I say so and keep what I knew before, "
+            "unless you tell me to save it ♡",
         "35.8_station_keys":
             "Enter presses what's ringed and Esc is Back, on every page~ Press a key and the ring shows where it "
             "acts. Backspace takes back what you typed, or takes you back ♡",

@@ -118,7 +118,7 @@ static void ask_tap(void *arg) {
     if (keep_typed(&st)) {
         st_data_stage(0, &st);
         const st_target_t *t = &st.t[s_open];
-        st_resolver_ask(match_range_m(t->range), t->inclination_deg, st_data_line(&st, s_open, NULL));
+        st_resolver_ask(match_range_m(t->range), t->inclination_deg, 0, s_open);
     } else {
         st_nav_refresh();
     }
@@ -147,7 +147,7 @@ static bool typed_enough(const st_stage_t *st) {
 
 /* A target's holds in the wind in use, at its range as it stands or as it is typed */
 static bool holds_words(const st_stage_t *st, int i, double range_m, char *out, size_t len) {
-    const st_wind_t w = st_data_wind();
+    const st_wind_t w = st->wind;
     st_hold_t h;
     if (range_m <= 0 || !w.known || !st_holds_for(range_m, st->t[i].inclination_deg, w.speed_ms, w.gust_ms,
                                                   w.from_deg - st_data_line(st, i, NULL), &h)) {
@@ -188,7 +188,7 @@ static void target_row(lv_obj_t *list, const st_stage_t *st, int i) {
 }
 
 static void wind_row(lv_obj_t *list, const st_stage_t *st) {
-    const st_wind_t w = st_data_wind();
+    const st_wind_t w = st->wind;
     char words[48] = "none yet";
     if (w.known) {
         char clock[8];
@@ -242,7 +242,7 @@ static void make_body(lv_obj_t *scr, int arg) {
         snprintf(name, sizeof name, "Holds, mil \xe2\x80\xa2 at %g m", m);
         if (!holds_words(&st, s_open, m, holds, sizeof holds)) {        /* what they wait for */
             st_copy(holds, sizeof holds, !st_holds_present() ? "no rifle in use" : !st_holds_air() ? "no weather yet" :
-                    !st_data_wind().known ? "no wind yet" : "beyond its reach");
+                    !st.wind.known ? "no wind yet" : "beyond its reach");
         }
     }
     if (m > 0) {

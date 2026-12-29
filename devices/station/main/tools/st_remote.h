@@ -1,7 +1,8 @@
 /*
  * The station's remote control over its USB-C console (ADR-035 step 5), in the unit's protocol, so
- * tools/remote_control/rc_run.py drives both, and over Wi-Fi while Settings lets it (components/rc_net): one command a line, one "@ok ..." or "@err ..." reply; a snap's copy of
- * the screen comes first as "@snap <w> <h> rgb565rle" and numbered base64 "@sd <i>" lines. Commands: help, state,
+ * tools/remote_control/rc_run.py drives both, and over Wi-Fi while Settings lets it (components/rc_net): one command a
+ * line, one "@ok ..." or "@err ..." reply; a snap's copy of the screen comes first as "@snap <w> <h> rgb565rle" and
+ * numbered base64 "@sd <i>" lines. Commands: help, state,
  * snap, snap line <i> (one data line of the last snap again), tap <x> <y> [ms], swipe <x0> <y0> <x1> <y1> <ms>,
  * perf start then perf (the frames drawn since, their mean and longest time), key <name>, open <page>, rot <1|3>,
  * ls [path], lastreset, reboot, loader (the list of applications, to load another), off (and on again by its clock, within 65 s: a real switching on without a hand),
@@ -9,6 +10,8 @@
  * sleep [ms] (the screen dark as Sleep after makes it, touched ms later, and the backlight every 25 ms, 0 to 1023);
  * the hardware: power [fast 0|1 | usb 0|1 | regs |
  * pretend <percent>|off] (pretend: as if a battery at that charge ran it, and switching off only said so), motion [cal],
+ * compass [pretend <deg>|off] (the GNSS module's, and its calibration; pretend: as if the module were fitted, its field
+ * turned with the station, which points at that bearing now; nothing of it is kept),
  * time [set YYYY-MM-DD HH:MM], beep [hz ms], keyboard, touch [burst <x> <y> <n> <ms>] (its counts; n quick taps queued
  * as a finger's); the Kestrel: kestrel [find | pick <i> | guns | receive | stop]; the weather and the wind in use, their
  * source and the Kestrel's stream: weather [kestrel | hand |

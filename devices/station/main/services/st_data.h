@@ -33,7 +33,7 @@ typedef struct {
     match_range_t range;        /* in use: found at the stage, else as printed */
     bool found;                 /* the range was added by the shooter, not printed */
     bool has_bearing;
-    double bearing_deg;         /* from north, as the unit's compass gives it */
+    double bearing_deg;         /* from north where the stage's `north` says so, else among its directions alone */
     bool aimed;                 /* aimed with the station; else typed */
     double inclination_deg;     /* above the shooter, below negative, as it was aimed; 0 until then */
     bool pulled;                /* taken out at the match (35.7): kept in the table, struck through, not on the rifle */
@@ -44,6 +44,9 @@ typedef struct {
     const match_stage_t *s;
     int n;                      /* its targets, no-shoots left out */
     st_target_t t[ST_TARGETS_MAX];
+    bool north;                 /* its directions are magnetic bearings; with none yet, the next one will be */
+    char north_how[12];         /* how that north was given ("typed", "compass"); "" when not */
+    st_wind_t wind;             /* the wind it is worked out for, from_deg among its directions (st_aim.h) */
     st_state_t state;
     bool sent;                  /* sent to the rifle at least once (its record says so) */
     char sent_at[8];            /* when it was last sent, "08:42"; "" when never, or sent while the clock was not set */
@@ -107,8 +110,13 @@ bool st_data_touched(int stage);
 /* Whether a change was not taken by the card since this was last asked: a full card, none, or a record it can't read */
 bool st_data_unsaved(void);
 
-/* A target's direction from north: aimed with the station (with its inclination), or typed */
+/* A target's direction, among the stage's: aimed with the station (with its inclination), or typed. Which it is, is
+ * st_aim.h's */
 bool st_data_set_bearing(int stage, const char *target, double bearing_deg, bool aimed, double inclination_deg);
+
+/* The stage's directions turned as one, from another north: `how` it was given, or NULL for none. Nothing between them
+ * changes, nor does any hold */
+bool st_data_turn(int stage, double by_deg, const char *how);
 
 /* What a match file holds and lacks (35.30), said before it is opened: each check a heading, whether it is all there
  * (when not, the heading is a tag), and a line of detail */
@@ -140,8 +148,9 @@ void st_data_refusal_words(const char *problem, char *out, size_t len);
 /* The matches and the lists on the card, the newest first; past `max`, the oldest left out */
 int st_data_matches(st_summary_t *out, int max);
 
-/* A target's line for its wind hold, a bearing: its own once aimed; else T1's, as on the unit; before T1 is aimed,
- * the line the wind was read against. *known false when there is none (a wind typed as a bearing, nothing aimed). */
+/* A target's line for its wind hold: its own direction once it has one; else the reference's (the first that has one), as
+ * on the unit; before any has, the line the wind was read against. *known false when there is none (a wind typed as a
+ * bearing, nothing aimed). */
 double st_data_line(const st_stage_t *st, int i, bool *known);
 
 /* Send a stage to the rifle: offered until the rifle's Pull reads it (35.11 "Waiting for Pull"), kept beside the

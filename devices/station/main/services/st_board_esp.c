@@ -5,8 +5,8 @@
  * power-off line), the RX8130CE clock (0x32) and the BMI270 (0x68). Addresses and pins as M5Stack's own library has
  * them for the Tab5.
  *
- * The motion sensor is a source behind one interface, so the GNSS module's (a BMI270 with a BMM150 compass, on the
- * M5-Bus) can take the Tab5's place when it is fitted; that module, its GNSS and its barometer come with a later ADR.
+ * The motion sensor is a source behind one interface (st_motion.h): the GNSS module's, a BMI270 with a BMM150 compass on
+ * the M5-Bus, takes the Tab5's place when it is fitted (ADR-038).
  */
 #include <math.h>
 #include <stdio.h>
@@ -25,13 +25,16 @@
 #include "esp_io_expander_pi4ioe5v6408.h"
 #include "esp_log.h"
 #include "esp_netif_sntp.h"
+#include "esp_rom_sys.h"
 #include "esp_timer.h"
 #include "esp_vfs_fat.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "firmware_check.h"
+#include "gnss_module.h"
 #include "st_board.h"
+#include "st_motion.h"
 #include "st_started.h"
 #include "st_platform.h"
 
@@ -55,7 +58,7 @@ static bool read_regs(i2c_master_dev_handle_t dev, uint8_t reg, uint8_t *out, si
 }
 
 static bool write_regs(i2c_master_dev_handle_t dev, uint8_t reg, const uint8_t *data, size_t n) {
-    uint8_t buf[16];
+    uint8_t buf[72];                                        /* the GNSS module is given its 8 KB 64 at a time */
     if (!dev || n + 1 > sizeof buf) {
         return false;
     }
@@ -498,14 +501,7 @@ void st_platform_time_source(char out[16]) {
 
 /* ---- the motion sensor ------------------------------------------------------------------------------------------ */
 
-/* A source of motion: acceleration in g and rotation in degrees a second, in the station's frame (x to the right of
- * the screen, y up the screen, z out of the screen towards the user) */
-typedef struct {
-    const char *name;
-    bool (*start)(void);
-    bool (*read)(float acc[3], float gyro[3]);
-} motion_source_t;
-
+/* The Tab5's own: a BMI270 at 0x68 */
 static bmi270_handle_t *s_imu;
 
 static bool tab5_start(void) {
@@ -518,9 +514,10 @@ static bool tab5_start(void) {
     return bmi270_start(s_imu, &run) == ESP_OK;
 }
 
-/* The BMI270's axes as the station's: as fitted on the Tab5's board (to be checked on the first Tab5) */
-static bool tab5_read(float acc[3], float gyro[3]) {
+static bool tab5_read(float acc[3], float gyro[3], float mag[3], bool *mag_new) {
     float a[3], g[3];
+    (void)mag;
+    *mag_new = false;
     if (bmi270_get_acce_data(s_imu, &a[0], &a[1], &a[2]) != ESP_OK ||
         bmi270_get_gyro_data(s_imu, &g[0], &g[1], &g[2]) != ESP_OK) {
         return false;
@@ -537,116 +534,148 @@ static bool tab5_read(float acc[3], float gyro[3]) {
     return true;
 }
 
-static const motion_source_t SOURCES[] = {
-    /* the GNSS module's BMI270 and BMM150 go first here when it is supported: a compass gives a true north */
-    {"the station", tab5_start, tab5_read},
-};
+/* The GNSS module's, with its compass (ADR-038) */
+static i2c_master_dev_handle_t s_gnss;
+static const char *volatile s_gnss_problem = "";
 
-static const motion_source_t *s_motion;
-static portMUX_TYPE s_mlock = portMUX_INITIALIZER_UNLOCKED;
-static st_attitude_t s_att;
-static float s_bias[3], s_raw_acc[3], s_raw_gyro[3];
-static float s_still_sum[3];
-static int s_still_n;
-static volatile bool s_calibrate;
+static bool gnss_read(uint8_t reg, uint8_t *data, size_t n) {
+    return read_regs(s_gnss, reg, data, n);
+}
 
-static void motion_start(void) {
-    for (size_t i = 0; i < sizeof SOURCES / sizeof SOURCES[0] && !s_motion; i++) {
-        if (SOURCES[i].start()) {
-            s_motion = &SOURCES[i];
-            ESP_LOGI(TAG, "motion from %s", s_motion->name);
-        }
-    }
-    if (!s_motion) {
-        ESP_LOGW(TAG, "no motion sensor answers");
-    }
-    char b[48];
-    if (st_platform_setting("gyro_zero", b, sizeof b)) {
-        sscanf(b, "%f %f %f", &s_bias[0], &s_bias[1], &s_bias[2]);
+static bool gnss_write(uint8_t reg, const uint8_t *data, size_t n) {
+    return write_regs(s_gnss, reg, data, n);
+}
+
+static void gnss_wait(uint32_t us) {
+    if (us < 1000) {
+        esp_rom_delay_us(us);
+    } else {
+        vTaskDelay(pdMS_TO_TICKS(us / 1000) + 1);
     }
 }
 
-/* Inclination from gravity; yaw by the rotation about the vertical, its zero where it started */
-static void motion_step(float dt) {
-    float a[3], g[3];
-    if (!s_motion || !s_motion->read(a, g)) {
-        return;
-    }
-    float n = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
-    if (n < 0.5f || n > 1.5f) {
-        return;                                             /* shaken: no reading of gravity now */
-    }
-    float up[3] = {a[0] / n, a[1] / n, a[2] / n};
-    float w[3] = {g[0] - s_bias[0], g[1] - s_bias[1], g[2] - s_bias[2]};
-    bool still = fabsf(w[0]) < 1.0f && fabsf(w[1]) < 1.0f && fabsf(w[2]) < 1.0f && fabsf(n - 1.0f) < 0.05f;
-    if (s_calibrate) {                                      /* held still: the gyroscope's zero, from 2 s of it */
-        for (int i = 0; i < 3 && s_still_n > 0; i++) {
-            if (fabsf(g[i] - s_still_sum[i] / (float)s_still_n) > 2.0f) {     /* moved: start again */
-                s_still_n = 0;
-                memset(s_still_sum, 0, sizeof s_still_sum);
-            }
+static bool gnss_start(void) {
+    static const gnss_module_bus_t BUS = {gnss_read, gnss_write, gnss_wait};
+    const int64_t from = esp_timer_get_time();
+    const gnss_module_state_t is = gnss_module_start(&BUS);
+    s_gnss_problem = is == GNSS_MODULE_OK ? "" : is == GNSS_MODULE_NO_COMPASS ? "its compass does not answer" :
+                     "it does not start";
+    ESP_LOGI(TAG, "GNSS module: %s, %d ms", is == GNSS_MODULE_OK ? "started" : s_gnss_problem,
+             (int)((esp_timer_get_time() - from) / 1000));
+    return is == GNSS_MODULE_OK;
+}
+
+static const st_motion_source_t SOURCES[] = {
+    {"the GNSS module", "gyro_zero_gnss", true, gnss_start, gnss_module_read},
+    {"the station", "gyro_zero", false, tab5_start, tab5_read},
+};
+#define TAB5 1                                              /* the first of them with no module */
+
+/* The module is asked for once, at 0x69, where its BMI270 is beside the Tab5's own (0.3 ms with none). Its barometer
+ * there without it says that its switch has it at the Tab5's address: two chips would answer as one, and what is read
+ * be neither's, so nothing is */
+static void motion_start(void) {
+    uint8_t id = 0;
+    const uint8_t what = 0xD0;                              /* a BMP280 says 0x58 */
+    int first = TAB5, n = 1;
+    if (i2c_master_probe(s_bus, GNSS_MODULE_BMI270, I2C_MS) == ESP_OK) {
+        s_gnss = add(GNSS_MODULE_BMI270);
+        first = 0;
+        n = 2;
+    } else if (i2c_master_probe(s_bus, GNSS_MODULE_BMP280, I2C_MS) == ESP_OK) {
+        i2c_master_dev_handle_t bmp = add(GNSS_MODULE_BMP280);
+        if (read_regs(bmp, what, &id, 1) && id == 0x58) {
+            s_gnss_problem = "set its switch to 0x69";
+            n = 0;
         }
-        for (int i = 0; i < 3; i++) {
-            s_still_sum[i] += g[i];
-        }
-        if (++s_still_n >= 100) {
-            for (int i = 0; i < 3; i++) {
-                s_bias[i] = s_still_sum[i] / (float)s_still_n;
-            }
-            char b[48];
-            snprintf(b, sizeof b, "%.3f %.3f %.3f", (double)s_bias[0], (double)s_bias[1], (double)s_bias[2]);
-            st_platform_set_setting("gyro_zero", b);
-            ESP_LOGI(TAG, "gyroscope zero %s dps", b);
-            s_calibrate = false;
-            s_still_n = 0;
-            memset(s_still_sum, 0, sizeof s_still_sum);
+        if (bmp) {
+            i2c_master_bus_rm_device(bmp);
         }
     }
-    /* the back of the station points out of the screen's far side, -z: its inclination up from level */
-    float incl = asinf(-up[2]) * 180.0f / (float)M_PI;
-    /* clockwise seen from above: against the rotation about up */
-    float yaw_rate = -(w[0] * up[0] + w[1] * up[1] + w[2] * up[2]);
+    st_motion_start(&SOURCES[first], n);
+}
+
+static portMUX_TYPE s_mlock = portMUX_INITIALIZER_UNLOCKED;
+static st_motion_t s_motion;                                /* as of the last step */
+
+static void motion_step(void) {
+    static st_motion_t now;                                 /* the board task's */
+    static unsigned run;
+    st_motion_step(esp_timer_get_time() / 1000, &now);
     taskENTER_CRITICAL(&s_mlock);
-    s_att.known = true;
-    s_att.inclination_deg = incl;
-    if (!still) {
-        s_att.yaw_deg = fmod(s_att.yaw_deg + yaw_rate * dt + 360.0, 360.0);
-    }
-    memcpy(s_raw_acc, a, sizeof a);
-    memcpy(s_raw_gyro, g, sizeof g);
+    s_motion = now;
     taskEXIT_CRITICAL(&s_mlock);
+    if (now.beep) {
+        st_platform_beep(2000, 80);
+    }
+    if (now.attitude.run != run) {
+        run = now.attitude.run;
+        ESP_LOGI(TAG, "motion from %s, start %u", now.source[0] ? now.source : "no sensor", run);
+    }
+}
+
+static st_motion_t motion_now(void) {
+    taskENTER_CRITICAL(&s_mlock);
+    st_motion_t m = s_motion;
+    taskEXIT_CRITICAL(&s_mlock);
+    m.source = m.source ? m.source : "";
+    return m;
 }
 
 st_attitude_t st_platform_attitude(void) {
-    taskENTER_CRITICAL(&s_mlock);
-    st_attitude_t a = s_att;
-    taskEXIT_CRITICAL(&s_mlock);
-    return a;
+    return motion_now().attitude;
+}
+
+st_compass_t st_platform_compass(void) {
+    return motion_now().compass;
 }
 
 void st_platform_motion_source(char out[24]) {
-    st_copy(out, 24, s_motion ? s_motion->name : "");
+    st_copy(out, 24, motion_now().source);
+}
+
+void st_platform_motion_problem(char out[32]) {
+    st_copy(out, 32, s_gnss_problem);
 }
 
 bool st_platform_motion_calibrate(void) {
-    if (!s_motion) {
-        return false;
-    }
-    s_calibrate = true;
-    return true;
+    st_motion_ask(ST_MOTION_ZERO);
+    return motion_now().source[0];
+}
+
+st_cal_t st_platform_cal(void) {
+    return motion_now().cal;
+}
+
+void st_platform_cal_begin(void) {
+    st_motion_ask(ST_MOTION_CAL);
+}
+
+void st_platform_cal_save(void) {
+    st_motion_ask(ST_MOTION_CAL_SAVE);
+}
+
+void st_platform_cal_end(void) {
+    st_motion_ask(ST_MOTION_CAL_END);
 }
 
 void st_board_motion_raw(char *out, size_t len) {
-    taskENTER_CRITICAL(&s_mlock);
-    float a[3], g[3];
-    memcpy(a, s_raw_acc, sizeof a);
-    memcpy(g, s_raw_gyro, sizeof g);
-    st_attitude_t att = s_att;
-    taskEXIT_CRITICAL(&s_mlock);
+    const st_motion_t m = motion_now();
     snprintf(out, len, "source=%s acc=%.3f,%.3f,%.3f g gyro=%.2f,%.2f,%.2f dps zero=%.2f,%.2f,%.2f incl=%.1f yaw=%.1f "
-             "calibrating=%d", s_motion ? s_motion->name : "none", (double)a[0], (double)a[1], (double)a[2],
-             (double)g[0], (double)g[1], (double)g[2], (double)s_bias[0], (double)s_bias[1], (double)s_bias[2],
-             att.inclination_deg, att.yaw_deg, (int)s_calibrate);
+             "calibrating=%d run=%u", m.source[0] ? m.source : "none", (double)m.acc[0], (double)m.acc[1],
+             (double)m.acc[2], (double)m.gyro[0], (double)m.gyro[1], (double)m.gyro[2], (double)m.zero[0],
+             (double)m.zero[1], (double)m.zero[2], m.attitude.inclination_deg, m.attitude.yaw_deg, (int)m.zeroing,
+             m.attitude.run);
+}
+
+void st_board_compass_raw(char *out, size_t len) {
+    const st_motion_t m = motion_now();
+    const st_compass_t *c = &m.compass;
+    snprintf(out, len, "fitted=%d upright=%d calibrated=%d calibrated_ut=%.1f accuracy=%d field_ut=%.1f bearing=%.1f%s "
+             "mag=%.2f,%.2f,%.2f uT step=%d percent=%d spread_ut=%.2f problem=%s", c->fitted, c->upright, c->calibrated,
+             c->calibrated_ut, c->accuracy, c->field_ut, c->bearing_deg, c->bearing_known ? "" : "?", (double)m.mag[0],
+             (double)m.mag[1], (double)m.mag[2], (int)m.cal.step, m.cal.percent, (double)m.cal.cal.spread_ut,
+             s_gnss_problem[0] ? s_gnss_problem : "none");
 }
 
 /* ---- the sound: the speaker, a beep at a time, on its own task ------------------------------------------------- */
@@ -738,7 +767,7 @@ static void board_task(void *arg) {
     int n = 0;
     for (;;) {
         vTaskDelayUntil(&last, pdMS_TO_TICKS(20));
-        motion_step(0.02f);
+        motion_step();
         if (n++ % 50 == 0) {
             power_read();
             clock_step();

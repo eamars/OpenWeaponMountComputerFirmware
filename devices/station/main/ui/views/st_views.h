@@ -38,7 +38,7 @@ uint32_t st_attitude_now(void);
 const st_page_t *st_sets_page(void);
 
 /* The resolver asked about a target: its range and its angle, the wind against its line */
-void st_resolver_ask(double range_m, double inclination_deg, double line_deg);
+void st_resolver_ask(double range_m, double inclination_deg, int stage, int target);
 
 /* A target's holds, a button that asks the resolver about it */
 lv_obj_t *st_holds_button(lv_obj_t *parent, int x, int y, int w, const char *name, const char *holds);
@@ -47,6 +47,8 @@ extern const st_page_t st_page_settings;   /* 35.12, the station's own settings 
 extern const st_page_t st_page_rifle;      /* 35.27 the rifle linked: what it says of itself */
 extern const st_page_t st_page_rifle_link; /* 35.27 linking one: those that are ready */
 extern const st_page_t st_page_kestrel;    /* 35.26 the station's Kestrel: another, or none */
+extern const st_page_t st_page_compass;    /* 35.33 the GNSS module's compass calibrated */
+const char *st_accuracy_name(int accuracy);  /* as the unit's: High, Medium, Low */
 extern const st_page_t st_page_clock;      /* 35.26 the date and time, set by hand */
 #define ST_OFF_AFTER_H 2                    /* switched off after so many hours untouched, until Settings says another */
 extern const st_page_t st_page_network;    /* 35.25 one network: its password and settings, whichever way it is come to */

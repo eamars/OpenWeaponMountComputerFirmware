@@ -40,8 +40,8 @@ typedef struct {
 
 static struct {
     double range_m, inclination_deg;
-    bool from_target, opened;                   /* asked about a target: its line; until the page opens */
-    double line_deg;
+    bool from_target, opened;                   /* asked about a target: the wind on its line; until the page opens */
+    int stage, target;
     bool what_if;
     asked_wind_t wind;                          /* the wind asked about, in a what if */
     st_number_t n;
@@ -60,8 +60,14 @@ static double wrap360(double d) {
 
 /* The wind in use, against the target's line; before any target is aimed, the line it was read against */
 static asked_wind_t wind_now(void) {
-    const st_wind_t w = st_platform_wind();
-    const double line = s.from_target ? s.line_deg : w.has_line ? w.line_deg : 0;
+    st_wind_t w = st_platform_wind();
+    double line = w.has_line ? w.line_deg : 0;
+    if (s.from_target && st_data_has_stage(s.stage)) {
+        st_stage_t st;
+        st_data_stage(s.stage, &st);
+        w = st.wind;
+        line = st_data_line(&st, s.target, NULL);
+    }
     return (asked_wind_t){w.known, w.known ? w.speed_ms : 0, w.known ? w.gust_ms : 0, w.known ? wrap360(w.from_deg - line) : 0};
 }
 
@@ -468,10 +474,11 @@ static bool page_key(uint32_t k, int arg) {
 
 const st_page_t st_page_resolver = {.name = "resolver", .build = build, .key = page_key};
 
-void st_resolver_ask(double range_m, double inclination_deg, double line_deg) {
+void st_resolver_ask(double range_m, double inclination_deg, int stage, int target) {
     s.range_m = range_m;
     s.inclination_deg = inclination_deg;
-    s.line_deg = line_deg;
+    s.stage = stage;
+    s.target = target;
     s.opened = true;
     st_nav_go(&st_page_resolver, 0);
 }

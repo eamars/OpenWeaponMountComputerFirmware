@@ -5,8 +5,12 @@
  * world.json: {"clock": "08:40", "links": {"rifle": "quiet", "kestrel": "live"}, "battery": 82,
  *              "wind": {"speed_ms": 2.0, "gust_ms": 3.5, "from_deg": 290, "readings": 3, "window_min": 2,
  *                       "line_deg": 200 (the Kestrel's direction of fire as it read the wind; absent when typed)},
- *              "attitude": {"yaw_deg": 24, "inclination_deg": 2}, "north": {"offset_deg": 232, "how": "rifle",
- *              "at": "08:36"}, "keyboard": true, "settings": {"match": "...", "rifle": "..."}}
+ *              "attitude": {"yaw_deg": 24, "inclination_deg": 2}, "north": {"offset_deg": 232, "how": "typed",
+ *              "at": "08:36"}, "compass": {"north_deg": 310 (the yaw's zero, a bearing), "field_ut": 51, "calibrated_ut":
+ *              48 (absent: not calibrated), "accuracy": 3} (only with the GNSS module), "cal": {"step": 2 (st_cal_step_t),
+ *              "percent": 40, "moved": false, "field_ut": 53, "spread_ut": 0.3} (its routine), "motion": {"from":
+ *              "the GNSS module", "problem": "set its switch to 0x69"}, "keyboard": true, "settings": {"match": "...",
+ *              "rifle": "..."}}
  */
 #include <math.h>
 #include <stdio.h>
@@ -143,6 +147,8 @@ st_wind_t st_platform_wind(void) {
     const cJSON *line = cJSON_GetObjectItemCaseSensitive(o, "line_deg");
     w.has_line = cJSON_IsNumber(line);
     w.line_deg = w.has_line ? line->valuedouble : 0;
+    const cJSON *run = cJSON_GetObjectItemCaseSensitive(o, "aimed_run");
+    w.aimed_run = cJSON_IsNumber(run) ? (unsigned)run->valueint : 0;
     return w;
 }
 
@@ -183,14 +189,20 @@ void sim_wind_rise(double by) {
     put(w, "gust_ms", cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(w, "gust_ms")) + by);
 }
 
-void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg, bool has_line, double line_deg) {
+/* The Kestrel's, from the world, is kept beside it for Read */
+void st_platform_set_wind(const st_wind_t *by_hand) {
+    if (!get("wind_kestrel", NULL) && get("wind", NULL)) {
+        cJSON_AddItemToObject(s_world, "wind_kestrel", cJSON_Duplicate(get("wind", NULL), true));
+    }
     cJSON *w = obj("wind");
-    put(w, "speed_ms", speed_ms);
-    put(w, "gust_ms", gust_ms);
-    put(w, "from_deg", from_deg);
+    put(w, "speed_ms", by_hand->speed_ms);
+    put(w, "gust_ms", by_hand->gust_ms);
+    put(w, "from_deg", by_hand->from_deg);
+    put(w, "readings", 0);
+    put(w, "aimed_run", by_hand->aimed_run);
     cJSON_DeleteItemFromObjectCaseSensitive(w, "line_deg");
-    if (has_line) {
-        cJSON_AddNumberToObject(w, "line_deg", line_deg);
+    if (by_hand->has_line) {
+        cJSON_AddNumberToObject(w, "line_deg", by_hand->line_deg);
     }
 }
 
@@ -198,11 +210,48 @@ st_attitude_t st_platform_attitude(void) {
     st_attitude_t a = {0};
     const cJSON *o = get("attitude", NULL);
     if (cJSON_IsObject(o)) {
+        const cJSON *run = cJSON_GetObjectItemCaseSensitive(o, "run");
         a.known = true;
+        a.run = cJSON_IsNumber(run) ? (unsigned)run->valueint : 1;
         a.yaw_deg = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "yaw_deg"));
         a.inclination_deg = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "inclination_deg"));
     }
     return a;
+}
+
+void sim_turn(double by_deg) {
+    put(obj("attitude"), "yaw_deg", fmod(st_platform_attitude().yaw_deg + by_deg + 720, 360));
+}
+
+/* The motion sensor starts again, as at a restart: another zero, and no north given since */
+void sim_motion_restart(double yaw_deg) {
+    cJSON *a = obj("attitude"), *c = cJSON_GetObjectItemCaseSensitive(s_world, "compass");
+    const st_attitude_t was = st_platform_attitude();
+    if (c) {                                            /* the compass still points where it did */
+        put(c, "north_deg", fmod(cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(c, "north_deg")) + was.yaw_deg -
+                                 yaw_deg + 720, 360));
+    }
+    put(a, "run", was.run + 1);
+    put(a, "yaw_deg", yaw_deg);
+    cJSON_DeleteItemFromObjectCaseSensitive(s_world, "north");
+}
+
+st_compass_t st_platform_compass(void) {
+    st_compass_t c = {0};
+    const cJSON *o = get("compass", NULL);
+    if (cJSON_IsObject(o)) {
+        const st_attitude_t a = st_platform_attitude();
+        const cJSON *was = cJSON_GetObjectItemCaseSensitive(o, "calibrated_ut");
+        c.fitted = true;
+        c.upright = fabs(a.inclination_deg) < 70;
+        c.calibrated = cJSON_IsNumber(was);
+        c.calibrated_ut = c.calibrated ? was->valuedouble : 0;
+        c.field_ut = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "field_ut"));
+        c.accuracy = c.calibrated ? (int)cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "accuracy")) : 0;
+        c.bearing_known = c.upright;
+        c.bearing_deg = fmod(a.yaw_deg + cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "north_deg")), 360);
+    }
+    return c;
 }
 
 st_north_t st_platform_north(void) {
@@ -305,12 +354,12 @@ st_weather_t st_platform_weather(void) {
     return w;
 }
 
-/* The world's wind, put on the stage's line; nothing to wait for */
-void st_platform_read_wind(bool has_line, double line_deg) {
-    st_wind_t w = st_platform_wind();
-    if (w.known) {
-        double from = has_line && w.has_line ? w.from_deg - w.line_deg + line_deg : w.from_deg;
-        st_platform_set_wind(w.speed_ms, w.gust_ms, fmod(from + 720, 360), !has_line && w.has_line, w.line_deg);
+/* The world's wind again; nothing to wait for */
+void st_platform_read_wind(void) {
+    const cJSON *k = get("wind_kestrel", NULL);
+    if (k) {
+        cJSON_DeleteItemFromObjectCaseSensitive(s_world, "wind");
+        cJSON_AddItemToObject(s_world, "wind", cJSON_Duplicate(k, true));
     }
 }
 
@@ -536,7 +585,44 @@ void st_platform_time_source(char out[16]) {
 }
 
 void st_platform_motion_source(char out[24]) {
-    st_copy(out, 24, "the station");
+    const cJSON *from = get("motion", "from");
+    st_copy(out, 24, cJSON_IsString(from) ? from->valuestring :
+            cJSON_IsObject(get("compass", NULL)) ? "the GNSS module" : "the station");
+}
+
+void st_platform_motion_problem(char out[32]) {
+    const cJSON *p = get("motion", "problem");
+    st_copy(out, 32, cJSON_IsString(p) ? p->valuestring : "");
+}
+
+st_cal_t st_platform_cal(void) {
+    const cJSON *step = get("cal", "step"), *field = get("cal", "field_ut"), *spread = get("cal", "spread_ut");
+    st_cal_t c = {.moved = cJSON_IsTrue(get("cal", "moved"))};
+    if (cJSON_IsNumber(step)) {
+        c.step = (st_cal_step_t)step->valueint;
+        c.percent = (int)cJSON_GetNumberValue(get("cal", "percent"));
+        c.cal.known = true;
+        c.cal.field_ut = cJSON_IsNumber(field) ? (float)field->valuedouble : 53;
+        c.cal.spread_ut = cJSON_IsNumber(spread) ? (float)spread->valuedouble : 0.3f;
+    }
+    return c;
+}
+
+void sim_cal(int step, int percent) {
+    put(obj("cal"), "step", step);
+    put(obj("cal"), "percent", percent);
+}
+
+void st_platform_cal_begin(void) {
+    sim_cal(ST_CAL_STILL, 0);
+}
+
+void st_platform_cal_save(void) {
+    sim_cal(ST_CAL_OFF, 0);
+}
+
+void st_platform_cal_end(void) {
+    sim_cal(ST_CAL_OFF, 0);
 }
 
 bool st_platform_motion_calibrate(void) {

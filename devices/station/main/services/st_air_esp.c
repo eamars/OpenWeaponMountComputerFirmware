@@ -29,10 +29,8 @@ static struct {
     bool pretended;                         /* made up by a test (st_air_pretend): not for the card's weather */
 } s_told;
 static struct {
-    bool wanted;                            /* Read asked the Kestrel: its wind goes on the line below */
+    bool wanted;                            /* Read asked the Kestrel */
     bool refused;                           /* the Kestrel could not be asked */
-    bool has_line;                          /* T1 is aimed: its bearing */
-    double line;
 } s_read;
 static volatile bool s_started;             /* the Kestrel service is up; the pages are before it */
 static int s_from_kestrel = -1;             /* the source: 1 the Kestrel, 0 by hand, -1 not read yet */
@@ -54,11 +52,11 @@ static bool from_kestrel(void) {
     return s_from_kestrel == 1;
 }
 
-/* The Kestrel's wind taken as the unit takes it: its side of its own line, put on T1's when T1 is aimed; before, kept
- * with its own line, which T1 is then taken to be on */
+/* The Kestrel's wind as it reads it, against its own line: a stage puts it on the same side of its own (st_aim.h) */
 static void take_wind(void) {
-    const double line = s_read.has_line ? s_read.line : s_told.line;
-    st_wind_typed(now_ms(), s_told.speed, s_told.gust, wrap360(line + s_told.relative), !s_read.has_line, line);
+    st_wind_taken(now_ms(), &(st_wind_t){.speed_ms = s_told.speed, .gust_ms = s_told.gust,
+                                         .from_deg = wrap360(s_told.line + s_told.relative), .has_line = true,
+                                         .line_deg = s_told.line});
 }
 
 /* Every live solution, on the Kestrel service's task: the stream's, one asked for, one read with a gun */
@@ -162,6 +160,11 @@ st_weather_t st_platform_weather(void) {
 void st_platform_set_weather_source(bool kestrel) {
     s_from_kestrel = kestrel;
     st_platform_set_setting("wx_from", kestrel ? "kestrel" : "hand");
+    if (kestrel) {                          /* picked: its wind too, in place of one given by hand */
+        _lock_acquire(&s_lock);
+        st_wind_follow();
+        _lock_release(&s_lock);
+    }
     st_air_follow();
 }
 
@@ -173,9 +176,9 @@ st_wind_t st_platform_wind(void) {
     return w;
 }
 
-void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg, bool has_line, double line_deg) {
+void st_platform_set_wind(const st_wind_t *w) {
     _lock_acquire(&s_lock);
-    st_wind_typed(now_ms(), speed_ms, gust_ms, from_deg, has_line, line_deg);
+    st_wind_by_hand(w);
     _lock_release(&s_lock);
 }
 
@@ -186,10 +189,8 @@ int st_platform_wind_readings(st_reading_t *out, int max) {
     return n;
 }
 
-void st_platform_read_wind(bool has_line, double line_deg) {
+void st_platform_read_wind(void) {
     _lock_acquire(&s_lock);
-    s_read.has_line = has_line;
-    s_read.line = line_deg;
     const bool fresh = s_told.wind && s_told.at && now_ms() - s_told.at < FRESH_MS;
     if (fresh) {
         take_wind();

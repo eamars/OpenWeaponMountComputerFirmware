@@ -43,6 +43,16 @@ void st_wind_ring(lv_obj_t *panel, const char *ref, double clock_deg, void (*pic
  * window in use solid, older ones faint; the average the orange line. It never joins readings. */
 void st_wind_dial(lv_obj_t *panel, const st_reading_t *r, int n, double window_min, bool mean_known, double mean_from);
 
+/* How the station is held and turned for its compass (35.33), as the unit's pictures: set down on a table, then turned
+ * about each of its axes; round it a ring, filling. The ring's percent may change while it stands */
+typedef enum { ST_TURN_NONE, ST_TURN_WHEEL, ST_TURN_OVER, ST_TURN_DOOR } st_turn_t;
+void st_turn_picture(lv_obj_t *panel, st_turn_t turn, int percent);
+void st_turn_percent(lv_obj_t *panel, int percent);
+
+/* The field's strength (35.33): under its name its uT and the unit's word for it, Clear, Some or Strong; beside them the
+ * Earth's range on a bar, and a mark where it reads. 96 high */
+void st_field_gauge(lv_obj_t *parent, int x, int y, int w, const char *name, double ut);
+
 /* Speed over the last ten minutes: a meter's every second as a line, a Kestrel's readings as dots (hollow with no
  * bearing); the window in use shaded */
 void st_speed_strip(lv_obj_t *box, const st_reading_t *r, int n, double window_min);

@@ -2,9 +2,10 @@
  * Settings (35.12), in 35.18's frame: the station's own settings, a group a row, the open group beside the list. Of
  * the proposal only the Skin row is approved (2026-12-20); the station's housekeeping groups (Sound, Motion sensor)
  * are built to the proposal's form for the owner to try on a Tab5; Screen, Power and This station are 35.26's,
- * Wi-Fi is 35.25's (st_wifi_page.c), Links 35.27's (st_links_page.c). A setting is changed where it is, a tap at a time, and kept at once; only Switch off
- * asks first.
+ * Wi-Fi is 35.25's (st_wifi_page.c), Links 35.27's (st_links_page.c). A setting is changed where it is, a tap at a
+ * time, and kept at once; only Switch off asks first.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -158,10 +159,15 @@ static void update_tap(void *arg) {
     st_nav_refresh();
 }
 
+/* The compass's routine takes the gyroscope's zero too */
 static void calibrate_tap(void *arg) {
     (void)arg;
-    st_platform_motion_calibrate();
-    st_nav_refresh();
+    if (st_platform_compass().fitted) {
+        st_nav_go(&st_page_compass, 0);
+    } else {
+        st_platform_motion_calibrate();
+        st_nav_refresh();
+    }
 }
 
 static void open_tap(void *arg) {
@@ -320,17 +326,35 @@ static void build_power(lv_obj_t *scr) {
     st_on_tap(st_action(scr, 0, 1, "Switch off", NULL, false), switch_off_tap, NULL);
 }
 
+#define FIELD_OFF_UT 15                     /* the unit's: a field this far from the recorded one is worth calibrating again */
+
 static void build_motion(lv_obj_t *scr) {
-    char from[24], incl[24], yaw[24];
+    char from[24], incl[24], yaw[24], problem[32], words[32], field_words[32], accuracy[32];
     st_platform_motion_source(from);
+    st_platform_motion_problem(problem);
+    const st_compass_t c = st_platform_compass();
     st_attitude_t a = st_platform_attitude();
     snprintf(incl, sizeof incl, "%+.1f\xc2\xb0", a.inclination_deg);
     snprintf(yaw, sizeof yaw, "%.0f\xc2\xb0", a.yaw_deg);
     value(scr, 0, "From", from[0] ? from : "none", NULL);
     value(scr, 1, "Its back's inclination", a.known ? incl : "\xe2\x80\x94", NULL);
     value(scr, 2, "Turned since it started", a.known ? yaw : "\xe2\x80\x94", "clockwise");
+    if (c.fitted) {                         /* as the unit's Compass page */
+        const int half = (ST_DETAIL_W - ST_GAP) / 2;
+        const bool off = c.calibrated && fabs(c.field_ut - c.calibrated_ut) > FIELD_OFF_UT;
+        snprintf(words, sizeof words, "Calibrated, %.0f \xc2\xb5T", c.calibrated_ut);
+        snprintf(field_words, sizeof field_words, "%.0f \xc2\xb5T", c.field_ut);
+        snprintf(accuracy, sizeof accuracy, "Compass \xe2\x80\xa2 accuracy %s", st_accuracy_name(c.accuracy));
+        st_value_box(scr, ST_DETAIL_X, ROW_Y(3), half, c.calibrated ? accuracy : "Compass",
+                     c.calibrated ? words : "Not calibrated");
+        st_value_box(scr, ST_DETAIL_X + half + ST_GAP, ROW_Y(3), half, off ? "Field off the recorded" : "Field now",
+                     field_words);
+    } else if (problem[0]) {
+        value(scr, 3, "GNSS module", problem, NULL);
+    }
     if (from[0]) {
-        st_on_tap(st_action(scr, 0, 1, "Calibrate", "held still, 2 s", false), calibrate_tap, NULL);
+        st_on_tap(st_action(scr, 0, 1, "Calibrate", c.fitted ? "about a minute" : "held still, 2 s", false),
+                  calibrate_tap, NULL);
     }
 }
 

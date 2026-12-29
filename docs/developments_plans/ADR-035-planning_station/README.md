@@ -852,6 +852,12 @@ From the reviewer session's review of the boards (2026-12-17), checked against t
   (the BMI270), as the unit's come from its gyro; the inclination from gravity. An aim replaces a typed direction, and
   each row says which it is. A target not aimed is taken on T1's line, as on the unit's reference. Paper and field
   are one page, with no mode to switch (the owner, 2026-12-17).
+- **After a restart a stage's directions are lined up again,** as on the unit (2026-12-29): the gyroscope then counts from
+  another zero. A target with a direction keeps it ("Aim T1 as before, tap Set"); one without waits ("Aim T1 first"), and
+  the station goes to T1 and back by itself. A north typed turns the whole stage with it, not only the targets aimed after.
+  Until then a new aim was kept beside the old ones, from another zero, with no word: a wrong wind hold.
+- **The wind given by hand stays** until the shooter aims into it again, types it or picks Read, as on the unit
+  (2026-12-29); a Kestrel's next reading no longer replaces it. After Read the Kestrel changes it, as before.
 - **Enter goes down the column typed into** (2026-12-23): from a range to the next target's range, from a direction to
   the next direction; so do Next and the up and down arrows. A direction is typed after a tap on it. Until then Enter
   went from a range to the same target's direction, and four ranges typed one after another left the second as the
@@ -1357,8 +1363,8 @@ as the phone app does and reads its live solution once a second: the unit's Stre
 ask to run in phone mode (`kestrel_stream_as_phone`); the unit does not. A search or a read of its guns has the radio
 first. The phone app can't connect to that Kestrel meanwhile: By hand lets it go. A Kestrel tells the wind set on it,
 so the same wind told again is no reading; the wind in use is the average of the window's readings, their strongest
-gust, and with none in the window the last one stands. Read on a stage puts the Kestrel's wind on T1's line when T1 is
-aimed, as the unit does; before, the wind keeps the line the Kestrel read it against, and T1 is taken to be on it.
+gust, and with none in the window the last one stands. The Kestrel's wind is always taken as its side of the line it was
+read against, put on T1's line, as the unit does (since 2026-12-29 the stream's too, not only Read's).
 
 **The keyboard, the sound and Wi-Fi on the first Tab5** (2026-12-21):
 - The beep sounds, both tones heard.
@@ -1934,9 +1940,9 @@ What the station does today, what it still lacks, what each open part waits for 
   first step of the next ADR. Until then, north is set with **This way is ___°**.
 - The unit's link kept open while it is dark: a change to the unit's firmware, open to discussion (the owner,
   2026-12-19).
-- North from the M5Stack GNSS module's compass (its BMM150), once one is fitted: its own ADR, with its calibration
-  done as the unit's (ADR-025). It has to settle which holds, a wind's direction aimed into with the station or the
-  Kestrel's next reading: today the newest replaces the other, and the page does not say that a wind was aimed.
+- North from the M5Stack GNSS module's compass (its BMM150), once one is fitted:
+  [ADR-038](../ADR-038-station_compass/README.md), with the unit's rules and its calibration (ADR-025). Built and
+  closed 2026-12-29; a module, once there is one, is [commissioned](../ADR-038-station_compass/commissioning.md).
 - The station as its units' update host at a match (ADR-015's local host).
 - The camera.
 - Mounts beyond the hands and a bag: a tripod (the Tab5's own 1/4" nut, under the keyboard) and straps, with the

@@ -29,6 +29,14 @@ DAY = "2027-03-06"                          # the record's times on the match da
 ROUNDS = {7: 12, 9: 12, 10: 12}             # ten stages of 10 to 12 rounds, 106 in all, as 35.1 says
 
 
+def with_north(stages):
+    """Each stage with a direction has its north, typed: its directions are bearings, as the boards say them."""
+    for rec in stages.values():
+        if any("bearing_deg" in t for t in rec.get("added", {}).get("targets", {}).values()):
+            rec["north"] = "typed"
+    return stages
+
+
 def stage(n, name, ranges):
     if n == 4:
         targets = [dict(id=t, look="plate", shape="round", w_mm=mm, range={"m": r}) for t, r, mm in sb.PORT]
@@ -155,7 +163,7 @@ def main():
                                                       for t, _, _ in sb.PRONE}
         if rec:
             stages[str(n)] = rec
-    (folder / "plan.json").write_text(json.dumps({"stages": stages}, indent=1), encoding="utf-8")
+    (folder / "plan.json").write_text(json.dumps({"stages": with_north(stages)}, indent=1), encoding="utf-8")
 
     write_rifles(HERE / "card" / "rifles")
     write_matches(HERE / "card" / "matches", match)
@@ -178,7 +186,7 @@ def main():
             added[tid] = a
     stages3 = dict(stages)
     stages3["9"] = {"added": {"targets": added}}
-    (card3 / "plan.json").write_text(json.dumps({"stages": stages3}, indent=1), encoding="utf-8")
+    (card3 / "plan.json").write_text(json.dumps({"stages": with_north(stages3)}, indent=1), encoding="utf-8")
     write_rifles(HERE / "card_targets" / "rifles")
 
     # 35.7's card: stage 4 sent before the match, then T5 damaged at 10:40 and its rounds moved to T4: the match's
@@ -195,7 +203,7 @@ def main():
                                "on_rifle": False},
                     "changed": {"n": 1, "at": f"{DAY}T10:40", "pulled": ["T5"],
                                 "shots": shots, "note": CHANGE_NOTE}}
-    (card7 / "plan.json").write_text(json.dumps({"changes": 1, "stages": stages7}, indent=1), encoding="utf-8")
+    (card7 / "plan.json").write_text(json.dumps({"changes": 1, "stages": with_north(stages7)}, indent=1), encoding="utf-8")
     write_rifles(HERE / "card_changed" / "rifles")
 
     # 35.32's card: the same match, what its matchbook prints wrong as that board has it, stage 1's settled
@@ -214,7 +222,7 @@ def main():
         if ticked:
             ticks.append(dict(stage=at, what=what, printed=printed))
     (card32 / "match.json").write_text(json.dumps(wrong, indent=1, ensure_ascii=False), encoding="utf-8")
-    (card32 / "plan.json").write_text(json.dumps({"stages": stages, "matchbook_checked": ticks}, indent=1), encoding="utf-8")
+    (card32 / "plan.json").write_text(json.dumps({"stages": with_north(stages), "matchbook_checked": ticks}, indent=1), encoding="utf-8")
     write_rifles(HERE / "card_matchbook" / "rifles")
 
     # 35.9's card: the match files written to break the rules (samples/extremes_*.json), each as it is

@@ -27,12 +27,14 @@ const char *st_platform_card(void) {
 }
 
 static st_north_t s_north;
+static unsigned s_north_run;                /* the motion sensor's start it is for: another has another zero */
 
 st_north_t st_platform_north(void) {
-    return s_north;
+    return s_north_run == st_platform_attitude().run ? s_north : (st_north_t){0};
 }
 
 void st_platform_set_north(double offset_deg, const char *how) {
+    s_north_run = st_platform_attitude().run;
     s_north.set = true;
     s_north.offset_deg = offset_deg;
     st_copy(s_north.how, sizeof s_north.how, how);

@@ -32,3 +32,4 @@ tools/sim/card_matchbook/
 
 # The link's check on a PC (tools/link)
 build_link/
+build_compass/

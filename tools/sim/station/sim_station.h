@@ -11,5 +11,13 @@ extern bool sim_no_resolver;
 /* The wind in use rises by `by` m/s, its gust too, as a new reading would bring; read on the same line */
 void sim_wind_rise(double by);
 
+/* The station turned right by so many degrees; and its motion sensor started again, as at a restart, pointing that far
+ * right of its new zero */
+void sim_turn(double by_deg);
+void sim_motion_restart(double yaw_deg);
+
+/* The compass's routine at a step (st_cal_step_t), so many percent through it */
+void sim_cal(int step, int percent);
+
 /* One of the loader's pages on the screen in view (loader_sim.c) */
 void sim_loader(const char *which);

@@ -262,6 +262,7 @@ void st_ui_start(void) {
     st_nav_register(&st_page_rifles);
     st_nav_register(&st_page_settings);
     st_nav_register(&st_page_clock);
+    st_nav_register(&st_page_compass);
     st_nav_register(&st_page_rifle);
     st_nav_register(&st_page_rifle_link);
     st_nav_register(&st_page_kestrel);

@@ -9,6 +9,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "st_compass.h"
+
 /* A large static no interrupt touches: on the Tab5 in the external memory, its internal one being the radio's and DMA's */
 #ifdef ESP_PLATFORM
 #include "esp_attr.h"
@@ -46,7 +48,9 @@ typedef struct {
     int readings;                           /* how many readings it is the average of */
     int window_min;                         /* over the last 2, 5 or 10 minutes */
     bool has_line;                          /* the line its direction was read against: the Kestrel's direction of */
-    double line_deg;                        /* fire, a bearing; a target not aimed is on it (T1's line, as the unit) */
+    double line_deg;                        /* fire, or T1's; a target not aimed is on it (T1's line, as the unit) */
+    unsigned aimed_run;                     /* not 0: given with the station, both in its yaw's degrees since that start
+                                             * of its motion sensor (st_attitude_t's run). st_aim.h tells it for a stage */
 } st_wind_t;
 
 /* The card's folder: "/sdcard" on the Tab5 */
@@ -119,20 +123,37 @@ int st_platform_battery(void);
 /* The wind in use */
 st_wind_t st_platform_wind(void);
 
-/* The wind typed by hand (the weather By hand, 35.4; the stage's Wind, 35.3): it is the wind in use until the source
- * gives another. has_line: from_deg is still counted from the line the Kestrel read it against (line_deg) */
-void st_platform_set_wind(double speed_ms, double gust_ms, double from_deg, bool has_line, double line_deg);
+/* The wind by hand (the stage's Wind, 35.3: typed, picked on the ring or aimed into): it is the wind in use, as on the
+ * unit, until the shooter gives another, asks the Kestrel (Read), or picks it on Weather */
+void st_platform_set_wind(const st_wind_t *w);
 
-/* Where the station points, from its own motion sensor: yaw in its own frame (degrees clockwise, its zero wherever it
- * started) and the inclination of its back (up positive). North turns the yaw into a bearing. */
+/* Where the station points, from its motion sensor: yaw in its own frame (degrees clockwise, its zero wherever it
+ * started) and the inclination of its back (up positive). North turns the yaw into a bearing. `run` is another number
+ * each time the sensor starts, and the yaw with it from a new zero; never 0 */
 typedef struct {
     bool known;
+    unsigned run;
     double yaw_deg, inclination_deg;
 } st_attitude_t;
 st_attitude_t st_platform_attitude(void);
 
-/* North, given to the station (it has no compass): the bearing of its yaw's zero, how it was given ("rifle", "typed")
- * and when ("08:36") */
+/* The compass of the GNSS module (ADR-038): fitted only with that module on; without it nothing else here is meant */
+typedef struct {
+    bool fitted;
+    bool upright;               /* its back is not so far up or down that it has no heading */
+    bool calibrated;            /* the routine passed once, and its strength then */
+    double calibrated_ut;
+    double field_ut;            /* the strength now */
+    int accuracy;               /* as the unit's: 3 High, 2 Medium, less Low */
+    bool bearing_known;
+    double bearing_deg;         /* its back's, from magnetic north, averaged over the last second */
+} st_compass_t;
+st_compass_t st_platform_compass(void);
+
+/* North, given to the station since its motion sensor started: the bearing of its yaw's zero, how it was given
+ * ("rifle", "typed", or by the module's "compass") and when ("08:36") */
+#define ST_NORTH_TYPED "typed"
+#define ST_NORTH_COMPASS "compass"
 typedef struct {
     bool set;
     double offset_deg;
@@ -168,11 +189,10 @@ typedef struct {
 st_weather_t st_platform_weather(void);
 void st_platform_set_weather_source(bool kestrel);
 
-/* The wind read from the Kestrel for a stage (Read, 35.3): its side of the Kestrel's own line put on the stage's, as the
- * unit does, or as the Kestrel has it without one. At once while readings come, else the Kestrel is asked once; it is
- * then the wind in use, as one typed */
+/* The wind read from the Kestrel for a stage (Read, 35.3), in place of the one in use; the Kestrel's next readings then
+ * change it. At once while readings come, else the Kestrel is asked once */
 typedef enum { ST_READ_IDLE, ST_READ_WORKING, ST_READ_FAILED } st_read_t;
-void st_platform_read_wind(bool has_line, double line_deg);
+void st_platform_read_wind(void);
 st_read_t st_platform_read_wind_state(void);
 
 /* The wind's readings of the last ten minutes, oldest first: how long ago, its speed, where it came from (a Kestrel's
@@ -243,10 +263,19 @@ void st_platform_power_regs(char *out, size_t len);
 bool st_platform_set_time(int year, int month, int day, int hour, int minute, const char *how);
 void st_platform_time_source(char out[16]);
 
-/* The motion sensor: where its readings come from ("the station", later "the GNSS module", which also has a
- * compass); hold-still calibration of the gyroscope's zero, false with no sensor */
+/* The motion sensor: where its readings come from ("the station", or "the GNSS module", which also has a compass); what
+ * keeps the GNSS module from giving them ("its compass does not answer"), "" while nothing does or none is there;
+ * hold-still calibration of the gyroscope's zero, false with no sensor */
 void st_platform_motion_source(char out[24]);
+void st_platform_motion_problem(char out[32]);
 bool st_platform_motion_calibrate(void);
+
+/* The compass's calibration (st_compass.h): where its routine is; and it begins, keeps what it found in a strong field,
+ * or ends with nothing kept */
+st_cal_t st_platform_cal(void);
+void st_platform_cal_begin(void);
+void st_platform_cal_save(void);
+void st_platform_cal_end(void);
 
 /* The sound: a beep (volume as set), and the volume in percent, 0 silent */
 void st_platform_beep(int hz, int ms);

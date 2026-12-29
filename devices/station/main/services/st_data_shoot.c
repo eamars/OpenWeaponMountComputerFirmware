@@ -284,8 +284,9 @@ static int row_for(char keys[][24], int *used, int max, double drop, const st_ho
     return (*used)++;
 }
 
-static bool dope_of(const st_stage_t *st, int i, const st_wind_t *w, st_hold_t *out) {
+static bool dope_of(const st_stage_t *st, int i, st_hold_t *out) {
     const st_target_t *t = &st->t[i];
+    const st_wind_t *w = &st->wind;
     return w->known && t->range.set && !t->pulled && !t->bad_range &&
            st_holds_for(match_range_m(t->range), t->inclination_deg, w->speed_ms, w->gust_ms,
                         w->from_deg - st_data_line(st, i, NULL), out);
@@ -297,7 +298,6 @@ int st_data_steps(int stage, const bool *dial, st_step_t *out, int max, int *row
     st_stage_t st;
     int used = 0, n = st_data_shots(stage, shots, max < ST_SHOTS_MAX ? max : ST_SHOTS_MAX);
     st_data_stage(stage, &st);
-    const st_wind_t w = st_data_wind();
     double turret = 0;                          /* it stays where it was last dialled */
     for (int i = 0; i < n; i++) {
         st_step_t *s = &out[i];
@@ -307,7 +307,7 @@ int st_data_steps(int stage, const bool *dial, st_step_t *out, int max, int *row
         for (int k = 0; k < st.n; k++) {
             if (strcmp(st.t[k].t->id, shots[i].target) == 0 && st.t[k].range.set) {
                 s->range_m = match_range_m(st.t[k].range);
-                s->known = dope_of(&st, k, &w, &s->dope);
+                s->known = dope_of(&st, k, &s->dope);
             }
         }
         const double drop = s->known ? round(s->dope.drop * 10) / 10 : 0;
@@ -334,14 +334,13 @@ static int planned(int stage, st_step_t *steps, int *rows) {
 int st_data_rows(const st_stage_t *st, st_row_t *rows) {
     static ST_LARGE st_step_t steps[ST_SHOTS_MAX];       /* the screens' task */
     char keys[ST_TARGETS_MAX][24];
-    const st_wind_t w = st_data_wind();
     const bool each = st_data_dope();     /* the dope card: a row a range, also where two hold the same */
     int used = 0, in_plan = 0;
     const int n = planned((int)(st->s - data_match->stages), steps, &in_plan);
     for (int i = 0; i < st->n; i++) {
         st_row_t *r = &rows[i];
         memset(r, 0, sizeof *r);
-        r->has = dope_of(st, i, &w, &r->h);
+        r->has = dope_of(st, i, &r->h);
         if (!r->has) {
             continue;
         }

@@ -36,6 +36,7 @@
 #include "st_c6.h"
 #include "st_kestrel.h"
 #include "st_keyboard.h"
+#include "st_motion.h"
 #include "st_touch.h"
 #include "st_nav.h"
 #include "st_link.h"
@@ -445,6 +446,23 @@ static void cmd_motion(int argc, char **argv) {
     reply("@ok motion %s", raw);
 }
 
+static void cmd_compass(int argc, char **argv) {
+    if (argc == 3 && strcmp(argv[1], "pretend") == 0) {
+        if (strcmp(argv[2], "off") == 0) {
+            st_motion_ask(ST_MOTION_PRETEND_OFF);
+        } else {
+            st_motion_pretend(atof(argv[2]));
+        }
+        vTaskDelay(pdMS_TO_TICKS(1200));        /* its first second */
+    } else if (argc != 1) {
+        reply("@err compass [pretend <deg>|off]");
+        return;
+    }
+    char raw[320];
+    st_board_compass_raw(raw, sizeof raw);
+    reply("@ok compass %s", raw);
+}
+
 static void cmd_time(int argc, char **argv) {
     int y, mo, d, h, mi;
     if (argc == 4 && strcmp(argv[1], "set") == 0) {
@@ -652,7 +670,7 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     if (argc == 0) {
         reply("@err empty");
     } else if (strcmp(argv[0], "help") == 0) {
-        reply("@ok help state snap tap swipe perf key open rot sleep ls lastreset reboot off hang power motion time beep kestrel weather "
+        reply("@ok help state snap tap swipe perf key open rot sleep ls lastreset reboot off hang power motion compass time beep kestrel weather "
               "holds link keyboard touch wifi agents ota loader (the list of applications: to load another)");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
@@ -680,6 +698,8 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         cmd_power(argc, argv);
     } else if (strcmp(argv[0], "motion") == 0) {
         cmd_motion(argc, argv);
+    } else if (strcmp(argv[0], "compass") == 0) {
+        cmd_compass(argc, argv);
     } else if (strcmp(argv[0], "time") == 0) {
         cmd_time(argc, argv);
     } else if (strcmp(argv[0], "beep") == 0) {
