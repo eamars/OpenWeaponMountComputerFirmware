@@ -1,6 +1,5 @@
 #include "wifi_networks.h"
 
-#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -12,12 +11,11 @@
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "nvs.h"
+#include "wifi_known.h"
 #include "wifi_port.h"
 
 #define TAG "WiFiNetworks"
-#define KNOWN_MAX 16
-#define KNOWN_KEY "known"
-#define KNOWN_FORMAT 1
+#define KNOWN_MAX WIFI_KNOWN_MAX
 #define TRIES 3                     // a join failing for no clear reason is tried again
 #define TRIES_REFUSED 2             // a password refused: once more, as a busy access point refuses a right one too
 #define ADDRESS_MS 25000            // let in and given no address, or no word at all: over after this
@@ -26,19 +24,7 @@
 #define HEAR_EVERY_US (8 * 1000000LL)
 #define HEAR_SOON_US (2 * 1000000LL)
 
-typedef struct {
-    char name[33];
-    char password[65];
-    bool by_itself;
-    bool hidden;
-} known_t;
-
-// As stored: the last joined first
-typedef struct {
-    uint32_t format;
-    uint32_t n;
-    known_t at[KNOWN_MAX];
-} known_list_t;
+typedef wifi_known_t known_t;
 
 typedef struct {
     char name[33];
@@ -54,7 +40,7 @@ typedef enum {
 } then_e;
 
 typedef struct {
-    known_list_t known;
+    wifi_known_list_t known;
     uint8_t fails[KNOWN_MAX];       // since the start or its last join: the one failing least is tried first
     heard_t heard[WIFI_NETWORKS_MAX];
     int n_heard;
@@ -115,10 +101,7 @@ static bool known_save() {
     nvs_handle_t h;
     esp_err_t ret = wifi_port_networks_open(&h);
     if (ret == ESP_OK) {
-        ret = nvs_set_blob(h, KNOWN_KEY, &s->known, offsetof(known_list_t, at) + s->known.n * sizeof(known_t));
-        if (ret == ESP_OK) {
-            ret = nvs_commit(h);
-        }
+        ret = wifi_known_save(h, &s->known);
         nvs_close(h);
     }
     if (ret != ESP_OK) {
@@ -133,16 +116,9 @@ static bool known_load() {
     if (wifi_port_networks_open(&h) != ESP_OK) {
         return false;
     }
-    size_t size = sizeof(s->known);
-    esp_err_t ret = nvs_get_blob(h, KNOWN_KEY, &s->known, &size);
+    const bool kept = wifi_known_load(h, &s->known);
     nvs_close(h);
-    if (ret != ESP_OK || s->known.format != KNOWN_FORMAT || s->known.n > KNOWN_MAX ||
-        size != offsetof(known_list_t, at) + s->known.n * sizeof(known_t)) {
-        memset(&s->known, 0, sizeof(s->known));
-        s->known.format = KNOWN_FORMAT;
-        return false;
-    }
-    return true;
+    return kept;
 }
 
 static int known_find(const char * name) {

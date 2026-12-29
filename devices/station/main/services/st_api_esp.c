@@ -18,12 +18,14 @@
 
 #include "st_api.h"
 #include "st_data.h"
+#include "st_platform.h"
 
 #define TAG "st_api"
 #define BODY_MAX (1024 * 1024)                  /* a match file is some tens of KB */
 #define QUIET_MAX 3                         /* an agent that stops sending keeps every other one waiting */
 #define LOCK_MS 5000                            /* the screens' longest redraw is well under this */
 #define HOST_LEN 96
+#define LEAVE_MS 300                            /* a reply's way out before the station closes */
 
 static void tell_screen(void *arg) {
     st_data_tell((st_api_screen_t)(intptr_t)arg == ST_API_SCREEN_RESTART);
@@ -63,11 +65,12 @@ static bool ask(httpd_req_t *req, const char *host, const char *body, size_t len
         return false;
     }
     *r = st_api_handle(http_method_str(req->method), req->uri, host[0] ? host : NULL, body, len);
-    if (r->screen != ST_API_SCREEN_SAME) {
+    const bool tell = r->screen == ST_API_SCREEN_REFRESH || r->screen == ST_API_SCREEN_RESTART;
+    if (tell) {
         lv_async_call(tell_screen, (void *)(intptr_t)r->screen);
     }
     lvgl_port_unlock();
-    if (r->screen != ST_API_SCREEN_SAME) {
+    if (tell) {
         lvgl_port_task_wake(LVGL_PORT_EVENT_USER, NULL);
     }
     return true;
@@ -122,7 +125,12 @@ static esp_err_t serve(httpd_req_t *req) {
     if (!asked) {
         return send_busy(req, "the station is busy: ask again");
     }
-    return answer(req, &r);
+    const esp_err_t err = answer(req, &r);
+    if (r.screen == ST_API_SCREEN_LEAVE) {
+        vTaskDelay(pdMS_TO_TICKS(LEAVE_MS));
+        st_platform_open_apps();
+    }
+    return err;
 }
 
 void st_api_stop(void) {

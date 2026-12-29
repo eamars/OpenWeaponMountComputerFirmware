@@ -447,7 +447,7 @@ static st_api_reply_t station(const char *host) {
     double free_gb, total_gb;
     cJSON *card = cJSON_AddObjectToObject(o, "card");
     if (st_platform_card_space(&free_gb, &total_gb)) {
-        cJSON_AddNumberToObject(card, "free_mb", (int)(free_gb * 1024));
+        cJSON_AddNumberToObject(card, "free_mb", (int)(free_gb * 1000));
     } else {
         cJSON_AddNullToObject(card, "free_mb");
     }
@@ -483,6 +483,27 @@ static st_api_reply_t hello(const cJSON *body) {
     cJSON *o = cJSON_CreateObject();
     cJSON_AddStringToObject(o, "hello", name);
     return api_json(200, o);
+}
+
+/* The loader's list in the station's place, with the address it will have: its name is the station's, for "station"
+ * "loader" */
+static st_api_reply_t applications(void) {
+    char names[8], host[64], then[128] = "the Tab5's list of applications";
+    if (st_platform_apps(names, sizeof names) < 0) {
+        return api_errorf(409, "no_loader", NULL, NULL, "this Tab5 has no list of applications: its loader is not in its flash");
+    }
+    st_platform_host(host);
+    const char *number = strrchr(host, '-');
+    if (number) {
+        api_fmt(then, sizeof then, "http://owmc-loader%s in some 10 s: GET / there is its guide", number);
+    }
+    api_event("applications_opened", "api", NULL, NULL);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "leaving", "the station closes");
+    cJSON_AddStringToObject(o, "then", then);
+    st_api_reply_t reply = api_json(200, o);
+    reply.screen = ST_API_SCREEN_LEAVE;
+    return reply;
 }
 
 static st_api_reply_t dispatch(const char *method, const route_t *r, const char *query_path, const char *host,
@@ -543,6 +564,9 @@ static st_api_reply_t dispatch(const char *method, const route_t *r, const char 
         }
         st_api_reply_t reply = {.status = 200, .type = "text/plain", .body = text, .len = n};
         return reply;
+    }
+    if (strcmp(tpl, "/api/v1/applications") == 0) {
+        return applications();
     }
     return api_errorf(404, "not_found", NULL, NULL, "no path %s", tpl);
 }

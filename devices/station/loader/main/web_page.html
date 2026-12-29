@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tab5: applications</title><style>
+body{font:17px/1.4 system-ui,sans-serif;max-width:46rem;margin:1.5rem auto;padding:0 1rem;color:#1c1c1e;background:#f7f7f8}
+h1{font-size:1.5rem}.a{background:#fff;border:1px solid #ddd;border-radius:12px;padding:.8rem 1rem;margin:.6rem 0}
+.a b{font-size:1.1rem}.s{color:#5a5a60}.w{background:#ffe08a;border-radius:6px;padding:0 .4rem}
+button,label.f{font:inherit;padding:.5rem 1rem;margin:.5rem .5rem 0 0;border:0;border-radius:10px;background:#e4e4e8;cursor:pointer;display:inline-block}
+button.r{color:#b3261e}progress{width:100%;height:1rem}#m{min-height:1.5rem}input[type=file]{display:none}
+</style><h1>Applications on this Tab5</h1><div id="m" role="status"></div><progress id="p" max="1" hidden></progress>
+<div id="l"></div><p><label class="f">Add a firmware file<input type="file" id="f" accept=".bin"></label></p>
+<p class="s">An agent: <a href="/agent">the guide</a>.</p><script>
+const $=i=>document.getElementById(i),say=t=>$("m").textContent=t,enc=encodeURIComponent;let busy=0;
+async function ask(m,u){const r=await fetch(u,{method:m}),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||r.status);return j}
+function el(t,x,c){const e=document.createElement(t);if(x)e.textContent=x;if(c)e.className=c;return e}
+function btn(x,f,c){const b=el("button",x,c);b.onclick=()=>f().catch(e=>say(e.message));return b}
+function row(a,use){const d=el("div","","a");d.append(el("b",a.name),el("div",[a.version,a.bytes&&(a.bytes/1048576).toFixed(1)+" MB",use&&"in use",a.settings_kept&&"its settings are kept"].filter(Boolean).join(" \u2022 "),"s"));
+if(a.why)d.append(el("span","Can\u2019t be loaded: "+a.why,"w"));
+if(use)d.append(btn("Start",async()=>{await ask("POST","/start");say("Starting "+a.name+". This page ends here.")}));
+else{const u="/apps/"+enc(a.file);if(!a.why)d.append(btn("Load",async()=>{await ask("POST","/load?app="+enc(a.name));follow(a.name)}));
+d.append(btn("Save a copy",async()=>{location=u}),btn("Rename",async()=>{const n=prompt("Its new name",a.name);if(n){await ask("POST","/rename?app="+enc(a.name)+"&to="+enc(n));list()}}),
+btn("Remove",async()=>{if(confirm("Remove "+a.name+"? The file is gone for good.")){await ask("DELETE",u);list()}},"r"))}return d}
+async function list(){try{const j=await ask("GET","/apps"),l=$("l");l.replaceChildren();if(!j.card.answers)say("The Tab5 has no card in it.");if(j.in_use)l.append(row(j.in_use,1));j.apps.forEach(a=>l.append(row(a)))}catch(e){say(e.message)}}
+function bar(v){$("p").hidden=v==null;if(v!=null)$("p").value=v}
+async function follow(n){busy=1;for(;;){let s;try{s=await ask("GET","/state")}catch(e){bar();say(n+" is starting. This page ends here.");return}
+if(s.doing=="nothing"){busy=0;bar();say(s.last||"");list();return}say(s.doing[0].toUpperCase()+s.doing.slice(1)+" "+s.what);bar(s.percent/100);await new Promise(r=>setTimeout(r,700))}}
+$("f").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f||busy)return;busy=1;const x=new XMLHttpRequest();x.open("PUT","/apps/"+enc(f.name));
+x.upload.onprogress=v=>{bar(v.loaded/v.total);say("Sending "+f.name)};x.onloadend=()=>{busy=0;bar();let j={};try{j=JSON.parse(x.responseText)}catch(_){}
+say(x.status==201?f.name+" is on the card":j.error||"The Tab5 stopped answering");list()};x.send(f)};
+list()</script></html>

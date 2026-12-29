@@ -15,13 +15,23 @@
 #include "esp_partition.h"
 #include "esp_rom_md5.h"
 #include "esp_timer.h"
+#include "psa/crypto.h"
 #include "st_boot.h"
 
 #define TAG "app"
 #define TABLE_AT 0x8000                     /* where every app looks for its partition table */
 #define FIRST_AT 0x2000                     /* the bootloader's place: a file may start with it */
-#define BLOCK (64 * 1024)                   /* the flash erases this much at once */
+#define BLOCK APP_WORK                      /* the flash erases this much at once */
 #define SECTOR 0x1000
+#define SHA_LEN 32
+
+uint8_t *app_work(void) {
+    static uint8_t *work;                   /* and a sector after it: app_copy's look at what the flash holds */
+    if (!work) {
+        work = heap_caps_malloc(BLOCK + SECTOR, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    }
+    return work;
+}
 
 typedef struct {
     esp_partition_info_t row[ESP_PARTITION_TABLE_MAX_ENTRIES];
@@ -152,11 +162,70 @@ bool app_file_read(const char *path, app_file_t *out) {
         if (!app || app->pos.offset < out->base || !read_at(f, (long)(app->pos.offset - out->base), start, sizeof start) ||
             !desc_words(start, out)) {
             snprintf(out->why, sizeof out->why, "There is no application in it");
+        } else if (((const esp_image_header_t *)start)->chip_id != CONFIG_IDF_FIRMWARE_CHIP_ID) {
+            snprintf(out->why, sizeof out->why, "It is made for another device");
         } else if (!table_fit(&t, &out->shortened)) {
             snprintf(out->why, sizeof out->why, "It needs %.1f MB; there is room for %.1f", table_end(&t) / 1048576.0,
                      ST_LOADER_MAP / 1048576.0);
         }
     }
+    fclose(f);
+    return ok;
+}
+
+/* The image at `at` of a file, as its build made it: its header, each segment after its own header, a checksum that ends
+ * on 16 bytes, then the SHA-256 of all before it */
+static bool image_whole(FILE *f, uint32_t at, uint32_t size) {
+    uint8_t *buf = app_work(), want[SHA_LEN], is[SHA_LEN];
+    esp_image_header_t h;
+    if (!buf || !read_at(f, (long)at, &h, sizeof h) || h.magic != ESP_IMAGE_HEADER_MAGIC) {
+        return false;
+    }
+    uint32_t len = sizeof h;
+    for (int i = 0; i < h.segment_count; i++) {
+        esp_image_segment_header_t s;
+        if (!read_at(f, (long)(at + len), &s, sizeof s) || s.data_len > size - at - len) {
+            return false;
+        }
+        len += sizeof s + s.data_len;
+    }
+    len = (len + 16) & ~15u;
+    if (!h.hash_appended) {
+        return at + len <= size;            /* its length is all it tells */
+    }
+    if (!read_at(f, (long)(at + len), want, sizeof want) || fseek(f, (long)at, SEEK_SET) != 0) {
+        return false;
+    }
+    psa_hash_operation_t op = PSA_HASH_OPERATION_INIT;
+    size_t got = 0;
+    psa_crypto_init();
+    psa_hash_setup(&op, PSA_ALG_SHA_256);
+    for (uint32_t left = len; left;) {
+        const size_t n = fread(buf, 1, left < BLOCK ? left : BLOCK, f);
+        if (!n) {
+            break;
+        }
+        psa_hash_update(&op, buf, n);
+        left -= n;
+    }
+    return psa_hash_finish(&op, is, sizeof is, &got) == PSA_SUCCESS && memcmp(is, want, sizeof want) == 0;
+}
+
+static bool file_whole(FILE *f, const table_t *t, uint32_t base, uint32_t size) {
+    const esp_partition_info_t *app = table_app(t);
+    return app && app->pos.offset >= base && app->pos.offset - base < size && image_whole(f, app->pos.offset - base, size);
+}
+
+bool app_file_whole(const char *path) {
+    static table_t t;
+    uint32_t base;
+    struct stat s;
+    FILE *f = stat(path, &s) == 0 ? fopen(path, "rb") : NULL;
+    if (!f) {
+        return false;
+    }
+    setvbuf(f, NULL, _IONBF, 0);
+    const bool ok = file_table(f, &base, &t) && file_whole(f, &t, base, (uint32_t)s.st_size);
     fclose(f);
     return ok;
 }
@@ -318,7 +387,7 @@ app_result_t app_copy(const app_file_t *app, void (*step)(const app_copy_t *at),
     static table_t t;
     uint32_t base;
     bool shortened;
-    uint8_t *buf = heap_caps_malloc(BLOCK + SECTOR, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL), *have = buf + BLOCK;
+    uint8_t *buf = app_work(), *have = buf + BLOCK;
     FILE *f = fopen(app->path, "rb");
     app_result_t why = APP_DONE;
     if (!buf || !f || !file_table(f, &base, &t) || !table_fit(&t, &shortened)) {
@@ -326,6 +395,10 @@ app_result_t app_copy(const app_file_t *app, void (*step)(const app_copy_t *at),
         goto end;
     }
     setvbuf(f, NULL, _IONBF, 0);
+    if (!file_whole(f, &t, base, app->size)) {  /* known before it takes the place of one that starts */
+        why = ferror(f) ? APP_CARD : APP_FILE;
+        goto end;
+    }
     uint32_t end = base + app->size;
     end = end < ST_LOADER_MAP ? end : ST_LOADER_MAP;
     app_copy_t at = {.total = end - TABLE_AT - SECTOR};
@@ -375,7 +448,6 @@ end:
     if (f) {
         fclose(f);
     }
-    heap_caps_free(buf);
     return why;
 }
 
@@ -430,7 +502,7 @@ app_result_t app_save(const char *path, void (*step)(const app_copy_t *at)) {
     if (!runs || esp_image_get_metadata(&runs->pos, &image) != ESP_OK || image.image_len > first->pos.size) {
         return APP_FLASH;
     }
-    uint8_t *buf = heap_caps_malloc(BLOCK, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    uint8_t *buf = app_work();
     if (!buf) {
         return APP_MEMORY;
     }
@@ -477,7 +549,6 @@ app_result_t app_save(const char *path, void (*step)(const app_copy_t *at)) {
     if (why) {
         remove(part);
     }
-    heap_caps_free(buf);
     ESP_LOGI(TAG, "%s: %s %d, %lu bytes in %lld ms", path, why ? "not saved," : "saved", why, (unsigned long)at.done,
              (esp_timer_get_time() - t0) / 1000);
     return why;

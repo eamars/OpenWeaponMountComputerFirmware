@@ -5,7 +5,7 @@ idf_component_register(
     INCLUDE_DIRS "include"
     # mdns and network_provisioning are managed components: each device's main lists them in its idf_component.yml,
     # so a device's dependencies.lock alone says which version it builds
-    REQUIRES esp_wifi esp_event esp_netif common network_provisioning nvs_flash
+    REQUIRES esp_wifi esp_event esp_netif common network_provisioning nvs_flash wifi_known
     PRIV_REQUIRES mdns esp_timer esp_hw_support log)
 
 # The device defines wifi_port.h's functions in its own main/, which the linker reads before this library: it is told

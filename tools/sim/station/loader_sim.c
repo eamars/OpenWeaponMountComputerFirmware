@@ -58,4 +58,18 @@ void sim_loader(const char *which) {
     l.card = strcmp(which, "no_card") && strcmp(which, "nothing");
     l.has_use = strcmp(which, "nothing") != 0;
     loader_ui_list(&l, st_start_read(ST_PAGE_PICTURE));
+    /* on Wi-Fi as net.c says it: joined, else as each of these */
+    static const struct {
+        const char *page, *words;
+        bool under_way;
+    } NET[] = {{"alone", "Wi-Fi: joining A network with a long name of 32", true},
+               {"no_card", "No Wi-Fi: no network known yet", false},
+               {"nothing", "No Wi-Fi: the radio does not answer", false},
+               {"many", "No Wi-Fi: start Planning station once", false}};
+    loader_ui_net("Wi-Fi: owmc-loader-1234567.local", false);
+    for (size_t i = 0; i < sizeof NET / sizeof NET[0]; i++) {
+        if (strcmp(which, NET[i].page) == 0) {
+            loader_ui_net(NET[i].words, NET[i].under_way);
+        }
+    }
 }

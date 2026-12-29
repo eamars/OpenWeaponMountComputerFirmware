@@ -747,7 +747,7 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
             reply("@err no loader in the flash");
             return false;
         }
-        reply("@ok loader: it starts now, and answers on the USB port only (its help says what it does)");
+        reply("@ok loader: it starts now, and answers on the USB port and on Wi-Fi (its help says what it does)");
         xTaskCreate(loader_task, "loader", 4096, NULL, 5, NULL);
     } else if (strcmp(argv[0], "reboot") == 0) {
         reply("@ok reboot");

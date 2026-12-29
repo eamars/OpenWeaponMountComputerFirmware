@@ -2019,17 +2019,20 @@ APPS = [("Planning station", "v1.6.0 • in use", "tick"), ("M5Stack demo", "V1.
         ("Range logger", "0.3 • 15.1 MB", "big")]
 
 
-def loader_title(words):
-    """The loader's top row: the page's name alone; it has nothing to go back to and no links to show."""
-    w = round(kit.plex_len(words, BODY)) + 40
-    return kit.page_title(CONTENT_X + 20, CONTENT_Y, words, w=w)
+ON_WIFI = "Wi-Fi: owmc-loader-1234567.local"
 
 
-def apps_framed(open_, detail, acts=(), apps=APPS):
+def loader_title(words, wifi=ON_WIFI):
+    """The loader's top row: the page's name, and under it how it stands on Wi-Fi; it has nothing to go back to and no
+    links to show."""
+    return kit.page_title(CONTENT_X + 20, CONTENT_Y, words, wifi, w=LIST_ROW_W - 20)
+
+
+def apps_framed(open_, detail, acts=(), apps=APPS, wifi=ON_WIFI):
     """The loader's page, in 35.18's frame: the applications a list, the open one beside it, what it can do at the foot."""
     rows = [(n, sub, TICK if kind == "tick" else "", n == open_, tag("can't load", CAP) if kind == "big" else "")
             for n, sub, kind in apps]
-    return screen(rail_actions(acts) + loader_title("Applications") + list_rows_(rows) + detail)
+    return screen(rail_actions(acts) + loader_title("Applications", wifi) + list_rows_(rows) + detail)
 
 
 def words_at(y, words, h=64):
@@ -2054,14 +2057,15 @@ def app_too_big():
             value_box(DX, BODY_Y + 112, DW, "Version", "0.3"))
 
 
-def alone_framed(why, then):
+def alone_framed(why, then, wifi=ON_WIFI):
     """Only the one in use, nothing else to pick: it still starts; under it, why there is no more."""
     under = (box(CONTENT_X + 16, BODY_Y + 128, LIST_ROW_W - 32, 232,
                  f'<div style="font-size:{BODY}px;line-height:40px">{why}</div>'
                  f'<div style="font-size:{CAP}px;line-height:30px;color:{CAPTION};margin-top:8px">{then}</div>'))
     detail = (value_box(DX, BODY_Y, DW, "In use", "Starts when the Tab5 is switched on") +
               value_box(DX, BODY_Y + 112, DW, "Version", "v1.6.0"))
-    return apps_framed("Planning station", detail + under, [("Look again", "", False), ("Start", "", True)], APPS[:1])
+    return apps_framed("Planning station", detail + under, [("Look again", "", False), ("Start", "", True)], APPS[:1],
+                       wifi)
 
 
 def nothing_framed():
@@ -2070,7 +2074,7 @@ def nothing_framed():
                stacked([(tag("Nothing to start"), BODY, "#fff"),
                         ("The last application was not loaded to its end. Put the card back in, then look again", CAP,
                          CAPTION)], pad=0, gap=12))
-    return screen(rail_actions([("Look again", "", True)]) + loader_title("Applications") + body)
+    return screen(rail_actions([("Look again", "", True)]) + loader_title("Applications", "No Wi-Fi: no network known yet") + body)
 
 
 APPS_SETTINGS = [("Power", "82% • on battery"), ("Motion sensor", "the station's own"), ("This station", "v1.6.0"),
@@ -2088,16 +2092,19 @@ B24_TITLE = "35.24 Applications"
 def B24():
     pairs = [("NOTHING ELSE ON THE CARD", alone_framed("No others on the card", "An application is a firmware file "
                                                                              "(.bin) in the card's folder apps.")),
-             ("NO CARD", alone_framed("No card", "Put the card with the applications in, then look again.")),
+             ("NO CARD", alone_framed("No card", "Put the card with the applications in, then look again.",
+                                     "Wi-Fi: joining Range house ...")),
              ("NOTHING THAT STARTS, AND NO CARD", nothing_framed()),
              ("ONE THAT CAN'T BE LOADED SAYS WHY", apps_framed("Range logger", app_too_big())),
              ("LOADING, WHEN THE ONE IN USE IS NOT ON THE CARD: SAVED THERE FIRST",
               boot_screen("Saving to the card", "Planning station", 60)),
-             ("THEN THE NEW ONE", boot_screen("Loading", "M5Stack demo", 15, "V1.0"))]
+             ("THEN THE NEW ONE", boot_screen("Loading", "M5Stack demo", 15, "V1.0")),
+             ("A FILE COMING IN, OVER WI-FI OR USB", boot_screen("Receiving", "Range logger", 40, ""))]
     grid = (f'<div style="display:flex;flex-wrap:wrap;gap:28px 40px;width:1280px">'
             f'{"".join(kit._half(t, scr) for t, scr in pairs)}</div>')
     return (title(B24_TITLE, "The applications on the card: one tap opens one, a second loads it. The list opens from "
-                                "the station's Settings, and when the Tab5 is switched on with a finger on the screen.") +
+                                "the station's Settings, and when the Tab5 is switched on with a finger on the screen. An "
+                                "agent or a browser does the same, and brings files, at the address under its title.") +
             row(col(1280, frame_label("THE LIST, AS IT OPENS: THE ONE IN USE"),
                     apps_framed("Planning station", app_in_use(), [("Start", "", True)])), top=28) +
             row(col(1280, frame_label("ANOTHER OPENED: WHAT LOADING IT MEANS, AND HOW TO COME BACK"),

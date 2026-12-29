@@ -176,6 +176,7 @@ nothing printed has braces a shell would read.
 | `GET /api/v1/matches/removed` | The match files removed or replaced, each with when and why |
 | `POST /api/v1/matches/removed/FILE/restore` | Put it back under its name; a file there now goes to `matches/removed/` in turn |
 | `GET /api/v1/log/DATE` | The station's own log, as on the card |
+| `POST /api/v1/applications` | The station closes and the Tab5's loader opens its list, on the network at the address in the reply (step 9) |
 
 Fifteen under `/api/v1`, and the two doors. (Until 2026-12-23 there were four more: a stage's pictures, the days of
 weather and a day of them, and an event list. No screen showed them, and nobody had asked for them.) As JSON, this table is about 3 KB of index; the guide

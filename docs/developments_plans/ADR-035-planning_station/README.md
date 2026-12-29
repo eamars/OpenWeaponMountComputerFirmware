@@ -1758,8 +1758,50 @@ and what there is now:
 Two agents that knew nothing of it then did it, each at the first try: one given this repository and the job (94 s), one
 given only the USB port (133 s: it sent `help`, and wrote its own sender from what that says).
 
-**Not over Wi-Fi:** the loader has none, and no room for it: 180 KB are free, and what the station uses for the network
-is 310 KB as compiled, before the radio's own driver.
+**Over Wi-Fi too** (the owner, 2026-12-29: an agent, or anyone, puts firmware on the card and manages it; for the station
+and for XiaomanHID). While its list is up the loader is on the network, at `http://owmc-loader-<n>.local`: its address
+stands under the page's title.
+- **For an agent** `GET /` is the guide ([web_guide.md](../../../devices/station/loader/main/web_guide.md)): the list,
+  a file in, out, renamed or removed, one loaded, the one in use started, how a load goes, and the loader's own new
+  build (`PUT /loader`). **For a person** the same address in a browser is a page that does it with buttons.
+- **The way there and back, by the network alone:** the station's `POST /api/v1/applications` (while agents are allowed on
+  it), XiaomanHID's `POST /applications`; from a PC all of it is one command, `rc_run.py load <file.bin> --host <name>`.
+- **The networks** are those the Tab5 knows already. First the one on the radio's chip, where XiaomanHID keeps its only
+  one; then the station's list, which is in the loader's settings (`components/wifi_known`). The one joined is left on
+  the chip when an app starts: the station wipes the chip's copy at each start, and XiaomanHID had no network after it.
+- **No password:** anyone on the network can use it, but only while the list is up. A page of another site cannot: a
+  request that says it comes from elsewhere is refused.
+- **A damaged file never takes the place of an app that starts.** The app's own SHA-256 is looked at when a file comes
+  in and again before it is loaded. Until now only its first bytes were: one with a byte changed was loaded, the
+  bootloader passed over it and started an old version left in the second slot, with nothing said. A file for another
+  chip is refused too.
+- **It had to fit:** 1,450,560 bytes before, 1,544,832 now, of 1,638,400 (94 KB free). With the network, and LVGL's
+  widgets that no page has already left out, it was 108 KB too large; the camera's tuning, the colour formats no page
+  has, the words of its asserts, and calls that share their start and end gave 202 back.
+- **The app in use, kept before another takes its place,** is named after its project's plain name and its version, and a
+  mark of its build when another build of that version has the name: until now the names grew with each version kept.
+- One buffer of 64 KB is taken at the start and kept: asked for again at each file, there was no piece that long left
+  once Wi-Fi was up.
+
+**Proven on the Tab5** (2026-12-29):
+- From XiaomanHID to the loader answering, 8 s. The station's 7.1 MB onto the card in 3.9 to 5 s (57 s over USB), off it
+  in 7. From the file to the station running, 69 s by one command; back to XiaomanHID, 24 s, on the network by itself.
+- Refused, with nothing left on the card: a wrong SHA-256, a byte changed, half a file, an app without its partition
+  table, a text, a rifle's firmware, names with a folder in them, another site's page. A sender that went away held the
+  card for 1.4 s, one that only stopped for 16.5.
+- The damaged file, put on the card by the build before: refused before the flash was touched.
+- The loader's new build sent over Wi-Fi in 8.6 s, five times. Before it is written its name, chip and SHA-256 are
+  looked at, and after it the flash is read back.
+- The card started again three times with Wi-Fi up (they share the chip's SD port): both went on.
+- The page's buttons, each pressed in a browser.
+- An agent told only XiaomanHID's address and given a file put it on and started it at its first try, over the network
+  alone, and could say how to go back. The guide was then made clearer where it had wondered.
+- Switching on costs what it did: 115 ms in the loader and 174 from cold, 114 and 169 with the build before.
+- Internal memory at its lowest, over all of the above: 94 KB free.
+
+**What stays:** the first loader with Wi-Fi needs the cable once. Power lost in the 8 s of `PUT /loader` leaves the app
+starting and the loader gone, until a cable. An app that crashes at each start has no way back to the list but a finger on
+the screen as it is switched on.
 
 **Found on the way:**
 - The P4's JPEG decoder takes a picture to be in video's range of brightness and colour: her pictures came out too bright

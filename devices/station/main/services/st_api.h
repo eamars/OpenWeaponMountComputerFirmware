@@ -10,8 +10,9 @@
 #include <stdint.h>
 #include <stddef.h>
 
-/* What the screen must do after a request: nothing, make its page again, or start again from the match in use */
-typedef enum { ST_API_SCREEN_SAME, ST_API_SCREEN_REFRESH, ST_API_SCREEN_RESTART } st_api_screen_t;
+/* What the screen must do after a request: nothing, make its page again, start again from the match in use, or, once the
+ * reply is out, close the station for the Tab5's list of applications */
+typedef enum { ST_API_SCREEN_SAME, ST_API_SCREEN_REFRESH, ST_API_SCREEN_RESTART, ST_API_SCREEN_LEAVE } st_api_screen_t;
 
 typedef struct {
     int status;                 /* HTTP's */

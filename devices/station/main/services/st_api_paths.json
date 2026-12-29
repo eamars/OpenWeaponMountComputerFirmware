@@ -24,7 +24,9 @@
                      "example": {"targets": {"T1": {"range": {"m": 412}, "from": "lasered by a squad mate"}}, "places": {}, "change": null, "how_to_shoot": null}}}},
   {"path": "/api/v1/matches/NAME/stages/ID/change", "methods": ["POST"], "what": "After a corrected edition: keep or drop a change made at the match (the reply's record.to_decide)",
    "usage": {"POST": {"body": {"keep": "true to keep the change made at the match, false to drop it"}, "example": {"keep": true}}}},
-  {"path": "/api/v1/log/DATE", "methods": ["GET"], "what": "The station's own log for a day, as on the card"}
+  {"path": "/api/v1/log/DATE", "methods": ["GET"], "what": "The station's own log for a day, as on the card"},
+  {"path": "/api/v1/applications", "methods": ["POST"], "what": "For whoever puts firmware on this Tab5: closes the station and opens the Tab5's list of applications, with its own address (in the reply) and guide. Only when asked for: the shooter's screen goes",
+   "usage": {"POST": {"body": {}}}}
  ],
  "words": {"NAME": "a match's name, as /api/v1/matches lists it", "ID": "a stage's id, as the match file has it",
            "FILE": "a file's name", "DATE": "YYYY-MM-DD"},

@@ -12,6 +12,8 @@
 static lv_obj_t *s_loading;                     /* the bar's page while an app loads */
 static const char *s_name = "-";
 static lv_obj_t *s_page, *s_content, *s_rows;   /* the list's page with its picture; what a tap makes again; its rows */
+static lv_obj_t *s_title;                       /* its title, and under it how the loader stands on Wi-Fi */
+static char s_net[96];
 
 const char *loader_ui_page(void) {
     return s_name;
@@ -25,7 +27,7 @@ static void picture_gone(lv_event_t *e) {
 static lv_obj_t *page(const char *name, lv_image_dsc_t *picture) {
     lv_obj_clean(lv_screen_active());
     s_loading = NULL;
-    s_page = s_content = s_rows = NULL;
+    s_page = s_content = s_rows = s_title = NULL;
     s_name = name;
     lv_obj_t *s = st_box(lv_screen_active(), 0, 0, ST_W, ST_H);
     lv_obj_set_style_bg_color(s, st_c->screen, 0);
@@ -179,9 +181,25 @@ static void content(void) {
     }
 }
 
+static void title(void) {
+    if (s_title) {
+        lv_obj_delete(s_title);
+    }
+    const int w = ST_LIST_ROW_W - 20;               /* over the list: beyond it a girl's skin has her picture */
+    s_title = st_box(s_page, ST_CONTENT_X + 20, ST_CONTENT_Y, w, ST_TITLE_H);
+    st_page_title(s_title, 0, 0, w, "Applications", s_net[0] ? s_net : NULL, ST_BODY);
+}
+
+void loader_ui_net(const char *words, bool under_way) {
+    snprintf(s_net, sizeof s_net, "%s%s", words, under_way ? ST_DOTS : "");
+    if (s_title) {
+        title();
+    }
+}
+
 void loader_ui_list(const loader_list_t *list, lv_image_dsc_t *picture) {
     s_page = page("applications", picture);
-    st_page_title(s_page, ST_CONTENT_X + 20, ST_CONTENT_Y, ST_CONTENT_W, "Applications", NULL, ST_BODY);
+    title();
     s_l = *list;
     s_open = 0;
     content();
@@ -191,7 +209,7 @@ void loader_ui_list(const loader_list_t *list, lv_image_dsc_t *picture) {
 
 void loader_ui_loading(const char *caption, const app_file_t *app, lv_image_dsc_t *picture) {
     lv_obj_clean(lv_screen_active());
-    s_page = s_content = s_rows = NULL;
+    s_page = s_content = s_rows = s_title = NULL;
     s_name = "loading";
     s_loading = st_start_make(lv_screen_active(), picture, caption, app->title, app->version);
 }
@@ -218,7 +236,7 @@ void loader_ui_why(app_result_t why, int percent, char what[96], const char **to
             *todo = "Put the card back in, then try again, or pick another application";
             break;
         case APP_FILE:
-            snprintf(what, 96, "Its file on the card does not hold an application");
+            snprintf(what, 96, "Its file on the card does not hold a whole application");
             *todo = "Copy the file to the card again, or pick another application";
             break;
         case APP_KEEP:

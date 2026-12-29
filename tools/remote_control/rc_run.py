@@ -8,7 +8,8 @@ Usage (repo venv):
     venv\\Scripts\\python.exe tools\\remote_control\\rc_run.py scenario state_change --min-lvgl-stack 2048 --min-largest-dma 80000
     venv\\Scripts\\python.exe tools\\remote_control\\rc_run.py send snap   (PNG of the screen in logs/rc/snaps/)
     venv\\Scripts\\python.exe tools\\remote_control\\rc_run.py load <file.bin> --port COM5   (an application onto the Tab5:
-        onto its card, into its flash, and started; or the name of one on the card already, "Planning station")
+        onto its card, into its flash, and started; or the name of one on the card already, "Planning station"; over
+        Wi-Fi with --host, any of the Tab5's names or its address)
 
 Opening the port may reset the board. After opening, the runner sends `state` every 2 s until
 the device answers, so the boot is part of the session and its markers are counted. During that
@@ -29,6 +30,7 @@ import argparse
 import base64
 import datetime
 import hashlib
+import http.client
 import json
 import pathlib
 import re
@@ -37,6 +39,7 @@ import statistics
 import struct
 import sys
 import time
+import urllib.parse
 import zlib
 
 import serial
@@ -44,6 +47,7 @@ import serial
 DEFAULT_PORT = "COM11"
 RC_NET_PORT = 3333                      # rc_net.h
 RC_NET_SERVICE = "_owmc-rc._tcp.local."
+LOADER_NET_SERVICE = "_owmc-loader._tcp.local."    # devices/station/loader/main/net.c
 NET_CONNECT_TIMEOUT_S = 3.0
 NET_RECONNECT_PERIOD_S = 2.0
 FIND_S = 4.0
@@ -70,6 +74,7 @@ LOADER_PUT_BYTES_S = 125000   # what the chip's USB port takes (measured, 2026-1
 LOADER_QUIET_S = 5.0      # between two answers of the loader while a file goes to the card
 LOADER_LOAD_S = 180.0     # the one in use saved, then 14 MB into the flash
 LOADER_START_S = 8.0      # the application's first lines
+LOADER_NET_S = 40.0       # a restart, and the network joined again
 HOST_RX_QUEUE_BYTES = 1 << 20   # Windows receive queue requested after open
 
 IP_ADDRESS_MARKER = "Connected with IP Address:"
@@ -201,6 +206,8 @@ def find_units() -> list:
             info = zc.get_service_info(kind, name, 3000)
             if info is not None:
                 version = (info.properties or {}).get(b"version", b"?").decode(errors="replace")
+                if kind == LOADER_NET_SERVICE:
+                    version = "the Tab5's list of applications: rc_run.py load --host"
                 addresses = ", ".join(socket.inet_ntoa(a) for a in info.addresses)
                 found[info.server.rstrip(".")] = f"{addresses}  {version}"
 
@@ -210,7 +217,7 @@ def find_units() -> list:
         def remove_service(self, zc, kind, name):
             pass
 
-    ServiceBrowser(zc, RC_NET_SERVICE, Listener())
+    ServiceBrowser(zc, [RC_NET_SERVICE, LOADER_NET_SERVICE], Listener())
     time.sleep(FIND_S)
     zc.close()
     return sorted(found.items())
@@ -1316,19 +1323,141 @@ def app_name(data: bytes) -> str:
     return data[at + 48:at + 80].split(b"\0")[0].decode("ascii", "replace") if at >= 0 else ""
 
 
+class NotLoaded(Exception):
+    """Why an application was not loaded, for the verdict."""
+
+
+def app_file(what: str, called: str = None) -> tuple:
+    """An application to load: the name of one on the Tab5's card, with None; or, of a firmware file on this PC, the name
+    it gets there and its bytes. The Tab5's list shows a file's name: `called`, else the file's own, or its build's where
+    idf.py merge-bin has named the file as it names them all."""
+    path = pathlib.Path(what)
+    if not path.is_file():
+        if path.suffix.lower() == ".bin" or path.parent != pathlib.Path("."):
+            raise NotLoaded(f"no file {what} on this PC")
+        return what, None
+    data = path.read_bytes()
+    if b"\xaa\x50" not in (data[0x8000:0x8002], data[0x6000:0x6002]):      # no partition table
+        raise NotLoaded(f"{path.name} is not a whole firmware file: `idf.py merge-bin` in its project makes one, "
+                        "build/merged-binary.bin")
+    return (called or (app_name(data) if path.stem == "merged-binary" else "") or path.stem) + ".bin", data
+
+
+class LoaderWeb:
+    """The Tab5 on the network: its loader's web interface (devices/station/loader/main/web_guide.md), and the way there
+    from the application that runs."""
+
+    def __init__(self, host: str):
+        try:
+            self.address = socket.gethostbyname(host)       # the same for each application: the Tab5's own
+        except OSError:
+            raise NotLoaded(f"no {host} on the network: is the Tab5 on, and on Wi-Fi?") from None
+
+    def ask(self, method: str, path: str, body: bytes = None, timeout_s: float = 10.0) -> tuple:
+        """(status, the reply's JSON or its text); (0, "") when nothing answers."""
+        connection = http.client.HTTPConnection(self.address, 80, timeout=timeout_s)
+        try:
+            connection.request(method, path, body=body)
+            reply = connection.getresponse()
+            status, text = reply.status, reply.read().decode("utf-8", "replace")
+        except (OSError, http.client.HTTPException):
+            return 0, ""
+        finally:
+            connection.close()
+        try:
+            return status, json.loads(text)
+        except ValueError:
+            return status, text
+
+    def loader_there(self) -> bool:
+        reply = self.ask("GET", "/state", timeout_s=3.0)[1]
+        return isinstance(reply, dict) and "loader" in reply
+
+    def reach(self) -> None:
+        """The loader's list opened, from the station, from XiaomanHID, or there already."""
+        if self.loader_there():
+            return
+        for path in ("/api/v1/applications", "/applications"):      # the station's, XiaomanHID's
+            status, reply = self.ask("POST", path)
+            if status == 200:
+                break
+            if status in (403, 409):
+                raise NotLoaded(f"the station says no: {reply['error']['message']}")
+        else:
+            raise NotLoaded("the application that runs has no way to the list over the network. On its screen open the list "
+                            "of applications; or switch the Tab5 off, and on with a finger on the screen. Then run this again"
+                            if status else "nothing answers there: is the Tab5 on?")
+        deadline = time.monotonic() + LOADER_NET_S
+        while not self.loader_there():
+            if time.monotonic() > deadline:
+                raise NotLoaded("the loader did not come up on the network. One from before it had Wi-Fi needs its USB port: "
+                                "--port COM<n>")
+            time.sleep(0.5)
+
+    def started(self) -> str:
+        """What answers in the loader's place, and its version; "" for nothing yet."""
+        for path, name, key in (("/api/v1/station", "Planning station", "version"), ("/status", "XiaomanHID", "firmware")):
+            status, reply = self.ask("GET", path, timeout_s=3.0)
+            if status == 200 and isinstance(reply, dict) and key in reply:
+                return f"{name} {reply[key]}"
+            if status == 403:                               # the station's word, whatever it is asked
+                return "Planning station, agents switched off on it"
+        return ""
+
+
+def load_app_net(host: str, what: str, called: str = None) -> None:
+    """As load_app, over Wi-Fi."""
+    name, data = app_file(what, called)
+    web = LoaderWeb(host)
+    print("reaching the loader")
+    web.reach()
+    title = name.removesuffix(".bin")
+    if data is not None:
+        print(f"> {len(data)} bytes to the card as {name}")
+        started = time.monotonic()
+        status, reply = web.ask("PUT", f"/apps/{urllib.parse.quote(name)}?sha256={hashlib.sha256(data).hexdigest()}", data, 60.0)
+        if status != 201:
+            raise NotLoaded(f"not on the card: {reply['error'] if status else 'the loader stopped answering'}")
+        print(f"  on the card in {time.monotonic() - started:.1f} s, {reply['project']} {reply['version']}")
+    status, reply = web.ask("POST", f"/load?app={urllib.parse.quote(title)}")
+    now = web.ask("GET", "/apps")[1] if status == 409 or status == 404 else None
+    if now and now["in_use"] and (data is None and now["in_use"]["name"] == title or data is not None and status == 404):
+        print("  this very build is in use already: started")       # the list has it once, as the one in use
+        status, reply = web.ask("POST", "/start")
+    if status not in (200, 202):
+        raise NotLoaded(f"{reply['error'] if status else 'the loader stopped answering'}")
+    print(f"> load {title}")
+    kept = reply.get("kept", title)
+    deadline = time.monotonic() + LOADER_LOAD_S
+    told = ""
+    while status in (200, 202) and "loading" in reply or status == 200 and "doing" in reply:
+        time.sleep(0.5)
+        status, reply = web.ask("GET", "/state", timeout_s=3.0)
+        if status != 200 or "doing" not in reply:
+            break                                                   # the loader has gone: the application starts
+        if reply.get("last"):
+            raise NotLoaded(reply["last"])
+        step = f"{reply['doing']} {reply.get('percent', 0) // 25 * 25}%"
+        if step != told:
+            told = step
+            print(f"  {step}")
+        if time.monotonic() > deadline:
+            raise NotLoaded(f"not loaded within {LOADER_LOAD_S:.0f} s")
+    deadline = time.monotonic() + LOADER_NET_S
+    running = ""
+    while not running and time.monotonic() < deadline:
+        time.sleep(1.0)
+        running = web.started()
+    print(f"started: {running}" if running else "started: it does not answer on the network")
+    if kept != title:
+        print(f"the one before is kept on the card, with its settings. To bring it back: "
+              f'rc_run.py load "{kept}" --host {host}')
+
+
 def load_app(session: Session, what: str, called: str = None) -> None:
     """An application onto the Tab5, through its loader (ADR-035, step 9): a firmware file of this PC put on the card
-    first, or one there by its name; then loaded and started. The Tab5's list shows a file's name: `called`, else the
-    file's own, or its build's where idf.py merge-bin has named the file as it names them all."""
-    path = pathlib.Path(what)
-    data = path.read_bytes() if path.is_file() else None
-    if data is None and (path.suffix.lower() == ".bin" or path.parent != pathlib.Path(".")):
-        session.failures.append(f"no file {what} on this PC")
-        return
-    if data is not None and b"\xaa\x50" not in (data[0x8000:0x8002], data[0x6000:0x6002]):    # no partition table
-        session.failures.append(f"{path.name} is not a whole firmware file: `idf.py merge-bin` in its project makes one, "
-                                "build/merged-binary.bin")
-        return
+    first, or one there by its name (app_file); then loaded and started."""
+    name, data = app_file(what, called)
     print("reaching the loader")
     if not session.wait_ready(LOADER_READY_S):
         session.failures[:] = ["the Tab5 does not answer on this port. If another application runs on it, open the "
@@ -1347,10 +1476,6 @@ def load_app(session: Session, what: str, called: str = None) -> None:
     if not ask_loader(session, LOADER_READY_S):
         session.failures.append("the loader did not come up")
         return
-    name = what
-    if data is not None:
-        stem = called or (app_name(data) if path.stem == "merged-binary" else "") or path.stem
-        name = stem + ".bin"
     if data is not None:
         sha = hashlib.sha256(data).hexdigest()
         there = session._exchange(f"sum {name}", LOADER_CARD_S) or ""
@@ -1548,8 +1673,8 @@ def parse_args(argv):
     scenario_parser = commands.add_parser("scenario", parents=[options], help="run a named scenario")
     scenario_parser.add_argument("name", choices=sorted(SCENARIOS))
     load_parser = commands.add_parser("load", parents=[options],
-                                      help="an application onto the Tab5, over its USB port: onto its card, into its "
-                                           "flash, and started")
+                                      help="an application onto the Tab5, over its USB port or Wi-Fi: onto its card, into "
+                                           "its flash, and started")
     load_parser.add_argument("app", help="a whole firmware file (idf.py merge-bin makes one), or the name of an "
                                          "application on the card already")
     load_parser.add_argument("--name", help="what the Tab5's list calls it (default: the file's name)")
@@ -1587,8 +1712,13 @@ def main(argv) -> int:
         return 0 if units else 1
 
     if args.action == "load" and args.host:
-        print("VERDICT FAIL the Tab5's loader has no Wi-Fi: give its USB port, --port COM<n>")
-        return 1
+        try:
+            load_app_net(args.host, args.app, args.name)
+        except NotLoaded as why:
+            print(f"VERDICT FAIL {why}")
+            return 1
+        print("VERDICT PASS")
+        return 0
 
     label = args.name if args.action == "scenario" else args.action
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -1596,7 +1726,10 @@ def main(argv) -> int:
     session.watch_s = args.watch_s
     try:
         if args.action == "load":
-            load_app(session, args.app, args.name)
+            try:
+                load_app(session, args.app, args.name)
+            except NotLoaded as why:
+                session.failures.append(str(why))
         elif session.wait_ready():
             if args.action == "send":
                 if args.line == "stats":

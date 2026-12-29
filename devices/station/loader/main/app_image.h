@@ -25,8 +25,16 @@ typedef struct {
     uint32_t read_ms, erase_ms, write_ms;
 } app_copy_t;
 
-/* What a file holds; false when it is no firmware */
+/* The buffer of whoever has the card and the flash (loader_take): files are read and written through it. Asked for once
+ * at the start, and kept: later no piece of internal memory this long may be free. NULL: there was not enough */
+#define APP_WORK (64 * 1024)
+uint8_t *app_work(void);
+
+/* What a file holds, from its start; false when it is no firmware */
 bool app_file_read(const char *path, app_file_t *out);
+
+/* Whether the application in it is whole, each byte as it was built: its own SHA-256 says so. Some 70 ms for each MB */
+bool app_file_whole(const char *path);
 
 /* The app the flash holds now, the one it would start: its name, version and mark. False when there is none whole
  * enough to have a name */
