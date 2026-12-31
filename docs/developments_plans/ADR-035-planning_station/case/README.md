@@ -9,7 +9,7 @@ A case is drawn against outlines, openings and fixings, not against chips. Each 
 case must respect, and nothing inside:
 
 - its outline: size, corner radii, thickness;
-- what must stay open: the screen, every port, the card slot, the buttons, the speaker, the antenna's connector;
+- what must stay open: the screen, every port, the card slot, the buttons, the speaker;
 - where it fixes: screw holes, the tripod nut, latches;
 - where the hand goes: the battery's release button and the space to slide the battery out.
 
@@ -62,14 +62,13 @@ long edge, y runs 0 to 80 from the bottom edge (the keyboard's) to the top edge 
 | Right edge | a slot beside the battery's release button, its purpose not known |
 | Both sides | the keyboard's latch grooves, 0 to 7.5 up |
 | Back, right half | the NP-F550, its rail side 6 into the pocket, 14.5 proud of the back (26.5 in all with the Tab5); its release button beside it |
-| Back, left half | the GNSS module on the M5-Bus, 7.6 proud, against the battery, its SMA pointing up at the top edge; windows in the back plate to the board, the GNSS module covering most |
+| Back, left half | the GNSS module's bare board on its printed frame, on the M5-Bus, beside the battery; its antenna, plug and coiled cable behind the keyboard; windows in the back plate to the board, the GNSS module covering most |
 | Back | the Tab5's own six M3 × 10 screws (4, 77, 124 across; 4, 76 up): where a case can fix to it with longer screws |
 | Keyboard | under the bottom edge: 70 keys, the speaker's slot along its top edge on both faces, two M3 holes and two feet on its back |
 
 **Keep-outs** are bodies named `Keep-out: …`, in red: room the case must leave open, 10 mm out from each opening, so a
 case can subtract them. They cover the screen, the camera, the microphones, each port on the left edge, the antenna ports,
-the battery's path out through the top edge (it slides along its rails), the release button, the GNSS antenna's plug
-and cable (Ø10, an allowance for an SMA plug, not a measurement), the keys and the speaker's slot on the keyboard's
+the battery's path out through the top edge (it slides along its rails), the release button, the keys and the speaker's slot on the keyboard's
 front. A STEP file drops body names, so the
 keep-outs are named only in the f3d.
 
@@ -123,10 +122,50 @@ For a measurement on a real Tab5, keyboard and module:
   over the Tab5's tripod nut, not modelled since their depth is not drawn. The rows of bars between its keys are drawn
   as lines with no height in its side view, so they are not modelled. Its LEDs are not on the drawing: they are placed
   from its top picture, to about 0.3.
-- The GNSS module: the steps in its pin-side plate are simplified to one plate, and the lid's M2 counterbores are left
+- The GNSS module in its plastic frame, as first drawn from M5Stack's drawing (the board is in it bare since 2026-12-31): the steps in its pin-side plate were simplified to one plate, and the lid's M2 counterbores left
   out; both face only the Tab5 or the lid's own screws.
 - Sizes read off a picture's pixels (the Tab5's screen area and power button, the battery's undimensioned details) are
   good to about 0.3. For a fit, measure the real part.
+
+## The GNSS module without its plastic frame (2026-12-31)
+
+In its plastic frame the module does not lie flat on the Tab5, as this model first had it: its header's block stands 2.5
+off the board and stops at the Tab5's back, so the module was too tall for the case. The owner took the plastic frame
+off. Measured by the owner: the bare board's outer face is 3.5 off the Tab5's back, the board is 1.0 thick, and the
+board's own lead is about 38 from its small plug to the SMA socket's flange.
+
+`gnss_frame.py` draws a printed frame, 2.6 thick, that fills the space under the board and holds the SMA socket. It is
+drawn with OpenCASCADE from Python (`cadquery-ocp`, and `vtk` for the picture), not in Fusion, and checks its own fit against the Tab5 and the battery of `station_parts.step` and against the case.
+
+![The frame, how it goes together, and in place](gnss_frame.png)
+
+- **The module's screws:** three M3 x 8 socket heads from the top of the board, through it and the frame into the Tab5. The
+  owner tried them: they fit at every corner but the one beside the battery. The frame has all four holes.
+- **The SMA socket** is screwed to the frame by its flange, with two M2 x 8 or M2 x 10 into the plastic.
+- **Going together:** the socket onto the frame; its lead onto the board; the board and frame onto the Tab5; then the
+  antenna's plug, with the fingers, before the antenna and the coil are laid beside it. A spanner has no room to swing:
+  the plug's nut is 1.6 off the keyboard. It is easier still before the frame is on the Tab5.
+- **Files:** `gnss_frame_asa.step`, its print file `print/gnss_frame_asa.stl` (larger across for ASA's shrink, already
+  turned to how it prints, no support), and `gnss_frame_fit.step`, everything in place, which `build_station_parts.py`
+  puts into this model.
+- **After a change:** run it, build the parts and the case in Fusion, export, and run it again.
+- **Not measured:** the height of the board's stacking socket (at most 5.1 over the board's inner face, or a second
+  module would not stack), the capacitor's place (from a photo) and the depth of the Tab5's M3 holes (the screw goes in
+  4.4).
+
+## The antenna inside the case (2026-12-31)
+
+The owner chose to keep the antenna in the case, behind the keyboard, and took the magnet out of its base, which
+could have upset the module's compass. The case has no antenna hole any more. `gnss_frame.py` places the parts and checks them:
+
+- **The antenna,** 47.42 (with its cable's end) x 41.45 x 14.83 (the owner's calipers), its flat base to the keyboard, its
+  domed top to the back of the case, in a pocket 0.5 larger all round.
+- **Beside it, one open room** for the plug on its socket and the metre of cable, coiled. The board's lead has 4.2 more
+  than the straight way.
+- **Laid over the owner's photos** the drawn antenna covers the real one all round. The cable leaves it about 6 off
+  its base, in the middle; it passes under the plug, bent to about 8, as tight as it came coiled.
+- **From photos, not measured:** the plug's size, where the cable leaves, the place of the satellite receiver on the board.
+- **Not known:** how good a fix is there. The antenna sees only the sky behind the station, through the case's back.
 
 ## The case (2026-12-18)
 

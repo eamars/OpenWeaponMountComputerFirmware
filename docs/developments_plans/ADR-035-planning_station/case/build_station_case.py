@@ -29,8 +29,16 @@ POWER_BUTTON = TAB5_POWER_BUTTON        # the Tab5's power button: its centre (y
 POWER_BUTTON_PROUD = TAB5_POWER_BUTTON_PROUD     # how far its cap stands out of the edge
 POWER_BUTTON_CAP = TAB5_POWER_BUTTON_OPENING     # the outline the wall's recess clears: its opening, round the cap
 USB_C = (40.0, -8.5)                    # the USB-C port's centre (y, z) on the left edge
-SMA = (61.0, -15.85)                    # the GNSS module's SMA axis (x, z), through the top edge
-ANTENNA = 'outside'                     # 'outside': an SMA bulkhead hole in the top wall; 'inside': no hole
+# Where the GNSS module's antenna, its SMA plug and its coiled cable lie, behind the keyboard (gnss_frame.py places them
+# and checks them in these pockets): (x0, y0, x1, y1, corners), and each pocket's floor.
+ANTENNA_POCKET = (62.2, -50.5, 110.6, -8.05, 10.0)     # 0.5 round it; clear of the kit screw at (112, -8)
+ANTENNA_FLOOR = -27.6                                   # 0.5 behind it, and 1.8 of back
+CABLE_ROOMS = [(8.0, -50.0, 59.0, -13.2, 3.0), (21.0, -50.0, 59.0, 4.0, 3.0)]    # open, round the screw at (16, -8)
+CABLE_FLOOR = -24.8                                     # the antenna's cable passes under the plug
+CABLE_WAY = (-33.0, -25.5)                              # through the wall between the two, across y: the cable's
+                                                        # sleeve on the antenna is 5.4 across
+LEAD_WAY = (38.3, 0.0, 57.3, 18.0, 1.0)                 # the frame's holder for the SMA socket, and the board's lead
+LEAD_FLOOR = -21.0
 CAMERA = (123.55, 40.0, 5.0)            # the camera's centre (x, y) and Ø on the front (drawing)
 MICS = [(23.5, 77.0), (57.2, 77.0)]     # the two microphones' centres (x, y) on the front (drawing), Ø1
 OPEN_CAMERA = True                      # False closes the camera behind the front skin
@@ -52,7 +60,6 @@ BUTTON_GAP = 0.0        # the power button's inner face to the Tab5's button: ju
 BUTTON_CLEAR = 0.3      # the wall's recess round the Tab5's button, a side
 DOOR_GAP = 0.1          # the USB-C door's edge in its pocket, a side
 PLUG_FIT = 0.05         # the door's plug over the opening, a side: a light press fit in TPU
-KEY_GAP = 0.15          # the back cover's key in the antenna slot, a side
 SHRINK_XY = 0.0055      # ASA's shrink across the bed with the profile's no compensation (0.4-0.7 %): the print files
                         # for the ASA parts are made this much larger in X and Y, not in Z (the layer grid)
 
@@ -66,7 +73,7 @@ FASTENING = globals().get('FASTENING', 'side_screws')
 WALL = 8.2 if FASTENING == 'wall_screws' else 2.4   # walls; 2.4 is 5 lines
 SKIN = 1.6              # the front skin, 8 layers
 FRONT = FOAM_GAP + SKIN  # the front face: 2.2 in front of the kit
-PART = -22.4            # the parting line: below the SMA's nut, and low enough for the side screws' inserts
+PART = -22.4            # the parting line: low enough for the side screws' inserts
 BACK = -29.4            # the back: 2.4 behind the battery's pocket floor
 FLOOR = -27.0           # the battery pocket's floor: 0.5 behind the battery (-26.5)
 X0, X1 = -SIDE_GAP - WALL, 128 + SIDE_GAP + WALL      # outside: -3.0 .. 131.0
@@ -382,19 +389,11 @@ def front_housing():
     ry, rz = POWER_BUTTON_CAP[0] / 2 + BUTTON_CLEAR, POWER_BUTTON_CAP[1] / 2 + BUTTON_CLEAR
     prism(c, 'Power button recess', 'x', BUTTON_SEAT, w_out + 0.1, [rect(by - ry, bz - rz, by + ry, bz + rz, 1.5)], CUT,
           [h])
-    # The antenna's SMA bulkhead: a U-slot from the parting line, so the housing goes on over the adapter already
-    # screwed to the module; the back cover's key fills the slot below the adapter, the bulkhead's nut covers it.
-    if ANTENNA == 'outside':
-        sx, sz = SMA
-        prism(c, 'SMA bulkhead slot', 'y', 80 + SIDE_GAP - 0.1, Y1 + 0.1,
-              [('circle', sx, sz, 6.5), rect(sx - 3.25, PART - 1.0, sx + 3.25, sz)], CUT, bodies_of(c))
     # The edges left sharp by the cuts above: softened where they show or where a part slides past them. Left sharp:
     # hole exits on inside faces, the USB-C plug's seat (its seal line), the skin's inside round the openings (the foam).
     drains = [(8, 16), (112, 120)]
     uy = USB_C[0]
     def housing_vertical(m):
-        if _near(m[1], Y1) and 55 < m[0] < 67:
-            return 0.3   # the antenna slot's outer mouth: the bulkhead's O-ring seals on this face
         if X0 - 0.01 < m[0] < w_out + 0.01 and uy - 6.1 < m[1] < uy + 6.1 and -10.6 < m[2] < -6.4:
             return 0     # the USB-C opening, both its mouths: the door's plug presses in it the whole way
         return None
@@ -403,8 +402,8 @@ def front_housing():
         # the door pocket's rim, its nail notch left as cut (its edges are too short to chamfer)
         ('Door pocket rim', 0.3, lambda m, n1, n2, e: _near(m[0], X0) and 28 < m[1] < 56 and -13.6 < m[2] < -3.2
          and e.length * 10 > 1.5),
-        ('Antenna slot and drains', 0.3, lambda m, n1, n2, e: (_near(m[1], Y1) or _near(m[1], Y0)) and (
-            (ANTENNA == 'outside' and 55 < m[0] < 67) or any(a - 0.1 < m[0] < b + 0.1 for a, b in drains))),
+        ('Drains', 0.3, lambda m, n1, n2, e: (_near(m[1], Y1) or _near(m[1], Y0)) and (
+            any(a - 0.1 < m[0] < b + 0.1 for a, b in drains))),
         ('Tongue tip', 0.2, lambda m, n1, n2, e: _near(m[2], PART - 0.8)),
         ('Wall ends, inside', 0.4, lambda m, n1, n2, e: _near(m[2], PART) and -0.7 < m[0] < 128.7 and -52.7 < m[1] < 80.7),
     ], vertical=housing_vertical, part='front housing')
@@ -439,14 +438,21 @@ def back_cover():
           [rect(6.8, -49.4, 25.2, -44.6, 1.4), rect(102.8, -49.4, 121.2, -44.6, 1.4)], CUT, [b])
     # Lands under the kit's screws: the only places the kit's back touches.
     prism(c, 'Lands', 'z', top, -12.0, [('circle', x, y, LAND_D.get((x, y), 8.0)) for x, y in KIT_SCREWS], JOIN, [b])
-    # Pockets: the GNSS module and its SMA, the battery, the battery's release button. A pocket that opens into another
-    # or through the block's face runs on past it by its corner radius, so its walls meet that face square (filleted
+    # Pockets: the GNSS module, its antenna and cable, the battery, the battery's release button. A pocket that opens
+    # into another or through the block's face runs on past it by its corner radius, so its walls meet that face square (filleted
     # after) and not at the end of a corner's arc, which leaves a knife edge.
     gg, bg = GNSS_GAP, BATTERY_GAP
     prism(c, 'GNSS pocket', 'z', -20.0, top + 0.1, [rect(27 - gg, 13 - gg, 81 + gg + 5 + gg, 67 + gg, 5 + gg)], CUT,
           [b])   # its right end inside the battery's pocket
-    # The SMA's bracket is 16 wide; past it, room for the plug or a bulkhead adapter.
-    prism(c, 'SMA pocket', 'z', -21.4, top + 0.1, [rect(SMA[0] - 8.3, 66.0, SMA[0] + 8.3, 80 + g + 1.1, 1.0)], CUT, [b])
+    # Behind the keyboard: the antenna in its own pocket, its plug and the coiled cable in one open room, so that the
+    # plug can be screwed on before the cover goes on and the cable finds its place as it closes. Both open to the kit.
+    up = -9.9
+    prism(c, 'Antenna pocket', 'z', ANTENNA_FLOOR, up, [rect(*ANTENNA_POCKET)], CUT, [b])
+    for r in CABLE_ROOMS:
+        prism(c, 'Cable room', 'z', CABLE_FLOOR, up, [rect(*r)], CUT, [b])
+    prism(c, 'Cable way', 'z', CABLE_FLOOR, up,
+          [rect(CABLE_ROOMS[0][2] - 1.0, CABLE_WAY[0], ANTENNA_POCKET[0] + 1.0, CABLE_WAY[1])], CUT, [b])
+    prism(c, 'Lead way', 'z', LEAD_FLOOR, up, [rect(*LEAD_WAY)], CUT, [b])
     prism(c, 'Battery pocket', 'z', FLOOR, top + 0.1, [rect(81.08 - bg, 9.49 - bg, 119.48 + bg, 80 + g + 1.1, 1.0)],
           CUT, [b])
     prism(c, 'Release button pocket', 'z', -26.6, top + 0.1, [rect(121.1, 46.1, 126.3, 53.9, 1.0)], CUT, [b])
@@ -463,12 +469,6 @@ def back_cover():
             z = BEAD_Z
             poly = [(k(0.1), z - BEAD_H - 0.15), (k(BEAD_H + 0.15), z), (k(0.1), z + BEAD_H + 0.15)]
             prism(c, 'Snap groove', along, a - length / 2 - 0.5, a + length / 2 + 0.5, [('poly', poly)], CUT, [b])
-    # The key that fills the antenna's slot below the bulkhead.
-    if ANTENNA == 'outside':
-        sx, sz = SMA
-        key_top = BACK + 0.2 * int((sz - 3.25 - 0.1 - BACK) / 0.2)   # below the adapter's thread, on the grid
-        prism(c, 'Antenna slot key', 'z', PART, key_top,
-              [rect(sx - 3.25 + KEY_GAP, 80 + SIDE_GAP - BLOCK_GAP - 0.1, sx + 3.25 - KEY_GAP, Y1)], JOIN, [b])
     # The kit's screws: a bore from the back for the head, the stacked bridge layers, the hole through the web.
     seat = -12.0 - WEB
     prism(c, 'Kit screw bores', 'z', BACK - 0.1, seat, [('circle', x, y, M3_HEAD_BORE) for x, y in KIT_SCREWS], CUT, [b])
@@ -500,10 +500,6 @@ def back_cover():
     if FASTENING == 'side_screws':
         groups.append(('Insert seat mouths', 0.4, lambda m, n1, n2, e: (_near(m[0], -SIDE_GAP + BLOCK_GAP) or
                        _near(m[0], 128 + SIDE_GAP - BLOCK_GAP)) and abs(m[2] - SIDE_Z) < M3_INSERT / 2 + 0.1))
-    if ANTENNA == 'outside':
-        kt = BACK + 0.2 * int((SMA[1] - 3.25 - 0.1 - BACK) / 0.2)   # the key's top, as cut above
-        groups.append(('Antenna key', 0.2, lambda m, n1, n2, e: 55 < m[0] < 67 and m[1] > 80.2 and (
-            _near(m[2], kt) or (_near(m[1], Y1) and abs(n1[2]) < 0.01 and abs(n2[2]) < 0.01))))
     # the bores' stacked bridge layers: one layer each, inside the bore
     soften(c, b, groups, vertical=lambda m: 0 if seat - 0.01 < m[2] < seat + 0.41 else None, part='back cover')
     look(b, *ASA)

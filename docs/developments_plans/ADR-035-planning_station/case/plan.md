@@ -44,7 +44,7 @@ cover** closes it from behind. Both are ASA, natural.
 | Part | What it does |
 |---|---|
 | Front housing | A skin 1.6 mm thick over the screen's black border and the keyboard's frame, with one opening over the screen and the keys, and the four walls down to the parting line. It takes the drops on its face and edges, and hides every gap the open box left at the front |
-| Back cover | The back and the last part of the walls. Its inside follows the kit's back: the battery, the GNSS module and the keyboard sit in pockets in a solid block (printed at 15% infill), not on thin bosses. The kit is screwed to it |
+| Back cover | The back and the last part of the walls. Its inside follows the kit's back: the battery, the GNSS module, its antenna and the keyboard sit in pockets in a solid block (printed at 15% infill), not on thin bosses. The kit is screwed to it |
 
 - **The section is uniform all the way round:** a 1.5 mm 45° chamfer on the front edge, straight sides, a 0.6 × 0.6 mm
   reveal at the parting line, a 1.5 mm 45° chamfer round the back, as the front; R8 corners in plan. Only the
@@ -53,8 +53,8 @@ cover** closes it from behind. Both are ASA, natural.
   button) in orange TPU 95A.
 - **No screw on the front.** The kit's eight enter from the back, deep in their bores; the housing's six are flush
   countersunk heads in a row 5.8 mm above the seam, three on each side (see Holding the housing on).
-- **The parting line is 7.8 mm above the back** (23.8 mm behind the front face), below the GNSS antenna's SMA, so
-  every opening in the sides is in the front housing and the SMA bulkhead's nut clamps a whole wall. The back cover is a
+- **The parting line is 7.8 mm above the back** (23.8 mm behind the front face), so every opening in
+  the sides is in the front housing. The back cover is a
   plate with a block rising from it inside the housing's walls (0.2 mm off them) up to the kit's back. The skin lies
   0.6 mm in front of the kit's face, on foam: 2.2 mm from the kit's face to the housing's.
 - **Overall:** 134.0 × 138.0 × 31.6 mm.
@@ -84,8 +84,10 @@ Every step is done face down, on a soft cloth: the front housing is the tray the
 
 ![3. The kit face down; the back cover onto its back](assembly_3_cover_on_kit.png)
 
-3. **The kit onto the cover.** Latch the keyboard onto the Tab5, fit the GNSS module and slide the battery in, as
-   without a case. With the antenna outside, screw the SMA adapter's male end onto the module's SMA, finger tight.
+3. **The kit onto the cover.** Latch the keyboard onto the Tab5, fit the GNSS module on its printed frame
+   ([README](README.md)) and slide the battery in. Screw the antenna's plug onto the socket on
+   the frame, coil the cable, and lay it and the antenna, its flat base down, on the keyboard's back; a strip of thin tape
+   keeps each in place.
    Take out the Tab5's six back screws. Lay the kit face down; set the back cover on its back, the battery and the
    module in their pockets; eight M3 × 16 socket heads into the counterbores on the cover's back: six into the Tab5's own holes, two
    into the keyboard's. These hold the keyboard's joint too.
@@ -93,14 +95,12 @@ Every step is done face down, on a soft cloth: the front housing is the tray the
 ![4. The kit on its cover into the housing](assembly_4_into_housing.png)
 
 4. **Into the housing.** Hold the kit by its cover, face down, and lower it into the housing: the USB-C port to the
-   door's side, the adapter into the top wall's slot. The cover's tongue-groove meets the housing's tongue, its key
-   drops into the slot under the adapter. The Tab5's own button, just touching it, keeps the button's flange in place.
+   door's side, the cover's groove meets the housing's tongue. The Tab5's own button, just touching it, keeps the button's flange in place.
 
 ![5. Closed: six screws into the housing](assembly_5_closed.png)
 
 5. **Close it.** Six M3 × 8 countersunk (ISO 10642), three a side, through the side walls, 5.8 mm above the seam,
-   into the inserts. Snug: the head sits flush. With the antenna outside, the O-ring and nut on the adapter's
-   bulkhead thread outside, then the antenna or the dust cap.
+   into the inserts. Snug: the head sits flush.
 
 **Taking it apart** is the same backwards: six screws out, lift the kit on its cover out of the housing. The battery
 comes out only with the kit off its cover: it charges inside through USB-C (only while the Tab5 is on, and a pack
@@ -120,7 +120,7 @@ Each opening of the kit, and what each option does with it. Closed means a solid
 | Port A, jack, USB-A | No | Closed | Closed |
 | Microphones, camera | Yes (the ADR keeps them open) | Two Ø1.5 holes over the microphones; a Ø7 end to the screen's opening round the camera's Ø5 window, 1.0 past it; both with the screen's 0.8 mm 45° chamfer. `OPEN_MICS` and `OPEN_CAMERA` close them | The microphones under an adhesive acoustic membrane (ePTFE), as the speaker; the camera behind a clear window bonded in the opening |
 | MMCX ports | No | Closed | Closed |
-| GNSS antenna | Inside or out | Either way below: outside, a U-slot under the bulkhead, filled by the back cover's key | The same, the bulkhead's O-ring |
+| GNSS antenna | No | Inside, behind the keyboard | Inside |
 | microSD, tripod nut, battery | No | Inside | Inside |
 | Parting line | | Tongue in groove, 0.2 mm a side: a labyrinth, and the drains below | A silicone O-ring cord, Ø1.5, in the groove, 25% squeezed |
 | Screw holes | | Counterbores, open | The kit's eight screws with bonded sealing washers; the housing's six side screws with a dab of sealant under their heads |
@@ -132,22 +132,16 @@ edge's corners (held in the hands, the lowest point) and two at the top corners 
 hardly show. Outside, the screen's recess is 1.6 mm deep with
 chamfered edges, so rain runs off it when the station is tilted.
 
-**The GNSS antenna, two ways:**
-- **Outside:** a straight SMA adapter, male to bulkhead female, screwed onto the module's SMA, its bulkhead thread
-  through the top wall, an O-ring and nut outside; a dust cap on it when no antenna is screwed on. There is no room
-  for a pigtail: the module's SMA ends 4 mm inside the wall. The adapter is on the module before the housing goes on,
-  so the wall's hole is a U-slot open at the parting line, and a key on the back cover fills the slot below the
-  thread. The nut covers both. The better fix, if the adapter's coupling nut clears the Tab5's back (Not known yet).
-- **Inside:** a ceramic active patch inside the case, no opening. Behind the Tab5 it looks through the back only, so
-  its sky is behind the station; a sky above the screen needs a bay along the top edge, about 20 mm taller. Which one
-  is good enough is decided by the fix on the real kit (Not known yet).
+**The GNSS antenna is inside** (the owner's choice, 2026-12-31): behind the keyboard, beside its coiled cable, so there is
+no opening, adapter or seal for it, and the case is no thicker. Its sky is the one behind the station. Nothing in the
+station uses the satellites yet, only the module's compass and motion sensor. How it lies: [README](README.md).
 
 ## Fit by design
 
 No test prints. The fit holds for the printer's and the parts' whole spread, by these rules:
 - **One datum.** The kit is located by its eight screws into the back cover, its back on the back cover's flat lands.
   Nowhere else does rigid meet rigid on the kit: the sides have clearance, the front meets foam.
-- **Printed parts mate with printed parts** at the tongue, the side screws' holes and the antenna's key. Both halves are ASA from
+- **Printed parts mate with printed parts** at the tongue, and the side screws' holes. Both halves are ASA from
   the same printer, so they shrink alike and these fits hold whatever ASA's shrink is.
 - **The shrink is taken out where printed meets bought.** ASA shrinks 0.4 to 0.7% across the bed and the profile does
   not compensate: across the kit's screws (120 mm apart) the end holes would land up to 0.42 mm off, more than an M3
@@ -203,8 +197,7 @@ turning and no shrink setting.
 |---|---|---|
 | Printed | Front housing, back cover (with drains), USB-C door, power button | A back cover without drains, a keyboard skin |
 | Bought | 8 M3 × 16 socket heads (the kit), 6 M3 × 8 countersunk, ISO 10642, and 6 heat-set inserts M3 × 5 × 4 (the housing), closed-cell foam strip 1.0 × 4 mm, about 0.7 m | Silicone O-ring cord Ø1.5, 8 M3 bonded sealing washers, an acoustic membrane, an ePTFE vent, a brush-on coat |
-| Antenna, outside | SMA male to bulkhead female adapter, straight, with its O-ring and nut; a dust cap | |
-| Antenna, inside | Ceramic active patch with its cable | |
+| Antenna | The one that came with the module, its magnet taken out | |
 
 The sealed option is the splash-resistant one plus its column: the same front housing, the same door and button. Built
 splash-resistant first, it can be sealed later by printing a new back cover and adding the bought parts.
@@ -218,10 +211,8 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
 | How deep the Tab5's back screws and the keyboard's M3 holes go (at least 3 is assumed) | Nothing while they give 3: the kit screws take 3 of thread |
 | The keys' height above the keyboard, and the screen border's real width | The skin's thickness over the keys; the screen opening |
 | How warm the Tab5 gets charging inside a closed housing | Sealed: whether it needs a heat path or is charged open |
-| Whether the GNSS fix is good with an antenna inside | The antenna inside or outside, and the top-edge bay |
+| Whether the GNSS fix is good with the antenna inside | Whether satellites can be used for the place and the time; the compass does not need them |
 | Whether a wind meter on RS-485 will be cabled to it | A sealed cable gland in the back cover |
-| Whether an SMA plug's coupling nut (9.2 mm across its corners) clears the Tab5's back on the module's SMA: drawn, it reaches 0.75 mm past the Tab5's back plane | The antenna outside as drawn, or a lower SMA (a right-angle adapter) |
-| The SMA adapter's length to its bulkhead flange | Where the flange sits against the wall inside |
 
 ## Modelled (2026-12-18)
 
@@ -231,7 +222,7 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
 
 - **Parameters for the kit.** The numbers not yet measured on a real kit are named at the top of the builder (KIT):
   the screen's active area, the key field, how deep the Tab5's and the keyboard's screw holes go, where the USB-C
-  port, the power button and the SMA are, and the antenna inside or out. The clearances and ASA's shrink are named
+  port and the power button are, and the antenna's pockets. The clearances and ASA's shrink are named
   under FIT. A measurement changes a number there and the builder is run again.
 - **Screws** at today's numbers: 8 × M3 × 16 socket heads for the kit, 6 × M3 × 8
   countersunk for the housing (through the 2.4 mm wall and the 0.2 gap, through the whole 3.85 mm insert; its tip
@@ -263,14 +254,13 @@ Measured on the real kit (not test prints) before modelling, or decided on it:
     corners r0.8, inside r0.3, smaller where the faces beside it are narrow (never more than half the narrower face,
     so the tongue's 0.8 rib keeps its ends). A fillet follows the edges tangent to it, so a hole's mouth is rounded all
     round. Left sharp on purpose: the USB-C opening, both its mouths (the door's plug presses in it the whole way; the
-    contact check showed rounding its inside mouth halving that press); the antenna slot's outer mouth is r0.3, not
-    more (the bulkhead's O-ring seals on that face); the kit screw bores' stacked bridge layers (one layer each, in the
+    contact check showed rounding its inside mouth halving that press); the kit screw bores' stacked bridge layers (one layer each, in the
     bore).
-  - **Knife edges found and removed at their cause:** the GNSS, SMA and battery pockets ran only 0.1 past the face or
+  - **Knife edges found and removed at their cause:** the GNSS and battery pockets ran only 0.1 past the face or
     pocket they open into, so the ends of their rounded corners were cut off and left edges 26° thin (the corner by the
     antenna). Each now runs on past it by its corner radius, its walls meet the face square, and the corner is filleted.
-  - **The other edges** (`soften()`): chamfered where they show or where a part slides past them: the door pocket's rim, the button's hole and the drains' outside edges (0.3), the antenna key's top
-    (0.2) and the button cap's face (0.3), the tongue's tip (0.2), the housing wall's inside edge at the seam, the
+  - **The other edges** (`soften()`): chamfered where they show or where a part slides past them: the door pocket's rim, the button's hole and the drains' outside edges (0.3),
+    the button cap's face (0.3), the tongue's tip (0.2), the housing wall's inside edge at the seam, the
     block's top and its pockets' mouths, the keyboard plateau and the insert seats' mouths (0.4, lead-ins), the lands
     (0.2). Left sharp: hole exits on inside faces, the USB-C plug's seat, the door knob's lip, the button's flange, the
     skin's inside round the openings (it presses the foam; a chamfer would thin the 1.6 mm skin). The groove's mouth is

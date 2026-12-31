@@ -1,6 +1,7 @@
 """Builds the station's four bought parts in the active Fusion design (an Assembly design).
 
-Run through the Fusion MCP script call, or as a Fusion script: set PARTS to the parts to build, then call run().
+Run through the Fusion MCP script call, or as a Fusion script: set PARTS to the parts to build and CASE_DIR to this folder,
+with its slash, then call run().
 Every size is in millimetres and comes from the sources in README.md; where a number was read off a drawing by its
 pixels, or off M5Stack's mesh, the comment says so.
 
@@ -315,54 +316,11 @@ def battery():
 # ---- the GNSS module ----------------------------------------------------------------------------------------------
 
 def gnss():
+    # The bare board on its printed frame, and its antenna, plug and coiled cable behind the keyboard, as gnss_frame.py
+    # draws and places them.
     c = component('GNSS Module')
-    # M5Stack's size drawing is a 1:1 vector sheet, so every size here is read off its lines to 0.01. Seen from its
-    # pins ("local"), the module's corner is at (X, Y) on the Tab5's back: its holes on the Tab5's module holes and
-    # its header in the Tab5's M5-Bus slot (both from the Tab5's mesh). It sits against the battery.
-    X, Y = 27.0, 13.0
-    P = -12.0          # the pin side's plate, on the Tab5's back
-    F = P - 1.0        # the body's face on the pin side
-    L = F - 6.6        # the lid
-    loc = lambda x, y: (X + x, Y + y)
-    # The body, 54 x 54, R5; the plate on its pin side, 1 thick, x 10.83..43.17 and y 1.8..52.2 (its outline is
-    # simplified: the drawing shows steps in it that face the Tab5 and nothing else).
-    body = prism(c, 'GNSS Module', 'z', L, F, [('rect', X, Y, X + 54, Y + 54, 5)])[0]
-    prism(c, 'Pin-side plate', 'z', F, P, [('rect', X + 10.83, Y + 1.8, X + 43.17, Y + 52.2)], JOIN, [body])
-    # The M3 holes, Ø3.1, 44 apart; the M2 holes of its case, Ø1.6, 36 apart.
-    prism(c, 'M3 holes', 'z', P + 1, L - 1, [('circle',) + loc(x, y) + (3.1,) for x in (5, 49) for y in (5, 49)],
-          CUT, [body])
-    prism(c, 'M2 holes', 'z', P + 1, L - 1, [('circle',) + loc(x, y) + (1.6,) for x in (9, 45) for y in (5, 49)],
-          CUT, [body])
-    # The 2 x 15 header: its housing 5 x 37.5, 2.0 to 3.5 off the body's face, and its pins, 0.63 square, 2.5 apart in
-    # two rows 2.5 apart, 5.9 off the face. Into the Tab5's M5-Bus slot.
-    header = prism(c, 'Header (2 x 15)', 'z', F + 2.0, F + 3.5,
-                   [('rect', X + 43.55, Y + 8.25, X + 48.55, Y + 45.75)])[0]
-    pins = [('rect', X + x0, Y + 9.185 + 2.5 * k, X + x0 + 0.63, Y + 9.815 + 2.5 * k)
-            for x0 in (44.48, 46.98) for k in range(15)]
-    prism(c, 'Header pins', 'z', F, F + 5.9, pins, JOIN, [header])
-    look(header, 'Pins', (210, 180, 90))
-    # The SMA on the top edge: a bracket 16 x 1.8, from the pin-side face 4.7 towards the lid, its outer corners
-    # chamfered 1; its two screws Ø2.6, 12 apart; the stub Ø5.3, its axis 2.85 from that face, out to 63.6 over the
-    # module with a 0.5 chamfer.
-    ax = F - 2.85
-    xs = X + 34.0
-    prism(c, 'SMA bracket', 'y', Y + 54, Y + 55.8,
-          [('poly', [(X + 26, F), (X + 42, F), (X + 42, F - 3.7), (X + 41, F - 4.7), (X + 27, F - 4.7),
-                     (X + 26, F - 3.7)])], JOIN, [body])
-    prism(c, 'SMA bracket screws', 'y', Y + 56, Y + 54.8, [('circle', X + 28, ax, 2.6), ('circle', X + 40, ax, 2.6)],
-          CUT, [body])
-    prism(c, 'SMA', 'y', Y + 55.8, Y + 63.1, [('circle', xs, ax, 5.3)], JOIN, [body])
-    prism(c, 'SMA tip', 'y', Y + 63.1, Y + 63.6, [('circle', xs, ax, 4.3)], JOIN, [body])
-    # Its left side: a U-notch 4.5 wide and 1.8 deep, open to the pin side, its round end 2.85 + 2.25 in; and two
-    # holes Ø1.6 12 apart either side of it.
-    prism(c, 'Side notch', 'x', X - 1, X + 1.8,
-          [('rect', Y + 34.91, ax, Y + 39.41, F + 1), ('circle', Y + 37.16, ax, 4.5)], CUT, [body])
-    prism(c, 'Side holes', 'x', X - 1, X + 1, [('circle', Y + 31.16, ax, 1.6), ('circle', Y + 43.16, ax, 1.6)],
-          CUT, [body])
-    look(body, 'GNSS, light', (150, 202, 206))
-    # Keep-out: the antenna's plug and cable, Ø10, out past the Tab5's top edge. Its size is an allowance for an
-    # SMA plug, not a measurement.
-    keep_out(c, 'antenna plug and cable', 'y', Y + 63.6, 100, [('circle', xs, ax, 10)])
+    im = app.importManager
+    im.importToTarget(im.createSTEPImportOptions(CASE_DIR + 'gnss_frame_fit.step'), c)
 
 
 # ---- the keyboard -------------------------------------------------------------------------------------------------

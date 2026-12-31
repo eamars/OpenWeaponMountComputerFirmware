@@ -253,7 +253,7 @@ Fusion model, fitted as they are used, with keep-outs for what a case must leave
 - Together they are 128 wide and 132 tall, the keyboard's 52 under the Tab5's 80, its latch arms 7.4 up the Tab5's
   sides.
 - 26.5 from the screen to the battery's back, 27.7 over the keys. The NP-F550 stands 14.5 behind the Tab5's back, the
-  GNSS module 7.6, beside the battery, its antenna's SMA pointing out of the top edge.
+  GNSS module 7.6, beside the battery; its antenna is inside the case, behind the keyboard (2026-12-31).
 - The keyboard covers the Tab5's bottom edge: its microSD, its tripod nut and its speaker, which sounds through slots
   in the keyboard's top edge on both faces.
 - The battery slides out through the Tab5's top edge once its release button is pressed.
@@ -1502,7 +1502,6 @@ that: the keyboard and the module are not knocked off, a drop on a range is take
 the ports. What the shooter uses stays open:
 - the screen to the edges of its active area, and every key, with gloves;
 - the ports on the left edge (USB-C to charge, USB-A, Port A, the jack) and the power button;
-- the GNSS antenna's cable, out of the top edge;
 - the speaker, through the keyboard's slots; the microphones and the camera on the front.
 
 **Drawn against the parts' model.** The case is drawn in Fusion around `case/station_parts.f3d`, its keep-outs
