@@ -80,8 +80,10 @@ SCREWED = [(5.0, 5.0), (5.0, 49.0), (49.0, 5.0)]
 M3_LONG = 8.0
 # The SMA socket's holder: the frame runs on under the board's edge to it. Its flange is on the holder's outer face, its two
 # M2 go through it into the holder.
-HOLD_W, HOLD_LONG, HOLD_HIGH = 18.0, 10.0, 8.6
+HOLD_W, HOLD_LONG, HOLD_HIGH = 18.0, 9.6, 8.6
 SLOT = 5.0                              # for the socket's sleeve, open away from the Tab5
+FOOT, JOIN_R = 2.0, 1.5                 # the 45 degree foot behind the holder; the arm's corners with the ring
+EDGE_CUT = 0.4                          # two layers, on the bed's edges and the top ones
 M2_LONG, M2_DEEP = (8.0, 10.0), 8.8     # either length the owner has; the hole takes the longer
 SHRINK_XY = 0.0055                      # as the case's print files
 
@@ -134,31 +136,50 @@ def plate(x0, y0, x1, y1, r, h0, h1):
     return fuse(*s, *(rod(x, y, h0, 2 * r, h1 - h0) for x in (x0 + r, x1 - r) for y in (y0 + r, y1 - r)))
 
 
-def chamfered(x0, y0, x1, y1, r, h1, c=0.4):
-    """A plate whose edge on the bed is chamfered, for the first layer's squeeze."""
-    from OCP.BRepFilletAPI import BRepFilletAPI_MakeChamfer
+def edges(shape, pick):
+    """The shape's edges, each once, that pick(x0, y0, h0, x1, y1, h1) takes: the edge's box, x and y the module's."""
     from OCP.TopAbs import TopAbs_EDGE
     from OCP.TopoDS import TopoDS
-    s = plate(x0, y0, x1, y1, r, 0, h1)
-    m, seen = BRepFilletAPI_MakeChamfer(s), []
-    e = TopExp_Explorer(s, TopAbs_EDGE)
+    out, e = [], TopExp_Explorer(shape, TopAbs_EDGE)
     while e.More():
         b = bounds(e.Current())
-        if abs(b[2] - BACK) < 1e-4 and abs(b[5] - BACK) < 1e-4 and not any(e.Current().IsSame(o) for o in seen):
-            seen.append(e.Current())
-            m.Add(c, TopoDS.Edge(e.Current()))
+        if not any(e.Current().IsSame(o) for o in out) and pick(b[0] - MX, b[1] - MY, BACK - b[5], b[3] - MX, b[4] - MY, BACK - b[2]):
+            out.append(e.Current())
         e.Next()
+    return [TopoDS.Edge(e) for e in out]
+
+
+def eased(shape, size, pick, how='chamfer'):
+    """The picked edges chamfered or rounded."""
+    from OCP.BRepFilletAPI import BRepFilletAPI_MakeChamfer, BRepFilletAPI_MakeFillet
+    m = (BRepFilletAPI_MakeChamfer if how == 'chamfer' else BRepFilletAPI_MakeFillet)(shape)
+    found = edges(shape, pick)
+    assert found, 'no edge picked'
+    for e in found:
+        m.Add(size, e)
     return m.Shape()
 
 
 def frame():
-    s = chamfered(OUT[0], OUT[0], OUT[1], OUT[1], OUT[2], THICK)
-    s = cut(s, plate(*ROOM, 1.0, -1, THICK + 1))
     x, y, h = SMA_AT[0] - MX, SMA_AT[1] - MY, BACK - SMA_AT[2]
-    left, right = x - HOLD_W / 2, x + HOLD_W / 2
-    s = fuse(s, chamfered(left, y, right, OUT[0] + 3, 0.8, THICK), plate(left, y, right, y + HOLD_LONG, 0.8, 1.0, HOLD_HIGH))
-    s = cut(s, rod(x, y - 1, h, SLOT, HOLD_LONG + 2, 'y'), box(x - SLOT / 2, y - 1, h, x + SLOT / 2, y + HOLD_LONG + 1, HOLD_HIGH + 1),
-            *(rod(x + i * FLANGE_HOLES[0] / 2, y - 1, h, M2_TAP, M2_DEEP + 1, 'y') for i in (-1, 1)))
+    left, right, end = x - HOLD_W / 2, x + HOLD_W / 2, y + HOLD_LONG
+    near = lambda a, b: abs(a - b) < 1e-3
+    up = lambda e: e[5] - e[2] > 1.5 and near(e[0], e[3]) and near(e[1], e[4])
+    # The ring, and from it the arm to the SMA's holder, which rises from the arm by a 45 degree foot
+    side = [(y, 0), (OUT[0] + 3, 0), (OUT[0] + 3, THICK), (end + FOOT, THICK), (end, THICK + FOOT), (end, HOLD_HIGH), (y, HOLD_HIGH)]
+    s = fuse(plate(*OUT[:1] * 2, *OUT[1:2] * 2, OUT[2], 0, THICK), poly([(left, b, d) for b, d in side], (HOLD_W, 0, 0)))
+    s = cut(s, plate(*ROOM, 1.0, -1, THICK + 1), rod(x, y - 1, h, SLOT, HOLD_LONG + 2, 'y'),
+            box(x - SLOT / 2, y - 1, h, x + SLOT / 2, end + 1, HOLD_HIGH + 1))
+    # Upright edges round: where the arm leaves the ring, the holder's corners, the slot's mouths
+    s = eased(s, JOIN_R, lambda *e: up(e) and near(e[1], OUT[0]) and (near(e[0], left) or near(e[0], right)), 'round')
+    s = eased(s, 0.8, lambda *e: up(e) and (near(e[1], y) or near(e[1], end)), 'round')
+    # The edges on the bed and the top ones, chamfered
+    s = eased(s, EDGE_CUT, lambda *e: e[5] < 1e-3)
+    s = eased(s, EDGE_CUT, lambda *e: near(e[2], HOLD_HIGH))
+    s = eased(s, EDGE_CUT, lambda *e: near(e[2], THICK) and (near(e[5], THICK) and not near(e[1], end + FOOT) or
+                                                             near(e[5], THICK + FOOT) and near(e[0], e[3])))
+    for i in (-1, 1):
+        s = cut(s, rod(x + i * FLANGE_HOLES[0] / 2, y - 1, h, M2_TAP, M2_DEEP + 1, 'y'))
     for hx, hy in HOLES:
         s = cut(s, rod(hx, hy, -1, M3_CLEAR, THICK + 2), cone(hx, hy, 0, M3_CLEAR + 0.8, 0.4, M3_CLEAR))
     return s
