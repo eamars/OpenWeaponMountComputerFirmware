@@ -26,6 +26,13 @@ def wifi(lit=3):
         f'<circle cx="12" cy="19.5" r="2" fill="{C}" opacity="{1 if lit else 0.25}"/>')
 
 
+def satellite():
+    """A satellite: its body and its two panels."""
+    return (f'<g transform="rotate(-45 12 12)" fill="none" stroke="{C}" stroke-width="2.4" stroke-linejoin="round">'
+            f'<rect x="9" y="8" width="6" height="8" rx="1"/><rect x="1.5" y="9" width="5" height="6"/>'
+            f'<rect x="17.5" y="9" width="5" height="6"/><path d="M6.5 12 L9 12 M15 12 L17.5 12"/></g>')
+
+
 # name: (width, height, viewBox, body), as the boards draw them
 ICONS = {
     "resolver": (40, 40, "0 0 24 24",
@@ -75,6 +82,10 @@ ICONS = {
     "info": (44, 44, "0 0 24 24",
              f'<circle cx="12" cy="12" r="9.5" fill="none" stroke="{C}" stroke-width="2.2"/><path d="M12 11 L12 17" '
              f'stroke="{C}" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="7.4" r="1.6" fill="{C}"/>'),
+    # 35.35: the satellite receiver, on and off
+    "gnss": (26, 26, "0 0 24 24", satellite()),
+    "gnss_off": (26, 26, "0 0 24 24", satellite() + f'<path d="M3 3 L21 21" stroke="{C}" stroke-width="2.6" '
+                                                    f'stroke-linecap="round"/>'),
     "keys_off": (26, 26, "0 0 24 24",
                  f'<rect x="1.5" y="5" width="21" height="14" rx="2.5" fill="none" stroke="{C}" stroke-width="2.2"/>'
                  f'<path d="M5 9 L7 9 M10 9 L12 9 M15 9 L17 9 M7 15 L17 15" stroke="{C}" stroke-width="2.2" '

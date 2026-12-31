@@ -68,6 +68,9 @@ void st_links_group(lv_obj_t *scr);
 uint32_t st_links_now(void);
 void st_links_line(char *out, size_t len);
 
+/* How the GNSS module's receiver stands, in Settings' list and the corner's sheet (35.35) */
+void st_gnss_line(char *out, size_t len);
+
 /* A shot of a stage's order (35.7): where it is taken from, or what it was; its target and rounds */
 lv_obj_t *st_shot_chip(lv_obj_t *parent, int x, int w, const st_shot_t *shot, bool picked, bool tap);
 

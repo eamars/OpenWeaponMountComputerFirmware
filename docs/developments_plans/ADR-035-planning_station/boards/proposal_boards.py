@@ -607,7 +607,7 @@ HOME_PLACES = [("targets", "Targets"), ("resolver", "Resolver"), ("dope", "Dope 
           ("rifles", "Rifles"), ("settings", "Settings")]
 
 
-def first_page(update=False, off=False):
+def first_page(update=False, off=False, status=None):
     w, h = (CONTENT_W - 48) // 4, (BODY_H - 16) // 2
     tag_ = lambda name: tag("Update", CAP) if update and name == "Settings" else ""
     tiles = "".join(card(CONTENT_X + (i % 4) * (w + 16), BODY_Y + (i // 4) * (h + 16), w, h,
@@ -615,7 +615,7 @@ def first_page(update=False, off=False):
                          f'justify-content:center;gap:20px">{kit._svg(72, place_icon(kind))}'
                          f'<div style="font-size:{BODY}px;line-height:38px">{name}</div>{tag_(name)}</div>')
                     for i, (kind, name) in enumerate(HOME_PLACES))
-    return screen((status_lines(off=("Rifle", "Kestrel")) if off else status_lines()) + tiles)   # no Back, no title
+    return screen((status or (status_lines(off=("Rifle", "Kestrel")) if off else status_lines())) + tiles)   # no Back, no title
 
 
 B0F_TITLE = "35.0 The first page"
@@ -846,6 +846,8 @@ def status_lines3(rifle="quiet", keys=None, extra=(), battery=82):
                          f'{kit._svg(26, kit.wifi_arcs(ORANGE))}'
                          f'<div style="width:14px"></div><div style="margin-left:4px;font-size:{CAP}px;'
                          f'line-height:28px">{n}</div></div>')
+        elif n == "GNSS":                    # its state and its words (35.35)
+            lines.append(gnss_line(*st))
         else:
             lines.append(kit.link_line(n, st))
     lines += [kit.link_line("Rifle", rifle), kit.link_line("Kestrel", "live"),
@@ -989,16 +991,16 @@ def B3():
 THIRD = (CONTENT_W - 32) // 3
 
 
-def weather_framed(meter=False):
+def weather_framed(meter=False, gnss=None, hand=False):
     """The weather's source and values, then the wind: its dial, the wind in use, its speed, the window it is taken over."""
     readings = kit.RECORD if meter else kit.KESTREL_READINGS
     hw = (CONTENT_W - 432 - 32) // 2
-    top = (choice(CONTENT_X, BODY_Y, 208, 96, "Kestrel", True) + choice(CONTENT_X + 224, BODY_Y, 208, 96, "By hand") +
+    top = (choice(CONTENT_X, BODY_Y, 208, 96, "Kestrel", not hand) + choice(CONTENT_X + 224, BODY_Y, 208, 96, "By hand", hand) +
            value_box(CONTENT_X + 448, BODY_Y, hw, "Temperature", "9.0 °C") +
-           value_box(CONTENT_X + 448 + hw + 16, BODY_Y, hw, "Pressure", "1004.6 hPa"))
+           value_box(CONTENT_X + 448 + hw + 16, BODY_Y, hw, "Pressure • barometer" if hand and gnss else "Pressure", "1004.6 hPa"))
     y2 = BODY_Y + 112
     vals = "".join(value_box(CONTENT_X + i * (THIRD + 16), y2, THIRD, n, v) for i, (n, v) in
-                   enumerate([("Humidity", "78 %"), ("Latitude • by hand", "45.0° S"), ("Density altitude", "-120 m")]))
+                   enumerate([("Humidity", "78 %"), ("Latitude • GNSS" if gnss else "Latitude • by hand", "45.0° S"), ("Density altitude", "-120 m")]))
     y3, ds = y2 + 112, BODY_H - 224
     dial = kit.panel(CONTENT_X, y3, ds, ds, lambda w, h: kit.wind_dial(w, readings))
     rx, rw = CONTENT_X + ds + 16, CONTENT_W - ds - 16
@@ -1008,7 +1010,7 @@ def weather_framed(meter=False):
     strip = box(rx, y3 + 112, rw, sh, kit.speed_strip(rw, sh, readings, joined=meter), kit.INFO_RING)
     sw = (rw - 32) // 3
     spans = "".join(choice(rx + i * (sw + 16), y3 + ds - 96, sw, 96, f"{m} min", m == 2) for i, m in enumerate((2, 5, 10)))
-    extra = (("Wind meter", "live"),) if meter else ()
+    extra = (("Wind meter", "live"),) if meter else (("GNSS", gnss),) if gnss else ()
     return screen(status_lines3(extra=extra) + title_of("Weather") + top + vals + dial + in_use + strip + spans)
 
 
@@ -1424,9 +1426,9 @@ SETTINGS_ROWS = [("Links", "rifle, Kestrel, timer"), ("Wi-Fi", "for match files"
                  ("Screen", "light • 80%"), ("This station", "name, time, version")]
 
 
-def settings_framed(open_, detail, acts=(), rows=SETTINGS_ROWS, scrolled=None):
+def settings_framed(open_, detail, acts=(), rows=SETTINGS_ROWS, scrolled=None, extra=()):
     lst = list_rows_([(w, s, "", w == open_, "") for w, s in rows[:5]], scrolled=scrolled)
-    return screen(rail_actions(acts) + status_lines3(extra=(("Wi-Fi", "quiet"),)) + title_of("Settings") + lst + detail)
+    return screen(rail_actions(acts) + status_lines3(extra=(("Wi-Fi", "quiet"), *extra)) + title_of("Settings") + lst + detail)
 
 
 def links_detail():
@@ -1761,6 +1763,7 @@ FIRST_TREE = ttree(
           tn("A network", rail_of("Join", "Forget", main="Join") + kit.tch(note="its password, Join by itself; a hidden "
                                                                                "one's name too"), k="page"),
           tn("Set up with a phone", kit.tch(note="its code, while the page is open"), k="page"), board="35.25"),
+       tn("GNSS", kit.tch(note="a switch; the position, how good it is; with the GNSS module only"), cond=True, board="35.35"),
        tn("Screen", kit.tch("Light", "Dark", note="Skin; Brightness; Sleep after; Upside down")),
        tn("Sound", kit.tch(note="Volume")),
        tn("Power", rail_of("Switch off") + kit.tch(note="Charge at; USB-A power; Switch off after"), board="35.26"),
@@ -1777,7 +1780,7 @@ FIRST_TREE = ttree(
 EVERY_PAGE_TREE = ttree(
     "On every page",
     tn("The top row", kit.tch(note="Back, the page's name, then its status; the first page the status only")),
-    tn("The status corner", kit.tch("Wi-Fi", "Bluetooth", "Kestrel", "Close", "Restart", "Switch off",
+    tn("The status corner", kit.tch("Wi-Fi", "Bluetooth", "Kestrel", "GNSS", "Close", "Restart", "Switch off",
                                     note="shows the battery, each link, the keyboard only when it stops answering"),
        board="35.28"),
     tn("Actions", kit.tch(note="up to four, in a row at the content's foot; Enter presses the one ringed")),
@@ -3079,6 +3082,79 @@ def B34():
             row(grid, top=48))
 
 
+# ---- 35.35, the GNSS module's satellite receiver (ADR-039) -----------------------------------------------------------------
+
+def gnss_line(state, words="GNSS"):
+    """The receiver in the status, a link's three states with a satellite's drawing: off, grey with a slash; searching,
+    orange; a position held, green with two waves, and how good it is."""
+    c = {"off": kit.OFF, "search": ORANGE, "fix": kit.LIVE}[state]
+    icon = (f'<g transform="rotate(-45 12 12)" fill="none" stroke="{c}" stroke-width="2.4" stroke-linejoin="round">'
+            f'<rect x="9" y="8" width="6" height="8" rx="1"></rect><rect x="1.5" y="9" width="5" height="6"></rect>'
+            f'<rect x="17.5" y="9" width="5" height="6"></rect><path d="M6.5 12 L9 12 M15 12 L17.5 12"></path></g>')
+    if state == "off":
+        icon += f'<path d="M3 3 L21 21" stroke="{c}" stroke-width="2.6" stroke-linecap="round"></path>'
+    waves = (f'<svg width="14" height="26" viewBox="0 0 14 26" aria-hidden="true" style="display:block">'
+             f'<path d="M2 8 Q6 13 2 18 M7 5 Q13 13 7 21" fill="none" stroke="{c}" stroke-width="2.4" '
+             f'stroke-linecap="round"></path></svg>' if state == "fix" else '<div style="width:14px"></div>')
+    return (f'<div style="display:flex;align-items:center;gap:4px;height:36px">{kit._svg(26, icon)}{waves}'
+            f'<div style="font-size:{CAP}px;line-height:28px;color:{CAPTION if state == "off" else "#fff"};margin-left:4px">'
+            f'{words}</div></div>')
+
+
+GNSS_STATES = {"off": ("off", "GNSS", "off"), "search": ("search", "GNSS", "searching, 5 satellites"),
+               "fix": ("fix", "±4 m", "±4 m, 14 satellites"), "silent": ("off", "GNSS", "set its switches TX 1 and RX 1 to ON")}
+
+
+def corner_35(state):
+    """The corner's sheet with a fourth switch."""
+    page_ = first_page(status=status_lines3(extra=(("GNSS", GNSS_STATES[state][:2]),)))
+    inner = page_[page_.index(">") + 1:page_.rindex("</div>")]
+    w, h, bw = SHEET_W - 32, 16 + 5 * 112, (SHEET_W - 64) // 3
+    rows = CORNER_ON + [("GNSS", state != "off", GNSS_STATES[state][2])]
+    sheet = "".join(kit.switch_row(16, 16 + i * 112, w, name, on, sub) for i, (name, on, sub) in enumerate(rows))
+    for i, words in enumerate(("Close", "Restart", "Switch off")):
+        sheet += card(16 + i * (bw + 16), 16 + 4 * 112, bw, 96, centred(words, BODY, kit.ON if i == 2 else "#fff"),
+                      kit.DANGER if i == 2 else kit.GREY)
+    return (inner + '<div style="position:absolute;inset:0;background:rgba(0,0,0,.45)"></div>' +
+            box((1280 - SHEET_W) // 2, (720 - h) // 2, SHEET_W, h, sheet, kit.glass()))
+
+
+def gnss_framed(state):
+    """Settings, GNSS: its switch, then what it knows; only what was read."""
+    half = (DW - 16) // 2
+    at = lambda i: BODY_Y + i * 112
+    out = kit.switch_row(DX, at(0), DW, "GNSS", state != "off", GNSS_STATES[state][2])
+    if state == "fix":
+        out += (value_box(DX, at(1), DW, "Position", "45.01234° S, 169.01234° E") +
+                value_box(DX, at(2), half, "Height above the sea", "42 m") + value_box(DX + half + 16, at(2), half, "Accuracy", "±4 m") +
+                value_box(DX, at(3), half, "Satellites", "14 of 22") + value_box(DX + half + 16, at(3), half, "Time", "10:42:07"))
+    elif state == "search":
+        out += value_box(DX, at(1), DW, "Position", "No position yet") + value_box(DX, at(2), half, "Satellites", "0 of 5")
+    rows = [("Links", "rifle, Kestrel"), ("GNSS", GNSS_STATES[state][2]), ("Sound", "volume 50%"), ("Power", "82%"),
+            ("Motion sensor", "from the GNSS module")]
+    return settings_framed("GNSS", out, rows=rows, scrolled=(2 / 9, 5 / 9), extra=(("GNSS", GNSS_STATES[state][:2]),))
+
+
+B35_TITLE = "35.35 GNSS: on and off, its status, and what Weather takes from the module"
+def B35():
+    halves = [
+        ("SETTINGS, GNSS: SEARCHING", gnss_framed("search")), ("OFF", gnss_framed("off")),
+        ("A NEW MODULE: ITS SWITCHES COME OFF", gnss_framed("silent")),
+        ("WEATHER BY HAND: THE PRESSURE AND THE LATITUDE FROM THE MODULE, UNTIL TYPED",
+         weather_framed(gnss=GNSS_STATES["fix"][:2], hand=True))]
+    grid = (f'<div style="display:flex;flex-wrap:wrap;gap:28px 40px;width:1280px">'
+            f'{"".join(kit._half(t, scr) for t, scr in halves)}</div>')
+    return (built(B35_TITLE, "The receiver has its own switch; the module's compass goes on without it. Without the module "
+                                "nothing of this is there.") +
+            row(col(1280, frame_label("THE STATUS LINE, IN THE CORNER'S FREE PLACE: HOW GOOD THE POSITION IS"),
+                    first_page(status=status_lines3(extra=(("GNSS", GNSS_STATES["fix"][:2]),)))), top=28) +
+            row("".join(kit._half(t, first_page(status=status_lines3(extra=(("GNSS", GNSS_STATES[k][:2]),))))
+                        for t, k in (("SEARCHING", "search"), ("OFF", "off"))), top=48) +
+            row(col(1280, frame_label("THE CORNER, OPENED: A FOURTH SWITCH"), screen(corner_35("fix"))), top=48) +
+            row(col(1280, frame_label("SETTINGS, GNSS: A POSITION HELD"), gnss_framed("fix")), top=48) +
+            row(grid, top=48))
+
+
 BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.0_station_first", "StationFirst", B0F_TITLE, B0F),
           ("35.1_station_match", "StationMatch", B1_TITLE, B1),
@@ -3111,4 +3187,5 @@ BOARDS = [("35.0_station_tree", "StationTree", B0T_TITLE, B0T),
           ("35.31_station_waiting", "StationWaiting", B31_TITLE, B31),
           ("35.32_station_matchbook", "StationMatchbook", B32_TITLE, B32),
           ("35.33_station_compass", "StationCompass", B33_TITLE, B33),
-          ("35.34_station_xero", "StationXero", B34_TITLE, B34)]
+          ("35.34_station_xero", "StationXero", B34_TITLE, B34),
+          ("35.35_station_gnss", "StationGnss", B35_TITLE, B35)]

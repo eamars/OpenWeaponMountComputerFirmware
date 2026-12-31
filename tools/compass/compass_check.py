@@ -3,7 +3,7 @@
     python tools/compass/compass_check.py
 
 The station's own code: its fit and its bearings against compass_sim.py's, the same readings given to both; then the
-calibration's routine, the GNSS module there, missing, half there and pulled out, and the wind's rule. Visual Studio's C
+calibration's routine, the GNSS module's receiver and barometer (ADR-039), the module there, missing, half there and pulled out, and the wind's rule. Visual Studio's C
 compiler, CMake and Ninja, as tools/sim. Python from the venv at the repo root.
 """
 import pathlib

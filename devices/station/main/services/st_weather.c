@@ -49,6 +49,14 @@ bool st_weather_by_hand(st_weather_value_t which, double *out) {
     return s_kept[which].known;
 }
 
+void st_weather_from_module(st_weather_t *w) {
+    for (int i = 0; i < ST_W_N; i++) {
+        if (!w->known[i] && (!w->kestrel || i == ST_W_LATITUDE)) {
+            w->known[i] = w->by_module[i] = st_platform_module_value(i, &w->value[i]);
+        }
+    }
+}
+
 double st_density_altitude(double temperature_c, double pressure_hpa, double humidity_pc) {
     double es = 6.1078 * pow(10, 7.5 * temperature_c / (temperature_c + 237.3));    /* saturation, hPa */
     double e = humidity_pc / 100 * es;

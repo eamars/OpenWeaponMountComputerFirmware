@@ -15,6 +15,8 @@ extern const lv_image_dsc_t st_icon_signal_2;
 extern const lv_image_dsc_t st_icon_signal_3;
 extern const lv_image_dsc_t st_icon_lock;
 extern const lv_image_dsc_t st_icon_info;
+extern const lv_image_dsc_t st_icon_gnss;
+extern const lv_image_dsc_t st_icon_gnss_off;
 extern const lv_image_dsc_t st_icon_keys_off;
 extern const lv_image_dsc_t st_icon_place_resolver;
 extern const lv_image_dsc_t st_icon_place_targets;

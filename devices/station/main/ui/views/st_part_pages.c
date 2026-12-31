@@ -20,8 +20,8 @@
 static const char *const SKIN_KEYS[ST_SKINS] = {"standard", "claude", "deepseek"};
 static const char *const SKIN_NAMES[ST_SKINS] = {"Standard", "Claude", "DeepSeek"};
 
-enum { G_SCREEN, G_NETWORK, G_LINKS, G_SOUND, G_POWER, G_MOTION, G_STATION, G_APPS, G_COUNT };
-static const char *const GROUPS[G_COUNT] = {"Screen", "Wi-Fi", "Links", "Sound", "Power", "Motion sensor",
+enum { G_SCREEN, G_NETWORK, G_LINKS, G_GNSS, G_SOUND, G_POWER, G_MOTION, G_STATION, G_APPS, G_COUNT };
+static const char *const GROUPS[G_COUNT] = {"Screen", "Wi-Fi", "Links", "GNSS", "Sound", "Power", "Motion sensor",
                                             "This station", "Applications"};
 static int s_open = G_SCREEN;
 
@@ -176,6 +176,29 @@ static void open_tap(void *arg) {
     st_nav_refresh();
 }
 
+/* ---- the GNSS module's receiver (35.35) ------------------------------------------------------------------------- */
+
+void st_gnss_line(char *out, size_t len) {
+    const st_gnss_t g = st_platform_gnss();
+    switch (g.state) {
+    case ST_GNSS_FIX:
+        snprintf(out, len, "\xc2\xb1%.0f m, %d satellites", ceil(g.error_m), g.used);
+        break;
+    case ST_GNSS_SEARCHING:
+        snprintf(out, len, g.seen ? "searching, %d satellite%s" : "searching", g.seen, g.seen == 1 ? "" : "s");
+        break;
+    default:
+        st_copy(out, len, g.state == ST_GNSS_SILENT ? "set its switches TX 1 and RX 1 to ON" : "off");
+        break;
+    }
+}
+
+static void gnss_tap(void *arg) {
+    (void)arg;
+    st_platform_set_gnss(!st_platform_gnss().on);
+    st_nav_refresh();
+}
+
 /* ---- the page --------------------------------------------------------------------------------------------------- */
 
 /* What a group holds now, under its name in the list */
@@ -193,6 +216,9 @@ static void group_line(int g, char *out, size_t len) {
     }
     case G_LINKS:
         st_links_line(out, len);
+        break;
+    case G_GNSS:
+        st_gnss_line(out, len);
         break;
     case G_SOUND:
         snprintf(out, len, setting_int("volume", 50) ? "volume %d%%" : "silent", setting_int("volume", 50));
@@ -359,6 +385,33 @@ static void build_motion(lv_obj_t *scr) {
 }
 
 #define CARD_W 232
+static void half_value(lv_obj_t *scr, int i, bool right, const char *caption, const char *words) {
+    const int half = (ST_DETAIL_W - ST_GAP) / 2;
+    st_value_box(scr, ST_DETAIL_X + (right ? half + ST_GAP : 0), ROW_Y(i), half, caption, words);
+}
+
+static void build_gnss(lv_obj_t *scr) {
+    const st_gnss_t g = st_platform_gnss();
+    char line[48], where[64], height[16], error[16], sats[24];
+    st_gnss_line(line, sizeof line);
+    on_off(scr, 0, "GNSS", line, g.on, gnss_tap);
+    snprintf(sats, sizeof sats, "%d of %d", g.used, g.seen);
+    if (g.state == ST_GNSS_SEARCHING) {
+        value(scr, 1, "Position", "No position yet", NULL);
+        half_value(scr, 2, false, "Satellites", sats);
+    } else if (g.state == ST_GNSS_FIX) {
+        snprintf(where, sizeof where, "%.5f\xc2\xb0 %s, %.5f\xc2\xb0 %s", fabs(g.latitude_deg), g.latitude_deg < 0 ? "S" : "N",
+                 fabs(g.longitude_deg), g.longitude_deg < 0 ? "W" : "E");
+        snprintf(height, sizeof height, "%.0f m", g.height_m);
+        snprintf(error, sizeof error, "\xc2\xb1%.0f m", ceil(g.error_m));
+        value(scr, 1, "Position", where, NULL);
+        half_value(scr, 2, false, "Height above the sea", height);
+        half_value(scr, 2, true, "Accuracy", error);
+        half_value(scr, 3, false, "Satellites", sats);
+        half_value(scr, 3, true, "Time", g.time[0] ? g.time : "\xe2\x80\x94");
+    }
+}
+
 static void build_station(lv_obj_t *scr) {
     char date[11], clock[8], from[16], when[32], ver[40], mark[32];
     st_platform_date(date);
@@ -401,7 +454,7 @@ static void build_apps(lv_obj_t *scr) {
 /* What the open group is made again for: Power and the motion sensor change as they are read, each second; the update
  * and Wi-Fi when what they show does */
 static uint32_t settings_now(void) {
-    if (s_open == G_POWER || s_open == G_MOTION) {
+    if (s_open == G_POWER || s_open == G_MOTION || s_open == G_GNSS) {
         return lv_tick_get() / 1000;
     }
     if (s_open == G_NETWORK) {
@@ -431,10 +484,14 @@ static void build_settings(lv_obj_t *scr, int arg) {
     lv_obj_t *list = st_list(scr, ST_BODY_Y, st_list_foot(2));     /* two actions at most, right of it */
     lv_obj_t *open_row = NULL;
     const int groups = st_platform_apps(NULL, 0) < 0 ? G_APPS : G_COUNT;       /* the last only with a loader to open */
-    for (int g = 0; g < groups; g++) {
+    const bool gnss = st_platform_gnss().fitted;
+    for (int g = 0, at = 0; g < groups; g++) {
         char line[48];
+        if (g == G_GNSS && !gnss) {
+            continue;
+        }
         group_line(g, line, sizeof line);
-        lv_obj_t *r = st_list_row(list, g, GROUPS[g], line, false, g == s_open);
+        lv_obj_t *r = st_list_row(list, at++, GROUPS[g], line, false, g == s_open);
         st_on_tap(r, open_tap, (void *)(intptr_t)g);
         open_row = g == s_open ? r : open_row;
     }
@@ -443,6 +500,7 @@ static void build_settings(lv_obj_t *scr, int arg) {
     case G_SCREEN: build_screen(scr); break;
     case G_NETWORK: st_wifi_group(scr); break;
     case G_LINKS: st_links_group(scr); break;
+    case G_GNSS: build_gnss(scr); break;
     case G_SOUND: build_sound(scr); break;
     case G_POWER: build_power(scr); break;
     case G_MOTION: build_motion(scr); break;

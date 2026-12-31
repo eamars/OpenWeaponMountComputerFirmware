@@ -36,6 +36,7 @@
 #include "st_c6.h"
 #include "st_kestrel.h"
 #include "st_keyboard.h"
+#include "st_gnss.h"
 #include "st_motion.h"
 #include "st_touch.h"
 #include "st_nav.h"
@@ -464,6 +465,19 @@ static void cmd_compass(int argc, char **argv) {
     reply("@ok compass %s", raw);
 }
 
+static void cmd_gnss(int argc, char **argv) {
+    if (argc == 2 && (strcmp(argv[1], "on") == 0 || strcmp(argv[1], "off") == 0)) {
+        st_platform_set_gnss(strcmp(argv[1], "on") == 0);
+        vTaskDelay(pdMS_TO_TICKS(1500));        /* its first messages */
+    } else if (argc != 1) {
+        reply("@err gnss [on|off]");
+        return;
+    }
+    char raw[480];
+    st_gnss_raw(raw, sizeof raw);
+    reply("@ok gnss %s", raw);
+}
+
 static void cmd_time(int argc, char **argv) {
     int y, mo, d, h, mi;
     if (argc == 4 && strcmp(argv[1], "set") == 0) {
@@ -552,7 +566,7 @@ static void cmd_weather(int argc, char **argv) {
     for (int i = 0; i < ST_W_N && n < (int)s_reply_size - 32; i++) {
         char v[24] = "-";
         if (x.known[i]) {
-            snprintf(v, sizeof v, "%.1f%s", x.value[i], x.by_hand[i] ? "(hand)" : "");
+            snprintf(v, sizeof v, "%.1f%s", x.value[i], x.by_hand[i] ? "(hand)" : x.by_module[i] ? "(module)" : "");
         }
         n += snprintf(s_reply + n, s_reply_size - n, " %s=%s", NAMES[i], v);
     }
@@ -691,7 +705,7 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
     if (argc == 0) {
         reply("@err empty");
     } else if (strcmp(argv[0], "help") == 0) {
-        reply("@ok help state snap tap swipe perf key open rot sleep ls lastreset reboot off hang power motion compass time beep kestrel xero "
+        reply("@ok help state snap tap swipe perf key open rot sleep ls lastreset reboot off hang power motion compass gnss time beep kestrel xero "
               "weather holds link keyboard touch wifi agents ota loader (the list of applications: to load another)");
     } else if (strcmp(argv[0], "state") == 0) {
         cmd_state();
@@ -719,6 +733,8 @@ static bool execute(const char *command, char *out, size_t out_size, rc_line_fn 
         cmd_power(argc, argv);
     } else if (strcmp(argv[0], "motion") == 0) {
         cmd_motion(argc, argv);
+    } else if (strcmp(argv[0], "gnss") == 0) {
+        cmd_gnss(argc, argv);
     } else if (strcmp(argv[0], "compass") == 0) {
         cmd_compass(argc, argv);
     } else if (strcmp(argv[0], "time") == 0) {

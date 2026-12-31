@@ -17,6 +17,9 @@ void st_weather_clear(st_weather_value_t which);
 /* The value kept by hand; false while none was typed */
 bool st_weather_by_hand(st_weather_value_t which, double *out);
 
+/* What neither the Kestrel nor the shooter gave, from the GNSS module: the latitude, and by hand the pressure */
+void st_weather_from_module(st_weather_t *w);
+
 /* Density altitude in metres from the temperature (C), the station pressure (hPa) and the humidity (%): the
  * standard atmosphere's height with the air's density, as a Kestrel gives it */
 double st_density_altitude(double temperature_c, double pressure_hpa, double humidity_pc);

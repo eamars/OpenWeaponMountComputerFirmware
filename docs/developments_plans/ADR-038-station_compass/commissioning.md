@@ -24,6 +24,8 @@ Tick each one, and write what was measured in [progress](progress.md).
 ### 1. It is found
 
 - [ ] The module's switch SW4 at **0x69**. It may come at 0x68, the address of the Tab5's own sensor.
+- [ ] Its switches **TX 1** and **RX 1** to ON, for the satellite receiver (ADR-039). They come OFF; the compass does not
+      need them. PPS stays off.
 - [ ] The station switched off on its own screen (not `off`, which starts it again within 65 s), the cable out, the
       module on, the station on.
 

@@ -32,8 +32,10 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "firmware_check.h"
+#include "gnss_barometer.h"
 #include "gnss_module.h"
 #include "st_board.h"
+#include "st_gnss.h"
 #include "st_motion.h"
 #include "st_started.h"
 #include "st_platform.h"
@@ -475,10 +477,44 @@ void st_board_clock_sync(void) {
     }
 }
 
-static void clock_step(void) {
-    if (!s_synced) {
+/* The satellites' time, told by their task and used by the board's. Wi-Fi's, once it came, is the better one */
+static portMUX_TYPE s_told_lock = portMUX_INITIALIZER_UNLOCKED;
+static int64_t s_told_utc, s_told_us;
+
+void st_board_clock_told(int64_t utc) {
+    taskENTER_CRITICAL(&s_told_lock);
+    s_told_utc = utc;
+    s_told_us = esp_timer_get_time();
+    taskEXIT_CRITICAL(&s_told_lock);
+}
+
+static void clock_by_satellite(void) {
+    taskENTER_CRITICAL(&s_told_lock);
+    int64_t utc = s_told_utc;
+    const int64_t at = s_told_us;
+    s_told_utc = 0;
+    taskEXIT_CRITICAL(&s_told_lock);
+    if (!utc) {
         return;
     }
+    utc += (esp_timer_get_time() - at) / 1000000;
+    if (s_clock_set && llabs(utc - (int64_t)time(NULL)) <= 1) {
+        return;
+    }
+    struct timeval tv = {.tv_sec = (time_t)utc};
+    settimeofday(&tv, NULL);
+    ESP_LOGI(TAG, "time set (GNSS)%s", clock_keep((time_t)utc, "GNSS") ? "" : ", the clock chip not written");
+}
+
+static void clock_step(void) {
+    static bool wifi;
+    if (!s_synced) {
+        if (!wifi) {
+            clock_by_satellite();
+        }
+        return;
+    }
+    wifi = true;
     s_synced = false;
     time_t now = time(NULL);
     bool ok = clock_keep(now, "Wi-Fi");
@@ -562,6 +598,59 @@ static void gnss_wait(uint32_t us) {
     }
 }
 
+/* Its barometer, read each second by the board's task */
+static i2c_master_dev_handle_t s_baro;
+static gnss_barometer_t s_baro_cal;
+static portMUX_TYPE s_baro_lock = portMUX_INITIALIZER_UNLOCKED;
+static double s_hpa;                                        /* to a tenth; 0: none */
+
+static bool baro_read(uint8_t reg, uint8_t *data, size_t n) {
+    return read_regs(s_baro, reg, data, n);
+}
+
+static bool baro_write(uint8_t reg, const uint8_t *data, size_t n) {
+    return write_regs(s_baro, reg, data, n);
+}
+
+static void baro_step(void) {
+    static const gnss_module_bus_t BUS = {baro_read, baro_write, NULL};
+    static bool started;
+    static int missed;
+    double hpa;
+    if (!s_baro) {
+        return;
+    }
+    if (!started) {
+        started = gnss_barometer_start(&s_baro_cal, &BUS);
+        return;
+    }
+    if (gnss_barometer_read(&s_baro_cal, &BUS, &hpa)) {
+        missed = 0;
+        if (fabs(hpa - s_hpa) > 0.08) {                     /* one on a tenth's edge does not go to and fro */
+            taskENTER_CRITICAL(&s_baro_lock);
+            s_hpa = round(hpa * 10) / 10;
+            taskEXIT_CRITICAL(&s_baro_lock);
+        }
+    } else if (++missed >= 10) {                            /* gone: no pressure, rather than an old one */
+        missed = 0;
+        started = false;
+        taskENTER_CRITICAL(&s_baro_lock);
+        s_hpa = 0;
+        taskEXIT_CRITICAL(&s_baro_lock);
+    }
+}
+
+bool st_board_pressure(double *hpa) {
+    taskENTER_CRITICAL(&s_baro_lock);
+    *hpa = s_hpa;
+    taskEXIT_CRITICAL(&s_baro_lock);
+    return *hpa > 0;
+}
+
+bool st_platform_module_value(st_weather_value_t which, double *out) {
+    return which == ST_W_PRESSURE ? st_board_pressure(out) : which == ST_W_LATITUDE ? st_gnss_latitude(out) : false;
+}
+
 static bool gnss_start(void) {
     static const gnss_module_bus_t BUS = {gnss_read, gnss_write, gnss_wait};
     const int64_t from = esp_timer_get_time();
@@ -599,6 +688,10 @@ static void motion_start(void) {
         if (bmp) {
             i2c_master_bus_rm_device(bmp);
         }
+    }
+    if (first == 0 || i2c_master_probe(s_bus, GNSS_MODULE_BMP280, I2C_MS) == ESP_OK) {    /* the module is there */
+        s_baro = add(GNSS_MODULE_BMP280);
+        st_gnss_start();
     }
     st_motion_start(&SOURCES[first], n);
 }
@@ -778,6 +871,7 @@ static void board_task(void *arg) {
         motion_step();
         if (n++ % 50 == 0) {
             power_read();
+            baro_step();
             clock_step();
         }
     }
@@ -798,6 +892,7 @@ void st_board_start(void) {
 }
 
 void st_platform_screen_on(bool on) {
+    st_gnss_dark(!on);
     light_to(on ? brightness() : 0, on ? FADE_IN_MS : FADE_OUT_MS);
 }
 

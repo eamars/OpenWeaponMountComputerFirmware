@@ -150,6 +150,23 @@ typedef struct {
 } st_compass_t;
 st_compass_t st_platform_compass(void);
 
+/* The satellite receiver of the same module (ADR-039): its switch, on at first and kept, and how it stands */
+typedef enum {
+    ST_GNSS_OFF,
+    ST_GNSS_SILENT,             /* on, and nothing comes: the module's own switches are off, as it is delivered */
+    ST_GNSS_SEARCHING,
+    ST_GNSS_FIX,                /* a good position; only then is anything under `seen` meant */
+} st_gnss_state_t;
+typedef struct {
+    bool fitted, on;
+    st_gnss_state_t state;
+    int seen, used;             /* satellites heard, and in the position */
+    double latitude_deg, longitude_deg, height_m, error_m;      /* shown on its page; never to the card, a log or an agent */
+    char time[10];              /* "10:42:07", in the station's time zone; "" not known */
+} st_gnss_t;
+st_gnss_t st_platform_gnss(void);
+void st_platform_set_gnss(bool on);
+
 /* North, given to the station since its motion sensor started: the bearing of its yaw's zero, how it was given
  * ("rifle", "typed", or by the module's "compass") and when ("08:36") */
 #define ST_NORTH_TYPED "typed"
@@ -185,9 +202,13 @@ typedef struct {
     bool known[ST_W_N];
     double value[ST_W_N];       /* degrees C, hPa (station pressure), %, degrees (south negative) */
     bool by_hand[ST_W_N];       /* typed while the Kestrel gives the rest */
+    bool by_module[ST_W_N];     /* from the GNSS module: neither the Kestrel nor the shooter gave it */
 } st_weather_t;
 st_weather_t st_platform_weather(void);
 void st_platform_set_weather_source(bool kestrel);
+
+/* A value the GNSS module gives (ADR-039): the pressure by its barometer, the latitude by its receiver; false else */
+bool st_platform_module_value(st_weather_value_t which, double *out);
 
 /* The wind read from the Kestrel for a stage (Read, 35.3), in place of the one in use; the Kestrel's next readings then
  * change it. At once while readings come, else the Kestrel is asked once */
@@ -262,7 +283,7 @@ void st_platform_power_pretend(int percent);
 /* The supply's registers as read now, for the remote control (reads only): the monitor's and the charger's pins */
 void st_platform_power_regs(char *out, size_t len);
 
-/* The clock: set from a source ("typed", "Kestrel", "Wi-Fi") as local time; how it was last set, "" never */
+/* The clock: set from a source ("typed", "Kestrel", "Wi-Fi", "GNSS") as local time; how it was last set, "" never */
 bool st_platform_set_time(int year, int month, int day, int hour, int minute, const char *how);
 void st_platform_time_source(char out[16]);
 

@@ -12,6 +12,8 @@
  * pretend <percent>|off] (pretend: as if a battery at that charge ran it, and switching off only said so), motion [cal],
  * compass [pretend <deg>|off] (the GNSS module's, and its calibration; pretend: as if the module were fitted, its field
  * turned with the station, which points at that bearing now; nothing of it is kept),
+ * gnss [on|off] (the GNSS module's satellite receiver, as its switch; its latitude to a tenth of a degree, no more of its
+ * position; and the module's barometer),
  * time [set YYYY-MM-DD HH:MM], beep [hz ms], keyboard, touch [burst <x> <y> <n> <ms>] (its counts; n quick taps queued
  * as a finger's); the Kestrel: kestrel [find | pick <i> | guns | receive | stop]; the chronograph: xero [i] (how it stands, or
  * the i-th session read; its pages do the rest: open xero_read, xero_pair, xero); the weather and the wind in use, their

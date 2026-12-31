@@ -154,6 +154,7 @@ st_weather_t st_platform_weather(void) {
             w.known[i] = w.by_hand[i] = st_weather_by_hand(i, &w.value[i]);
         }
     }
+    st_weather_from_module(&w);
     return w;
 }
 

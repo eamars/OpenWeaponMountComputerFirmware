@@ -6,6 +6,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 void st_board_start(void);
 
@@ -21,6 +22,12 @@ void st_board_motion_raw(char *out, size_t len);
 
 /* The GNSS module's compass and its calibration, for `compass` */
 void st_board_compass_raw(char *out, size_t len);
+
+/* The time by satellite, seconds since 1970 UTC, as each comes: the clock is set by it unless Wi-Fi has set it */
+void st_board_clock_told(int64_t utc);
+
+/* The GNSS module's barometer, hPa as it stands here (ADR-039); false with none, or none that answers */
+bool st_board_pressure(double *hpa);
 
 /* The backlight at this moment, 0 to 1023, for the remote control's `light` */
 int st_board_light(void);

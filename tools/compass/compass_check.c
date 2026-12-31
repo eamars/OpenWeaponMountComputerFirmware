@@ -176,6 +176,8 @@ static void power_on(pretend_t what) {
 
 /* ---- the rules ----------------------------------------------------------------------------------------------------- */
 
+int receiver_check(void);                    /* receiver_check.c */
+
 static int s_failed;
 
 static void check(bool ok, const char *fmt, ...) {
@@ -415,7 +417,11 @@ int main(int argc, char **argv) {
         }
         return 0;
     }
+    if (strcmp(what, "receiver") == 0) {
+        return receiver_check();
+    }
     srand(38);
+    s_failed += receiver_check();
     the_routine();
     the_module();
     the_pretend();

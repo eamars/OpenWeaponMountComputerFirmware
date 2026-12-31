@@ -1,6 +1,7 @@
 #include "st_frame.h"
 
 #include <stdint.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -63,10 +64,11 @@ static void words(lv_obj_t *row, lv_obj_t *l) {
 
 /* A link: its icon's colour and shape (grey with a slash, not connected; orange, connected; green with two waves,
  * messages flowing), never colour alone */
-static lv_obj_t *link_line(lv_obj_t *scr, int x, int y, const char *name, st_link_t state) {
+static lv_obj_t *state_line(lv_obj_t *scr, int x, int y, const char *name, st_link_t state, const lv_image_dsc_t *icon,
+                            const lv_image_dsc_t *icon_off) {
     lv_obj_t *row = status_row(scr, x, y);
     lv_color_t c = state == ST_LINK_OFF ? st_c->caption : state == ST_LINK_LIVE ? st_c->live : st_c->accent;
-    st_icon(row, state == ST_LINK_OFF ? &st_icon_bluetooth_off : &st_icon_bluetooth, c);
+    st_icon(row, state == ST_LINK_OFF ? icon_off : icon, c);
     if (state == ST_LINK_LIVE) {
         st_icon(row, &st_icon_waves, c);
     } else {
@@ -74,6 +76,25 @@ static lv_obj_t *link_line(lv_obj_t *scr, int x, int y, const char *name, st_lin
     }
     words(row, st_line(row, name, ST_CAP, state == ST_LINK_OFF ? st_c->caption : st_c->ink, 0));
     return row;
+}
+
+static lv_obj_t *link_line(lv_obj_t *scr, int x, int y, const char *name, st_link_t state) {
+    return state_line(scr, x, y, name, state, &st_icon_bluetooth, &st_icon_bluetooth_off);
+}
+
+/* The satellite receiver, as a link (35.35): off, searching, and with a position how good it is in its name's place */
+static int gnss_value(void) {
+    const st_gnss_t g = st_platform_gnss();
+    return g.state == ST_GNSS_FIX ? 1 + (int)ceil(g.error_m) : g.state == ST_GNSS_SEARCHING ? 0 : -1;
+}
+
+static lv_obj_t *gnss_line(lv_obj_t *scr, int x, int y, int value) {
+    char t[16] = "GNSS";
+    if (value > 0) {
+        snprintf(t, sizeof t, "\xc2\xb1%d m", value - 1);
+    }
+    return state_line(scr, x, y, t, value > 0 ? ST_LINK_LIVE : value == 0 ? ST_LINK_QUIET : ST_LINK_OFF, &st_icon_gnss,
+                      &st_icon_gnss_off);
 }
 
 static lv_obj_t *plain_line(lv_obj_t *scr, int x, int y, const lv_image_dsc_t *icon, lv_color_t ic, const char *name,
@@ -118,9 +139,9 @@ static lv_obj_t *battery_line(lv_obj_t *scr, int x, int y, int battery) {
     return row;
 }
 
-/* At the top row's right end, two to a column: the battery first, then the Kestrel, the rifle, a wind meter while it
- * gives the wind, Wi-Fi while in use, and the keyboard only when it stops answering */
-enum { BATTERY, KESTREL, RIFLE, METER, WIFI, KEYS, LINES };
+/* At the top row's right end, two to a column: the battery first, then the Kestrel, the rifle, the GNSS module's receiver
+ * where there is one, a wind meter while it gives the wind, Wi-Fi while in use, and the keyboard only when it stops answering */
+enum { BATTERY, KESTREL, RIFLE, GNSS, METER, WIFI, KEYS, LINES };
 
 #define AGENT_MS 10000                          /* an agent's name stands so long after its last request (35.22) */
 
@@ -141,6 +162,7 @@ static void lines_shown(unsigned flags, bool shown[LINES]) {
     shown[KEYS] = !st_platform_keyboard();
     shown[WIFI] = (flags & ST_FRAME_WIFI) != 0 || st_agent_here() != NULL;
     shown[METER] = st_platform_weather().meter;          /* a wind meter is a link of its own, while it gives the wind */
+    shown[GNSS] = st_platform_gnss().fitted;
     shown[RIFLE] = shown[KESTREL] = true;
     shown[BATTERY] = st_platform_battery() >= 0;
 }
@@ -167,6 +189,8 @@ static int line_value(int which) {
         return (int)st_platform_link(ST_LINK_RIFLE);
     case KESTREL:
         return (int)st_platform_link(ST_LINK_KESTREL);
+    case GNSS:
+        return gnss_value();
     case BATTERY:
         return st_platform_battery();
     case WIFI:
@@ -189,6 +213,8 @@ static lv_obj_t *line_make(lv_obj_t *parent, int which, int x, int y, int value)
         return link_line(parent, x, y, "Rifle", (st_link_t)value);
     case KESTREL:
         return link_line(parent, x, y, "Kestrel", (st_link_t)value);
+    case GNSS:
+        return gnss_line(parent, x, y, value);
     default:
         return battery_line(parent, x, y, value);
     }

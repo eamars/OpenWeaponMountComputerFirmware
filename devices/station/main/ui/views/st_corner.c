@@ -1,6 +1,6 @@
 /*
- * What the status corner opens, from any page: Wi-Fi, Bluetooth and the Kestrel each switched, and what the unit's power
- * button does, restart and switch off. The Tab5's own button is its power chip's alone: a press never reaches the
+ * What the status corner opens, from any page: Wi-Fi, Bluetooth, the Kestrel and the GNSS module's receiver, where there
+ * is one, each switched, and what the unit's power button does, restart and switch off. The Tab5's own button is its power chip's alone: a press never reaches the
  * station, so the corner is the button.
  */
 #include <stdio.h>
@@ -18,7 +18,7 @@
 #define BUTTON_W ((ROW_W - 2 * PAD) / 3)
 #define LOOK_MS 500
 
-enum { WIFI, BLUETOOTH, KESTREL, ROWS, CLOSE = ROWS, RESTART, SWITCH_OFF, PLACES };
+enum { WIFI, BLUETOOTH, KESTREL, GNSS, ROWS, CLOSE = ROWS, RESTART, SWITCH_OFF, PLACES };
 
 static struct {
     lv_obj_t *body;                             /* on the sheet: made again when what it shows changes */
@@ -31,6 +31,11 @@ typedef struct {
     bool on;
     char sub[64];
 } state_t;
+
+/* The receiver's row is last, and there with its module only */
+static int rows(void) {
+    return st_platform_gnss().fitted ? ROWS : GNSS;
+}
 
 static void read(state_t now[ROWS]) {
     const st_wifi_t wifi = st_platform_wifi();
@@ -46,6 +51,8 @@ static void read(state_t now[ROWS]) {
             !bluetooth ? "Bluetooth is off" : !air.kestrel ? "the weather is set by hand" :
             !st_platform_kestrel_wanted() ? "let go: the weather as last read" :
             link != ST_LINK_OFF ? air.device : air.state);
+    now[GNSS].on = st_platform_gnss().on;
+    st_gnss_line(now[GNSS].sub, sizeof now[GNSS].sub);
 }
 
 static uint32_t hash_of(const state_t now[ROWS]) {
@@ -82,6 +89,9 @@ static void press(void *arg) {
         }
         st_platform_set_kestrel_wanted(!now[KESTREL].on);
         break;
+    case GNSS:
+        st_platform_set_gnss(!now[GNSS].on);
+        break;
     case RESTART:
         st_platform_restart();
         return;
@@ -98,24 +108,31 @@ static void press(void *arg) {
 
 static void ring(void) {
     for (int i = 0; i < PLACES; i++) {
-        lv_obj_set_style_outline_width(s.place[i], i == s.at ? 4 : 0, 0);
+        if (s.place[i]) {
+            lv_obj_set_style_outline_width(s.place[i], i == s.at ? 4 : 0, 0);
+        }
     }
 }
 
 static void make(void) {
-    static const char *const NAMES[ROWS] = {"Wi-Fi", "Bluetooth", "Kestrel"};
+    static const char *const NAMES[ROWS] = {"Wi-Fi", "Bluetooth", "Kestrel", "GNSS"};
     static const char *const BUTTONS[] = {"Close", "Restart", "Switch off"};
     state_t now[ROWS];
     read(now);
     s.shown = hash_of(now);
     st_empty(s.body);
+    memset(s.place, 0, sizeof s.place);
+    const int n = rows();
     for (int i = 0; i < PLACES; i++) {
         lv_obj_t *o;
+        if (i >= n && i < ROWS) {
+            continue;
+        }
         if (i < ROWS) {
             o = st_switch_row(s.body, PAD, PAD + i * (ROW_H + PAD), ROW_W, NAMES[i], now[i].sub, now[i].on);
         } else {
             const bool red = i == SWITCH_OFF;
-            o = st_card(s.body, PAD + (i - ROWS) * (BUTTON_W + PAD), PAD + ROWS * (ROW_H + PAD), BUTTON_W, ROW_H,
+            o = st_card(s.body, PAD + (i - ROWS) * (BUTTON_W + PAD), PAD + n * (ROW_H + PAD), BUTTON_W, ROW_H,
                         red ? st_c->danger : st_c->card, true);
             st_centred(o, BUTTONS[i - ROWS], ST_BODY, red ? st_c->on : st_c->ink, NULL, st_c->ink, ST_CAP);
         }
@@ -137,22 +154,28 @@ static void look(lv_timer_t *t) {
     }
 }
 
+static void step(int way) {
+    do {
+        s.at = (s.at + PLACES + way) % PLACES;
+    } while (!s.place[s.at]);
+    ring();
+}
+
 static void key(uint32_t k) {
     if (k == LV_KEY_ESC || k == LV_KEY_BACKSPACE) {
         st_sheet_close();
     } else if (k == LV_KEY_ENTER && s.at >= 0) {
         press((void *)(intptr_t)s.at);
     } else if (k == LV_KEY_UP || k == LV_KEY_LEFT || k == LV_KEY_PREV) {
-        s.at = s.at < 0 ? 0 : (s.at + PLACES - 1) % PLACES;
-        ring();
+        s.at = s.at < 0 ? 1 : s.at;
+        step(-1);
     } else if (k == LV_KEY_DOWN || k == LV_KEY_RIGHT || k == LV_KEY_NEXT || k == LV_KEY_ENTER) {
-        s.at = (s.at + 1) % PLACES;                 /* the first key shows where the focus is */
-        ring();
+        step(1);                                    /* the first key shows where the focus is */
     }
 }
 
 void st_corner_open(void) {
-    const int h = PAD + (ROWS + 1) * (ROW_H + PAD);
+    const int h = PAD + (rows() + 1) * (ROW_H + PAD);
     lv_obj_t *sheet = st_sheet(h, key);
     s.body = st_box(sheet, 0, 0, ST_SHEET_W, h);
     s.at = -1;

@@ -1,23 +1,30 @@
 # ADR-039: what the GNSS module's receiver and barometer are good for
 
-Status: **Draft**, set aside by the owner's direction (2026-12-29): the module brings the station to what the rifle's unit
-does, "so no functional change is expected", and everything here would be new. None of it is planned; it is kept as the
-answer to what the receiver would be worth. The module's compass is [ADR-038](../ADR-038-station_compass/README.md),
-which needs nothing from here.
+Status: **Open**, approved by the owner 2026-12-31 and built the same day; what is left is outdoors and in the closed case
+([progress](progress.md)). The module's compass is [ADR-038](../ADR-038-station_compass/README.md), which needs nothing from here.
 
 ## What we want
 
-To know, before building anything, which services the position, the time and the air pressure are worth on the planning
-station, and which are not. With no module, every page and every hold is exactly as today.
+The satellite receiver switched on and off by the shooter, seen in the status, and its position used where it saves typing.
+With no module, every page and every hold is exactly as today.
 
 ## Owner's direction
 
 - 2026-12-21: "later ADR will include the actual GNSS integration."
-- 2026-12-29: a proposal for using GNSS for better services, before the module is here.
-- 2026-12-29, on this proposal: the GNSS change is to "bring up the level of support for Station to the same as the rifle
-  mounted OWMC unit, so no functional change is expected."
+- 2026-12-29: the module brings the station to what the rifle's unit does, "so no functional change is expected": set aside.
+- 2026-12-31, the module fitted: "1. Turn on and off of GNSS (not the magnetometer) in the menu, and quick power menu.
+  2. Add GNSS to the right handside of the status screen. And perhaps show the live status when on? 3. Check the GNSS
+  functionality, and consider the deeper integration, for example, adding the location, latitude information etc."
+- 2026-12-31, on the design: "Add the barometer. All of the design, plus station pressure from the module when weather is
+  by hand."
 
 ## What we know
+
+- **Measured on the owner's Tab5, 2026-12-31: the receiver is connected to nothing.** Not a byte in two minutes, and none
+  of the four pins its switch can choose is held high, as an idle serial line is. M5Stack ships the module with all of its
+  PPS, TX and RX switches off (the owner's, untouched, in a photo). For a Tab5 it takes **TX 1 and RX 1 to ON**, G6 and G7,
+  by the [schematic](https://m5stack-doc.oss-cn-shenzhen.aliyuncs.com/561/SCH_Module_GNSS_V1.0.pdf). PPS stays off.
+- **The compass beside it works without them,** and without the bus's 5 V. The receiver is on the same 3.3 V by the drawing.
 
 - **The receiver**, a u-blox NEO-M9N ([datasheet](https://m5stack.oss-cn-shenzhen.aliyuncs.com/resource/docs/products/module/4Relay%20Module%2013.2_V1.1/NEO-M9N-00B.pdf)):
   half its fixes within **2.0 m** in the open (M5Stack's page says 1.5); a first fix in 24 s from cold with strong
@@ -60,7 +67,7 @@ second. By how much here: not known, measured in the first hour.
 
 ## The services, by worth against cost
 
-| # | Service | For whom | What it is worth | Cost and risk | Proposed |
+| # | Service | For whom | What it is worth | Cost and risk | Then proposed |
 |---|---|---|---|---|---|
 | 1 | **Station pressure** from the barometer | A shooter with no Kestrel | Ends the one mistake that shows, the sea level's pressure typed: 0.11 mil | Small: one reading on a bus already used. The temperature must still be typed | **Do** |
 | 2 | **Latitude**, filled in when neither the Kestrel nor the shooter gave one | The same | 0.05 mil at 800 m, once; a field fewer to type | Small, once there is a fix | **Do** |
@@ -80,50 +87,51 @@ from magnetic, and in New Zealand they are 19° to 27° apart
 position and the date by the World Magnetic Model, whose present numbers end with 2029. **The holds need none of it:**
 they depend only on the angles between the wind and the targets.
 
-## What we would do
+## What we do
 
-If the owner takes it up again, 1 to 3 only, in this order:
+The screens are [board 35.35](../ADR-035-planning_station/boards/proposal_boards.py). In this order:
 
-1. **The pressure.** It shows where the pressure is now, on the Weather page, marked "station", used only while the
-   weather is by hand and until a pressure is typed; one typed wins. The Kestrel's own always wins. Held first against
-   the Kestrel for a day, in and out of the case: within 3 hPa it stands, with no correction to set.
-2. **The receiver, for one fix.** On at the station's start, then put to sleep (0.36 mA: its supply cannot be switched)
-   once it has a good fix or after five minutes, woken when a page asks. It gives the latitude, rounded to 0.1°, and the
-   time, when nothing better has.
-3. **A fix is good** with a 3D fix, its own error estimate under 10 m and no jamming or spoofing reported. Anything less
-   is "No position yet", never a number.
+1. **The switch.** GNSS is a fourth row in the status corner's sheet and a group of its own in Settings, one setting, kept
+   over a restart. On, the receiver tracks; off, it is put to sleep (0.36 mA: its supply cannot be cut). The compass is not
+   touched by it. On to begin with; asleep too while the station's screen is dark.
+2. **The status line,** in the corner's free place; a page that also shows Wi-Fi or an agent there gets a third column. Grey with a slash: off. Orange: searching.
+   Green with waves: a position held, and in place of its name how good it is, "±4 m".
+3. **Settings, GNSS** shows what was read: position, height, accuracy, satellites, time. Nothing uses the height: it is the
+   receiver's poorest number, and the holds take the pressure.
+4. **The latitude,** where the Kestrel gives none and none is typed. A value typed and deleted is the module's again. Weather says "Latitude • GNSS"; the holds and the
+   agents get it as any other, to 0.1°.
+5. **The clock,** set by it when Wi-Fi has not. The time zone stays a setting.
+6. **The station pressure,** from the module's barometer, while the weather is by hand and none is typed: "Pressure •
+   barometer". It needs neither the receiver nor its switches. No correction is offered: its own errors, some 3 hPa, are
+   0.01 mil.
 
-**In the code:** the receiver talks on its own two pins (G7 in, G6 out, 38400 baud), clear of all the station uses; one
-message of its own binary form (UBX NAV-PVT) carries position, error, time and speed together, so there is no NMEA to
-join up; jamming and spoofing come in others. The reader of it is one file with no ESP-IDF call, run on a PC too. The
-switches that choose the pins cannot be read by the station: the wrong setting is the same as no receiver. G35 is left
-alone: it is a boot pin.
+**A position is good** with a 3D fix the receiver holds good, at least six satellites, its own error under 50 m, and no
+strong jamming or spoofing reported. The draft said 10 m: under a roof the first real one was good to 20 m, and what uses it,
+the latitude to 0.1° and the time, needs far less. The status shows how good it is, so 20 m is not taken for 2. Anything less is "No position yet", never a number. The last good latitude is kept for the next start.
 
-**With no module, or none that answers:** the pressure, latitude and time are given as today and nothing mentions a
-module. Pulled while running: the last values stay as values, with their time, like any reading that grows old.
+**In the code:** `components/gnss_module/gnss_receiver.c` reads the receiver's own messages (UBX), with no ESP-IDF call, so
+a PC runs it; `services/st_gnss_esp.c` has its serial line and its task. G35 is left alone: it is a boot pin.
+
+**With no module:** no row, no line, no group. **With its switches off,** as it is delivered: the row and the page say
+"set its switches TX 1 and RX 1 to ON". Pulled while running: the values stay, with their time.
 
 **Privacy.** A position says where the owner lives and shoots.
-- The exact position is not kept on the card, not in the match files or the log, and not in the agent's interface or
-  the remote control's replies. The latitude there is rounded to 0.1°, about 11 km.
+- The exact position is on its own page and nowhere else: not kept on the card, not in the match files or the log, and not
+  in the agents' interface or the remote control's replies (a picture of that page, asked for with `snap`, shows it). The latitude there is rounded to 0.1°, about 11 km.
 - A service that keeps places (4 to 6) asks for its own decision on this.
-
-## Built without the module
-
-- **Now:** the reader, on a PC, fed recorded and made-up streams: a cold start, a good fix, the confident bad one above,
-  a jammed one, a stream cut in the middle, silence. The rules of who wins (the Kestrel, typed, the module). The Weather
-  page's pictures. On the Tab5, `gnss pretend <lat> <accuracy m>|off` and `baro pretend <hPa>|off`.
-- **Only with it:** that data arrives on G7 with the switches as delivered; the time to a first fix from the bag, with
-  the antenna in the case and out; how far a fix wanders in 10 minutes; the barometer beside the Kestrel, warm and cold;
-  whether the receiver's radio side moves the compass (with ADR-038's [commissioning](../ADR-038-station_compass/commissioning.md), step 5).
 
 ## How the station shows it works
 
+- **On the PC:** the reader fed made-up streams: a good fix, a confident bad one, a jammed one, a stream cut in the
+  middle, bytes lost.
+- **Indoors:** bytes arrive, and the page says "No position yet", or a right one; never a wrong one.
+- **The barometer** beside the Kestrel's pressure: within 3 hPa.
+- **Outdoors after a night, Wi-Fi off:** the line green within two minutes, the latitude in Weather, the clock right.
+- **Off:** no more messages within a second; on again, back within ten. The compass reads the same either way, which also
+  says whether the receiver's radio moves it.
+- **In the closed case,** the antenna in its pocket: the same accuracy as out of it, or what it costs, written down.
 - With no module, every page as before.
-- With no Kestrel and Wi-Fi off, the station switched on outdoors after a night: latitude and time there within two
-  minutes, the pressure at once.
-- The pressure within 3 hPa of the Kestrel's over a day in the case.
-- Indoors: "No position yet", or a right one; never a wrong one.
-- Searched for the exact position after a day's use: not on the card, in the log or in the agent's interface.
+- Searched for the exact position after a day's use: not on the card, in the log or in the agents' interface.
 
 ## Not in this ADR
 

@@ -9,7 +9,9 @@
  *              "at": "08:36"}, "compass": {"north_deg": 310 (the yaw's zero, a bearing), "field_ut": 51, "calibrated_ut":
  *              48 (absent: not calibrated), "accuracy": 3} (only with the GNSS module), "cal": {"step": 2 (st_cal_step_t),
  *              "percent": 40, "moved": false, "field_ut": 53, "spread_ut": 0.3} (its routine), "motion": {"from":
- *              "the GNSS module", "problem": "set its switch to 0x69"}, "keyboard": true, "settings": {"match": "...",
+ *              "the GNSS module", "problem": "set its switch to 0x69"}, "gnss": {"state": "fix" ("searching", "silent",
+ *              "off"), "used": 14, "seen": 22, "latitude_deg": -45.01234, "longitude_deg": 169.01234, "height_m": 42,
+ *              "error_m": 3.9, "time": "10:42:07", "pressure_hpa": 1004.6} (only with the GNSS module), "keyboard": true, "settings": {"match": "...",
  *              "rifle": "..."}}
  */
 #include <math.h>
@@ -255,6 +257,43 @@ st_compass_t st_platform_compass(void) {
     return c;
 }
 
+st_gnss_t st_platform_gnss(void) {
+    st_gnss_t g = {0};
+    const cJSON *o = get("gnss", NULL);
+    if (cJSON_IsObject(o)) {
+        static const char *const STATES[] = {"off", "silent", "searching", "fix"};
+        const char *state = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(o, "state"));
+        const char *at = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(o, "time"));
+        for (int i = 0; i < 4; i++) {
+            g.state = state && strcmp(state, STATES[i]) == 0 ? (st_gnss_state_t)i : g.state;
+        }
+        g.fitted = true;
+        g.on = g.state != ST_GNSS_OFF;
+        g.seen = g.state < ST_GNSS_SEARCHING ? 0 : (int)cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "seen"));
+        if (g.state == ST_GNSS_FIX) {
+            g.used = (int)cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "used"));
+            g.latitude_deg = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "latitude_deg"));
+            g.longitude_deg = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "longitude_deg"));
+            g.height_m = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "height_m"));
+            g.error_m = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(o, "error_m"));
+            st_copy(g.time, sizeof g.time, at);
+        }
+    }
+    return g;
+}
+
+void st_platform_set_gnss(bool on) {
+    cJSON *o = obj("gnss");
+    cJSON_DeleteItemFromObjectCaseSensitive(o, "state");
+    cJSON_AddStringToObject(o, "state", on ? "fix" : "off");
+}
+
+bool st_platform_module_value(st_weather_value_t which, double *out) {
+    const cJSON *v = get("gnss", which == ST_W_PRESSURE ? "pressure_hpa" : which == ST_W_LATITUDE ? "latitude_deg" : "-");
+    *out = cJSON_IsNumber(v) ? round(v->valuedouble * 10) / 10 : 0;
+    return cJSON_IsNumber(v);
+}
+
 st_north_t st_platform_north(void) {
     st_north_t n = {0};
     const cJSON *o = get("north", NULL);
@@ -352,6 +391,7 @@ st_weather_t st_platform_weather(void) {
             w.value[i] = typed;
         }
     }
+    st_weather_from_module(&w);
     return w;
 }
 

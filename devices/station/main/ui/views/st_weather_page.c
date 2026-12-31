@@ -2,7 +2,7 @@
  * 35.4 Weather and wind, in 35.18's frame: where the weather comes from, its values, and the wind of the last ten
  * minutes, from which the wind in use is taken over the window picked. By hand, a value is typed where it stands, or on
  * the numpad while the keyboard is missing; Enter keeps it and goes to the next. Deleted whole, the
- * value is not known again.
+ * value is not known again, or the GNSS module's where it gives one (35.35).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,7 +61,7 @@ static void source_tap(void *arg) {
 
 /* By hand every value is typed; with the Kestrel only the latitude, when the Kestrel gives none */
 static bool typable(const st_weather_t *wx, int i) {
-    return !wx->kestrel || (i == ST_W_LATITUDE && (wx->by_hand[i] || !wx->known[i]));
+    return !wx->kestrel || (i == ST_W_LATITUDE && (wx->by_hand[i] || wx->by_module[i] || !wx->known[i]));
 }
 
 static bool signed_value(int i) {
@@ -182,7 +182,8 @@ static void value(lv_obj_t *scr, const st_weather_t *wx, int i, int x, int y, in
     char number[16], num[16], unit[12], name[40];
     open_number(wx, i, number, sizeof number);
     value_words(i, number, num, sizeof num, unit, sizeof unit);
-    snprintf(name, sizeof name, "%s%s", NAMES[i], wx->kestrel && wx->by_hand[i] ? " \xe2\x80\xa2 by hand" : "");
+    snprintf(name, sizeof name, "%s%s", NAMES[i], wx->kestrel && wx->by_hand[i] ? " \xe2\x80\xa2 by hand" :
+             !wx->by_module[i] ? "" : i == ST_W_LATITUDE ? " \xe2\x80\xa2 GNSS" : " \xe2\x80\xa2 barometer");
     bool typing = s_w.field == i && (s_w.pad_up || st_platform_keyboard());
     if (!typable(wx, i)) {
         char v[32];
