@@ -40,6 +40,7 @@ MX, MY, BACK = 27.0, 13.0, -12.0        # the module's corner on the Tab5; the T
 # ---- the module, bare ------------------------------------------------------------------------------------------------
 TOP = 3.5               # the board's outer face over the Tab5's back, plugged in without a frame (the owner, measured)
 BOARD = 1.0             # its thickness (the owner, measured)
+ON_FRAME = 3.8          # the same, on the printed frame (the owner, measured): a layer more than drawn
 GAP = TOP - BOARD       # what the frame fills; the drawing's header stands 2.5 off the board too
 EDGE = (1.85, 52.15)    # the board's outline, both ways (drawing)
 CUTOUT = (11.95, 33.0, 29.93)           # x0, y0, x1: open to the top edge (drawing)
@@ -437,8 +438,12 @@ def check(f):
 
     print('\nThe case')
     cover, housing = solids(HERE / 'case_back_cover_asa.step')[0], solids(HERE / 'case_front_housing_asa.step')[0]
-    stands = {'frame': f, **a, **m, **{f"{n}'s head": h for n, (h, _) in screw.items()},
-              'an M3 head in the fourth corner': rod(49, 49, THICK + BOARD, 5.5, 3.0), 'the plug as near as it could be': plug(TIGHT[0])}
+    # The board, and the M3 heads on it, as high as the printed frame holds them
+    high = module(lift=ON_FRAME - BOARD)
+    heads = {f"{n}'s head": moved(h, 0, 0, THICK + BOARD - ON_FRAME) if 'M3' in n else h for n, (h, _) in screw.items()}
+    clear(a['SMA socket'], high['board'], "the SMA's sleeve and the board on the printed frame", 0.15)
+    stands = {'frame': f, **a, **high, **heads,
+              'an M3 head in the fourth corner': rod(49, 49, ON_FRAME, 5.5, 3.0), 'the plug as near as it could be': plug(TIGHT[0])}
     for name, part in stands.items():
         clear(part, cover, f'{name} and the back cover', 0.25)
         clear(part, housing, f'{name} and the front housing', 0.25)

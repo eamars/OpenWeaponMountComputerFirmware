@@ -132,7 +132,8 @@ For a measurement on a real Tab5, keyboard and module:
 In its plastic frame the module does not lie flat on the Tab5, as this model first had it: its header's block stands 2.5
 off the board and stops at the Tab5's back, so the module was too tall for the case. The owner took the plastic frame
 off. Measured by the owner: the bare board's outer face is 3.5 off the Tab5's back, the board is 1.0 thick, and the
-board's own lead is about 38 from its small plug to the SMA socket's flange.
+board's own lead is about 38 from its small plug to the SMA socket's flange. On the printed frame the board's outer face is
+3.8 off, 0.2 more than drawn, and the module still works; the case leaves room for that.
 
 `gnss_frame.py` draws a printed frame, 2.6 thick, that fills the space under the board and holds the SMA socket. It is
 drawn with OpenCASCADE from Python (`cadquery-ocp`, and `vtk` for the picture), not in Fusion, and checks its own fit against the Tab5 and the battery of `station_parts.step` and against the case.

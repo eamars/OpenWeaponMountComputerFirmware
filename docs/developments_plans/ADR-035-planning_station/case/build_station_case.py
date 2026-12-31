@@ -55,6 +55,7 @@ BLOCK_GAP = 0.2         # the back cover's block to the housing's walls (printed
 BACK_GAP = 0.2          # the block's top to the kit's back, outside the lands
 BATTERY_GAP = 0.6       # round the battery (its drawing: ±0.2)
 GNSS_GAP = 0.3          # round the GNSS module
+GNSS_FLOOR = -20.4      # its pocket's floor: 0.5 behind the board's stacking socket, on the frame as printed
 TONGUE_GAP = 0.2        # the tongue in its groove, a side
 BUTTON_GAP = 0.0        # the power button's inner face to the Tab5's button: just touching, no dead travel
 BUTTON_CLEAR = 0.3      # the wall's recess round the Tab5's button, a side
@@ -442,7 +443,7 @@ def back_cover():
     # into another or through the block's face runs on past it by its corner radius, so its walls meet that face square (filleted
     # after) and not at the end of a corner's arc, which leaves a knife edge.
     gg, bg = GNSS_GAP, BATTERY_GAP
-    prism(c, 'GNSS pocket', 'z', -20.0, top + 0.1, [rect(27 - gg, 13 - gg, 81 + gg + 5 + gg, 67 + gg, 5 + gg)], CUT,
+    prism(c, 'GNSS pocket', 'z', GNSS_FLOOR, top + 0.1, [rect(27 - gg, 13 - gg, 81 + gg + 5 + gg, 67 + gg, 5 + gg)], CUT,
           [b])   # its right end inside the battery's pocket
     # Behind the keyboard: the antenna in its own pocket, its plug and the coiled cable in one open room, so that the
     # plug can be screwed on before the cover goes on and the cable finds its place as it closes. Both open to the kit.
