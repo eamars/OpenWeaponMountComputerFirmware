@@ -443,7 +443,7 @@ static void cmd_motion(int argc, char **argv) {
         reply("@err motion no_sensor");
         return;
     }
-    char raw[220];
+    char raw[280];
     st_board_motion_raw(raw, sizeof raw);
     reply("@ok motion %s", raw);
 }

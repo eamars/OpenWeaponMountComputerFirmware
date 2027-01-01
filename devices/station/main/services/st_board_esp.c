@@ -550,7 +550,7 @@ static bmi270_handle_t *s_imu;
 
 static bool tab5_start(void) {
     bmi270_driver_config_t cfg = {.addr = BMI270_I2C_ADDRESS_L, .interface = BMI270_USE_I2C, .i2c_bus = s_bus};
-    if (bmi270_create(&cfg, &s_imu) != ESP_OK) {
+    if (!s_imu && bmi270_create(&cfg, &s_imu) != ESP_OK) {
         return false;
     }
     bmi270_config_t run = {.acce_odr = BMI270_ACC_ODR_100_HZ, .acce_range = BMI270_ACC_RANGE_2_G,
@@ -702,12 +702,19 @@ static st_motion_t s_motion;                                /* as of the last st
 static void motion_step(void) {
     static st_motion_t now;                                 /* the board task's */
     static unsigned run;
+    const bool turning = now.cal.step == ST_CAL_DOOR;
     st_motion_step(esp_timer_get_time() / 1000, &now);
     taskENTER_CRITICAL(&s_mlock);
     s_motion = now;
     taskEXIT_CRITICAL(&s_mlock);
     if (now.beep) {
         st_platform_beep(2000, 80);
+    }
+    if (turning && now.cal.step > ST_CAL_DOOR) {
+        static const char *const IS[] = {"pass", "strong", "not settled", "not steady", "restarted", "weak"};
+        ESP_LOGI(TAG, "compass judged: %s, field %.1f uT, spread %.2f uT, angle to gravity %.1f deg",
+                 IS[now.cal.step - ST_CAL_PASS], (double)now.cal.cal.field_ut, (double)now.cal.cal.spread_ut,
+                 (double)now.cal.dip_deg);
     }
     if (now.attitude.run != run) {
         run = now.attitude.run;
@@ -762,20 +769,22 @@ void st_platform_cal_end(void) {
 
 void st_board_motion_raw(char *out, size_t len) {
     const st_motion_t m = motion_now();
+    char own[48] = "";
+    st_platform_setting(SOURCES[TAB5].zero, own, sizeof own);
     snprintf(out, len, "source=%s acc=%.3f,%.3f,%.3f g gyro=%.2f,%.2f,%.2f dps zero=%.2f,%.2f,%.2f incl=%.1f yaw=%.1f "
-             "calibrating=%d run=%u", m.source[0] ? m.source : "none", (double)m.acc[0], (double)m.acc[1],
+             "calibrating=%d run=%u own_zero=%s", m.source[0] ? m.source : "none", (double)m.acc[0], (double)m.acc[1],
              (double)m.acc[2], (double)m.gyro[0], (double)m.gyro[1], (double)m.gyro[2], (double)m.zero[0],
              (double)m.zero[1], (double)m.zero[2], m.attitude.inclination_deg, m.attitude.yaw_deg, (int)m.zeroing,
-             m.attitude.run);
+             m.attitude.run, own[0] ? own : "none");
 }
 
 void st_board_compass_raw(char *out, size_t len) {
     const st_motion_t m = motion_now();
     const st_compass_t *c = &m.compass;
     snprintf(out, len, "fitted=%d upright=%d calibrated=%d calibrated_ut=%.1f accuracy=%d field_ut=%.1f bearing=%.1f%s "
-             "mag=%.2f,%.2f,%.2f uT step=%d percent=%d spread_ut=%.2f problem=%s", c->fitted, c->upright, c->calibrated,
+             "mag=%.2f,%.2f,%.2f uT step=%d percent=%d spread_ut=%.2f dip_deg=%.1f problem=%s", c->fitted, c->upright, c->calibrated,
              c->calibrated_ut, c->accuracy, c->field_ut, c->bearing_deg, c->bearing_known ? "" : "?", (double)m.mag[0],
-             (double)m.mag[1], (double)m.mag[2], (int)m.cal.step, m.cal.percent, (double)m.cal.cal.spread_ut,
+             (double)m.mag[1], (double)m.mag[2], (int)m.cal.step, m.cal.percent, (double)m.cal.cal.spread_ut, (double)m.cal.dip_deg,
              s_gnss_problem[0] ? s_gnss_problem : "none");
 }
 

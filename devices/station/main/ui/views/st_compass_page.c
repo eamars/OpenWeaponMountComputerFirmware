@@ -64,6 +64,29 @@ static void words(lv_obj_t *scr, const char *is) {
     st_text(scr, ST_CONTENT_X + 20, WORDS_Y, ST_CONTENT_W - 40, is, ST_VALUE, st_c->ink, LV_TEXT_ALIGN_LEFT, 0);
 }
 
+/* Why it is not kept, and what to do about it */
+static const char *why(const st_cal_t *cal, char *t, size_t len) {
+    switch (cal->step) {
+    case ST_CAL_STRONG: return "Move away from metal.";
+    case ST_CAL_RESTARTED: return "It restarted before it was done.";
+    case ST_CAL_WEAK:
+        snprintf(t, len, "%.0f \xc2\xb5T, weaker than the Earth's own field. Move away from metal.", (double)cal->cal.field_ut);
+        return t;
+    case ST_CAL_UNSTEADY:
+        snprintf(t, len, "The field changed by %.1f \xc2\xb5T (limit %.1f) as it turned. Move away from metal.",
+                 (double)cal->cal.spread_ut, (double)ST_COMPASS_STEADY_UT);
+        return t;
+    default:
+        if (cal->dip_deg <= 0) {
+            return "Turn it all the way round each time, a little slower.";
+        }
+        snprintf(t, len, "The compass and motion sensor disagree by %.0f\xc2\xb0. Try once more, slower. The same again is "
+                 "a fault, not your turning.",
+                 (double)cal->dip_deg);
+        return t;
+    }
+}
+
 static void build_steps(lv_obj_t *scr, const st_cal_t *cal) {
     static const char *const TITLES[] = {"Set it down", "Steering wheel", "Somersault", "Revolving door"};
     static const char *const COUNTS[] = {"Still", "1 of 3", "2 of 3", "3 of 3"};
@@ -89,7 +112,7 @@ static void build(lv_obj_t *scr, int arg) {
     st_nav_watch(scr, cal_now, 100);
     const st_cal_t cal = st_platform_cal();
     const st_compass_t c = st_platform_compass();
-    char kept[32] = "Not calibrated", t[48];
+    char kept[32] = "Not calibrated", t[160];
     if (turning(cal.step)) {
         build_steps(scr, &cal);
         return;
@@ -112,7 +135,7 @@ static void build(lv_obj_t *scr, int arg) {
         return;
     }
     const bool strong = cal.step == ST_CAL_STRONG, pass = cal.step == ST_CAL_PASS;
-    st_frame(scr, pass ? "Pass" : strong ? "Strong field" : cal.step == ST_CAL_UNSTEADY ? "Not steady" :
+    st_frame(scr, pass ? "Pass" : strong ? "Strong field" : cal.step == ST_CAL_WEAK ? "Weak field" : cal.step == ST_CAL_UNSTEADY ? "Not steady" :
              cal.step == ST_CAL_RESTARTED ? "Sensor restarted" : "Did not settle", ST_FRAME_BACK);
     if (pass || strong) {
         snprintf(t, sizeof t, "Field \xe2\x80\xa2 steady to %.1f \xc2\xb5T", (double)cal.cal.spread_ut);
@@ -125,10 +148,7 @@ static void build(lv_obj_t *scr, int arg) {
     }
     st_value_box(scr, ST_CONTENT_X, ST_BODY_Y, ST_LIST_W, "Compass", strong ? "Not saved yet" : c.calibrated ?
                  "Old calibration kept" : "Not calibrated");
-    words(scr, strong ? "Move away from metal." :
-          cal.step == ST_CAL_UNSTEADY ? "The field changed as it turned. Move away from metal." :
-          cal.step == ST_CAL_RESTARTED ? "It restarted before it was done." :
-          "Turn it all the way round each time, a little slower.");
+    words(scr, why(&cal, t, sizeof t));
     if (strong) {
         st_on_tap(st_action(scr, 0, 2, "Save", NULL, false), save_tap, NULL);
     }

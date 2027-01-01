@@ -41,7 +41,7 @@ void st_motion_step(int64_t ms, st_motion_t *out);
 
 typedef enum {
     ST_MOTION_ZERO,                         /* the gyroscope's zero, held still for 2 s */
-    ST_MOTION_CAL,                          /* the compass's routine, from its start */
+    ST_MOTION_CAL,                          /* the compass's routine, from its start; the zero of the sensor behind too */
     ST_MOTION_CAL_SAVE,                     /* keep what it found in a strong field */
     ST_MOTION_CAL_END,                      /* the routine left */
     ST_MOTION_PRETEND_OFF,

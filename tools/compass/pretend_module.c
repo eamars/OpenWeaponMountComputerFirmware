@@ -50,7 +50,7 @@ static void measure(void) {
         return;
     }
     /* the station's frame to the chip's: gnss_module.c's tables, the other way */
-    const float chip[3] = {-s_field[0], s_field[1], -s_field[2]};
+    const float chip[3] = {-s_field[0], -s_field[1], s_field[2]};
     s_time++;
     for (int i = 0; i < 2; i++) {
         const float raw = chip[i] * 16 * 32 / 186 + (float)(s_time % 3) * 0.4f;     /* its last bit is never quiet */

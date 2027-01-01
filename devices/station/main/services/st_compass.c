@@ -15,13 +15,11 @@
 #define QUIET_MS 300
 #define EARTH_MIN_UT 20.0f
 #define EARTH_MAX_UT 80.0f
-#define STEADY_UT 5.0f
 #define MIN_READINGS 40                     /* 2 s of them */
 /* ... and what stands for the unit's sensor being sure of itself: the spread (ADR-038's table), and the field keeping its
  * angle to gravity all the way round, which it does not when the two chips are not read the same way round */
 #define HIGH_UT 1.0f
-#define MEDIUM_UT 2.5f
-#define DIP_DEG 15.0
+#define DIP_DEG 15.0f
 
 /* ---- the fit ----------------------------------------------------------------------------------------------------- */
 
@@ -197,7 +195,7 @@ bool st_compass_bearing(const float mag[3], const float up[3], double *deg) {
 }
 
 int st_compass_accuracy(const st_compass_cal_t *cal) {
-    return !cal->known ? 0 : cal->spread_ut <= HIGH_UT ? 3 : cal->spread_ut <= MEDIUM_UT ? 2 : 1;
+    return !cal->known ? 0 : cal->spread_ut <= HIGH_UT ? 3 : cal->spread_ut <= ST_COMPASS_STEADY_UT ? 2 : 1;
 }
 
 void st_compass_words(const st_compass_cal_t *cal, char *out, size_t len) {
@@ -279,15 +277,16 @@ static double dip_spread(const st_compass_cal_t *cal) {
     return sqrt(fmax(0, squares / s_n - sum / s_n * sum / s_n));
 }
 
-/* Once, after the third turn, in the unit's order: a strong field, not settled, not steady */
-static st_cal_step_t judged(st_compass_cal_t *cal) {
-    const bool fits = s_kept && s_n >= MIN_READINGS && st_compass_fit((const float (*)[3])s_kept->mag, s_n, cal);
-    if (!fits) {
+/* Once, after the third turn. The place first, then the turning: metal spoils the angle to gravity as well, and turning
+ * again beside it would not help */
+static st_cal_step_t judged(st_cal_t *c) {
+    st_compass_cal_t *cal = &c->cal;
+    if (!s_kept || s_n < MIN_READINGS || !st_compass_fit((const float (*)[3])s_kept->mag, s_n, cal)) {
         return ST_CAL_UNSETTLED;
     }
-    return cal->field_ut > EARTH_MAX_UT ? ST_CAL_STRONG : cal->field_ut < EARTH_MIN_UT || dip_spread(cal) > DIP_DEG ?
-           ST_CAL_UNSETTLED : cal->spread_ut >= STEADY_UT ? ST_CAL_UNSTEADY : cal->spread_ut > MEDIUM_UT ?
-           ST_CAL_UNSETTLED : ST_CAL_PASS;
+    c->dip_deg = (float)dip_spread(cal);
+    return cal->field_ut > EARTH_MAX_UT ? ST_CAL_STRONG : cal->field_ut < EARTH_MIN_UT ? ST_CAL_WEAK :
+           cal->spread_ut > ST_COMPASS_STEADY_UT ? ST_CAL_UNSTEADY : c->dip_deg > DIP_DEG ? ST_CAL_UNSETTLED : ST_CAL_PASS;
 }
 
 /* On a table and nowhere else: a hand, however steady, turns it by more than this */
@@ -344,7 +343,7 @@ bool st_cal_step(st_cal_t *c, const st_cal_reading_t *r) {
     }
     next(c, c->step + 1, r->ms);
     if (c->step == ST_CAL_PASS) {
-        c->step = judged(&c->cal);
+        c->step = judged(c);
     }
     return true;
 }

@@ -23,6 +23,15 @@ static st_compass_cal_t s_pretend_cal;          /* the pretend one's, never kept
 static float s_still_sum[3];
 static int s_still_n;
 
+/* The sensor behind the one in use, its zero taken in the routine's set-down too: started once the station has lain still
+ * for a while, as starting one takes the board 0.4 s, in which a turn would be missed */
+#define SPARE_PERCENT 30
+#define SPARE_SKIP 10                           /* its first readings, 0.2 s */
+#define SPARE_MIN 50
+static float s_spare_sum[3];
+static int s_spare_n, s_spare_percent;
+static enum { SPARE_OFF, SPARE_ON, SPARE_SILENT } s_spare;
+
 /* The yaw's zero as a bearing, by the compass: each new reading's, over the last second (compass_sim.py: 2 readings of
  * a hand that sways would be 3 degrees worse) */
 static float s_north[SECOND][2];
@@ -54,9 +63,10 @@ static void started(void) {
     s_now.attitude = (st_attitude_t){.run = s_now.attitude.run + 1};
     s_now.compass = (st_compass_t){.fitted = has_compass()};
     s_now.source = s_at == s_n ? "" : s_pretending ? "a pretend GNSS module" : s_sources[s_at].name;
-    if (s_now.cal.step >= ST_CAL_STILL && s_now.cal.step <= ST_CAL_DOOR) {
-        s_now.cal.step = ST_CAL_RESTARTED;
+    if ((s_now.cal.step >= ST_CAL_STILL && s_now.cal.step <= ST_CAL_DOOR) || s_now.cal.step == ST_CAL_STRONG) {
+        s_now.cal.step = ST_CAL_RESTARTED;      /* what waits for Save too: it is not this sensor's */
     }
+    s_spare_n = 0;
     s_fails = s_still_n = s_north_n = s_north_at = 0;
     s_last_ms = s_mag_ms = 0;
     s_now.zeroing = false;
@@ -73,6 +83,7 @@ static void started(void) {
 static void take_from(int i) {
     for (s_at = i; s_at < s_n && !s_sources[s_at].start(); s_at++) {
     }
+    s_spare = SPARE_OFF;
     started();
 }
 
@@ -140,12 +151,16 @@ static void pretend_field(const float up[3], const float w[3], float dt, float m
 
 /* ---- a reading ---------------------------------------------------------------------------------------------------- */
 
-static void keep_zero(const float zero[3]) {
+static void store_zero(const char *name, const float zero[3]) {
     char words[48];
-    memcpy(s_zero, zero, sizeof s_zero);
     snprintf(words, sizeof words, "%.3f %.3f %.3f", (double)zero[0], (double)zero[1], (double)zero[2]);
+    st_platform_set_setting(name, words);
+}
+
+static void keep_zero(const float zero[3]) {
+    memcpy(s_zero, zero, sizeof s_zero);
     if (!s_pretending) {
-        st_platform_set_setting(s_sources[s_at].zero, words);
+        store_zero(s_sources[s_at].zero, zero);
     }
 }
 
@@ -203,11 +218,41 @@ static void compass_step(int64_t ms, const float up[3], const float *mag) {
     c->bearing_deg = fmod((double)(atan2f(s, k) * 180 / PI) + s_now.attitude.yaw_deg + 720, 360);
 }
 
+static void spare_step(void) {
+    const int percent = s_now.cal.percent;
+    float a[3], g[3], m[3];
+    bool mag_new;
+    if (percent < s_spare_percent || percent < SPARE_PERCENT) {         /* moved, or another routine: from its start */
+        s_spare_n = 0;
+        memset(s_spare_sum, 0, sizeof s_spare_sum);
+    }
+    s_spare_percent = percent;
+    if (s_at + 1 >= s_n || percent < SPARE_PERCENT) {
+        return;
+    }
+    if (s_spare == SPARE_OFF) {
+        s_spare = s_sources[s_at + 1].start() ? SPARE_ON : SPARE_SILENT;
+    }
+    if (s_spare == SPARE_ON && s_sources[s_at + 1].read(a, g, m, &mag_new) && ++s_spare_n > SPARE_SKIP) {
+        for (int i = 0; i < 3; i++) {
+            s_spare_sum[i] += g[i];
+        }
+    }
+}
+
+static void spare_save(void) {
+    const float n = (float)(s_spare_n - SPARE_SKIP);
+    if (n >= SPARE_MIN) {
+        store_zero(s_sources[s_at + 1].zero, (const float[3]){s_spare_sum[0] / n, s_spare_sum[1] / n, s_spare_sum[2] / n});
+    }
+}
+
 /* The routine: what it has learnt is the calibration once it passes, or the shooter keeps it in a strong field */
 static void cal_save(void) {
     char words[128];
     s_cal = s_now.cal.cal;
     keep_zero(s_now.cal.zero);
+    spare_save();
     if (s_pretending) {
         s_pretend_cal = s_cal;
     } else {
@@ -239,6 +284,8 @@ static void asked(void) {
     }
     if (ask(ST_MOTION_CAL) && has_compass()) {
         st_cal_begin(&s_now.cal);
+        s_spare_n = 0;
+        s_spare = s_spare == SPARE_SILENT ? SPARE_OFF : s_spare;        /* asked again */
     }
     if (ask(ST_MOTION_PRETEND_OFF) && s_pretending) {
         s_pretending = false;
@@ -305,6 +352,9 @@ void st_motion_step(int64_t ms, st_motion_t *out) {
         }
         if (s_now.cal.step >= ST_CAL_STILL && s_now.cal.step <= ST_CAL_DOOR) {
             s_now.beep = st_cal_step(&s_now.cal, &(st_cal_reading_t){ms, a, g, mag_new ? mag : NULL});
+            if (s_now.cal.step == ST_CAL_STILL) {
+                spare_step();
+            }
             if (s_now.cal.step == ST_CAL_PASS) {
                 cal_save();
             }

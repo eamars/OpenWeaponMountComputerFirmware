@@ -645,7 +645,7 @@ void st_platform_motion_problem(char out[32]) {
 }
 
 st_cal_t st_platform_cal(void) {
-    const cJSON *step = get("cal", "step"), *field = get("cal", "field_ut"), *spread = get("cal", "spread_ut");
+    const cJSON *step = get("cal", "step"), *field = get("cal", "field_ut"), *spread = get("cal", "spread_ut"), *dip = get("cal", "dip_deg");
     st_cal_t c = {.moved = cJSON_IsTrue(get("cal", "moved"))};
     if (cJSON_IsNumber(step)) {
         c.step = (st_cal_step_t)step->valueint;
@@ -653,6 +653,7 @@ st_cal_t st_platform_cal(void) {
         c.cal.known = true;
         c.cal.field_ut = cJSON_IsNumber(field) ? (float)field->valuedouble : 53;
         c.cal.spread_ut = cJSON_IsNumber(spread) ? (float)spread->valuedouble : 0.3f;
+        c.dip_deg = cJSON_IsNumber(dip) ? (float)dip->valuedouble : 0;
     }
     return c;
 }

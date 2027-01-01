@@ -2941,8 +2941,12 @@ def B33():
                compass_page("Strong field", ("Compass", "Not saved yet"), "Move away from metal.", field_gauge("Field", 97, "Strong"),
                             [("Save", "", False), *again])),
               ("NOT GOOD ENOUGH: THE LAST ONE STAYS",
+               compass_page("Not steady", ("Compass", "Old calibration kept"),
+                            "The field changed by 3.1 µT (limit 2.5) as it turned. Move away from metal.", acts=again)),
+              ("NOT THE PLACE, NOR MUCH THE TURNING",
                compass_page("Did not settle", ("Compass", "Old calibration kept"),
-                            "Turn it all the way round each time, a little slower.", acts=again)),
+                            "The compass and motion sensor disagree by 24°. Try once more, slower. The same again is a fault, "
+                            "not your turning.", acts=again)),
               ("A MODULE STILL SET AS M5STACK'S OWN EXAMPLE HAS IT",
                motion_framed_33("none", value_box(DX, BODY_Y + 336, DW, "GNSS module", "set its switch to 0x69"), None))]
     grid = (f'<div style="display:flex;flex-wrap:wrap;gap:28px 40px;width:1280px">'

@@ -17,13 +17,13 @@ static uint8_t s_last[BMI2_AUX_NUM_BYTES];
 
 /* The chips' axes as the station's: each of the station's, which of the chip's it is and which way. The BMI270's from a
  * published run on a Tab5 with the module (Sudrien's example, flat: its own BMI270 -0.019 -0.135 -0.974 g, the module's
- * +0.141 -0.016 -1.024 g, so a quarter turn between them); the BMM150's is taken to be the same. Neither has met a
- * module here: steps 3 and 4 of ADR-038's commissioning.md check them. tools/compass/pretend_module.c has them too */
+ * +0.141 -0.016 -1.024 g, so a quarter turn between them). The BMM150 is the other way up beside it, its y and z
+ * reversed (ADR-038's progress.md, 2027-01-01). tools/compass/pretend_module.c has them too */
 typedef struct {
     int axis, sign;
 } axis_t;
 static const axis_t BMI270_AXES[3] = {{0, -1}, {1, 1}, {2, -1}};
-static const axis_t BMM150_AXES[3] = {{0, -1}, {1, 1}, {2, -1}};
+static const axis_t BMM150_AXES[3] = {{0, -1}, {1, -1}, {2, 1}};
 
 static void turned(const axis_t axes[3], const float chip[3], float station[3]) {
     for (int i = 0; i < 3; i++) {

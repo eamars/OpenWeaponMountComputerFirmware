@@ -59,7 +59,8 @@ static double s_world[3] = {0, 24.43, 47.58};               /* Auckland (compass
 static double s_ripple;                                     /* uT: the field changing from place to place */
 static float s_acc[3], s_gyro[3], s_mag[3];
 static const float BIAS[3] = {0.4f, -0.3f, 0.2f};
-static bool s_crossed;                                      /* the two chips read different ways round */
+static bool s_crossed;                                      /* the compass chip's y and z read the wrong way, as until 2027-01-01 */
+static double s_pull;                                       /* g: outward, turned fast at arm's length */
 static int64_t s_ms = 1000;
 static st_motion_t s_is;
 static int s_beeps;
@@ -90,7 +91,7 @@ static void held(double heading, double inclination) {
 static void feel(const double w[3]) {
     double b[3], east = s_ripple * sin((double)s_ms / 170), up = s_ripple * cos((double)s_ms / 230);
     for (int i = 0; i < 3; i++) {
-        s_acc[i] = (float)(s_at[2][i] + noise(0.002));
+        s_acc[i] = (float)(s_at[2][i] + noise(0.002) + (i == 1 ? s_pull : 0));
         s_gyro[i] = (float)(w[i] + BIAS[i] + noise(0.03));
         b[i] = 0;
         for (int k = 0; k < 3; k++) {
@@ -101,9 +102,8 @@ static void feel(const double w[3]) {
     s_mag[1] = (float)(0.02 * b[0] + 1.03 * b[1] - 0.02 * b[2] + 36 + noise(0.3));
     s_mag[2] = (float)(0.98 * b[2] - 0.02 * b[1] + 18 + noise(0.3));
     if (s_crossed) {
-        const float x = s_mag[0];
-        s_mag[0] = s_mag[1];
-        s_mag[1] = -x;
+        s_mag[1] = -s_mag[1];
+        s_mag[2] = -s_mag[2];
     }
     pretend_held(s_acc, s_gyro, s_mag);
 }
@@ -149,14 +149,19 @@ static bool module_start(void) {
     return s_state == GNSS_MODULE_OK;
 }
 
+static const float OWN_BIAS[3] = {-0.25f, 0.2f, 0.15f};      /* its zero, beside the module's */
+static bool s_own_silent;
+
 static bool own_start(void) {
-    return true;
+    return !s_own_silent;
 }
 
 static bool own_read(float acc[3], float gyro[3], float mag[3], bool *mag_new) {
     (void)mag;
     memcpy(acc, s_acc, sizeof s_acc);
-    memcpy(gyro, s_gyro, sizeof s_gyro);
+    for (int i = 0; i < 3; i++) {
+        gyro[i] = s_gyro[i] - BIAS[i] + OWN_BIAS[i];
+    }
     *mag_new = false;
     return true;
 }
@@ -269,7 +274,30 @@ static void the_routine(void) {
     char cal[128] = "", zero[48] = "", own[48] = "";
     st_platform_setting("compass_cal", cal, sizeof cal);
     st_platform_setting("gyro_zero_gnss", zero, sizeof zero);
-    check(cal[0] && zero[0] && !st_platform_setting("gyro_zero", own, sizeof own), "in the settings: %s; gyroscope %s", cal, zero);
+    check(cal[0] && zero[0], "in the settings: %s; gyroscope %s", cal, zero);
+    float o[3] = {9, 9, 9};
+    check(st_platform_setting("gyro_zero", own, sizeof own) && sscanf(own, "%f %f %f", &o[0], &o[1], &o[2]) == 3 &&
+          fabsf(o[0] - OWN_BIAS[0]) < 0.02f && fabsf(o[1] - OWN_BIAS[1]) < 0.02f && fabsf(o[2] - OWN_BIAS[2]) < 0.02f,
+          "... and the station's own gyroscope, from the same set-down: %s", own);
+    st_platform_set_setting("gyro_zero", "1 2 3");
+    st_motion_ask(ST_MOTION_CAL);
+    set_down(2.5);
+    go(0, 30, 0, 1);                                        /* picked up, and put down again */
+    set_down(3.2);
+    st_platform_setting("gyro_zero", own, sizeof own);
+    check(s_is.cal.step == ST_CAL_WHEEL && strcmp(own, "1 2 3") == 0, "... nothing of it kept before a pass");
+    turns(345, 70);
+    st_platform_setting("gyro_zero", own, sizeof own);
+    sscanf(own, "%f %f %f", &o[0], &o[1], &o[2]);
+    check(s_is.cal.step == ST_CAL_PASS && fabsf(o[1] - OWN_BIAS[1]) < 0.02f, "... moved on the way, the turn is not in it: %s", own);
+    s_own_silent = true;
+    power_on(PRETEND_FITTED);
+    st_platform_set_setting("gyro_zero", "1 2 3");
+    step = routine(345, 70);
+    s_own_silent = false;
+    st_platform_setting("gyro_zero", own, sizeof own);
+    check(step == ST_CAL_PASS && strcmp(own, "1 2 3") == 0, "... it does not answer: the compass passes, its old zero kept");
+    st_platform_set_setting("gyro_zero", "0 0 0");
     power_on(PRETEND_FITTED);
     w = worst_bearing();
     check(s_is.compass.calibrated && w < 3, "switched off and on: still calibrated, within %.1f degrees", w);
@@ -281,11 +309,23 @@ static void the_routine(void) {
     check(step == ST_CAL_UNSTEADY, "the field changing by 10 uT: Not steady (%.1f uT)", (double)s_is.cal.cal.spread_ut);
     s_ripple = 4.5;
     step = routine(345, 70);
-    check(step == ST_CAL_UNSETTLED, "by 4.5 uT: Did not settle (%.1f uT)", (double)s_is.cal.cal.spread_ut);
+    check(step == ST_CAL_UNSTEADY, "by 4.5 uT: the same (%.1f uT)", (double)s_is.cal.cal.spread_ut);
     s_ripple = 0;
     s_crossed = true;
-    check(routine(345, 70) == ST_CAL_UNSETTLED, "the two chips read different ways round: Did not settle");
+    step = routine(345, 70);
+    check(step == ST_CAL_UNSETTLED && s_is.cal.dip_deg > 15, "the compass chip's y and z the wrong way: Did not settle, by %.0f degrees",
+          (double)s_is.cal.dip_deg);
     s_crossed = false;
+    s_pull = 0.45;
+    step = routine(345, 70);
+    check(step == ST_CAL_PASS, "turned fast at arm's length, 0.45 g outward: a pass, %.0f degrees apart", (double)s_is.cal.dip_deg);
+    s_pull = 0;
+    s_world[1] *= 0.3;
+    s_world[2] *= 0.3;
+    step = routine(345, 70);
+    check(step == ST_CAL_WEAK, "a third of the field: Weak field, %.0f uT", (double)s_is.cal.cal.field_ut);
+    s_world[1] /= 0.3;
+    s_world[2] /= 0.3;
     st_platform_setting("compass_cal", own, sizeof own);
     s_world[1] *= 2;
     s_world[2] *= 2;
@@ -338,6 +378,22 @@ static void the_module(void) {
     pretend_stops_after(0);
     go(0, 0, 50, 1);
     check(s_is.cal.step == ST_CAL_RESTARTED, "... in the routine: Sensor restarted");
+    power_on(PRETEND_FITTED);
+    s_world[1] *= 2;
+    s_world[2] *= 2;
+    st_platform_set_setting("gyro_zero", "1 2 3");
+    const st_cal_step_t strong = routine(345, 70);
+    s_world[1] /= 2;
+    s_world[2] /= 2;
+    pretend_stops_after(0);
+    go(0, 0, 0, 0.3);
+    st_motion_ask(ST_MOTION_CAL_SAVE);
+    go(0, 0, 0, 0.1);
+    char own[48] = "";
+    st_platform_setting("gyro_zero", own, sizeof own);
+    check(strong == ST_CAL_STRONG && s_is.cal.step == ST_CAL_RESTARTED && strcmp(own, "1 2 3") == 0,
+          "... with a strong field waiting for Save: the same, nothing kept");
+    st_platform_set_setting("gyro_zero", "0 0 0");
     power_on(PRETEND_FITTED);
     run = s_is.attitude.run;
     pretend_compass_stops(true);

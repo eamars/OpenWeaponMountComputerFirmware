@@ -1,10 +1,10 @@
 # ADR-038: commissioning the GNSS module
 
 For whoever has M5Stack's GNSS module, the owner's Tab5 and the owner's hands. The code is all there
-([what is built](progress.md)); no module has ever met it. The ADR was closed that way by the owner, 2026-12-29.
+([what is built](progress.md)); the first module is on the owner's Tab5 since 2026-12-31, not commissioned yet. The ADR was closed that way by the owner, 2026-12-29.
 
-**Until step 4 is passed, do not aim with the module on.** Which way its axes point is taken from one published run, and
-a wrong one gives wrong directions without a word.
+**Until step 4 is passed, do not aim with the module on.** Which way its axes point was wrong once already, and a
+wrong one gives wrong directions without a word.
 
 ## Before you start
 
@@ -76,7 +76,7 @@ so one number of `mag` changes by twice that, whatever the station's own iron ad
 
 - [ ] All three, within 15 µT. (North of the equator the field points down: about as much, and minus.)
 
-Wrong: `BMM150_AXES`. It is taken to be as the BMI270's; nothing yet says so. -95 is a sign; another of the three numbers
+Wrong: `BMM150_AXES`, put right once from a few poses ([progress](progress.md#the-first-module-2027-01-01)). -95 is a sign; another of the three numbers
 changing instead is another axis.
 
 **After a change to either table,** the pretend module's opposite of it too (`pretend_module.c`: `measure()` for the
@@ -103,7 +103,8 @@ Charging is expected to: the page says "Unplug the charger". Calibrating again f
 - [ ] `compass` after each: `accuracy` 2 or 3, `calibrated_ut` 53 to 59 (Auckland 53, Christchurch 57).
 - [ ] The same landmark after each: within 5° of each other.
 
-"Did not settle" every time: the two chips' axes disagree; steps 3 and 4 again. If the axes are right and good turns
+"Did not settle" with the same angle every time: the two chips' axes disagree; steps 3 and 4 again. The log has each verdict
+with its numbers (`compass judged`), and `compass` the last one's (`spread_ut`, `dip_deg`). If the axes are right and good turns
 fail, its limits are at the top of `st_compass.c`. They come from the simulation, so the hand's runs decide.
 
 ### 7. Landmarks

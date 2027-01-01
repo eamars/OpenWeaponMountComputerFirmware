@@ -46,6 +46,27 @@ A throw-away build with a module that turned by itself, was calibrated on the re
 
 Then the station as it was, its stage and its settings put back.
 
+## The first module, 2027-01-01
+
+The owner's two calibrations both ended in "Did not settle". Two reasons, and the screen told neither:
+
+| What | How it is known |
+|---|---|
+| **The compass chip's y and z were read the wrong way**, so no calibration could pass | Flat and upright, 6 readings of two days: one offset fits them to 38 µT as it was, to 4 µT with the two reversed. M5Stack's own library reverses the same two for this pair of chips on the CoreS3. On the PC the old table gives 39° between the chips, 15° being the limit |
+| **The field changed by 3.1 µT as it turned**, over the 2.5 allowed; the axes make no difference to it | `spread_ut` of the second one, still in the station |
+
+- **Fixed:** `BMM150_AXES`, and the pretend module's.
+- **The screen says why:** five causes had one title and "a little slower". Turning is not what parts the chips: 0.45 g
+  outward all the way round makes 4° of it (`compass_check.py`).
+- **Both zeros from one set-down** (the owner): the Tab5's own sensor is started once the station has lain still 0.9 s, and its
+  zero kept with a pass. On the Tab5: it started in the set-down, which still ended by itself, and leaving kept nothing.
+- **Seen:** with the module's zero never taken, the yaw went 5.6° in 11 minutes on a table, the compass still at 2°.
+- **Then it passed,** by the owner's hand: 56.4 µT (within 1 of the Earth's there), spread 1.85 µT, so accuracy Medium,
+  and the two chips 5.6° apart all the way round, where the old axes give 39. Both zeros kept: the module's 0.05 -0.10
+  -0.04, the Tab5's own 0.17 -0.19 0.06 degrees a second.
+- **Left:** the landmarks, and the rest of steps 3 to 8 of [commissioning.md](commissioning.md). Until then, do not
+  aim with the module on.
+
 ## Closed
 
 By the owner, 2026-12-29, with the module not expected soon. What only a module can show, and what to do about each answer,

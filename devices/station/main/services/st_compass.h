@@ -21,6 +21,9 @@ typedef struct {
     float spread_ut;            /* and how far the strength stayed from that as the station turned, RMS */
 } st_compass_cal_t;
 
+/* The most the strength may stay from it: more is no calibration (ADR-038's table of bearings) */
+#define ST_COMPASS_STEADY_UT 2.5f
+
 /* From readings all round; false when they do not make one (too few, or all of one side) */
 bool st_compass_fit(const float (*mag)[3], int n, st_compass_cal_t *out);
 
@@ -51,9 +54,10 @@ typedef enum {
     ST_CAL_DOOR,                /* a revolving door: about its long way up */
     ST_CAL_PASS,
     ST_CAL_STRONG,              /* a strong field: not kept unless the shooter says so */
-    ST_CAL_UNSETTLED,
-    ST_CAL_UNSTEADY,
+    ST_CAL_UNSETTLED,           /* the compass and the motion sensor disagree; or no calibration comes of the readings */
+    ST_CAL_UNSTEADY,            /* the field was another as it turned */
     ST_CAL_RESTARTED,           /* the sensor started again on the way */
+    ST_CAL_WEAK,                /* less than the Earth's anywhere */
 } st_cal_step_t;
 
 typedef struct {
@@ -61,6 +65,7 @@ typedef struct {
     int percent;                /* of this step */
     bool moved;                 /* set down, and moved since */
     st_compass_cal_t cal;       /* once judged */
+    float dip_deg;              /* how far the field's angle to gravity went as it turned, RMS; 0: no calibration */
     float zero[3];              /* the gyroscope's, from the set-down */
 } st_cal_t;
 
