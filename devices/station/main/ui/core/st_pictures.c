@@ -581,6 +581,10 @@ static void turn_draw(lv_event_t *e) {
         station(layer, cx, cy - 32);
         cycle(layer, cx, cy + 66, 72, 24, 160, 7);
         break;
+    case ST_TURN_STAND:                                 /* standing on a table */
+        line(layer, cx - 134, cy + 52, cx + 134, cy + 52, st_c->caption, 6, true, 0, 0);
+        station(layer, cx, cy);
+        break;
     }
 }
 

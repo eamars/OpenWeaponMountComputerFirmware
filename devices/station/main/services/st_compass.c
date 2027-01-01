@@ -230,6 +230,8 @@ static void next(st_cal_t *c, st_cal_step_t step, int64_t ms) {
     c->percent = 0;
     s_turned = 0;
     s_quiet_ms = ms + QUIET_MS;
+    s_still_ms = 0;
+    c->moved = false;
 }
 
 void st_cal_begin(st_cal_t *c) {
@@ -289,10 +291,92 @@ static st_cal_step_t judged(st_cal_t *c) {
            cal->spread_ut > ST_COMPASS_STEADY_UT ? ST_CAL_UNSTEADY : c->dip_deg > DIP_DEG ? ST_CAL_UNSETTLED : ST_CAL_PASS;
 }
 
+/* ---- the last turn ----------------------------------------------------------------------------------------------- */
+
+/* By the way it was turned, 10 degrees each, so that a rest on the way weighs no more than the rest of the turn */
+#define WAYS 36
+#define WAYS_MIN 24
+static struct {
+    float fwd, right, c, s;
+    int n;
+} s_way[WAYS];
+static int s_ways;
+static float s_fwd[3], s_right[3];          /* level, the way its back points and to the right of it: its own axes */
+
+static void round_begin(void) {
+    memset(s_way, 0, sizeof s_way);
+    s_ways = 0;
+}
+
+static void round_keep(const st_compass_cal_t *cal, const float mag[3], const float up[3]) {
+    float b[3];
+    st_compass_correct(cal, mag, b);
+    const float level = sqrtf(1 - fminf(up[2] * up[2], 0.99f));
+    for (int i = 0; i < 3; i++) {
+        s_fwd[i] = ((i == 2 ? -1.0f : 0.0f) + up[2] * up[i]) / level;
+    }
+    s_right[0] = s_fwd[1] * up[2] - s_fwd[2] * up[1];
+    s_right[1] = s_fwd[2] * up[0] - s_fwd[0] * up[2];
+    s_right[2] = s_fwd[0] * up[1] - s_fwd[1] * up[0];
+    const int i = ((int)floorf(s_turned / (360.0f / WAYS)) % WAYS + WAYS) % WAYS;
+    s_ways += s_way[i].n++ == 0;
+    s_way[i].fwd += b[0] * s_fwd[0] + b[1] * s_fwd[1] + b[2] * s_fwd[2];
+    s_way[i].right += b[0] * s_right[0] + b[1] * s_right[1] + b[2] * s_right[2];
+    s_way[i].c += cosf(s_turned * (float)PI / 180);
+    s_way[i].s += sinf(s_turned * (float)PI / 180);
+}
+
+/* The field stands still in the world as the station turns, what is fixed to it turns with it: that is taken into the
+ * offset. Only what lies level can be told so, and only that turns a bearing */
+static st_cal_step_t round_judged(st_cal_t *c) {
+    double a[9][10] = {{0}}, m[9][10] = {{0}};
+    for (int i = 0; i < WAYS; i++) {
+        const float n = (float)s_way[i].n;
+        if (n == 0) {
+            continue;
+        }
+        const double co = (double)(s_way[i].c / n), si = (double)(s_way[i].s / n);
+        const double row[2][5] = {{1, 0, co, si, (double)(s_way[i].fwd / n)}, {0, 1, -si, co, (double)(s_way[i].right / n)}};
+        for (int k = 0; k < 2; k++) {
+            for (int r = 0; r < 4; r++) {
+                for (int q = 0; q < 5; q++) {
+                    a[r][q] += row[k][r] * row[k][q] / WAYS;
+                }
+            }
+        }
+    }
+    if (!solve(a, 4)) {
+        return ST_CAL_UNSETTLED;
+    }
+    const double fwd = a[0][4], right = a[1][4], north = atan2(a[3][4], a[2][4]);
+    for (int i = 0; i < WAYS; i++) {
+        if (s_way[i].n > 0) {
+            const float n = (float)s_way[i].n;
+            const double is = -atan2((double)(s_way[i].right / n) - right, (double)(s_way[i].fwd / n) - fwd);
+            const double off = remainder(is - atan2((double)s_way[i].s, (double)s_way[i].c) + north, 2 * PI) * 180 / PI;
+            c->round_deg = fmaxf(c->round_deg, (float)fabs(off));
+        }
+    }
+    const float *s = c->cal.shape;              /* the offset is taken off before the shape */
+    const double shape[3][3] = {{(double)s[0], (double)s[3], (double)s[4]}, {(double)s[3], (double)s[1], (double)s[5]},
+                                {(double)s[4], (double)s[5], (double)s[2]}};
+    for (int i = 0; i < 3; i++) {
+        memcpy(m[i], shape[i], sizeof shape[i]);
+        m[i][3] = fwd * (double)s_fwd[i] + right * (double)s_right[i];
+    }
+    if (!solve(m, 3)) {
+        return ST_CAL_UNSETTLED;
+    }
+    for (int i = 0; i < 3; i++) {
+        c->cal.offset[i] += (float)m[i][3];
+    }
+    return c->round_deg > ST_COMPASS_ROUND_DEG ? ST_CAL_UNSTEADY : ST_CAL_PASS;
+}
+
 /* On a table and nowhere else: a hand, however steady, turns it by more than this */
 #define HAND_DPS 0.6f
-static bool still(st_cal_t *c, const st_cal_reading_t *r) {
-    bool moved = false;
+static bool still(st_cal_t *c, const st_cal_reading_t *r, bool held_so) {
+    bool moved = !held_so;
     for (int i = 0; i < 3 && s_sums > 0; i++) {
         moved |= fabsf(r->gyro[i] - s_sum[i] / (float)s_sums) > HAND_DPS;
     }
@@ -316,15 +400,51 @@ static bool still(st_cal_t *c, const st_cal_reading_t *r) {
     return true;
 }
 
+/* Stood upright, still, then turned: tipped over on the way, it is stood up again */
+static bool last_turn(st_cal_t *c, const st_cal_reading_t *r, float dt) {
+    const float g = st_compass_strength(r->acc);
+    const float up[3] = {r->acc[0] / g, r->acc[1] / g, r->acc[2] / g};
+    const bool upright = g > 0.5f && g < 1.5f && fabsf(up[1]) > 0.7f;       /* either way up: Settings, Upside down */
+    if (c->step == ST_CAL_STAND) {
+        if (!still(c, r, upright)) {
+            return false;
+        }
+        next(c, ST_CAL_ROUND, r->ms);
+        round_begin();
+        return true;
+    }
+    if (!upright) {
+        next(c, ST_CAL_STAND, r->ms);
+        c->moved = true;
+        return false;
+    }
+    for (int i = 0; i < 3; i++) {
+        s_turned -= (r->gyro[i] - c->zero[i]) * up[i] * dt;                 /* clockwise from above */
+    }
+    if (r->mag && r->ms >= s_quiet_ms) {
+        round_keep(&c->cal, r->mag, up);
+    }
+    const float done = fminf(fabsf(s_turned) * 100 / TURN_DEG, (float)s_ways * 100 / WAYS_MIN);     /* too fast: go on */
+    c->percent = done > 100 ? 100 : (int)done;
+    if (done < 100) {
+        return false;
+    }
+    next(c, round_judged(c), r->ms);
+    return true;
+}
+
 bool st_cal_step(st_cal_t *c, const st_cal_reading_t *r) {
     const float dt = s_last_ms && r->ms - s_last_ms < 200 ? (float)(r->ms - s_last_ms) / 1000 : 0;
     s_last_ms = r->ms;
     if (c->step == ST_CAL_STILL) {
-        if (still(c, r)) {
+        if (still(c, r, true)) {
             next(c, ST_CAL_WHEEL, r->ms);
             return true;
         }
         return false;
+    }
+    if (c->step == ST_CAL_STAND || c->step == ST_CAL_ROUND) {
+        return last_turn(c, r, dt);
     }
     if (c->step < ST_CAL_WHEEL || c->step > ST_CAL_DOOR) {
         return false;
@@ -343,7 +463,8 @@ bool st_cal_step(st_cal_t *c, const st_cal_reading_t *r) {
     }
     next(c, c->step + 1, r->ms);
     if (c->step == ST_CAL_PASS) {
-        c->step = judged(c);
+        const st_cal_step_t is = judged(c);
+        next(c, is == ST_CAL_PASS ? ST_CAL_STAND : is, r->ms);
     }
     return true;
 }

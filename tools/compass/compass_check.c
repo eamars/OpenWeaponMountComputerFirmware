@@ -5,6 +5,7 @@
  *
  *   compass_check fit       n lines "x y z": the calibration's words, or "none"
  *   compass_check bearing   lines "mx my mz ux uy uz": a bearing each, or "none"
+ *   compass_check round     the last turn, as a station had it (its readings are not in this repository)
  *   compass_check rules     every rule; the exit code is how many fail
  */
 #include <math.h>
@@ -60,6 +61,7 @@ static double s_ripple;                                     /* uT: the field cha
 static float s_acc[3], s_gyro[3], s_mag[3];
 static const float BIAS[3] = {0.4f, -0.3f, 0.2f};
 static bool s_crossed;                                      /* the compass chip's y and z read the wrong way, as until 2027-01-01 */
+static float s_stand[3];                                    /* uT: of what it stands on, when it stands */
 static double s_pull;                                       /* g: outward, turned fast at arm's length */
 static int64_t s_ms = 1000;
 static st_motion_t s_is;
@@ -101,6 +103,9 @@ static void feel(const double w[3]) {
     s_mag[0] = (float)(0.98 * b[0] + 0.02 * b[1] + 36 + noise(0.3));
     s_mag[1] = (float)(0.02 * b[0] + 1.03 * b[1] - 0.02 * b[2] + 36 + noise(0.3));
     s_mag[2] = (float)(0.98 * b[2] - 0.02 * b[1] + 18 + noise(0.3));
+    for (int i = 0; i < 3; i++) {
+        s_mag[i] += s_stand[i];
+    }
     if (s_crossed) {
         s_mag[1] = -s_mag[1];
         s_mag[2] = -s_mag[2];
@@ -211,11 +216,21 @@ static void turns(double deg, double dps) {
     go(-3, dps, 4, s);
 }
 
+/* Stood up and turned once more, as the three turns left it */
+static void last_turn(double deg, double dps) {
+    held(70, -5);
+    go(0, 0, 0, 3.2);
+    go(0, -dps, 0, fabs(deg / dps));
+}
+
 static st_cal_step_t routine(double deg, double dps) {
     st_motion_ask(ST_MOTION_CAL);
     s_beeps = 0;
     set_down(3.2);
     turns(deg, dps);
+    if (s_is.cal.step == ST_CAL_STAND) {
+        last_turn(deg, dps);
+    }
     return s_is.cal.step;
 }
 
@@ -255,7 +270,7 @@ static void the_routine(void) {
     check(s_is.cal.step == ST_CAL_OFF && !s_is.compass.calibrated, "left on the way: nothing kept");
 
     st_cal_step_t step = routine(345, 70);
-    check(step == ST_CAL_PASS && s_beeps == 4, "three full turns: a pass, %d beeps, %.1f uT, steady to %.2f uT", s_beeps,
+    check(step == ST_CAL_PASS && s_beeps == 6, "three full turns and the last: a pass, %d beeps, %.1f uT, steady to %.2f uT", s_beeps,
           (double)s_is.cal.cal.field_ut, (double)s_is.cal.cal.spread_ut);
     go(0, 0, 0, 0.1);
     check(s_is.compass.calibrated && s_is.compass.accuracy == 3 && fabs(s_is.compass.calibrated_ut - 53.5) < 1.5,
@@ -287,6 +302,7 @@ static void the_routine(void) {
     st_platform_setting("gyro_zero", own, sizeof own);
     check(s_is.cal.step == ST_CAL_WHEEL && strcmp(own, "1 2 3") == 0, "... nothing of it kept before a pass");
     turns(345, 70);
+    last_turn(345, 70);
     st_platform_setting("gyro_zero", own, sizeof own);
     sscanf(own, "%f %f %f", &o[0], &o[1], &o[2]);
     check(s_is.cal.step == ST_CAL_PASS && fabsf(o[1] - OWN_BIAS[1]) < 0.02f, "... moved on the way, the turn is not in it: %s", own);
@@ -304,6 +320,56 @@ static void the_routine(void) {
 
     check(routine(-345, 90) == ST_CAL_PASS, "the other way round does as well");
     check(routine(345, 24) == ST_CAL_PASS, "and slowly, 45 s of turning");
+
+    st_motion_ask(ST_MOTION_CAL);
+    set_down(3.2);
+    turns(345, 70);
+    s_stand[0] = 9;                                         /* as the owner's station stood, 2027-01-01 */
+    s_stand[2] = -3;
+    held(70, -60);
+    go(0, 0, 0, 4);
+    check(s_is.cal.step == ST_CAL_STAND, "the last turn: lying back, it is not begun");
+    held(70, 0);
+    go(0, 0, 0, 3.2);
+    go(0, 50, 0, 2);
+    held(170, -80);
+    go(0, 0, 0, 0.1);
+    check(s_is.cal.step == ST_CAL_STAND && s_is.cal.moved, "... tipped over on the way: stood up again");
+    st_motion_ask(ST_MOTION_CAL_END);
+    go(0, 0, 0, 0.1);
+    w = worst_bearing();
+    check(w > 20, "what it stands on, 9 uT of iron: %.0f degrees off without it", w);
+    st_motion_ask(ST_MOTION_CAL);
+    s_stand[0] = s_stand[2] = 0;
+    set_down(3.2);
+    turns(345, 70);
+    s_stand[0] = 9;
+    s_stand[2] = -3;
+    held(70, 0);
+    go(0, 0, 0, 3.2);
+    for (int i = 0; i < 4; i++) {                           /* with rests, as a hand does */
+        go(0, 90, 0, 0.96);
+        go(0, 0, 0, i);
+    }
+    w = worst_bearing();
+    check(s_is.cal.step == ST_CAL_PASS && w < 4, "... %.1f with it, and it says %.1f", w, (double)s_is.cal.round_deg);
+    s_stand[0] = s_stand[2] = 0;
+    st_cal_t c;
+    st_cal_begin(&c);
+    c.step = ST_CAL_STAND;
+    for (int i = 0; i < 150 + 70; i++) {                    /* still, then 336 degrees in 1.4 s, the field read 20 times a second */
+        const float dps = c.step == ST_CAL_ROUND ? 240 : 0, a = dps * (float)(i - 150) * 0.02f * (float)RAD;
+        st_cal_step(&c, &(st_cal_reading_t){100000 + i * 20, (const float[3]){0, 1, 0}, (const float[3]){0, dps, 0},
+                                            i % 5 && i % 5 != 2 ? NULL : (const float[3]){20 * sinf(a), 50, 20 * cosf(a)}});
+    }
+    check(c.step == ST_CAL_ROUND && c.percent > 50, "turned in a second and a half: %d%%, more is asked for", c.percent);
+    st_motion_ask(ST_MOTION_CAL);
+    set_down(3.2);
+    turns(345, 70);
+    s_ripple = 18;
+    last_turn(345, 70);
+    check(s_is.cal.step == ST_CAL_UNSTEADY && s_is.cal.round_deg > 20, "the field another as it turns: Not steady, %.0f degrees",
+          (double)s_is.cal.round_deg);
     s_ripple = 10;
     step = routine(345, 70);
     check(step == ST_CAL_UNSTEADY, "the field changing by 10 uT: Not steady (%.1f uT)", (double)s_is.cal.cal.spread_ut);
@@ -471,6 +537,19 @@ int main(int argc, char **argv) {
         while (scanf("%f %f %f %f %f %f", &m[0], &m[1], &m[2], &u[0], &u[1], &u[2]) == 6) {
             st_compass_bearing(m, u, &deg) ? printf("%.4f\n", deg) : puts("none");
         }
+        return 0;
+    }
+    if (strcmp(what, "round") == 0) {                       /* lines "ms ax ay az gx gy gz new mx my mz": a real one again */
+        st_cal_t c = {.step = ST_CAL_STAND, .cal = {.known = true, .shape = {1, 1, 1}}};
+        float a[3], g[3], m[3];
+        long long ms;
+        int new;
+        while (scanf("%lld %f %f %f %f %f %f %d %f %f %f", &ms, &a[0], &a[1], &a[2], &g[0], &g[1], &g[2], &new, &m[0],
+                     &m[1], &m[2]) == 11 && st_cal_runs(c.step)) {
+            st_cal_step(&c, &(st_cal_reading_t){ms, a, g, new ? m : NULL});
+        }
+        printf("step %d, offset %.2f %.2f %.2f, within %.1f degrees\n", (int)c.step, (double)c.cal.offset[0],
+               (double)c.cal.offset[1], (double)c.cal.offset[2], (double)c.round_deg);
         return 0;
     }
     if (strcmp(what, "receiver") == 0) {

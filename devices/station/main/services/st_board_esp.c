@@ -702,7 +702,7 @@ static st_motion_t s_motion;                                /* as of the last st
 static void motion_step(void) {
     static st_motion_t now;                                 /* the board task's */
     static unsigned run;
-    const bool turning = now.cal.step == ST_CAL_DOOR;
+    const bool ran = st_cal_runs(now.cal.step);
     st_motion_step(esp_timer_get_time() / 1000, &now);
     taskENTER_CRITICAL(&s_mlock);
     s_motion = now;
@@ -710,11 +710,11 @@ static void motion_step(void) {
     if (now.beep) {
         st_platform_beep(2000, 80);
     }
-    if (turning && now.cal.step > ST_CAL_DOOR) {
+    if (ran && !st_cal_runs(now.cal.step) && now.cal.step != ST_CAL_OFF) {
         static const char *const IS[] = {"pass", "strong", "not settled", "not steady", "restarted", "weak"};
-        ESP_LOGI(TAG, "compass judged: %s, field %.1f uT, spread %.2f uT, angle to gravity %.1f deg",
+        ESP_LOGI(TAG, "compass judged: %s, field %.1f uT, spread %.2f uT, angle to gravity %.1f deg, last turn %.1f deg",
                  IS[now.cal.step - ST_CAL_PASS], (double)now.cal.cal.field_ut, (double)now.cal.cal.spread_ut,
-                 (double)now.cal.dip_deg);
+                 (double)now.cal.dip_deg, (double)now.cal.round_deg);
     }
     if (now.attitude.run != run) {
         run = now.attitude.run;
@@ -782,10 +782,10 @@ void st_board_compass_raw(char *out, size_t len) {
     const st_motion_t m = motion_now();
     const st_compass_t *c = &m.compass;
     snprintf(out, len, "fitted=%d upright=%d calibrated=%d calibrated_ut=%.1f accuracy=%d field_ut=%.1f bearing=%.1f%s "
-             "mag=%.2f,%.2f,%.2f uT step=%d percent=%d spread_ut=%.2f dip_deg=%.1f problem=%s", c->fitted, c->upright, c->calibrated,
+             "mag=%.2f,%.2f,%.2f uT step=%d percent=%d spread_ut=%.2f dip_deg=%.1f round_deg=%.1f problem=%s", c->fitted, c->upright, c->calibrated,
              c->calibrated_ut, c->accuracy, c->field_ut, c->bearing_deg, c->bearing_known ? "" : "?", (double)m.mag[0],
              (double)m.mag[1], (double)m.mag[2], (int)m.cal.step, m.cal.percent, (double)m.cal.cal.spread_ut, (double)m.cal.dip_deg,
-             s_gnss_problem[0] ? s_gnss_problem : "none");
+             (double)m.cal.round_deg, s_gnss_problem[0] ? s_gnss_problem : "none");
 }
 
 /* ---- the sound: the speaker, a beep at a time, on its own task ------------------------------------------------- */

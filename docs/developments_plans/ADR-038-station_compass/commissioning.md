@@ -1,10 +1,10 @@
 # ADR-038: commissioning the GNSS module
 
 For whoever has M5Stack's GNSS module, the owner's Tab5 and the owner's hands. The code is all there
-([what is built](progress.md)); the first module is on the owner's Tab5 since 2026-12-31, not commissioned yet. The ADR was closed that way by the owner, 2026-12-29.
+([what is built](progress.md)).
 
-**Until step 4 is passed, do not aim with the module on.** Which way its axes point was wrong once already, and a
-wrong one gives wrong directions without a word.
+The owner's module is in use since 2027-01-01, its axes shown right by a calibration that passed (the two chips 5.6° apart).
+The steps are for another module, or after a change to its code: a wrong axis gives wrong directions without a word.
 
 ## Before you start
 
@@ -107,17 +107,13 @@ Charging is expected to: the page says "Unplug the charger". Calibrating again f
 with its numbers (`compass judged`), and `compass` the last one's (`spread_ut`, `dip_deg`). If the axes are right and good turns
 fail, its limits are at the top of `st_compass.c`. They come from the simulation, so the hand's runs decide.
 
-### 7. Landmarks
+### 7. Beside the rifle's unit
 
-- [ ] Four, round the horizon, a kilometre or more away. On each: upright, back to it, 2 s still, `bearing` against the map.
-- [ ] The same after a restart.
-- [ ] One of them leaned 20° up and 20° down: the same bearing within 10°.
+In place of landmarks on a map (the owner, 2027-01-01): what counts is that the two agree, not where north is.
 
-**A map's bearings are true, the station's magnetic:** take the declination off the map's first, 19 to 25° east in New
-Zealand ([the place's own](https://geomag.bgs.ac.uk/data_service/models_compass/wmm_calc.html)). Forgotten, it alone is more
-than the 20° allowed.
-
-Passed: every landmark within **20°**, the unit's requirement. How much closer is recorded.
+- [ ] Both at the same far object, a metre apart, then at three more and back at the first: their bearings within **20°** of each
+      other at each, by the compasses alone. First tried 2027-01-01: the turns agree within 3°, the bearings not
+      ([progress](progress.md#the-first-module-2027-01-01)).
 
 ### 8. As the rifle's unit
 

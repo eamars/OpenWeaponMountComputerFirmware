@@ -63,7 +63,7 @@ static void started(void) {
     s_now.attitude = (st_attitude_t){.run = s_now.attitude.run + 1};
     s_now.compass = (st_compass_t){.fitted = has_compass()};
     s_now.source = s_at == s_n ? "" : s_pretending ? "a pretend GNSS module" : s_sources[s_at].name;
-    if ((s_now.cal.step >= ST_CAL_STILL && s_now.cal.step <= ST_CAL_DOOR) || s_now.cal.step == ST_CAL_STRONG) {
+    if (st_cal_runs(s_now.cal.step) || s_now.cal.step == ST_CAL_STRONG) {
         s_now.cal.step = ST_CAL_RESTARTED;      /* what waits for Save too: it is not this sensor's */
     }
     s_spare_n = 0;
@@ -350,7 +350,7 @@ void st_motion_step(int64_t ms, st_motion_t *out) {
             *out = s_now;
             return;
         }
-        if (s_now.cal.step >= ST_CAL_STILL && s_now.cal.step <= ST_CAL_DOOR) {
+        if (st_cal_runs(s_now.cal.step)) {
             s_now.beep = st_cal_step(&s_now.cal, &(st_cal_reading_t){ms, a, g, mag_new ? mag : NULL});
             if (s_now.cal.step == ST_CAL_STILL) {
                 spare_step();

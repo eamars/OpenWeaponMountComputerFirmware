@@ -44,8 +44,8 @@ void st_wind_ring(lv_obj_t *panel, const char *ref, double clock_deg, void (*pic
 void st_wind_dial(lv_obj_t *panel, const st_reading_t *r, int n, double window_min, bool mean_known, double mean_from);
 
 /* How the station is held and turned for its compass (35.33), as the unit's pictures: set down on a table, then turned
- * about each of its axes; round it a ring, filling. The ring's percent may change while it stands */
-typedef enum { ST_TURN_NONE, ST_TURN_WHEEL, ST_TURN_OVER, ST_TURN_DOOR } st_turn_t;
+ * about each of its axes, and stood up; round it a ring, filling. The ring's percent may change while it stands */
+typedef enum { ST_TURN_NONE, ST_TURN_WHEEL, ST_TURN_OVER, ST_TURN_DOOR, ST_TURN_STAND } st_turn_t;
 void st_turn_picture(lv_obj_t *panel, st_turn_t turn, int percent);
 void st_turn_percent(lv_obj_t *panel, int percent);
 

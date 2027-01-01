@@ -1,8 +1,8 @@
 # ADR-038: the station aims as the rifle's unit does, with the M5Stack GNSS module's compass
 
 Status: **Built**, closed by the owner 2026-12-29 before a module arrived. Built and proven without one
-([progress](progress.md)): on the PC against a pretend module, on the Tab5 with none and with a made-up one. The owner's first
-module is on since 2026-12-31 and **not commissioned yet**: [commissioning.md](commissioning.md), from step 3.
+([progress](progress.md)): on the PC against a pretend module, on the Tab5 with none and with a made-up one. The owner took the
+first module into use 2027-01-01 ([what it showed](progress.md#the-first-module-2027-01-01)).
 
 ## What we want
 
@@ -51,6 +51,10 @@ counted from one zero and used from another; all three are [fixed](progress.md#f
 - Judged once, and a failure says why and what to do: a mean over 80 µT is **Strong field** (Try again, Cancel or Save),
   under 20 µT **Weak field**; a spread over 2.5 µT, which is accuracy under Medium, is **Not steady**; the compass and the
   motion sensor more than 15° apart, or no calibration in the readings, is **Did not settle**.
+- **Then one more turn, the station's own** (the owner, 2027-01-01; the unit has none): stood upright where it is used, still
+  for 3 s, and turned all the way round. Its gyroscope says how far the bearings should have gone; what turns with the station
+  is taken into the offset, and Pass says how well they held. Over 20° is **Not steady**. Why:
+  [the first module](progress.md#the-first-module-2027-01-01).
 - The set-down gives the zero of both gyroscopes, the module's and the Tab5's own (the owner, 2027-01-01), kept with the
   pass. So the station is ready when the module is taken off.
 - A failure keeps the old calibration. It learns at no other time, and nothing asks for it: no pop-up, nothing at start.

@@ -23,6 +23,8 @@ typedef struct {
 
 /* The most the strength may stay from it: more is no calibration (ADR-038's table of bearings) */
 #define ST_COMPASS_STEADY_UT 2.5f
+/* The most a bearing may be off as it turns upright: what the unit's are held to (ADR-025) */
+#define ST_COMPASS_ROUND_DEG 20.0f
 
 /* From readings all round; false when they do not make one (too few, or all of one side) */
 bool st_compass_fit(const float (*mag)[3], int n, st_compass_cal_t *out);
@@ -45,7 +47,9 @@ bool st_compass_read(const char *words, st_compass_cal_t *out);
 
 /* ---- the routine ------------------------------------------------------------------------------------------------- */
 
-/* The unit's: set down for 3 s, then three full turns, each done at 330 degrees either way round; then judged once */
+/* The unit's: set down for 3 s, then three full turns, each done at 330 degrees either way round; then judged once. Then
+ * the station's own: stood where it is used, still for 3 s, and turned once more. What it stands on and beside is not what
+ * it was held in, and the gyroscope says what the bearings should have done */
 typedef enum {
     ST_CAL_OFF,
     ST_CAL_STILL,               /* set down: the gyroscope's zero too */
@@ -58,7 +62,13 @@ typedef enum {
     ST_CAL_UNSTEADY,            /* the field was another as it turned */
     ST_CAL_RESTARTED,           /* the sensor started again on the way */
     ST_CAL_WEAK,                /* less than the Earth's anywhere */
+    ST_CAL_STAND,               /* stood upright, still: after the three turns, when they made a calibration */
+    ST_CAL_ROUND,               /* and turned all the way round so */
 } st_cal_step_t;
+
+static inline bool st_cal_runs(st_cal_step_t step) {
+    return (step >= ST_CAL_STILL && step <= ST_CAL_DOOR) || step == ST_CAL_STAND || step == ST_CAL_ROUND;
+}
 
 typedef struct {
     st_cal_step_t step;
@@ -66,6 +76,7 @@ typedef struct {
     bool moved;                 /* set down, and moved since */
     st_compass_cal_t cal;       /* once judged */
     float dip_deg;              /* how far the field's angle to gravity went as it turned, RMS; 0: no calibration */
+    float round_deg;            /* the furthest a bearing was off in the last turn, once put right; 0: not turned */
     float zero[3];              /* the gyroscope's, from the set-down */
 } st_cal_t;
 

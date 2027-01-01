@@ -2877,7 +2877,8 @@ def turn_picture(w, h, turn, percent):
                     f'stroke-linejoin="round"></path>' + line(-18, 22, 18, 22, ORANGE, 8),
            "wheel": station(0, 0) + cycle(0, 0, 124, 124, -60, 8),
            "over": line(-150, 0, 150, 0, CAPTION, 4, dash) + station(-38, 0) + cycle(86, 0, 26, 60, -110, 7),
-           "door": line(0, -130, 0, 130, CAPTION, 4, dash) + station(0, -32) + cycle(0, 66, 72, 24, 160, 7)}[turn]
+           "door": line(0, -130, 0, 130, CAPTION, 4, dash) + station(0, -32) + cycle(0, 66, 72, 24, 160, 7),
+           "stand": line(-134, 52, 134, 52, CAPTION, 6) + station(0, 0)}["door" if turn == "round" else turn]
     return (f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" aria-hidden="true" style="display:block">'
             f'<circle cx="{cx}" cy="{cy}" r="194" fill="none" stroke="{BOOT_TRACK}" stroke-width="24"></circle>'
             f'<circle cx="{cx}" cy="{cy}" r="194" fill="none" stroke="{ORANGE}" stroke-width="24" '
@@ -2903,7 +2904,9 @@ def compass_page(title_, left, words="", gauge="", acts=()):
 TURN_STEPS = {"still": ("Set it down", "Still", "On a table or the ground. Hands off until it beeps."),
               "wheel": ("Steering wheel", "1 of 3", "All the way round, like a steering wheel. It beeps when done."),
               "over": ("Somersault", "2 of 3", "Top away, all the way over and round. It beeps when done."),
-              "door": ("Revolving door", "3 of 3", "All the way round, like a revolving door. It beeps when done.")}
+              "door": ("Revolving door", "3 of 3", "All the way round, like a revolving door. It beeps when done."),
+              "stand": ("Stand it up", "Still", "Upright, where you will use it. Hands off until it beeps."),
+              "round": ("Once more round", "The last", "Turn it all the way round where it stands. It beeps when done.")}
 
 
 def turn_framed(turn, percent):
@@ -2935,7 +2938,9 @@ def B33():
     again = [("Try again", "", True)]
     halves = [("START: SET DOWN FOR 3 S", turn_framed("still", 40)), ("THEN THREE FULL TURNS, EITHER WAY ROUND", turn_framed("wheel", 62)),
               ("THE SECOND", turn_framed("over", 20)), ("THE THIRD", turn_framed("door", 85)),
-              ("A PASS IS KEPT BY ITSELF", compass_page("Pass", ("Accuracy", "High"), gauge=field_gauge("Field • steady to 0.3 µT", 53, "Clear"),
+              ("THEN STOOD WHERE IT IS USED, 3 S", turn_framed("stand", 40)), ("AND TURNED ONCE MORE", turn_framed("round", 62)),
+              ("A PASS IS KEPT BY ITSELF", compass_page("Pass", ("Accuracy", "High"), "Its bearings held within 7° all the way round.",
+                                                        gauge=field_gauge("Field • steady to 0.3 µT", 53, "Clear"),
                                                         acts=[("Done", "saved", True)])),
               ("NEAR METAL: KEPT ONLY IF THE SHOOTER SAYS SO",
                compass_page("Strong field", ("Compass", "Not saved yet"), "Move away from metal.", field_gauge("Field", 97, "Strong"),
